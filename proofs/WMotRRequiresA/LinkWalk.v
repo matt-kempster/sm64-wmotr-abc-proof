@@ -87,7 +87,7 @@ Section CHK.
     | AB => ptr_ty ty && match a with
         | Evar s (Tarray _ _ _) => mem_i s bs && negb (mem_i s lv)
         | Etempvar t (Tpointer _ _) => mem_i t sb | _ => false end
-    | AG g => ptr_ty ty && match a with Evar x (Tarray _ _ _) => Pos.eqb x g && negb (mem_i x lv) | _ => false end
+    | AG g => ptr_ty ty && match a with Evar x (Tarray _ _ _) | Eaddrof (Evar x _) _ => Pos.eqb x g && negb (mem_i x lv) | _ => false end
     | AI n => i32_ty (typeof a) && int_to ty n && match cint a with Some k => Int.eq k n | None => false end
     | AM => match pad ce (ss ++ fst sf) a with Some d => (0 <=? d) && (d + 64 <=? OSZ) && negb (hits XL d 64) | None => false end
     end.
@@ -158,7 +158,14 @@ Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclama
   (* by the coins, the 1-ups and object_step *)
   BD._bhvSparkleSpawn; BD._bhvObjectBubble; BD._bhvOrangeNumber; BD._bhvObjectWaterWave;
   (* by the hidden red coin star *)
-  BD._bhvRedCoinStarMarker].
+  BD._bhvRedCoinStarMarker;
+  (* the rows of sParticleTypes (bhv_mario_update) *)
+  BD._bhvMistParticleSpawner; BD._bhvVertStarParticleSpawner; BD._bhvHorStarParticleSpawner; BD._bhvSparkleParticleSpawner; BD._bhvBubbleParticleSpawner;
+  BD._bhvIdleWaterWave; BD._bhvWaveTrail; BD._bhvFireParticleSpawner; BD._bhvShallowWaterWave; BD._bhvShallowWaterSplash; BD._bhvLeafParticleSpawner;
+  BD._bhvSnowParticleSpawner; BD._bhvBreathParticleSpawner; BD._bhvDirtParticleSpawner; BD._bhvMistCircParticleSpawner; BD._bhvTriangleParticleSpawner;
+  BD._bhvWaterSplash; BD._bhvPlungeBubble;
+  (* by the plunge bubble, and by the water splash (SplashNat) *)
+  BD._bhvSmallParticle; BD._bhvWaterDroplet].
 Lemma bset_ok : forallb (fun s => sp_scr s && existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) bset = true.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -750,6 +757,14 @@ Section SOUND.
         try (match goal with Hz : access_mode _ = _ |- _ => cbn in Hz; discriminate Hz end).
       eexists. split; [ eassumption | reflexivity ].
     Qed.
+    Lemma adr_glob : forall s t ty v, mem_i s lv = false -> eval_expr G e le m (Eaddrof (Evar s t) ty) v ->
+      exists b, Genv.find_symbol G s = Some b /\ v = Vptr b Ptrofs.zero.
+    Proof.
+      intros s t ty v Hlv Hev. inv Hev; [ | match goal with Hx : eval_lvalue _ _ _ _ (Eaddrof _ _) _ _ _ |- _ => inv Hx end ].
+      match goal with Hx : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hx end.
+      { match goal with Hx : e ! s = Some _ |- _ => destruct (proj1 HE _ _ _ Hx) as (_ & _ & E); congruence end. }
+      eexists. split; [ eassumption | reflexivity ].
+    Qed.
     Lemma cast_pp : forall b o ty1 ty2 v, sem_cast (Vptr b o) ty1 ty2 m = Some v -> ptr_ty ty2 = true -> v = Vptr b o.
     Proof. intros b o ty1 ty2 v H H2. destruct ty2; try discriminate H2. exact (CensusV2.sem_cast_vptr_ptr _ _ _ _ _ _ _ H).
   Qed.
@@ -782,9 +797,10 @@ Section SOUND.
           inv Hev; [ | match goal with Hl' : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl' end ].
           match goal with Hg : le ! _ = Some _ |- _ => destruct (t_b _ _ _ _ _ _ T _ _ Hg H) as (s & b & Hin & Sb & ->) end.
           exists s, b. split; [ exact Hin | split; [ exact Sb | exact (cast_pp _ _ _ _ _ Hc Hty) ] ].
-      - apply andb_prop in H as [Hty H]. destruct a'; try discriminate H. destruct t; try discriminate H.
-        apply andb_prop in H as [H1 H2]. apply negb_true_iff in H2. apply Pos.eqb_eq in H1. subst i.
-        destruct (arr_glob _ _ _ _ _ H2 Hev) as (b & Sb & ->). exists b. split; [ exact Sb | exact (cast_pp _ _ _ _ _ Hc Hty) ].
+      - apply andb_prop in H as [Hty H]. destruct a'; try discriminate H; [ destruct t; try discriminate H | destruct a'; try discriminate H ];
+          apply andb_prop in H as [H1 H2]; apply negb_true_iff in H2; apply Pos.eqb_eq in H1; subst i;
+          [ destruct (arr_glob _ _ _ _ _ H2 Hev) as (b & Sb & ->) | destruct (adr_glob _ _ _ _ H2 Hev) as (b & Sb & ->) ];
+          (exists b; split; [ exact Sb | exact (cast_pp _ _ _ _ _ Hc Hty) ]).
       - apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
         destruct (cint a') as [k|] eqn:Ec; [ | discriminate H3 ]. apply Int.same_if_eq in H3. subst k.
         rewrite (proj2 (proj2 (SE _ _ Hev)) n Ec) in Hc.

@@ -46,6 +46,10 @@ End FKP.
 Definition no_reg (rx : positive) (g : gst) : bool :=
   forallb (fun e : positive * Z * memory_chunk * sval => let '(r, _, _, _) := e in negb (Pos.eqb r rx))
     (g_sm g).
+(* ... or wrote it only in [lo, hi) *)
+Definition reg_in (rx : positive) (lo hi : Z) (g : gst) : bool :=
+  forallb (fun e : positive * Z * memory_chunk * sval => let '(r, o, ch, _) := e in negb (Pos.eqb r rx) || ((lo <=? o) && (o + size_chunk ch <=? hi)))
+    (g_sm g).
 
 Section FKPS.
 Variables (ge : genv) (nbase : positive) (R0 : list (positive * Z)) (gtab : list (ident * positive))
@@ -219,6 +223,40 @@ Proof using gp_old MM HUS OK.
     assert (Nr : r <> rx).
     { intros ->. apply NC. rewrite forallb_forall in CL. specialize (CL _ Hr).
       apply existsb_exists in CL as (x & Hx & Ex). apply Pos.eqb_eq in Ex. subst. exact Hx. }
+    exact (Hout r sz Nr S).
+Qed.
+
+(* ... and with region rx's written range [lo, hi) only *)
+Theorem fkp_frame_but : forall rx lo hi, reg_in rx lo hi g = true -> ~ In rx clok ->
+  forall b z ch, Plt b (Mem.nextblock m0) ->
+  (e_blk E rx <> b \/ Ptrofs.unsigned (e_base E rx) + hi <= z
+     \/ z + size_chunk ch <= Ptrofs.unsigned (e_base E rx) + lo) ->
+  (forall r sz, r <> rx -> r0_size R0 r = Some sz ->
+     e_blk E r <> b \/ Ptrofs.unsigned (e_base E r) + sz <= z
+     \/ z + size_chunk ch <= Ptrofs.unsigned (e_base E r)) ->
+  Mem.load ch m b z = Mem.load ch m0 b z.
+Proof using gp_old MM HUS OK.
+  intros rx lo hi NR NC b z ch Hb Hx Hout.
+  destruct fkp_parts as (_ & _ & _ & _ & CL).
+  pose proof MM as (_ & _ & ENT & FR & _ & _ & _ & LOC & _).
+  apply FR; [exact Hb | |].
+  - intros [[[r o] ch'] sv] IN. cbn [skey cell_disj].
+    destruct (Pos.eq_dec r rx) as [-> | Nr].
+    { unfold reg_in in NR. rewrite forallb_forall in NR. specialize (NR _ IN). cbn beta iota in NR.
+      rewrite Pos.eqb_refl in NR. cbn [negb orb] in NR. apply andb_true_iff in NR as [N1 N2]. apply Z.leb_le in N1, N2.
+      unfold addr. destruct Hx as [N | [N | N]]; [left; exact N | right; left; lia | right; right; lia]. }
+    destruct (ENT _ _ _ _ IN) as (IB & _). unfold inb in IB.
+    destruct (Pos.ltb r nbase) eqn:Lt.
+    + destruct (r0_size R0 r) as [sz|] eqn:S; [| discriminate IB].
+      apply andb_true_iff in IB as [I1 I2]. apply Z.leb_le in I1. apply Z.leb_le in I2.
+      unfold addr. destruct (Hout r sz Nr S) as [N | [N | N]]; [left; exact N | right; left; lia | right; right; lia].
+    + left. apply andb_true_iff in IB as [IB _]. apply andb_true_iff in IB as [IB _].
+      apply existsb_exists in IB as (r' & Hr' & Er). apply Pos.eqb_eq in Er. subst r'.
+      destruct (LOC r Hr') as (_ & _ & _ & Nold & _). intros Eq. rewrite <- Eq in Hb. exact (Nold Hb).
+  - intros r Hr. unfold rng_disj. destruct (r0_size R0 r) as [sz|] eqn:S; [| exact I].
+    assert (Nr : r <> rx).
+    { intros ->. apply NC. rewrite forallb_forall in CL. specialize (CL _ Hr).
+      apply existsb_exists in CL as (x & Hx' & Ex). apply Pos.eqb_eq in Ex. subst. exact Hx'. }
     exact (Hout r sz Nr S).
 Qed.
 End FKPS.

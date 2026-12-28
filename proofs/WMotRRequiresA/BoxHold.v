@@ -472,7 +472,7 @@ Proof.
   assert (NG : forall id b, Genv.find_symbol G id = Some b -> b <> bF) by (intros id b S ->; exact (N (gv _ _ S))).
   constructor.
   - intros i j Hi I Nj ch d v W L. apply (fr_keep _ _ _ _ _ _ _ R (K1 i j Hi I Nj ch d v W L)). intros q _ E. exact (NG _ _ Hp E).
-  - intros ch b q v N1 N2 N3 L. apply (fr_keep _ _ _ _ _ _ _ R (K2 ch b q v N1 N2 N3 L)). intros i _ ->. exact (N (load_valid _ _ _ _ _ L)).
+  - intros ch b q v N1 N2 N3 N4 L. apply (fr_keep _ _ _ _ _ _ _ R (K2 ch b q v N1 N2 N3 N4 L)). intros i _ ->. exact (N (load_valid _ _ _ _ _ L)).
   - exists rs'. split; [ | auto ]. apply (rings_fr lp pool la Hp Hl _ m m' rs' k0 ltac:(rewrite R9; exact Ir) R); [ | | exact R1 ].
     + intros j i _ _ E. exact (NG _ _ Hp E).
     + intros i E. exact (NG _ _ Hl E).
@@ -526,7 +526,7 @@ Proof.
       destruct P as [Q1 Q2 Q3 Q4 Q5 Q6 [C1 C2 C3 C4 C5 C6 C7 C8]]. exact (Build_PRE _ _ _ _ Q1 Q2 Q3 Q4 Q5 Q6 (Build_Cb _ _ _ _ C1 C2 C3 C4 C5 (fun _ => C6 O) C7 C8)).
     - split; [ destruct B4 as [B4 | (_ & B4)]; [ lia | exact B4 ] | ].
       destruct P as [Q1 Q2 Q3 Q4 Q5 Q6 [C1 C2 C3 C4 C5 C6 C7 C8]]. exact (Build_PRE _ _ _ _ Q1 Q2 Q3 Q4 Q5 Q6 (Build_Cb _ _ _ _ C1 C2 C3 C4 C5 (fun h => False_ind _ h) C7 C8)). }
-  destruct (slot_upd lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 BOXS box_ops IST ISTx ist_cu x_cu x_cur ist_bw box_step box_nat
+  destruct (slot_upd lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 BOXS box_ops IST ISTx (fun i m m' R => ist_cu i m m' (SlotUpd.ks_cu lp pool bcc k0 m m' R)) x_cu x_cur ist_bw box_step box_nat
      m0 t m' vr st Ev Hst Es HV (bw_o _ _ _ _ _ Bw0) gv I0) as (st' & bF & le & m3 & t3 & le3 & m6 & out & Hst' & Es' & (E8 & PO) & HV' & XT & NF & RF).
   destruct PO as (P1 & P2 & P3 & P4 & P5 & a' & Ba & Sq & [D1 D2 D3 (g3 & D4 & Z4) D5] & C).
   assert (Vp : Mem.valid_block m3 pool) by exact (load_valid _ _ _ _ _ D1).

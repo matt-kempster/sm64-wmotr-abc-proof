@@ -187,7 +187,7 @@ Proof.
   intros bF m m' N R P [K1 K2 K3]. assert (NG : forall id b, Genv.find_symbol G id = Some b -> b <> bF) by (intros id b S ->; exact (N (cgv _ _ S))).
   constructor.
   - intros i j Hi I Nj ch d v W L. apply (fr_keep _ _ _ _ _ _ _ R (K1 i j Hi I Nj ch d v W L)). intros q _ E. exact (NG _ _ Hp E).
-  - intros ch b q v N1 N2 N3 L. apply (fr_keep _ _ _ _ _ _ _ R (K2 ch b q v N1 N2 N3 L)). intros i _ ->. exact (N (load_valid _ _ _ _ _ L)).
+  - intros ch b q v N1 N2 N3 N4 L. apply (fr_keep _ _ _ _ _ _ _ R (K2 ch b q v N1 N2 N3 N4 L)). intros i _ ->. exact (N (load_valid _ _ _ _ _ L)).
   - apply (rgs_ex _ m m' P R); [ intros j i _ _ E; exact (NG _ _ Hp E) | intros i E; exact (NG _ _ Hl E) | exact K3 ].
 Qed.
 Lemma free_lk : forall bF m m', ~ Mem.valid_block m0 bF -> fr (fun b _ => b = bF) m m' -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> LK m m'.
@@ -336,7 +336,7 @@ Proof.
   assert (K : HK m m').
   { constructor.
     - intros i0 j _ _ _. apply KA.
-    - intros c b1 z v N1 N2 _ L. destruct T as [S | [S | (-> & T1 & T2)]].
+    - intros c b1 z v N1 N2 _ _ L. destruct T as [S | [S | (-> & T1 & T2)]].
       3:{ rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | ]. destruct (peq b1 PB) as [-> | N]; [ right | left; exact N ].
           destruct (zle (z + size_chunk c) o) as [Q | Q]; [ left; exact Q | right ]. destruct (zle (o + size_chunk ch) z) as [Q1 | Q1]; [ exact Q1 | exfalso ].
           pose proof (size_chunk_pos c). pose proof (size_chunk_pos ch).
@@ -447,7 +447,7 @@ Proof.
   assert (C0 : CO m0) by (constructor; [ apply Ple_refl | exact (hk_refl lp pool la PB no so rs k0 m0 Vr) | apply SurfSame.lk_r | exact Bw0 | exact (fun E => E) ]).
   assert (I0 : forall m, fr (PRg pool k0) m0 m -> act_kept pool k0 m0 m -> CST (v_i st) m).
   { intros m R _. apply (cst_ow _ m0 m); [ | exact (conj (conj C0 (ListRel.lsr_refl _ _ _)) (fun _ => Sp0)) ]. refine (fr_impl _ _ _ _ _ R). intros b q _ (E & D). right. split; [ exact E | lia ]. }
-  destruct (slot_upd lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 COINF coin_ops CST CSTx cst_cu cstx_cu cstx_cur cst_bw coin_step coin_nat
+  destruct (slot_upd lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 COINF coin_ops CST CSTx (fun i m m' R => cst_cu i m m' (SlotUpd.ks_cu lp pool bcc k0 m m' R)) cstx_cu cstx_cur cst_bw coin_step coin_nat
      m0 t m' vr st Ev Hst Es HV (bw_o _ _ _ _ _ Bw0) cgv I0) as (st' & bF & le & m3 & t3 & le3 & m6 & out & Hst' & Es' & PO & HV' & XT & NF & RF).
   destruct PO as ([P1 P2 P3 P4 P5] & X3).
   pose proof (ListRel.lsr_trans _ _ _ _ _ X3 (own_lsr _ m3 m6 tl_ownr P1 (tail_any le m3 t3 le3 m6 out (bw_o _ _ _ _ _ P4) (Plt_Ple_trans _ _ _ (cgv _ _ Hp) P1) XT))) as X6.

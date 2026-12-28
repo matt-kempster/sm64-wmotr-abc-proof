@@ -120,7 +120,7 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
   ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue.
-From SM64.Proofs.WMotRRequiresA Require HoldReal DmaContent.
+From SM64.Proofs.WMotRRequiresA Require HoldReal SqrtIeee DmaContent.
 
 Section NoAImpliesNoFlyFrame.
   Variable lp : Clight.program.
@@ -180,8 +180,7 @@ Section NoAImpliesNoFlyFrame.
      numbers, and one real update of Mario.
      GOAL 1 needs them only because the object rows above may now ASSUME the
      rule: without it the free slot of a spawn could still be named *)
-  Hypothesis Hsqrtf_val : FpuValue.sqrtf_value.
-  Hypothesis Hmario_turn : HoldReal.mario_turn_row lp bm bc oc0 SafeB.
+  Hypothesis Hsqrtf_val : SqrtIeee.sqrtf_ieee.
 
   (* THE CAPSTONE: GOAL 1 over GOAL 2's real frame *)
   Theorem noA_never_flying_frame_linked12 :
@@ -198,7 +197,7 @@ Section NoAImpliesNoFlyFrame.
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hcam_phi
                     Hobj_cou_t Hobj_cou_nt
-                    Hcam_ow_res Hsqrtf_val Hmario_turn
+                    Hcam_ow_res Hsqrtf_val
                     init is m Hok Hphi Hst How Hh HA Hr)).
   Qed.
 End NoAImpliesNoFlyFrame.

@@ -13,7 +13,7 @@ From SM64.Proofs Require Import Interp.LinkGenv Interp.InitMemC Interp.InterpFra
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import TerrainRun AudioBoot.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
-From SM64.Proofs.WMotRRequiresA Require LidHold HoldFrame HoldSame NonTerWalk HoldReal LidStart HoldMoreStart BuddyStart EntryStart.
+From SM64.Proofs.WMotRRequiresA Require LidHold HoldFrame HoldSame NonTerWalk HoldReal LidStart HoldMoreStart BuddyStart EntryStart MarioStill MarioStillStart.
 Local Open Scope Z_scope.
 Module LS := LidStart.
 Module LH := LidHold.
@@ -29,15 +29,15 @@ Definition rule2 (ge : genv) (m : mem) : bool :=
 (* the four checks together are the rule *)
 Lemma rule_of : forall lp bm bc oc0 SafeB m, rule_b (lp_ge lp) m = true ->
   LidPlace.holdp_b (lp_ge lp) m /\ (SurfMore.st0 (lp_ge lp) m /\ SurfMore.sns (lp_ge lp) m) /\ SavePin.pins SavePin.Y_ENT (lp_ge lp) m ->
-  HoldMore.more (lp_ge lp) m -> EntryStart.all_at (lp_ge lp) m -> HoldReal.lid_rule lp bm bc oc0 SafeB m.
+  HoldMore.more (lp_ge lp) m -> EntryStart.all_at (lp_ge lp) m -> MarioStill.mflg (lp_ge lp) m -> HoldReal.lid_rule lp bm bc oc0 SafeB m.
 Proof.
-  intros lp bm bc oc0 SafeB m B (((Hd & _) & Pl) & Sp) M A pool la Hp Hl. left. pose proof (conj (conj Hd Pl) Sp) as C. unfold rule_b in B.
+  intros lp bm bc oc0 SafeB m B (((Hd & _) & Pl) & Sp) M A Mf pool la Hp Hl. left. pose proof (conj (conj Hd Pl) Sp) as C. unfold rule_b in B.
   destruct (LH.rd_view (lp_ge lp) m) as [v|] eqn:V; [ | discriminate B ].
   destruct (LH.gplat (lp_ge lp) m) as [[| p | | | | ]|] eqn:P; try discriminate B.
   apply andb_prop in B as [B T]. apply andb_prop in B as [B Z0]. apply andb_prop in B as [B O]. apply andb_prop in B as [B W]. apply andb_prop in B as [L Q].
   apply negb_true_iff in T. pose proof (Int.eq_spec p Int.zero) as Ez. rewrite Z0 in Ez. subst p.
   destruct (HoldSame.view_t lp pool la Hp Hl m v V) as (T0 & _).
-  split; [ split; [ exact C | split; [ split | split ] ] | exact (conj M A) ].
+  split; [ split; [ exact C | split; [ split | split ] ] | exact (conj M (match A with conj a (conj b c) => conj a (conj b (conj c Mf)) end)) ].
   - exists v. split; [ exact V | ]. rewrite P, L, Q, W. reflexivity.
   - left. exact P.
   - exists v. exact (conj V O).
@@ -55,12 +55,14 @@ Proof.
   rewrite Ea in Ea1. injection Ea1 as <-. rewrite Eu in Eu1. injection Eu1 as <-.
   destruct (EntryStart.entry_start lp H12 m0 Hinit) as (n & n5 & nu & nu5 & Ea1 & (_ & _ & _ & _ & Eu1 & _) & A1 & _ & A2 & _).
   rewrite Ea in Ea1. injection Ea1 as <-. rewrite Eu in Eu1. injection Eu1 as <-.
+  destruct (MarioStillStart.mario_still_start lp H12 m0 Hinit) as (n & n6 & nu & nu6 & Ea1 & (N1 & _ & _ & Eu1 & N2 & _)).
+  rewrite Ea in Ea1. injection Ea1 as <-. rewrite Eu in Eu1. injection Eu1 as <-.
   exists m, mu. split; [ exact Ea | split; [ exact Eu | ] ].
   change (lp_ge lp) with (globalenv lp) in Ea, Eu. unfold LS.withm in W.
   rewrite (ge12_ok lp H12), (ast12_ok lp H12) in W. rewrite (init_mem_c _ _ Hinit) in W. rewrite Ea in W. unfold rule2 in W. rewrite Eu in W.
   apply andb_prop in W as [W1 W2]. intros bm bc oc0 SafeB. split.
-  - exact (rule_of lp bm bc oc0 SafeB m W1 F1 M1 A1).
-  - exact (rule_of lp bm bc oc0 SafeB mu W2 F2 M2 A2).
+  - exact (rule_of lp bm bc oc0 SafeB m W1 F1 M1 A1 N1).
+  - exact (rule_of lp bm bc oc0 SafeB mu W2 F2 M2 A2 N2).
 Qed.
 Local Transparent FUEL.
 

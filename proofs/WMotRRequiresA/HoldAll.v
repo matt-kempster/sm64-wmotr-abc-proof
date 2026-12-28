@@ -54,7 +54,7 @@ Hypothesis Hsp_ts : StepFree.step_row_f G (StepFree.nr9 G) An (ObjLoop.in_ring_l
 Hypothesis Hspine : forall b j, fblk b -> (j < 27)%nat -> j <> 11%nat -> j <> 16%nat ->
   OP.srel G (OP.uo_env b) (fun m => AA (HF.fro j) m /\ OP.nrv G b m) (fun m => AA (nth j HF.ends Se) m /\ OP.nrv G b m) (nth j HF.cps Sskip).
 (* ---- Mario ---- *)
-Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
+Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> An m' -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
   NW.H5 lp bm bc oc0 SafeB pool la Sn1 m'.
 (* ---- EX ---- *)
 Lemma Hex_ter : OP.call_rel G (fun m => AA Sc m /\ X5 Sc m) EX OLP._update_terrain_objects.
@@ -75,9 +75,9 @@ Theorem h_nonterrain2 : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m /\ CB m) (f
 Proof.
   assert (R : OP.call_rel G (NW.FS lp bm bc oc0 SafeB pool la Sn0) (NW.FS lp bm bc oc0 SafeB pool la Sn1) OLP._update_non_terrain_objects)
     by (eapply NonTerTurn.nonter_all; eassumption).
-  intros bf fd m vargs t m' vr S F (Ha & (Hh & (P1 & P2 & P3 & P4)) & Cb) E.
-  destruct (R bf fd m vargs t m' vr S F (conj Ha (conj Hh (conj P1 (conj P2 (conj P3 (conj P4 Cb)))))) E) as (Ha' & Hh' & Q1 & Q2 & Q3 & Q4 & _).
-  exact (conj Ha' (conj Hh' (conj Q1 (conj Q2 (conj Q3 Q4))))).
+  intros bf fd m vargs t m' vr S F (Ha & (Hh & (P1 & P2 & P3 & P4 & P5)) & Cb) E.
+  destruct (R bf fd m vargs t m' vr S F (conj Ha (conj Hh (conj P1 (conj P2 (conj P3 (conj P4 (conj P5 Cb))))))) E) as (Ha' & Hh' & Q1 & Q2 & Q3 & Q4 & Q5 & _).
+  exact (conj Ha' (conj Hh' (conj Q1 (conj Q2 (conj Q3 (conj Q4 Q5)))))).
 Qed.
 Theorem h_nonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m /\ CB m) (X5 Sn1) OLP._update_non_terrain_objects.
 Proof. intros bf fd m vargs t m' vr S F H E. exact (proj2 (h_nonterrain2 bf fd m vargs t m' vr S F H E)). Qed.
@@ -100,12 +100,12 @@ Lemma c15 : HoldBody.ccs (nth 15 HF.cps Sskip) = true.
 Proof. vm_compute. reflexivity. Qed.
 Theorem h_cb15 : forall b, fblk b -> OP.srel G (OP.uo_env b) (fun m => (AA Sn0 m /\ OP.nrv G b m) /\ X5 Sn0 m /\ CB m) CB (nth 15 HF.cps Sskip).
 Proof.
-  intros b Fb le m t le' m' out ((Ha & (_ & Hn)) & (Hh & (P1 & P2 & P3 & P4)) & Cb) X.
+  intros b Fb le m t le' m' out ((Ha & (_ & Hn)) & (Hh & (P1 & P2 & P3 & P4 & P5)) & Cb) X.
   assert (Q : NW.FS lp bm bc oc0 SafeB pool la Sn0 m').
-  { refine (proj1 (HoldBody.ccs_safe lp H12 b (NW.FS lp bm bc oc0 SafeB pool la Sn0) _ _ c15 _ _ _ _ _ _ (conj (conj Ha (conj Hh (conj P1 (conj P2 (conj P3 (conj P4 Cb)))))) Hn) X)).
+  { refine (proj1 (HoldBody.ccs_safe lp H12 b (NW.FS lp bm bc oc0 SafeB pool la Sn0) _ _ c15 _ _ _ _ _ _ (conj (conj Ha (conj Hh (conj P1 (conj P2 (conj P3 (conj P4 (conj P5 Cb))))))) Hn) X)).
     intros m0 m2 (A0 & H0) N0 U. split; [ eapply HoldBody.pc_blind; eassumption | ].
     eapply NW.blind_h5; try eassumption. left; reflexivity. }
-  exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Q)))))).
+  exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Q))))))).
 Qed.
 (* CLAUSE H (WITH EX) THROUGH THE REAL update_objects *)
 Theorem uo_all : forall m vargs t m' vr, A m -> X5 Sb m ->

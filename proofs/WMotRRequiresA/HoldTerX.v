@@ -15,7 +15,7 @@ From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require SurfObj ObjWorld ObjPhase ObjLoop StepFree ObjRing ClearKeep CollWalk FpuFloor FpuValue.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame HoldTer HoldRow HoldWalk.
-From SM64.Proofs.WMotRRequiresA Require LidPlace LidUpd HoldMore SurfRel SurfMore WallRow SurfSame WallOff BuddyPlace BuddyEnv EnvStage EnvUnl ObjLists NonTerWalk OtherKeep ListRel SpawnWalk TerWalk HoldEx SavePin.
+From SM64.Proofs.WMotRRequiresA Require LidPlace LidUpd HoldMore SurfRel SurfMore WallRow SurfSame WallOff BuddyPlace BuddyEnv EnvStage EnvUnl ObjLists NonTerWalk OtherKeep ListRel SpawnWalk TerWalk HoldEx SavePin MarioStill.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -175,8 +175,16 @@ Proof.
     intros L k HL Hk. destruct (Q L k HL Hk) as (A1 & A2). destruct (Z.eq_dec k k0) as [E1 | N]; [ exfalso | exact (A2 N) ].
     pose proof (A1 E1) as E2. subst L. unfold OL.nt_rings in HL. cbn [In] in HL. lia.
 Qed.
+Lemma t_mf : MarioStill.mflg G m -> MarioStill.mflg G m'.
+Proof.
+  intros H. destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & Lm & _). pose proof (ObjLoop.ring_k _ _ _ _ 0%nat _ Vr ltac:(unfold OW.NLIST; lia) I1) as Hkm.
+  destruct (H pool gmo km Hp Hmo Hkm Lm) as (f & Lf & Z0). apply (MarioStill.mf_of G m' pool gmo km Hp Hmo Hkm).
+  - apply (cgb _ OLP._gMarioObject); [ vm_compute; reflexivity | exact Hmo | exact Lm ].
+  - exists f. split; [ | exact Z0 ].
+    exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' km Mint32 140 _ K I1 (ne_k0 0%nat km ltac:(lia) I1) ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(left; cbn [size_chunk]; lia) Lf).
+Qed.
 Theorem keep_ex : EX m -> EX m'.
-Proof. intros (B & C & D & E). exact (conj (t_more B) (conj (t_place C) (conj (t_env D) (t_lists E)))). Qed.
+Proof. intros (B & C & D & E & Ef). exact (conj (t_more B) (conj (t_place C) (conj (t_env D) (conj (t_lists E) (t_mf Ef))))). Qed.
 End KEEP.
 
 (* ---- 2. the holes: one real cur_obj_update_behavior ---- *)

@@ -56,7 +56,7 @@ Notation act_kept := (act_kept pool k0).
 Variable S0 : ident.
 Variable IST : nat -> mem -> Prop.
 Variable ISTx : nat -> mem -> Prop.
-Hypothesis Icu : forall i m m', fr CU m m' -> IST i m -> IST i m'.
+Hypothesis Icu : forall i m m', BX.PfkN lp pool oo bcc m m' -> IST i m -> IST i m'.
 Hypothesis Xcu : forall i m m', fr CU m m' -> ISTx i m -> ISTx i m'.
 Hypothesis Xcur : forall i m, ISTx i m -> cur m.
 Hypothesis Ibw : forall i m, IST i m -> BW m.
@@ -65,14 +65,18 @@ Notation INVx := (fun (st : BhvVM.vst) (m : mem) => ISTx (v_i st) m).
 Notation QL := (fun st : BhvVM.vst => v_s st = S0).
 Notation row := (BX.cmd_row_op lp pool oo bcc INV INVx QL).
 Notation pf_cu := (SlotUpd.pf_cu lp pool bcc k0).
+Notation pfk_cu := (SlotUpd.pfk_cu lp pool bcc k0).
 
 (* ---- 1. the whole update, from its rows ---- *)
 Section RUN.
 Hypothesis tab_s : forall st l st', In st vm_tab -> v_s st = S0 -> succs st = Some l -> In st' l -> v_s st' = S0.
 Hypothesis Rows : forall op, row op.
-Theorem slot_run : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->
+(* the prologue, seen by the ghost: only his PreHole cells differ *)
+Definition PRE (m0 m : mem) : Prop := exists g1, (Ple (Mem.nextblock g1) (Mem.nextblock m0) /\ Mem.unchanged_on (BX.Pfr pool oo bcc) g1 m /\ BX.nvB (BX.scr_b lp) g1 m)
+  /\ PreKeep.CH pool k0 PreKeep.PreHole (fun _ : block => False) m0 g1.
+Theorem slot_run_g : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->
   In st vm_tab -> v_s st = S0 -> BX.Vo lp pool oo m0 st -> cur m0 -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) ->
-  (forall m, fr PRg m0 m -> act_kept m0 m -> IST (v_i st) m) ->
+  (forall m, fr PRg m0 m -> act_kept m0 m -> PRE m0 m -> IST (v_i st) m) ->
   exists st' bF le m3 t3 le3 m6 out, In st' vm_tab /\ v_s st' = S0 /\ ISTx (v_i st') m3 /\ BX.Vo lp pool oo m3 st'
     /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m'.
 Proof.
@@ -95,10 +99,14 @@ Proof.
   destruct (PreKeep.pre_walk lp H12 Hsq bco pool k0 bcc (Mem.nextblock mA) Hco Hk0 Npg Nbp mA _ _ _ _ _ _
     (conj (conj (Ple_refl _) (conj (Mem.unchanged_on_refl _ _) (BX.nvB_refl _ _))) (conj VPA (LA _ _ _ _ Lc))) XP)
     as (g1 & ((_ & U1 & _) & _ & C1 & _ & (U2 & _ & _)) & T).
+  assert (PG : PRE m0 qm1).
+  { destruct (PreKeep.pre_walk lp H12 Hsq bco pool k0 bcc (Mem.nextblock m0) Hco Hk0 Npg Nbp m0 _ _ _ _ _ _
+      (conj (conj (Ple_refl _) (conj (Mem.alloc_unchanged_on _ _ _ _ _ _ HA) (BX.nvB_alloc _ _ _ _ _ _ HA))) (conj (gv _ _ Hp) (LA _ _ _ _ Lc))) XP)
+      as (g2 & (W & _ & _ & C2 & _) & _). exists g2. exact (conj W C2). }
   assert (R : fr PRg mA qm1) by (exact (un_rg pool k0 _ _ _ _ U2 (fun i H => H))).
   assert (R0 : fr PRg m0 qm1) by (eapply fr_trans; [ eapply fr_impl; [ | exact FA ]; intros ? ? _ [] | exact R ]).
   assert (I1 : IST (v_i st) qm1).
-  { apply (I0 _ R0). destruct T as [T | (a & p & Nap & L1 & L2 & _)].
+  { apply (I0 _ R0); [ | exact PG ]. destruct T as [T | (a & p & Nap & L1 & L2 & _)].
     - left. intros d x Hd L. apply LA in L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U1).
       + intros i Hi. cbn [size_chunk] in Hi. split; [ exact (not_eq_sym Nbp) | intros (_ & Q); unfold OW.O_CMD in Q; cbn [In] in Hd; lia ].
       + change (Mem.load Mint32 g1 pool (oo + d) = Some x). change (forall off0, In off0 [332; 396; 340] -> Mem.load Mint32 g1 pool (oo + off0) = Mem.load Mint32 mA pool (oo + off0)) in T.
@@ -112,7 +120,7 @@ Proof.
   apply RA.seq_inv in XR as [(r1 & re1 & rm1 & r2 & Y1 & Y2) | (Y1 & Xn)]; [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y1 eq_refl)) ].
   apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N1) in Y1.
   destruct (BX.copyin lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg _ _ _ _ _ _ st Y1 (bw_o _ _ _ _ _ (Ibw _ _ I1)) V1 Hst) as (_ & HVc & Uc).
-  pose proof (Icu _ _ _ (pf_cu _ _ Uc) I1) as I2.
+  pose proof (Icu _ _ _ Uc I1) as I2.
   assert (Lp : forall le mx tx le' mz out, exec_stmt function_entry2 G (PTree.set BS._filler (bF, tarray tuchar 4) empty_env) le mx BX.DLOOP tx le' mz out ->
     VM mx st -> IST (v_i st) mx -> out = Out_normal /\ exists st', In st' vm_tab /\ v_s st' = S0 /\ VM mz st' /\ ISTx (v_i st') mz).
   { intros lx mx tx ly mz ox Y V I. apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N2) in Y.
@@ -129,6 +137,14 @@ Proof.
   apply fr_frees in HF.
   assert (FF : fr (fun b _ => b = bF) m6 m') by (eapply fr_impl; [ | exact HF ]; intros b z _ [E | []]; symmetry; exact E).
   do 8 eexists. split; [ exact Hst' | split; [ exact HQ' | split; [ exact (Xcu _ _ _ (pf_cu _ _ U3) X2) | split; [ exact V3 | split; [ exact Y6 | split; [ exact HnF | exact FF ] ] ] ] ] ].
+Qed.
+Theorem slot_run : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->
+  In st vm_tab -> v_s st = S0 -> BX.Vo lp pool oo m0 st -> cur m0 -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) ->
+  (forall m, fr PRg m0 m -> act_kept m0 m -> IST (v_i st) m) ->
+  exists st' bF le m3 t3 le3 m6 out, In st' vm_tab /\ v_s st' = S0 /\ ISTx (v_i st') m3 /\ BX.Vo lp pool oo m3 st'
+    /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m'.
+Proof.
+  intros m0 t m' vr st H I E V C gv I0. exact (slot_run_g m0 t m' vr st H I E V C gv (fun m R A _ => I0 m R A)).
 Qed.
 
 End RUN.
@@ -174,13 +190,13 @@ Ltac hdl op id f Hid Hhb Hfd Hev :=
   rewrite (BX.fun_bs lp H12 id f ltac:(vm_compute; reflexivity) _ _ Hhb Hfd) in Hev; clear E.
 Ltac pre B := intros m st w id hb fd t m' vr Hst HQ HV HI Hw Ho Hid Hhb Hfd Hev; cbv beta in HQ, HI; pose proof (Ibw _ _ HI) as B.
 Lemma step_i2 : forall st w m m1 m' l st', In st vm_tab -> v_s st = S0 -> word_at (v_s st) (v_i st) = Some w -> succs st = Some l -> In st' l ->
-  EFF2 (v_i st) w m m1 -> IST (v_i st) m -> Z.shiftr w 24 <> 9 -> PF m1 m' -> IST (v_i st') m'.
+  EFF2 (v_i st) w m m1 -> IST (v_i st) m -> Z.shiftr w 24 <> 9 -> BX.PfkN lp pool oo bcc m1 m' -> IST (v_i st') m'.
 Proof.
   intros st w m m1 m' l st' Hst HQ Hw Hs Hin E HI N U. rewrite HQ in Hw. pose proof (Istep st w m m1 l st' Hst HQ Hw Hs Hin E HI) as Q.
-  destruct (Z.eqb_spec (Z.shiftr w 24) 9) as [E9 | _]; [ contradiction | ]. exact (Icu _ _ _ (pf_cu _ _ U) Q).
+  destruct (Z.eqb_spec (Z.shiftr w 24) 9) as [E9 | _]; [ contradiction | ]. exact (Icu _ _ _ U Q).
 Qed.
 Lemma fin2 : forall op st w m m1 m' l st', Z.shiftr w 24 = op -> op <> 9 -> In st vm_tab -> v_s st = S0 -> word_at (v_s st) (v_i st) = Some w -> succs st = Some l -> In st' l ->
-  VM m' st' -> IST (v_i st) m -> PF m1 m' -> EFF2 (v_i st) w m m1 ->
+  VM m' st' -> IST (v_i st) m -> BX.PfkN lp pool oo bcc m1 m' -> EFF2 (v_i st) w m m1 ->
   exists l0 st0, succs st = Some l0 /\ In st0 l0 /\ VM m' st0 /\ BX.INVv INV INVx (Vint (Int.repr 0)) st0 m'
     /\ (Vint (Int.repr 0) = Vint (Int.repr 0) \/ (Vint (Int.repr 0) = Vint (Int.repr 1) /\ In op BX.brk_ops)).
 Proof.

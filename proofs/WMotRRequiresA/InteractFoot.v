@@ -172,7 +172,7 @@ Definition mpi_kept : list ident :=
   (* 2026-12-24: and every global the frame world reads (HoleX.safe_ids) *)
   ++ HoleX.safe_ids
   (* 2026-12-26: and those Mario's footprint keeps (MarioFoot.MF), gTimeStopState too *)
-  ++ MarioFoot.mf_ids ++ [MarioFoot.TSS].
+  ++ MarioFoot.mf_ids ++ [MarioFoot.TSS] ++ [camera._gCameraMovementFlags].
 
 (* the audio heap's globals (FfWorld.aud_w): kept by every handler but
    interact_cap (its music); the walks check them, and FP keeps the part KX *)
@@ -560,10 +560,12 @@ Definition raw_o_ok (idx : Z) : bool := Z.eqb idx 43.
 (* Mario's own object *)
 Definition raw_mo_ok (idx : Z) : bool :=
   let lo := 136 + 4 * idx in
-  ((lo + 4 <=? 304) || (308 <=? lo)) && ((lo + 4 <=? 460) || (464 <=? lo)) && ((lo + 4 <=? 524) || (528 <=? lo))
+  ((lo + 4 <=? 304) || (308 <=? lo)) && ((lo + 4 <=? 460) || (504 <=? lo)) && ((lo + 4 <=? 524) || (528 <=? lo))
   (* C15: oPosY [164,168) is kept too (a collided pole's base) *)
   && ((lo + 4 <=? 160) || (172 <=? lo))
-  && ((lo + 4 <=? 308) || (312 <=? lo)).
+  && ((lo + 4 <=? 308) || (312 <=? lo))
+  (* oFlags, respawnInfo (MarioFoot.mf_his) *)
+  && ((lo + 4 <=? 140) || (144 <=? lo)) && ((lo + 4 <=? 604) || (608 <=? lo)).
 Definition s_raw (c : HC) (lv : expr) : bool :=
   match raw_shape lv with
   | Some (x, fu, ety, idx) =>
@@ -815,12 +817,12 @@ Section IF.
   Definition slot_prot (k d : Z) : Prop :=
     (k = km /\ 112 <= d < 136)
     \/ (coll_at k /\ 304 <= d < 308)
-    \/ (460 <= d < 464) \/ (524 <= d < 528)
+    \/ (460 <= d < 504) \/ (524 <= d < 528)   (* the script VM's words, respawnInfoType; behavior *)
     (* C15: in every slot oPosY, hitboxHeight, hitboxDownOffset (a collided
        pole's coll_pole_ok cells: no handler writes them) *)
     \/ (164 <= d < 168) \/ (504 <= d < 512) \/ (520 <= d < 524)
     (* 2026-12-24: every slot's header (gfx), and Mario's own oInteractStatus *)
-    \/ (0 <= d < 136) \/ (k = km /\ 308 <= d < 312)
+    \/ (0 <= d < 136) \/ (k = km /\ (308 <= d < 312 \/ 140 <= d < 144 \/ 604 <= d < 608 \/ 160 <= d < 172))   (* oFlags, respawnInfo, oPosX .. oPosZ *)
     (* 2026-12-26: a collided object keeps all but its oInteractStatus *)
     \/ (k <> km /\ (d < 308 \/ 312 <= d))
     (* one handler's call: his object's oPosX .. oPosZ *)

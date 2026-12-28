@@ -558,7 +558,7 @@ Section MK.
       { apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hbm)). intros i Hi.
         apply (IF.nfp_bm lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn). unfold IF.bm_prot, MARIOOBJ_OFF in *. cbn [size_chunk] in Hi. lia. }
       split; [| intros b S; apply (GL MarioFoot.TSS b);
-                 [ unfold IF.mpi_kept; rewrite !in_app_iff; do 3 right; left; reflexivity | exact S | |];
+                 [ unfold IF.mpi_kept; rewrite !in_app_iff; do 3 right; left; left; reflexivity | exact S | |];
                  intros ->; [pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as X | pose proof (Genv.genv_vars_inj _ _ _ S Hpb) as X];
                  vm_compute in X; discriminate X].
       apply (MarioFoot.mf_dyn ge bm m m' pb oo0 Hf HL (Mem.unchanged_on_nextblock _ _ _ U) Hmo).
@@ -599,6 +599,24 @@ Section MK.
         + left. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hpb)). intros i Hi.
           replace i with (k * 608 + (i - k * 608)) by lia. unfold MarioFoot.MF_IST in Hi. cbn [size_chunk] in Hi.
           apply (IF.nfp_other lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn); [change IF.SLOT with 608; lia | exact Nk | exact NC].
+      - intros _ k d ch Rk N (D1 & D2 & D3). assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).
+        unfold MarioFoot.MF_IST in D3. apply KP; [exact D1 | exact D2 |]. intros i Hi. unfold IF.slot_prot. do 9 right. left. split; [exact Nk | lia].
+      - intros d ch I. rewrite Uk.
+        assert (B : (4 <= d /\ d + size_chunk ch <= 136) \/ (140 <= d /\ d + size_chunk ch <= 144) \/ (460 <= d /\ d + size_chunk ch <= 504)
+                    \/ (524 <= d /\ d + size_chunk ch <= 528) \/ (604 <= d /\ d + size_chunk ch <= 608) \/ (160 <= d /\ d + size_chunk ch <= 172)).
+        { clear - I. unfold FfKeepCheck.own_cells in I. cbn [In] in I.
+          repeat (destruct I as [I | I]; [injection I as <- <-; cbn [size_chunk]; lia |]). destruct I. }
+        apply KP; [lia | lia |]. intros i Hi. unfold IF.slot_prot. lia.
+      - apply MarioFoot.flg_same. intros b S. apply (GL camera._gCameraMovementFlags b).
+        + unfold IF.mpi_kept. rewrite !in_app_iff. do 4 right. left. reflexivity.
+        + exact S.
+        + intros ->. pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as X. vm_compute in X. discriminate X.
+        + intros ->. pose proof (Genv.genv_vars_inj _ _ _ S Hpb) as X. vm_compute in X. discriminate X.
+      - apply MarioFoot.tnum_same. intros b S. apply (GL MarioFoot.TSS b).
+        + unfold IF.mpi_kept. rewrite !in_app_iff. do 3 right. left. left. reflexivity.
+        + exact S.
+        + intros ->. pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as X. vm_compute in X. discriminate X.
+        + intros ->. pose proof (Genv.genv_vars_inj _ _ _ S Hpb) as X. vm_compute in X. discriminate X.
     Qed.
   End STEP.
 End MK.

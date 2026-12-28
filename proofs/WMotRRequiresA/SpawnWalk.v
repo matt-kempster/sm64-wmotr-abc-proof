@@ -614,6 +614,14 @@ Section SOUND.
         try (match goal with Hz : access_mode _ = _ |- _ => cbn in Hz; discriminate Hz end).
       eexists. split; [ eassumption | reflexivity ].
     Qed.
+    Lemma adr_glob : forall s t ty v, mem_i s lv = false -> eval_expr G e le m (Eaddrof (Evar s t) ty) v ->
+      exists b, Genv.find_symbol G s = Some b /\ v = Vptr b Ptrofs.zero.
+    Proof.
+      intros s t ty v Hlv Hev. inv Hev; [ | match goal with Hx : eval_lvalue _ _ _ _ (Eaddrof _ _) _ _ _ |- _ => inv Hx end ].
+      match goal with Hx : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hx end.
+      { match goal with Hx : e ! s = Some _ |- _ => destruct (proj1 HE _ _ _ Hx) as (_ & _ & E); congruence end. }
+      eexists. split; [ eassumption | reflexivity ].
+    Qed.
     Lemma cast_pp : forall b o ty1 ty2 v, sem_cast (Vptr b o) ty1 ty2 m = Some v -> ptr_ty ty2 = true -> v = Vptr b o.
     Proof. intros b o ty1 ty2 v H H2. destruct ty2; try discriminate H2. exact (CensusV2.sem_cast_vptr_ptr _ _ _ _ _ _ _ H).
   Qed.
@@ -646,9 +654,10 @@ Section SOUND.
           inv Hev; [ | match goal with Hl' : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl' end ].
           match goal with Hg : le ! _ = Some _ |- _ => destruct (t_b _ _ _ _ _ _ T _ _ Hg H) as (s & b & Hin & Sb & ->) end.
           exists s, b. split; [ exact Hin | split; [ exact Sb | exact (cast_pp _ _ _ _ _ Hc Hty) ] ].
-      - apply andb_prop in H as [Hty H]. destruct a'; try discriminate H. destruct t; try discriminate H.
-        apply andb_prop in H as [H1 H2]. apply negb_true_iff in H2. apply Pos.eqb_eq in H1. subst i.
-        destruct (arr_glob _ _ _ _ _ H2 Hev) as (b & Sb & ->). exists b. split; [ exact Sb | exact (cast_pp _ _ _ _ _ Hc Hty) ].
+      - apply andb_prop in H as [Hty H]. destruct a'; try discriminate H; [ destruct t; try discriminate H | destruct a'; try discriminate H ];
+          apply andb_prop in H as [H1 H2]; apply negb_true_iff in H2; apply Pos.eqb_eq in H1; subst i;
+          [ destruct (arr_glob _ _ _ _ _ H2 Hev) as (b & Sb & ->) | destruct (adr_glob _ _ _ _ H2 Hev) as (b & Sb & ->) ];
+          (exists b; split; [ exact Sb | exact (cast_pp _ _ _ _ _ Hc Hty) ]).
       - apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
         destruct (cint a') as [k|] eqn:Ec; [ | discriminate H3 ]. apply Int.same_if_eq in H3. subst k.
         rewrite (proj2 (proj2 (SE _ _ Hev)) n Ec) in Hc.

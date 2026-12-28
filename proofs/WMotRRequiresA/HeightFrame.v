@@ -80,7 +80,7 @@ From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld Platfor
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
 From SM64.Proofs.WMotRRequiresA Require FpuValue ObjStores.
-From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal.
+From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow.
 From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
@@ -1948,8 +1948,12 @@ Section HeightLinked12.
   (* ---- THE LID RULE'S ROWS (2026-12-27) ----
      sqrtf's value on ordinary numbers (TRUST 3.5), and one real update of
      Mario (HoldReal).  The boxes' and the cannon lid's updates are proved. *)
-  Hypothesis Hsqrtf_val : FpuValue.sqrtf_value.
-  Hypothesis Hmario_turn : HoldReal.mario_turn_row lp bm bc oc0 SafeB.
+  Hypothesis Hsqrtf_val : SqrtIeee.sqrtf_ieee.
+  (* one real update of Mario keeps the lid rule *)
+  Lemma Hmario_turn : HoldReal.mario_turn_row lp bm bc oc0 SafeB.
+  Proof.
+    exact (EmaRow.mario_turn_real lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float Hsqrtf_val).
+  Qed.
   Notation LR := (HoldReal.lid_rule lp bm bc oc0 SafeB).
   (* the drawing code: from the cells seg_rest_spec lists (HoldRest) *)
   Lemma h_rest_linked12 : forall m m', at_cut bm MWF Phi OWl m -> LR m -> seg_rest_spec lp bm MWF Phi OWl m m' -> LR m'.
@@ -1967,7 +1971,7 @@ Section HeightLinked12.
               Genv.find_symbol (lp_ge lp) object_list_processor._gObjectListArray = Some la ->
               Pobjl m' /\ HoldFrame.X5 lp bm bc oc0 SafeB pool la (NonTerWalk.EX lp) HoldFrame.Se m').
     { intros pool la Sp Sl.
-      exact (HoldReal.objects_real lp H12 Hsqrtf_val Hsqrtf bm bc oc0 SafeB Hbm_sym HSafeB_syms Hbc_sym Hoc0 pool la Sp Sl
+      exact (HoldReal.objects_real lp H12 (SqrtIeee.sqrtf_ieee_value Hsqrtf_val) Hsqrtf bm bc oc0 SafeB Hbm_sym HSafeB_syms Hbc_sym Hoc0 pool la Sp Sl
                obj_step_terrain (obj_step_nonterrain Hh _ (or_introl eq_refl)) (obj_step_nonterrain Hh _ (or_intror eq_refl))
                (HoldSpine.spine lp H12 bm bc oc0 SafeB obj_clock_linked12 (fun f => @obj_stores_linked12 f) obj_debug_linked12
                   obj_surfaces_linked12 obj_platform_linked12 obj_collisions_linked12 obj_unload_linked12 obj_mplat_linked12)

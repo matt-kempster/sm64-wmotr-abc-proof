@@ -20,6 +20,7 @@ From SM64.Proofs Require Import Interp.SymExec2 Interp.LinkGenv MarioModel.Linke
 From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirSplit AirXc AirRun AirSum
   FfRun KbRun WithGe MvKeep KbRow MovSplit StatSplit MvRun MvJoin MvRow ProRows StCut StWk.
+From SM64.Proofs.WMotRRequiresA Require AudioInv.
 From SM64.Proofs.WMotRRequiresA Require Import PoolData ScmHole StaCan.
 From SM64.Proofs.WMotRRequiresA Require StRow.
 Import ListNotations.
@@ -56,6 +57,7 @@ Local Notation G := (globalenv lp).
 Hypothesis Hdma : os_dma_floor.
 Hypothesis Hsq : sqrtf_spec.
 Hypothesis Hsqf : sqrtf_float.
+Hypothesis Hlsai : AudioInv.ls_frame_ai lp.
 Variable bm : block.
 Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 Variable MWF : mem -> Prop.
@@ -69,7 +71,7 @@ Lemma hwb_step : forall s m0 le m t le' m' out, xs le m s t le' m' out -> Iv m0 
   (out = Out_normal \/ exists r, out = Out_return r) /\ Iv m0 m' le'.
 Proof.
   intros s m0 le m t le' m' out X J Hh. destruct (hw [] s) as [k |] eqn:E; [| discriminate Hh].
-  exact (hw_step lp H12 Hsq bm Hbm s k E m0 le m t le' m' out X J).
+  exact (hw_step lp H12 Hsq Hlsai bm Hbm s k E m0 le m t le' m' out X J).
 Qed.
 
 (* the floor is no SURFACE_LOOK_UP_WARP *)
