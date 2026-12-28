@@ -706,6 +706,7 @@ proofs/WMotRRequiresA/Unwired/EmaRest.v
 proofs/WMotRRequiresA/Unwired/EmaCall.v
 proofs/WMotRRequiresA/Unwired/EmaTurn.v
 proofs/WMotRRequiresA/Unwired/EmaAfter.v
+proofs/WMotRRequiresA/Unwired/EmaEnt.v
 proofs/WMotRRequiresA/Unwired/EmaEmb.v
 proofs/WMotRRequiresA/CoinNat.v
 proofs/WMotRRequiresA/CoinHold.v
