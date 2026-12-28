@@ -271,12 +271,14 @@ Theorem obj_w_unload : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs 
   (* every slot's node type (ObjWorld.node24) *)
   (forall j, 0 <= j < OW.NSLOT ->
      Mem.load Mint16signed m' pool (j * OW.OSZ + 0) = Mem.load Mint16signed m pool (j * OW.OSZ + 0)) ->
+  (* FIX (2026-12-28): the other slots' scale (@48) *)
+  (forall j, j <> k -> Mem.load Mfloat32 m' pool (j * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 m pool (j * OW.OSZ + OW.O_SCALEY)) ->
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m' (ObjRing.upd rs i (l1 ++ l2)) (k :: fs).
 Proof.
   intros ge bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2 S1 S2 S3 S4 S5 S6 S7 C Hi El (N1 & N2 & N3 & N4) R' F' G' A'
-    K KN Kbm KSc Ku K24.
+    K KN Kbm KSc Ku K24 KRs.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca].
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
   assert (PC : forall j, 0 <= j < OW.NSLOT -> OW.pty pool m j -> OW.pc_run ge pool m j \/ OW.off0 pool m j)
@@ -590,4 +592,15 @@ Proof.
     split; [ exact (Inw j Hj) | split ].
     + exact (OW.pc_run_ext ge pool m' m j (fun id _ => eq_sym (runs_u ge pool k m m' Ku j Nj id)) P).
     + apply (SK pool k m m' Ku j Nj); ks.
+  - (* FIX (2026-12-28): the slots still listed *)
+    intros j Hj. pose proof (Nn j Hj) as Nj.
+    apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | exact (Cfix j (Inw j Hj)) ].
+    + intros id _. exact (runs_u ge pool k m m' Ku j Nj id).
+    + intros x R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
+      rewrite (Ku Mint32 x OW.O_CMD) in R by ks. exact R.
+    + intros _ a Ha. rewrite <- !Z.add_assoc. apply (SK pool k m m' Ku j Nj);
+        unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; ks.
+    + apply (SK pool k m m' Ku j Nj); ks.
+    + apply (SK pool k m m' Ku j Nj); ks.
+    + intros _. exact (KRs j Nj).
 Qed.

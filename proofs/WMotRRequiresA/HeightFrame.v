@@ -1822,7 +1822,7 @@ Section HeightLinked12.
     { apply Ptrofs.unsigned_repr. unfold ObjWorld.OSZ, ObjWorld.NSLOT in *.
       change Ptrofs.max_unsigned with 4294967295. lia. }
     rewrite Uo in LD.
-    apply (PollKeep.obj_w_slots m m' (lp_ge lp) bm); [ | | | | | exact How ].
+    apply (PollKeep.obj_w_slots m m' (lp_ge lp) bm); [ | | | | | | exact How ].
     3: { intros b Hb ch z. apply LD.
          - intros (id & _ & Hs). pose proof (Genv.genv_symb_range _ _ Hs) as R. unfold Plt, Ple in *. lia.
          - left. intro E. subst b. pose proof (Genv.genv_symb_range _ _ S1) as R. unfold Plt, Ple in *. lia. }

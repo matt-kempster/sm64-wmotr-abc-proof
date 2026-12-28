@@ -294,7 +294,7 @@ Section DK.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -468,6 +468,13 @@ Section DK.
       assert (Nk : k <> k0).
       { destruct P as [P | P]; rewrite runs_d in P; apply (ne_of_runs k _ P); unfold act_scr; cbn [In]; tauto. }
       split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P) | apply Kd; sd ] ].
+    - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      + intros k id _. apply runs_d.
+      + intros k _ a Ha. rewrite <- !Z.add_assoc. apply Kd; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sd.
+      + intros k. apply Kd; sd.
+      + intros k. apply Kd; sd.
+      + intros k _. unfold OW.O_SCALEY. apply Kd; sd.
   Qed.
 End DK.
 

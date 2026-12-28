@@ -836,7 +836,7 @@ Section CK.
       destruct (Hst bp v' Hbp Hl0) as [Hz | (pb & po & -> & Hpb & Hk & Hal)]; [ left; exact Hz | right ].
       exists pb, po. split; [ reflexivity | split; [ exact Hpb | split; [ | exact Hal ] ] ].
       intros k Hk0. cbn [Mem.loadv] in *. rewrite (Hld _ _ _ (NX _ _ Hpb eq_refl)). exact (Hk k Hk0). }
-    apply (PollKeep.obj_w_slots_g m m2 G bm); [ | | | | | | exact How ].
+    apply (PollKeep.obj_w_slots_g m m2 G bm); [ | | | | | | intros pool Hs k _; apply Hld; exact (NX _ _ Hs eq_refl) | exact How ].
     - intros id b Hin Hn Hs ch z. apply Hld. apply (NX id b Hs).
       cbn [PollKeep.ow_xc existsb] in Hn. apply orb_false_iff in Hn as (_ & Hn).
       apply orb_false_iff in Hn as (_ & Hn). apply orb_false_iff in Hn as (Hn & _). exact Hn.
@@ -890,7 +890,7 @@ Section CK.
     assert (Lsa1 : Mem.load Mint32 m1 bsa 0 = Some (Vint (Int.repr OW.NS)))
       by (rewrite (Mem.load_store_same _ _ _ _ _ _ St1); reflexivity).
     assert (How1 : OW.obj_w G bm m1).
-    { apply (PollKeep.obj_w_slots_g m m1 G bm); [ | | | | | | exact How ].
+    { apply (PollKeep.obj_w_slots_g m m1 G bm); [ | | | | | | intros pool' Hs k _; apply LO1; exact (NA _ _ Hs eq_refl) | exact How ].
       - intros id b Hin Hn Hs ch z. apply LO1. apply (NA id b Hs).
         cbn [PollKeep.ow_xc existsb] in Hn. apply orb_false_iff in Hn as (_ & Hn).
         apply orb_false_iff in Hn as (Hn & _). exact Hn.

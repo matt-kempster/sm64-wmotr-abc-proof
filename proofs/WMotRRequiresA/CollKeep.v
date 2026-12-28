@@ -371,7 +371,7 @@ Section CS.
     { intros pool' Hs'. rewrite Sp in Hs'. injection Hs' as <-. intros ch' k' off' H1 H2 H3 H4.
       apply LPs; [ lia | unfold OW.OSZ in H2; exact H2 | right; exact H4 ]. }
     assert (How' : OW.obj_w G bm m2).
-    { apply (PollKeep.obj_w_slots_c m m2 G bm); [ | exact SKc | | | | | | | | | exact How ].
+    { apply (PollKeep.obj_w_slots_c m m2 G bm); [ | exact SKc | | | | | | | | | | exact How ].
       - intros id b Hin Hn Hs ch' z'. apply LO. intros ->.
         assert (E : id = OLP._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst id.
         vm_compute in Hn. discriminate Hn.
