@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Princess’s Secret Slide · Relaunch atlas</title>
+<style>
+:root{--ink:#102f3b;--muted:#47636d;--line:#cedcd9;--teal:#006756;--blue:#345b9e;--dark:#102938;--ice:#f4f7f5;--gold:#fdd577}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ice);color:var(--ink);font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,main,footer{max-width:1380px;margin:auto;padding:0 clamp(12px,3vw,44px)}
+header{padding-top:28px;padding-bottom:18px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(2rem,4.3vw,3.45rem);letter-spacing:-.055em;line-height:1.1;margin:.08em 0 .18em}
+h2{font-size:1.27rem;letter-spacing:-.025em}
+h3{font-size:1rem;font-weight:680;margin-bottom:4px}
+p{max-width:78ch}
+.kicker{font-size:.74rem;font-weight:750;text-transform:uppercase;letter-spacing:.13em;color:var(--teal)}
+.small,small{font-size:.875rem;color:var(--muted)}
+.mono{font-family:ui-monospace,Consolas,monospace}
+button,select,input{font:inherit;color:inherit;background:white;border:1px solid #adc3c2;padding:8px 11px;min-height:39px;border-radius:7px;max-width:100%}
+button,summary,select{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#def4ec}
+button:disabled{opacity:.45;cursor:default}
+a{color:var(--teal)}
+:focus-visible{outline:3px solid #c9551f;outline-offset:2px}
+.card{background:white;border:1px solid var(--line);border-radius:15px;overflow:hidden;min-width:0}
+.tools,.line,.legend,.numbers{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.line{justify-content:space-between}
+.numbers{gap:4px 20px;margin-top:14px;color:var(--muted);font-size:.92rem}
+.numbers b{font-size:1.15rem;color:var(--ink)}
+.tools{padding:13px 15px;align-items:flex-end;margin-bottom:14px}
+label{display:grid;gap:4px;max-width:100%;font-size:.85rem;font-weight:630;color:var(--muted)}
+label>input,label>select{font-weight:450;color:var(--ink);font-size:.95rem}
+label:first-child{flex:1 1 180px}
+.tools button{font-size:.95rem}
+#status{align-self:center;margin-left:auto;color:var(--teal);font-size:.94rem;font-weight:670}
+.layout{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(350px,1fr);gap:16px;align-items:start}
+.map{background:var(--dark);border-color:var(--dark);color:white}
+.map .line{padding:12px 15px 5px}
+.map button{color:#ecf8ff;background:#1d3e50;border-color:#577483;font-size:.88rem;padding:6px 10px;min-height:36px}
+.map button:hover{background:#30586c}
+.map :focus-visible{outline-color:var(--gold)}
+.map .controls{display:flex;flex-wrap:wrap;gap:5px}
+#plot{display:block;width:100%;height:clamp(380px,60vh,720px);touch-action:none;cursor:crosshair;outline-offset:-3px}
+#plot.dragging{cursor:grabbing}
+.polygon{stroke:#0b2534;stroke-width:.7px;vector-effect:non-scaling-stroke;fill:#698291}
+.polygon.controller{fill:#51d4aa}
+.polygon.local{fill:#86aaff}
+.polygon.dim{opacity:.17}
+.polygon.hover{stroke:white;stroke-width:2px}
+.polygon.active{fill:var(--gold);stroke:white;stroke-width:2px;opacity:1}
+.legend{padding:10px 16px;gap:6px 17px;color:#f0f7fa;font-size:.84rem}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend span::before{content:"";width:.78rem;height:.78rem;border-radius:3px;background:var(--dot)}
+#readout,.hint{color:#c9dce2;font-size:.84rem;padding:6px 16px}
+#readout{min-height:2.4rem;background:#193849;overflow-wrap:anywhere}
+.hint{padding-bottom:13px}
+#layers:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 16px;font-size:.86rem}
+#info{padding:clamp(14px,2vw,24px);scroll-margin:10px}
+#info h2{font-size:1.85rem;letter-spacing:-.04em;line-height:1.2}
+.tag{font-size:.8rem;font-weight:680;padding:4px 9px;border-radius:6px;display:inline-block;background:#e9eef0;color:#445964}
+.tag.controller{background:#dcf5eb;color:#005c4d}
+.tag.local{background:#e6edff;color:#2b4783}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin:8px 0}
+.metrics div{display:flex;flex-direction:column;font-size:.84rem;line-height:1.35;color:var(--muted)}
+.metrics b{color:var(--ink);font-size:1.26rem;font-weight:700;letter-spacing:-.035em}
+section+section,#info section{border-top:1px solid var(--line);padding-top:13px;margin-top:13px}
+#info p{font-size:.9rem;color:var(--muted)}
+#info strong{color:var(--ink)}
+#info .meta{margin-top:8px}
+#info .alert{margin-top:6px;color:#904515}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}
+.chips button,.chips span{padding:3px 7px;min-height:27px;background:#eff4f5;color:var(--ink);border:1px solid #ccdcdf;border-radius:5px;font-size:.84rem}
+.chips span{background:#fff7e6;border-color:#ead59d;color:#6e4a0a}
+.chips button:hover{background:#d7efec}
+details{font-size:.91rem;margin-top:8px}
+summary{font-weight:640}
+details[open] summary{margin-bottom:7px}
+#info .coords{font-size:.84rem;white-space:pre-wrap;overflow-wrap:anywhere}
+#directory{margin-top:16px}
+#directory>.line{padding:14px 16px}
+.tablebox{max-height:480px;overflow:auto;position:relative}
+table{border-collapse:separate;border-spacing:0;width:100%;text-align:right;white-space:nowrap;font-size:.92rem}
+td,th{border-top:1px solid #dbe5e5;padding:9px 12px}
+th{position:sticky;top:0;background:#eaf1ef;font-size:.84rem;font-weight:650;z-index:1}
+th button,td button{padding:4px;border:0;background:none;min-height:28px;font-weight:inherit}
+th[aria-sort]{color:#005445}
+th[aria-sort=ascending] button::after{content:" ↑"}
+th[aria-sort=descending] button::after{content:" ↓"}
+th:first-child,td:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+td button{font-weight:700;color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+tbody tr:hover{background:#edf7f5;cursor:pointer}
+tbody tr[aria-current=true]{background:#fff3d5}
+.guide{padding:16px 18px;margin-top:14px}
+.guide p{margin:8px 0 0;font-size:.93rem;max-width:100%}
+footer{padding-top:16px;padding-bottom:30px}
+@media(max-width:850px){
+.layout{grid-template-columns:1fr}
+#plot{height:min(85vw,540px)}
+.tools label{flex:1 1 160px}
+}
+@media(max-width:480px){
+header{padding-top:18px}.tools label{flex:1 1 100%}
+label>input,label>select{font-size:1rem;width:100%}
+#plot{height:88vw}.metrics b{font-size:1.08rem}
+.metrics div{font-size:.8rem}.map .line{gap:6px}
+td,th{padding:7px 8px}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="kicker">Princess’s Secret Slide · PSS-Coq</div>
+<h1>Relaunch atlas</h1>
+<p>Where can Mario land in a butt slide and leave the ground on the next update at more than +200 speed? Select a triangle to compare controller runs, prepared tests and nearby lower floors.</p>
+<div id="totals" class="numbers"></div>
+</header>
+<main>
+<noscript>This local atlas needs JavaScript enabled to display the embedded survey.</noscript>
+<form id="filters" class="card tools">
+<label>Find a floor or wall pair<input id="query" type="search" placeholder="985 or 903/1034" autocomplete="off"></label>
+<label>Evidence<select id="evidence">
+<option value="all">All floors</option>
+<option value="controller">Controller from entry</option>
+<option value="turn">Steering on both tests</option>
+<option value="local">Prepared tests only</option>
+<option value="live">Prepared · live floor below</option>
+<option value="back">Prepared · return from void</option>
+<option value="pairs">Paired wall pushes</option>
+<option value="opposed">Nearly opposite wall normals</option>
+<option value="chain">Prepared · two relaunches</option>
+</select></label>
+<label>First descending contact<select id="contact">
+<option value="all">All slopes</option>
+<option value="steep">Can land on first contact</option>
+<option value="flat">Would rebound first</option>
+</select></label>
+<button type="reset">Clear filters</button>
+<div id="status" role="status"></div>
+</form>
+<div class="layout">
+<div class="card map">
+<div class="line"><h2>Overhead view</h2>
+<div class="controls">
+<button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>
+<button id="focus">Focus floor</button><button id="fit">Full map</button>
+</div></div>
+<svg id="plot" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PSS floor triangles. Positive X points right and positive Z points down. Select by floor number in the table." tabindex="0"></svg>
+<div id="readout" class="mono"></div>
+<div id="layers"></div>
+<div class="legend">
+<span style="--dot:#51d4aa">From entry</span><span style="--dot:#86aaff">Prepared only</span>
+<span style="--dot:#698291">No recorded launch</span><span style="--dot:#fdd577">Selected</span>
+</div>
+<div class="hint">Drag to pan. Use + or − to zoom and arrows to pan with the keyboard. Tap overlapping triangles to see the stack. Faded floors fall outside the filters.</div>
+</div>
+<article id="info" class="card" aria-label="Selected floor" tabindex="-1"></article>
+</div>
+<div class="card" id="directory">
+<div class="line"><h2>Floor index</h2><span class="small">Choose a heading to sort. Select a floor number for details.</span></div>
+<div class="tablebox" tabindex="0" aria-label="Scrollable floor list">
+<table aria-label="Relaunch evidence by landing floor">
+<thead><tr id="columns"></tr></thead><tbody id="rows"></tbody>
+</table>
+</div>
+</div>
+<details class="card guide" open>
+<summary>How to read the evidence</summary>
+<p><strong>Paired pushes.</strong> One wall correction starts at the exact position left by the previous wall within the same quarter. Nearly opposite means the horizontal normal dot product is below −0.9. Four follow-ups on prepared pairs test for a real grounded return above +200. A second launch is tested on the very next update. Counts exclude the separate box-star replay.</p>
+<p><strong>Files.</strong> <a href="relaunch.md">Methods</a> · <a href="relaunch-floors.csv">Floors and inputs</a> · <a href="relaunch-overlaps.csv">Wall pairs</a> · <a href="relaunch-landings.csv">High-speed returns</a></p>
+<p><strong>Timer reset.</strong> A rebound uses the bounce for the current airborne slide. Landing in grounded butt slide clears the timer and bounce flag. Sliding off immediately can start a new airborne slide while the first ground movement still has high speed. The slope label assumes a descending airborne slide with its rebound unused.</p>
+<p><strong>Controller and prepared tests.</strong> A controller run follows inputs from level entry. A prepared test supplies a local starting state. Counts describe tested cases and can include related inputs. A missing result leaves access open. A reset alone does not show a route to the box star.</p>
+<p><strong>Floors and walls.</strong> The map shows landing triangles from above, so surfaces at different heights can overlap. The last supporting triangle can change during the four parts of one movement. Floors 1652 and 1653 are death planes. Seeing one below Mario at departure does not mean he has landed there.</p>
+</details>
+</main>
+<footer class="small">Offline report · Coordinates in game units · Positive X right, positive Z down · All map and survey data are embedded.</footer>
+<script id="survey" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const floors = JSON.parse(el("survey").textContent);
+const byID = new Map(floors.map(r => [r.id, r]));
+const selectedDefault = byID.has(985) ? 985 : floors[0].id;
+const fmt = n => Number(n).toLocaleString("en-US");
+const num = n => n == null ? "—" : Number(n).toFixed(3).replace("-","−");
+const signed = n => n == null ? "—" : (n>0 ? "+" : "")+num(n);
+const safe = text => String(text).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const unique = a => Array.from(new Set(a));
+const plane = n => n===1652 || n===1653;
+const cat = r => r.controller ? "controller" : r.local ? "local" : "none";
+const labels = {controller:"From entry",local:"Prepared only",none:"No recorded launch"};
+const badge = r => '<span class="tag '+cat(r)+'">'+labels[cat(r)]+'</span>';
+const mean = (r,i) => r.v.reduce((a,p)=>a+p[i],0)/3;
+const range = (r,i) => [Math.min(...r.v.map(p=>p[i])), Math.max(...r.v.map(p=>p[i]))];
+const yExtent = r => unique(range(r,1)).join(" to ").replaceAll("-","−");
+const pill = id => byID.has(id)
+  ? '<button data-floor="'+id+'" aria-label="Inspect floor '+id+'">'+id+'</button>'
+  : '<span>'+safe(id)+(plane(id) ? " · void" : "")+'</span>';
+const chips = ids => '<div class="chips">'+unique(ids).map(pill).join("")+'</div>';
+const metric = (value,label) => '<div><b>'+value+'</b>'+label+'</div>';
+const totals = [
+  [floors.length,"landing triangles"],
+  [floors.filter(r=>r.controller).length,"with a controller relaunch"],
+  [floors.filter(r=>cat(r)==="local").length,"with prepared evidence only"],
+  [floors.filter(r=>r.pairs.length).length,"with paired pushes"]
+];
+el("totals").innerHTML=totals.map(([n,label])=>'<span><b>'+fmt(n)+'</b> '+label+'</span>').join("");
+let selected=selectedDefault, filtered=floors, visible=new Set(), stack=[], hover=[];
+let sortBy="id", direction=1;
+const tests = {
+  all:r=>true, controller:r=>r.controller, turn:r=>r.turn, local:r=>cat(r)==="local",
+  live:r=>r.live, back:r=>r.back, pairs:r=>r.pairs.length, opposed:r=>r.opposed, chain:r=>r.chain
+};
+function applyFilters(){
+  const q=el("query").value.trim().replace(/\s+/g,"").replace(/^#/,"");
+  const test=tests[el("evidence").value], slope=el("contact").value;
+  filtered=floors.filter(r=>test(r) && (slope==="all"||r.flat===(slope==="flat"))
+      && (!q || String(r.id).includes(q) || r.pairs.some(p=>String(p).includes(q))));
+  visible=new Set(filtered.map(r=>r.id));
+  el("status").textContent=filtered.length+" of "+floors.length+" floors";
+  stack=[]; hover=[];
+  draw(); details(); index();
+}
+function details(){
+  const r=byID.get(selected), w=r.witness;
+  const controller=r.controller>0;
+  const dead=r.exits.filter(plane),live=r.exits.filter(n=>!plane(n));
+  let html='<div class="line"><h2>Floor '+r.id+'</h2>'+badge(r)+'</div>';
+  if(!visible.has(r.id))html+='<p class="alert">Selected floor is outside the current filters.</p>';
+  html+='<p class="meta">Elevation Y '+yExtent(r)+'. '+(r.flat
+      ? 'A descending slide with a bounce left rebounds here first.'
+      : 'The slope allows a descending slide to land without using a bounce first.')+'</p>';
+  html+='<section><h3>Controller from entry</h3>';
+  if(controller){
+    html+='<div class="metrics">'+metric(fmt(r.controller),"relaunches")+metric(signed(r.peak),"peak speed")+metric(fmt(r.turn),"steer both ways")+'</div>';
+    html+='<p>The steering test tries opposite stick directions on the next update.</p>';
+    if(live.length)html+='<p class="meta"><strong>Live floor below at launch</strong></p>'+chips(live);
+    if(dead.length)html+='<p class="meta"><strong>Death plane below at launch</strong></p>'+chips(dead);
+  }else html+='<p>No controller relaunch recorded from this floor. This leaves access open.</p>';
+  html+='</section><section><h3>Prepared local tests</h3>';
+  if(r.local){
+    html+='<div class="metrics">'+metric(fmt(r.local),"relaunches")+metric(fmt(r.live),"live floor below")+metric(fmt(r.back),"back over a live floor")+'</div>';
+    html+='<p>The return count starts over a death plane and checks for a grounded or airborne slide over a live floor within three neutral updates.</p>';
+  }else html+='<p>No prepared relaunch recorded here.</p>';
+  if(w && w.speed!=null){
+    html+='<p class="meta"><strong>One prepared test</strong></p><p class="mono coords">Touchdown (X, Y, Z)  ('+[w.x,w.y,w.z].map(num).join(", ")+')<br>Exit speed '+signed(w.speed)+' · heading '+safe(w.heading)+'<br>Over '+(plane(w.over)?"death plane ":"floor ")+safe(w.over)+'</p>';
+  }
+  html+='</section><section><h3>Wall pairs in one quarter-step</h3>';
+  if(!r.pairs.length) html+='<p>No pair recorded in the tested departures.</p>';
+  for(const o of r.observations){
+    html+='<p class="meta"><strong>'+safe(o.walls)+'</strong>'+(o.opposed?' · nearly opposite':'')+
+      '<br>From entry '+o.controller+' · prepared '+o.local+'</p>';
+    if(o.landing.length) html+='<p>Prepared return to grounded slide above +200</p>'+chips(o.landing);
+    if(o.again.length) html+='<p>Another immediate launch above +200 from</p>'+chips(o.again);
+  }
+  if(r.id===1510) html+='<p><strong>Separate T11 replay.</strong> With one supplied approach Mario relaunches from 1510 through 903/1034, lands on 1033 and relaunches again to collect the box star with inherited A. Reaching the first landing from entry is open.</p>';
+  html+='</section><section><details><summary>Rocq candidate destinations ('+r.neighbors.length+')</summary><p>Use this list only if '+r.id+' is the last supporting floor and the checked displacement is at most 200 units on each horizontal axis. These lower floors pass a necessary test. Reachability still needs checking.</p>'+chips(r.neighbors)+'</details>';
+  html+='<details><summary>Triangle vertices</summary><p class="mono coords">X, Y, Z<br>'+r.v.map(v=>v.map(n=>String(n).replace("-","−")).join(", ")).join("<br>")+'</p></details></section>';
+  el("info").innerHTML=html;
+}
+const tableCols=[
+  ["id","Floor",r=>r.id],["type","Evidence",badge],["controller","From entry",r=>fmt(r.controller)],
+  ["peak","Peak speed",r=>signed(r.peak)],["turn","Steer both ways",r=>fmt(r.turn)],
+  ["local","Prepared",r=>fmt(r.local)],["live","Live below",r=>fmt(r.live)],
+  ["back","Back from void",r=>fmt(r.back)],["pairs","Wall pairs",r=>r.pairs.length],
+  ["neighbors","Candidates",r=>r.neighbors.length],["top","Highest Y",r=>range(r,1)[1]]
+];
+function sortValue(r){
+  if(sortBy==="type")return {controller:0,local:1,none:2}[cat(r)];
+  if(sortBy==="top")return range(r,1)[1];
+  const v=r[sortBy];
+  return Array.isArray(v)?v.length:v;
+}
+el("columns").innerHTML=tableCols.map(([k,label])=>'<th scope="col"><button type="button" data-col="'+k+'">'+label+'</button></th>').join("");
+function index(){
+  el("columns").querySelectorAll("button").forEach(b=>{
+    const th=b.closest("th");
+    if(b.dataset.col===sortBy)th.setAttribute("aria-sort",direction===1?"ascending":"descending");
+    else th.removeAttribute("aria-sort");
+  });
+  const list=filtered.slice().sort((a,b)=>{
+    const x=sortValue(a),y=sortValue(b);
+    return x==null && y!=null?1:y==null && x!=null?-1:(x-y)*direction||a.id-b.id;
+  });
+  el("rows").innerHTML=list.map(r=>'<tr data-row="'+r.id+'" aria-current="'+(selected===r.id)+'"><td><button data-floor="'+r.id+'">'+r.id+'</button></td>'+tableCols.slice(1).map(c=>'<td>'+c[2](r)+'</td>').join("")+'</tr>').join("") ||
+    '<tr><td colspan="'+tableCols.length+'" style="padding:22px">No matching floors. Change the search or clear the filters.</td></tr>';
+}
+function select(id,zoom=false,move=false){
+  if(!byID.has(id))return;
+  selected=id;
+  el("rows").querySelectorAll('[aria-current="true"]').forEach(tr=>tr.setAttribute("aria-current","false"));
+  const row=el("rows").querySelector('[data-row="'+id+'"]');
+  if(row)row.setAttribute("aria-current","true");
+  details();
+  if(zoom)focusFloor(); else draw();
+  if(move){
+    el("info").focus({preventScroll:true});
+    el("plot").parentNode.scrollIntoView({block:"start"});
+  }
+}
+el("columns").addEventListener("click",e=>{
+  const b=e.target.closest("[data-col]"); if(!b)return;
+  const c=b.dataset.col;
+  direction=c===sortBy?-direction:(c==="id"||c==="type"?1:-1);
+  sortBy=c;
+  index();
+});
+el("rows").addEventListener("click",e=>{
+  const row=e.target.closest("[data-row]");
+  if(row){stack=[];hover=[];select(+row.dataset.row,true,true);}
+});
+el("info").addEventListener("click",e=>{
+  const button=e.target.closest("[data-floor]");
+  if(button){stack=[];hover=[];select(+button.dataset.floor,true,true);}
+});
+el("layers").addEventListener("click",e=>{
+  const button=e.target.closest("[data-floor]");
+  if(button)select(+button.dataset.floor);
+});
+el("filters").addEventListener("input",applyFilters);
+el("filters").addEventListener("reset",()=>setTimeout(applyFilters,0));
+el("filters").addEventListener("submit",e=>{
+  e.preventDefault();
+  const exact=Number(el("query").value.trim().replace(/^#/,""));
+  if(visible.has(exact))select(exact,true);
+  else if(filtered.length)select(filtered[0].id,true);
+});
+const plot=el("plot"), ns=plot.namespaceURI;
+let cx=-700, cz=-40, span=15600, scale=1, width=1, height=1, drag=null;
+const project=(x,z)=>[(x-cx)*scale+width/2,(z-cz)*scale+height/2];
+const unproject=(x,y)=>[(x-width/2)/scale+cx,(y-height/2)/scale+cz];
+function point(e){
+  const b=plot.getBoundingClientRect();
+  return [e.clientX-b.left,e.clientY-b.top];
+}
+function svg(tag,attrs,parent){
+  const n=document.createElementNS(ns,tag);
+  for(const k in attrs)n.setAttribute(k,attrs[k]);
+  parent.appendChild(n);
+  return n;
+}
+const grid=svg("g",{},plot), shapes=svg("g",{},plot), highlight=svg("g",{},plot), pin=svg("g",{},plot);
+const polys=floors.slice().sort((a,b)=>mean(a,1)-mean(b,1)).map(r=>{
+  const n=svg("polygon",{points:r.v.map(p=>p[0]+","+p[2]).join(" ")},shapes);
+  return [r,n];
+});
+const tickFont={"font-size":11,fill:"#aec7d1","font-family":"monospace"};
+function draw(){
+  width=plot.clientWidth; height=plot.clientHeight;
+  if(!width||!height)return;
+  scale=Math.min(width,height)/span;
+  const transform="translate("+width/2+" "+height/2+") scale("+scale+") translate("+(-cx)+" "+(-cz)+")";
+  shapes.setAttribute("transform",transform);
+  highlight.setAttribute("transform",transform);
+  grid.replaceChildren();
+  const step=[10,20,50,100,200,500,1000,2000,4000,8000].find(n=>n*scale>70)||8000;
+  const [x0,z0]=unproject(0,0),[x1,z1]=unproject(width,height);
+  for(let x=Math.ceil(x0/step)*step; x<x1; x+=step){
+    const sx=project(x,0)[0];
+    svg("line",{x1:sx,x2:sx,y1:0,y2:height,stroke:x===0?"#527381":"#214453"},grid);
+    if(sx>=38 && sx<width-55)svg("text",{...tickFont,x:sx+3,y:14},grid).textContent=x;
+  }
+  for(let z=Math.ceil(z0/step)*step; z<z1; z+=step){
+    const sy=project(0,z)[1];
+    svg("line",{x1:0,x2:width,y1:sy,y2:sy,stroke:z===0?"#527381":"#214453"},grid);
+    if(sy>=36 && sy<height-15)svg("text",{...tickFont,x:5,y:sy-3},grid).textContent=z;
+  }
+  svg("text",{...tickFont,x:width-42,y:15},grid).textContent="X →";
+  svg("text",{...tickFont,x:5,y:height-6},grid).textContent="Z ↓";
+  for(const [r,n] of polys){
+    n.setAttribute("class","polygon "+cat(r)+(visible.has(r.id)?"":" dim"));
+  }
+  drawHighlight();
+  pin.replaceChildren();
+  const r=byID.get(selected), [mx,my]=project(mean(r,0),mean(r,2));
+  if(mx>=0&&mx<width&&my>=0&&my<height){
+    const px=mx<width-95?mx+25:mx-77, py=my<38?my+22:my-35;
+    svg("line",{x1:mx,y1:my,x2:px+26,y2:py+10,stroke:"#fdd577","stroke-width":1.6},pin);
+    svg("circle",{cx:mx,cy:my,r:4,fill:"#fdd577",stroke:"#102938"},pin);
+    svg("rect",{x:px,y:py,width:52,height:21,rx:5,fill:"#fdd577"},pin);
+    svg("text",{x:px+26,y:py+15,"text-anchor":"middle","font-size":13,"font-weight":700,fill:"#102938"},pin).textContent=r.id;
+  }
+  el("layers").innerHTML=stack.length>1 ? 'Floors at this point '+stack.map(pill).join("") : "";
+  el("plus").disabled=span<=150;
+  el("minus").disabled=span>=24000;
+  el("readout").textContent="Selected floor "+r.id+"   ·   X "+Math.round(mean(r,0))+"   Z "+Math.round(mean(r,2))+"   (center)";
+}
+function drawHighlight(){
+  highlight.replaceChildren();
+  for(const id of [...hover.filter(n=>n!==selected),selected]){
+    const r=byID.get(id);
+    svg("polygon",{class:"polygon "+(id===selected?"active":"hover"),points:r.v.map(p=>p[0]+","+p[2]).join(" ")},highlight);
+  }
+}
+function here(x,z){
+  const hits=[];
+  for(const r of floors){
+    const v=r.v;
+    let neg=false,pos=false;
+    for(let i=0;i<3;i++){
+      const p=v[i],q=v[(i+1)%3];
+      const d=(x-p[0])*(q[2]-p[2])-(z-p[2])*(q[0]-p[0]);
+      if(d<0)neg=true; if(d>0)pos=true;
+    }
+    if(!(neg&&pos))hits.push(r);
+  }
+  return hits.sort((a,b)=>Number(visible.has(b.id))-Number(visible.has(a.id))||mean(b,1)-mean(a,1)).map(r=>r.id);
+}
+function inspect(e){
+  const [x,z]=unproject(...point(e)), ids=here(x,z);
+  if(ids.join()!==hover.join()){hover=ids; drawHighlight();}
+  el("readout").textContent="X "+Math.round(x)+"   Z "+Math.round(z)+(ids.length?"   ·   Floors "+ids.join(", "):"");
+}
+function zoom(factor,pos=[width/2,height/2]){
+  const [x,z]=unproject(...pos);
+  const old=span;
+  span=Math.max(150,Math.min(24000,span*factor));
+  cx=x+(cx-x)*span/old; cz=z+(cz-z)*span/old;
+  hover=[]; draw();
+}
+function fit(){
+  cx=-700; cz=-40; span=15600; hover=[]; draw();
+}
+function focusFloor(){
+  const r=byID.get(selected), [x0,x1]=range(r,0),[z0,z1]=range(r,2);
+  cx=(x0+x1)/2; cz=(z0+z1)/2; span=Math.max(600,2.15*Math.max(x1-x0,z1-z0));
+  hover=[]; draw();
+}
+el("plus").onclick=()=>zoom(.6);
+el("minus").onclick=()=>zoom(1/.6);
+el("fit").onclick=fit;
+el("focus").onclick=focusFloor;
+plot.addEventListener("keydown",e=>{
+  const offsets={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+  if(Object.hasOwn(offsets,e.key)){
+    e.preventDefault();
+    const [dx,dz]=offsets[e.key]; cx+=span*.13*dx; cz+=span*.13*dz; hover=[]; draw();
+  }else if(["+","=","-","Home"].includes(e.key)){
+    e.preventDefault();
+    if(e.key==="Home")fit();else zoom(e.key==="-"?1/.6:.6);
+  }
+});
+plot.addEventListener("wheel",e=>{
+  if(!e.ctrlKey && !e.shiftKey)return;
+  e.preventDefault();
+  zoom(e.deltaY>0?1.25:.8,point(e));
+},{passive:false});
+plot.addEventListener("pointerdown",e=>{
+  if(drag || e.button!==0)return;
+  const [x,y]=point(e);
+  drag={x,y,cx,cz,id:e.pointerId,moved:false};
+  plot.setPointerCapture(e.pointerId);
+});
+plot.addEventListener("pointermove",e=>{
+  if(!drag){inspect(e);return;}
+  if(e.pointerId!==drag.id)return;
+  const [x,y]=point(e),dx=x-drag.x,dy=y-drag.y;
+  if(!drag.moved && Math.hypot(dx,dy)<4)return;
+  drag.moved=true;
+  plot.classList.add("dragging");
+  cx=drag.cx-dx/scale;cz=drag.cz-dy/scale;hover=[];
+  draw();
+});
+plot.addEventListener("pointerup",e=>{
+  if(!drag || e.pointerId!==drag.id)return;
+  const tap=!drag.moved; drag=null; plot.classList.remove("dragging");
+  if(tap){
+    stack=here(...unproject(...point(e)));
+    if(stack.length)select(stack[0]);else draw();
+    inspect(e);
+  }
+});
+plot.addEventListener("lostpointercapture",e=>{
+  if(drag && e.pointerId===drag.id){drag=null;plot.classList.remove("dragging");}
+});
+plot.addEventListener("pointerleave",()=>{
+  if(!drag){hover=[];drawHighlight();}
+});
+window.addEventListener("resize",draw);
+applyFilters();
+</script>
+</body>
+</html>

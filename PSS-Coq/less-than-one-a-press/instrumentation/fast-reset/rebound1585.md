@@ -74,6 +74,8 @@ The calculation uses the following conditions.
 
 ## Can a second immediate relaunch save the landing?
 
+The Z ≥ 5116 condition below applies to crossing the **top** of the platform and leaving it. A [separate high-speed test](../../docs/relaunch.md#the-finish-room-has-an-important-exception) on 1783 gets a death-plane query under the platform after landing at Z 5080.249. That launches Mario below the box at +296.940. It supplies a faster approach than the 985 route has delivered.
+
 The first [ground step](arch_edge.cpp) needs a drop of **more than 100** on a quarter-step. The calculator checks the lower finish-room floors from Z 4118 onward, excluding the roof, void and objects. Until Z 5321 the only levels are −4587, −4561, −4535 and −4510. Even the largest drop here is only 77. The top at −4484 offers a 103-unit drop to the room floor.
 
 To go up and off that top in one update, Mario must reach it by quarter three. Give him 220 units of ordinary movement per update and another 40 downhill by the third quarter, including rounding and pushes. The landing then needs **Z ≥ 5116** because 5321 − 3 × 55 − 40 = 5116. This is only a necessary condition. He still needs to clear the steps, reach an edge and leave it. The measured 985 landings miss this condition by hundreds of units.
