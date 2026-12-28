@@ -2862,8 +2862,12 @@ Proof.
   intros ge pool m k N.
   assert (N' : forall id, In id fix_ids -> runs ge pool m k id = true -> False)
     by (intros id Hin R; rewrite (N id Hin) in R; discriminate R).
-  unfold fix_ids in N'. cbn [In] in N'.
-  split; [ intros [R | R] | split; [ intros R | split; intros R ] ]; exfalso; apply (N' _ (ltac:(tauto)) R).
+  split; [ intros [R | R] | split; [ intros R | split; intros R ] ]; exfalso.
+  - exact (N' BOXS (or_introl eq_refl) R).
+  - exact (N' LIDS (or_intror (or_introl eq_refl)) R).
+  - exact (N' HSTARS (or_intror (or_intror (or_introl eq_refl))) R).
+  - exact (N' COINFS (or_intror (or_intror (or_intror (or_introl eq_refl)))) R).
+  - exact (N' REDS (or_intror (or_intror (or_intror (or_intror (or_introl eq_refl))))) R).
 Qed.
 
 (* THE KEEPER, one slot; then the whole, old rings to new *)

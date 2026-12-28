@@ -414,6 +414,10 @@ Section CS.
       - (* FLG: oFlags [140, 144) is no collision cell *)
         intros pool' k' Hs'. rewrite Sp in Hs'. injection Hs' as <-. unfold OW.O_OFLAGS. apply LPd.
         destruct Hc as [(-> & ->) | [(-> & ->) | [(i & Hi & -> & ->) | [(-> & ->) | (-> & ->)]]]];
+          cbn [size_chunk]; unfold OW.OSZ; lia.
+      - (* FIX: scale[1] [48, 52) is no collision cell *)
+        intros pool' Hs' k' _. rewrite Sp in Hs'. injection Hs' as <-. unfold OW.O_SCALEY. apply LPd.
+        destruct Hc as [(-> & ->) | [(-> & ->) | [(i & Hi & -> & ->) | [(-> & ->) | (-> & ->)]]]];
           cbn [size_chunk]; unfold OW.OSZ; lia. }
     exact (conj Ok' (conj Phi' (conj HD' (conj Hst' How')))).
   Qed.

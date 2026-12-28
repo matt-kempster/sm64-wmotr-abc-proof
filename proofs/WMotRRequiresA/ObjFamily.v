@@ -162,7 +162,7 @@ Lemma g_tab : forall s s' x, In x OW.tab_scripts ->
   clsw sp l12 lv pbc s = clsw sp l12 lv pbc s' -> (s = x <-> s' = x).
 Proof.
   intros s s' x Hx E. unfold clsw in E. apply (f_equal (skipn 10)) in E. cbn [app skipn] in E.
-  exact (map_eqb_id _ s s' x E (or_intror (in_or_app _ _ _ (or_introl Hx)))).
+  apply (map_eqb_id _ s s' x E). right. apply in_or_app. left. exact Hx.
 Qed.
 
 Lemma g_mist : forall s s',
@@ -176,7 +176,7 @@ Lemma g_cfs : forall s s',
   clsw sp l12 lv pbc s = clsw sp l12 lv pbc s' -> (s = OW.COINFS <-> s' = OW.COINFS).
 Proof.
   intros s s' E. unfold clsw in E. apply (f_equal (skipn 10)) in E. cbn [app skipn] in E.
-  exact (map_eqb_id _ s s' OW.COINFS E (or_intror (in_or_app _ _ _ (or_intror (or_introl eq_refl))))).
+  apply (map_eqb_id _ s s' OW.COINFS E). right. apply in_or_app. right. left. reflexivity.
 Qed.
 End Generic.
 

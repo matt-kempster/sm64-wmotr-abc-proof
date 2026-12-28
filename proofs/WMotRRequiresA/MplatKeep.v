@@ -670,5 +670,9 @@ Section MK.
       + intros ->.
         assert (Es : s = OLP._gObjectPool) by (eapply Genv.genv_vars_inj; [ exact Hs | exact S1 ]).
         subst s. refine (PollKeep.not_in_of_existsb _ _ _ Hin); vm_compute; reflexivity.
+    - (* FIX: scale[1] is below the platform field *)
+      intros pool' Hs' k' _. rewrite S1 in Hs'. injection Hs' as <-. apply E4; [ exact NpS | exact Npl | right ].
+      unfold OW.OSZ, OW.O_SCALEY in *. cbn [size_chunk].
+      destruct (Z.lt_trichotomy k' k) as [Hlt | [-> | Hgt]]; [ left; nia | lia | right; nia ].
   Qed.
 End MK.
