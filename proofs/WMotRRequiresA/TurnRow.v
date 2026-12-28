@@ -252,5 +252,5 @@ End TURN.
 (* HOW MUCH IS ASSUMED WHOLE, and how many native sites are left: counts *)
 Lemma turn_counts :
   (List.length NativeSweep.open_sites, List.length TurnTab.row_sites, List.length TurnTab.turn_scripts, List.length TurnTab.never_scripts)
-  = (30, 16, 7, 3)%nat.
+  = (28, 17, 7, 1)%nat.
 Proof. vm_compute. reflexivity. Qed.

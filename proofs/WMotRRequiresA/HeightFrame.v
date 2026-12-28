@@ -1570,7 +1570,7 @@ Section HeightLinked12.
      WHY: at a native call those facts are not known, and without them the
      native rows at these scripts' sites were FALSE (phantoms P1, P3, P4).
      So Hobj_cou_t / Hobj_cou_nt ask nothing at a slot that starts in one of
-     them (ObjStep.cou_row, TurnTab.row_sites), nor in the 3 scripts no
+     them (ObjStep.cou_row, TurnTab.row_sites), nor in the script (the normal cap) no
      listed slot runs (TurnTab.never_scripts, P10); counts: TurnRow.turn_counts.
      P7: at Mario's turn every listed red coin is active (the lid rule's
      NonTerWalk.rls), so his collided list has no finished coin. *)

@@ -6,7 +6,7 @@
 (*   JS           what native_res_on holds at each point of the native's     *)
 (*                run: the ghost of ObjInv.INVk, the cursor, gCurrentObject   *)
 (*   CH           slot k is listed, not the running one, and waits at word 0 *)
-(*   spawn_step   JS is kept by one call of spawn_object (free slot or       *)
+(*   spawn_step(_f) JS is kept by one call of spawn_object (free slot or     *)
 (*                eviction); the result is a CH slot; older CH slots stay    *)
 (*   fresh_of     the free list's head is named by no surface: from        *)
 (*                StepFree.nr9, which ObjStep.nxq carries for every script   *)
@@ -252,13 +252,17 @@ Section STEP.
     intros id1 id2 b1 b2 H1 H2 N E. subst b2. apply Pos.eqb_neq in N. exact (N (Genv.genv_vars_inj _ _ _ H1 H2)).
   Qed.
 
-  Theorem spawn_step : forall m kp mdl c bsc t m' vr, JS m -> 0 <= kp < OW.NSLOT ->
+  (* the running slot is not evicted: its script is no ring 12 script, or a
+     slot is free (try_to_spawn_object's test; bhvSparkleSpawn is in ring 12) *)
+  Definition noev (m : mem) : Prop := ~ In (v_s st0) ObjCensus.live12
+    \/ forall fl, Genv.find_symbol G OLP._gFreeObjectList = Some fl -> OW.free_list m pool fl <> Some [].
+  Theorem spawn_step_f : forall m kp mdl c bsc t m' vr, noev m -> JS m -> 0 <= kp < OW.NSLOT ->
     Genv.find_symbol G c = Some bsc -> kidc c = true ->
     eval_funcall function_entry2 G m (Internal OH.f_spawn_object)
       [Vptr pool (Ptrofs.repr (kp * OW.OSZ)); Vint mdl; Vptr bsc Ptrofs.zero] t m' vr ->
     JS m' /\ exists k, vr = OW.slot_v pool k /\ CH k m' /\ forall j, CH j m -> CH j m'.
   Proof.
-    intros m kp mdl c bsc t m' vr HJ Hkp Hbsc Kid Hev.
+    clear N12. intros m kp mdl c bsc t m' vr Hne HJ Hkp Hbsc Kid Hev.
     destruct (kidc_ok c Kid) as (w & Hw & W13 & W4 & W5 & W10 & Hch & _).
     pose proof HJ as (Hn & Hcu & HV & g & (HP & HVg & HX) & Hgn & Ug & NV).
     pose proof HP as ((_ & _ & HM) & (_ & _ & _ & _ & _ & _ & Hlvl) & _ & _ & _ &
@@ -311,14 +315,15 @@ Section STEP.
       as (m1 & rs1 & k & fs1 & Tk & Hk & Ev & R1 & F1 & G1 & U & HF).
     (* the running slot is listed, and not in ring 12 *)
     assert (Hin : In kc (concat rs)) by exact (HXr g la rs HX Hl (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)).
-    assert (R12 : ~ In kc (nth 12%nat rs [])).
-    { intros H. destruct (OW.ow_dry12 _ _ _ _ _ _ _ _ _ _ _ _ C kc H) as (id & b & o & Hid & Hs & L).
+    assert (R12 : ~ In (v_s st0) ObjCensus.live12 -> ~ In kc (nth 12%nat rs [])).
+    { intros N12 H. destruct (OW.ow_dry12 _ _ _ _ _ _ _ _ _ _ _ _ C kc H) as (id & b & o & Hid & Hs & L).
       destruct HVg as ((b' & Hb' & L') & _). rewrite L' in L. injection L as Eb _. subst b'.
       assert (E : v_s st0 = id) by exact (Genv.genv_vars_inj _ _ _ Hb' Hs). rewrite E in N12. exact (N12 Hid). }
     assert (Nk : k <> kc).
-    { intros ->. destruct Tk as [(E & _) | (_ & _ & (l & t0 & r0 & E & _))].
+    { intros ->. destruct Tk as [(E & _) | (Ef & _ & (l & t0 & r0 & E & _))].
       - subst fs. exact (SpawnOw.old_ne rs fs1 kc Nd kc Hin eq_refl).
-      - apply R12. rewrite E. left. reflexivity. }
+      - destruct Hne as [N12 | Hne]; [ | subst fs; exact (Hne fl Hf Fm) ].
+        apply (R12 N12). rewrite E. left. reflexivity. }
     destruct (SR.cells_spawned m' pool k kp bsc _ Hkp (SR.sc_cells _ _ _) HF) as (Hsp & Hav).
     assert (Hws2 : SR.ws_ok2 SR.ws2 = true) by (vm_compute; reflexivity).
     assert (U' : Mem.unchanged_on (SR.KW lp pool la fl bpg SR.ws2 k) m1 m').
@@ -412,4 +417,10 @@ Section STEP.
              destruct Tk as [(_ & _ & ->) | (_ & _ & (l & t1 & r & E12 & -> & _))]; [ exact I | ].
              apply in_upd; [ exact I | ]. intros I'. rewrite E12 in I'. destruct I' as [E | I']; [ exfalso; exact (Njk (eq_sym E)) | exact I' ].
   Qed.
+  Theorem spawn_step : forall m kp mdl c bsc t m' vr, JS m -> 0 <= kp < OW.NSLOT ->
+    Genv.find_symbol G c = Some bsc -> kidc c = true ->
+    eval_funcall function_entry2 G m (Internal OH.f_spawn_object)
+      [Vptr pool (Ptrofs.repr (kp * OW.OSZ)); Vint mdl; Vptr bsc Ptrofs.zero] t m' vr ->
+    JS m' /\ exists k, vr = OW.slot_v pool k /\ CH k m' /\ forall j, CH j m -> CH j m'.
+  Proof. intros m kp mdl c bsc t m' vr. exact (spawn_step_f m kp mdl c bsc t m' vr (or_introl N12)). Qed.
 End STEP.

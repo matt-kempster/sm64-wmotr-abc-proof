@@ -24,7 +24,7 @@ Definition turn_scripts : list ident :=
   [ OW.BOXS; OW.LIDS; behavior_data._bhv1UpWalking; behavior_data._bhvHidden1UpInPole; behavior_data._bhvWingCap; OW.TEXTS;
     behavior_data._bhvMario ].
 Definition never_scripts : list ident :=
-  [ behavior_data._bhvNormalCap; behavior_data._bhvWaterSplash; behavior_data._bhvSmallParticle ].
+  [ behavior_data._bhvNormalCap ].
 Definition tn_list : list ident := turn_scripts ++ never_scripts.
 Definition tn (s : ident) : bool := existsb (Pos.eqb s) tn_list.
 

@@ -466,18 +466,22 @@ Definition spawn_sites : list site :=
     (behavior_data._bhvOrangeNumber, 7%nat, obj_behaviors._bhv_orange_number_loop);
     (behavior_data._bhvYellowCoin, 6%nat, behavior_actions._bhv_yellow_coin_loop);
     (behavior_data._bhvWaterDroplet, 4%nat, behavior_actions._bhv_water_droplet_loop) ].
-Definition bulk_sites : list site := idle_sites ++ spawn_sites.
+(* bodies the checker takes but for a few statements (NativeOwn.own_keep) *)
+Definition own_sites : list site :=
+  [ (behavior_data._bhvSparkleSpawn, 3%nat, behavior_actions._bhv_sparkle_spawn_loop);
+    (behavior_data._bhvFireParticleSpawner, 7%nat, behavior_actions._bhv_flame_mario_loop) ].
+Definition bulk_sites : list site := idle_sites ++ spawn_sites ++ own_sites.
 Definition done_sites : list site := done_mario ++ done_pole ++ bulk_sites.
 
 Definition open_sites : list site :=
   filter (fun x => match x with (s, i, f) =>
             negb (BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in done_sites s i f) end) res_sites.
 
-(* 74 = 23 dead + 21 done + 30 open; the Mario and pole ones are live special sites *)
+(* 74 = 23 dead + 23 done + 28 open; the Mario and pole ones are live special sites *)
 Lemma open_counts :
   (List.length open_sites, map sname done_sites,
    forallb (fun x => existsb (site_eqb x) (filter (fun x => sp (fst (fst x))) live_sites)) (done_mario ++ done_pole))
-  = (30%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
+  = (28%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
               ("bhvMario", 11%nat, "try_do_mario_debug_object_spawn");
               ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop");
               ("bhvIdleWaterWave", 8%nat, "bhv_idle_water_wave_loop");
@@ -497,7 +501,9 @@ Lemma open_counts :
               ("bhvGoldenCoinSparkles", 4%nat, "bhv_golden_coin_sparkles_loop");
               ("bhvOrangeNumber", 7%nat, "bhv_orange_number_loop");
               ("bhvYellowCoin", 6%nat, "bhv_yellow_coin_loop");
-              ("bhvWaterDroplet", 4%nat, "bhv_water_droplet_loop")]%string, true).
+              ("bhvWaterDroplet", 4%nat, "bhv_water_droplet_loop");
+              ("bhvSparkleSpawn", 3%nat, "bhv_sparkle_spawn_loop");
+              ("bhvFireParticleSpawner", 7%nat, "bhv_flame_mario_loop")]%string, true).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma site_eqb_eq : forall x y, site_eqb x y = true -> x = y.

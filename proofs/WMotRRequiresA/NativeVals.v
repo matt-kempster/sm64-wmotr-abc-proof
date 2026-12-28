@@ -426,18 +426,14 @@ Section NV.
 End NV.
 
 (* ---------------------------------------------------------------------- *)
-(* THE 45 OPEN native_res SITES, CLASSED (computed: reference closures of  *)
+(* THE 28 OPEN native_res SITES, CLASSED (computed: reference closures of  *)
 (* the generated ASTs, and nat_tab).                                       *)
-(*  A 37 reach allocate_object.  36 of them spawn by their own code        *)
-(*    (bhv_yellow_coin_init only names its script, whose loop spawns).     *)
-(*    Each needs, at the CALL, what sc_free asks at SPAWN_CHILD: a free    *)
-(*    list head named by nothing obj_w still reads (SpawnOw.fresh).  A     *)
-(*    full pool asks nothing (SpawnRow.took_ghost), but the running object *)
-(*    must not be in ring 12.  Freshness is not carried and sc_free covers *)
-(*    opcode 28 only: BLOCKED on that (docs/spawn-pool-plan.md, S1 / U1).  *)
-(*    Their stored values are done for 14                                  *)
-(*    (tab_vals), not for the other 14 (obj_set_hitbox copies words from a *)
-(*    table not known SafeB; the exclamation box calls through a table).   *)
+(*  A 20 reach allocate_object (bhv_yellow_coin_init only names its       *)
+(*    script, whose loop spawns). NativeSpawn.spawn_step_f does the spawn *)
+(*    itself; what is left is each body's other stores. Their stored      *)
+(*    values are done for 6 (tab_vals), not for the other 14              *)
+(*    (obj_set_hitbox copies words from a table not known SafeB; the      *)
+(*    exclamation box calls through a table).                             *)
 (*  B 3 spawn nothing, values done; what is left is the footprint:         *)
 (*    bhv_init_room and bhv_pole_init (special scripts; both SFR'-clean    *)
 (*    since 2026-12-25), bhv_1up_hidden_in_pole_trigger_loop (stores into  *)
@@ -451,5 +447,5 @@ Lemma open_classes :
   (let vt := NvTab.vt_of NvTab.vt0 nat_tab in
    let c := map (fun x => (NativeSweep.reach "allocate_object"%string (snd x), val_in vt (snd x))) NativeSweep.open_sites in
    let n := fun a b => List.length (filter (fun p => Bool.eqb (fst p) a && Bool.eqb (snd p) b) c) in
-   (n true true, n true false, n false true, n false false)) = (8, 14, 3, 5)%nat.
+   (n true true, n true false, n false true, n false false)) = (6, 14, 3, 5)%nat.
 Proof. vm_compute. reflexivity. Qed.

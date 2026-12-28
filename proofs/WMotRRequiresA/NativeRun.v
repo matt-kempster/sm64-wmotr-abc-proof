@@ -10,10 +10,12 @@
 (*   - spawn_object with the running or a spawned slot as parent and a       *)
 (*     script of a harmless child (NativeSpawn.kidc) (spawn_step);           *)
 (*   - calls of bodies already checked.                                      *)
-(*   put        one such store keeps JS and the spawned slots (CH)           *)
-(*   chk_ok     the checker is sound, for one body                           *)
-(*   tab_all    for the table of bodies, callees first                       *)
+(*   put(_core) one such store keeps JS and the spawned slots (CH)           *)
+(*   chk_ok     the checker is sound, for one body; fun_ok_b: a call, from   *)
+(*              any proof that its body keeps JS (SOK)                       *)
+(*   tab_ok     for a table of bodies, callees first                         *)
 (*   run_keep   native_res_on at NativeSweep.spawn_sites                     *)
+(*   so_np      spawn_object runs only with a pointer as parent              *)
 (* Temps are sorted once per body: object pointers (KO), non-pointers (KI),  *)
 (* script parameters (KS); every definition of a temp must fit its sort.     *)
 (* ======================================================================= *)
@@ -268,10 +270,17 @@ Section PUT.
              (GsfrKeep.sfr1 lp go pool j Hp g g1 U NB bm (proj1 (proj2 HP))))))).
   Qed.
 
-  Theorem put : forall m ch b z v m1, JS m -> where_ok m ch b z v -> NativeBulk.nptr ch v ->
+  (* a store off every slot's VM cells keeps JS, if the ghost's own store does *)
+  Theorem put_core : forall m ch b z v m1, JS m -> (b = pool /\ exists j1 d, 0 <= j1 < OW.NSLOT /\ z = j1 * OW.OSZ + d /\ 0 <= d /\ d + size_chunk ch <= 608
+                     /\ (d + size_chunk ch <= 460 \/ 504 <= d)) \/ (Genv.find_symbol G SEED = Some b \/ Genv.find_symbol G MIST = Some b) ->
+    (forall g g1, Pobjc g -> BhvStep.Vo lp pool oc g st0 -> X g -> ClearKeep.pflag = false -> Mem.unchanged_on (BhvStep.Pfr pool oc bcc) g m ->
+      (forall j, OBJ m j -> GS g j) -> Mem.store ch g b z v = Some g1 -> Pobjc g1
+      /\ (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la)
+      /\ (forall i, OW.ld32 g1 pool (i * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (i * OW.OSZ + OW.O_CMD))
+      /\ OW.tsa G g1 = OW.tsa G g /\ StepFree.sfr G g g1) ->
     Mem.store ch m b z v = Some m1 -> JS m1 /\ mono m m1.
   Proof.
-    intros m ch b z v m1 HJ HW Nv S. pose proof HJ as (Hn & Hcu & HV & g & (HP & HVg & HX) & Hgn & Ug & NV).
+    intros m ch b z v m1 HJ HW KG S. pose proof HJ as (Hn & Hcu & HV & g & (HP & HVg & HX) & Hgn & Ug & NV).
     pose proof (no_ter g HP HVg HX) as Pf.
     pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & Hl & _ & _ & _ & _ & _ & C)).
     rewrite Hp in S1. injection S1 as <-.
@@ -300,28 +309,15 @@ Section PUT.
           * rewrite Ek, Lg by (right; reflexivity). exact L2.
           * rewrite Ek. intros n f Hf. destruct n; discriminate Hf.
         + intros la' rs' Sl R. apply (Rj la' rs' Sl). rewrite (Rm la' Sl). exact R. }
-    assert (Hv : Mem.valid_block g b).
-    { destruct HW as [(j & d & _ & -> & _) | [Hs | [(_ & -> & _) | (Hs & _)]]]; [ exact (VS _ _ Hp) | exact (VS _ _ Hs) | exact (VS _ _ Hp) | exact (VS _ _ Hs) ]. }
+    assert (Hv : Mem.valid_block g b)
+      by (destruct HW as [(-> & _) | [Hs | Hs]]; [ exact (VS _ _ Hp) | exact (VS _ _ Hs) | exact (VS _ _ Hs) ]).
     destruct (ObjRows.gr_store _ _ g m _ _ _ _ m1 Ug NV Hv S) as (g1 & Sg & U1 & NV1).
     assert (NB : Mem.nextblock g1 = Mem.nextblock g) by exact (Mem.nextblock_store _ _ _ _ _ _ Sg).
     assert (KK : Pobjc g1
       /\ (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la)
       /\ (forall i, OW.ld32 g1 pool (i * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (i * OW.OSZ + OW.O_CMD))
-      /\ OW.tsa G g1 = OW.tsa G g /\ StepFree.sfr G g g1).
-    { destruct HW as [HW | [HW | [(-> & -> & j & Rj & ->) | (Hs & Nv')]]]; [ | | exact (flag_pc g v j g1 HP Rj Nv Sg) | exact (mist_pc g ch b z v g1 HP Hs Nv' Sg) ];
-      [ assert (HW' : (exists j d, OBJ m j /\ b = pool /\ z = j * OW.OSZ + d /\ okd d (size_chunk ch) = true)
-          \/ Genv.find_symbol G SEED = Some b) by (left; exact HW)
-      | assert (HW' : (exists j d, OBJ m j /\ b = pool /\ z = j * OW.OSZ + d /\ okd d (size_chunk ch) = true)
-          \/ Genv.find_symbol G SEED = Some b) by (right; exact HW) ]; clear HW; rename HW' into HW.
-    all: exact (own_pc m ch b z v g g1 HP HVg HX Pf Sg Nv GO HW). }
+      /\ OW.tsa G g1 = OW.tsa G g /\ StepFree.sfr G g g1) by exact (KG g g1 HP HVg HX Pf Ug GO Sg).
     destruct KK as (HP1 & Rng & Cmd & Tsa & Sfr).
-    assert (HW' : (b = pool /\ exists j1 d, 0 <= j1 < OW.NSLOT /\ z = j1 * OW.OSZ + d /\ 0 <= d /\ d + size_chunk ch <= 608
-                     /\ (d + size_chunk ch <= 460 \/ 504 <= d)) \/ (Genv.find_symbol G SEED = Some b \/ Genv.find_symbol G MIST = Some b)).
-    { destruct HW as [(j1 & d & Hj1 & -> & -> & Hd) | [Hs | [(-> & -> & j & Rj & ->) | (Hs & _)]]]; [ left | right; left; exact Hs | left | right; right; exact Hs ].
-      - destruct (okd_ok _ _ Hd) as (E1 & E2 & _ & E4). split; [ reflexivity | exists j1, d ].
-        exact (conj (obj_rng m j1 Hj1) (conj eq_refl (conj E1 (conj E2 E4)))).
-      - split; [ reflexivity | exists j, PFL ]. unfold PFL. cbn [size_chunk]. repeat split; try lia. }
-    clear HW. rename HW' into HW.
     (* the VM cells of every slot *)
     assert (LP : forall j' d', 0 <= j' < OW.NSLOT -> 460 <= d' -> d' + 4 <= 504 ->
               Mem.load Mint32 m1 pool (j' * OW.OSZ + d') = Mem.load Mint32 m pool (j' * OW.OSZ + d')).
@@ -355,6 +351,25 @@ Section PUT.
       + intros la' rs' Sl R. apply (Ri la' rs' Sl). rewrite (Rm la' Sl), <- (Rng la' Sl). rewrite <- R. symmetry.
         refine (SR.t_rings lp pool bcc la' kc Hp Hbcc Sl g1 m1 U1 _).
         intros id x Hs. exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g1 id x HP1 Hs).
+  Qed.
+
+  Theorem put : forall m ch b z v m1, JS m -> where_ok m ch b z v -> NativeBulk.nptr ch v ->
+    Mem.store ch m b z v = Some m1 -> JS m1 /\ mono m m1.
+  Proof.
+    intros m ch b z v m1 HJ HW Nv S.
+    assert (HW' : (b = pool /\ exists j1 d, 0 <= j1 < OW.NSLOT /\ z = j1 * OW.OSZ + d /\ 0 <= d /\ d + size_chunk ch <= 608
+                     /\ (d + size_chunk ch <= 460 \/ 504 <= d)) \/ (Genv.find_symbol G SEED = Some b \/ Genv.find_symbol G MIST = Some b)).
+    { destruct HW as [(j1 & d & Hj1 & -> & -> & Hd) | [Hs | [(-> & -> & j & Rj & ->) | (Hs & _)]]]; [ left | right; left; exact Hs | left | right; right; exact Hs ].
+      - destruct (okd_ok _ _ Hd) as (E1 & E2 & _ & E4). split; [ reflexivity | exists j1, d ].
+        exact (conj (obj_rng m j1 Hj1) (conj eq_refl (conj E1 (conj E2 E4)))).
+      - split; [ reflexivity | exists j, PFL ]. unfold PFL. cbn [size_chunk]. repeat split; try lia. }
+    refine (put_core m ch b z v m1 HJ HW' _ S). clear HW'. intros g g1 HP HVg HX Pf Ug GO Sg.
+    destruct HW as [HW | [HW | [(-> & -> & j & Rj & ->) | (Hs & Nv')]]]; [ | | exact (flag_pc g v j g1 HP Rj Nv Sg) | exact (mist_pc g ch b z v g1 HP Hs Nv' Sg) ];
+      [ assert (HW' : (exists j d, OBJ m j /\ b = pool /\ z = j * OW.OSZ + d /\ okd d (size_chunk ch) = true)
+          \/ Genv.find_symbol G SEED = Some b) by (left; exact HW)
+      | assert (HW' : (exists j d, OBJ m j /\ b = pool /\ z = j * OW.OSZ + d /\ okd d (size_chunk ch) = true)
+          \/ Genv.find_symbol G SEED = Some b) by (right; exact HW) ]; clear HW; rename HW' into HW.
+    all: exact (own_pc m ch b z v g g1 HP HVg HX Pf Sg Nv GO HW).
   Qed.
 
   Lemma g_low : forall m, JS m -> Ple (Genv.genv_next G) nb0 /\ Ple nb0 (Mem.nextblock m)
@@ -594,6 +609,29 @@ Definition chk_fun (ce : composite_env) (T : ctab) (f : function) (ks : list kd)
   && parsk so si ss sp (map fst (fn_params f)) ks
   && forallb (fun t => negb (mem_i (fst t) ss)) (fn_temps f)
   && chk ce T so si ss sp rk (fn_body f).
+
+(* ---- a table of bodies, callees first ---- *)
+Definition ENT := (ident * function * (list kd * kd))%type.
+Fixpoint tab_runc (ce : composite_env) (T : ctab) (l : list ENT) : list bool * ctab :=
+  match l with
+  | [] => ([], T)
+  | (f, fn, (ks, rk)) :: l' => let b := chk_fun ce T fn ks rk in
+      let '(bs, T') := tab_runc ce (if b then (f, (ks, rk)) :: T else T) l' in (b :: bs, T')
+  end.
+(* the site's script: no ring 12 script, no terrain-stage script, none that obj_w pins *)
+Definition fam_okt (l1 l2 l3 : list ident) (s : ident) : bool :=
+  negb (existsb (Pos.eqb s) l1) && negb (mem_i s l2) && negb (mem_i s l3).
+Lemma fam_split : forall l1 l2 l3 s, fam_okt l1 l2 l3 s = true ->
+  existsb (Pos.eqb s) l1 = false /\ ~ List.In s l2 /\ ~ List.In s l3.
+Proof.
+  intros l1 l2 l3 s Fam. unfold fam_okt in Fam. apply andb_prop in Fam as [Fam F3]. apply andb_prop in Fam as [F1 F2].
+  apply negb_true_iff in F1, F2, F3.
+  assert (NI : forall l, mem_i s l = false -> ~ List.In s l).
+  { intros l E Ix. unfold ObjSelf.mem_i in E. assert (T : existsb (Pos.eqb s) l = true)
+      by (apply existsb_exists; exists s; split; [ exact Ix | apply Pos.eqb_refl ]).
+    first [ rewrite T in E; discriminate E | exact (eq_true_false_abs _ T E) ]. }
+  exact (conj F1 (conj (NI _ F2) (NI _ F3))).
+Qed.
 
 (* ---- values ---- *)
 Lemma np_cast : forall v t1 t2 m w, sem_cast v t1 t2 m = Some w -> (forall b o, v <> Vptr b o) -> forall b o, w <> Vptr b o.
@@ -996,12 +1034,39 @@ Section SOUND.
     destruct (IH _ _ J2 (fun b0 l0 h0 I => Hl b0 l0 h0 (or_intror I)) F) as (J3 & M3). exact (conj J3 (mono_tr _ _ _ _ _ _ M2 M3)).
   Qed.
 
-  Theorem fun_ok : forall T f fn ks rk, TG T -> is_fn G f fn -> chk_fun ce T fn ks rk = true -> Good f ks rk.
+  (* a statement that keeps J and the temps' sorts *)
+  Definition SOK (so si ss sp : list ident) (rk : kd) (s : statement) : Prop := forall e le m t le' m' out,
+    exec_stmt function_entry2 G e le m s t le' m' out -> EE e -> J m -> TI so si ss sp m le ->
+    J m' /\ mono m m' /\ TI so si ss sp m' le' /\ OutOk rk m' out.
+  Lemma sok_chk : forall T so si ss sp rk s, TG T -> chk ce T so si ss sp rk s = true -> SOK so si ss sp rk s.
+  Proof. intros T so si ss sp rk s HT C e le m t le' m' out X Ee HJ TI0. exact (chk_ok T HT so si ss sp rk _ _ _ _ _ _ _ _ X Ee C HJ TI0). Qed.
+  Lemma sok_seq : forall so si ss sp rk s1 s2, SOK so si ss sp rk s1 -> SOK so si ss sp rk s2 -> SOK so si ss sp rk (Ssequence s1 s2).
   Proof.
-    intros T f fn ks rk HT Hfn C b fd m args t m' vr Sb Ff HJ Fa Hev.
-    rewrite (Hfn b fd Sb Ff) in Hev. unfold chk_fun in C. destruct (all_sorts T fn ks) as [so si].
-    set (ss := pick isS (map fst (fn_params fn)) ks) in *. set (sp := par_sort ce T fn so) in *.
-    apply andb_prop in C as [C C4]. apply andb_prop in C as [C C3]. apply andb_prop in C as [C C2]. apply andb_prop in C as [C0 C1].
+    intros so si ss sp rk s1 s2 H1 H2 e le m t le' m' out X Ee HJ TI0. inv X.
+    - match goal with A : exec_stmt _ _ _ _ _ s1 _ _ _ _, B : exec_stmt _ _ _ _ _ s2 _ _ _ _ |- _ =>
+        destruct (H1 _ _ _ _ _ _ _ A Ee HJ TI0) as (J1 & M1 & T1 & _); destruct (H2 _ _ _ _ _ _ _ B Ee J1 T1) as (J2 & M2 & T2 & O2) end.
+      exact (conj J2 (conj (mono_tr _ _ _ _ _ _ M1 M2) (conj T2 O2))).
+    - match goal with A : exec_stmt _ _ _ _ _ s1 _ _ _ _ |- _ => exact (H1 _ _ _ _ _ _ _ A Ee HJ TI0) end.
+  Qed.
+  Lemma sok_if : forall so si ss sp rk a s1 s2, SOK so si ss sp rk s1 -> SOK so si ss sp rk s2 -> SOK so si ss sp rk (Sifthenelse a s1 s2).
+  Proof.
+    intros so si ss sp rk a s1 s2 H1 H2 e le m t le' m' out X Ee HJ TI0. inv X.
+    match goal with A : exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ |- _ => destruct b;
+      [ exact (H1 _ _ _ _ _ _ _ A Ee HJ TI0) | exact (H2 _ _ _ _ _ _ _ A Ee HJ TI0) ] end.
+  Qed.
+
+  (* the frame of a call: all of chk_fun but the body *)
+  Definition chk_sig (so si sp : list ident) (f : function) (ks : list kd) (rk : kd) : bool :=
+    let ss := pick isS (map fst (fn_params f)) ks in
+    match rk with KO | KI | KA => true | _ => false end && forallb (fun v => mem_i (fst v) LV) (fn_vars f)
+    && parsk so si ss sp (map fst (fn_params f)) ks && forallb (fun t => negb (mem_i (fst t) ss)) (fn_temps f).
+  Theorem fun_ok_b : forall so si sp f fn ks rk, is_fn G f fn -> chk_sig so si sp fn ks rk = true ->
+    SOK so si (pick isS (map fst (fn_params fn)) ks) sp rk (fn_body fn) -> Good f ks rk.
+  Proof.
+    intros so si sp f fn ks rk Hfn C HB b fd m args t m' vr Sb Ff HJ Fa Hev.
+    rewrite (Hfn b fd Sb Ff) in Hev. unfold chk_sig in C.
+    set (ss := pick isS (map fst (fn_params fn)) ks) in *.
+    apply andb_prop in C as [C C3]. apply andb_prop in C as [C C2]. apply andb_prop in C as [C0 C1].
     inv Hev. match goal with E : function_entry2 _ _ _ _ _ _ _ |- _ => inv E end.
     match goal with A : alloc_variables _ _ _ _ _ _ |- _ =>
       destruct (alloc_ok _ _ _ _ _ A HJ ltac:(intros x0 b0 ty0 E0; rewrite PTree.gempty in E0; discriminate E0) C1) as (Ja & Ma & Ee); clear A end.
@@ -1013,7 +1078,7 @@ Section SOUND.
       intros E. exfalso. apply in_map_iff in Ix as (y & Ey & Iy). pose proof (proj1 (forallb_forall _ _) C3 y Iy) as K. cbv beta in K.
       rewrite Ey, E in K. discriminate K. }
     match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ =>
-      destruct (chk_ok T HT so si ss sp rk _ _ _ _ _ _ _ _ X Ee C4 HJ T0) as (J1 & M1 & _ & O1) end.
+      destruct (HB _ _ _ _ _ _ _ X Ee HJ T0) as (J1 & M1 & _ & O1) end.
     match goal with R : Mem.free_list _ (blocks_of_env _ ?e0) = Some _ |- _ => rename R into Fr;
       assert (Bl : forall b0 lo0 hi0, In (b0, lo0, hi0) (blocks_of_env G e0) -> Ple nbJ b0) end.
     { intros b0 lo0 hi0 I0. unfold blocks_of_env in I0. apply in_map_iff in I0 as ([x0 [b1 ty1]] & E1 & I1).
@@ -1034,4 +1099,43 @@ Section SOUND.
     - exact (np_cast _ _ _ _ _ Cs O1).
     - exact I.
   Qed.
+  Theorem fun_ok : forall T f fn ks rk, TG T -> is_fn G f fn -> chk_fun ce T fn ks rk = true -> Good f ks rk.
+  Proof.
+    intros T f fn ks rk HT Hfn C. unfold chk_fun in C. destruct (all_sorts T fn ks) as [so si].
+    apply andb_prop in C as [C C4]. exact (fun_ok_b so si _ f fn ks rk Hfn C (sok_chk T _ _ _ _ _ _ HT C4)).
+  Qed.
+  Lemma tab_ok : forall l T bs T', TG T -> Forall (fun e => is_fn G (fst (fst e)) (snd (fst e))) l -> tab_runc ce T l = (bs, T') -> TG T'.
+  Proof.
+    induction l as [| [[f0 fn0] [ks0 rk0]] l IH]; intros T bs T' HT Hl R; cbn [tab_runc] in R; [ injection R as _ <-; exact HT | ].
+    inversion Hl as [ | e l0 He Hl0 ]; subst. cbn [fst snd] in He.
+    destruct (tab_runc ce (if chk_fun ce T fn0 ks0 rk0 then (f0, (ks0, rk0)) :: T else T) l) as [bs' T''] eqn:R'. injection R as _ <-.
+    refine (IH _ _ _ _ Hl0 R'). destruct (chk_fun ce T fn0 ks0 rk0) eqn:Ch; [ | exact HT ].
+    intros f1 ks1 rk1 F. cbn [cfind] in F. destruct (Pos.eqb f0 f1) eqn:Ef; [ | exact (HT _ _ _ F) ].
+    apply Pos.eqb_eq in Ef. subst f1. injection F as <- <-. exact (fun_ok T f0 fn0 ks0 rk0 HT He Ch).
+  Qed.
 End SOUND.
+
+(* ---- spawn_object's parent is a pointer ---- *)
+Section PAR.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Notation G := (lp_ge lp).
+  Let Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv G) ! id = Some co := Hcs lp H12.
+  Ltac go := repeat first [ exact I | stp | progress evs | (let E := fresh "E" in intros E; discriminate E) | (apply cst_any; intro) | lazymatch goal with |- forall (_ : val) (_ : mem), _ => fail | |- forall _ : val, _ => intro end ].
+  Lemma cp_np : forall m vd i t m' vr, eval_funcall function_entry2 G m (Internal OH.f_obj_copy_pos) [vd; Vint i] t m' vr -> False.
+  Proof using Hcenv. intros m vd i t m' vr H. fstart OH.f_obj_copy_pos. go. all: match goal with |- ?g => idtac "LEFT" g end. Qed.
+  Lemma cpa_np : forall m vd i t m' vr, eval_funcall function_entry2 G m (Internal OH.f_obj_copy_pos_and_angle) [vd; Vint i] t m' vr -> False.
+  Proof using H12 Hcenv.
+    intros m vd i t m' vr H. pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_cp) as F.
+    fstart OH.f_obj_copy_pos_and_angle. go. callee F m1 E1. destruct (cp_np _ _ _ _ _ _ E1).
+  Qed.
+  Lemma so_np : forall m vp mdl vs t m' vr, eval_funcall function_entry2 G m (Internal OH.f_spawn_object) [vp; mdl; vs] t m' vr ->
+    (forall b o, vp <> Vptr b o) -> False.
+  Proof using H12 Hcenv.
+    intros m vp mdl vs t m' vr H N.
+    pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_soo) as F1.
+    pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_cpa) as F2.
+    destruct vp as [ | i | i | f | f | b o ]; [ .. | exact (N b o eq_refl) ];
+      (fstart OH.f_spawn_object; go; callee F1 m1 E1; go; callee F2 m2 E2; destruct (cpa_np _ _ _ _ _ _ E2)).
+  Qed.
+End PAR.
