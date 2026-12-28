@@ -733,7 +733,7 @@ Section VS.
              + apply Rt. unfold OW.tab_scripts. left; reflexivity.
              + apply Kv; sv.
              + apply Kv; sv.
-             + destruct (Z.eq_dec j k0) as [-> | Ne]; [ apply HMy; right; right; exact (proj1 Cj) | apply Kv; sv ].
+             + destruct (Z.eq_dec j k0) as [-> | Ne]; [ apply HMy; right; right; left; exact (proj1 Cj) | apply Kv; sv ].
              + apply Kv; sv.
              + apply Kv; sv.
            - apply (OW.hs_tie_same ge pool m m' rs).

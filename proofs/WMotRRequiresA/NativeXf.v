@@ -1,6 +1,7 @@
+(* kept: for the turn row of bhvHidden1UpInPoleSpawner (TurnRow.turn_nt), which calls spawn_object_relative;
+   the rest of that proof, without the child height, is in git b0887cb7 (NativeOwn2.hid_good). *)
 (* ======================================================================= *)
-(* NativeXf.v -- what spawn_object_relative calls (GOAL 2 objects), for     *)
-(* NativeOwn2.v.                                                            *)
+(* NativeXf.v -- what spawn_object_relative calls (GOAL 2 objects).        *)
 (*   Section XF   obj_build_relative_transform on one slot: its stores are  *)
 (*                floats into the slot's transform (540..604) and position  *)
 (*                (160..172) and into its own locals; any memory predicate  *)
