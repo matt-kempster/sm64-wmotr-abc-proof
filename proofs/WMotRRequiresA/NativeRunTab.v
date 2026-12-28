@@ -27,17 +27,18 @@ Section PAR.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
-  Ltac go := repeat first [ exact I | stp | progress evs | (apply cst_any; intro) | lazymatch goal with |- forall (_ : val) (_ : mem), _ => fail | |- forall _ : val, _ => intro end ].
+  Let Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv G) ! id = Some co := Hcs lp H12.
+  Ltac go := repeat first [ exact I | stp | progress evs | (let E := fresh "E" in intros E; discriminate E) | (apply cst_any; intro) | lazymatch goal with |- forall (_ : val) (_ : mem), _ => fail | |- forall _ : val, _ => intro end ].
   Lemma cp_np : forall m vd i t m' vr, eval_funcall function_entry2 G m (Internal OH.f_obj_copy_pos) [vd; Vint i] t m' vr -> False.
-  Proof using Type. intros m vd i t m' vr H. fstart OH.f_obj_copy_pos. go. Qed.
+  Proof using Hcenv. intros m vd i t m' vr H. fstart OH.f_obj_copy_pos. go. all: match goal with |- ?g => idtac "LEFT" g end. Qed.
   Lemma cpa_np : forall m vd i t m' vr, eval_funcall function_entry2 G m (Internal OH.f_obj_copy_pos_and_angle) [vd; Vint i] t m' vr -> False.
-  Proof using H12.
+  Proof using H12 Hcenv.
     intros m vd i t m' vr H. pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_cp) as F.
     fstart OH.f_obj_copy_pos_and_angle. go. callee F m1 E1. destruct (cp_np _ _ _ _ _ _ E1).
   Qed.
   Lemma so_np : forall m vp mdl vs t m' vr, eval_funcall function_entry2 G m (Internal OH.f_spawn_object) [vp; mdl; vs] t m' vr ->
     (forall b o, vp <> Vptr b o) -> False.
-  Proof using H12.
+  Proof using H12 Hcenv.
     intros m vp mdl vs t m' vr H N.
     pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_soo) as F1.
     pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_cpa) as F2.
