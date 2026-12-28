@@ -679,6 +679,7 @@ proofs/WMotRRequiresA/NativeOwn2.v
 proofs/WMotRRequiresA/SparkNat.v
 proofs/WMotRRequiresA/CanNat.v
 proofs/WMotRRequiresA/SplashNat.v
+proofs/WMotRRequiresA/NativeOwn3.v
 proofs/WMotRRequiresA/ChildRun.v
 proofs/WMotRRequiresA/ScriptHold.v
 proofs/WMotRRequiresA/PoleHold.v
