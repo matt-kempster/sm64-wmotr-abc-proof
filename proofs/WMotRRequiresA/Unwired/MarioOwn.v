@@ -7,7 +7,7 @@
 (*   own_mf     own_kept from the three frame facts EmaEmb proves            *)
 (*   own_ema    own_kept in EmaTurn's context                                *)
 (* Clauses about every listed slot are here for the slots but his where the *)
-(* frame says nothing of his cell (oInteractType, the node type) or the     *)
+(* frame says nothing of his cell (oInteractType, oAction, the node type) or the *)
 (* script moved it before the action (the script's words, oFlags).          *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -257,10 +257,12 @@ Proof.
     exact (OW.pc_run_ext G pool m' m k (fun id _ => eq_sym (run k id I)) P).
   - intros k I. destruct (Z.eq_dec k k0) as [-> | N].
     + apply OW.fix_other. intros id Ii. apply (his_run m' id RUN). intros ->. unfold OW.fix_ids in Ii. cbn [In] in Ii. repeat (destruct Ii as [Ii | Ii]; [ discriminate Ii | ]). exact Ii.
-    + apply (OW.fix_at_ext G pool m m' k); [ intros id _; exact (run k id I) | | | exact (lbhv k (rk k I)) | exact (lpar k (rk k I)) | | exact (Cfix k I) ].
-      * intros j H. unfold OW.runs, OW.ld32 in H |- *. exact H.
-      * intros _ a Ha. rewrite <- Z.add_assoc. apply (SK k I N). unfold OW.ANGV in Ha. cbn [In] in Ha. destruct Ha as [<- | [<- | [<- | []]]]; ks.
-      * intros _. apply (SK k I N). ks.
+    + destruct (Cfix k I) as (F1 & F2 & F3 & F4). unfold OW.fix_at. rewrite !(run k _ I). split; [ | split; [ | split ] ].
+      * intros R a Ha. rewrite <- Z.add_assoc. rewrite (SK k I N); [ rewrite Z.add_assoc; exact (F1 R a Ha) | ].
+        unfold OW.ANGV in Ha. cbn [In] in Ha. destruct Ha as [<- | [<- | [<- | []]]]; ks.
+      * intros R. exact (isb' k _ (rk k I) (F2 R)).
+      * intros R j Rj L. rewrite (lpar k (rk k I)) in L. rewrite <- (F3 R j Rj L). eapply EP.k_run; eassumption.
+      * intros R. rewrite (SK k I N) by ks. exact (F4 R).
 Qed.
 End OWN.
 

@@ -3,7 +3,8 @@
 The row: from the walk's invariant at his stage (`NonTerWalk.FS Sn0`), one real `cur_obj_update` of his
 slot k0 gives `An m'` (MWF, no-A, Phi, plat, `obj_w`), and k0 is still in ring 0.
 
-False on real states: none found while reading.
+False on real states: none found. Phantom: `obj_w` lets his oBehavior be a box's or a cannon's while he runs
+`bhvMario` (no clause ties it), so `act_ok` asks a bound of his own oAction @332. Real: it is always `bhvMario`.
 
 ## The stages of the turn
 
@@ -24,16 +25,16 @@ oInteractStatus @308), `c_h` + `MFw.mf_num / mf_coll / mf_his` (his cells).
 
 | Clauses | Note |
 |---|---|
-| gol rings free part free_off mario script act red dry12 cmdtab coll ctr scr resp gfx par ncoll mcoll dp bhv pca fix | whole clause |
-| debug (sDebugPage half), ter (all but the two meshes), tie (oBehavior half), coin2 (rc_tie, hsl_ok) | the named part |
-| vm cls pin flg n24 | every slot but k0 |
+| gol rings free part free_off mario script red dry12 cmdtab coll ctr scr resp gfx par ncoll mcoll bhv pca fix | whole clause |
+| debug (sDebugPage half), ter (all but the two meshes), coin2 (rc_tie, hsl_ok) | the named part |
+| vm act cls pin flg n24 tie (oBehavior half) | every slot but k0 |
 
 (b) Already concluded, or follows from proved facts, with no new store fact
 | Clause | From |
 |---|---|
-| vm at k0, mvm, mact | the script machine: `MarioEnd.mario_turn` (HV'), `MarioEnd.VMK` |
+| vm, tie (oBehavior half) at k0; mvm, mact | the script machine: `MarioEnd.mario_turn` (HV'), `MarioEnd.VMK` |
 | flg at k0 | `MarioEnd.EMB.eb_f` (`bstill`: oFlags clear of the moving bits); compare its mask with `msk MARIOS` |
-| surf_obj | `EmaSurf.so_mf` (the lists) + angles: the object of a listed surface is not k0 (`cls_surf_at`, `sp_scripts` has no `bhvMario`) |
+| surf_obj | `EmaSurf.so_mf` (the lists) + angles: a listed surface's object is in ring 9 (`HoldFrame.S1`, `EMB.eb_s1`), so not k0 |
 | cls (surface half) | `EmaSurf.surf_end` gives the list walk; same argument |
 | msurf (m->floor) | `PoolData.floor_slot` inside `ffw`, from Phi at m' |
 | coin2 (coin #2 itself) | only a touched slot gets @308 written (`mf_ist`): not collided (`ow_mc2`), and not a cannon (pin: type decides the script) |
@@ -49,12 +50,12 @@ oInteractStatus @308), `c_h` + `MFw.mf_num / mf_coll / mf_his` (his cells).
 | Clause | Missing |
 |---|---|
 | cls pin mc2 at k0 | his own oInteractType @304 |
-| n24 at k0 | his own node type @0 |
-| order spool anim, ter (meshes), debug (gDebugInfoFlags) | globals of `PollKeep.ow_ids` not in `MarioFoot.mf_ids` (`MarioOwn.ow_miss`) |
+| n24, act at k0 | his own node type @0; oAction @332 (or a clause: his oBehavior is `bhvMario`) |
+| order spool anim dp, ter (meshes), debug (gDebugInfoFlags) | globals of `PollKeep.ow_ids` not in `MarioFoot.mf_ids` (`MarioOwn.ow_miss`) |
 
 ## What to add to the walk (not done: it rebuilds MarioFoot's dependents)
 
 One field, `mf_ow` in `MarioFoot.MFzg`: every global of `PollKeep.ow_ids` but the pool is unchanged,
-and his own cells @0 and @304 are unchanged. It closes all of (d). The same edit should also export @124 / @132.
-Whether the walk's checks accept @0 and @304 is not tested; try them in `FfKeepCheck.own_cells` first.
+and his own cells @0, @304 and @332 are unchanged. It closes all of (d). The same edit should also export @124 / @132.
+Whether the walk's checks accept them is not tested; try them in `FfKeepCheck.own_cells` first.
 Then (c), then stage 4. Stages 3 and 5 reuse `MarioOwn.own_mf`'s lemmas with a smaller footprint.
