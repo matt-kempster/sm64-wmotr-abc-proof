@@ -23,7 +23,7 @@ From SM64.Generated Require surface_load object_list_processor level_update mari
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjMake PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab GsfrKeep
-  BhvKeep ObjInv ObjRows ObjCensus ObjDroplet SpawnRow StepFree PostKeep NativeSweep NativeSpawn NativeBulk.
+  BhvKeep CtrCall ObjInv ObjRows ObjCensus ObjDroplet SpawnRow StepFree PostKeep NativeSweep NativeSpawn NativeBulk.
 From SM64.Proofs Require SpawnBodies CameraModeBody.
 From SM64.Proofs.WMotRRequiresA Require Import LidReal.
 From SM64.Proofs Require Interp.CMem.
@@ -82,6 +82,10 @@ Section PUT.
   Variables (st0 : vst) (nb0 : block) (X : mem -> Prop) (st : vst).
   Hypothesis Hst0' : exists s, s = st0 /\ In s vm_tab.
   Hypothesis Hst' : exists s, s = st /\ In s vm_tab.
+  Lemma Hst0 : In st0 vm_tab.
+  Proof using Hst0'. destruct Hst0' as (s & <- & H). exact H. Qed.
+  Lemma Hstt : In st vm_tab.
+  Proof using Hst'. destruct Hst' as (s & <- & H). exact H. Qed.
   Hypothesis HQ : ObjFamily.Qfam (v_s st0) st.
   Hypothesis Hgen : existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false.
   Hypothesis Hncf : v_s st <> OW.COINF.
@@ -100,10 +104,6 @@ Section PUT.
   Notation JS := (NS.JS lp bm bc0 oc0 SafeB go pool bcc kc st0 nb0 X st).
   Notation CH := (NS.CH lp pool kc).
 
-  Lemma Hst0 : In st0 vm_tab.
-  Proof using Hst0'. destruct Hst0' as (s & <- & H). exact H. Qed.
-  Lemma Hstt : In st vm_tab.
-  Proof using Hst'. destruct Hst' as (s & <- & H). exact H. Qed.
   Lemma NE : forall id1 id2 b1 b2, Genv.find_symbol G id1 = Some b1 -> Genv.find_symbol G id2 = Some b2 ->
     Pos.eqb id1 id2 = false -> b1 <> b2.
   Proof using Type.
@@ -125,9 +125,9 @@ Section PUT.
     intros g HP HV HX. destruct ClearKeep.pflag eqn:Pf; [ exfalso | reflexivity ].
     pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & _ & _ & _ & _ & C)).
     rewrite Hp in S1. injection S1 as <-.
-    destruct (proj2 (HXr g la rs HX S2 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)) Pf) as (i & Hi & Hin).
+    destruct (proj2 (HXr g la rs HX S2 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)) eq_refl) as (i & Hi & Hin).
     assert (R : forall x, OW.runs G pool g kc x = true -> v_s st0 = x).
-    { intros x E. exact (proj1 (ObjInv.runs_Vo lp pool kc g st0 x HV) E). }
+    { intros x E. exact (proj1 (CtrCall.runs_Vo lp pool kc g st0 x HV) E). }
     apply Hnt. destruct (proj1 (proj2 (OW.ow_ter _ _ _ _ _ _ _ _ _ _ _ _ C)) i kc Hi Hin) as [E | [E | E]]; rewrite (R _ E);
       [ left | right; left | right; right; left ]; reflexivity.
   Qed.
