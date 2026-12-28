@@ -311,7 +311,6 @@ Section KEEP.
       intros E; discriminate E.
   Qed.
 
-  Set Default Timeout 40.
   (* gFreeObjectList.next, tested *)
   Lemma free_test : forall e le m v ty a ty2 ty3 b, EE e -> OW.O_NEXT = 96 ->
     eval_expr G e le m (Efield (Evar OH._gFreeObjectList (Tstruct OH._ObjectNode noattr)) OH._next ty) v -> access_mode ty = By_value Mint32 ->
@@ -468,11 +467,8 @@ Section KEEP.
       intros E. exfalso. pose proof (ObjInv.Qk_can st0 st HQ E) as Ec. rewrite Ec, ObjInv.P_sp in F1. discriminate F1.
   Qed.
 
-  Definition own_l : list NativeSweep.site :=
-    [ (behavior_data._bhvSparkleSpawn, 3%nat, BA._bhv_sparkle_spawn_loop);
-      (behavior_data._bhvFireParticleSpawner, 7%nat, BA._bhv_flame_mario_loop) ].
   Theorem own_keep : BhvStep.native_res_on lp pool (k * OW.OSZ) bcc
-    (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) own_l.
+    (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) NativeSweep.own_sites.
   Proof.
     apply own_gen. intros s i f [E | [E | []]]; injection E as <- <- <-; (split; [ vm_compute; reflexivity | ]);
       intros st Hst Es HQ F1 Hncf Hnt Hnb.
