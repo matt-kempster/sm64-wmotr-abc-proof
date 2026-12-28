@@ -6,7 +6,7 @@
 (* INLINE (no contract): load_patchable_table reads the DMA table          *)
 (* (region RTAB: count, srcAddr = gMarioAnims, the pole animations'       *)
 (* entries) and dma_read copies gMarioAnims' cells into the buffer        *)
-(* (DmaXc.c_dma, from OsDmaFloor.pi_dma_anim_spec, TRUST 0.8(f));          *)
+(* (DmaXc.c_dma, from DmaContent.pi_dma_anim_read_spec, TRUST 0.8(f));          *)
 (* return_mario_anim_y_translation is walked once per animation frame     *)
 (* (RytXc.c_ryt) and returns a y translation in [-1, 174] (fact kY).       *)
 (* The buffer region RBUF is the 0x4000-byte buffer at bufTarget.          *)
@@ -30,6 +30,7 @@ From SM64.Proofs Require Import Interp.SymExec2 Interp.LinkGenv MarioModel.Linke
 From SM64.Proofs.WMotRRequiresA Require Import FloorHeight FloorExec AirXc AirRun AirMatch SmaXc
   ExtInert SndXc FfClass AirStart FfKeepCheck RetOk FfRun AhwRun KbRun WithGe
   PoleXc PoleClass PoleKeep PoleSound FfWorld FpWalk PoleRun AnimData AnimWorld AnimEnd DmaXc RytXc.
+From SM64.Proofs.WMotRRequiresA Require DmaContent.
 Import ListNotations.
 
 Module AUT := mario_actions_automatic.
@@ -189,7 +190,7 @@ Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
 Local Notation G := (globalenv lp).
 Hypothesis Hdma : os_dma_floor.
-Hypothesis Hanim : pi_dma_anim_spec.  (* TRUST 0.8(f): the PI DMA copies the ROM bytes *)
+Hypothesis Hanim : DmaContent.pi_dma_anim_read_spec.  (* TRUST 0.8(f): the PI DMA copies the ROM bytes *)
 
 Variable acn : Z.
 Variable v : avar.
@@ -454,7 +455,7 @@ Definition pfinalT (lp : Clight.program) (acn : Z) (v : avar) (fK : function) : 
              /\ exists p, Mem.load Mfloat32 m' (e_blk E RO) (addr E RO POLEPOS_OFF) = Some (Vsingle p)
                   /\ F32 p = true /\ (-8261 <= R2 p)%R).
 
-Lemma pole_pfinalT : forall lp, linked12 lp -> os_dma_floor -> pi_dma_anim_spec ->
+Lemma pole_pfinalT : forall lp, linked12 lp -> os_dma_floor -> DmaContent.pi_dma_anim_read_spec ->
   forall acn v fK, pole_walkT acn v fK = true -> pfinalT lp acn v fK.
 Proof.
   intros lp H12 Hdma Han acn v fK Hw m0 gp GPO MC FD.

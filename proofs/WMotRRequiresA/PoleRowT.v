@@ -14,7 +14,7 @@
 (* AnimEnd check gives anim_st when the action is still a pole action.    *)
 (*                                                                        *)
 (* Premises beyond the link: the DMA floor and the PI DMA copying the ROM *)
-(* bytes (OsDmaFloor.pi_dma_anim_spec, TRUST 0.8(f)).  The audio calls   *)
+(* bytes (DmaContent.pi_dma_anim_read_spec, TRUST 0.8(f)).  The audio calls   *)
 (* are their real bodies (SndXc clobbers, regions RSR / RSRC / RSMS).      *)
 (* ====================================================================== *)
 

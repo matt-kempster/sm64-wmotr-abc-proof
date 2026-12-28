@@ -8,7 +8,7 @@
 (* &gDmaMesgQueue); osRecvMesg(&gDmaMesgQueue, &gMainReceivedMesg, 1).    *)
 (* dma_content, from the generated body (the loop by induction on its     *)
 (* executions) and the floor (OsDmaFloor, TRUST 3.5, with the content     *)
-(* clause pi_dma_anim_spec, TRUST 0.8(f)): for srcStart / srcEnd in        *)
+(* clause pi_dma_anim_read_spec, TRUST 0.8(f)): for srcStart / srcEnd in        *)
 (* gMarioAnims and a destination block apart from it and from the three   *)
 (* DMA globals,                                                           *)
 (*   - memory changes only in the n destination bytes and the three DMA   *)
@@ -26,6 +26,24 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2 OsDmaFl
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
+
+(* osPiStartDma's CONTENT clause for a READ (TRUST 0.8(f), user-approved
+   2026-10-22; replaces OsDmaFloor.pi_dma_anim_spec on the spine).  FOUND
+   FALSE: that one covered every direction, and with dir = OS_WRITE the call
+   leaves RAM as it was.  dma_read passes dir = OS_READ = 0, the only case
+   asked here.  The rest is unchanged: a transfer whose device address is
+   inside gMarioAnims leaves in the n destination bytes the bytes that
+   gMarioAnims holds there, where those are readable. *)
+Definition pi_dma_anim_read_spec : Prop :=
+  forall sg ge vargs m t vres m' bga,
+    external_functions_sem "osPiStartDma" sg ge vargs m t vres m' ->
+    Senv.find_symbol ge game_init._gMarioAnims = Some bga ->
+    forall mb pri os bd od n q,
+      vargs = [mb; pri; Vint Int.zero; Vptr bga os; Vptr bd od; Vint n; q] ->
+      forall i, 0 <= i < Int.unsigned n ->
+        Mem.perm m bga (Ptrofs.unsigned os + i) Cur Readable ->
+        ZMap.get (Ptrofs.unsigned od + i) (Mem.mem_contents m') !! bd
+        = ZMap.get (Ptrofs.unsigned os + i) (Mem.mem_contents m) !! bga.
 
 (* the rounded size dma_read copies, as its first statement computes it *)
 Definition dma_n (s e : ptrofs) : int :=
@@ -224,7 +242,7 @@ Hypothesis Hs : Ptrofs.unsigned s + N < Ptrofs.modulus.
 (* what the CONTENT part needs, and the footprint does not: the floor's
    content clause, and a readable destination in a block of its own *)
 Definition cpre : Prop :=
-  pi_dma_anim_spec /\ bd <> bga /\ bd <> biom /\ bd <> bmq /\ bd <> brm
+  pi_dma_anim_read_spec /\ bd <> bga /\ bd <> biom /\ bd <> bmq /\ bd <> brm
   /\ Mem.range_perm m bd (Ptrofs.unsigned od) (Ptrofs.unsigned od + N) Cur Readable.
 
 Definition INV (k : Z) (le : temp_env) (mk : mem) : Prop :=
@@ -296,7 +314,7 @@ Proof.
   inv_ev. rtemp.
   repeat match goal with Hcs : sem_cast _ _ _ _ = Some _ |- _ => unfold sem_cast, Archi.ptr64 in Hcs; cbn in Hcs; injection Hcs as <- end.
   destruct Hfloor as (_ & Hpis & Hrvs & _).
-  pose proof (fun HA : pi_dma_anim_spec => HA _ _ _ _ _ _ _ _ Hx Hga _ _ _ _ _ _ _ _ eq_refl) as CP.
+  pose proof (fun HA : pi_dma_anim_read_spec => HA _ _ _ _ _ _ _ _ Hx Hga _ _ _ _ _ _ _ eq_refl) as CP.
   destruct (Hpis _ _ _ _ _ _ _ Hx)
     as (bmb & omb & pri & dir & dev & bd' & od' & n & bq & oq & Ev & UO1 & SP1 & _ & _).
   injection Ev as <- <- <- <- <- <- <- <- <- <-.
@@ -516,7 +534,7 @@ Proof.
 Qed.
 
 (* dma_read's content: the destination's n bytes hold gMarioAnims' bytes *)
-Theorem dma_read_content : pi_dma_anim_spec -> forall m bd od s e t m' vres,
+Theorem dma_read_content : pi_dma_anim_read_spec -> forall m bd od s e t m' vres,
   eval_funcall function_entry2 G m (Internal memory.f_dma_read)
     [Vptr bd od; Vptr bga s; Vptr bga e] t m' vres ->
   bd <> bga -> bd <> biom -> bd <> bmq -> bd <> brm ->

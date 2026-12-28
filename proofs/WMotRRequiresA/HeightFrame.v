@@ -75,7 +75,7 @@ From SM64.Proofs Require Import FrameCalls FrameSplit AirSplit AutoSplit.
 From SM64.Proofs.WMotRRequiresA Require Import ProRows NaSplit.
 From SM64.Proofs.WMotRRequiresA Require MovLeaves StatLeaves IntLeaves.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld FfRow AhwRow KbRow FpuFloor ExtInert.
-From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv.
+From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv DmaContent.
 From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld PlatformKeep PollFlank.
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
@@ -905,9 +905,9 @@ Section HeightLinked12.
      world carries the animation state (AnimWorld.anim_w, in Phi / fworld)
      that those walks start from.  The premise this needs is below. *)
   (* TRUST 0.8(f), APPROVED: the PI DMA copies the ROM bytes of
-     gMarioAnims into the animation buffer (OsDmaFloor.pi_dma_anim_spec;
+     gMarioAnims into the animation buffer (DmaContent.pi_dma_anim_read_spec;
      it replaced the hypothesis Hauto_rest, the two top-of-pole cases) *)
-  Hypothesis Hdma_anim : OsDmaFloor.pi_dma_anim_spec.
+  Hypothesis Hdma_anim : DmaContent.pi_dma_anim_read_spec.
   (* (find_ceil's height: formerly the open premise Hceil, which was FALSE
      as stated -- it allowed a dangling *pceil; now PROVED,
      CeilHeight.fc_height, from the walker's live-local pceil) *)

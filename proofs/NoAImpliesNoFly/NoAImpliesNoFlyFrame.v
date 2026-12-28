@@ -120,7 +120,7 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
   ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue.
-From SM64.Proofs.WMotRRequiresA Require HoldReal.
+From SM64.Proofs.WMotRRequiresA Require HoldReal DmaContent.
 
 Section NoAImpliesNoFlyFrame.
   Variable lp : Clight.program.
@@ -143,7 +143,7 @@ Section NoAImpliesNoFlyFrame.
   (* the model-boundary rows *)
   Hypothesis Hls : AudioInv.ls_contract_ai lp bm (NoA_real bm) MWF.
   Hypothesis Hdma_floor : OsDmaFloor.os_dma_floor.
-  Hypothesis Hdma_anim : OsDmaFloor.pi_dma_anim_spec.
+  Hypothesis Hdma_anim : DmaContent.pi_dma_anim_read_spec.
   Hypothesis Hsqrtf : FpuFloor.sqrtf_spec.
   Hypothesis Hsqrtf_float : ExtInert.sqrtf_float.
 
