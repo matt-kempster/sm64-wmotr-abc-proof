@@ -25,7 +25,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjMake PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab GsfrKeep
   BhvKeep CtrCall ObjInv ObjRows ObjCensus ObjDroplet SpawnRow StepFree PostKeep NativeSweep NativeSpawn NativeBulk.
 From SM64.Proofs Require SpawnBodies CameraModeBody.
-From SM64.Proofs.WMotRRequiresA Require Import LidReal.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves LidReal.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
 Import ListNotations.
@@ -639,19 +639,22 @@ Section SOUND.
     inv Hev. match goal with E : function_entry2 _ _ _ _ _ _ _ |- _ => inv E end.
     match goal with A : alloc_variables _ _ _ _ _ _ |- _ => rewrite Fv in A; inv A end.
     match goal with R : Mem.free_list _ _ = Some _ |- _ => cbn in R; injection R as <- end.
-    match goal with B : bind_parameter_temps _ _ _ = Some _ |- _ =>
-      assert (T0 : TI so si ss m le) by (refine (bind_ok so si ss m _ ks _ _ _ _ C2 Fa B); intros x v L;
-        destruct (undef_in _ _ _ L) as (-> & Ix); split; [ intros _ b0 o0 E0; discriminate E0 | split; [ intros _ b0 o0 E0; discriminate E0 | ] ];
-        intros E; exfalso; apply in_map_iff in Ix as (y & Ey & Iy); pose proof (proj1 (forallb_forall _ _) C3 y Iy) as K; cbv beta in K;
-        rewrite Ey, E in K; discriminate K) end.
-    match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => destruct (chk_ok T HT so si ss rk _ _ _ _ _ _ _ _ X eq_refl C4 HJ T0) as (J1 & M1 & _ & O1) end.
+    match goal with B : bind_parameter_temps _ _ _ = Some ?l0, _ : J ?m0 |- _ =>
+      rename B into Bd; assert (T0 : TI so si ss m0 l0) end.
+    { refine (bind_ok so si ss _ _ ks _ _ _ _ C2 Fa Bd). intros x v L.
+      destruct (undef_in _ _ _ L) as (-> & Ix). split; [ intros _ b0 o0 E0; discriminate E0 | split; [ intros _ b0 o0 E0; discriminate E0 | ] ].
+      intros E. exfalso. apply in_map_iff in Ix as (y & Ey & Iy). pose proof (proj1 (forallb_forall _ _) C3 y Iy) as K. cbv beta in K.
+      rewrite Ey, E in K. discriminate K. }
+    match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ =>
+      destruct (chk_ok T HT so si ss rk _ _ _ _ _ _ _ _ X eq_refl C4 HJ T0) as (J1 & M1 & _ & O1) end.
     split; [ exact J1 | split; [ exact M1 | ] ].
-    assert (Ku : kval rk m' Vundef)
+    match goal with |- kval _ ?mz _ => set (me := mz) in * end.
+    assert (Ku : kval rk me Vundef)
       by (destruct rk; try discriminate C0; [ intros b0 o0 E; discriminate E | intros b0 o0 E; discriminate E | exact I ]).
     match goal with O : outcome_result_value _ _ _ _ |- _ => rename O into Or end.
     destruct out as [ | | | [[v ty] |] ]; cbn [outcome_result_value] in Or; try contradiction.
-    1, 3: destruct (fn_return fn); try contradiction; subst vr; exact Ku.
-    assert (Cs : exists ty', sem_cast v ty ty' m' = Some vr) by (destruct (fn_return fn); destruct Or as (_ & E); eexists; exact E).
+    1, 3: destruct (fn_return fn); try contradiction; match goal with E : _ = Vundef |- _ => rewrite E end; exact Ku.
+    assert (Cs : exists ty', sem_cast v ty ty' me = Some vr) by (destruct (fn_return fn); destruct Or as (_ & E); eexists; exact E).
     destruct Cs as (ty' & Cs). cbn [OutOk] in O1. destruct rk; try discriminate C0.
     - intros b0 o0 ->. exact (O1 b0 o0 (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ Cs)).
     - exact (np_cast _ _ _ _ _ Cs O1).
