@@ -38,6 +38,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM
 From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
+From SM64.Proofs.WMotRRequiresA Require DmaContent.
 From SM64.Proofs Require Import HeightInvariant HeightBudgetArith HeightMoveCatalog WMotRLevel
   WMotRWorld NoAActions.
 Import ListNotations.
@@ -50,9 +51,9 @@ Section RUN.
   Hypothesis Hbm_sym : Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm.
   Hypothesis Hbc_sym : Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc.
   Hypothesis Hoc0 : oc0 = Ptrofs.zero.
-  Hypothesis Hls : AudioInv.ls_contract_ai lp bm (NoA_real bm) MWF.
+  Hypothesis Hls : AudioInv.ls_frame_ai lp.
   Hypothesis Hdma_floor : OsDmaFloor.os_dma_floor.
-  Hypothesis Hdma_anim : OsDmaFloor.pi_dma_anim_spec.
+  Hypothesis Hdma_anim : DmaContent.pi_dma_anim_read_spec.
   Hypothesis Hsqrtf : sqrtf_spec.
   Hypothesis Hsqrtf_float : sqrtf_float.
 
@@ -76,7 +77,7 @@ Section RUN.
     /\ chase_safe_stmt bm SafeB MWF /\ store_safe_stmt lp bm SafeB MWF.
   Proof.
     exact (frame_call_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-             Hsqrtf (proj1 Hls) Hdma_floor).
+             Hsqrtf Hls Hdma_floor).
   Qed.
 
   Lemma air_leaves :
@@ -85,7 +86,7 @@ Section RUN.
       body_pres lp (NoA_real bm) MWF bm f.
   Proof.
     exact (air_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-             Hsqrtf (proj1 Hls) Hdma_floor).
+             Hsqrtf Hls Hdma_floor).
   Qed.
 
   Lemma auto_leaves :
@@ -94,26 +95,26 @@ Section RUN.
       body_pres lp (NoA_real bm) MWF bm f.
   Proof.
     exact (auto_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-             Hsqrtf (proj1 Hls) Hdma_floor).
+             Hsqrtf Hls Hdma_floor).
   Qed.
 
   (* the per-call row, from NaSplit *)
   Lemma Hseg_call_na : seg_call_rows_naFA lp bm MWF.
   Proof.
     destruct call_facts as (_ & _ & Hgms & _).
-    exact (naFA_proved lp H12 bm MWF Hgms (proj2 Hls)
+    exact (naFA_proved lp H12 bm MWF Hgms Hls
              (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM) Hbm_sym
              (mwf_window_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0)
              (MovLeaves.mov_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (StatLeaves.sta_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (StatLeaves.obj_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (StatLeaves.cut_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (IntLeaves.int_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              Hdma_floor Hsqrtf Hsqrtf_float).
   Qed.
 
@@ -172,7 +173,7 @@ Section RUN.
     MWF mm -> store_window_ok delta (size_chunk ch) = true -> Mem.store ch mm bm delta vv = Some mm' -> MWF mm'.
   Proof. exact (mwf_window_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0). Qed.
   Lemma ints : MpiSplit.int_leaves lp bm MWF.
-  Proof. exact (IntLeaves.int_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hsqrtf (proj1 Hls) Hdma_floor). Qed.
+  Proof. exact (IntLeaves.int_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hsqrtf Hls Hdma_floor). Qed.
   Lemma start : forall m c, mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> a_down_real bm m = false ->
     read_cells bm m c -> FS lp bm MWF (MarioFoot.Frame_start c m) m.
   Proof.

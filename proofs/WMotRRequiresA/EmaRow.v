@@ -19,6 +19,7 @@ From SM64.Proofs.WMotRRequiresA Require FpuValue ObjWorld ObjRing ObjLoop ObjPha
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame.
 From SM64.Proofs.WMotRRequiresA Require LidPlace LidUpd LidView SavePin HoldMore HoldKeep OtherKeep NonTerWalk NonTerTurn HoldReal BuddyFit UnloadRows ProRows.
 From SM64.Proofs Require OsDmaFloor.
+From SM64.Proofs.WMotRRequiresA Require DmaContent.
 From SM64.Proofs.WMotRRequiresA Require MarioCopy MarioRaw MarioRel MarioEnd EmaPost EmaEmb EmaTurn EmaCall EmaAll EmaAfter EmaEnt FrameRun SqrtIeee.
 From SM64.Proofs.WMotRRequiresA Require CopyHold SlotUpd.
 Import ListNotations.
@@ -81,9 +82,9 @@ Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 Hypothesis Hbc : Genv.find_symbol G mario._gControllers = Some bc.
 Hypothesis Hoc0 : oc0 = Ptrofs.zero.
 (* HeightFrame's floors, by its names *)
-Hypothesis Hls : AudioInv.ls_contract_ai lp bm (NoA_real bm) MWF.
+Hypothesis Hls : AudioInv.ls_frame_ai lp.
 Hypothesis Hdma : OsDmaFloor.os_dma_floor.
-Hypothesis Hdma_anim : OsDmaFloor.pi_dma_anim_spec.
+Hypothesis Hdma_anim : DmaContent.pi_dma_anim_read_spec.
 Hypothesis Hsq : sqrtf_spec.
 Hypothesis Hsqf : sqrtf_float.
 Hypothesis SV : SqrtIeee.sqrtf_ieee.
@@ -205,9 +206,9 @@ Proof using All.
   { pose proof Gm as X. unfold gl in X. rewrite Hmo, CM.load_eq in X. rewrite X. exact Lo. }
   assert (Lbc : Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ)))) by exact (SlotUpd.bw_o _ _ _ _ _ (proj2 (proj1 E))).
   pose proof (his_of m m' pool gmo bco k0 v c' Rk0 Np Hmo Hco F Rv Lo Lgm Lbc Rc' Nu) as Hs.
-  destruct (EmaAll.ema_HM lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore NsBM NsAB NsBC Hrc Hrr Hra (proj2 Hls) Hbm Win Ints Hdma Hsq Hsqf
+  destruct (EmaAll.ema_HM lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore NsBM NsAB NsBC Hrc Hrr Hra Hls Hbm Win Ints Hdma Hsq Hsqf
     c m m' k0 v Bc S0 Cs Hh Mr Rv Ap Gt N1 Wq LY ET CN RA BY TB Rk0 Gm Mo F W Hs vs t vr Ev) as ((Hh' & Mr') & _).
-  destruct (EmaAfter.ema_after lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore NsBM NsAB NsBC Hrc Hrr Hra (proj2 Hls) Hbm Win Ints Hdma Hsq Hsqf
+  destruct (EmaAfter.ema_after lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore NsBM NsAB NsBC Hrc Hrr Hra Hls Hbm Win Ints Hdma Hsq Hsqf
     c m m' k0 v Bc S0 Cs Hh Mr Rv Ap Gt N1 Ld Wq LY ET CN RA BY TB Rk0 Gm Mo F W Hs Y' vs t vr Ev) as (w & Rw & [Eu El Vw Ev']).
   assert (B : EMB PB no so k0 rs m0 m m').
   { refine (EmaTurn.emb_of lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hco Hcc Snp PB no so k0 rs m0 m m' HA Q Rk0 D0 E F (proj2 Cs) Lw _ _ Ev' Pt).
