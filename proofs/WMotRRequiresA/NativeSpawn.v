@@ -104,6 +104,30 @@ Section FULL.
   Qed.
 End FULL.
 
+(* a script a native may give a child: it is a script of the level's own
+   children (SpawnRow.child_ok, for the list its first word names), and none
+   of the scripts whose slots obj_w pins *)
+Definition kid_word (c : ident) (w : int) : bool :=
+  let i := ObjMake.bhv_list w in (0 <=? i) && (i <? 13) && negb (i =? 4) && negb (i =? 5) && negb (i =? 10)
+    && SR.child_ok c (Z.to_nat i) && negb (existsb (Pos.eqb c) BhvStep.sp_scripts) && negb (Pos.eqb c OW.COINF).
+Definition kidc (c : ident) : bool :=
+  match nth_error (BhvVM.words c) 0 with Some (Init_int32 w) => kid_word c w | _ => false end.
+Lemma kidc_ok : forall c, kidc c = true -> exists w, nth_error (BhvVM.words c) 0 = Some (Init_int32 w)
+  /\ 0 <= ObjMake.bhv_list w < 13 /\ ObjMake.bhv_list w <> 4 /\ ObjMake.bhv_list w <> 5 /\ ObjMake.bhv_list w <> 10
+  /\ SR.child_ok c (Z.to_nat (ObjMake.bhv_list w)) = true
+  /\ existsb (Pos.eqb c) BhvStep.sp_scripts = false /\ c <> OW.COINF.
+Proof.
+  intros c H. unfold kidc in H. destruct (nth_error (BhvVM.words c) 0) as [i |]; [ | discriminate H ].
+  destruct i; try discriminate H. exists i. split; [ reflexivity | ]. unfold kid_word in H.
+  repeat match goal with K : _ && _ = true |- _ => apply andb_prop in K as [? ?] end.
+  repeat match goal with K : negb _ = true |- _ => apply negb_true_iff in K end.
+  repeat match goal with K : (_ =? _) = false |- _ => apply Z.eqb_neq in K end.
+  match goal with K : (_ <=? _) = true |- _ => apply Z.leb_le in K end.
+  match goal with K : (_ <? _) = true |- _ => apply Z.ltb_lt in K end.
+  match goal with K : Pos.eqb _ _ = false |- _ => apply Pos.eqb_neq in K end.
+  repeat (split; [ first [ assumption | lia ] | ]). assumption.
+Qed.
+
 Section FRESH.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.
@@ -205,7 +229,7 @@ Section STEP.
     /\ exists g, (Pobjc g /\ Vo g st0 /\ X g) /\ Ple (Mem.nextblock g) nb0 /\ Mem.unchanged_on Pfr g m
        /\ BhvStep.nvB (BhvStep.scr_b lp) g m.
   Definition CH (k : Z) (m : mem) : Prop := 0 <= k < OW.NSLOT /\ k <> kc
-    /\ (exists c b, In c OW.live_bhvs /\ Genv.find_symbol G c = Some b
+    /\ (exists c b, kidc c = true /\ Genv.find_symbol G c = Some b
          /\ Mem.load Mint32 m pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr b Ptrofs.zero)
          /\ Mem.load Mint32 m pool (k * OW.OSZ + OW.O_SIDX) = Some (Vint Int.zero))
     /\ forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m pool la = Some rs -> In k (concat rs).
@@ -228,15 +252,14 @@ Section STEP.
     intros id1 id2 b1 b2 H1 H2 N E. subst b2. apply Pos.eqb_neq in N. exact (N (Genv.genv_vars_inj _ _ _ H1 H2)).
   Qed.
 
-  Theorem spawn_step : forall m kp mdl c bsc w t m' vr, JS m -> 0 <= kp < OW.NSLOT ->
-    Genv.find_symbol G c = Some bsc -> nth_error (BhvVM.words c) 0 = Some (Init_int32 w) ->
-    0 <= ObjMake.bhv_list w < 13 -> ObjMake.bhv_list w <> 4 -> ObjMake.bhv_list w <> 5 -> ObjMake.bhv_list w <> 10 ->
-    SR.child_ok c (Z.to_nat (ObjMake.bhv_list w)) = true ->
+  Theorem spawn_step : forall m kp mdl c bsc t m' vr, JS m -> 0 <= kp < OW.NSLOT ->
+    Genv.find_symbol G c = Some bsc -> kidc c = true ->
     eval_funcall function_entry2 G m (Internal OH.f_spawn_object)
       [Vptr pool (Ptrofs.repr (kp * OW.OSZ)); Vint mdl; Vptr bsc Ptrofs.zero] t m' vr ->
     JS m' /\ exists k, vr = OW.slot_v pool k /\ CH k m' /\ forall j, CH j m -> CH j m'.
   Proof.
-    intros m kp mdl c bsc w t m' vr HJ Hkp Hbsc Hw W13 W4 W5 W10 Hch Hev.
+    intros m kp mdl c bsc t m' vr HJ Hkp Hbsc Kid Hev.
+    destruct (kidc_ok c Kid) as (w & Hw & W13 & W4 & W5 & W10 & Hch & _).
     pose proof HJ as (Hn & Hcu & HV & g & (HP & HVg & HX) & Hgn & Ug & NV).
     pose proof HP as ((_ & _ & HM) & (_ & _ & _ & _ & _ & _ & Hlvl) & _ & _ & _ &
       (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & Hl & Hf & Hgl & _ & _ & _ & C)).
@@ -371,13 +394,13 @@ Section STEP.
         apply (Mem.unchanged_on_implies _ _ _ _ Uw). intros b o (E & R) _. split; [ exact E | ]. unfold OW.O_CMD in R. lia.
     - exists k. split; [ exact Ev | split ].
       + split; [ exact Hk | split; [ exact Nk | split ] ].
-        * exists c, bsc. destruct Hsp as (L1 & L2 & _). exact (conj (proj1 Hcls) (conj Hbsc (conj L1 L2))).
+        * exists c, bsc. destruct Hsp as (L1 & L2 & _). exact (conj Kid (conj Hbsc (conj L1 L2))).
         * intros la' rs' Sl R. rewrite Hl in Sl. injection Sl as <-. rewrite R1 in R. injection R as <-.
           apply (in_upd_new rs1 _ _ k Len). apply in_or_app. right. left. reflexivity.
       + intros j (Hj & Njc & (c' & b' & Lc & Sc & L1 & L2) & Rj).
         destruct (Z.eq_dec j k) as [-> | Njk].
         * split; [ exact Hk | split; [ exact Nk | split ] ].
-          -- exists c, bsc. destruct Hsp as (K1 & K2 & _). exact (conj (proj1 Hcls) (conj Hbsc (conj K1 K2))).
+          -- exists c, bsc. destruct Hsp as (K1 & K2 & _). exact (conj Kid (conj Hbsc (conj K1 K2))).
           -- intros la' rs' Sl R. rewrite Hl in Sl. injection Sl as <-. rewrite R1 in R. injection R as <-.
              apply (in_upd_new rs1 _ _ k Len). apply in_or_app. right. left. reflexivity.
         * split; [ exact Hj | split; [ exact Njc | split ] ].
