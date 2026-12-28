@@ -13,6 +13,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Clight Memory Glo
 From SM64.Generated Require object_list_processor surface_load behavior_data level_update.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRLevel WMotRWorld FloorList.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvVM PollKeep LidHold HoldFrame HoldSame SurfSo PoolData FfWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioSplice.
 Import ListNotations.
@@ -143,7 +144,7 @@ Hypothesis Kx : forall id b ch z, id <> OLP._gObjectPool -> Genv.find_symbol G i
 Theorem floor_rest : OW.surf_obj_ok G pool x -> OW.msurf_ok G bm x.
 Proof.
   intros (P & no & so & _ & (b1 & S1 & L1) & _ & (_ & Lay) & _) z v I Lv. destruct I as [<- | []]. rewrite Kb in Lv.
-  pose proof L1 as L1'. rewrite (Kx _ b1 Mint32 0 ltac:(discriminate) S1) in L1'.
+  pose proof L1 as L1'. rewrite (Kx surface_load._sSurfacePool b1 Mint32 0 ltac:(discriminate) S1) in L1'.
   destruct Fw as (_ & (d & F) & _). pose proof (FW.ff_Lf _ _ _ _ F) as Lf. change FW.FFW_FLOOR with 104 in Lf. change FLOOR_OFF with 104 in Lv. rewrite Lf in Lv. injection Lv as <-.
   destruct (FW.ff_Wf _ _ _ _ F) as [(b & o & E & _) | E]; [ right | left; exact E ]. exists b, o. split; [ exact E | ].
   intros P1 so1 (b2 & S2 & L2). rewrite S1 in S2. injection S2 as <-. rewrite L1 in L2. injection L2 as <- <-.
