@@ -1,12 +1,12 @@
 // Batch runner. A route is a replay recipe, never a supplied Mario state.
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
-const [out,forward,ticks,turns]=process.argv.slice(2);
+const [out,forward,ticks,turns,mode]=process.argv.slice(2);
 const read=p=>JSON.parse(fs.readFileSync(p,"utf8"));
 const write=(name,v)=>fs.writeFileSync(path.join(out,name),JSON.stringify(v)+"\n");
 const bank=read(forward),model=read(path.join(out,"model.json"));
 const api=require("./wall-join.js")(model,bank,require("./wall-ground.js"));
-const targets=api.goals(), jobs=new Map(),results=[];
+const targets=mode==="timers"?api.timerGoals():api.goals(),jobs=new Map(),results=[];
 const config={ticks:+ticks,maxTurns:+turns};
 const recipe=(entry,kind=entry.kind)=>{
   const {id,route,sample,steps,walls,target}=entry;
@@ -22,6 +22,17 @@ for(const target of targets){
     lastAngle:catalog.filter(w=>w.enter.length).length,lastSpace:catalog.filter(w=>w.windows.length).length,
     requests:budget.length}),"layers",layer.map(s=>s.nodes));
   console.log("closest",closest.filter(c=>c.held).slice(0,3).map(c=>[c.route,c.end.sample,c.end.speed,c.end.yaw,c.gap.xz]));
+  if(target.slide){
+    if(stats.rows!==result.techniques.logged)throw Error("Rebuild with timer_routes.py for full action traces");
+    console.log(target.id,result.techniques);
+    for(const c of measured)recipe(c,"join");
+    for(const held of [true,false]){
+      const entries=closest.filter(c=>c.held===held&&!c.branch);
+      for(const c of [...entries.slice(0,3),...entries.filter(c=>!c.gap.phase).slice(0,2)])
+        recipe(c);
+    }
+    continue;
+  }
   if(target.id==="control"){
     if(!stats.limited){
       for(const side of ["held","up"]){
@@ -52,6 +63,21 @@ for(const target of targets){
         steps:direct?2:5,walls:direct?[]:[1041,1189],target,kind:"near"});
   }
 }
+if(mode==="timers"){
+  // Replay nontrivial examples from the same controls, including a
+  // ground handler that has already disappeared at the end of the poll.
+  for(const [name,sample,flag] of [["chain",2069,"reset"],["freefall-984",3744,"launch"],
+                                  ["rebuild",3628,"brakeB"],["cross-refined",549,"land"]]){
+    const route="timer-"+name+"-held",p=api.at(route,sample);
+    assert.equal(p.slide[flag],true);
+    const target={...targets[0],id:"control",x:p.x,y:p.y,z:p.z,yaw:[p.yaw,p.yaw],
+      speed:p.speed,floor:p.floor,action:p.action,slide:{[flag]:true,timer:p.slide.timer,state:p.slide.state}};
+    const r=api.query({target,ticks:2,maxTurns:0,held:"held"});
+    const match=r.measured.find(m=>m.route===route&&m.end.sample===sample&&!m.branch);
+    assert.ok(match,"lost measured "+flag);
+    recipe(match,"control");
+  }
+}else{
 // Positive controls for the measured action bridge. These goals are
 // observations to recover, not starts or evidence for a box-star route.
 for(const side of ["held","up"])for(const [stem,end] of [["lip-984",3746],["corner-1787",3645],["arch-slide",2103]]){
@@ -72,6 +98,7 @@ for(const held of [true,false]){
     m.delta.length===4&&m.delta[0].pad[1]===-120);
   assert.ok(hit,"alternative controller branch missing");
   recipe(hit,"control");
+}
 }
 write("search.json",{config,results});
 write("candidates.json",{schema:1,candidates:[...jobs.values()]});

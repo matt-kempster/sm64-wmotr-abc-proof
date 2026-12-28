@@ -57,6 +57,56 @@ function makeJoin(model, forward, makeGround) {
     return {id:"control",x:p.x,y:p.y,z:p.z,speed:p.speed,yaw:[p.yaw,p.yaw],action:p.action,
       floor:p.floor,xz_tol:0.001,y_tol:0.001,speed_tol:0.00001};
   }
+  // Benchmarks for the corrected age-12 descent. These are reference
+  // measurements, never nodes from which to start a controller history.
+  function timerGoals(){
+    const base={xz_tol:0.001,y_tol:0.001,speed_tol:0.00001};
+    return [
+      {...base,id:"land1510",floor:1510,action:"butt slide",speed:307.6404724121094,
+       x:993.0001220703125,y:-2369.000244140625,z:-5614.00048828125,yaw:[-14216,-14216],
+       slide:{land:true,timer:0,state:0,stored:-14216,sx:-301.0674133300781,sz:63.25408172607422}},
+      {...base,id:"resetT11",floor:1653,action:"butt slide air",speed:306.1677551269531,
+       x:919.082275390625,y:-2369.000244140625,z:-5597.662109375,yaw:[-14480,-14480],
+       slide:{reset:true,pair:true,timer:0,state:0,stored:-14480,sx:-98.33142852783203,sz:18.191551208496094}}
+    ];
+  }
+  // Invert the positive no-wind speed recurrence from RorySteering.tick.
+  // Compare binary32 values in bit order (positive finite inputs only).
+  // 30 is a search horizon, not a hard lifetime limit near a live floor.
+  const bits=new Uint32Array(1),real=new Float32Array(bits.buffer);
+  const toBits=v=>{real[0]=v;return bits[0]};
+  const fromBits=b=>{bits[0]=b;return real[0]};
+  function airMax(v,n){
+    const f=Math.fround;
+    for(let i=0;i<n;i++)v=f(f(f(v-f(.35))+1.5)-1);
+    return v;
+  }
+  function airNeed(speed,n){
+    if(!Number.isInteger(n)||n<1||n>30||!(speed>=36&&speed<=512))
+      throw Error("Use 1–30 ordinary air movements and a positive speed from 36 through 512");
+    let lo=toBits(36),hi=toBits(512);
+    while(lo<hi){
+      const mid=lo+((hi-lo)>>>1);
+      if(airMax(fromBits(mid),n)>=speed)hi=mid;
+      else lo=mid+1;
+    }
+    return fromBits(lo);
+  }
+  function mismatch(p,t){
+    return Object.keys(t.slide||{}).filter(k=>p.slide?.[k]!==t.slide[k]);
+  }
+  function label(d){
+    if(!d)return "unrecorded";
+    const flags=[];
+    if(d.land)flags.push("fresh landing");
+    if(d.rebuild)flags.push("braking rebuild");
+    if(d.brakeB)flags.push("braking + B");
+    if(d.fresh)flags.push("first butt movement");
+    if(d.reset)flags.push("immediate reset");
+    else if(d.launch)flags.push("launch");
+    if(d.pair)flags.push("Q1 903 → 1034");
+    return flags.join(" · ")||"—";
+  }
   const has=(a,p)=>a[0]<=p.x&&p.x<=a[1]&&a[2]<=p.y&&p.y<=a[3]&&a[4]<=p.z&&p.z<=a[5];
   const bounds=(p,xz,y)=>[p.x-xz,p.x+xz,p.y-y,p.y+y,p.z-xz,p.z+xz];
   function overlap(a,b) {
@@ -213,14 +263,15 @@ function makeJoin(model, forward, makeGround) {
   function gaps(p,t,angles=directions(...t.yaw)){
     const angle=angles.reduce((m,h)=>Math.min(m,difference(h,p.yaw)),32768);
     return {xz:Math.hypot(p.x-t.x,p.z-t.z), y:Math.abs(p.y-t.y),
-      speed:Math.abs(p.speed-t.speed),angle, floor:p.floor===t.floor,action:p.action===t.action};
+      speed:Math.abs(p.speed-t.speed),angle, missing:mismatch(p,t),
+      phase:t.slide?(t.slide.land?!!p.slide?.land:!!p.slide?.reset):true,floor:p.floor===t.floor,action:p.action===t.action};
   }
   const meets=(p,t,g)=>g.xz<=t.xz_tol&&g.y<=t.y_tol&&g.angle===0&&
-    g.speed<=t.speed_tol&&g.floor&&g.action;
-  const rank=g=>g.xz+3*g.y+8*g.speed+g.angle/40+(g.floor?0:60)+(g.action?0:120);
+    g.speed<=t.speed_tol&&g.floor&&g.action&&!g.missing.length;
+  const rank=g=>g.xz+3*g.y+8*g.speed+g.angle/40+(g.floor?0:60)+(g.action?0:120)+g.missing.length*60+(g.phase?0:20000);
   function view(p){
     const {x,y,z,speed,yaw,action,floor,sample}=p;
-    return {x,y,z,speed,yaw,action,floor,sample};
+    return {x,y,z,speed,yaw,action,floor,sample,...(p.slide?{slide:p.slide}:{})};
   }
   function simulate(p,n) {
     let end=view(p);
@@ -251,7 +302,7 @@ function makeJoin(model, forward, makeGround) {
       pushes:b.pushes,floor:b.floor,request:b.request,first:b.first,
       yaw:wrap(b.yaw-p.yaw),facing:b.yaw,heading:heading(b),speed:b.speed,
       cost:Math.abs(p.speed)-Math.abs(b.speed),dx:b.x-p.x,dy:b.y-p.y,dz:b.z-p.z,
-      travel:Math.hypot(b.x-p.x,b.z-p.z)};
+      travel:Math.hypot(b.x-p.x,b.z-p.z),technique:label(b.slide)};
   }
   function edges(r,seq,index){
     const start=r.rows.find(p=>p.sample===seq.sample-1);
@@ -273,7 +324,7 @@ function makeJoin(model, forward, makeGround) {
     if(q.coast1509&&!in1509(t))throw Error("The bounded coast applies only to the positive 1509 finish window.");
     if(!Number.isFinite(q.extra)||q.extra<0)throw Error("Enter a nonnegative travel allowance.");
     if(!Number.isFinite(q.minRun)||q.minRun<0||q.minRun>1024)throw Error("Invalid minimum forward travel.");
-    const ground=t.action==="decelerating";
+    const ground=t.action==="decelerating"&&!t.slide;
     // A required last turn must occur inside the compared suffix. A push
     // earlier in the same quarter or in freefall does not establish it.
     const last=new Set(q.lastWalls||[]);
@@ -293,6 +344,12 @@ function makeJoin(model, forward, makeGround) {
     const stats={routes:selected.length,branches:alternatives.length,edges:0,rows:0,
       actions:{},turns:0,measured:0,reverse:0,coasts:0,
       heightOrPosition:0,glance:0,boxMatches:0,angleMatches:0,staticMatches:0,drift:0,beyondLog:0,limited:false};
+    const techniques={logged:0,land:0,reset:0,brakeB:0,rebuild:0,fresh:0,launch:0,pair:0,near:0,fast:0};
+    const firstSlides=[];
+    const air=t.slide?.land&&t.speed-t.speed_tol>=36&&t.speed<=512?
+      Array.from({length:30},(_,i)=>({steps:i+1,minimum:airNeed(t.speed,i+1),
+        threshold:airNeed(t.speed-t.speed_tol,i+1),tested:0,available:0,speed:0,angle:0,stored:0,
+        maxSpeed:null,example:null})):[];
     const initial=bounds(t,t.xz_tol,t.y_tol);
     const envelope=new Map();
     const hits=[], near=[], budget=[], layer=[];
@@ -309,6 +366,40 @@ function makeJoin(model, forward, makeGround) {
         if(r.branch)stats.edges++;
         stats.rows++; stats.actions[p.action]=(stats.actions[p.action]||0)+1;
         if(p.turn)stats.turns++;
+        if(p.slide){
+          const d=p.slide;
+          techniques.logged++;
+          if(p.action==="butt slide air"&&p.speed>=36&&p.speed<=512){
+            // Only test expiry on the very next movement. Later heights
+            // and any intervening reset require their own observed flight.
+            const expires=d.timer>=30&&p.y-p.floorHeight>500;
+            for(const b of air){
+              b.tested++;
+              if(expires)continue;
+              b.available++;
+              if(b.maxSpeed===null||p.speed>b.maxSpeed){
+                b.maxSpeed=p.speed;b.example=[r.route||r.id,p.sample,r.branch];
+              }
+              if(p.speed<b.threshold)continue;
+              b.speed++;
+              if(g.angle>b.steps*513)continue;
+              b.angle++;
+              if(t.slide.stored===undefined||d.stored===t.slide.stored)b.stored++;
+            }
+          }
+          for(const k of ["land","reset","brakeB","rebuild","fresh","launch","pair"])
+            if(d[k])techniques[k]++;
+          if(d.fresh&&d.entry){
+            const [x,y,z,speed,yaw]=d.entry;
+            const dist=Math.hypot(x-993.0001220703125,z+5614.00048828125);
+            if(dist<=300&&Math.abs(y+2369)<=100){
+              techniques.near++;
+              if(Math.abs(speed)>=300)techniques.fast++;
+            }
+            firstSlides.push({route:r.route||r.id,branch:r.branch,sample:p.sample,held:r.held,
+              pad:p.pad,x,y,z,speed,yaw,dist,after:p.action,floor:p.floor,technique:label(d)});
+          }
+        }
         const where=p.turn?"wall "+p.turn:"floor "+p.floor;
         // Retain the actual paired samples via route ID and sample. Ranges
         // summarize observations only, never a Cartesian product of options.
@@ -358,7 +449,7 @@ function makeJoin(model, forward, makeGround) {
       if(last.size&&ids.length>q.maxTurns)return null;
       const ordinary=from.action==="decelerating"&&chain.every(x=>x.action==="decelerating");
       const edits=transitions(r,p.sample).filter(x=>x.sample>from.sample);
-      if(!ordinary&&!q.techniques)return null;
+      if((!ordinary||t.slide)&&!q.techniques)return null;
       const delta=chain.map((b,k)=>costRecord(k?chain[k-1]:from,b));
       return pack(r,i-n,n,kind,p,ids,{method:ordinary?"JP ground":"JP actions",edits,delta});
     }
@@ -479,8 +570,9 @@ function makeJoin(model, forward, makeGround) {
     }
     budget.sort((a,b)=>a.deficit-b.deficit||a.score-b.score);
     const observed=Array.from(envelope.values(),e=>({...e,yaw:ranges(e.yaw)}));
-    return {target:t,turnAtEnd:!!q.turnAtEnd,lastWalls:[...last],penultimate:[...previous],turnGap:delay,contacts,stats,layer,catalog,observed,budget,hits,measured,closest};
+    firstSlides.sort((a,b)=>a.dist-b.dist);
+    return {target:t,techniques,firstSlides,air,turnAtEnd:!!q.turnAtEnd,lastWalls:[...last],penultimate:[...previous],turnGap:delay,contacts,stats,layer,catalog,observed,budget,hits,measured,closest};
   }
-  return {query,goals,slideGoal,at,transitions,reflect,allowance,defaultQuery,simulate,costRecord,edges,fixedOrder,last1509,in1509,extra1509,leading,canLead};
+  return {query,goals,slideGoal,timerGoals,label,airNeed,airMax,at,transitions,reflect,allowance,defaultQuery,simulate,costRecord,edges,fixedOrder,last1509,in1509,extra1509,leading,canLead};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports=makeJoin;

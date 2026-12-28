@@ -28,6 +28,15 @@ def finish(key, tail_id=None):
         tail[:3] = [(0, -109, 56), (0, 8, 39), (0, -115, -23)]
         pads = [CENTER] + tail
         assert len(pads) == 174 and pads[59] == (Z, 0, 0)
+    elif key in ("land1510","resetT11"):
+        # Use only the controls from the demonstrated timer-reset finish.
+        # The first pad is the movement off 1510. At reset it is already done.
+        from relaunch_t11 import ref
+        pads = [(0,9,60)]+[(0,x,y) for x,y in ref["STICKS"]]
+        pads += list(ref["LOW"]["TAILS"]["delayed"])[59:174]
+        assert len(pads)==175
+        if key=="resetT11":
+            pads=pads[1:]
     elif key == "exit1189":
         # exit1041.py, use the recorded sticks for the selected approach,
         # never the supplied speed and facing used in the assisted comparison.
@@ -79,6 +88,8 @@ def difference(p, goal):
     for key in ("action", "floor", "wall", "request", "first"):
         if key in goal:
             errors[key] = int(p[key] != goal[key])
+    for k,v in goal.get("slide",{}).items():
+        errors["slide."+k] = int(p.get("slide",{}).get(k)!=v)
     if not errors:
         raise ValueError("A target needs at least one measured field")
     return errors
@@ -99,7 +110,7 @@ def trial(g, surfaces, held, base, c, seq):
     goal = c["target"]
     events, turns, after, contacts = {}, [], [], []
     p, endpoint = base, base if c["steps"] == 0 else None
-    for obs in run_suffix(g, surfaces, held, first, seq):
+    for obs in run_suffix(g, surfaces, held, first, seq, detailed=True, before=base):
         if obs["sample"] != p["sample"] + 1:
             raise AssertionError("nonconsecutive JP updates")
         p = obs
@@ -114,6 +125,10 @@ def trial(g, surfaces, held, base, c, seq):
         for key in TAGS:
             if key in flags:
                 events.setdefault(key, t)
+        if p["slide"]["reset"]:
+            events.setdefault("reset", t)
+            if p["slide"]["pair"]:
+                events.setdefault("resetT11",t)
         if "pair" in flags and "air" in flags:
             events.setdefault("launch", t)
         if "launch" in events and p["floor"] == 1033 and p["action"] == "freefall land":
@@ -127,6 +142,8 @@ def trial(g, surfaces, held, base, c, seq):
                via_t11=consecutive(events, ("launch", "box", "child", "pickup")))
     if endpoint is not None:
         out["endpoint"] = {k: endpoint[k] for k in FIELDS}
+        if "slide" in goal:
+            out["endpoint"]["slide"]=endpoint.get("slide")
         out["errors"] = difference(endpoint, goal)
         out["matched"] = hit(out["errors"], goal)
         out["order"] = "walls" not in c or [w for _,w in turns] == c["walls"]
@@ -181,7 +198,12 @@ def check(movie, route, c):
         trials.append(outcome)
     measured = next((r for r in route["rows"] if r["sample"] == sample + steps), None)
     if measured is not None:
-        if trials[0]["endpoint"] != {k: measured[k] for k in FIELDS}:
+        expected={k: measured[k] for k in FIELDS}
+        if "slide" in goal:
+            if "slide" not in measured:
+                raise ValueError("Regenerate the JP catalogue with timer_routes.py for slide comparisons")
+            expected["slide"]=measured["slide"]
+        if trials[0]["endpoint"] != expected:
             raise AssertionError(("baseline drift", c["id"], trials[0]["endpoint"], measured))
     return dict(id=c["id"], route=route["id"], held=route["held"], kind=c["kind"],
                 sample=sample, end=sample+steps, target=goal, walls=c.get("walls"), suffix=suffix,

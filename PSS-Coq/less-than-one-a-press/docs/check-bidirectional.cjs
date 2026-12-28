@@ -20,7 +20,8 @@ const api=Function("document","setTimeout",code+"\nreturn {join,render,bank,mode
 const {join,goals,model,bank}=api;
 assert.ok(api.get(),elements.coverage.textContent);
 assert.equal(api.get().stats.limited,false);
-assert.equal(api.get().stats.branches,510);
+const timers=bank.routes.some(r=>r.id==="timer-chain-held");
+assert.equal(api.get().stats.branches,timers?1380:510);
 assert.equal(api.get().catalog.filter(w=>w.enter.length).length,332);
 assert.deepEqual(api.get().catalog.find(w=>w.id===1190).enter,[[-7633,-7618]]);
 assert.equal(api.get().catalog.find(w=>w.id===1184).enter.length,0);
@@ -149,8 +150,8 @@ elements.held.value="up";elements.techniques.checked=false;api.render();
 assert.equal(api.get().stats.branches,0);
 assert.ok(api.get().hits.some(r=>r.route==="stick-42-up"&&r.sample===3690&&r.match));
 elements.held.value="both";elements.source.value="1220";elements.techniques.checked=true;api.render();
-assert.equal(api.get().stats.routes,4);
-assert.equal(api.get().stats.branches,120);
+assert.equal(api.get().stats.routes,timers?15:4);
+assert.equal(api.get().stats.branches,timers?450:120);
 elements.wall.value="1190";elements.viable.value="all";elements.wall.oninput();
 assert.match(elements.windows.innerHTML,/1190/);
 const r=bank.routes.find(r=>r.id==="arch-slide-held");
@@ -168,4 +169,42 @@ elements.goal.value="3";elements.goal.onchange();
 assert.equal(api.get().catalog.length,0);
 assert.ok(api.queue().candidates.some(c=>c.branch?.index===k&&c.route===r.id));
 assert.match(elements.allow.textContent,/measured airborne/);
+if(timers){
+  elements.held.value="held";
+  for(const [index,goal] of [[4,"land1510"],[5,"resetT11"]]){
+    elements.goal.value=String(index);
+    elements.goal.onchange();
+    const r=api.get();
+    assert.equal(r.target.id,goal);
+    assert.equal(r.techniques.logged,r.stats.rows);
+    assert.equal(r.techniques.fast,0);
+    assert.ok(r.techniques.near&&r.techniques.reset&&r.techniques.brakeB&&r.techniques.rebuild);
+    assert.equal(r.measured.length+r.hits.length,0);
+    assert.match(elements.targetNote.textContent,/stored yaw/);
+    assert.ok(api.queue().candidates.length);
+  }
+  const target=goals[4].speed;
+  for(const [n,min,peak] of [[25,303.890625,122.22843170166016],[30,303.140655517578125,122.97843933105469]]){
+    assert.equal(join.airNeed(target,n),min);
+    assert.equal(join.airMax(min,n),target);
+    assert.equal(join.airMax(min-2**(-15),n),307.64044189453125);
+    assert.equal(join.airMax(118.4783935546875,n),peak);
+  }
+  const air=join.at("timer-freefall-984-held",3744).slide;
+  assert.ok(air.fresh&&air.launch&&!air.reset);
+  const d=join.at("timer-chain-held",2069).slide;
+  assert.ok(d.fresh&&d.reset&&d.launch&&!d.pair);
+  assert.equal(d.timer+d.state,0);
+  assert.ok(join.at("timer-rebuild-held",3627).slide.rebuild);
+  assert.ok(join.at("timer-rebuild-held",3628).slide.brakeB);
+  const id="timer-cross-refined-held", p=join.at(id,549);
+  assert.ok(p.slide.land&&!join.at(id,550).slide.reset);
+  const test={...goals[4],x:p.x,y:p.y,z:p.z,yaw:[p.yaw,p.yaw],speed:p.speed,
+    slide:{land:true,timer:0,state:0,stored:p.slide.stored,sx:p.slide.sx,sz:p.slide.sz}};
+  const found=slide=>join.query({target:{...test,slide}}).measured.some(c=>c.route===id);
+  assert.ok(found(test.slide));
+  for(const [k,v] of Object.entries({land:false,timer:1,state:1,stored:-14216,sx:0,sz:0}))
+    assert.ok(!found({...test.slide,[k]:v}),k);
+  assert.ok(!found({reset:true}));
+}
 console.log("Passed controller and assisted controls, positions, angular inverses, costs, query limits, replay queue and offline controls.");

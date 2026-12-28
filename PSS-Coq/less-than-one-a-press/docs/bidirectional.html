@@ -33,7 +33,7 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <section id="search"><small>01 &nbsp; Finish and limits</small>
 <h2>Where must Mario arrive?</h2>
 <div class="flex">
-<label>Endpoint<select id="goal"><option value="0">1509 · assisted box-star finish</option><option value="1">1189 · assisted exit window</option><option value="2">Control · 1190 → 1042 → 1189</option><option value="3">Control · 1220 airborne slide</option></select></label>
+<label>Endpoint<select id="goal"><option value="0">1509 · assisted box-star finish</option><option value="1">1189 · assisted exit window</option><option value="2">Control · 1190 → 1042 → 1189</option><option value="3">Control · 1220 airborne slide</option><option value="4"@@TIMER_SELECTED@@>1510 · fresh butt-slide landing</option><option value="5">T11 · immediate timer reset</option></select></label>
 <label>Charge<select id="source"><option value="all">Both sources</option><option>982</option><option>1220</option></select></label>
 <label>Required final turn<input id="lastWalls" placeholder="Any · try 975 976" inputmode="text"></label>
 <label><input type="checkbox" id="turnAtEnd"> Turn on the last update</label>
@@ -58,11 +58,16 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <p class="sub">The direction test assumes each contact ends within 120 horizontal units of the triangle. Before each turn, allow 80 horizontal units of total correction to motion along the signed heading. The calculator rejects turns that need more correction on any of 14 axes. The minimum applies once per leg between turns, including the first approach. Use zero to allow arbitrarily short legs. Rocq checks the specific wall 907 exclusion.</p>
 <label>Extra horizontal travel over the whole approach<input type="number" id="extra" value="120" min="0"></label>
 <p class="sub">The optional Rocq test concerns the positive 1509 finish at yaw −14032 through −14017. Assume the last turn ends within 120 horizontal units of its triangle at Y ≤ 0. Keep the final direction. For the total correction (dx, dz) after that turn, assume dx − dz ≤ 50, dx + 3dz ≤ 100 and −2dx − 9dz ≤ 600. The extra travel field caps the sum of distances beyond the speed allowance over all remaining updates, including the turn. Measured controller histories remain visible.</p>
-<p>Enter one wall number or a list of alternatives separated by spaces. Leave the field blank to allow any last turn or none. Press Search. The first three targets use deceleration. The 1220 control checks the recorded airborne slide only. The yaw interval wraps at ±32768 and may contain up to 256 integers. Walking and sliding count toward hypothetical facing changes at 2048 and 512 units per edit. These limits never grant a button or a speed. Recorded prefixes keep all their original actions.</p>
+<p>Enter one wall number or a list of alternatives separated by spaces. Leave the field blank to allow any last turn or none. Press Search. The first three targets use deceleration. The last three targets use recorded controller updates. The two T11 presets also require the reference timer, rebound state, slide yaw and stored velocity. Coordinate edits leave those requirements unchanged. The yaw interval wraps at ±32768 and may contain up to 256 integers. Walking and sliding count toward hypothetical facing changes at 2048 and 512 units per edit. These limits never grant a button or a speed. Recorded prefixes keep all their original actions.</p>
 <p>For a departure on 1189, require the turn on the last update. Add 1041 and 1045 in the previous turn field with a gap of 3 to test either wall three updates earlier. Leave previous turn blank and the gap at zero to allow any earlier approach.</p>
 </details>
 <aside id="targetNote">Loading the local replay archive…</aside>
-<div id="counts" class="grid"></div><div id="coverage" aria-live="polite"></div>
+<div id="counts" class="grid"></div>
+<details id="slides"><summary>First butt-slide movements and timer resets</summary>
+<p id="slideCounts"></p>
+<p>These are actual first movements from the action log, including landings that lead straight back into flight. Near T11 means within 300 horizontally and 100 vertically of the 1510 reference. Each alternative counts separately. Braking + B can follow an earlier crouch slide. An immediate reset requires an airborne butt slide, a grounded landing and airborne butt slide again on the following update with both counters cleared.</p>
+<div id="airGate"></div>
+<div id="freshMoves"></div></details><div id="coverage" aria-live="polite"></div>
 <details><summary>Inspect the backward layers</summary><div id="layers"></div>
 <p>Every row adds one earlier movement. Each ordinary turn reverses the speed sign. Positive and negative counts are forward samples with a compatible speed, before the position test. Repeated histories can share samples.</p></details></section>
 <section><small>02 &nbsp; Intersections</small><h2>What lines up?</h2>
@@ -107,7 +112,7 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <script>
 @@KERNEL@@
 const model=@@MODEL@@, bank=JSON.parse(document.getElementById("archive").textContent), results=@@RESULTS@@;
-const join=makeJoin(model,bank,makeGround),goals=[...join.goals(),join.slideGoal()];
+const join=makeJoin(model,bank,makeGround),goals=[...join.goals(),join.slideGoal(),...join.timerGoals()];
 const el=id=>document.getElementById(id),number=id=>Number(el(id).value);
 const fmt=v=>Number.isInteger(v)?String(v):v.toFixed(3);
 const opts=(list,what)=>list.map((x,i)=>'<option value="'+i+'">'+what(x)+'</option>').join("");
@@ -128,7 +133,7 @@ function preset(){
  for(const k of Object.keys(fields))el(k).value=k==="lo"?t.yaw[0]:k==="hi"?t.yaw[1]:t[k];
  el("turns").value=t.action==="decelerating"?(t.id==="control"?2:3):0;
  el("ticks").value=t.action==="decelerating"?6:4;
- el("source").value=t.action==="decelerating"?"all":"1220";
+ el("source").value=t.action==="decelerating"||t.slide?"all":"1220";
  el("coast").checked=false;el("approach").checked=false;
  el("lastWalls").value="";
  el("turnAtEnd").checked=false;el("penultimate").value="";el("turnGap").value="0";
@@ -146,7 +151,7 @@ function options(){
 function windows(){
  const v=el("viable").value,w=el("wall").value.trim(),cat=report.catalog;
  const list=cat.filter(x=>(!report.lastWalls.length||report.lastWalls.includes(x.id))&&(!w||String(x.id).includes(w))&&(v==="all"||v==="angle"&&x.enter.length||x.windows.length));
- if(!cat.length){el("totals").textContent="The airborne target uses actual controller branches. Ordinary wall deceleration does not end in this action.";el("windows").innerHTML="";return;}
+ if(!cat.length){el("totals").textContent="The slide target uses actual controller branches. Ordinary wall deceleration does not end in this action.";el("windows").innerHTML="";return;}
  el("totals").textContent=cat.filter(x=>x.enter.length).length+" of 606 admit the angle. "+cat.filter(x=>x.windows.length).length+" overlap after the search filters. Showing "+list.length+" walls.";
  table("windows","Wall|Normal|Incoming yaw|Coasts|Before turn|Min |X|Y|Z",list.flatMap(x=>(x.windows.length?x.windows:[null]).map(a=>
  [x.id,x.normal,intervals(x.enter),...(a?[a.delay,fmt(a.speed),fmt(a.minAbs),...[0,2,4].map(i=>span(a.box.slice(i,i+2)))]:["—","—","—","—","—","—"])])));
@@ -159,15 +164,16 @@ function observed(){
 function history(){
  const r=selected[number("route")];
  if(!r){el("history").textContent="No controller histories in this selection.";return;}
- table("history","Sample|Buttons · X · Y|Action|Floor|Turn|Pushes|Signed speed|Facing|X|Y|Z|VX|VY|VZ|Request / first",r.rows.map(p=>
- [p.sample,p.pad.join(" · "),p.action,p.floor,p.turn||"—",p.pushes.join(" "),fmt(p.speed),p.yaw,...[p.x,p.y,p.z,p.vx,p.vy,p.vz].map(fmt),+p.request+" / "+(+p.first)]));
+ table("history","Sample|Buttons · X · Y|Action|Floor|Turn|Pushes|Signed speed|Facing|X|Y|Z|VX|VY|VZ|Request / first|Action timer / state|Stored yaw|Slide X, Z|Technique",r.rows.map(p=>
+ [p.sample,p.pad.join(" · "),p.action,p.floor,p.turn||"—",p.pushes.join(" "),fmt(p.speed),p.yaw,...[p.x,p.y,p.z,p.vx,p.vy,p.vz].map(fmt),+p.request+" / "+(+p.first),
+ p.slide?p.slide.timer+" / "+p.slide.state:"—",p.slide?.stored??"—",p.slide?[fmt(p.slide.sx),fmt(p.slide.sz)].join(", "):"—",join.label(p.slide)]));
 }
 function sequence(){
  if(!active.length)return;
  const [r,s]=active[number("window")],k=number("edge"),b=s.branches[k];
  const rows=join.edges(r,s,k);
  el("delta").textContent="Yaw change "+b.delta.dyaw+" · speed loss "+fmt(b.delta.loss)+" · XZ travel between endpoints "+fmt(Math.hypot(b.delta.dx,b.delta.dz));
- table("measure","Sample|Buttons · X · Y|Action|Floor|Facing|Yaw change|Travel heading|XZ moved|Pushes|Speed|Loss",rows.map(x=>[x.sample,x.pad.join(" · "),x.action,x.floor,x.facing,x.yaw,x.heading??"—",fmt(x.travel),x.pushes.join(" "),fmt(x.speed),fmt(x.cost)]));
+ table("measure","Sample|Buttons · X · Y|Action|Floor|Facing|Yaw change|Travel heading|XZ moved|Pushes|Speed|Loss|Technique",rows.map(x=>[x.sample,x.pad.join(" · "),x.action,x.floor,x.facing,x.yaw,x.heading??"—",fmt(x.travel),x.pushes.join(" "),fmt(x.speed),fmt(x.cost),x.technique]));
 }
 function chooseWindow(){
  for(const id of ["edge","delta","measure","menu"])el(id).innerHTML="";
@@ -183,7 +189,7 @@ function chooseWindow(){
 }
 function bound(){
  el("ordinary").textContent="";
- if(report.target.action!=="decelerating"){el("allow").textContent="This control uses measured airborne steering. Select a ground target to test the ordinary wall-turn allowance.";return;}
+ if(report.target.action!=="decelerating"){el("allow").textContent="These targets use measured airborne steering and ground movements. Select a ground target to test the ordinary wall-turn allowance.";return;}
  const ids=el("order").value.trim().split(/[ ,→]+/).filter(Boolean).map(Number),h=number("from");
  if(!Number.isInteger(h)||ids.some(i=>!model.rows[i])){el("allow").textContent="Use a signed integer yaw and valid PSS wall numbers.";return;}
  const inv=join.fixedOrder(ids,report.target);
@@ -201,9 +207,22 @@ function render(){
  const q=options();report=join.query(q);
  const s=report.stats,t=q.target;
  el("targetNote").textContent=t.action+" · Floor "+t.floor+" at ("+[t.x,t.y,t.z].map(fmt).join(", ")+"), speed "+t.speed.toFixed(6)+", facing "+span(t.yaw)+". "+(t.id==="control"?"Replay control only.":"The original finish used a supplied setup with A held. A new combination still needs replay.");
+ const d=report.techniques;
+ el("slides").open=!!t.slide;
+ el("slideCounts").textContent=d.logged?
+  d.logged+" logged updates · "+d.brakeB+" braking + B · "+d.rebuild+" braking rebuilds · "+d.reset+" immediate resets · "+d.near+" first movements near T11 · "+d.fast+" of those at speed magnitude 300 or more.":
+  "This older archive lacks action logs. Rebuild with timer_routes.py before drawing conclusions about T11.";
+ el("airGate").innerHTML="";
+ if(report.air.length)table("airGate","Air updates left|Needed speed|Eligible air starts|Fast enough|Yaw in reach|Stored yaw too",report.air.map(b=>
+ [b.steps,b.minimum.toFixed(6),b.available,b.speed,b.angle,b.stored]));
+ if(report.air.length)el("slideCounts").textContent+=" The table works backward from the nominal landing speed. Counts include speed tolerance and assume ordinary positive air slides with no intervening action or wall turn. The first expiry check uses the actual floor height. Later steps need replay.";
+ table("freshMoves","Route|Branch|Sample|X|Y|Z|Speed at dispatch|Facing|Result|End floor|Technique",report.firstSlides.slice(0,160).map(r=>
+ [r.route,r.branch?.family||"Base",r.sample,...[r.x,r.y,r.z,r.speed].map(fmt),r.yaw,r.after,r.floor,r.technique]));
+ if(t.slide)el("targetNote").textContent+=" Required stored yaw "+t.slide.stored+", velocity ("+fmt(t.slide.sx)+", "+fmt(t.slide.sz)+"). "+(t.slide.land?"Fresh landing required.":"The first quarter must contact 903 then 1034 on an immediate reset.");
  stats("counts",[["Controller histories",s.routes],["Alternative sequences",s.branches],["Reverse nodes",s.reverse],["Ground matches",s.staticMatches],["Recorded matches",s.measured]]);
  el("coverage").className=s.limited?"warn":"sub";
  el("coverage").textContent=(s.limited?"Work limit reached. This search is incomplete. ":"Finished within the selected limits. ")+s.boxMatches.toLocaleString()+" position and speed matches, "+s.angleMatches.toLocaleString()+" also matched yaw. "+s.beyondLog+" projections extend beyond the recording.";
+ if(t.slide)el("coverage").textContent=!d.logged?"No action log. Timer checks are unavailable.":s.measured+" recorded matches. Only complete controller histories count. The speed table is a necessary test for an uninterrupted flight, and a wall turn or another launch needs a new test.";
  if(q.coast1509)el("coverage").textContent+=" Bounded coast on. "+s.shortTravel.toLocaleString()+" speed-compatible samples lack the travel needed for a later turn.";
  if(s.smallestGap){
    const b=s.smallestGap;
@@ -230,14 +249,19 @@ function render(){
      [c.route+(c.branch?" · "+c.branch.family:""),c.sample,c.before?.action??"—",c.before?fmt(c.before.speed):"—",c.pushes.join(" → "),c.turn||"—",c.after.action,fmt(c.after.speed),c.after.yaw]));
    el("pushed").innerHTML="<h3>Did the push turn Mario?</h3><p>Across the recorded histories, "+touch.length+" updates include a push on the selected walls. "+neg.length+" start at negative speed. "+selectedTurns.length+" record an ordinary turn on those walls. Showing up to 100 updates, most negative speed first. A freefall push can move Mario without changing his facing.</p>"+el("pushed").innerHTML;
  }
- table("miss","Route|Branch|End|Action|Floor|Speed|Facing|XZ gap|Y gap|Speed gap|Yaw gap",report.closest.slice(0,80).map(r=>
- [r.route,r.branch?.family||"Base",r.end.sample,r.end.action,r.end.floor,fmt(r.end.speed),r.end.yaw,fmt(r.gap.xz),fmt(r.gap.y),fmt(r.gap.speed),r.gap.angle]));
+ table("miss","Route|Branch|End|Action|Floor|Speed|Facing|XZ gap|Y gap|Speed gap|Yaw gap|Missing slide conditions",report.closest.slice(0,80).map(r=>
+ [r.route,r.branch?.family||"Base",r.end.sample,r.end.action,r.end.floor,fmt(r.end.speed),r.end.yaw,fmt(r.gap.xz),fmt(r.gap.y),fmt(r.gap.speed),r.gap.angle,r.gap.missing.join(", ")||"—"]));
  selected=bank.routes.filter(r=>(q.held==="both"||r.held===(q.held==="held"))&&(q.source==="all"||r.source===q.source));
  active=selected.flatMap(r=>r.transitions.map(s=>[r,s]));
  el("window").innerHTML=opts(active,([r,s])=>r.id+" · "+s.sample);
  el("window").value=Math.max(0,active.findIndex(([r])=>r.id.startsWith("arch-slide")));
  el("route").innerHTML=opts(selected,r=>r.id);
  el("route").value=Math.max(0,selected.findIndex(r=>report.lastWalls.length?touch.some(c=>c.route===r.id&&c.before?.speed<0):r.id.startsWith(t.id==="control"?"stick-42":t.id==="exit1189"?"exit-20945":"direct-14485")));
+ if(t.slide&&report.closest.length){
+   const id=report.closest[0].route;
+   el("route").value=Math.max(0,selected.findIndex(r=>r.id===id));
+   el("window").value=Math.max(0,active.findIndex(([r])=>r.id===id));
+ }
  if(report.turnAtEnd&&report.lastWalls.includes(1189)&&t.id==="exit1189"){
    if(q.penultimate.includes(1041)&&q.turnGap===3&&t.yaw[0]===-14322&&t.yaw[1]===-14322){
      el("railScope").textContent="The ordinary turn on 1189 needs incoming yaw −7328. Reaching it from 1041 or 1045 requires −20696 before that earlier turn. With three updates between turns, the speed just before the earlier turn is "+fmt(t.speed+4)+". An angle match still needs collision and controller checks.";
@@ -270,6 +294,7 @@ el("wall").oninput=el("viable").onchange=windows;el("find").oninput=observed;
 el("route").onchange=history;el("window").onchange=chooseWindow;el("edge").onchange=sequence;
 el("bound").onclick=bound;el("download").onclick=()=>save("search-"+report.target.id,report);
 function queue(){
+ if(report.target.slide&&!report.techniques.logged)return {schema:1,candidates:[]};
  const jobs=new Map();
  function add(a){
    const {id,route,sample,steps,walls,target,branch}=a;

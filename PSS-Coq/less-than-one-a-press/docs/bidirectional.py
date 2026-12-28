@@ -20,6 +20,7 @@ def main():
     ap.add_argument("--out", type=Path, default=ROOT)
     ap.add_argument("--report", action="store_true", help="refresh HTML with saved JP verification")
     ap.add_argument("--only-search", action="store_true", help="skip HTML for larger archives")
+    ap.add_argument("--timers",action="store_true",help="queue the 1510 landing and immediate T11 reset targets")
     ap.add_argument("--ticks", type=int, default=6)
     ap.add_argument("--turns", type=int, default=3)
     args = ap.parse_args()
@@ -32,7 +33,8 @@ def main():
     (out/"model.json").write_text(dump(model), encoding="utf8")
     if not args.report:
         subprocess.run(["node", str(HERE/"bidirectional.cjs"), str(out),
-                        str(args.forward.resolve()), str(args.ticks), str(args.turns)], check=True)
+                        str(args.forward.resolve()), str(args.ticks), str(args.turns),
+                        "timers" if args.timers else "ground"], check=True)
     if args.only_search:
         return
     page = (HERE/"bidirectional.html").read_text(encoding="utf8")
@@ -49,6 +51,7 @@ def main():
     for token, val in [("KERNEL", "\n".join((HERE/f).read_text(encoding="utf8") for f in
                                           ["wall-ground.js", "wall-join.js"])),
                        ("MODEL", dump(model)), ("FORWARD", dump(forward)),
+                       ("TIMER_SELECTED"," selected" if args.timers else ""),
                        ("RESULTS", dump(verification))]:
         if "@@"+token+"@@" not in page:
             raise ValueError(token)

@@ -51,7 +51,7 @@ def opening(movie, held, source):
     return g, s
 
 
-def _step(g, s, held, n, pad, prev):
+def _step(g, s, held, n, pad, prev, detailed=False):
     if len(pad) != 3 or not (0 <= pad[0] < 32768 and all(-128 <= k < 128 for k in pad[1:])):
         raise ValueError((n, pad))
     p = advance(g, s, pad, held)
@@ -65,14 +65,17 @@ def _step(g, s, held, n, pad, prev):
                and p["speed"] * prev["speed"] < 0
                and TURN(prev["yaw"], WALLS[wall]) == p["yaw"])
     p.update(sample=n, turn=wall if matched else None, pad=list(pad))
+    if detailed:
+        from slide_trace import detail
+        p['slide'] = detail(g,s,prev,p)
     return p
 
 
-def run_suffix(g, s, held, start, pads):
+def run_suffix(g, s, held, start, pads, detailed=False, before=None):
     """Yield post-poll states. start is inclusive. A is supplied by held only."""
-    prev = observe(g, s)
+    prev = before if before is not None else observe(g, s)
     for n, pad in enumerate(pads, start):
-        p = _step(g, s, held, n, pad, prev)
+        p = _step(g, s, held, n, pad, prev, detailed)
         if p is None:
             break
         yield p
@@ -87,7 +90,7 @@ def restore(movie, route, sample):
         raise ValueError((route["id"], sample))
     g, s = opening(movie, held, source)
     last = None
-    for last in run_suffix(g, s, held, first, pads[:sample-first+1]):
+    for last in run_suffix(g, s, held, first, pads[:sample-first+1], route.get('detailed',False)):
         pass
     if sample >= first:
         assert last and last["sample"] == sample, "replay left PSS before requested checkpoint"
@@ -166,13 +169,13 @@ def check(name, held, trace):
         assert trace[2103]["action"] == ("freefall" if name == "arch-brake" else "butt slide air")
 
 
-def probe(g, s, held, n, state, trace):
+def probe(g, s, held, n, state, trace, detailed=False):
     counts = Counter()
     branches = []
     before = trace[n-1]
     for family, direction, pads in alternatives(trace[n]["pad"]):
         g.load_state(state)
-        rows = list(run_suffix(g, s, held, n, pads))
+        rows = list(run_suffix(g, s, held, n, pads, detailed, before))
         counts["tested"] += 1
         end = rows[-1] if rows else before
         delta = {f"d{k}":end[k]-before[k] for k in ("x","y","z","speed")}
@@ -214,7 +217,7 @@ def prefix(movie, held, source):
                 movieFirst482SHA256=east["PREFIX"])
 
 
-def export(movie):
+def export(movie, detailed=False):
     routes, openings = [], {}
     for held in (True, False):
         for source, generator in (("982",lower), ("1220",upper)):
@@ -230,16 +233,16 @@ def export(movie):
                 for n, pad in enumerate(pads, first):
                     if n in windows:
                         states[n] = g.save_state()
-                    p = _step(g,s,held,n,pad,prev)
+                    p = _step(g,s,held,n,pad,prev,detailed)
                     if p is None:
                         break
                     trace[n] = prev = p
                 check(name, held, trace)
-                transitions = [probe(g,s,held,n,states[n],trace) for n in windows]
+                transitions = [probe(g,s,held,n,states[n],trace,detailed) for n in windows]
                 key = name + ("-held" if held else "-up")
                 rows = [p for n,p in trace.items() if source == "982" or n >= 2098]
                 consumed = pads[:len(trace)]
-                routes.append(dict(id=key, source=source, held=held, controller=True,
+                routes.append(dict(id=key, source=source, held=held, controller=True, detailed=detailed,
                                    opening=opening_id, padSHA256=sha256(shared+encoded(consumed, held)).hexdigest(),
                                    history=dict(first=first, pads=consumed),
                                    rows=rows, transitions=transitions, exited=len(trace)<len(pads)))
@@ -274,14 +277,15 @@ def validate(movie, data):
             for n,pad in enumerate(pads,first):
                 if n in polls:
                     entered[n] = g.save_state()
-                row = _step(g,s,held,n,pad,rows[-1] if rows else observe(g,s))
+                row = _step(g,s,held,n,pad,rows[-1] if rows else observe(g,s),route.get('detailed',False))
                 assert row, (route["id"],n)
                 rows.append(row)
             assert rows[route["rows"][0]["sample"]-first:] == route["rows"], route["id"]
             for n,entry in polls.items():
                 for branch in entry["branches"]:
                     g.load_state(entered[n])
-                    check_rows = list(run_suffix(g,s,held,n,branch["pads"]))
+                    check_rows = list(run_suffix(g,s,held,n,branch["pads"],
+                                                 route.get("detailed",False),rows[n-1-first]))
                     assert check_rows == branch["rows"], (route["id"],n,branch["family"])
 
 
