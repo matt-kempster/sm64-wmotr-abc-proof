@@ -50,7 +50,7 @@ Local Notation u := Ptrofs.unsigned.
 (* the behavior scripts: every defined variable of behavior_data *)
 Definition mf_scr : list ident := Eval vm_compute in map fst (filter (fun x : ident * globdef Clight.fundef Ctypes.type =>
   match snd x with Gvar v => match gvar_init v with nil => false | _ :: _ => true end | _ => false end) (Ctypes.prog_defs behavior_data.prog)).
-(* what the rest of Mario's turn reads (Unwired/MarioEnd.EMB) *)
+(* what the rest of Mario's turn reads (MarioEnd.EMB) *)
 Definition mf_more : list ident :=
   [surface_load._sSurfaceNodePool; surface_load._sSurfacePool; surface_load._gSurfaceNodesAllocated; surface_load._gSurfacesAllocated;
    debug._sDebugPage; behavior_script._gCurBhvCommand; behavior_script._BehaviorCmdTable; object_list_processor._gCurrentObject;

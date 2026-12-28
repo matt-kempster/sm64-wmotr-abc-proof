@@ -140,7 +140,7 @@ Definition lid_rule (m : mem) : Prop := at_syms (fun pool la => HF.HBX lp bm bc 
 (* where update_objects starts, and where it ends *)
 Definition lid_in (m : mem) : Prop := at_syms (fun pool la => HF.X5 lp bm bc oc0 SafeB pool la (NW.EX lp) Sb m).
 Definition lid_out (m : mem) : Prop := at_syms (fun pool la => HF.X5 lp bm bc oc0 SafeB pool la (NW.EX lp) Se m).
-(* the row still open, word for word this file's Section hypothesis *)
+(* this file's Section hypothesis, word for word; PROVED: EmaRow.mario_turn_real *)
 Definition mario_turn_row : Prop := at_syms (fun pool la => forall k m m',
   NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> HF.AA lp bm bc oc0 SafeB Sn1 m' -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
   NW.H5 lp bm bc oc0 SafeB pool la Sn1 m').

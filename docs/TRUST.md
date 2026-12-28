@@ -86,8 +86,7 @@ those marked †.
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | DMA delivers Mario's animation bytes unchanged | 0.8(f) |
 | `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **Known false in part (`bhvMario`@9)** | 0.7, 0.3 |
-| `Hmario_turn` | One update of Mario keeps the lid rule | 0.7 |
-| `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root | 3.5 |
+| `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w`, `lid_rule` | The starting state is well formed | 0.4 |
 | Condition on the run: `pif_a_real` is false every frame († `a_pressed_real`) | No A | 0.1 |
@@ -336,12 +335,12 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
 
-**The lid rule: `Hmario_turn`** (2026-12-27, `HoldReal.lid_rule`). A cannon lid that
+**The lid rule** (`HoldReal.lid_rule`; no longer a premise). A cannon lid that
 goes away could leave `gMarioPlatform` or a surface naming its freed slot. The rule excludes that:
 Mario is not on a lid that despawns, every slot a surface names is in the surface list, and
 `gMarioPlatform` is NULL or a listed object. The run carries it beside the object invariant, and an
-object's update may assume it (`HoldAll.objects_all`). Every part of the frame but Mario's own update
-is proved to keep it, given 0.5's statement about drawing. The boxes' and the lids' updates are proved
+object's update may assume it (`HoldAll.objects_all`). Every part of the frame is proved to
+keep it, given 0.5's statement about drawing; Mario's own update is `EmaRow.mario_turn_real`. The boxes' and the lids' updates are proved
 (`HoldTerX`).
 
 The code of `cur_obj_update` before and after the script is proved, not assumed (`PreKeep.v`,
@@ -384,8 +383,7 @@ That is true of the two kinds of solid object in WMotR (`AngleVelCensus`). But a
 deletes itself while its surface is still loaded. If Mario stood on it, his platform pointer would be
 left on a freed slot that a spinning box fragment could take. The lid rule says he does not stand on such
 a lid, and the object rows may now assume its surface part (`ObjStep.NX`). It used to be argued by hand,
-and the box's part of `native_res_on` was false without it (`docs/spawn-pool-plan.md`, section 3). What
-is left of the argument is `Hmario_turn`.
+and the box's part of `native_res_on` was false without it (`docs/spawn-pool-plan.md`, section 3).
 
 ### Row 0.8: the level data
 
@@ -598,7 +596,7 @@ Classes:
 | `bcopy` | Copies n bytes and changes nothing else |
 | `sqrtf` | Changes no memory (`FpuFloor.sqrtf_spec`) and does not return a pointer (`ExtInert.sqrtf_float`) |
 | `sqrtf`, value | On zero or a positive normal number it *can* return the correctly rounded root (`FpuValue.sqrtf_value`; it is one machine instruction). Used by the example runs (0.4, 5.2), and by the capstones for the lid rule (`Hsqrtf_val`) |
-| `sqrtf` of +infinity or NaN | +infinity, or some NaN (`SqrtIeee.sqrtf_ieee`, approved 2026-12-27). **No capstone asks it yet**; it is to replace the value clause in `Hsqrtf_val`. On a NaN the console traps instead of returning |
+| `sqrtf` of +infinity or NaN | +infinity, or some NaN (`SqrtIeee.sqrtf_ieee`, approved 2026-12-27). This is the capstones' `Hsqrtf_val`; it implies the value clause above. On a NaN the console traps instead of returning |
 
 `osPiStartDma` on Mario's animation data also copies the ROM's bytes exactly: 0.8(f). The first six
 rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or freed.
