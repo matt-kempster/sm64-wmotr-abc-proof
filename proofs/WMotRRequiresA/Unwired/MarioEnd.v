@@ -162,7 +162,7 @@ Definition VMK (k0 : Z) (m m' : mem) : Prop := (forall ch q v, Mem.load ch m bcc
 Record EMB PB no so (k0 : Z) (rs : list (list Z)) (m0 m m' : mem) : Prop := {
   eb_st : HF.stat0 lp m';
   eb_sv : MR.pin0 lp m';   (* not same_y: false between his action and the copy *)
-  eb_vw : HF.VW lp m' (fun v => HF.weq v && HF.nod0 v && HF.lead v);
+  eb_vw : HF.VW lp m' (fun v => MR.wfree v && HF.nod0 v && HF.lead v);
   eb_s1 : HF.S1 lp pool la m';
   eb_place : BuddyPlace.bplace G m';
   eb_env : BuddyEnv.buddy_env G m';

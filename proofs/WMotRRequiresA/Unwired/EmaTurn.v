@@ -120,7 +120,7 @@ Proof.
 Qed.
 
 (* what is asked beside the frame: Pt, a partition word is read inside the partition *)
-Theorem emb_of : HoldFrame.VW lp m' (fun v => HoldFrame.weq v && HoldFrame.nod0 v && HoldFrame.lead v) -> HoldFrame.S1 lp pool la m' -> MarioRaw.EV lp m' -> OW.part_cells G m ->
+Theorem emb_of : HoldFrame.VW lp m' (fun v => MarioRaw.wfree v && HoldFrame.nod0 v && HoldFrame.lead v) -> HoldFrame.S1 lp pool la m' -> MarioRaw.EV lp m' -> OW.part_cells G m ->
   MN.EMB lp pool la fl gol gmo bco bcc bnp PB no so k0 rs m0 m m'.
 Proof.
   intros Vw S1' Ev' Pt. destruct ew as (sdp & gdi & fs & W). pose proof E as (Ls & St & _ & _ & _). pose proof Q as [Qh Qk Qi Qm Qx Qw Qg Qo Qn Qp Qb Qc Qs].

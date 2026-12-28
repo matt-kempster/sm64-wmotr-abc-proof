@@ -77,7 +77,7 @@ Hypothesis E : MR.EV lp m.
 Variables (t : trace) (vr : val).
 Hypothesis X : eval_funcall function_entry2 G m (Internal OLP.f_copy_mario_state_to_object) [] t m' vr.
 Let N0 : Ple (Genv.genv_next G) (Mem.nextblock m) := proj1 (MR.gs_w _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q).
-Let V0 : exists v, rd_view G m = Some v /\ HF.weq v && HF.nod0 v && HF.lead v = true := proj1 (proj2 (proj1 (MR.gs_h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q))).
+Let V0 : exists v, rd_view G m = Some v /\ MR.wfree v && HF.nod0 v && HF.lead v = true := proj1 (proj2 (proj1 (MR.gs_h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q))).
 Let H0 : LidPlace.holdp G m := proj1 (proj1 (proj1 (MR.gs_h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q))).
 Lemma st_xz : forall v, rd_view G m = Some v -> exists b, Genv.find_symbol G OLP._gMarioStates = Some b /\ Mem.load Mfloat32 m b 60 = Some (Vsingle (v_sx v)) /\ Mem.load Mfloat32 m b 68 = Some (Vsingle (v_sz v)).
 Proof.
@@ -213,7 +213,7 @@ Proof.
 Qed.
 Theorem copy_gs : GS rs m'.
 Proof.
-  refine (MR.os_gs lp bm bc oc0 SafeB pool la fl bpg gol gmo bco bcc PB bnp no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Gl k0 Hk0 rs m Q m' R (SavePin.pins SavePin.Y_FL G) cp_hold cp_pins cp_vw cp_s1 cp_more).
+  refine (MR.os_gs lp bm bc oc0 SafeB pool la fl bpg gol gmo bco bcc PB bnp no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Gl k0 Hk0 rs m Q m' R (SavePin.pins SavePin.Y_FL G) HF.weq cp_hold cp_pins cp_vw cp_s1 cp_more).
 Qed.
 End CP.
 
