@@ -32,10 +32,14 @@ Most important first.
 1. **The whole-frame theorems say nothing yet.** GOAL 2 (`wmotr_noA_height_bound_linked12`), its star
    form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1 (`noA_never_flying_frame_linked12`)
    are proved *from* the same list of open rows,
-   and one part of those rows is **known to be false as stated**: it covers states the game never
-   reaches, and fails on them. A theorem with a false premise is empty. The known false part is
-   `sc_rest`, inside `Hobj_cou_nt`: what a script's spawn asks of the free slot it takes.
-   Until it is restated and proved, none of these theorems is a result about the game.
+   and several parts of those rows are **known to be false as stated**: they cover states the game never
+   reaches, and fail on them. A theorem with a false premise is empty. Proved or repaired on a branch, not here
+   yet: `sc_rest` (what a script's spawn asks of the free slot it takes), `native_res_on` at the 37 sites that
+   spawn objects, and at Mario's update (a deleted object that still looks like a pole). A review of every row on
+   2026-12-28 found, by reading, about a dozen more: `native_res_on` at the exclamation box, the cannon lid, red
+   coins, coin formations, the 1-Up trigger, the walking 1-Ups and caps, and Mario's update; and the wording of
+   `Hls` and of the DMA row in `Hdma_floor`. Each has a planned repair by a true fact, most of them already carried.
+   Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
    update, Mario's included (48 native call sites, plus the code around them), and the camera's effect on Mario's
@@ -64,7 +68,12 @@ Most important first.
 9. **The usual foundations**: Rocq, CompCert's definition of C, `clightgen`, and the decompilation
    being the ROM (sections [1](#1-foundations) and [2](#2-from-the-rom-to-the-c-we-verify)).
 
-**What does hold today without a premise known to be false:** the narrow GOAL 1 theorem
+**Also affected (found 2026-12-28, by reading):** the narrow GOAL 1 theorem below rests on `Hls` in a form that is
+too strong: `load_sequence` is assumed safe even when the audio pointers aim at Mario's own state, which the game
+never does. The repair is to ask it only when audio pointers stay in audio memory. Until then this theorem, too,
+has a premise that is false as stated.
+
+**The narrowest theorem, and the one with the shortest list:** the narrow GOAL 1 theorem
 `noA_no_spawn_never_flying_linked12`. It covers repeated calls of Mario's own update function,
 `execute_mario_action`, with no object, level, camera or controller code in between. It rests on
 item 8's audio, OS / DMA and `sqrtf` rows and on the starting state being well formed.
