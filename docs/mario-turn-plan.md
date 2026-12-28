@@ -2,7 +2,6 @@
 
 The row: from the walk's invariant at his stage (`NonTerWalk.FS Sn0`), one real `cur_obj_update` of his
 slot k0 gives `An m'` (MWF, no-A, Phi, plat, `obj_w`), and k0 is still in ring 0.
-
 False on real states: none found. Phantom: `obj_w` lets his oBehavior be a box's or a cannon's while he runs
 `bhvMario` (no clause ties it), so `act_ok` asks a bound of his own oAction @332. Real: it is always `bhvMario`.
 
@@ -20,7 +19,7 @@ False on real states: none found. Phantom: `obj_w` lets his oBehavior be a box's
 
 ## The clauses at stage 2, start of the turn to the action's end
 
-(a) Kept, no store there. Footprint: `EmaEmb.c_g` (globals), `c_o` (other slots, all but
+(a) Kept, no store there (PROVED: `Unwired/MarioOwn.own_ema`). Footprint: `EmaEmb.c_g` (globals), `c_o` (other slots, all but
 oInteractStatus @308), `c_h` + `MFw.mf_num / mf_coll / mf_his` (his cells).
 
 | Clauses | Note |

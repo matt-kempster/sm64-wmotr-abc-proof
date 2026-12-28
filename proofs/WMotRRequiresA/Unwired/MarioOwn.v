@@ -304,12 +304,12 @@ Proof.
   apply (own_mf lp bm pool la fl gol gmo sdp gdi k0 m0 m' rs fs Hp Hl Hf Hgl Hmo E6 Rk0
     (EE.c_g lp bm pool bcc k0 m0 m m' Hp Hcc N0 Ren F) (EE.c_o lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F U Lo Rn0) (EE.c_h lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F Lo Rn0)
     (EE.run' lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F Lo Rn0) Rn0).
-  - rewrite (MF.mf_mo _ _ _ _ Z0), Lo. symmetry. rewrite <- Lo. symmetry. exact (EmaTurn.en_g lp bm bc oc0 SafeB pool bcc PB no so k0 rs m0 m E bm Mint32 MARIOOBJ_OFF (proj1 Bn) (proj2 Bn) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) N0)).
+  - rewrite (MF.mf_mo _ _ _ _ Z0), Lo. symmetry. rewrite <- Lo. symmetry. exact (EmaTurn.en_g lp bm bc oc0 SafeB pool la bco bcc PB no so k0 rs m0 m E bm Mint32 MARIOOBJ_OFF (proj1 Bn) (proj2 Bn) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) N0)).
   - pose proof (MF.mf_num _ _ _ _ Z0 pool _ Lo) as X. unfold MF.same in X. rewrite U0 in X. change (k0 * OW.OSZ + 118) with (k0 * 608 + NUMCOLL_OFF). rewrite X.
-    exact (EE.en_pool lp pool bcc k0 m0 m Hp Hcc N0 Ren k0 118 Mint16signed Rk0 ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(cbn [size_chunk]; lia)).
+    change (k0 * 608 + NUMCOLL_OFF) with (k0 * OW.OSZ + 118). eapply EE.en_pool; try eassumption; cbn [size_chunk]; lia.
   - intros i Ri. pose proof (MF.mf_coll _ _ _ _ Z0 pool _ i Lo Ri) as X. unfold MF.same in X. rewrite U0 in X. change (k0 * OW.OSZ + 120) with (k0 * 608 + COLL_OFF). rewrite X.
     change (k0 * 608 + COLL_OFF) with (k0 * OW.OSZ + 120). rewrite <- Z.add_assoc.
-    exact (EE.en_pool lp pool bcc k0 m0 m Hp Hcc N0 Ren k0 (120 + 4 * i) Mint32 Rk0 ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(cbn [size_chunk]; lia)).
+    eapply EE.en_pool; try eassumption; cbn [size_chunk]; lia.
   - apply (Own 502 Mint16signed); [ unfold FfKeepCheck.own_cells; cbn [In]; tauto | lia | left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ].
   - apply (Own 604 Mint32); [ unfold FfKeepCheck.own_cells; cbn [In]; tauto | lia | right; lia | cbn [size_chunk]; lia ].
   - exact W.
