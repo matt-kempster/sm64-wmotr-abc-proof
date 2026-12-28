@@ -72,13 +72,14 @@
     "author": "Kit",
     "group": "start",
     "verdict": "reachable",
-    "intro": "Kieran’s opening gets Mario to Rory Coughlan’s corner with the brakes on. For one instant, the replay from the window looks like the beginning of Rory’s long stay at the rail.",
-    "need": "The trick is to start braking on the flat stretch. Wait until the slope and the game chooses a slide first.",
-    "found": "Follow Kieran’s opening through sample 479. Press B with the stick at (−86, 60) on 480. Keep the stick there through 501, releasing B. Walk with (−110, 127) on 502 and tap C-up with the stick centered on 503. Let go of C-up. Both A histories reach the pair on 546 at +71.400.",
-    "gap": "One quarter of the next movement covers at most about 18 units. Even the sideways gap alone is nearly 24. Mario continues downhill.",
+    "intro": "Mario reached Rory Coughlan’s guardrail 23 updates earlier on the new run from the window. The change that saved the time happened on the flat road. Just as Mario began to turn around, C-up interrupted him.",
+    "need": "The new run follows Kieran through sample 461. The stick goes to (−24, 127) for nine samples, then (−8, 127) for nine. B on 480 starts the rollout with (0, 127). The stick stays there through 501, pulls back to (0, −120) on 502 and centers for a tap of C-up on 503. It stays centered through the corner.",
+    "found": "The earlier walk reached walls 894 and 1050 on 546 at +71.400. Interrupting the turn kept Mario above +103 as he started braking. Both walls pushed him on 523 at +118.177994. The replay worked with A held across the warp and with A up throughout.",
+    "gap": "On 524 the long wall pushed Mario five times. The short wall missed him entirely. He was already headed almost straight down the road. The test now calls for an approach that carries speed diagonally into both walls.",
     "talk": "A still from the first contact could pass for either run. By the second, Rory’s short rail has caught Mario again. In the run from the window he’s almost 24 units away and can cover only about 18.",
     "refs": [
       "instrumentation/fast-reset/rory-downhill.md",
+      "instrumentation/pin-access/README.md",
       "docs/rory-pin.md"
     ],
     "moves": [
@@ -105,13 +106,15 @@
     "author": "Kit",
     "group": "charge",
     "verdict": "reachable",
-    "intro": "For five seconds Mario barely moves. His speed keeps climbing. Rory Coughlan’s recording shows how two pieces of rail can hold him in place while the slope does the work.",
+    "intro": "For five seconds Mario barely moves in Rory Coughlan’s recording. His speed keeps climbing. A replay from the castle window can now put him against both pieces of rail in braking at +118.178. He stays there for one update. The long hold still begins from a supplied position.",
     "need": "At the downhill end of floor 1541, drive toward decreasing X and Z. In the supplied line Mario is already braking, facing −24075. Hold C-up with the stick centered. Walls 894 and 1050 push him back four times per update.",
-    "found": "The normal downhill replay touches the pair at +71.400. Floor 982 brings him within 0.02 units at +281.884, heading uphill in deceleration. A separate prepared start at +288 and yaw −24368 brakes for 151 updates, then B with (−127, −12) launches a winning slide at +301.060.",
-    "gap": "The fast charge still needs a way in. Facing backward and reversing speed holds the corner, but changes the slide on release. The tested releases lose the turning action.",
+    "found": "Starting from Rory’s prepared approach with A already held, Mario reached +316.242798 after 162 braking updates. B with (−127, −61) sent him airborne at +305.221619. Rory’s follow-up inputs carried him to the box star. The same approach held to +401.168793 in a separate test. Starting inside the corner at yaw −24544 raised that to +418.456848. Both late releases with Rory’s stick ended in knockback.",
+    "gap": "On the controller run, pressing B just after the +118.178 contact left Mario grounded for all 65,536 sticks with A held. Coming back from 982 gave him +281.884 at the rail, heading uphill in deceleration. Neither run supplied the sustained diagonal brake.",
     "talk": "Rory Coughlan arrived at the rail at +295.8. In that setup a difference of 0.000031 can decide a collision. The separate success from +288 came with a change of starting point, where the threshold shifts.",
     "refs": [
       "docs/rory-pin.md",
+      "docs/charge-maxima.md",
+      "instrumentation/pin-access/README.md",
       "instrumentation/fast-reset/rory-access.md",
       "instrumentation/fast-reset/rory-brake.md",
       "instrumentation/fast-reset/rory_pin.py"
@@ -243,12 +246,13 @@
     "verdict": "conditional",
     "intro": "Two different stars can turn up at the finish. One rewards a fast trip down the slide. The one this investigation follows starts inside the yellow box.",
     "need": "Follow the new star back to its parent box. Verify that Mario touches that very object after it becomes collectible. For the settled star and standard hitbox, horizontal separation must be below 117 and Mario’s feet between Y −4325 and −4115.",
-    "found": "The one-pound setup uses the box’s own star on tick 157. The two-pound setup succeeds on 181. In Rory’s JP recording the count rises from eight to nine on sample 336. These clocks start at different places.",
+    "found": "The one-pound setup uses the box’s own star on tick 157. The two-pound setup succeeds on 181. In Rory’s JP recording the count rises from eight to nine on sample 336. In the prepared double relaunch through nim’s T11, the box breaks 62 updates after the first launch, its star appears in the record at +71 and Mario collects it at +174. These clocks start at different places.",
     "gap": "One uninterrupted replay from ordinary PSS entry with a documented A history would answer the gameplay question. The proof of impossibility would have to cover alternative finishes too.",
     "talk": "Rory’s counter turns from eight to nine on sample 336. The object record supplies the other half of the story. The star Mario touches is the one the box just released. A new claim needs both pieces of evidence.",
     "refs": [
       "README.md",
       "docs/rory-pin.md",
+      "docs/timer-routes.md",
       "docs/t11-routes.md"
     ],
     "moves": [
@@ -728,12 +732,14 @@
     "intro": "Mario passed the short end of Rory Coughlan’s rail without touching it. He was still in the air when the long side gave him a single push. Nine updates later he was sliding down the next stretch of road.",
     "need": "Follow Kieran’s opening through sample 479. Tap B on 480 with the stick at (−120, 44). Keep the stick there through 501. Use (−110, 127) on 502 and tap C-up at center on 503. Stay centered until a tap of B on 544. Steer a quarter turn left of Mario’s facing for 15 updates. The report gives the raw inputs.",
     "found": "At launch Mario has +69.658 speed. On 550 he clears 894 and touches 1050 at +61.538. He lands on the road side on 1584 at +49.390 on 559. The same inputs work with inherited A and with A up throughout.",
-    "gap": "The newer turn on 502 brings the crossing up to +118.478 on 524 and gives Mario a second takeoff on 1040. The flight that collected the star from a supplied state began at +301.118. We still need to connect a real approach to the box.",
+    "gap": "A different rollout got past the rail at +118.478394 on 524. For the next 25 ordinary airborne slide movements the most the speed calculation allows is +122.228432. The prepared double relaunch at nim’s T11 lands at +307.640472. An earlier landing or a change of action would take Mario outside that comparison.",
     "talk": "Watch the three updates after B. On the older line Mario is still braking when he reaches it. Here he has already begun to turn in the air.",
     "refs": [
       "instrumentation/fast-reset/pinBypass.md",
       "instrumentation/fast-reset/pinBypass.py",
       "instrumentation/fast-reset/carry544.md",
+      "docs/timer-routes.md",
+      "instrumentation/fast-reset/ground1510.md",
       "docs/rory-pin.md"
     ],
     "moves": [
@@ -745,6 +751,11 @@
         "flight",
         "open",
         "The low launch gets past the rail. Mario lands back on the road before he can turn toward the finish room."
+      ],
+      [
+        "reset1510",
+        "restricted",
+        "From the +118.478 crossing, even the fastest possible 25 ordinary air movements leave Mario over 185 speed short of the reference landing."
       ]
     ]
   },
@@ -858,13 +869,17 @@
     "verdict": "reachable",
     "intro": "For more than 1,500 updates Mario kept gaining speed in the same corner of the arch. When the two walls finally let go, he was at the very point picked out for the run to Rory Coughlan’s rail. He faced almost a quarter turn away from it.",
     "need": "Follow Kieran’s opening through 461. Use (−23, 127) for 18 polls. Tap B on 480 with (0, 127) and keep that stick through 501. The twelve walking inputs in the replay notes turn Mario toward the right post. Hold C-up at center from 514 through 2102, then tap B with (7, 127).",
-    "found": "On 534 the right side and front of the post began pushing Mario back onto floor 1541. By 2102 he had +272.872 at X 2251, Z −1644. He took off at +273.701 on the next update. The same controller sequence worked with A held before entry and with A up throughout.",
-    "gap": "On the longer charge the fast air launch turns west while still above +250, roughly 1,500 units east of the road edge at the post. Staying grounded until wall 1662 turns the slide does bring Mario back. Even the full charge gets past 894 at only +92.592 on that run.",
+    "found": "On 534 the side and front of the post began pushing Mario back onto 1541. By 2102 he had +272.872070 at X 2251, Z −1644. That was within 0.005463 of the proved limit for this pair of pushes. The next update put him in the air at +273.701141. The same sequence worked with A held before entry and with A up throughout.",
+    "gap": "A second run used B with (10, 64) to keep Mario on the road. By 2175 he matched the prepared T11 landing in X and Y and missed Z by just 1/1024 of a unit. He had been sliding on the ground for so long that his speed was down to +65.946. His facing was −26552. The successful test began its first ground slide there at +307.640472 and yaw −14216.",
     "talk": "The speed display barely distinguished two B taps. One sent Mario out over the drop at +273.701. The other left him on the post at +272.731. One poll later the second run had lost more than 170 speed.",
     "refs": [
       "instrumentation/fast-reset/right-inside.md",
       "instrumentation/fast-reset/right-release.md",
       "instrumentation/fast-reset/right-shape.md",
+      "docs/charge-maxima.md",
+      "instrumentation/pillar-alternatives/README.md",
+      "instrumentation/fast-reset/ground1510.md",
+      "docs/timer-routes.md",
       "proofs/RightArch.v"
     ],
     "moves": [
@@ -881,6 +896,11 @@
         "flight",
         "open",
         "An earlier movement change or a different collision would have to get Mario west sooner."
+      ],
+      [
+        "reset1510",
+        "restricted",
+        "From the close landing on 2175, all 65,536 stick choices with A alone carried Mario to 1511 on the ground."
       ]
     ]
   },

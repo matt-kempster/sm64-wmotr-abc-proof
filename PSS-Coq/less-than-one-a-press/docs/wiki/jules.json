@@ -387,14 +387,14 @@
   },
   {
     "id": "f1510",
-    "title": "The fast step off floor 1510",
+    "title": "Three different arrivals on 1510",
     "group": "return",
     "author": "Jules",
     "verdict": "reachable",
-    "intro": "A slide and ordinary deceleration give Mario different ways off 1510. To the nearest whole number, the lowest launch speed for either direct exit is 306. Rounding settles the argument a little too neatly.",
-    "need": "Start clear of the inner walls, take one undisturbed quarter-step, touch both walls in order and finish at X of at least 919. Rocq gives a minimum of 305.9869995 for the slide calculation and 306.0458984 when speed follows facing.",
-    "found": "Prepared replays at both speeds collect the star. Taking 1192 brings Mario to 1510 at −270.074 by controller. At that position and speed, all 65,536 facings miss the pair on the next centered update.",
-    "gap": "These limits apply to this movement off 1510. The assumption about X still needs justification for other returns.",
+    "intro": "Mario can land within 1/1024 of a unit of the working position. He can also get here faster than the prepared pickup requires. Check which replay is running before adding those two observations together.",
+    "need": "The double reset uses a fresh butt-slide landing at +307.640472, facing −14216. Mario leaves on the first ground movement at +306.167755. A separate proof gives minimum launch speeds of 305.9869995 for sliding and 306.0458984 for deceleration, assuming a clear start, one undisturbed quarter-step, the two ordered wall pushes and a final X of at least 919.",
+    "found": "From the right pillar, sample 2175 matches X and Y and misses Z by 1/1024. Earlier ground slides have left only +65.945709. The fastest fresh landing in the upper crossing search had +120.584633. The fast return from 982 had +313.283905 in deceleration, moving east. The prepared pickup starts westward.",
+    "gap": "Clearing the first-person input on that fast crossing still leaves facing +15626. On the measured slope, the game would select stomach slide. Reaching the butt-slide range takes at least 8,663 yaw units. A slower 1190 return does face downhill. Which history delivers speed, direction and the first ground slide together?",
     "talk": "The game changes speed between arrival and the wall checks. The launch figures use the updated value. My bigger reservation is X ≥ 919. What forces every successful return to finish the pushes that far over?",
     "refs": [
       "docs/t11-routes.md",
@@ -402,18 +402,29 @@
       "docs/t11-facing.md",
       "instrumentation/contact-306/slide-components.md",
       "README.md",
-      "instrumentation/bypass-1192/README.md"
+      "instrumentation/bypass-1192/README.md",
+      "instrumentation/fast-reset/ground1510.md",
+      "instrumentation/fast-reset/fresh_slide.md",
+      "docs/timer-routes.md",
+      "docs/return303.md"
     ],
     "moves": [
       "decelmin",
       "slidemin",
-      "road"
+      "road",
+      "first",
+      "lock"
     ],
     "links": [
       [
         "t11",
         "conditional",
         "Both local minima have prepared pickups. Reaching either launch by controller is open."
+      ],
+      [
+        "reset1510",
+        "conditional",
+        "The assisted landing supplies the first slide at the right speed and angle. Each of the three controller approaches lacks at least one of those conditions."
       ]
     ]
   },
@@ -425,24 +436,32 @@
     "verdict": "reachable",
     "intro": "In a prepared slide at +195.948 Mario gets both pushes. The controller reaches 1511 in a butt slide at +42.001. Before comparing speeds, I have a question about the first run. Where were his feet?",
     "need": "The prepared start puts him almost 60 units below the road. That lets him avoid an initial wall push and then touch 903 and 1038 together as he moves.",
-    "found": "He lands right back on 1511. Every one of the 65,536 single-stick choices tested with A held gives that same next landing. Another prepared slide matches the horizontal exit of a successful launch while passing more than 70 units below it.",
-    "gap": "The local proof puts these slower approaches inside the inner wall’s horizontal reach. It leaves the starting height open. No controller replay supplies the low start and recovery.",
+    "found": "He lands right back on 1511. All 65,536 single-stick choices tested with A held give that same next landing. A second prepared slide matches the horizontal exit of a successful launch while passing more than 70 units below it.",
+    "gap": "The low starts are within horizontal reach of the inner wall. Controller access at that height remains open. A fast return from 982 does pass the butt-slide facing test here at −314.284. First-person input blocks it, and only 32.244 units of velocity point west. The prepared 1510 landing carries 301.067 west.",
     "talk": "Compare only X and Z and the second prepared slide matches the successful exit exactly. Include height and the miss exceeds 70 units.",
     "refs": [
       "docs/t11-routes.md",
       "instrumentation/contact-306/neighbor.md",
       "proofs/T11Neighbors.v",
-      "instrumentation/bypass-1192/late-aim.md"
+      "instrumentation/bypass-1192/late-aim.md",
+      "instrumentation/fast-reset/fresh_slide.md",
+      "docs/timer-routes.md"
     ],
     "moves": [
       "low",
-      "pair"
+      "pair",
+      "clear"
     ],
     "links": [
       [
         "t11",
         "conditional",
         "The low contact misses the rail. A separate prepared approach after 1191 launches from 1511 and collects with A held."
+      ],
+      [
+        "f1510",
+        "reachable",
+        "On plan 6828 the controller takes Mario from 1511 to 1510 in one update. He turns east in the process."
       ]
     ]
   },
@@ -482,19 +501,24 @@
     "verdict": "conditional",
     "intro": "At nim’s T11 the two faces of a single guardrail can push Mario at once. Their pushes nearly cancel and he slips off the road. Getting back on top of the rail is a separate question, and so is reaching the box.",
     "need": "Aim near X 919, Z −5600. The upper wall check must catch the outer face 903 and an inner face, 1034 or 1038. At one height in Kieran’s recording the shared window is barely 3.11 units wide along Z.",
-    "found": "nim identified the spot. Kieran’s recording demonstrates the fast crossing. Other prepared replays recover one or two updates later and collect the box star with A already held.",
-    "gap": "No controller history from entry has yet delivered both the paired push and a working finish. Low contacts and slow rail landings show why we check those steps separately.",
+    "found": "nim identified the overlap. Kieran recorded the crossing. A separate prepared replay keeps the opening through input 654, then supplies an airborne butt slide with A already held. Mario lands on 1510, launches through 903 and 1034, lands on 1033 and launches again. He collects the box star 174 updates after the first launch.",
+    "gap": "The corrected replay sets both facing and stored slide angle to −14216. The old −14224 works as a facing but the game’s ordinary slide calculation cannot store that angle. The corrected flight still needs an approach. Keeping the controller state unchanged after 654 missed the box.",
     "talk": "In one test with Kieran’s recorded inputs, lowering the launch speed by the smallest step the game allows leaves Mario in the same place after both pushes. He lands one update later and misses the box. A count of contacts would score both runs equally.",
     "refs": [
       "docs/t11-routes.md",
       "README.md",
       "docs/t11-minimum.md",
-      "instrumentation/lower-t11/README.md"
+      "instrumentation/lower-t11/README.md",
+      "docs/incoming1510.md",
+      "docs/timer-routes.md",
+      "docs/relaunch.md"
     ],
     "moves": [
       "pair",
       "twoair",
-      "carrya"
+      "carrya",
+      "first",
+      "buttair"
     ],
     "links": [
       [
@@ -518,7 +542,7 @@
     "intro": "Mario reached the top of 1033 without a ground pound. He was within 0.04 units of the mark on the map. Look at his Z velocity before calling that a match.",
     "need": "On the upper bypass, change the approach after 524. Land on 1040 at +96.131 on 545. Stay on the rail through 1039, 1036 and 1023. The earlier ground-pound route is a separate comparison. It uses Z on 3715 after 1190 → 1037 → 1190 and lands here at rest.",
     "found": "With A held or up, the direct line reaches X 918.963, Z −5600.013 on 553 at +92.819. A second run launches at +101.031. That’s a real improvement over the ground pound, which spends all +272.949 and eventually carries Mario under the box.",
-    "gap": "The close pass has velocity (−65.238, −66.027). The comparison needs travel toward increasing Z. On another line Mario gets both signs for six airborne updates after 1025 but lands on 1482. The 36 joins per A history to the finish inputs all missed the box.",
+    "gap": "The close pass has velocity (−65.238, −66.027). The comparison needs travel toward increasing Z. On another line Mario gets both signs for six airborne updates after 1025 but lands on 1482. All 36 finish attempts per A history missed. The assisted T11 replay lands on 1033 at +301.093 and launches again one update later. We still need that incoming motion.",
     "talk": "I’d keep the ground pound as a control. Any test that treats an 8.097-unit pass on the map as a hit has to explain the remaining 114 units of height.",
     "refs": [
       "docs/t11-routes.md",
@@ -527,12 +551,16 @@
       "instrumentation/lower-t11/README.md",
       "instrumentation/fast-reset/approach1494.md",
       "instrumentation/fast-reset/approach1494.py",
-      "instrumentation/fast-reset/east1493.md"
+      "instrumentation/fast-reset/east1493.md",
+      "docs/relaunch.md",
+      "docs/incoming1510.md",
+      "docs/timer-routes.md"
     ],
     "moves": [
       "pound1033",
       "rail1033",
-      "twoair"
+      "twoair",
+      "first"
     ],
     "links": [
       [

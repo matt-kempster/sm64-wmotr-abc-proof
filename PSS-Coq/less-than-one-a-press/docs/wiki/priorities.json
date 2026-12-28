@@ -15,38 +15,37 @@
   ],
   "ranking": [
     {
-      "id": "skip-pin",
-      "name": "Skip the pin",
+      "id": "two-resets",
+      "name": "Two resets at T11",
       "chance": "1–3%",
       "focus": [
-        "landing",
-        "flight",
-        "w894",
-        "w1690",
-        "f1584",
-        "f1040",
-        "w1662",
-        "f1502",
-        "f1494",
-        "rail1173",
-        "f1025"
+        "reset1510",
+        "w1187",
+        "w1188"
       ],
-      "why": "Mario can leave 1021 and travel west and downhill for eleven airborne updates with either A history. He lands on 1481 at +85.371. On a separate approach, releasing inherited A after the 1502 bounce gets him to 1476 at +101.750. We still need a way to turn that progress into height or speed.",
-      "test": "Check for an action change or a new charge across the grounded returns. Raising the 1021 flight by itself leaves a gap. It needs at least 118 updates and can keep the slide at most 115 over the lower road under the checked conditions."
+      "why": "One supplied descent gives both relaunches and the box star with inherited A. The fast return from 982 gets to 1510 at +313.284 in deceleration, going east. The best fresh landing in the upper crossing search is only +120.585.",
+      "test": "Find a landing at an edge that ends first-person deceleration before T11. Check for a westward butt slide on its first ground movement. Compare against +307.640472 at yaw −14216 on 1510, then play through both resets and verify the box’s own star."
     },
     {
-      "id": "last-turn",
-      "name": "The final turn",
+      "id": "rory-brake",
+      "name": "Rory’s pin",
+      "chance": "1–3%",
+      "focus": [
+        "downhill",
+        "rory"
+      ],
+      "why": "From Rory Coughlan’s supplied start, one release sends Mario airborne at +305.222 and leads to a pickup. From the window he now touches both walls in braking at +118.178 with either A history. One update later he loses 894.",
+      "test": "Bring more speed into a diagonal brake before 894 and 1050. Check the next two quarters for both pushes. A faster first contact alone still lets Mario slide out."
+    },
+    {
+      "id": "three-brakes",
+      "name": "Three braking corners",
       "chance": "1–2%",
       "focus": [
-        "w758",
-        "w1189",
-        "w1187",
-        "w1194",
-        "t11"
+        "brakes"
       ],
-      "why": "The jump kick gets the exact facing before 1008 with the wrong speed sign. On a different run the first turn on 1135 buys eleven more updates in the travel check. The 896 positions before 1041 fail the local grounded approach.",
-      "test": "Match the faster 1135 timing with a different departure before 3649. Try for the narrow 1044 exit feeding the 890 starts before 1186. Measure the signed speed, including the fraction, at the turn."
+      "why": "All three corners build more than +378 from supplied starts in the calculator. The closest braking pass at 840 and 852 goes the wrong way. A fast pass near 1155 and 1195 reaches the area in deceleration.",
+      "test": "Try a turn before braking toward 840 and 852, or approach 1466 from 997 or 1009 already braking. Confirm repeated contact from the window before testing a release."
     },
     {
       "id": "slide",
@@ -68,8 +67,21 @@
         "f984",
         "f1240"
       ],
-      "why": "The arch gives two steering updates high on the slide at a launch speed of +273.629. The faster +306.184 run leaves 1541 in ordinary freefall and travels away from T11. On 1240 the game chooses a stomach slide before Mario can turn.",
-      "test": "Reach a steep edge already facing downhill. Check whether Mario leaves in a butt slide and can turn twice while staying near 306. The backward landing on 1230 needs one more supported step."
+      "why": "An immediate relaunch buys another stretch of airborne steering. The arch replay reaches the finish room this way. At +304.384 on the 982 return, Mario drops in freefall. The 1188 line faces downhill but stays on the road at +298.884.",
+      "test": "Watch the last supported quarter before a drop. Change where the preceding landing happens, then test opposite sticks on the first air update. Keep the action, saved slide angle and actual velocity together."
+    },
+    {
+      "id": "last-turn",
+      "name": "The final turn",
+      "chance": "1–2%",
+      "focus": [
+        "w758",
+        "w1189",
+        "w1194",
+        "t11"
+      ],
+      "why": "The jump kick gets the exact facing before 1008 with the wrong speed sign. On a different run the first turn on 1135 buys eleven more updates in the travel check. The 896 positions before 1041 fail the local grounded approach.",
+      "test": "Match the faster 1135 timing with a different departure before 3649. Try for the narrow 1044 exit feeding the 890 starts before 1186. Measure the signed speed, including the fraction, at the turn."
     },
     {
       "id": "upper-arch",
@@ -80,10 +92,31 @@
         "right1541",
         "archroad",
         "archrails",
-        "archplatform"
+        "archplatform",
+        "f985"
       ],
-      "why": "The right post can return to the road after charging, even with a later takeoff. That turn costs most of the speed. The direct fast air launch goes east. The left post still has the more useful fast landings.",
-      "test": "On the left post, compare the early releases near +140 with the later ones above +260. Look for a different landing or rebound before giving up airborne steering."
+      "why": "The left post leads to a real reset at +209.188 on 985 and another launch beyond the box. The right hold reaches +272.872070. Its ordinary two-wall limit is +272.877533, too low for the tested 30-update flight to T11.",
+      "test": "Look for a later rebound or a nearer edge that allows the second launch before passing the box. A charge above +303 at the posts would need a different way of holding Mario against the walls."
+    },
+    {
+      "id": "skip-pin",
+      "name": "Skip the pin",
+      "chance": "1–2%",
+      "focus": [
+        "landing",
+        "flight",
+        "w894",
+        "w1690",
+        "f1584",
+        "f1040",
+        "w1662",
+        "f1502",
+        "f1494",
+        "rail1173",
+        "f1025"
+      ],
+      "why": "Skipping Rory’s charge works from a supplied freefall. The controller can bypass the rail and steer. In the measured upper crossing, even 25 optimally accelerated ordinary air updates can only reach +122.228432, far short of the two-reset target.",
+      "test": "Look for an earlier source of speed or a new landing that changes the flight. Keep the direct freefall above 1541 separate from the route to 1510. The speed ceiling belongs to one approach."
     },
     {
       "id": "via-1184",
@@ -112,7 +145,6 @@
         "w1008",
         "f1512",
         "w1041",
-        "w1188",
         "exit1507"
       ],
       "why": "The longer supported approach to the +315.642700 exit narrows to 1041 or 1045 under the collision bounds. The fastest measured negative turns in this screen fell more than 22 speed short. The run with the exact speed on 1507 had already missed the turn.",
@@ -166,17 +198,6 @@
       ],
       "why": "The fast approach at −318.163 puts only 32.642 units of velocity west. A separate line through 1038 finally turns west, over 240 units too far uphill.",
       "test": "Move the contact on 1192 downhill before the turn toward 1038. Reject a crossing that gains westward speed only by losing the height or position needed at T11."
-    },
-    {
-      "id": "rory-brake",
-      "name": "Rory’s pin",
-      "chance": "1–2%",
-      "focus": [
-        "downhill",
-        "rory"
-      ],
-      "why": "Rory Coughlan’s recording demonstrates a pickup. The ordinary brake touches both walls at +71.4. Rocq excludes three paired catches on the fixed-direction approach from the specified flat starts.",
-      "test": "Look for a way to start braking after a change of heading or a landing closer to the corner. Check for three consecutive pairs on 894 and 1050 before optimizing speed."
     },
     {
       "id": "short-returns",
@@ -349,8 +370,8 @@
         "tunnel",
         "f868"
       ],
-      "why": "Braking on 868 can be extremely fast from a prepared start. The controller landing is hundreds of units too low and the high-speed return is missing too.",
-      "test": "Measure the launch height before the tunnel exit. Require controller access to 868 in braking before investing in speed transport."
+      "why": "A supplied +35 start on 868 reaches +612.209 while still supported. The tunnel approach arrives too low. The separate model from 840 and 852 can relaunch here at +349.418 but lacks a controller entry and a safe return.",
+      "test": "Verify a braking arrival from the tunnel or reach the upper charge from the window. A departure over the void also needs evidence of a later landing."
     },
     {
       "id": "sign",

@@ -1664,5 +1664,27 @@
       "../instrumentation/fast-reset/right-ground.md",
       "../instrumentation/fast-reset/right-window.md"
     ]
+  },
+  {
+    "id": "timerreset",
+    "group": "air",
+    "evidence": "replay",
+    "a": "h",
+    "fast": false,
+    "precise": false,
+    "name": "Immediate relaunch and timer reset",
+    "setup": "Upper arch to floor 985 · samples 2068–2069",
+    "yaw": "Up to 512 per ordinary air turn",
+    "pace": "+209.188 off 985",
+    "how": "Land in a butt slide from an airborne butt slide. Leave the edge during the very first grounded movement. Mario starts a new flight with the action timer at zero and a bounce available again. A rebound within one flight uses the bounce without restarting the timer.",
+    "turn": "On 985 use (119, 26) at 2069. That stick points along the saved slide angle of −25077 even though Mario now faces −9044. In 856 of the 906 relaunches tested from the arch, opposite sticks on the next update produced different headings.",
+    "speed": "The search recorded relaunches above +200 on 14 landing floors with inherited A. On 985 Mario can bounce on 1585 and reach the finish room at +204.436. The faster +269.998 departure from 1169 starts over the void.",
+    "limit": "The game can cut the speed on a second ground movement. Landing from ordinary freefall and going straight into a slide can also work, but that starts a first flight. The two resets that lead to the T11 pickup still need a supplied descent.",
+    "refs": [
+      "relaunch.md",
+      "../instrumentation/fast-reset/arch-edge.md",
+      "timer-routes.md",
+      "incoming1510.md"
+    ]
   }
 ]

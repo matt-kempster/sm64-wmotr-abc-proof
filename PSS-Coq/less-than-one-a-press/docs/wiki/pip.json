@@ -36,6 +36,11 @@
         "downhill",
         "reachable",
         "A B rollout on sample 480 starts the downhill approach to Rory’s corner."
+      ],
+      [
+        "brakes",
+        "open",
+        "A walk and C-up get Mario to floor 855 braking west. The corner charge needs him going east."
       ]
     ]
   },
@@ -120,11 +125,12 @@
     "verdict": "conditional",
     "intro": "From overhead it looks like you've landed on 868. Now look from the side. There's a whole stretch of road under that steep face, and Mario's on it, hundreds of units below.",
     "need": "The fast example starts on the steep surface, already braking at +35. A real approach would need enough height to land there and a way to keep braking.",
-    "found": "With the starting pose supplied, one departure reached +617.100. A separate descent got as far as floor 1510 in hard knockback at +107.999. From the window, an early rollout landed on 853 and later reached 1571 still 532.302 units too low.",
-    "gap": "The straight charge has a conditional Rocq ceiling of +626.88481. We have neither the high entry nor a useful high-speed return to the road.",
+    "found": "Count 118 braking updates from that +35 start. You’re still on 868 at +612.208862. That’s the last full update on the triangle in the straight-line proof. Advance once more. The display reaches +617.100464, but Mario leaves the triangle three quarters of the way through the move.",
+    "gap": "Try the early rollout from the window. Mario lands on 853 and reaches 1571 still 532.302 units too low. Even the separate test that gave him a head start on 868 got to 1510 in hard knockback at just +107.999.",
     "talk": "On your next rollout, wait until the overhead view puts Mario inside the outline of 868. Now measure how high he gets while he's there. That lovely high arc at the entrance already ended on 853, before the first bend.",
     "refs": [
       "braking-speed/access-and-transfer.md",
+      "docs/charge-maxima.md",
       "docs/speed.md"
     ],
     "moves": [
@@ -216,12 +222,16 @@
     "verdict": "reachable",
     "intro": "Pick a spot on the lower east rail and watch Mario hop away from it and come right back. He looks stuck. Now watch the speed creep farther below zero. He's getting faster backward.",
     "need": "Let the stomach slide carry Mario just off the edge near X −5742, Z −1828. Use one airborne update to get back. Wall 768 helps keep him lined up. A landing at −42.049 works.",
-    "found": "The recorded controller run makes 1,334 returns before leaving at −401.121 on sample 3584. Both A histories work. The ordinary return stays below 401.126 in magnitude under the proof's assumptions, including at most one unit of sideways speed.",
-    "gap": "The room ahead takes a bite out of that speed. Mario needs to reverse course and steer uphill before he can spend it on the return.",
+    "found": "After 1,334 returns, pause on 3583. Use (8, −128) on 3584. Mario leaves halfway through the move at −401.120728 with either A history. That’s the fastest of all 65,536 sticks to pass the edge test from this landing. Try (−7, −128) for a bigger reading, −401.121643. His feet stay down and the game cuts his horizontal speed to about 90.",
+    "gap": "On the way back, watch for the first slide. One run reaches 1510 at +313.284, facing east in deceleration. Another gets the downhill facing at 1188, but the first-person input still blocks the slide. You need that first movement right at the edge.",
     "talk": "Let's put two marks on your replay. One at the last landing on 982, the other where Mario first turns uphill in the room. In the recorded run that's 3583 and 3608. Do your marks line up too, even if you matched the −401.121 release?",
     "refs": [
       "instrumentation/east-charge/README.md",
       "docs/charging-limit.md",
+      "docs/charge-maxima.md",
+      "docs/return303.md",
+      "docs/turn1187.md",
+      "instrumentation/fast-reset/ground1510.md",
       "docs/speed.md",
       "instrumentation/oblique-982/README.md",
       "instrumentation/fast-reset/unlocked_chain.md"
@@ -251,6 +261,16 @@
         "f1787",
         "reachable",
         "An east-side kick route reaches the corner on 1787."
+      ],
+      [
+        "brakes",
+        "open",
+        "Z and C-up can restore braking at high speed. The tested returns miss the supports at 1155 and 1195."
+      ],
+      [
+        "reset1510",
+        "open",
+        "The fast return needs a downhill-facing slide that takes off on its first ground movement. The +313.284 run reaches the right floor still decelerating."
       ]
     ]
   },
@@ -262,12 +282,13 @@
     "verdict": "reachable",
     "intro": "Follow Kieran's dive, rollout, second dive and climb. At the bottom, watch the front of the west rail. The wall keeps returning Mario to nearly the same patch as his speed builds.",
     "need": "Catch the edge of floor 1131 and return against wall 767 in one air step. The recorded landing at −85.883 starts the cycle. The slowest possible entry is still open.",
-    "found": "The A-up departure on sample 1987 reaches −401.375. The inherited-A version gets to −401.168. The ordinary release bound stays below 401.406 in magnitude with at most one unit of sideways return speed and the other stated conditions.",
+    "found": "On Kieran’s A-up line, give Mario (−9, −121) on 1987. It takes the whole movement to come off the rail. The −401.375183 departure is the fastest passing the edge test from this exact landing. Aim (−7, −128) instead and you’ll see −401.377930, then about 90 in actual horizontal motion on the ground. The separate run with A held leaves at −401.168152.",
     "gap": "The big number on release still points Mario toward the finish room. Turning back uphill is where we spend it.",
     "talk": "Try the dive off the A-up release. After 1987 hold (0, −100) for 14 updates, then tap B without moving the stick. Catch that +373.625 at wall 698 on 2002? Advance just once. You're down to −16.",
     "refs": [
       "hsg/README.md",
       "docs/speed.md",
+      "docs/charge-maxima.md",
       "docs/charging-limit.md"
     ],
     "moves": [
@@ -830,13 +851,16 @@
     "verdict": "reachable",
     "intro": "Find the left post of the arch as you come down the slide. That’s where you want to hold Mario in place while his speed climbs. If Mario has already passed under the arch and reached Rory Coughlan’s rail, you’re 1,142 units too far down.",
     "need": "Use Kieran’s opening through 461. Point (27, 127), then press B with (0, 127) on 480. Hold that stick through 501. Follow the thirteen walking inputs in the arch replay. Freeze on 514 and check for walking at +36, facing −24568. Center the stick and hold C-up from 515.",
-    "found": "From 535 through 2102, Mario stays on 1220 and keeps braking. Watch the speed climb to +272.800. Swap C-up for B with (0, 120) on 2103 and you’ll leave the road in an airborne butt slide at +273.629. Inherited A and A up both work.",
-    "gap": "You leave facing west and downhill. The box is down a tunnel you still have to turn into. The replays below use different timings for B.",
+    "found": "From 535 through 2102, Mario stays on 1220 and keeps braking. Watch the speed climb to +272.800262. Swap C-up for B with (0, 120) on 2103 and you’ll leave the road in an airborne butt slide at +273.629425. Inherited A and A up both work.",
+    "gap": "Waiting for +303? The usual two pushes at Mario’s feet can hold at most +272.877533 on either post. The extra speed on 2103 comes from leaving. Even allowing a second push higher up, the calculator gives at most five quarter-steps between +273 and +274 at a fixed downhill heading near either post. You’d need at least seven full braking updates at the usual gain.",
     "talk": "Try B once with the stick centered. You’ll still see +268. Wait one update. Now it’s +98. The giveaway is Mario’s feet on the road. You need to be airborne on that first slide update.",
     "refs": [
       "instrumentation/fast-reset/rory-arch.md",
       "instrumentation/fast-reset/rory_arch.py",
       "instrumentation/fast-reset/rory_arch_sticks.py",
+      "docs/charge-maxima.md",
+      "instrumentation/pillar-alternatives/README.md",
+      "instrumentation/fast-reset/arch-edge.md",
       "docs/rory-pin.md"
     ],
     "moves": [
@@ -859,6 +883,11 @@
         "archrails",
         "reachable",
         "Two sticks on 2040 reach the outer rail."
+      ],
+      [
+        "f985",
+        "reachable",
+        "Keep A held and take B earlier, on 2032 with (111, 46). Follow the turn to 985 and leave again on 2069."
       ]
     ]
   },
@@ -871,12 +900,14 @@
     "intro": "Watch the action label just after the landing. You get one butt-slide update on the lip, then you’re steering in midair.",
     "need": "Take archive 10, stick code 3631, through 1190 → 1037 → 1190. Once Mario drops on 3715, give him (11, 72), (−10, 108), then (−22, 121). Center through 3744. Either A history works.",
     "found": "He lands at +232.939. For speed, hold (−57, 127) twice to get +234.350. For a steering test, center once instead, then aim sideways for six updates. Facing changes from −12117 to −9045 one way and −15184 the other. Both keep over 221.",
-    "gap": "Look at Y on the fast exit. It’s already down near −3782. We need that little step off a lip much higher up the slide.",
+    "gap": "Check Y on the fast exit. You’re already down near −3782. And check how you got here. Mario landed from freefall, so this starts a fresh slide. To see an airborne slide land and immediately restart its timer, try the arch run to 985.",
     "talk": "You can actually land faster on 1408 from the very same fall. Try the other stick sequence in the report. You’ll see +278.347 on impact and +274.581 one update later. Let the game run one more update and it reads −90.682. That’s why I’d practice the slower landing on 984.",
     "refs": [
       "instrumentation/fast-reset/land-drop1191.md",
       "instrumentation/fast-reset/land-drop1191.py",
-      "instrumentation/fast-reset/land-drop1191.cpp"
+      "instrumentation/fast-reset/land-drop1191.cpp",
+      "instrumentation/fast-reset/fresh_slide.md",
+      "docs/timer-routes.md"
     ],
     "moves": [
       "buttair",
@@ -887,6 +918,36 @@
         "t11",
         "open",
         "The landing buys steering well below T11. A return uphill with enough height remains open."
+      ]
+    ]
+  },
+  {
+    "id": "brakes",
+    "title": "Three corners where the brakes could build speed",
+    "group": "charge",
+    "author": "Pip",
+    "verdict": "conditional",
+    "intro": "Catch Mario as he skids past 840 and 852. He’s on the right stretch of road, just 53.695 units from the corner. Which way is he going? Watch X. You want it climbing.",
+    "need": "For the close pass, keep A held from entry. Walk with (0, 127) on 34–69, (−20, 127) on 70–100, (0, 127) on 101–120 and (−55, 127) on 121–123. Center and hold C-up from 124. Pause on 258. Look for floor 855, +122.468, facing −10951.",
+    "found": "You’re still going west. Both upper corners need eastward travel for the charge. The other pair, 828 and 829, was out of reach in this braking sweep. Give Mario the starts in the calculator and he gets to +380.989 at 840 and 852, +380.175 at 828 and 829, and +378.825 at the lower pair, 1155 and 1195.",
+    "gap": "For the lower pair, watch the action. The close pass from 982 is deceleration. In braking, none of 6,051 distinct fast starts tested from that return got to the required floors. Look for a turn near 997 or 1009 that keeps the brakes on.",
+    "talk": "Try the lower corner in slow motion in the model. Start at +189.698410 on 1466. You get three empty quarter-steps, then both walls at +190.440002. One quarter later you’re already moving faster. That fourth quarter buys you the next update’s acceleration. I’d put a mark there before trying to line up the approach.",
+    "refs": [
+      "instrumentation/bend-access/README.md",
+      "docs/brake-holds.md",
+      "docs/bend-entry.md",
+      "docs/charge-maxima.md",
+      "instrumentation/fast-reset/arch-edge.md"
+    ],
+    "moves": [
+      "brake",
+      "brakeb"
+    ],
+    "links": [
+      [
+        "f868",
+        "conditional",
+        "With the 840 and 852 charge supplied, the model gets Mario off 868 at +349.418. All 28,672 follow-ups tested go out over the void."
       ]
     ]
   }

@@ -3,7 +3,8 @@
     "pip.json",
     "scout.json",
     "jules.json",
-    "kit.json"
+    "kit.json",
+    "timers.json"
   ],
   "groups": {
     "start": "Entrance",
@@ -731,6 +732,66 @@
       "f1025",
       "Pip",
       "Pause at takeoff and read the gap under Mario. The higher run starts 106 units above the road. The original has 107. Now watch the last quarter of 577. A change of stick buys that extra quarter on 1481, but you still don’t get to steer on 578 in the air."
+    ],
+    [
+      "w1136",
+      "Scout",
+      "Put the walk at +604 next to the one at +956. I’d mark both positions just before 1136, then follow each quarter until the second wall. How far sideways can we move the +956 line before it picks a different wall?"
+    ],
+    [
+      "w1188",
+      "Pip",
+      "Try the 1198 line. Pause on 3690 at +298.884 and step once. You’ll see Mario pointed downhill with a slope steep enough for a slide. Check the camera input too. First person is still active, so he keeps slowing down on his feet."
+    ],
+    [
+      "charge982",
+      "Jules",
+      "A backward release above 401 answers the question at the rail. What speed is left on the first update when Mario can steer? At +304.384 on the fast drop, the action is already ordinary freefall."
+    ],
+    [
+      "f984",
+      "Pip",
+      "Watch the action just before touchdown. The run that comes out of freefall here can give you a fast slide and steering. To see an airborne slide end and start again, pull up 985 instead. Step from 2068 to 2069 and watch the timer."
+    ],
+    [
+      "f1481",
+      "Scout",
+      "I nearly wrote off the drop until I saw 955 and 967 shove Mario about 186 units in one quarter. You can even steer on the next input. Both walls push roughly the same way, though. Who’s going to turn him back toward the road?"
+    ],
+    [
+      "f985",
+      "Tess",
+      "Subtract the farther landing at Z 4519.150 from the foot of the stairs at 5117. You get 597.850. Even the more generous travel calculation reaches only 5081.783 for the 247 measured launches, leaving 35.217. That last gap depends on how much extra movement we allow on each leg."
+    ],
+    [
+      "f1510",
+      "Kit",
+      "On the right pillar run, Mario missed the landing mark by just 1/1024 of a unit. The speed display read +65.946. The recording that shows +313.284 on the same triangle came from the other end of the slide and Mario was headed east."
+    ],
+    [
+      "reset1510",
+      "Jules",
+      "There’s a useful control for the claim that two resets are enough. In the original supplied comparison, keep A up throughout. Mario makes both resets and misses the box. Count the box break and the pickup separately when testing a new arrival."
+    ],
+    [
+      "rory",
+      "Kit",
+      "At the first recorded downhill braking contact, both rails pushed Mario at about +71.4. Kieran’s opening now leads to a +118.178 contact with either A history. In both replays, one update later wall 894 has stopped pushing."
+    ],
+    [
+      "downhill",
+      "Pip",
+      "Move B back just one input. On 524 you stay on the ground with every stick tested. On 523 you can get airborne. Center the stick afterward and watch Mario get knocked back. For a charge, look for 894 to push again while the brakes are still on."
+    ],
+    [
+      "right1541",
+      "Tess",
+      "Take +272.877533, the ceiling for the usual hold, and subtract +272.872070, the last speed on the right post. That leaves 0.005463. The extra speed you see when Mario presses B comes on the way out."
+    ],
+    [
+      "brakes",
+      "Jules",
+      "Check the sign of the sideways velocity. Mario goes west on the closest braking pass by 840 and 852. The charge needs eastward motion. The calculator’s travel limit assumes the same direction throughout the approach. A turn or a different action before braking would deserve a fresh check."
     ]
   ],
   "proofs": [
@@ -879,12 +940,15 @@
     [
       "Steer in a slide",
       [
+        "charge982",
         "lip",
         "w1136",
-        "w1177",
-        "chuteair"
+        "w1187",
+        "w1188",
+        "f984",
+        "f985"
       ],
-      "Leaving the road on the first slide update can preserve speed. The landing is the hard part."
+      "The two landing floors illustrate different ways to get steering. Floor 984 is too low. Floor 985 starts a fresh flight toward the finish room from the upper arch."
     ],
     [
       "Other drops and recoveries",
@@ -916,7 +980,7 @@
         "box",
         "star"
       ],
-      "Both walls are reachable in braking. Holding them at the winning speed is the missing step."
+      "The controller makes one pair of braking contacts. The long hold and +305.222 departure that lead to the star still begin from a supplied approach."
     ],
     [
       "Skip the pin",
@@ -1045,6 +1109,7 @@
       [
         "entry",
         "arch1220",
+        "f985",
         "right1541",
         "w1662",
         "archroad",
@@ -1053,7 +1118,33 @@
         "box",
         "star"
       ],
-      "The fast right launch sends Mario east. Stay grounded for the side turn and he can return to the road. The left post has its own landings. Neither charge has produced a pickup."
+      "From the left post, the 985 relaunch leads into the room and past the box. The right post has a faster hold and a different route back to the road."
+    ],
+    [
+      "Two resets at T11",
+      [
+        "charge982",
+        "w1136",
+        "w1187",
+        "w1188",
+        "f1510",
+        "reset1510",
+        "t11",
+        "rail1033",
+        "box",
+        "star"
+      ],
+      "A supplied descent works through both resets and the pickup. The return from 982 is one possible approach. The two walls near the end of that return are alternatives."
+    ],
+    [
+      "Three braking corners",
+      [
+        "entry",
+        "brakes",
+        "charge982",
+        "f868"
+      ],
+      "Two upper corners and a lower pair can build speed in the model. Each needs a controller entry. The lower return and the launch over 868 belong to different trials."
     ]
   ],
   "related": {
@@ -1090,6 +1181,12 @@
       "westair",
       "airwall",
       "slidewall"
+    ],
+    "f1481": [
+      "timerreset"
+    ],
+    "rail1033": [
+      "timerreset"
     ]
   }
 }

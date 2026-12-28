@@ -1,0 +1,74 @@
+[
+  {
+    "id": "reset1510",
+    "title": "Two timer resets and the box star",
+    "author": "Kit",
+    "group": "return",
+    "verdict": "conditional",
+    "intro": "Mario touches the road twice on his way to the box. Each time, his feet stay down for just one movement. The star he collects came out of the yellow box. To see what still needs solving, rewind to the moment the test places Mario in midair.",
+    "need": "After 654 inputs on the approach using Kieran’s opening, the unaltered run is at +41.099. The successful test supplies a descending airborne butt slide at X 1596.456, Y −2270.000 and Z −5740.786, moving at +310.340485 with vertical speed −48. In the corrected test, the flight is 12 updates old. Mario’s facing and the angle saved from his ground slide are both −14216.",
+    "found": "He lands on 1510 at +307.640472. On the next input, (9, 60), walls 903 and 1034 push him through nim’s T11. He leaves at +306.167755 with a fresh flight timer and another bounce available. He lands on 1033 and takes off again three updates after the first launch. With A inherited, the box breaks at +62 and Mario collects its star at +174. All those times count from the first relaunch.",
+    "gap": "The controller replay from the window still has to supply the first landing. The fast return reaches 1510 heading east in deceleration. The fresh slide from the upper road arrives at only +120.585. Neither run continues into this pickup.",
+    "talk": "In the original test both angles read −14224. That facing can appear in flight, but the game’s ground slide calculation skips over it when saving the angle. With both angles corrected to −14216, Mario still collects the box star at +174.",
+    "refs": [
+      "docs/timer-routes.md",
+      "docs/incoming1510.md",
+      "docs/relaunch.md",
+      "instrumentation/fast-reset/timer_reference.py",
+      "docs/return303.md"
+    ],
+    "moves": [
+      "timerreset",
+      "buttair",
+      "pair",
+      "carrya"
+    ],
+    "links": [
+      [
+        "t11",
+        "conditional",
+        "The supplied landing on 1510 lets Mario reach both wall pushes on his first quarter-step."
+      ],
+      [
+        "rail1033",
+        "conditional",
+        "The first reset carries Mario back onto 1033 for the second takeoff."
+      ],
+      [
+        "star",
+        "conditional",
+        "With inherited A, this continuation breaks the box and collects the star it releases. The initial descent is supplied."
+      ]
+    ]
+  },
+  {
+    "id": "f985",
+    "title": "The one-step landing on 985",
+    "author": "Scout",
+    "group": "finish",
+    "verdict": "reachable",
+    "intro": "I’d have picked the launch at almost +270. Then I looked down. There’s a death plane under that one. The +209 run off 985 gets a bounce on the way into the finish room and another shot at the platform.",
+    "need": "Keep A held from the window. Use Kieran’s opening and the upper arch charge. Press B at sample 2032 with (111, 46). Steer onto 985 at 2068. On 2069 use (119, 26) to slide straight off. The game still remembers the angle Mario had before all that turning in the air.",
+    "found": "At +209.188 he starts a fresh airborne butt slide. The bounce on 1585 at 2084 belongs to that same flight. He lands in the room at +204.436 on 2110. Even the second relaunch, off the box platform on 2136, works on controller inputs. By then Mario is too low and already on the far side of the box.",
+    "gap": "The farther rebound gets the landing out to Z 4519.150. The stairs start at 5117. In a different run Mario passes just 37.972 units from the center of the box in the overhead view. He goes underneath it.",
+    "talk": "Can we put the second takeoff on the near side of the box? I’d keep a slower landing if it gives Mario a lip to slide off before that second ground movement cuts his speed roughly in half.",
+    "refs": [
+      "instrumentation/fast-reset/arch-edge.md",
+      "instrumentation/fast-reset/rebound1585.md",
+      "docs/relaunch.md",
+      "instrumentation/fast-reset/arch_edge.py"
+    ],
+    "moves": [
+      "timerreset",
+      "buttair",
+      "bounce"
+    ],
+    "links": [
+      [
+        "box",
+        "open",
+        "Mario can reach the platform and launch again. He still needs the height to hit the box."
+      ]
+    ]
+  }
+]

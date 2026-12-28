@@ -880,5 +880,349 @@
       "instrumentation/fast-reset/height_budget1021.py",
       "instrumentation/fast-reset/clearance1021.py"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Where did the second bounce come from?",
+    "claim": "Say Mario bounces on his 29th airborne move. Is he back on move one? He has actually spent his bounce and has one more move before a gap of over 500 to the floor can force freefall. On 985 he does something different. He lands, slides on the ground once and flies off with the count back at zero and another bounce available.",
+    "scope": "Rocq checks the timer, the flag that records a bounce and the relevant action changes in the JP and US code. With ordinary gravity, at most one rebound and a trip from Y at most 7100 to Y at least −4587, one flight takes at most 192 moves. That is far short of wrapping the 16-bit counter.",
+    "open": "The example on 985 is a controller replay. The code checks alone cannot tell us where Mario can land and get off the ground again in a single move.",
+    "spots": [
+      "f985",
+      "reset1510",
+      "f1025"
+    ],
+    "refs": [
+      "proofs/BounceClock.v",
+      "docs/skip-flight.md",
+      "instrumentation/fast-reset/arch-edge.md",
+      "docs/timer-routes.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Which two floors matter at takeoff?",
+    "claim": "A drop of exactly 100 leaves Mario on the ground. He needs more. Suppose he lands on one triangle, slides onto another and then crosses a third. For that last step, compare the second and third triangles. Just 2,428 of the 216,225 ordered pairs of ordinary floors survive this test across the slide.",
+    "scope": "Both supporting and destination floors are static, with valid integer queries in the course area. Mario starts the quarter-step at the old floor height. Each horizontal integer coordinate changes by at most 200, including pushes. That 200 is a distance per axis, unrelated to the speed on the display.",
+    "open": "A launch over a death plane falls outside this count. Even for an ordinary pair on the list, Mario still needs to arrive in the right action and actually reach the drop.",
+    "spots": [
+      "f985",
+      "reset1510",
+      "f984"
+    ],
+    "refs": [
+      "proofs/Relaunch.v",
+      "docs/relaunch.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "How low would the ceiling have to be?",
+    "claim": "Imagine a landing with just 160 units over Mario’s head. One branch of the game could change his height while leaving his horizontal position alone. The closest positive gap in the static course is about 388.057 units, between floor 1541 and ceiling 1664.",
+    "scope": "Across 24,751 floor and ceiling pairs in each version, the minimum positive geometric separation is 517280/1333. After accounting for the game’s rounding and selection tests at the same integer X and Z, the checked clearance still exceeds 387. A single accepted floor query can raise Mario by at most 79.02 above the queried Y in the stated range.",
+    "open": "This leaves moving objects, missing floors, effects on the way up and chains of landings open. The minimum describes the geometry. Getting Mario to that point is a separate question.",
+    "spots": [
+      "right1541",
+      "f985",
+      "f1025"
+    ],
+    "refs": [
+      "proofs/StaticGap.v",
+      "proofs/MeshCasts.v",
+      "proofs/Plane32.v",
+      "proofs/Headroom.v",
+      "docs/headroom.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Can a turn in freefall save the short crossing?",
+    "claim": "At sample 524 Mario has +118.478. Give him a free choice of direction on every move, even in freefall. For the direct flight to the box area he would still need more than +140.27 with one rebound, or more than +217.40 with none.",
+    "scope": "The same calculation excludes the recorded departures on 1220 at sample 521, after 1040 at 546 and after 1021 at 565. It allows ordinary positive airborne slide and freefall motion, a slow section, up to 10 sideways speed, normal gravity and 500 extra units of travel on each horizontal axis. The goal is X at most −6000, Z at least 5400 and Y at least −4587.",
+    "open": "The game usually gives less steering. But a landing followed by a new launch, a larger correction or a lift changes the calculation entirely.",
+    "spots": [
+      "f1040",
+      "f1025",
+      "arch1220"
+    ],
+    "refs": [
+      "proofs/SkipFlight.v",
+      "proofs/Drift.v",
+      "docs/skip-flight.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why the fast arch departure needs its rebound",
+    "claim": "Start with 48 moves in the air and subtract the 55 the left-post release needs to reach the room. Mario runs out of height at least seven moves early. Let him bounce once and a different question matters. How long can he keep turning?",
+    "scope": "At yaw −24602, take X + Z at most −265, Z at most −1694 and Y at most −1820. With a rebound and speed from +270 to +274, stopping the turn by move 37 requires over 1,342 extra units of combined X and Z motion. The allowance is only 500 per axis. The turn test counts ordinary fast positive flight and all departures from full movement vectors.",
+    "open": "Look for a turn on move 38 or later, an exceptional correction or another ground launch. The calculation does not say that steering once on move 38 would suffice.",
+    "spots": [
+      "arch1220",
+      "f985",
+      "archroad"
+    ],
+    "refs": [
+      "proofs/FirstArch.v",
+      "proofs/ArchBins.v",
+      "proofs/ArchBudget.v",
+      "proofs/ArchExit.v",
+      "proofs/BendFlight.v",
+      "docs/skip-flight.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "When does Mario need more than +190?",
+    "claim": "Take the calculator’s +188.305 start in braking. Three moves bring Mario to +189.698. On the fourth he reaches both 1155 and 1195 at +190.440. The rule about consecutive contacts concerns the movement between them, after the game has added speed.",
+    "scope": "Two consecutive quarter-steps with both lower pushes need more than 190 speed on 1458, 1466 or 1467. The common lower bound across all seven supports at the three bends is over 188. The proof uses the two inward edge tests, signed offsets from −24.05 to zero and the small push and travel errors in the report.",
+    "open": "The earlier start is supplied in the calculator. Getting into braking there with controller inputs remains open. An upper push or contact with one wall at a time needs a different test.",
+    "spots": [
+      "brakes"
+    ],
+    "refs": [
+      "proofs/HoldPairs.v",
+      "proofs/HoldCadence.v",
+      "docs/brake-holds.md",
+      "docs/bend-entry.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "What does a straight brake leave out?",
+    "claim": "Suppose Mario brakes facing east all the way to an upper corner. Where would he get more than 500 units of westward movement? The high road on that side is slippery. A grounded approach from dry, nonslippery ground needs that much westward travel to get there.",
+    "scope": "For an upper goal at X at most −4900 and Y at least 2817, the proof allows up to 4,800 of height gain per quarter. Near 1155 and 1195 a different obstruction requires more than 500 total correction across X and Z at yaw −25856 through −25169, with at most 300 travel toward negative Z per step. Both calculations require live static support throughout.",
+    "open": "A landing that starts braking on slippery ground changes the starting assumption. A turn or a flight before the bend could help too.",
+    "spots": [
+      "brakes"
+    ],
+    "refs": [
+      "proofs/HoldApproach.v",
+      "docs/brake-holds.md",
+      "instrumentation/bend-access/README.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why even a fast bend exit can fall short",
+    "claim": "Fifty-six moves are available and at least 59 are needed. The awkward part of leaving 1155 and 1195 is that the faster Mario travels uphill, the more road he has to cover on the way back.",
+    "scope": "Allow +36 to +512 at takeoff, yaw −26500 through −24500, Y at most −3090 and X + Z at most −5750. Even with a rebound, ordinary fast positive flight, steering throughout and another 500 units on each horizontal axis, the room is out of reach. Narrow the heading to −25856 through −25169 and the minimum climbs to 62 moves.",
+    "open": "That covers a single flight to the room. A different launch heading, a new landing or a collision outside those allowances deserves a separate calculation.",
+    "spots": [
+      "brakes"
+    ],
+    "refs": [
+      "proofs/TurnEnvelope.v",
+      "proofs/TurnBudget.v",
+      "proofs/TurnSites.v",
+      "proofs/BendFlight.v",
+      "docs/brake-holds.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Is there any speed left in the posts?",
+    "claim": "Subtract the best recorded right-post hold of +272.872070 from the local ceiling of +272.877533. Only 0.005463 remains. Why does the replay show +273.701141? That reading comes one update later, as Mario lets go.",
+    "scope": "For the usual positions at X 1480 or 2251 and Z −1644, the two lower wall tests can pass at exactly +272.877532958984375. The next representable speed already fails at every heading in both versions. From the recorded starts, 1,568 further braking updates give the last passing readings of +272.800262 on the left and +272.872070 on the right.",
+    "open": "The proof starts each proposed quarter-step at the standard reset. A different sequence of upper and lower pushes could move that starting point. The two releases are controller results with either A history.",
+    "spots": [
+      "arch1220",
+      "right1541"
+    ],
+    "refs": [
+      "proofs/PillarSpeed.v",
+      "proofs/ChargeMax.v",
+      "proofs/BrakePeaks.v",
+      "docs/charge-maxima.md",
+      "instrumentation/pillar-alternatives/README.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why let go of Rory’s pin so early?",
+    "claim": "Waiting 835 updates at Rory Coughlan’s prepared corner can bring Mario to +401.168793. One pickup lets go after just 162. At +316.242798, pressing B gives +305.221619 in the air. Waiting longer can send Mario into a wall before the bounce.",
+    "scope": "Start at +295.799988 and yaw −24075 on the 1541 slope. The local speed calculation checks both walls at radius 50, then both at 24 after the push. Grant any final heading instead and the last passing speed in this sequence is +418.456848 at −24544. With a different starting speed, the same local contact test still requires less than +418.581 in the checked range through +512.",
+    "open": "The pickup uses inherited A and stick (−127, −61) on B. Both that pickup and the high readings require prepared starts. A single controller contact at +118.177994 does not establish a sustained hold.",
+    "spots": [
+      "rory",
+      "w894",
+      "w1050"
+    ],
+    "refs": [
+      "proofs/PinSpeed.v",
+      "proofs/ChargeMax.v",
+      "proofs/BrakePeaks.v",
+      "docs/charge-maxima.md",
+      "docs/rory-pin.md",
+      "instrumentation/pin-access/README.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Does +617 count as speed on 868?",
+    "claim": "Pause after the 118th braking update and Mario is still on 868 at +612.208862. The next speed is +617.100464. Count the four pieces of that next move. The third takes him outside the triangle.",
+    "scope": "For the straight prepared run from +35 at X −4054.149902, Z 3263.5 and yaw +32176, Rocq checks each projected quarter-step. With no lateral correction, +612.208862 is the largest speed at the end of a fully supported update.",
+    "open": "We still need to get onto 868 in braking. The triangle test says neither where Mario lands afterward nor how long a different line could stay on it.",
+    "spots": [
+      "f868"
+    ],
+    "refs": [
+      "proofs/BrakePeaks.v",
+      "docs/charge-maxima.md",
+      "braking-speed/access-and-transfer.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "How much room is left at the three corners?",
+    "claim": "The calculator gets +378.825409 on 1466. Could it reach +390 there by picking a better angle? Two consecutive pairs of lower pushes require less than +383 on that slope, even if we let Mario face any direction.",
+    "scope": "For the same 1155 and 1195 walls on 1458 or 1467 the ceiling is below +395. The upper corners require less than +386 at 828 and 829, and less than +399.6 at 840 and 852. Each pair uses one proposed point, with offsets down to −24.05 and at most 0.02 motion error per axis to the next proposal.",
+    "open": "These are ceilings. The three modeled charges peak at +378.825409, +380.175323 and +380.988647 in the listed examples. No controller approach has started those charges.",
+    "spots": [
+      "brakes"
+    ],
+    "refs": [
+      "proofs/BrakePeaks.v",
+      "proofs/BendSpeed.v",
+      "docs/charge-maxima.md",
+      "docs/brake_peaks.py"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "The faster stick can leave Mario on the floor",
+    "claim": "At 982 the stick (−7, −128) gives −401.121643. Move it to (8, −128) and the display drops by less than a thousandth in magnitude. That tiny sacrifice lets Mario leave the edge. The first choice leaves him grounded with about 90 units of horizontal velocity.",
+    "scope": "Among all 65,536 raw sticks from one recorded landing per rail, the fastest backward choices passing the edge test give −401.120728 on 982 and −401.375183 on 1131. The latter uses (−9, −121). The projection allows two quarters on 982 or four on 1131, with Z reset to −1828 and no sideways correction.",
+    "open": "JP replays check both choices with A up. The 982 departure also works with inherited A. The separate inherited-A west run gives −401.168152. A different incoming landing would have its own optimum.",
+    "spots": [
+      "charge982",
+      "west"
+    ],
+    "refs": [
+      "proofs/LowerPeaks.v",
+      "docs/charge-maxima.md",
+      "instrumentation/charge-conditions/peaks.py"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why change −14224 to −14216?",
+    "claim": "Eight yaw units can leave Mario moving in exactly the same direction. The two values use the same sine and cosine entries. But the grounded slide has a separate table for the angle it stores. That table skips straight from −14225 to −14216. It cannot write −14224.",
+    "scope": "Either version permits a distinction between the direction Mario faces and the stored angle. Steering in the air changes the first while leaving the second alone. In the corrected JP comparison, both were supplied as −14216 with matching velocities and a flight age of 12. The inherited-A pickup still worked.",
+    "open": "The proof checks the grounded assignment and the possible table values. The pickup is a separate replay with a supplied descent after input 654. Mario still needs a way into it from the window.",
+    "spots": [
+      "reset1510",
+      "f1510",
+      "t11"
+    ],
+    "refs": [
+      "proofs/Incoming1510.v",
+      "docs/incoming1510.md",
+      "docs/timer-routes.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "How far west is too far?",
+    "claim": "From X 2379 down to 1575 there are 804 units to spend. In twelve fast moves toward the prepared descent Mario would try to travel at least 2,826 west. Subtract 804. At least 2,022 units must disappear or be offset by movement back east.",
+    "scope": "Start within the report’s live static support bounds, at floor height −2400 through −1500. Each horizontal speed is +300 to +512. The final facing is −14736 through −13712, widening by 513 units per move backward. Include missed fractions of moves, launch displacement, pushes and rounding in the correction.",
+    "open": "Twelve moves describe a normal descent from zero vertical speed to −48. The proof asks about the approach to that airborne position. A shorter approach or a grounded start at 1510 asks a different question.",
+    "spots": [
+      "reset1510",
+      "f1510"
+    ],
+    "refs": [
+      "proofs/Incoming1510.v",
+      "docs/incoming1510.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "What could five extra moves buy us?",
+    "claim": "To land at +307.640472, the ordinary air calculation needs at least +303.890625 with 25 moves left. Allow 30 and the minimum drops to +303.140655517578125. Those five extra moves save about three quarters of a speed unit.",
+    "scope": "The target is exactly +307.640472412109375. In both cases the next smaller representable starting speed tops out at +307.64044189453125. These are speed-only optima on the ordinary JP path, with incoming speeds from +36 through +512. From the actual +118.478394 crossing at sample 524, 25 moves give at most +122.228432 rounded to six decimals.",
+    "open": "A landing or relaunch changes the calculation. The minima leave position, heading, remaining time and controller access untested. Other ways through nim’s T11 may need less speed.",
+    "spots": [
+      "reset1510",
+      "f1510",
+      "f1040"
+    ],
+    "refs": [
+      "proofs/FreshAir.v",
+      "proofs/AirMaximum.v",
+      "docs/timer-routes.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "What if the camera let go on 1510?",
+    "claim": "Mario arrives at +313.283905, facing +15626. Take +24289 and subtract +15626. He needs 8,663 yaw units of change just to qualify for an automatic butt slide. Clearing the camera request by itself would leave him facing the wrong way.",
+    "scope": "At the measured floor angle −24864, the eligible facings run from −32768 to −8481 and from +24289 to +32767. The JP and US code checks cover the downhill comparison, the action choice and the last two stores that clear the action counters.",
+    "open": "The floor angle matters. Another landing, a turn before the choice or a different way into the action could change the result.",
+    "spots": [
+      "charge982",
+      "f1510",
+      "reset1510"
+    ],
+    "refs": [
+      "proofs/FreshSlide.v",
+      "docs/timer-routes.md",
+      "instrumentation/fast-reset/fresh_slide.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why hurry off the ground on the very first slide?",
+    "claim": "Picture a speed display above 300, but a stored horizontal slide velocity of about 100. Which one starts the next slide? The game can carry the smaller vector forward. A second ordinary slide from that vector gives a magnitude below 118.",
+    "scope": "For finite components within ±512 and length above 100, the game stores a vector with length between 99 and 101. The next calculation assumes normalized steering and lateral terms within ±1, slope additions within ±11 per axis and a drag multiplier from zero to 1.001.",
+    "open": "Leaving the ground immediately can avoid that second slide. Rebuilding the vector through a different action would also need a new calculation.",
+    "spots": [
+      "charge982",
+      "f985",
+      "reset1510"
+    ],
+    "refs": [
+      "proofs/SlideCarry.v",
+      "docs/return303.md",
+      "instrumentation/fast-reset/brake303.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Can Mario afford the last 1,142 units of turn?",
+    "claim": "The closest high departure in the relaxed test is 9,694 yaw units from −14216. Forgive the last 512 and he still has to turn 9,182. At the required landing speed the most progress the proof allows is 8,040. The deficit is 1,142.",
+    "scope": "Start at no more than +304.25 and finish at or above +307.640472412109375 within 30 ordinary airborne butt-slide moves. In still air, final speed plus net yaw progress divided by 256 cannot exceed launch speed plus 1.16 per move. The bound uses positive speeds from +36 through +512 and the report’s yaw rounding assumptions.",
+    "open": "The search granted butt slide even on the wrong facing. Those takeoffs are modeled. A longer flight, a fresh landing, extra speed or a collision that changes facing could alter the trade.",
+    "spots": [
+      "w1187",
+      "w1188",
+      "charge982",
+      "reset1510"
+    ],
+    "refs": [
+      "proofs/ReturnAir.v",
+      "proofs/RorySteering.v",
+      "docs/return303.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Sixty headings survive. Where does the next wall go?",
+    "claim": "Count from +956 through +1015, including both ends. All 60 incoming angles were reached with inherited A at 1136. Across 985 JP approaches the next reflection was always 1063. Aiming at 1008 or 1009 from those positions would require more than 487.5 units of extra movement toward negative Z if there were no extra eastward movement.",
+    "scope": "For the five standard turns, start within ±3000 and require butt slide on 1513. Launch at +304.25 or less and aim for at least +307.640472 within 512 of −14216 in 30 ordinary air moves or fewer. Only those 60 initial headings survive. From X at most −6431 and Z at least −3816, the specified upper contact on 1008 or 1009 needs 0.178 times extra X minus extra Z above 487.5. Include all pushes and rounding.",
+    "open": "The position bound concerns a straight transfer at the reflected heading. A new departure position or another collision can change it. The separate controller line through 1198 reaches 1188 facing downhill but still decelerating.",
+    "spots": [
+      "w1136",
+      "w1008",
+      "w1009",
+      "w1187",
+      "w1188",
+      "w1198"
+    ],
+    "refs": [
+      "proofs/Turn1187.v",
+      "proofs/ReturnAir.v",
+      "docs/turn1187.md"
+    ]
   }
 ]
