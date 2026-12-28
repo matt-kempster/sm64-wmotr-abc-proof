@@ -14,10 +14,6 @@
 (*   idle_run   bhv_idle_water_wave_loop is such a run (WpKit's wp)         *)
 (*   bulk_keep  native_res_on at bhvIdleWaterWave words 8, 12, 15           *)
 (* The hypotheses are PostKeep.post_keep_flg's (ObjStep has them all).      *)
-(* NOT HOOKED UP YET: the three sites still are in NativeSweep.open_sites.  *)
-(*   To drop them: done_sites gets bulk_sites; NativeDone.done_keep takes   *)
-(*   native_res_on at them as one more premise; ObjStep, where it calls     *)
-(*   done_keep, passes bulk_keep with post_keep_flg's Xr and Xs arguments.  *)
 (* NEXT, a body that spawns: SpawnRow.took_ghost gives the ghost after the  *)
 (*   spawn; later stores to the child are own_store with the CHILD's slot   *)
 (*   as k0 (gsfr_pc asks its Vo and a generic script, both from `spawned'). *)
@@ -46,8 +42,7 @@ Module BA := SM64.Generated.behavior_actions.
 Module PR := PreKeep.
 
 Definition IWAVE : ident := behavior_data._bhvIdleWaterWave.
-Definition bulk_sites : list NativeSweep.site :=
-  map (fun i => (IWAVE, i, BA._bhv_idle_water_wave_loop)) [8; 12; 15]%nat.
+Notation bulk_sites := NativeSweep.bulk_sites.
 
 (* where a W store may land in the running slot *)
 Definition OwnR (a b : Z) : Prop :=
@@ -348,7 +343,7 @@ Proof.
   intros m st w fid bfn fd t m1 vres Hn HI HV Hst HQ Hw Ho Ha _ Hs Hff Hev.
   apply NativeSweep.nsite_in_ex in Hn.
   assert (E2 : v_s st = IWAVE /\ fid = BA._bhv_idle_water_wave_loop).
-  { unfold bulk_sites in Hn. apply in_map_iff in Hn as (i & E & _). injection E as E1 _ E3. exact (conj (eq_sym E1) (eq_sym E3)). }
+  { unfold NativeSweep.bulk_sites in Hn. apply in_map_iff in Hn as (i & E & _). injection E as E1 _ E3. exact (conj (eq_sym E1) (eq_sym E3)). }
   destruct E2 as (Es & ->).
   assert (Hgen : existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false) by (rewrite Es; vm_compute; reflexivity).
   rewrite (is_fn_of lp _ _ _ (linked12_LO_beh lp H12) dm_idle _ _ Hs Hff) in Hev.

@@ -45,7 +45,7 @@ From compcert Require Import Integers AST Ctypesdefs.
 From compcert Require Coqlib Values Memory Globalenvs Clight.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM BehaviorScripts.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ObjFamily ObjFrame BoxCensus WMotRLevel WMotRWorld.
-From SM64.Generated Require debug behavior_actions.
+From SM64.Generated Require debug behavior_actions behavior_data.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -446,19 +446,25 @@ Definition done_mario : list site :=
 (* 2026-11-30 (C11): the pole's loop native (PoleNative / NativeDone.pole_keep) *)
 Definition done_pole : list site :=
   [(ObjWorld.POLES, 9%nat, behavior_actions._bhv_pole_base_loop)].
-Definition done_sites : list site := done_mario ++ done_pole.
+(* spawn-free or proved in bulk (NativeBulk.bulk_keep) *)
+Definition bulk_sites : list site :=
+  map (fun i => (behavior_data._bhvIdleWaterWave, i, behavior_actions._bhv_idle_water_wave_loop)) [8; 12; 15]%nat.
+Definition done_sites : list site := done_mario ++ done_pole ++ bulk_sites.
 
 Definition open_sites : list site :=
   filter (fun x => match x with (s, i, f) =>
             negb (BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in done_sites s i f) end) res_sites.
 
-(* 74 = 23 dead + 3 done + 48 open; the done sites are live special sites *)
+(* 74 = 23 dead + 6 done + 45 open; the Mario and pole ones are live special sites *)
 Lemma open_counts :
   (List.length open_sites, map sname done_sites,
-   forallb (fun x => existsb (site_eqb x) (filter (fun x => sp (fst (fst x))) live_sites)) done_sites)
-  = (48%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
+   forallb (fun x => existsb (site_eqb x) (filter (fun x => sp (fst (fst x))) live_sites)) (done_mario ++ done_pole))
+  = (45%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
               ("bhvMario", 11%nat, "try_do_mario_debug_object_spawn");
-              ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop")]%string, true).
+              ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop");
+              ("bhvIdleWaterWave", 8%nat, "bhv_idle_water_wave_loop");
+              ("bhvIdleWaterWave", 12%nat, "bhv_idle_water_wave_loop");
+              ("bhvIdleWaterWave", 15%nat, "bhv_idle_water_wave_loop")]%string, true).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma site_eqb_eq : forall x y, site_eqb x y = true -> x = y.

@@ -42,7 +42,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvS
   UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
-From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep NativeBulk.
 From SM64.Proofs.WMotRRequiresA Require CtrLoop CtrCall NoAActions.
 From SM64.Proofs Require Generic.ClosedMem WMotRWorld.
 Import ListNotations.
@@ -2524,7 +2524,12 @@ Section STEP.
                   (NativeVals.vals_k lp H12 Hsq bm bc oc0 SafeB HSafeB_scr HSafeB_gsv go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k) Hgo Hp Hbcc)
                   (rest_g XF Hxs Hxr Hxp go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hpg Hbp Hk Hst0)
                   (NativeDone.done_keep lp H12 bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m)
-                     (XF hd pool k) Hsq Hbm_sym Hbc_sym Hoc0 Hgo (xf_bm XF Hxs pool hd k Hp))) as KR.
+                     (XF hd pool k) Hsq Hbm_sym Hbc_sym Hoc0 Hgo (xf_bm XF Hxs pool hd k Hp)
+                     (NativeBulk.bulk_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
+                        st0 (Mem.nextblock m) (XF hd pool k) Hst0
+                        (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
+                           (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
+                        (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1)))) as KR.
     destruct (BhvStep.cou_real lp H12 go pool (k * OW.OSZ) Hgo Hoc Hpg bcc Hbcc Hbp Hbg Hps sb Hsb
                 (fun E => Hsp (eq_sym E))
                 (INV go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))

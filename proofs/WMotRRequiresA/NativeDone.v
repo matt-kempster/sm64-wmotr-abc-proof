@@ -389,12 +389,18 @@ Section ND.
              | exact (vmc_unch m m1 st Um HV) ].
   Qed.
 
-  (* THE DONE SITES: bhvMario words 7 and 11, bhvPoleGrabbing word 9 *)
-  Theorem done_keep : BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites.
+  (* THE DONE SITES: bhvMario words 7 and 11, bhvPoleGrabbing word 9, and
+     NativeSweep.bulk_sites (the premise; NativeBulk.bulk_keep) *)
+  Theorem done_keep : BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.bulk_sites ->
+    BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites.
   Proof.
+    intros Hb.
     apply (BhvStep.native_res_on_split lp pool oc bcc INV Qk NativeSweep.done_sites
-             NativeSweep.done_mario NativeSweep.done_pole); [ | exact mario_keep | exact pole_keep ].
-    intros s i f H. unfold NativeSweep.done_sites in H. rewrite NativeSweep.nsite_in_app in H.
-    apply orb_true_iff in H. exact H.
+             NativeSweep.done_mario (NativeSweep.done_pole ++ NativeSweep.bulk_sites)); [ | exact mario_keep | ].
+    - intros s i f H. unfold NativeSweep.done_sites in H. rewrite NativeSweep.nsite_in_app in H.
+      apply orb_true_iff in H. exact H.
+    - apply (BhvStep.native_res_on_split lp pool oc bcc INV Qk (NativeSweep.done_pole ++ NativeSweep.bulk_sites)
+             NativeSweep.done_pole NativeSweep.bulk_sites); [ | exact pole_keep | exact Hb ].
+      intros s i f H. rewrite NativeSweep.nsite_in_app in H. apply orb_true_iff in H. exact H.
   Qed.
 End ND.

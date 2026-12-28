@@ -344,6 +344,7 @@ Section SR.
   (* the values the code may leave *)
   Hypothesis HN : forall S : block -> Prop,
     (forall x b, mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> S b) ->
+    (forall b, scr b -> S b) ->
     SpawnNv.RC lp S m -> SpawnNv.NI S m m'.
 
   (* rs: the entry's rings; rs0: those slot k is appended to *)
@@ -420,7 +421,7 @@ Section SR.
   Lemma ni_safe : SpawnNv.NI SafeB m m'.
   Proof.
     pose proof HP as ((_ & _ & HM) & _).
-    apply (HN SafeB HSafeB_gs). apply (rc_of SafeB HSafeB_scr).
+    apply (HN SafeB HSafeB_gs HSafeB_scr). apply (rc_of SafeB HSafeB_scr).
     - intros b Hb'. exact (mwf_real_safe_valid lp bm bc0 oc0 SafeB g HM b Hb').
     - intros b ofs b' o' Hb' L. exact (mwf_real_chase_step lp bm bc0 oc0 SafeB g b ofs b' o' HM Hb' L).
   Qed.
@@ -496,7 +497,7 @@ Section SR.
     pose (S := fun b : block => gp b <> None).
     assert (HS : forall b, scr b -> S b) by (intros b (id & _ & Hs); exact (Hsy id b Hs)).
     assert (N : SpawnNv.NI S m m').
-    { apply (HN S (fun x b _ Hs => Hsy x b Hs)). apply (rc_of S HS).
+    { apply (HN S (fun x b _ Hs => Hsy x b Hs) HS). apply (rc_of S HS).
       - intros b Hb'. unfold S in Hb'. destruct (gp b) as [[b1 d] |] eqn:E; [ | contradiction ].
         exact (closed_valid_mapped _ _ _ _ _ Hcl E).
       - intros b ofs b' o' Hb' L. exact (closed_load gp g Mptr b _ _ Hcl Hb' L). }
@@ -763,6 +764,7 @@ Section TK.
     Mem.unchanged_on Pfr g m -> BhvStep.nvB scr g m ->
     (exists b o, scr b /\ Mem.load Mint32 m bcc 0 = Some (Vptr b o)) ->
     (forall S : block -> Prop, (forall x b, mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> S b) ->
+      (forall b, scr b -> S b) ->
       SpawnNv.RC lp S m -> SpawnNv.NI S m m') ->
     forall rs fs rs1 k fs1 i c bsc, FullPool.took lp pool la fl bpg m rs fs m1 rs1 k fs1 ->
     Mem.unchanged_on (KW lp pool la fl bpg ws k) m1 m' ->
@@ -1176,7 +1178,7 @@ Section ROWS.
     { exists bs, (Ptrofs.repr (4 * Z.of_nat (v_i st))). split; [ exact (BhvStep.scr_b_st lp st bs Hst Hbs) | exact Lcur ]. }
     destruct (took_ghost lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gs pool bcc la fl bpg kc
                 Hp Hbcc Hl Hf Hb Hkc ws2 Hws Hws2 (or_introl eq_refl) ltac:(vm_compute; reflexivity)
-                g m m1 m' HP (Ple_trans _ _ _ Hgn Hn) Ug NV Hsc HN
+                g m m1 m' HP (Ple_trans _ _ _ Hgn Hn) Ug NV Hsc (fun S HS _ => HN S HS)
                 rs fs rs1 k fs' i c bsc Htk U' Hr Hfl Nk Hk Hi (child_ok_cls c i Hch) Hbsc (fun E => Hfr E bm Hbm_sym) Hr1 Hf1 Hg1 Hsp Hav)
       as (g1 & HP1 & En & U1 & NV1 & Uw & KX).
     pose proof (FullPool.took_unch lp pool la fl bpg m rs fs m1 rs1 k fs' Htk) as U0.
