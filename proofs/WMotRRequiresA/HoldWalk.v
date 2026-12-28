@@ -36,7 +36,7 @@ Notation A := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_on).
 Notation PW := (HoldTer.PW lp pool la).
 Notation CL := (HoldTer.CL lp pool).
 Notation done := (HoldRow.done lp pool la).
-Hypothesis Hterow : StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_starting_at /\ StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_during_time_stop.
+Hypothesis Hterow : HoldTer.ter_sp lp bm bc oc0 SafeB pool la false OLP.f_update_objects_starting_at /\ HoldTer.ter_sp lp bm bc oc0 SafeB pool la true OLP.f_update_objects_during_time_stop.
 Definition PP (m : mem) : Prop := A m /\ PW m.
 
 (* a ring's object: which script, and the slots still to run after it *)
@@ -67,12 +67,15 @@ Proof. intros L rs m' post (H1 & H2 & H3). auto. Qed.
 (* what the terrain row assumes, at every object of the walk: PW has it *)
 Lemma pw_qt : forall m, PW m -> StepFree.Qt G m.
 Proof. intros m (_ & _ & P & S & _). exact (conj (HoldFrame.s1_nr9 lp pool la Hp Hl m S) (HoldFrame.pl_pl9 lp pool la Hp Hl m P)). Qed.
+Lemma kb_v : forall m k, 0 <= k < OW.NSLOT -> (OW.tsa G m = false -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS) ->
+  forall j, OW.tsa G m = false -> 0 <= j < OW.NSLOT -> OW.slot_v pool k = OW.slot_v pool j -> OW.ctrv G m + OW.sdyn G pool m j <= OW.NS + OW.DS.
+Proof. intros m k Hk K j T Hj E. rewrite <- (CollWalk.slot_inj pool k j Hk Hj E). exact (K T). Qed.
 Lemma sa_cur : TerWalk.cur_row lp bm PP CL false OLP.f_update_objects_starting_at.
 Proof.
   intros L hd v k pre post rs pool1 la1 le m t le' m' out HL (HA & HP) Ts In' Vb Kb Q1 Q2 Rg E Ev HC Hv Ho Hx.
   rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-. subst v.
-  destruct (proj1 Hterow hd _ le m t le' m' out HA (pw_qt m HP) In' Vb Hv Ho Hx) as (HA' & In2 & Tp).
   destruct (at_ring L m rs k pre post HL HA Rg E) as (Hk & I & Nx & Sc).
+  destruct (proj1 Hterow hd _ le m t le' m' out HA HP Ts In' Vb (kb_v m k Hk Kb) Hv Ho Hx) as (HA' & In2 & Tp).
   assert (Il : L = 9%nat -> In k (TerWalk.todo L rs (k :: post))) by (intros ->; left; reflexivity).
   assert (D : done rs (TerWalk.todo L rs post) m').
   { assert (R : HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (eapply sa_run; eassumption).
@@ -93,8 +96,8 @@ Lemma ts_cur : TerWalk.cur_row lp bm PP CL true OLP.f_update_objects_during_time
 Proof.
   intros L hd v k pre post rs pool1 la1 le m t le' m' out HL (HA & HP) Ts In' Vb Kb Q1 Q2 Rg E Ev HC Hv Ho Hx.
   rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-. subst v.
-  destruct (proj2 Hterow hd _ le m t le' m' out HA (pw_qt m HP) In' Vb Hv Ho Hx) as (HA' & In2 & Tp).
   destruct (at_ring L m rs k pre post HL HA Rg E) as (Hk & I & Nx & Sc).
+  destruct (proj2 Hterow hd _ le m t le' m' out HA HP Ts In' Vb (kb_v m k Hk Kb) Hv Ho Hx) as (HA' & In2 & Tp).
   assert (D : done rs (TerWalk.todo L rs post) m').
   { destruct Sc as [Sc | (-> & Sc)].
     - assert (R : HoldRow.TW lp bm pool la bc oc0 SafeB m m' \/ HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (eapply ts_run; eassumption).

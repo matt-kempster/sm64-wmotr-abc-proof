@@ -428,9 +428,18 @@ Qed.
 Definition at_turn (m : mem) (L : nat) (k : Z) (id : ident) : Prop :=
   (exists rs, OW.rings m pool la = Some rs /\ In k (nth L rs [])) /\ OW.runs G pool m k id = true /\ In id (scripts L)
   /\ gl G m Mint32 BS._gCurrentObject 0 = Some (OW.slot_v pool k).
-(* the spine's invariant through one object (HeightFrame.Hobj_step_nonterrain) *)
-Hypothesis Hsp_sa : StepFree.step_row_f G (StepFree.nr9 G) An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
-Hypothesis Hsp_ts : StepFree.step_row_f G (StepFree.nr9 G) An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
+(* the stage before and after ring L's objects *)
+Definition si (L : nat) : HF.stg := if Nat.eqb L 10 || Nat.eqb L 0 then HF.Sn0 else HF.Sn1.
+(* THE SPINE'S ROW as the walk asks it: the invariant through one object of
+   ring L, from a memory where the walk's own H5 holds at that ring's stage.
+   PROVED in TurnRow (from Hobj_cou_nt and the turns of TurnTab.turn_scripts) *)
+Definition step_sp (f : function) : Prop :=
+  forall L v le m t le' m' out, In L OL.nt_rings -> FS (si L) m -> ObjLoop.in_ring_l G bm ObjLoop.nt_ls m (ObjLoop.head_v la L) v ->
+    le ! OLP._firstObj = Some v -> le ! OLP._objList = Some (ObjLoop.head_v la L) ->
+    exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre f) Sskip) t le' m' out ->
+    An m' /\ ObjLoop.in_ring_l G bm ObjLoop.nt_ls m' (ObjLoop.head_v la L) v.
+Hypothesis Hsp_sa : step_sp OLP.f_update_objects_starting_at.
+Hypothesis Hsp_ts : step_sp OLP.f_update_objects_during_time_stop.
 (* Mario's update: mario-hold's work *)
 Hypothesis Hmario_turn : forall k m m', FS HF.Sn0 m -> An m' -> at_turn m 0 k behavior_data._bhvMario -> cou m m' -> H5 HF.Sn1 m'.
 (* every other object's: the poles before him, rings 6, 8, 12 after him; the
@@ -487,8 +496,6 @@ Proof.
 Qed.
 
 (* ---- 6. one object's step ---- *)
-(* the stage before and after ring L's objects *)
-Definition si (L : nat) : HF.stg := if Nat.eqb L 10 || Nat.eqb L 0 then HF.Sn0 else HF.Sn1.
 Definition so (L : nat) : HF.stg := if Nat.eqb L 10 then HF.Sn0 else HF.Sn1.
 Lemma si_n : forall L, si L = HF.Sn0 \/ si L = HF.Sn1.
 Proof. intros L. unfold si. destruct (_ || _); auto. Qed.
@@ -551,10 +558,9 @@ Proof.
   destruct (ring_at L m v HL Hr) as (rs & k & R & Hk & Ev).
   assert (HF0 : FS (si L) m).
   { destruct HP as [(E & _) | (H & _)]; [ | exact H ]. exfalso. rewrite Ev in E. unfold OW.slot_v, ObjLoop.head_v in E. injection E as E _. exact (pool_la E). }
-  assert (S1m : HF.S1 lp pool la m) by (destruct HF0 as (_ & (_ & Hh) & _); unfold si in Hh; destruct (Nat.eqb L 10 || Nat.eqb L 0); exact (proj2 Hh)).
   assert (Sp : An m' /\ ObjLoop.in_ring_l G bm ObjLoop.nt_ls m' (ObjLoop.head_v la L) v).
   { assert (I : ObjLoop.in_ring_l G bm ObjLoop.nt_ls m (ObjLoop.head_v la L) v) by (split; [ exact Hr | exists la, L; split; [ exact Hl | split; [ exact HL | reflexivity ] ] ]).
-    destruct If as [<- | [<- | []]]; [ exact (Hsp_sa _ v le m t le' m' out (proj1 HF0) (HF.s1_nr9 lp pool la Hp Hl m S1m) I Hv Ho Hx) | exact (Hsp_ts _ v le m t le' m' out (proj1 HF0) (HF.s1_nr9 lp pool la Hp Hl m S1m) I Hv Ho Hx) ]. }
+    destruct If as [<- | [<- | []]]; [ exact (Hsp_sa L v le m t le' m' out HL HF0 I Hv Ho Hx) | exact (Hsp_ts L v le m t le' m' out HL HF0 I Hv Ho Hx) ]. }
   destruct Sp as (HA' & Hr' & _). rewrite Ev in Hv. pose proof (one f If L k rs le m t le' m' out HL HF0 HA' R Hk Hv Hx) as H'.
   split; [ split; [ exact Hr' | exists la; split; [ exact Hl | reflexivity ] ] | ].
   intros b o nx Eb Ln. destruct (ObjLoop.ring_next G bm m' _ v Hr') as (b1 & o1 & nx1 & E1 & L1 & Hn). rewrite Eb in E1. injection E1 as <- <-. rewrite Ln in L1. injection L1 as <-.

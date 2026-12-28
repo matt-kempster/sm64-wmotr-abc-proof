@@ -249,17 +249,17 @@ Proof.
   - destruct (HB k ltac:(apply filter_In; exact (conj I D))) as (x & y & z & l & _ & _ & _ & _ & B). exact (conj (LP.bx_it _ _ _ _ _ B) (LP.bx_af _ _ _ _ _ B)).
   - destruct (HL k ltac:(apply filter_In; exact (conj I D))) as (x & y & z & l & _ & _ & _ & (_ & _ & F) & _). exact F.
 Qed.
-Theorem ts_frozen : forall k pre post rs le m t le' m' out, A m -> PW m -> OW.tsa G m = true ->
-  OW.rings m pool la = Some rs -> nth 9 rs [] = pre ++ k :: post -> OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true ->
-  CL (k :: post) m -> le ! OLP._firstObj = Some (OW.slot_v pool k) ->
+(* the same without the cursor, for a row that has no walk around it (TurnRow) *)
+Theorem ts_froz : forall k rs le m t le' m' out, A m -> PW m ->
+  OW.rings m pool la = Some rs -> In k (nth 9 rs []) -> OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true ->
+  le ! OLP._firstObj = Some (OW.slot_v pool k) ->
   exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre OLP.f_update_objects_during_time_stop) Sskip) t le' m' out ->
-  (PW m' /\ CL post m' /\ OW.rings m' pool la = Some rs)
+  (PW m' /\ (forall l, CL l m -> CL l m') /\ OW.rings m' pool la = Some rs)
   /\ exists go m1 i, Genv.find_symbol G BS._gCurrentObject = Some go /\ Mem.store Mint32 m go 0 (OW.slot_v pool k) = Some m1
     /\ Mem.store Mint16signed m1 pool (k * OW.OSZ + 2) (Vint i) = Some m'.
 Proof.
-  intros k pre post rs le m t le' m' out HA HP T R E D HC Hv Hx. destruct (a_ow m HA) as (O & Ph).
-  assert (I : In k (nth 9 rs [])) by (rewrite E; apply in_or_app; right; left; reflexivity).
-  pose proof (cl_tail k post m HP T HC) as HC'. pose proof HP as (((_ & Pl) & _) & _).
+  intros k rs le m t le' m' out HA HP R I D Hv Hx. destruct (a_ow m HA) as (O & Ph).
+  pose proof HP as (((_ & Pl) & _) & _).
   pose proof (frz_of m rs k Pl R I D) as Fz. pose proof O as O1.
   destruct O1 as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs1 & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & C).
   rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
@@ -278,6 +278,30 @@ Proof.
   destruct (a_ow m1 HA1) as (O1 & Ph1).
   destruct (gco_keep go m m1 _ Sgo O Ph St1) as (K1 & K2). destruct (flg_keep go k m1 m' _ Sgo O1 Ph1 St2) as (K3 & K4).
   split; [ | exists go, m1, i; exact (conj Sgo (conj St1 St2)) ].
-  split; [ exact (K3 (K1 HP)) | split; [ exact (K4 _ (K2 _ HC')) | rewrite (R2 la Hl), (R1 la Hl); exact R ] ].
+  split; [ exact (K3 (K1 HP)) | split; [ exact (fun l HC => K4 _ (K2 _ HC)) | rewrite (R2 la Hl), (R1 la Hl); exact R ] ].
 Qed.
+Theorem ts_frozen : forall k pre post rs le m t le' m' out, A m -> PW m -> OW.tsa G m = true ->
+  OW.rings m pool la = Some rs -> nth 9 rs [] = pre ++ k :: post -> OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true ->
+  CL (k :: post) m -> le ! OLP._firstObj = Some (OW.slot_v pool k) ->
+  exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre OLP.f_update_objects_during_time_stop) Sskip) t le' m' out ->
+  (PW m' /\ CL post m' /\ OW.rings m' pool la = Some rs)
+  /\ exists go m1 i, Genv.find_symbol G BS._gCurrentObject = Some go /\ Mem.store Mint32 m go 0 (OW.slot_v pool k) = Some m1
+    /\ Mem.store Mint16signed m1 pool (k * OW.OSZ + 2) (Vint i) = Some m'.
+Proof.
+  intros k pre post rs le m t le' m' out HA HP T R E D HC Hv Hx.
+  assert (I : In k (nth 9 rs [])) by (rewrite E; apply in_or_app; right; left; reflexivity).
+  destruct (ts_froz k rs le m t le' m' out HA HP R I D Hv Hx) as ((H1 & H2 & H3) & H4).
+  exact (conj (conj H1 (conj (H2 _ (cl_tail k post m HP T HC)) H3)) H4).
+Qed.
+(* ---- 6. THE SPINE'S TERRAIN ROW as the walk asks it ----
+   ObjLoop.ter_row, from a memory where the walk's own invariant PW holds, on
+   the side b of the time stop its loop runs on, the running slot under its
+   budget by its own number.  PROVED in TurnRow (from Hobj_cou_t and the
+   turns of a box and a lid) *)
+Definition ter_sp (b : bool) (f : function) : Prop :=
+  forall hd v le m t le' m' out, A m -> PW m -> OW.tsa G m = b -> ObjLoop.in_ring_l G bm ObjLoop.ter_ls m hd v -> ObjLoop.vbud G m v ->
+    (forall k, OW.tsa G m = false -> 0 <= k < OW.NSLOT -> v = OW.slot_v pool k -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS) ->
+    le ! OLP._firstObj = Some v -> le ! OLP._objList = Some hd ->
+    exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre f) Sskip) t le' m' out ->
+    A m' /\ ObjLoop.in_ring_l G bm ObjLoop.ter_ls m' hd v /\ ObjLoop.ter_post G m m' v.
 End TER.

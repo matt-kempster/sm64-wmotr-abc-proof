@@ -240,7 +240,7 @@ Qed.
 (* and outside a time stop no node is on two lists *)
 Notation SP m := (OW.tsa G m = false -> SurfRel.SEP G m).
 Notation PPX := (fun m => HoldWalk.PP lp bm bc oc0 SafeB pool la m /\ EX m /\ SP m).
-Hypothesis Hterow : StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_starting_at /\ StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_during_time_stop.
+Hypothesis Hterow : HoldTer.ter_sp lp bm bc oc0 SafeB pool la false OLP.f_update_objects_starting_at /\ HoldTer.ter_sp lp bm bc oc0 SafeB pool la true OLP.f_update_objects_during_time_stop.
 Lemma tw_sep : forall m m', A m -> TW m m' -> SP m -> SP m'.
 Proof.
   intros m m' HA T S Ts. rewrite (tw_t _ _ _ _ _ _ _ _ _ T) in Ts. destruct (a_ow lp bm bc oc0 SafeB m HA) as (O & _). destruct (np_of lp bm m O) as (bnp & PB & no & Snp & L & _).

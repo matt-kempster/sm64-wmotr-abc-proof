@@ -540,6 +540,9 @@ proofs/WMotRRequiresA/PostKeep.v
 proofs/WMotRRequiresA/FlgNat.v
 proofs/WMotRRequiresA/StepFree.v
 proofs/WMotRRequiresA/ObjStep.v
+proofs/WMotRRequiresA/TurnTab.v
+proofs/WMotRRequiresA/TurnRow.v
+proofs/WMotRRequiresA/TurnProbe.v
 proofs/WMotRRequiresA/TerCtrCensus.v
 proofs/WMotRRequiresA/NativeVmCensus.v
 proofs/WMotRRequiresA/NativeSweep.v
