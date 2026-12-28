@@ -3,7 +3,7 @@
 The row: from the walk's invariant at his stage (`NonTerWalk.FS Sn0`), one real `cur_obj_update` of his
 slot k0 gives `An m'` (MWF, no-A, Phi, plat, `obj_w`), and k0 is still in ring 0.
 
-False on real states: none found while reading. Nothing below is proved unless a theorem is named.
+False on real states: none found while reading.
 
 ## The stages of the turn
 
@@ -29,7 +29,6 @@ oInteractStatus @308), `c_h` + `MFw.mf_num / mf_coll / mf_his` (his cells).
 | vm cls pin flg n24 | every slot but k0 |
 
 (b) Already concluded, or follows from proved facts, with no new store fact
-
 | Clause | From |
 |---|---|
 | vm at k0, mvm, mact | the script machine: `MarioEnd.mario_turn` (HV'), `MarioEnd.VMK` |
@@ -41,14 +40,12 @@ oInteractStatus @308), `c_h` + `MFw.mf_num / mf_coll / mf_his` (his cells).
 | coin2 (rcount) | a marked red coin is active (`ListRel.red_live`, held at Sn0), so `rc_done` is false before and after |
 
 (c) Needs a value fact
-
 | Clause | Store and value |
 |---|---|
 | stale | MarioState @120 interactObj, @124 heldObj, @128 usedObj, @132 riddenObj: null or a pool slot. @124 and @132 are unchanged on the walk (`FfKeepCheck.fk_same`), not exported by `MFw`. @120 and @128 are stored from the collided list (`ow_mcoll`: slots) |
 | tie (usedObj half) | entering a pole / cannon action stores usedObj: the collided pole or cannon, listed and running its script (`ow_pin`, `ow_cls`, `ow_pca`) |
 
 (d) The frame record says nothing
-
 | Clause | Missing |
 |---|---|
 | cls pin mc2 at k0 | his own oInteractType @304 |
