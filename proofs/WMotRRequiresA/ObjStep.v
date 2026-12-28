@@ -2000,12 +2000,14 @@ Section STEP.
     (forall gmo km, Genv.find_symbol G OLP._gMarioObject = Some gmo ->
        Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km) -> km <> k) ->
     k * OW.OSZ + d <= z0 /\ z0 + size_chunk ch <= k * OW.OSZ + n ->
+    (* 2026-12-28 (ObjWorld.fix_ok, P9): not a red coin's scale[1] *)
+    (OW.runs G pool m k OW.REDS = false \/ n <= OW.O_SCALEY \/ OW.O_SCALEY + 4 <= d) ->
     BhvStep.cvok Pv ch v ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m ->
     Mem.store ch m pool z0 v = Some m1 ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof.
-    intros Pv PS XF Hxs pool hd k st0 m m1 ch z0 v d n PG Hp Hk Hd Hdn Hnm Hz Hv (HP & HV & HX) S.
+    intros Pv PS XF Hxs pool hd k st0 m m1 ch z0 v d n PG Hp Hk Hd Hdn Hnm Hz Hsc Hv (HP & HV & HX) S.
     pose proof (pc_of_P _ HP) as Hpc.
     assert (HP1 : Pobjl m1) by (apply P_of_pc; eapply ObjFldLo.fld_pc_lo; eassumption).
     split; [ exact HP1 | split ].
@@ -2026,6 +2028,8 @@ Section STEP.
     (forall gmo km, Genv.find_symbol G OLP._gMarioObject = Some gmo ->
        Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km) -> km <> k) ->
     k * OW.OSZ + d <= z0 /\ z0 + size_chunk ch <= k * OW.OSZ + n ->
+    (* 2026-12-28 (ObjWorld.fix_ok, P9): not a red coin's scale[1] *)
+    (OW.runs G pool m k OW.REDS = false \/ n <= OW.O_SCALEY \/ OW.O_SCALEY + 4 <= d) ->
     BhvStep.cvok (fun _ => False) ch v ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m ->
     Mem.store ch m pool z0 v = Some m1 ->
@@ -2068,6 +2072,27 @@ Section STEP.
     unfold opc, w0 in A. rewrite Hw, Ho, Es, Pos.eqb_refl in A. discriminate A.
   Qed.
 
+  (* ... nor a bhvRedCoin state (P9: a red coin's scale[1] stays 1.0f) *)
+  Lemma scl_ops_red :
+    forallb (fun st => implb (opc st =? 50) (negb (Pos.eqb (v_s st) OW.REDS))) vm_tab = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Lemma scl_nr : forall st w, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 50 ->
+    v_s st <> OW.REDS.
+  Proof.
+    intros st w Hst Hw Ho Es. pose proof scl_ops_red as A. rewrite forallb_forall in A. specialize (A st Hst).
+    unfold opc, w0 in A. rewrite Hw, Ho, Es, Pos.eqb_refl in A. discriminate A.
+  Qed.
+  Lemma not_red_slot : forall pool k st0 st m, ObjFamily.Qfam (v_s st0) st -> v_s st <> OW.REDS ->
+    BhvStep.Vo lp pool (k * OW.OSZ) m st0 -> OW.runs G pool m k OW.REDS = false.
+  Proof.
+    intros pool k st0 st m HQ Ho HV. destruct HV as ((b0 & Hb0 & L0) & _).
+    unfold OW.runs, OW.ld32. rewrite OW.CM.load_eq, L0. unfold OW.sym_is.
+    destruct (Genv.find_symbol G OW.REDS) as [b' |] eqn:E; [ | reflexivity ].
+    destruct (Pos.eqb b0 b') eqn:Eb; [ | reflexivity ]. apply Pos.eqb_eq in Eb. subst b'. exfalso. apply Ho.
+    apply (ObjFamily.Qfam_tab (v_s st0) st OW.REDS); [ unfold OW.tab_scripts; right; right; right; left; reflexivity | exact HQ | ].
+    exact (Genv.genv_vars_inj G _ _ Hb0 E).
+  Qed.
+
   Lemma scale_g : forall XF, xf_st XF -> forall pool hd k st0,
     Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> In st0 vm_tab ->
     BhvStep.scale_keep pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
@@ -2083,15 +2108,17 @@ Section STEP.
     { intros mm E gmo km Hg L. rewrite (E gmo Hg) in L. exact (NM gmo km Hg L). }
     assert (Ngp : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo -> gmo <> pool)
       by (intros gmo Hg; apply (SNE _ _ _ _ Hg Hp); idne).
+    pose proof (fun mm (H : ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) mm) =>
+      not_red_slot pool k st0 st mm HQ (scl_nr st w Hst Hw Ho) (proj1 (proj2 H))) as NR.
     assert (HG1 := fld_lo_g XF Hxs pool hd k st0 m m1 Mfloat32 (k * OW.OSZ + 44 + 4 * 0) _ 44 56 Hp Hk Hd ltac:(lia) NM
-                     ltac:(cbn [size_chunk]; lia) I HG S1).
+                     ltac:(cbn [size_chunk]; lia) (or_introl (NR m HG)) I HG S1).
     assert (HG2 := fld_lo_g XF Hxs pool hd k st0 m1 m2 Mfloat32 (k * OW.OSZ + 44 + 4 * 1) _ 44 56 Hp Hk Hd ltac:(lia)
                      (NMk m1 (fun gmo Hg => Mem.load_store_other _ _ _ _ _ _ S1 _ _ _ (or_introl (Ngp gmo Hg))))
-                     ltac:(cbn [size_chunk]; lia) I HG1 S2).
+                     ltac:(cbn [size_chunk]; lia) (or_introl (NR m1 HG1)) I HG1 S2).
     exact (fld_lo_g XF Hxs pool hd k st0 m2 m3 Mfloat32 (k * OW.OSZ + 44 + 4 * 2) _ 44 56 Hp Hk Hd ltac:(lia)
              (NMk m2 (fun gmo Hg => eq_trans (Mem.load_store_other _ _ _ _ _ _ S2 _ _ _ (or_introl (Ngp gmo Hg)))
                                              (Mem.load_store_other _ _ _ _ _ _ S1 _ _ _ (or_introl (Ngp gmo Hg)))))
-             ltac:(cbn [size_chunk]; lia) I HG2 S3).
+             ltac:(cbn [size_chunk]; lia) (or_introl (NR m2 HG2)) I HG2 S3).
   Qed.
 
   (* ---- M25: the rows dropped from ObjRows.rest_keeps (rest_done) ---- *)
@@ -2166,13 +2193,13 @@ Section STEP.
       rewrite (Mem.load_store_other _ _ _ _ _ _ S _ _ _ (or_introl (Ngp gmo Hg))) in L. exact (N gmo km Hg L). }
     pose proof (NMs _ _ _ _ _ S1 NM) as NM1. pose proof (NMs _ _ _ _ _ S2 NM1) as NM2. pose proof (NMs _ _ _ _ _ S3 NM2) as NM3.
     assert (HG1 := fld_lo_gP (RestKeep.Pan lp SafeB g) (fun b H => proj1 H) XF Hxs pool hd k st0 g ga Mint32 (k * OW.OSZ + 56 + 4) va 56 76
-                     (fun gp Hc Hs b H => proj2 H gp Hc Hs) Hp Hk Hd ltac:(lia) NM ltac:(cbn [size_chunk]; lia) Hva HG S1).
+                     (fun gp Hc Hs b H => proj2 H gp Hc Hs) Hp Hk Hd ltac:(lia) NM ltac:(cbn [size_chunk]; lia) (or_intror (or_intror ltac:(unfold OW.O_SCALEY; lia))) Hva HG S1).
     assert (HG2 := fld_lo_g XF Hxs pool hd k st0 ga gb Mint16signed (k * OW.OSZ + 56 + 8) v1 56 76 Hp Hk Hd ltac:(lia) NM1
-                     ltac:(cbn [size_chunk]; lia) I HG1 S2).
+                     ltac:(cbn [size_chunk]; lia) (or_intror (or_intror ltac:(unfold OW.O_SCALEY; lia))) I HG1 S2).
     assert (HG3 := fld_lo_g XF Hxs pool hd k st0 gb gc Mint32 (k * OW.OSZ + 56 + 16) (Vint Int.zero) 56 76 Hp Hk Hd ltac:(lia) NM2
-                     ltac:(cbn [size_chunk]; lia) I HG2 S3).
+                     ltac:(cbn [size_chunk]; lia) (or_intror (or_intror ltac:(unfold OW.O_SCALEY; lia))) I HG2 S3).
     exact (fld_lo_g XF Hxs pool hd k st0 gc gd Mint16signed (k * OW.OSZ + 56 + 2) v3 56 76 Hp Hk Hd ltac:(lia) NM3
-             ltac:(cbn [size_chunk]; lia) I HG3 S4).
+             ltac:(cbn [size_chunk]; lia) (or_intror (or_intror ltac:(unfold OW.O_SCALEY; lia))) I HG3 S4).
   Qed.
 
   (* int stores into find_floor's statics *)

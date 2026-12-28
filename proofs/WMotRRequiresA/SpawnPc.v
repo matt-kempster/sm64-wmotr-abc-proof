@@ -549,6 +549,7 @@ Section TWO.
     - eapply Kscr; eassumption.
     - intros j Nj ch off A B. eapply LP; try eassumption; [ lia | right; right; exact A ].
     - intros j Hj. eapply L24; eassumption.
+    - intros j Nj. unfold OW.O_SCALEY. eapply LP; try eassumption; [ lia | unfold OW.OSZ; cbn [size_chunk]; lia | right; left; cbn [size_chunk]; lia ].
   Qed.
 
   Variables (g g1 : mem) (rs : list (list Z)) (k : Z) (fs : list Z) (i : nat) (c : ident) (bsc : block).
@@ -665,7 +666,8 @@ Section TWO.
       - intros z _. eapply LBM with (k := k); eassumption.
       - eapply Kscr with (k := k); eassumption.
       - exact Ku.
-      - intros j Hj. eapply L24 with (k := k); eassumption. }
+      - intros j Hj. eapply L24 with (k := k); eassumption.
+      - intros j Nj. unfold OW.O_SCALEY. eapply LP with (k := k); try eassumption; [ lia | unfold OW.OSZ; cbn [size_chunk]; lia | right; left; cbn [size_chunk]; lia ]. }
     assert (Vm : OW.script12_ok G pool gm k).
     { destruct V as (id & b & o & Hin & Hs & L). exists id, b, o. split; [ exact Hin | split; [ exact Hs | ] ].
       rewrite (Ku Mint32 k OW.O_CMD); [ exact L | | | right; right; right ]; unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia. }
