@@ -271,7 +271,7 @@ Hypothesis Vx : forall d v, In d MarioEnd.VMC -> Mem.load Mint32 g pool (k0 * OW
 
 Lemma mN : Ple (Genv.genv_next G) (Mem.nextblock m').
 Proof.
-  pose proof (EmaTurn.N0 lp bm bc oc0 SafeB m0 HA) as N. refine (Ple_trans _ _ _ N (Ple_trans _ _ _ (proj1 (proj1 (proj2 (proj2 (proj2 E))))) _)). exact (MF.mf_nb _ _ _ _ (MF.mf_z _ _ _ _ F)).
+  pose proof (EmaTurn.N0 lp bm bc oc0 SafeB m0 HA) as N. refine (Ple_trans _ _ _ N (Ple_trans _ _ _ (proj1 (proj1 (proj2 (proj2 (proj2 E))))) _)). exact (MF.mf_nb _ _ _ _ (MF.mf_b _ _ _ _ (MF.mf_z _ _ _ _ F))).
 Qed.
 Lemma xg : forall id b ch z, id <> OLP._gObjectPool -> Genv.find_symbol G id = Some b -> Mem.load ch x b z = Mem.load ch m' b z.
 Proof.
