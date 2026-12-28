@@ -192,8 +192,11 @@ Section KEEP2.
     destruct (SR0 _ _ _ _ _ (or_introl N12) HJ Fa Run) as (J2 & M2 & Kv).
     destruct (CS (fst (fst sor_s)) (snd (fst sor_s)) (pick isS (map fst (fn_params OH.f_spawn_object_relative)) (fst (snd SRe))) (snd sor_s) KO
                 (BRe :: TE) REL_REST HT ltac:(vm_compute; reflexivity) _ _ _ _ _ _ _ Xr Ee J2) as (J3 & M3 & T3 & O).
-    { refine (ti_set lp pool k _ _ _ _ _ _ _ _ true false false (ti_set lp pool k _ _ _ _ _ _ _ _ true false false (ti_mono lp pool k _ _ _ _ _ _ _ M2 HTI) _ _ _ _) _ _ _ _);
-        first [ vm_compute; reflexivity | exact (fun _ => Kv) | discriminate ]. }
+    { assert (C1 : setk (fst (fst sor_s)) (snd (fst sor_s)) (pick isS (map fst (fn_params OH.f_spawn_object_relative)) (fst (snd SRe))) (snd sor_s) OH._t'1 true false false = true) by (vm_compute; reflexivity).
+      assert (C2 : setk (fst (fst sor_s)) (snd (fst sor_s)) (pick isS (map fst (fn_params OH.f_spawn_object_relative)) (fst (snd SRe))) (snd sor_s) OH._obj true false false = true) by (vm_compute; reflexivity).
+      refine (ti_set lp pool k _ _ _ _ _ _ _ _ _ _ _ _ C2 (fun _ => Kv) _ _); [ | discriminate | discriminate ].
+      refine (ti_set lp pool k _ _ _ _ _ _ _ _ _ _ _ _ C1 (fun _ => Kv) _ _); [ | discriminate | discriminate ].
+      exact (ti_mono lp pool k _ _ _ _ _ _ _ M2 HTI). }
     exact (conj J3 (conj (mono_tr _ _ _ _ _ _ M2 M3) (conj T3 O))).
   Qed.
 
