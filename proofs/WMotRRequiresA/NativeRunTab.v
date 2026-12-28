@@ -94,7 +94,7 @@ Fixpoint tab_runc (ce : composite_env) (T : ctab) (l : list ENT) : list bool * c
   | (f, fn, (ks, rk)) :: l' => let b := chk_fun ce T fn ks rk in
       let '(bs, T') := tab_runc ce (if b then (f, (ks, rk)) :: T else T) l' in (b :: bs, T')
   end.
-Definition tab_run : ctab -> list ENT -> list bool * ctab := tab_runc CE.
+Notation tab_run := (tab_runc CE).
 (* the site's script: no ring 12 script, no terrain-stage script, none that obj_w pins *)
 Definition fam_okt (l1 l2 l3 : list ident) (s : ident) : bool :=
   negb (existsb (Pos.eqb s) l1) && negb (mem_i s l2) && negb (mem_i s l3).
@@ -110,7 +110,7 @@ Proof.
   exact (conj F1 (conj (NI _ F2) (NI _ F3))).
 Qed.
 (* over variable lists: with the real ones in the term a Qed that splits it does not end *)
-Definition fam_ok : ident -> bool := fam_okt BhvStep.sp_scripts ObjCensus.live12 [OW.BOXS; OW.LIDS; OW.COINF].
+Notation fam_ok := (fam_okt BhvStep.sp_scripts ObjCensus.live12 [OW.BOXS; OW.LIDS; OW.COINF]).
 Definition T1 : ctab := Eval vm_compute in snd (tab_run T0 ENTS1).
 
 Definition site_of (n : ident * nat * ident * function) : NativeSweep.site := let '(s, i, f, _) := n in (s, i, f).
