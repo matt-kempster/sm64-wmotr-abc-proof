@@ -88,15 +88,29 @@ Definition NATS : list (ident * nat * ident * function) :=
     (behavior_data._bhvWaterDroplet, 4%nat, BA._bhv_water_droplet_loop, BA.f_bhv_water_droplet_loop) ].
 Definition CE := prog_comp_env BA.prog.
 Definition T0 : ctab := [(OH._spawn_object, ([KO; KM; KS], KO))].
-Fixpoint tab_run (T : ctab) (l : list ENT) : list bool * ctab :=
+Fixpoint tab_runc (ce : composite_env) (T : ctab) (l : list ENT) : list bool * ctab :=
   match l with
   | [] => ([], T)
-  | (f, fn, (ks, rk)) :: l' => let b := chk_fun CE T fn ks rk in
-      let '(bs, T') := tab_run (if b then (f, (ks, rk)) :: T else T) l' in (b :: bs, T')
+  | (f, fn, (ks, rk)) :: l' => let b := chk_fun ce T fn ks rk in
+      let '(bs, T') := tab_runc ce (if b then (f, (ks, rk)) :: T else T) l' in (b :: bs, T')
   end.
+Definition tab_run : ctab -> list ENT -> list bool * ctab := tab_runc CE.
 (* the site's script: no ring 12 script, no terrain-stage script, none that obj_w pins *)
-Definition fam_ok (s : ident) : bool :=
-  negb (existsb (Pos.eqb s) BhvStep.sp_scripts) && negb (mem_i s ObjCensus.live12) && negb (mem_i s [OW.BOXS; OW.LIDS; OW.COINF]).
+Definition fam_okt (l1 l2 l3 : list ident) (s : ident) : bool :=
+  negb (existsb (Pos.eqb s) l1) && negb (mem_i s l2) && negb (mem_i s l3).
+Lemma fam_split : forall l1 l2 l3 s, fam_okt l1 l2 l3 s = true ->
+  existsb (Pos.eqb s) l1 = false /\ ~ List.In s l2 /\ ~ List.In s l3.
+Proof.
+  intros l1 l2 l3 s Fam. unfold fam_okt in Fam. apply andb_prop in Fam as [Fam F3]. apply andb_prop in Fam as [F1 F2].
+  apply negb_true_iff in F1, F2, F3.
+  assert (NI : forall l, mem_i s l = false -> ~ List.In s l).
+  { intros l E Ix. unfold ObjSelf.mem_i in E. assert (T : existsb (Pos.eqb s) l = true)
+      by (apply existsb_exists; exists s; split; [ exact Ix | apply Pos.eqb_refl ]).
+    first [ rewrite T in E; discriminate E | exact (eq_true_false_abs _ T E) ]. }
+  exact (conj F1 (conj (NI _ F2) (NI _ F3))).
+Qed.
+(* over variable lists: with the real ones in the term a Qed that splits it does not end *)
+Definition fam_ok : ident -> bool := fam_okt BhvStep.sp_scripts ObjCensus.live12 [OW.BOXS; OW.LIDS; OW.COINF].
 Definition T1 : ctab := Eval vm_compute in snd (tab_run T0 ENTS1).
 
 Definition site_of (n : ident * nat * ident * function) : NativeSweep.site := let '(s, i, f, _) := n in (s, i, f).
@@ -159,19 +173,22 @@ Section KEEP.
     OW.tsa G g1 = OW.tsa G g -> StepFree.sfr G g g1 -> X g -> X g1.
   Hypothesis HXn : forall g, X g -> StepFree.nr9 G g.
 
-  Theorem run_keep : BhvStep.native_res_on lp pool (k * OW.OSZ) bcc
-    (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) SPS.
+  (* over variable tables, so that the Qed cannot unfold them *)
+  Lemma run_gen : forall (ce : composite_env) (E : list ENT) (bs2 : list bool) (T2 : ctab) (N : list (ident * nat * ident * function)),
+    (forall id co, ce ! id = Some co -> (genv_cenv G) ! id = Some co) ->
+    tab_runc ce T0 E = (bs2, T2) -> Forall (fun e => is_fn G (fst (fst e)) (snd (fst e))) E ->
+    forallb (fun n => let '(s, i, f, fn) := n in chk_fun ce T2 fn [] KA && fam_ok s) N = true ->
+    Forall (fun n => is_fn G (snd (fst n)) (snd n)) N ->
+    BhvStep.native_res_on lp pool (k * OW.OSZ) bcc
+      (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) (map site_of N).
   Proof.
+    intros ce E2 bs2 T2 N Hce Htab Hen Hck Hfn.
     intros m st w fid bfn fd t m1 vres Hn HI HV Hst HQ Hw Ho Ha _ Hs Hff Hev.
-    apply NativeSweep.nsite_in_ex in Hn. rewrite <- sites_are in Hn. apply in_map_iff in Hn as ([[[s i] f] fn] & E & Ina).
+    apply NativeSweep.nsite_in_ex in Hn. apply in_map_iff in Hn as ([[[s i] f] fn] & E & Ina).
     cbn [site_of] in E. injection E as Es _ Ef. subst s f.
-    pose proof (proj1 (forallb_forall _ _) nats_ok _ Ina) as Ck. cbv beta iota in Ck. apply andb_prop in Ck as [Ck Fam].
-    pose proof (proj1 (Forall_forall _ _) nats_fn _ Ina) as Fn. cbn [fst snd] in Fn.
-    unfold fam_ok in Fam. apply andb_prop in Fam as [Fam F3]. apply andb_prop in Fam as [F1 F2]. apply negb_true_iff in F1, F2, F3.
-    assert (NI : forall x l, mem_i x l = false -> ~ In x l).
-    { intros x l E Ix. unfold ObjSelf.mem_i in E. assert (T : existsb (Pos.eqb x) l = true)
-        by (apply existsb_exists; exists x; split; [ exact Ix | apply Pos.eqb_refl ]). rewrite T in E. discriminate E. }
-    pose proof (NI _ _ F2) as N12s. pose proof (NI _ _ F3) as Nts. clear NI.
+    pose proof (proj1 (forallb_forall _ _) Hck _ Ina) as Ck. cbv beta iota in Ck. apply andb_prop in Ck as [Ck Fam].
+    pose proof (proj1 (Forall_forall _ _) Hfn _ Ina) as Fn. cbn [fst snd] in Fn.
+    destruct (fam_split _ _ _ _ Fam) as (F1 & N12s & Nts). clear Fam.
     assert (N12 : ~ In (v_s st0) ObjCensus.live12) by (intros I0; exact (N12s (proj2 (ObjFamily.Qfam_live12 _ _ HQ) I0))).
     assert (Hncf : v_s st <> OW.COINF) by (intros E; apply Nts; rewrite E; right; right; left; reflexivity).
     assert (Hnt : ~ In (v_s st0) [OW.BOXS; OW.LIDS; OW.COINF]).
@@ -215,21 +232,19 @@ Section KEEP.
       by (intros m0 lo hi m2 b J0 A; exact (js_alloc lp bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc st0 nb0 X st m0 lo hi m2 b J0 A)).
     assert (Jfr : forall m0 b lo hi m2, J m0 -> Ple nb0 b -> Mem.free m0 b lo hi = Some m2 -> J m2 /\ mono lp pool k m0 m2)
       by (intros m0 b lo hi m2 J0 Hb A; exact (js_free lp bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc st0 nb0 X st m0 b lo hi m2 J0 Hb A)).
-    assert (Hce : forall id co, CE ! id = Some co -> (genv_cenv G) ! id = Some co)
-      by exact (ObjAlloc.cenv_of lp _ (linked12_LO_beh lp H12)).
     assert (TG0 : TG lp pool k J T0).
     { intros f ks rk F. unfold T0 in F. cbn [cfind] in F. destruct (Pos.eqb OH._spawn_object f) eqn:Ef; [ | discriminate F ].
       apply Pos.eqb_eq in Ef. subst f. injection F as <- <-. exact Gso. }
-    assert (TGr : forall l T bs T', TG lp pool k J T -> Forall (fun e => is_fn G (fst (fst e)) (snd (fst e))) l -> tab_run T l = (bs, T') -> TG lp pool k J T').
-    { induction l as [| [[f0 fn0] [ks0 rk0]] l IH]; intros T bs T' HT Hl R; cbn [tab_run] in R; [ injection R as _ <-; exact HT | ].
+    assert (TGr : forall l T bs T', TG lp pool k J T -> Forall (fun e => is_fn G (fst (fst e)) (snd (fst e))) l -> tab_runc ce T l = (bs, T') -> TG lp pool k J T').
+    { induction l as [| [[f0 fn0] [ks0 rk0]] l IH]; intros T bs T' HT Hl R; cbn [tab_runc] in R; [ injection R as _ <-; exact HT | ].
       inversion Hl as [ | e l0 He Hl0 ]; subst. cbn [fst snd] in He.
-      destruct (tab_run (if chk_fun CE T fn0 ks0 rk0 then (f0, (ks0, rk0)) :: T else T) l) as [bs' T''] eqn:R'. injection R as _ <-.
-      refine (IH _ _ _ _ Hl0 R'). destruct (chk_fun CE T fn0 ks0 rk0) eqn:Ch; [ | exact HT ].
+      destruct (tab_runc ce (if chk_fun ce T fn0 ks0 rk0 then (f0, (ks0, rk0)) :: T else T) l) as [bs' T''] eqn:R'. injection R as _ <-.
+      refine (IH _ _ _ _ Hl0 R'). destruct (chk_fun ce T fn0 ks0 rk0) eqn:Ch; [ | exact HT ].
       intros f1 ks1 rk1 F. cbn [cfind] in F. destruct (Pos.eqb f0 f1) eqn:Ef; [ | exact (HT _ _ _ F) ].
       apply Pos.eqb_eq in Ef. subst f1. injection F as <- <-.
-      exact (fun_ok lp go pool k Hgo Hp Hk J Jcur Jput Jpar Jmar nb0 Hnb Jal Jfr CE Hce T f0 fn0 ks0 rk0 HT He Ch). }
-    pose proof (TGr _ _ _ _ TG0 ents_fn tab1_ok) as TG1.
-    destruct (fun_ok lp go pool k Hgo Hp Hk J Jcur Jput Jpar Jmar nb0 Hnb Jal Jfr CE Hce T1 fid fn [] KA TG1 Fn Ck bfn fd m [] t m1 vres Hs Hff HJ (Forall2_nil _) Hev)
+      exact (fun_ok lp go pool k Hgo Hp Hk J Jcur Jput Jpar Jmar nb0 Hnb Jal Jfr ce Hce T f0 fn0 ks0 rk0 HT He Ch). }
+    pose proof (TGr _ _ _ _ TG0 Hen Htab) as TG1.
+    destruct (fun_ok lp go pool k Hgo Hp Hk J Jcur Jput Jpar Jmar nb0 Hnb Jal Jfr ce Hce T2 fid fn [] KA TG1 Fn Ck bfn fd m [] t m1 vres Hs Hff HJ (Forall2_nil _) Hev)
       as ((Hn1 & Hc1 & HV1 & g1 & HG1 & Hgn1 & U1 & NV1) & _).
     split; [ | exact HV1 ].
     intros l st' Hl Hin'. split; [ exact Hn1 | split; [ exact Hc1 | split; [ | split ] ] ].
@@ -237,5 +252,12 @@ Section KEEP.
     - exact (ObjInv.hl_sp st0 pool (k * OW.OSZ) st st' m1 HQ F1).
     - exists g1. split; [ | exact (conj Hgn1 (conj U1 NV1)) ]. left. split; [ | exact HG1 ].
       intros E. exfalso. pose proof (ObjInv.Qk_can st0 st HQ E) as Ec. rewrite Ec, ObjInv.P_sp in F1. discriminate F1.
+  Qed.
+
+  Theorem run_keep : BhvStep.native_res_on lp pool (k * OW.OSZ) bcc
+    (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) SPS.
+  Proof.
+    rewrite <- sites_are.
+    exact (run_gen CE ENTS1 _ T1 NATS (ObjAlloc.cenv_of lp _ (linked12_LO_beh lp H12)) tab1_ok ents_fn nats_ok nats_fn).
   Qed.
 End KEEP.
