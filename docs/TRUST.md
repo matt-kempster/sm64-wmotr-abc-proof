@@ -37,6 +37,8 @@ Most important first.
    2026-12-28, and each has a repair (a fact the game keeps, not yet in the invariant):
    - `Hobj_cou_nt` at the water splash (`bhvWaterSplash`, commands 6 and 9): it allows a splash object high in
      the air, which then spawns droplets. In WMotR the splash always sits at y = -11000 and spawns none.
+   - `Hobj_cou_nt` at the pole (`bhvPoleGrabbing`, command 5, which marks it as a pole): it allows Mario to be
+     touching a high pole that has not run its script yet. In WMotR he is not.
    - `Hobj_turns` at the walking 1-Up, the 1-Up in the pole and the wing cap: it allows them below the bottom
      of the level, where they spawn a bubble. In WMotR they never get below y = -8191.
    Until these are repaired, none of these theorems is a result about the game.
@@ -88,7 +90,7 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (17 call sites; Mario and 6 other scripts are in the next row). **Known false in part (the water splash)** | 0.7, 0.3 |
+| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (17 call sites; Mario and 6 other scripts are in the next row). **Known false in part (the water splash; a pole's first update)** | 0.7, 0.3 |
 | `Hobj_turns` | The **whole update** of 7 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole, the wing cap, the bob-omb buddy, and **Mario**. **Known false in part (the two 1-Ups and the wing cap, below the level)** | 0.7, 0.3 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
