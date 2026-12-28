@@ -128,4 +128,6 @@ proofs/MeshCasts.v
 proofs/Headroom.v
 proofs/Relaunch.v
 proofs/Incoming1510.v
+proofs/FreshSlide.v
+proofs/FreshAir.v
 proofs/MainTheorem.v
