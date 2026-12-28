@@ -32,15 +32,14 @@ Most important first.
 1. **The whole-frame theorems say nothing yet.** GOAL 2 (`wmotr_noA_height_bound_linked12`), its star
    form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1 (`noA_never_flying_frame_linked12`)
    are proved *from* the same list of open rows,
-   and several parts of those rows are **known to be false as stated**: they cover states the game never
-   reaches, and fail on them. A theorem with a false premise is empty. Proved or repaired on a branch, not here
-   yet: `native_res_on` at the sites that
-   spawn objects, and at Mario's update (a deleted object that still looks like a pole). A review of every row on
-   2026-12-28 found, by reading, about a dozen more: `native_res_on` at the exclamation box, the cannon lid, red
-   coins, coin formations, the 1-Up trigger, the walking 1-Ups and caps, and Mario's update; and the wording of
-   `Hls` and of the DMA row in `Hdma_floor`. The box, the lid, the walking 1-Ups and the caps are repaired by asking
-   their whole update from its start (`Hobj_turns`, 0.7). Each has a planned repair by a true fact, most of them already carried.
-   Until they are restated and proved, none of these theorems is a result about the game.
+   and **two of those rows are known to be false as stated**: they cover states the game never
+   reaches, and fail on them. A theorem with a false premise is empty. Both were found by reading, on
+   2026-12-28, and each has a repair (a fact the game keeps, not yet in the invariant):
+   - `Hobj_cou_nt` at the water splash (`bhvWaterSplash`, commands 6 and 9): it allows a splash object high in
+     the air, which then spawns droplets. In WMotR the splash always sits at y = -11000 and spawns none.
+   - `Hobj_turns` at the walking 1-Up, the 1-Up in the pole and the wing cap: it allows them below the bottom
+     of the level, where they spawn a bubble. In WMotR they never get below y = -8191.
+   Until these are repaired, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
    update, Mario's included (17 native call sites, and 7 scripts' whole updates), and the camera's effect on Mario's
@@ -89,8 +88,8 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (17 call sites; Mario and 6 other scripts are in the next row). | 0.7, 0.3 |
-| `Hobj_turns` | The **whole update** of 7 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole, the wing cap, the bob-omb buddy, and **Mario** | 0.7, 0.3 |
+| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (17 call sites; Mario and 6 other scripts are in the next row). **Known false in part (the water splash)** | 0.7, 0.3 |
+| `Hobj_turns` | The **whole update** of 7 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole, the wing cap, the bob-omb buddy, and **Mario**. **Known false in part (the two 1-Ups and the wing cap, below the level)** | 0.7, 0.3 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w`, `lid_rule` | The starting state is well formed | 0.4 |
