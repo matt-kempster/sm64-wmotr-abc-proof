@@ -7,7 +7,7 @@
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
-From compcert Require Import Coqlib Integers Values AST Memory Globalenvs.
+From compcert Require Import Coqlib Integers Values AST Clight Memory Globalenvs.
 From SM64.Generated Require camera save_file surface_load area object_list_processor behavior_data.
 From SM64.Proofs Require Import RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require FfWorld MarioFoot SavePin LidView ObjWorld BhvVM SpawnWalk SpawnHold.

@@ -400,7 +400,7 @@ Proof.
   pose proof (MarioCou.mario_cou lp H12 Hsq pool bco bcc Hp Hco Hcc k Hk (QA PB no so k rs m0) (QB PB no so k m0)) as MC.
   nxt MC. { intros a b Uk. pose proof (SlotUpd.pfk_cu lp pool bcc k a b Uk) as Rk. pose proof (SlotUpd.cuk_cu pool bcc k a b Rk) as R.
     assert (Ik : forall b0 z, SlotUpd.CUk pool bcc k b0 z -> SlotUpd.CU pool bcc k b0 z) by (intros b0 z [E | (E & X)]; [ left; exact E | right; split; [ exact E | lia ] ]).
-    apply (Aow _ a b (fun b0 q X => own_cu k b0 q (Ik b0 q X))); [ intros q D X; refine (Ocu DA q _ D (Ik _ _ X)); unfold DA; intros; lia | | | intros b0 z [E | (E & X)]; [ left; exact E | right; split; [ exact E | cbv beta in X |- *; lia ] ] | exact Rk
+    apply (Aow _ a b (fun b0 q X => own_cu k b0 q (Ik b0 q X))); [ intros q Dq X; refine (Ocu DA q _ Dq (Ik _ _ X)); unfold DA; intros; lia | | | intros b0 z [E | (E & X)]; [ left; exact E | right; split; [ exact E | cbv beta in X |- *; lia ] ] | exact Rk
       | intros (s0 & I0 & Es0 & X); exists s0; split; [ exact I0 | split; [ exact Es0 | exact (EmaCall.gh_cu lp bm bc oc0 SafeB pool bcc k s0 m0 a b Uk X) ] ] ].
     + apply (Stl _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 140 <= d < 144)); intros; lia | exact R ].
     + apply HIt. apply (Own _ _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 504 <= d < 512)); intros; lia | exact R ]. }
