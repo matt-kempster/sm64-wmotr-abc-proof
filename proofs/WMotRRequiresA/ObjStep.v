@@ -824,7 +824,7 @@ Section STEP.
   Lemma row_g : forall XF, cou_row XF -> cou_keeps_g (XN XF).
   Proof.
     intros XF K go pool bcc sb hd k st0 nb0 Hgo Hp Hbcc Hsb Hk Hst0 Nt.
-    split; [ exact (TurnTab.open_of_row lp pool (k * OW.OSZ) bcc _ (v_s st0) Nt (K go pool bcc sb hd k st0 nb0 Hgo Hp Hbcc Hsb Hk Hst0 Nt)) | ].
+    split; [ exact (K go pool bcc sb hd k st0 nb0 Hgo Hp Hbcc Hsb Hk Hst0 Nt) | ].
     intros m st w fl j fs' HI Hst HQ Hw Ho Sf Hfr la rs Sl R. unfold SpawnOw.fresh.
     destruct HI as (_ & _ & HP0 & _ & g & HG & _ & U & _).
     pose proof (kid_st _ _ kid_chk_ok st w Hst (ObjFamily.Qfam_live _ _ HQ) Hw Ho) as Kd.
@@ -2410,7 +2410,8 @@ Section STEP.
       pose proof HV0 as ((b0 & Hb0 & L0) & _).
       rewrite Lb in L0. injection L0 as Eb _. subst b0.
       assert (Ei : v_s st0 = id) by (eapply Genv.genv_vars_inj; [ exact Hb0 | exact Hb ]). rewrite Ei. exact Hid. }
-    pose proof (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0 (nt_at_tn pool k m st0 Hnt HV0)) as RK.
+    pose proof (nt_at_tn pool k m st0 Hnt HV0) as Ntn.
+    pose proof (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0 Ntn) as RK.
     (* the code after it (PostKeep, PROVED 2026-12-25 from obj_w's FLG) *)
     pose proof (PostKeep.post_keep_flg lp H12 Hsq bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gsv go pool bcc k
                   Hgo Hp Hbcc Hk st0 (Mem.nextblock m) (XF hd pool k) Hst0
@@ -2512,22 +2513,22 @@ Section STEP.
                 (fun E => Hsp (eq_sym E))
                 (INV go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
                 (INVX go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
-                (INVO go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k)) (ObjFamily.Qfam (v_s st0))
-                (ObjFamily.Qfam_closed (v_s st0))
+                (INVO go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k)) (TurnTab.Qout (v_s st0))
+                (TurnTab.Qout_closed (v_s st0))
                 (ObjInv.inv_scr lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hps st0 (Mem.nextblock m) (XF hd pool k))
                 (ObjInv.inv_cur lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
                 (ObjInv.inv_frame lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m) (XF hd pool k))
-                (ObjInv.inv_succ lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
-                (ObjInv.invx_succ lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
+                (fun st l st' m0 h1 h2 => ObjInv.inv_succ lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k) st l st' m0 h1 (proj1 h2))
+                (fun st w l st' m0 h1 h2 => ObjInv.invx_succ lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k) st w l st' m0 h1 (proj1 h2))
                 (ObjInv.invx_cur lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
                 (ObjInv.invx_frame lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m) (XF hd pool k))
                 Hsq Hp (NvTab.PVr lp)
                 (INVE go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
                 (ObjInv.inve_frame lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hpg Hbg st0 (Mem.nextblock m) (XF hd pool k))
                 (ObjInv.inve_inv lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
-                KR KPRE KPOST
+                KR KPRE (fun b le0 m0 t0 le0' m0' out st h1 h2 h3 h4 => KPOST b le0 m0 t0 le0' m0' out st h1 h2 h3 (proj1 h4))
                 (ObjInv.inv_free lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hgo Hp st0 (Mem.nextblock m) (XF hd pool k))
-                m t m' vr st0 Hst0 HQ0 HV0 HI Hev) as (st' & Hst' & HQ' & HV' & HI' & Hx).
+                m t m' vr st0 Hst0 (conj HQ0 Ntn) HV0 HI Hev) as (st' & Hst' & (HQ' & _) & HV' & HI' & Hx).
     (* the exit state follows a BREAK-type command: never in the pole window *)
     pose proof (ObjInv.ext_nW st' Hx) as Hnw.
     (* the slot's mesh at the exit: a box / lid slot is in ring 9 (sdyn <> 0), so
