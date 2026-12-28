@@ -223,6 +223,17 @@ Definition pinned_scripts : list ident :=
 Lemma flg_pinned : forall s, In s OW.flg_ids -> In s pinned_scripts.
 Proof. unfold OW.flg_ids, pinned_scripts. intros s Hs. cbn [In] in *. tauto. Qed.
 
+(* so are FIX's (by position: tauto compares the names) *)
+Lemma fix_pinned : forall s, In s OW.fix_ids -> In s pinned_scripts.
+Proof.
+  intros s [<- | [<- | [<- | [<- | [<- | []]]]]].
+  - do 2 right. left. reflexivity.
+  - do 3 right. left. reflexivity.
+  - do 1 right. left. reflexivity.
+  - do 9 right. left. reflexivity.
+  - do 5 right. left. reflexivity.
+Qed.
+
 (* the child's class: a live script at its first word, not pinned, in a
    ring other than the collision objects' 9 and 11, and a dry script when
    the ring is 12 *)
@@ -708,7 +719,7 @@ Proof.
       * apply (SK j Nj); ks.
   - (* FIX (2026-12-28): the child runs none of the scripts; the others' cells *)
     intros j Hj. apply Inw in Hj as [-> | Hj].
-    + apply OW.fix_other. intros id Hid. apply NR. unfold OW.fix_ids in Hid. unfold pinned_scripts. cbn [In] in Hid |- *. tauto.
+    + apply OW.fix_other. intros id Hid. exact (NR id (fix_pinned id Hid)).
     + pose proof (Nn j Hj) as Nj. apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | exact (Cfix j Hj) ].
       * intros id _. exact (runs_u ge pool m m' j (SK j Nj) id).
       * intros x R. destruct (Z.eq_dec x k) as [-> | Nx].
