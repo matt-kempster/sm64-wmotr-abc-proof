@@ -22,7 +22,7 @@ Module OW := ObjWorld.
 
 Definition turn_scripts : list ident :=
   [ OW.BOXS; OW.LIDS; behavior_data._bhv1UpWalking; behavior_data._bhvHidden1UpInPole; behavior_data._bhvWingCap; OW.TEXTS;
-    behavior_data._bhvMario ].
+    behavior_data._bhvMario; OW.H1SP; OW.WSPL ].
 Definition never_scripts : list ident :=
   [ behavior_data._bhvNormalCap ].
 Definition tn_list : list ident := turn_scripts ++ never_scripts.
@@ -36,6 +36,19 @@ Proof.
   intros s. unfold tn. rewrite existsb_exists. split.
   - intros (y & Hy & E). apply Pos.eqb_eq in E. subst y. exact Hy.
   - intros H. exists s. split; [ exact H | apply Pos.eqb_refl ].
+Qed.
+
+(* the scripts whose height obj_w pins (ObjWorld.sink_at, P14, P15) are turn
+   scripts: the keeper of a walked update never meets one *)
+Lemma tn_nsink : forall s, tn s = false -> ~ In s OW.sink_ids.
+Proof.
+  intros s N H. assert (T : tn s = true); [ | rewrite T in N; discriminate N ].
+  apply tn_in. unfold tn_list. apply in_or_app. left. destruct H as [<- | [<- | [<- | [<- | [<- | []]]]]].
+  - do 2 right. left. reflexivity.
+  - do 4 right. left. reflexivity.
+  - do 3 right. left. reflexivity.
+  - do 7 right. left. reflexivity.
+  - do 8 right. left. reflexivity.
 Qed.
 
 (* no command of a live script outside the two lists goes into one inside

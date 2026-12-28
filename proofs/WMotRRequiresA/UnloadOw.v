@@ -574,7 +574,7 @@ Proof.
   - (* MC2: every slot's fields from 104 on, the freed one's too *)
     apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | | exact Cmc ].
     + apply OW.lst_same. intros j a _ Ha. unfold OW.O_COLLS. rewrite <- !Z.add_assoc. apply Ku; ks.
-    + intros j _ R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
+    + intros j s0 _ _ R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
       rewrite (Ku Mint32 j OW.O_CMD) in R by ks. split; [ exact R | apply Ku; ks ].
     + (* the freed slot is no pole or cannon (N4) *)
       intros j Hj T F. assert (T0 : OW.pty pool m j) by (apply (OW.pty_eq pool m m' j); [ apply Ku; ks | exact T ]).
@@ -594,7 +594,7 @@ Proof.
     + apply (SK pool k m m' Ku j Nj); ks.
   - (* FIX (2026-12-28): the slots still listed *)
     intros j Hj. pose proof (Nn j Hj) as Nj.
-    apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | exact (Cfix j (Inw j Hj)) ].
+    apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | | exact (Cfix j (Inw j Hj)) ].
     + intros id _. exact (runs_u ge pool k m m' Ku j Nj id).
     + intros x R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
       rewrite (Ku Mint32 x OW.O_CMD) in R by ks. exact R.
@@ -603,4 +603,6 @@ Proof.
     + apply (SK pool k m m' Ku j Nj); ks.
     + apply (SK pool k m m' Ku j Nj); ks.
     + intros _. exact (KRs j Nj).
+    + apply (OW.sink_at_ext ge pool m m' j); [ intros s _; exact (runs_u ge pool k m m' Ku j Nj s) | ].
+      intros s _ _. split; [ | split ]; apply (SK pool k m m' Ku j Nj); ks.
 Qed.

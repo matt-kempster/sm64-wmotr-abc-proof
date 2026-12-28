@@ -83,8 +83,11 @@ Proof.
     intros _ i Hi. unfold PreKeep.PreHole, OW.O_FLAGS in *. cbn [size_chunk] in Hi. lia. }
   assert (HF : OW.flg_at G pool m0 k0 -> OW.flg_at G pool g1 k0).
   { apply (PreKeep.h_flg lp pool k0 PH NoP PreKeep.ph_B PreKeep.ph_S m0 g1 C). unfold PreKeep.PreHole; intros; lia. }
+  assert (HTm : OW.runs G pool m0 k0 OW.WSPL = true ->
+    Mem.load Mint32 g1 pool (oo + OW.O_TIMER) = Mem.load Mint32 m0 pool (oo + OW.O_TIMER)).
+  { intros R. exfalso. pose proof (proj1 (ObjStep.runs_Vo lp pool k0 m0 st0 OW.WSPL V) R) as E. rewrite E0 in E. vm_compute in E. discriminate E. }
   assert (P1 : Pc g1).
-  { apply (PreKeep.hole_pc lp H12 bm Hbm bc oc0 SafeB Hbc pool k0 Hp Hk0 PH NoP PreKeep.ph_B PreKeep.ph_R PreKeep.ph_S m0 g1 C H (fun la rs => X la rs) KT HF KF).
+  { apply (PreKeep.hole_pc lp H12 bm Hbm bc oc0 SafeB Hbc pool k0 Hp Hk0 PH NoP PreKeep.ph_B PreKeep.ph_R PreKeep.ph_S m0 g1 C H (fun la rs => X la rs) KT HF HTm KF).
     - intros gmo _ _ i Hi. unfold PreKeep.PreHole. lia.
     - intros b F. destruct F.
     - intros gp _ _ b F. destruct F. }
@@ -112,7 +115,7 @@ Proof.
   exists g1. split; [ exact Sg | split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ Sg); exact N | exact (conj U1 NV1) ] ].
 Qed.
 Lemma fam : forall st, In st vm_tab -> v_s st = MAR -> ObjFamily.Qfam (v_s st0) st.
-Proof. intros st I E. clear I. rewrite E0. unfold ObjFamily.Qfam. rewrite E. split; [ reflexivity | split; [ vm_compute; tauto | intros _; reflexivity ] ]. Qed.
+Proof. intros st I E. clear I. rewrite E0. unfold ObjFamily.Qfam. rewrite E. split; [ reflexivity | split; [ vm_compute; tauto | split; [ intros _; reflexivity | apply ObjFamily.nsink_b; vm_compute; reflexivity ] ] ]. Qed.
 Lemma nwp : forall st, v_s st = MAR -> ~ ObjInv.Wp st.
 Proof. intros st E (X & _). rewrite E in X. discriminate X. Qed.
 

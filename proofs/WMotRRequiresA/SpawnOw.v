@@ -217,21 +217,37 @@ Definition pinned_scripts : list ident :=
   [behavior_data._bhvStarSpawnCoordinates; OW.HSTARS; OW.BOXS; OW.LIDS; OW.MARIOS; OW.REDS;
    OW.CANS; OW.POLES; behavior_data._bhvJumpingBox;
    (* 2026-12-28: only the coin formation spawns it (its own, open, site: ObjWorld.fix_ok's P6) *)
-   OW.COINFS].
+   OW.COINFS;
+   (* 2026-12-28 (P14, P15): Mario's, the box's and the pole spawner's turns spawn these *)
+   behavior_data._bhv1UpWalking; behavior_data._bhvWingCap; behavior_data._bhvHidden1UpInPole; OW.H1SP; OW.WSPL].
+Lemma sink_pinned : forall s, In s OW.sink_ids -> In s pinned_scripts.
+Proof. intros s H. do 10 right. exact H. Qed.
 
 (* FLG's scripts are among them *)
 Lemma flg_pinned : forall s, In s OW.flg_ids -> In s pinned_scripts.
-Proof. unfold OW.flg_ids, pinned_scripts. intros s Hs. cbn [In] in *. tauto. Qed.
+Proof.
+  intros s [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | H]]]]]]]].
+  - do 5 right. left. reflexivity.
+  - do 1 right. left. reflexivity.
+  - do 7 right. left. reflexivity.
+  - do 6 right. left. reflexivity.
+  - do 3 right. left. reflexivity.
+  - do 4 right. left. reflexivity.
+  - do 2 right. left. reflexivity.
+  - do 8 right. left. reflexivity.
+  - exact (sink_pinned s H).
+Qed.
 
 (* so are FIX's (by position: tauto compares the names) *)
 Lemma fix_pinned : forall s, In s OW.fix_ids -> In s pinned_scripts.
 Proof.
-  intros s [<- | [<- | [<- | [<- | [<- | []]]]]].
+  intros s [<- | [<- | [<- | [<- | [<- | H]]]]].
   - do 2 right. left. reflexivity.
   - do 3 right. left. reflexivity.
   - do 1 right. left. reflexivity.
   - do 9 right. left. reflexivity.
   - do 5 right. left. reflexivity.
+  - exact (sink_pinned s H).
 Qed.
 
 (* the child's class: a live script at its first word, not pinned, in a
@@ -695,8 +711,9 @@ Proof.
       assert (Ejk : j = km) by exact (eq_sym (OW.slot_v_inj pool km j Rkm Hj (some_inj _ _ Lg'))).
       subst j. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Le |- *.
       rewrite (SK km Nkm) in Le by ks. exact Le.
-    + intros j _ R. destruct (Z.eq_dec j k) as [-> | Nj].
-      * exfalso. rewrite (NR OW.REDS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R. discriminate R.
+    + intros j s0 _ Es R. destruct (Z.eq_dec j k) as [-> | Nj].
+      * exfalso. rewrite (NR s0) in R; [ discriminate R | ].
+        destruct Es as [-> | ->]; [ do 5 right; left; reflexivity | do 7 right; left; reflexivity ].
       * rewrite (runs_u ge pool m m' j (SK j Nj)) in R. split; [ exact R | apply (SK j Nj); ks ].
     + (* the child has no such type *)
       intros j _ T F. destruct (Z.eq_dec j k) as [-> | Nj].
@@ -720,7 +737,7 @@ Proof.
   - (* FIX (2026-12-28): the child runs none of the scripts; the others' cells *)
     intros j Hj. apply Inw in Hj as [-> | Hj].
     + apply OW.fix_other. intros id Hid. exact (NR id (fix_pinned id Hid)).
-    + pose proof (Nn j Hj) as Nj. apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | exact (Cfix j Hj) ].
+    + pose proof (Nn j Hj) as Nj. apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | | exact (Cfix j Hj) ].
       * intros id _. exact (runs_u ge pool m m' j (SK j Nj) id).
       * intros x R. destruct (Z.eq_dec x k) as [-> | Nx].
         -- rewrite (NR OW.HSTARS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R. discriminate R.
@@ -729,4 +746,6 @@ Proof.
       * apply (SK j Nj); ks.
       * apply (SK j Nj); ks.
       * intros _. exact (KRs j Nj).
+      * apply (OW.sink_at_ext ge pool m m' j); [ intros s _; exact (runs_u ge pool m m' j (SK j Nj) s) | ].
+        intros s _ _. split; [ | split ]; apply (SK j Nj); ks.
 Qed.

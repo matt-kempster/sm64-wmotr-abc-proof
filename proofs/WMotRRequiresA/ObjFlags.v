@@ -1,7 +1,7 @@
 (* ======================================================================= *)
 (* ObjFlags.v -- FLG (ObjWorld.ow_flg): the script commands keep it.        *)
 (* (GOAL 2 objects, 2026-12-25.)                                            *)
-(*   flg_sp / flg_sp'   ObjWorld.flg_ids = BhvStep.sp_scripts as sets        *)
+(*   flg_sp / flg_sp'   ObjWorld.flg_ids = BhvStep.sp_scripts + sink_ids    *)
 (*   sp_fam, flg_fam'   a script family is special (has a mask) as a whole   *)
 (*   f1_ok      the script commands: the only one of flg_ids' reachable     *)
 (*              words writing field 1 (oFlags) is OR_INT, its mask off msk   *)
@@ -46,7 +46,7 @@ Qed.
 (* ---- the script lists ---- *)
 Lemma flg_sp : forallb (fun s => existsb (Pos.eqb s) OW.flg_ids) BhvStep.sp_scripts = true.
 Proof. vm_compute. reflexivity. Qed.
-Lemma flg_sp' : forallb (fun s => existsb (Pos.eqb s) BhvStep.sp_scripts) OW.flg_ids = true.
+Lemma flg_sp' : forallb (fun s => existsb (Pos.eqb s) BhvStep.sp_scripts || existsb (Pos.eqb s) OW.sink_ids) OW.flg_ids = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma sp_split : forallb (fun s => Pos.eqb s OW.REDS || existsb (Pos.eqb s) OW.sp_scripts) BhvStep.sp_scripts = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -83,7 +83,9 @@ Lemma flg_fam' : forall s0 st, ObjFamily.Qfam s0 st -> In s0 OW.flg_ids ->
 Proof.
   intros s0 st HQ H.
   assert (H' : In (v_s st) OW.flg_ids).
-  { pose proof (sp_fam' s0 st HQ (proj1 (forallb_forall _ _) flg_sp' s0 H)) as E. apply ex_in in E.
+  { pose proof (proj1 (forallb_forall _ _) flg_sp' s0 H) as E0. cbv beta in E0.
+    apply orb_prop in E0 as [E0 | E0]; [ | destruct (ObjFamily.Qfam_ns0 _ _ HQ (proj1 (ex_in _ _) E0)) ].
+    pose proof (sp_fam' s0 st HQ E0) as E. apply ex_in in E.
     exact (proj1 (ex_in _ _) (proj1 (forallb_forall _ _) flg_sp _ E)). }
   split; [ exact H' | exact (proj2 (ObjVmSwap.flg_fam s0 st HQ H')) ].
 Qed.

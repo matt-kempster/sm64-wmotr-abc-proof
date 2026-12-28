@@ -138,6 +138,9 @@ Section HOLE.
   Hypothesis KT : OW.can_traj G pool g k0 -> OW.can_traj G pool g1 k0.
   (* FLG (2026-12-25): SPW does not name oFlags *)
   Hypothesis HFl : OW.flg_at G pool g k0 -> OW.flg_at G pool g1 k0.
+  (* 2026-12-28 (P14): nor oTimer, read of a water splash *)
+  Hypothesis HTm : OW.runs G pool g k0 OW.WSPL = true ->
+    Mem.load Mint32 g1 pool (k0 * OW.OSZ + OW.O_TIMER) = Mem.load Mint32 g pool (k0 * OW.OSZ + OW.O_TIMER).
   (* bit 0 of the slot's activeFlags kept; the gfx height off the hole at
      Mario's slot *)
   Hypothesis KF : SlotHole.fb0 g1 pool (k0 * OW.OSZ) = SlotHole.fb0 g pool (k0 * OW.OSZ).
@@ -145,9 +148,9 @@ Section HOLE.
     Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0) -> forall i, 36 <= i < 40 -> ~ Hole i.
 
   Lemma h_ow : OW.obj_w G bm g1.
-  Proof using HB HC HP HR HS Hbm_sym Hpool Hring KT KF HFl.
+  Proof using HB HC HP HR HS Hbm_sym Hpool Hring KT KF HFl HTm.
     pose proof HP as (_ & _ & _ & _ & _ & How).
-    refine (SlotHole.obj_w_hole g g1 G pool k0 h_k KT KF Hpool bm _ _ _ _ _ _ Hring HFl How).
+    refine (SlotHole.obj_w_hole g g1 G pool k0 h_k KT KF Hpool bm _ _ _ _ _ _ Hring HFl HTm How).
     - intros id b _ Hn Hs. apply (h_sym id b Hs). intros ->. vm_compute in Hn. discriminate Hn.
     - intros Cso Cls. apply (GsfrKeep.surf_obj_own G pool g g1); [ | exact h_dyn | | exact Cls | exact Cso ].
       + intros id b Hin Hs. apply (h_sym id b Hs).
@@ -847,6 +850,7 @@ Section PRE.
   Hypothesis Hbp : bcc <> pool.
   Variables (st0 : vst) (nb0 : block) (X : mem -> Prop).
   Hypothesis Hst0 : In st0 vm_tab.
+  Hypothesis Hnsk : ~ In (v_s st0) OW.sink_ids.
   (* the ghost fact puts the slot in a ring and carries across the hole *)
   Hypothesis Xr : forall g la rs, X g -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
     OW.rings g pool la = Some rs -> In k0 (concat rs).
@@ -877,11 +881,16 @@ Section PRE.
       intros _ i Hi. unfold PreHole, OW.O_FLAGS in *. cbn [size_chunk] in Hi. lia. }
     assert (HF0 : OW.flg_at G pool g k0 -> OW.flg_at G pool g1 k0).
     { apply (h_flg lp pool k0 PreHole NoP ph_B ph_S g g1 CHg). unfold PreHole; intros; lia. }
+    assert (HTm0 : OW.runs G pool g k0 OW.WSPL = true ->
+      Mem.load Mint32 g1 pool (k0 * OW.OSZ + OW.O_TIMER) = Mem.load Mint32 g pool (k0 * OW.OSZ + OW.O_TIMER)).
+    { intros R. exfalso. apply Hnsk. destruct HVg as ((b0 & Hb0 & L0) & _). unfold OW.runs, OW.ld32 in R.
+      rewrite CM.load_eq, L0 in R. unfold OW.sym_is in R. destruct (Genv.find_symbol G OW.WSPL) as [b1 |] eqn:E1; [ | discriminate R ].
+      apply Pos.eqb_eq in R. subst b1. rewrite (Genv.genv_vars_inj _ _ _ Hb0 E1). exact OW.wspl_sink. }
     assert (HG0 : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo ->
       Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0) -> forall i, 36 <= i < 40 -> ~ PreHole i)
       by (intros ? _ _ i Hi; unfold PreHole; lia).
     assert (HP1 : Pobjc g1) by exact (hole_pc lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool k0 Hpool Hk0 PreHole NoP ph_B ph_R ph_S
-      g g1 CHg HP (fun la rs => Xr g la rs HX) KT HF0 KF0 HG0
+      g g1 CHg HP (fun la rs => Xr g la rs HX) KT HF0 HTm0 KF0 HG0
       (fun b F => False_ind _ F) (fun _ _ _ b F => False_ind _ F)).
     apply ObjInv.inve_inv. split; [ exact Est | split; [ exact H14 | split; [ | split; [ exact Hc1 | ] ] ] ].
     - rewrite (proj2 (proj2 CHm)). exact Hn.

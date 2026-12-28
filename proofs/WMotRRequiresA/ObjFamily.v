@@ -239,20 +239,23 @@ Proof.
 Qed.
 
 Definition Qfam (s0 : ident) (st : vst) : Prop :=
-  CL (v_s st) = CL s0 /\ In (v_s st) OW.live_bhvs /\ (s0 = MARIO -> v_s st = MARIO).
+  CL (v_s st) = CL s0 /\ In (v_s st) OW.live_bhvs /\ (s0 = MARIO -> v_s st = MARIO)
+  (* 2026-12-28 (P14, P15): the update is walked, so it is no turn script
+     whose height obj_w pins (ObjWorld.sink_ids; TurnTab.turn_scripts) *)
+  /\ ~ In s0 OW.sink_ids.
 
 Theorem Qfam_closed : forall s0 st l st', In st vm_tab -> Qfam s0 st -> succs st = Some l -> In st' l ->
   Qfam s0 st'.
 Proof.
-  intros s0 st l st' Hst (Ec & Hl & Hm) Hs Hin.
+  intros s0 st l st' Hst (Ec & Hl & Hm & Hns) Hs Hin.
   pose proof (fam_chk_step _ _ _ _ _ fam_chk_ok st l st' Hst Hl Hs Hin) as E.
-  split; [ rewrite E; exact Ec | split ].
+  split; [ rewrite E; exact Ec | split; [ | split; [ | exact Hns ] ] ].
   - exact (proj2 (g_lv OW.sp_scripts ObjCensus.live12 OW.live_bhvs OW.pbc_ids _ _ E) Hl).
   - intros E0. exact (mario_step st l st' Hst (Hm E0) Hs Hin).
 Qed.
 
 Lemma Qfam_mario : forall s0 st, Qfam s0 st -> s0 = MARIO -> v_s st = MARIO.
-Proof. intros s0 st (_ & _ & H) E. exact (H E). Qed.
+Proof. intros s0 st (_ & _ & H & _) E. exact (H E). Qed.
 
 Lemma Qfam_live : forall s0 st, Qfam s0 st -> In (v_s st) OW.live_bhvs.
 Proof. intros s0 st (_ & H & _). exact H. Qed.
@@ -287,12 +290,15 @@ Proof. intros s0 st (E & _). exact (g_cfs _ _ _ _ _ _ E). Qed.
 Lemma Qfam_sink : forall s0 st x, In x OW.sink_ids -> Qfam s0 st -> (v_s st = x <-> s0 = x).
 Proof. intros s0 st x Hx (E & _). exact (g_sink _ _ _ _ _ _ _ Hx E). Qed.
 
-Lemma Qfam_nsink : forall s0 st, Qfam s0 st -> (In (v_s st) OW.sink_ids <-> In s0 OW.sink_ids).
+Lemma Qfam_ns0 : forall s0 st, Qfam s0 st -> ~ In s0 OW.sink_ids.
+Proof. intros s0 st (_ & _ & _ & H). exact H. Qed.
+Lemma Qfam_ns : forall s0 st, Qfam s0 st -> ~ In (v_s st) OW.sink_ids.
 Proof.
-  intros s0 st HQ. split; intros H.
-  - rewrite (proj1 (Qfam_sink s0 st _ H HQ) eq_refl). exact H.
-  - rewrite (proj2 (Qfam_sink s0 st _ H HQ) eq_refl). exact H.
+  intros s0 st HQ H. apply (Qfam_ns0 s0 st HQ). rewrite (proj1 (Qfam_sink s0 st _ H HQ) eq_refl). exact H.
 Qed.
 
-Lemma Qfam_start : forall s0 st, v_s st = s0 -> In s0 OW.live_bhvs -> Qfam s0 st.
-Proof. intros s0 st <- H. split; [ reflexivity | split; [ exact H | intros E; exact E ] ]. Qed.
+Lemma Qfam_start : forall s0 st, v_s st = s0 -> In s0 OW.live_bhvs -> ~ In s0 OW.sink_ids -> Qfam s0 st.
+Proof. intros s0 st <- H N. split; [ reflexivity | split; [ exact H | split; [ intros E; exact E | exact N ] ] ]. Qed.
+(* a script that is none of them, by computation *)
+Lemma nsink_b : forall s, memi s OW.sink_ids = false -> ~ In s OW.sink_ids.
+Proof. intros s E H. apply memi_in in H. rewrite E in H. discriminate H. Qed.
