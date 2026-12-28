@@ -1,7 +1,6 @@
 (* ======================================================================= *)
 (* NativeRunTab.v -- the table NativeRun's checker is run on, and the sites  *)
 (* it clears (GOAL 2 objects).                                               *)
-(*   so_par     spawn_object runs only with a pointer as parent              *)
 (*   good_so    spawn_object's contract, from NativeSpawn.spawn_step         *)
 (*   ENTS       the bodies, callees first; ents_ok: all accepted (computed)  *)
 (*   run_keep   native_res_on at NativeSweep.spawn_sites                     *)
@@ -22,33 +21,7 @@ Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
 Import NativeRun.
 
-(* ---- spawn_object's parent is a pointer ---- *)
-Section PAR.
-  Variable lp : Clight.program.
-  Hypothesis H12 : linked12 lp.
-  Notation G := (lp_ge lp).
-  Let Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv G) ! id = Some co := Hcs lp H12.
-  Ltac go := repeat first [ exact I | stp | progress evs | (let E := fresh "E" in intros E; discriminate E) | (apply cst_any; intro) | lazymatch goal with |- forall (_ : val) (_ : mem), _ => fail | |- forall _ : val, _ => intro end ].
-  Lemma cp_np : forall m vd i t m' vr, eval_funcall function_entry2 G m (Internal OH.f_obj_copy_pos) [vd; Vint i] t m' vr -> False.
-  Proof using Hcenv. intros m vd i t m' vr H. fstart OH.f_obj_copy_pos. go. all: match goal with |- ?g => idtac "LEFT" g end. Qed.
-  Lemma cpa_np : forall m vd i t m' vr, eval_funcall function_entry2 G m (Internal OH.f_obj_copy_pos_and_angle) [vd; Vint i] t m' vr -> False.
-  Proof using H12 Hcenv.
-    intros m vd i t m' vr H. pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_cp) as F.
-    fstart OH.f_obj_copy_pos_and_angle. go. callee F m1 E1. destruct (cp_np _ _ _ _ _ _ E1).
-  Qed.
-  Lemma so_np : forall m vp mdl vs t m' vr, eval_funcall function_entry2 G m (Internal OH.f_spawn_object) [vp; mdl; vs] t m' vr ->
-    (forall b o, vp <> Vptr b o) -> False.
-  Proof using H12 Hcenv.
-    intros m vp mdl vs t m' vr H N.
-    pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_soo) as F1.
-    pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_cpa) as F2.
-    destruct vp as [ | i | i | f | f | b o ]; [ .. | exact (N b o eq_refl) ];
-      (fstart OH.f_spawn_object; go; callee F1 m1 E1; go; callee F2 m2 E2; destruct (cpa_np _ _ _ _ _ _ E2)).
-  Qed.
-End PAR.
-
 (* ---- the table: callees first ---- *)
-Definition ENT := (ident * function * (list kd * kd))%type.
 Definition ENTS1 : list ENT :=
   [ (BS._random_u16, BS.f_random_u16, ([], KI));
     (BS._random_float, BS.f_random_float, ([], KI));
@@ -88,27 +61,7 @@ Definition NATS : list (ident * nat * ident * function) :=
     (behavior_data._bhvWaterDroplet, 4%nat, BA._bhv_water_droplet_loop, BA.f_bhv_water_droplet_loop) ].
 Definition CE := prog_comp_env BA.prog.
 Definition T0 : ctab := [(OH._spawn_object, ([KO; KM; KS], KO))].
-Fixpoint tab_runc (ce : composite_env) (T : ctab) (l : list ENT) : list bool * ctab :=
-  match l with
-  | [] => ([], T)
-  | (f, fn, (ks, rk)) :: l' => let b := chk_fun ce T fn ks rk in
-      let '(bs, T') := tab_runc ce (if b then (f, (ks, rk)) :: T else T) l' in (b :: bs, T')
-  end.
 Notation tab_run := (tab_runc CE).
-(* the site's script: no ring 12 script, no terrain-stage script, none that obj_w pins *)
-Definition fam_okt (l1 l2 l3 : list ident) (s : ident) : bool :=
-  negb (existsb (Pos.eqb s) l1) && negb (mem_i s l2) && negb (mem_i s l3).
-Lemma fam_split : forall l1 l2 l3 s, fam_okt l1 l2 l3 s = true ->
-  existsb (Pos.eqb s) l1 = false /\ ~ List.In s l2 /\ ~ List.In s l3.
-Proof.
-  intros l1 l2 l3 s Fam. unfold fam_okt in Fam. apply andb_prop in Fam as [Fam F3]. apply andb_prop in Fam as [F1 F2].
-  apply negb_true_iff in F1, F2, F3.
-  assert (NI : forall l, mem_i s l = false -> ~ List.In s l).
-  { intros l E Ix. unfold ObjSelf.mem_i in E. assert (T : existsb (Pos.eqb s) l = true)
-      by (apply existsb_exists; exists s; split; [ exact Ix | apply Pos.eqb_refl ]).
-    first [ rewrite T in E; discriminate E | exact (eq_true_false_abs _ T E) ]. }
-  exact (conj F1 (conj (NI _ F2) (NI _ F3))).
-Qed.
 (* over variable lists: with the real ones in the term a Qed that splits it does not end *)
 Notation fam_ok := (fam_okt BhvStep.sp_scripts ObjCensus.live12 [OW.BOXS; OW.LIDS; OW.COINF]).
 Definition T1 : ctab := Eval vm_compute in snd (tab_run T0 ENTS1).
