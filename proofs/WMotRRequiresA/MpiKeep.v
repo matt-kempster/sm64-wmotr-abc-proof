@@ -430,7 +430,7 @@ Section MK.
     Proof.
       intros HU HA. pose proof FW as (Ha & Hw & Hm & Hd & Hf & _ & Haw & Hl).
       split.
-      { intros v Lv. destruct (proj1 (proj2 HI) v Lv) as [L | I]; [exact (Ha v L) | exact (IF.mpi_acts_noA _ I)]. }
+      { intros v Lv. destruct (proj1 (proj1 (proj2 HI)) v Lv) as [L | I]; [exact (Ha v L) | exact (IF.mpi_acts_noA _ I)]. }
       split; [exact (mk_world Hf Hw) |].
       split; [exact (mk_mobj Hm) |]. split; [rewrite (mk_adown Hf); exact Hd |].
       split; [exact (mk_ffw Hf) |]. split; [exact HU |].
@@ -512,6 +512,13 @@ Section MK.
             exact (proj2 (CP pb oo0 Hmo) i cb co Hi Hl2).
       Qed.
 
+      (* the action and usedObj are the entry's *)
+      Lemma ms_use : forall mk : Prop, @MarioFoot.use_ok mk bm m m'.
+      Proof.
+        intros mk a La Ha. left. rewrite ms_bm in La by (intros ? ?; cbn [size_chunk] in *; lia). split; [exists a; exact (conj La Ha) |].
+        unfold MarioFoot.same. sb. reflexivity.
+      Qed.
+
       Theorem ms_all :
         fworld lp bm m' /\ coll_slots bm m'
         /\ (forall c, read_cells bm m c -> read_cells bm m' c)
@@ -527,6 +534,9 @@ Section MK.
       Qed.
     End SAME.
 
+    Lemma ms_use1 : BX = 1 -> forall mk : Prop, @MarioFoot.use_ok mk bm m m'.
+    Proof. intros B1. apply ms_use. intros ch z H. apply LXm. intros j Hj. specialize (H j Hj). unfold IF.bm_prot in *. lia. Qed.
+
     Theorem ms_all1 : BX = 1 ->
         fworld lp bm m' /\ coll_slots bm m'
         /\ (forall c, read_cells bm m c -> read_cells bm m' c)
@@ -540,9 +550,9 @@ Section MK.
     Qed.
 
     (* Mario's footprint: a slot he collides may change its oInteractStatus, no other cell of another object moves *)
-    Lemma mk_MF : used_slot bm m' -> forall tk : Prop, @MarioFoot.dlg_ok tk bm m m' -> @MarioFoot.MFtg tk True ge bm m m'.
+    Lemma mk_MF : used_slot bm m' -> @MarioFoot.use_ok True bm m m' -> forall tk : Prop, @MarioFoot.dlg_ok tk bm m m' -> @MarioFoot.MFtg tk True ge bm m m'.
     Proof.
-      intros US tk DLG. pose proof FW as (_ & _ & _ & _ & Hf & _ & _ & HL).
+      intros US USE tk DLG. pose proof FW as (_ & _ & _ & _ & Hf & _ & _ & HL).
       pose proof (us km Hkm) as Uk. pose proof HI as (U & _).
       assert (Nbp : bm <> pb) by exact (IF.bm_pb lp bm pb Hbm Hpb).
       assert (KP : forall k d ch, 0 <= d -> d + size_chunk ch <= 608 ->
@@ -585,7 +595,7 @@ Section MK.
       - intros i Hi. rewrite Uk, <- Z.add_assoc. apply KP; unfold COLL_OFF; cbn [size_chunk]; [lia | lia |].
         intros j Hj. unfold IF.slot_prot. lia.
       - rewrite Uk. apply KP; cbn [size_chunk]; [lia | lia |]. intros i Hi. unfold IF.slot_prot. lia.
-      - split; intros _; [exact US | exact DLG].
+      - split; [intros _; exact US | split; intros _; [exact DLG | exact USE]].
       - intros _ k d ch Rk N I. pose proof (MarioFoot.mf_cells_in _ _ I) as (D1 & D2).
         assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).
         assert (D3 : d + size_chunk ch <= 308 \/ 312 <= d).
@@ -602,7 +612,7 @@ Section MK.
       - intros _ k d ch Rk N (D1 & D2 & D3). assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).
         unfold MarioFoot.MF_IST in D3. apply KP; [exact D1 | exact D2 |]. intros i Hi. unfold IF.slot_prot. do 9 right. left. split; [exact Nk | lia].
       - intros d ch I. rewrite Uk.
-        assert (B : (4 <= d /\ d + size_chunk ch <= 136) \/ (140 <= d /\ d + size_chunk ch <= 144) \/ (460 <= d /\ d + size_chunk ch <= 504)
+        assert (B : (0 <= d /\ d + size_chunk ch <= 136) \/ (304 <= d /\ d + size_chunk ch <= 308) \/ (332 <= d /\ d + size_chunk ch <= 336) \/ (140 <= d /\ d + size_chunk ch <= 144) \/ (460 <= d /\ d + size_chunk ch <= 504)
                     \/ (524 <= d /\ d + size_chunk ch <= 528) \/ (604 <= d /\ d + size_chunk ch <= 608) \/ (160 <= d /\ d + size_chunk ch <= 172)).
         { clear - I. unfold FfKeepCheck.own_cells in I. cbn [In] in I.
           repeat (destruct I as [I | I]; [injection I as <- <-; cbn [size_chunk]; lia |]). destruct I. }
@@ -617,6 +627,13 @@ Section MK.
         + exact S.
         + intros ->. pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as X. vm_compute in X. discriminate X.
         + intros ->. pose proof (Genv.genv_vars_inj _ _ _ S Hpb) as X. vm_compute in X. discriminate X.
+      - intros pool mo z M I. rewrite Hmo in M. injection M as <- <-. unfold MarioFoot.ST_CELLS in I. cbn [In] in I.
+        assert (KB : z = 124 \/ z = 132 -> MarioFoot.same m m' Mint32 bm z).
+        { intros Z. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hbm)). intros i Hi.
+          apply (IF.nfp_bm lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn). unfold IF.bm_prot. cbn [size_chunk] in Hi. lia. }
+        assert (KO : z = 120 \/ z = 128 -> MarioFoot.same m m' Mint32 bm z \/ exists k, 0 <= k < 240 /\ Mem.load Mint32 m' bm z = Some (Vptr pb (Ptrofs.repr (k * 608)))).
+        { intros Z. destruct (proj2 (proj1 (proj2 HI)) z Z) as [E | (k & C & L)]; [left; exact E | right; exists k; exact (conj (proj1 C) L)]. }
+        destruct I as [<- | [<- | [<- | [<- | []]]]]; [apply KO; auto | left; apply KB; auto | apply KO; auto | left; apply KB; auto].
     Qed.
   End STEP.
 End MK.

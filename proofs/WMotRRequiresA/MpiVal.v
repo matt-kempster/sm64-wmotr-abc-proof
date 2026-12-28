@@ -294,6 +294,7 @@ Section VK.
     split.
     { apply (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI).
       { intros a L Ia. rewrite La in L. injection L as <-. exfalso. exact (Nu Ia). }
+      { intros a L Ia. rewrite La in L. injection L as <-. exfalso. exact (Nu Ia). }
       apply (MarioFoot.dlg_act bm m m' a' La). intros I. destruct (HD I) as [-> | T]; [left; exact C1 | right; exact T]. }
     split.
     { apply (MK.mk_fworld lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK).
@@ -341,7 +342,7 @@ Section VK.
     { apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ K (Vb _ _ Hpb)). intros i Hi. right. split; [reflexivity |].
       apply HP. rewrite (us km Hkm) in Hi. unfold POLEPOS_OFF, RAW_OFF in Hi. cbn in Hi. lia. }
     destruct (MK.ms_all lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK S1 S2) as (A & B & C & D & E).
-    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI (proj2 B) _ (dlg_c bm m m' c Hc (C c Hc))) |].
+    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI (proj2 B) (MK.ms_use lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI S1 True) _ (dlg_c bm m m' c Hc (C c Hc))) |].
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
     exists c. split; [exact (C c Hc) | split; [apply rt_refl | reflexivity]].
   Qed.

@@ -128,7 +128,7 @@ Section MR.
   Proof.
     intros km m m' c (Hkm & Hmo & _) FW (CS & SK) HF Hc HI HK.
     destruct (MK.ms_all1 lp bm pb Hbm Hpb km 1 m m' Hkm Hmo CS FW HI HK eq_refl) as (A & B & C & D & E).
-    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI (proj2 B) _ (dlg_c m m' c Hc (C c Hc))) |].
+    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI (proj2 B) (MK.ms_use1 lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI eq_refl True) _ (dlg_c m m' c Hc (C c Hc))) |].
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
     exists c. split; [exact (C c Hc) | split; [apply rt_refl | reflexivity]].
   Qed.
@@ -212,6 +212,17 @@ Section MR.
   Qed.
 
   (* ==================================================================== *)
+  (* the pole / cannon the call stores in usedObj, for MarioFoot.mf_use *)
+  Lemma use_coll : forall km k m m' ty, AT km m -> IF.coll_at pb km m k -> Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
+    Int.unsigned ty = INTERACT_POLE \/ Int.unsigned ty = INTERACT_CANNON_BASE ->
+    Mem.load Mint32 m' bm USED_OFF = Some (Vptr pb (Ptrofs.repr (k * 608))) -> @MarioFoot.use_ok True bm m m'.
+  Proof.
+    intros km k m m' ty (Hkm & Hmo & Hcl) Hk Lt Ty LU a _ _. right. split; [exact Logic.I |].
+    pose proof (IF.coll_ne pb km m Hcl k Hk) as Nk. destruct Hk as (Rk & n & i & Ln & Hi & Hi4 & Li). change IF.NSL with 240 in *. change IF.SLOT with 608 in *.
+    exists pb, (Ptrofs.repr (km * 608)), k, ty. split; [exact Hmo | split; [exact Rk | split; [unfold MarioFoot.apart_mo; rewrite (us km Hkm); lia |]]].
+    split; [| exact (conj Lt (conj Ty LU))]. exists n, i. rewrite (us km Hkm). unfold NUMCOLL_OFF, COLL_OFF. auto.
+  Qed.
+
   (* a collided object's own data *)
   Lemma coll_ok : forall km k m ty, fworld lp bm m -> AT km m -> IF.coll_at pb km m k ->
     Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
@@ -275,6 +286,7 @@ Section MR.
     split.
     { apply (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI).
       { intros a La _. exists pb, (Ptrofs.repr (km * 608)), k. split; [exact Hkr | split; [exact Lmo | exact LU]]. }
+      { exact (use_coll km k m m' ty HA Hk Lt (or_introl Ety) LU). }
       apply (MarioFoot.dlg_none bm m m' _ LA). destruct Hw as [-> | ->]; vm_compute; reflexivity. }
     split.
     { apply (MK.mk_fworld lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK).
@@ -344,6 +356,7 @@ Section MR.
     split.
     { apply (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI).
       { intros a La _. exists pb, (Ptrofs.repr (km * 608)), k. split; [exact Hkr | split; [exact Lmo | exact LU]]. }
+      { exact (use_coll km k m m' ty HA Hk Lt (or_intror Ety) LU). }
       apply (MarioFoot.dlg_none bm m m' _ LA). vm_compute. reflexivity. }
     split.
     { apply (MK.mk_fworld lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK).

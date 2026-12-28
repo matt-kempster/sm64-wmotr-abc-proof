@@ -373,7 +373,7 @@ Proof.
   injection H as <-. apply Z.eqb_refl.
 Qed.
 
-(* a byte range of Mario's state the handlers may write: off heldObj,
+(* a byte range of Mario's state the handlers may write: off interactObj / usedObj (written only as s_obj), heldObj,
    riddenObj / marioObj and collidedObjInteractTypes; off the action cell
    (written only through act_rhs) *)
 Definition bm_ok (lo len : Z) : bool :=
@@ -381,13 +381,15 @@ Definition bm_ok (lo len : Z) : bool :=
   && ((lo + len <=? 12) || (16 <=? lo)) && ((lo + len <=? 124) || (128 <=? lo))
   && ((lo + len <=? 132) || (140 <=? lo)) && ((lo + len <=? 164) || (168 <=? lo))
   && (4 <=? lo) && ((lo + len <=? 96) || (120 <=? lo)) && ((lo + len <=? 140) || (164 <=? lo))
-  && ((lo + len <=? 192) || (200 <=? lo)) && ((lo + len <=? 60) || (64 <=? lo)) && ((lo + len <=? 68) || (72 <=? lo)).
+  && ((lo + len <=? 192) || (200 <=? lo)) && ((lo + len <=? 60) || (64 <=? lo)) && ((lo + len <=? 68) || (72 <=? lo))
+  && ((lo + len <=? 120) || (124 <=? lo)) && ((lo + len <=? 128) || (132 <=? lo)).
 
 Lemma bm_ok_e : forall lo len, bm_ok lo len = true ->
   0 <= lo /\ lo + len <= 1024 /\ (lo + len <= 12 \/ 16 <= lo)
   /\ (lo + len <= 124 \/ 128 <= lo) /\ (lo + len <= 132 \/ 140 <= lo) /\ (lo + len <= 164 \/ 168 <= lo)
   /\ 4 <= lo /\ (lo + len <= 96 \/ 120 <= lo) /\ (lo + len <= 140 \/ 164 <= lo)
-  /\ (lo + len <= 192 \/ 200 <= lo) /\ (lo + len <= 60 \/ 64 <= lo) /\ (lo + len <= 68 \/ 72 <= lo).
+  /\ (lo + len <= 192 \/ 200 <= lo) /\ (lo + len <= 60 \/ 64 <= lo) /\ (lo + len <= 68 \/ 72 <= lo)
+  /\ (lo + len <= 120 \/ 124 <= lo) /\ (lo + len <= 128 \/ 132 <= lo).
 Proof.
   intros lo len H. unfold bm_ok in H.
   repeat rewrite andb_true_iff in H. repeat rewrite orb_true_iff in H.
@@ -525,6 +527,9 @@ Definition act_rhs (c : HC) (rhs : expr) : bool :=
   | _ => false
   end.
 
+(* m->interactObj := o, m->usedObj := o *)
+Definition obj_rhs (rhs : expr) : bool := match rhs with Etempvar x t => Pos.eqb x INT._o && teq t tObjx | _ => false end.
+
 (* m->f := rhs *)
 Definition s_mf (c : HC) (lv rhs : expr) : bool :=
   match mfld lv with
@@ -532,6 +537,7 @@ Definition s_mf (c : HC) (lv rhs : expr) : bool :=
       match access_mode ty, fo_get INT._MarioState f with
       | By_value ch, Some d =>
           bm_ok d (size_chunk ch) || (Z.eqb d 12 && teq ty tuint && act_rhs c rhs)
+          || ((Z.eqb d 120 || Z.eqb d 128) && teq ty tObjx && obj_rhs rhs)
       | _, _ => false
       end
   | None => false
@@ -565,7 +571,9 @@ Definition raw_mo_ok (idx : Z) : bool :=
   && ((lo + 4 <=? 160) || (172 <=? lo))
   && ((lo + 4 <=? 308) || (312 <=? lo))
   (* oFlags, respawnInfo (MarioFoot.mf_his) *)
-  && ((lo + 4 <=? 140) || (144 <=? lo)) && ((lo + 4 <=? 604) || (608 <=? lo)).
+  && ((lo + 4 <=? 140) || (144 <=? lo)) && ((lo + 4 <=? 604) || (608 <=? lo))
+  (* oAction *)
+  && ((lo + 4 <=? 332) || (336 <=? lo)).
 Definition s_raw (c : HC) (lv : expr) : bool :=
   match raw_shape lv with
   | Some (x, fu, ety, idx) =>
@@ -822,7 +830,8 @@ Section IF.
        pole's coll_pole_ok cells: no handler writes them) *)
     \/ (164 <= d < 168) \/ (504 <= d < 512) \/ (520 <= d < 524)
     (* 2026-12-24: every slot's header (gfx), and Mario's own oInteractStatus *)
-    \/ (0 <= d < 136) \/ (k = km /\ (308 <= d < 312 \/ 140 <= d < 144 \/ 604 <= d < 608 \/ 160 <= d < 172))   (* oFlags, respawnInfo, oPosX .. oPosZ *)
+    \/ (0 <= d < 136) \/ (k = km /\ (308 <= d < 312 \/ 140 <= d < 144 \/ 604 <= d < 608 \/ 160 <= d < 172
+                     \/ 304 <= d < 308 \/ 332 <= d < 336))   (* oFlags, respawnInfo, oPosX .. oPosZ, oInteractType, oAction *)
     (* 2026-12-26: a collided object keeps all but its oInteractStatus *)
     \/ (k <> km /\ (d < 308 \/ 312 <= d))
     (* one handler's call: his object's oPosX .. oPosZ *)
@@ -840,16 +849,20 @@ Section IF.
     \/ (exists id, Genv.find_symbol ge id = Some b /\ ~ In id mpi_kept /\ ~ In id KX)
     \/ ~ Plt b (Mem.nextblock m0).
 
+  (* interactObj and usedObj: the entry's, or a collided slot *)
+  Definition obj_ok (m : mem) : Prop :=
+    forall z, z = 120 \/ z = 128 -> Mem.load Mint32 m bm z = Mem.load Mint32 m0 bm z
+      \/ exists k, coll_at k /\ Mem.load Mint32 m bm z = Some (Vptr pb (Ptrofs.repr (k * SLOT))).
   Definition act_ok (m : mem) : Prop :=
-    forall a, Mem.load Mint32 m bm 12 = Some (Vint a) ->
-      Mem.load Mint32 m0 bm 12 = Some (Vint a) \/ In (Int.unsigned a) mpi_acts.
+    (forall a, Mem.load Mint32 m bm 12 = Some (Vint a) ->
+      Mem.load Mint32 m0 bm 12 = Some (Vint a) \/ In (Int.unsigned a) mpi_acts) /\ obj_ok m.
   Definition perm_ok (m : mem) : Prop := forall b o k p, Mem.perm m0 b o k p -> Mem.perm m b o k p.
 
   Definition Inv (m : mem) : Prop :=
     Mem.unchanged_on (fun b ofs => ~ FP b ofs) m0 m /\ act_ok m /\ perm_ok m.
 
   Lemma Inv_refl : Inv m0.
-  Proof. split; [ apply Mem.unchanged_on_refl | split; [ intros a H; left; exact H | intros b o k p H; exact H ] ]. Qed.
+  Proof. split; [ apply Mem.unchanged_on_refl | split; [ split; [ intros a H; left; exact H | intros z _; left; reflexivity ] | intros b o k p H; exact H ] ]. Qed.
 
   (* ---- symbols ---- *)
   Lemma sym_valid : forall id b, Genv.find_symbol ge id = Some b -> Plt b (Mem.nextblock m0).
@@ -943,18 +956,21 @@ Section IF.
     intros m1 m2 (U1 & _) U2 A P. split; [ exact (Mem.unchanged_on_trans _ _ _ _ U1 U2) | exact (conj A P) ].
   Qed.
 
-  (* a store inside FP that misses the action cell keeps Inv *)
+  (* a store inside FP that misses the action cell, interactObj and usedObj keeps Inv *)
   Lemma inv_store : forall m ch b ofs v m', Inv m ->
     Mem.store ch m b ofs v = Some m' ->
     (forall i, ofs <= i < ofs + size_chunk ch -> FP b i) ->
-    (b <> bm \/ ofs + size_chunk ch <= 12 \/ 16 <= ofs) -> Inv m'.
+    (b <> bm \/ ((ofs + size_chunk ch <= 12 \/ 16 <= ofs) /\ (ofs + size_chunk ch <= 120 \/ 124 <= ofs) /\ (ofs + size_chunk ch <= 128 \/ 132 <= ofs))) -> Inv m'.
   Proof.
     intros m ch b ofs v m' (U & A & P) S Hfp Hact. split; [ | split; [ | intros b' o' k' p' H; exact (Mem.perm_store_1 _ _ _ _ _ _ S _ _ _ _ (P _ _ _ _ H)) ] ].
     - refine (Mem.unchanged_on_trans _ _ _ _ U _).
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros i Hi Hn. exact (Hn (Hfp i Hi)).
-    - intros a L. apply A. rewrite <- L. symmetry.
-      apply (Mem.load_store_other _ _ _ _ _ _ S).
-      destruct Hact as [N | [N | N]]; [ left; congruence | right; cbn; lia | right; cbn; lia ].
+    - split.
+      + intros a L. apply (proj1 A). rewrite <- L. symmetry.
+        apply (Mem.load_store_other _ _ _ _ _ _ S).
+        destruct Hact as [N | N]; [ left; congruence | right; cbn; lia ].
+      + intros z Hz. rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact (proj2 A z Hz) | ].
+        destruct Hact as [N | N]; [ left; congruence | right; cbn; lia ].
   Qed.
 
   Lemma inv_load_back : forall m ch b ofs v, Inv m -> Plt b (Mem.nextblock m0) ->
@@ -1863,8 +1879,26 @@ Section IF.
     - refine (Mem.unchanged_on_trans _ _ _ _ U _).
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros i Hi Hn. apply Hn.
       left. split; [ reflexivity | unfold bm_prot; cbn [size_chunk] in Hi; lia ].
-    - intros a L. right. rewrite (Mem.load_store_same _ _ _ _ _ _ S) in L.
-      injection L as L. apply Hv. destruct v; cbn in L; congruence.
+    - split.
+      + intros a L. right. rewrite (Mem.load_store_same _ _ _ _ _ _ S) in L.
+        injection L as L. apply Hv. destruct v; cbn in L; congruence.
+      + intros z Hz. rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact (proj2 A z Hz) | right; cbn [size_chunk]; lia ].
+    - rewrite <- HX. apply (Mem.load_store_other _ _ _ _ _ _ S). right. cbn [size_chunk]. lia.
+  Qed.
+
+  (* m->interactObj := o, m->usedObj := o *)
+  Lemma q_store_obj : forall X m z k m', BX <= 0 -> QX X m -> z = 120 \/ z = 128 -> coll_at k ->
+    Mem.store Mint32 m bm z (Vptr pb (Ptrofs.repr (k * SLOT))) = Some m' -> QX X m'.
+  Proof.
+    intros X m z k m' B0 ((U & A & P) & HX) Hz Hk S. split; [ split; [ | split; [ | intros b' o' k' p' H; exact (Mem.perm_store_1 _ _ _ _ _ _ S _ _ _ _ (P _ _ _ _ H)) ] ] | ].
+    - refine (Mem.unchanged_on_trans _ _ _ _ U _).
+      apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros i Hi Hn. apply Hn.
+      left. split; [ reflexivity | unfold bm_prot; cbn [size_chunk] in Hi; lia ].
+    - split.
+      + intros a L. apply (proj1 A). rewrite <- L. symmetry. apply (Mem.load_store_other _ _ _ _ _ _ S). right. cbn [size_chunk]. lia.
+      + intros y Hy. destruct (Z.eq_dec y z) as [-> | N].
+        * right. exists k. split; [ exact Hk | ]. rewrite (Mem.load_store_same _ _ _ _ _ _ S). reflexivity.
+        * rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact (proj2 A y Hy) | right; cbn [size_chunk]; lia ].
     - rewrite <- HX. apply (Mem.load_store_other _ _ _ _ _ _ S). right. cbn [size_chunk]. lia.
   Qed.
 
@@ -1970,6 +2004,14 @@ Section IF.
     rewrite (proj1 Hp) in Hm. injection Hm as <- <-.
     cbn [typeof] in As, Ec.
     apply (store_by_value ge ty _ _ _ _ _ _ ch Ea eq_refl) in As.
+    apply orb_true_iff in Hok as [Hok | Ho].
+    2: { apply andb_prop in Ho as [Ho Hr]. apply andb_prop in Ho as [Hd Ht]. apply teq_ok in Ht. subst ty.
+         cbn in Ea. injection Ea as <-. unfold obj_rhs in Hr. destruct rhs; try discriminate Hr.
+         apply andb_prop in Hr as [Hx Ht]. apply Pos.eqb_eq in Hx. apply teq_ok in Ht. subst.
+         apply ev_temp in Er. apply orb_true_iff in Hd. rewrite !Z.eqb_eq in Hd.
+         rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr in As by (rewrite CollWalk.maxu; lia).
+         destruct (proj1 (proj2 Hp) _ Er) as [-> | (Hk & ->)]; [ discriminate Ec | ].
+         cbn in Ec. injection Ec as <-. exact (q_store_obj X m d k m' (proj1 (Z.leb_le _ _) HBX0) Hq Hd (proj1 Hk) As). }
     apply orb_true_iff in Hok as [Hb | Ha].
     - pose proof (bm_ok_e _ _ Hb) as (H0 & H1 & _). pose proof (size_chunk_pos ch).
       rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr in As by (rewrite CollWalk.maxu; lia).
@@ -3040,7 +3082,7 @@ Section IF.
     cbn in Zu. injection Zu as <-. cbn in Zs. injection Zs as <-. cbn in Ca. injection Ca as <-.
     rename m11 into m'.
     assert (HI2 : Inv m').
-    { apply (inv_store m Mint32 bm 164 _ m' HI As); [ | right; right; lia ].
+    { apply (inv_store m Mint32 bm 164 _ m' HI As); [ | right; cbn [size_chunk]; lia ].
       intros j Hj. left. split; [ reflexivity | unfold bm_prot; cbv [size_chunk] in Hj; lia ]. }
     assert (HC2 : cit_ok m').
     { exists (Int.and c (Int.not t)). split; [ | exact (sub_clear _ _ _ Hsub) ].

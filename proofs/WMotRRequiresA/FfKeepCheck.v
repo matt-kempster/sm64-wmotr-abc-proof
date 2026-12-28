@@ -34,11 +34,12 @@ Definition dlg_acts : list Z := [4874; 536875782]%Z.
 
 Definition SZ_SURF : Z := 48.
 
-(* the cells of Mario's own object no action writes: its graph links, ring links, active flags, oFlags, the script VM's
+(* the cells of Mario's own object no action writes: its node type, oInteractType, oAction, graph links, ring links, active flags, oFlags, the script VM's
    words (cursor, stack, delay), respawn type and info, behavior; oPosX and oPosZ (only copy_mario_state_to_object, after the
    action, and init_mario write them) *)
 Definition own_cells : list (Z * memory_chunk) :=
-  [(4, Mint32); (8, Mint32); (12, Mint32); (96, Mint32); (100, Mint32); (104, Mint32); (116, Mint16signed); (140, Mint32);
+  [(0, Mint16signed); (304, Mint32); (332, Mint32);   (* node type, oInteractType, oAction: obj_w's clauses at his slot *)
+   (4, Mint32); (8, Mint32); (12, Mint32); (96, Mint32); (100, Mint32); (104, Mint32); (116, Mint16signed); (140, Mint32);
    (160, Mfloat32); (168, Mfloat32); (460, Mint32); (464, Mint32); (468, Mint32); (472, Mint32); (476, Mint32); (480, Mint32); (484, Mint32); (488, Mint32);
    (492, Mint32); (496, Mint32); (500, Mint16signed); (502, Mint16signed); (524, Mint32); (604, Mint32)]%Z.
 
@@ -61,7 +62,9 @@ Definition fk_same : list (positive * Z * memory_chunk) :=
    (* m->marioBodyState (FfWorld.FFW_BODY, 2026-10-23) *)
    (rM, 152, Mint32);
    (* Mario's object's hitboxRadius (MarioFoot.mf_rad) *)
-   (rO, 504, Mfloat32)]
+   (rO, 504, Mfloat32);
+   (* m->interactObj, m->usedObj (MarioFoot.mf_st) *)
+   (rM, 120, Mint32); (rM, 128, Mint32)]
   ++ map (fun x : Z * memory_chunk => (rO, fst x, snd x)) own_cells
    (* Mario's object's gfx.throwMatrix (FfWorld.FFW_THROW, 2026-10-24) *)
   ++ [(rO, 80, Mint32)].

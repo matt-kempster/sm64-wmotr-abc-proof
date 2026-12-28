@@ -1364,6 +1364,7 @@ Section FrameSplit.
       destruct Hlo as [(-> & ->) | (-> & ->)]; cbn [size_chunk]; lia.
     - left. reflexivity.
     - intros o _. apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. exact (not_eq_sym Hmb).
+    - intros o _. apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. exact (not_eq_sym Hmb).
   Qed.
 
   Lemma obj_store_FS : forall (c0 : MarioFoot.start) m m' ch lo v mb mo,

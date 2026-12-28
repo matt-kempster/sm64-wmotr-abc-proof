@@ -245,6 +245,7 @@ Proof using All.
   - apply KO. lia.
   - intros dd ch I. apply KO. unfold FfKeepCheck.own_cells in I. cbn [In] in I.
     repeat (destruct I as [I | I]; [ injection I as <- <-; cbn [size_chunk]; lia | ]). destruct I.
+  - intros o Ho. apply KM. cbn [size_chunk]. lia.
 Qed.
 
 (* ---- 3. the handler ---- *)

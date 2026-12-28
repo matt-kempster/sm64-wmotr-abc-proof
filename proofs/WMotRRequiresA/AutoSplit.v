@@ -469,7 +469,8 @@ Section AutSplitS.
       split; [exact (qsd_mem_ok Hok) |]. split; [exact (qsd_fworld Hw) |].
       exists c. split; [exact (qsd_cells c Hf Hc) |]. split; [exact Hmc |].
       apply (MarioFoot.MF_trans _ _ _ _ _ K0), (MarioFoot.mf_bm ge bm (fworld_bm lp bm m Hw) m m' Hf HL);
-        [rewrite qsd_nb; apply Ple_refl | exact LQb | intros o Ho; apply LQm; unfold MARIOOBJ_OFF, USED_OFF, QSD_OFF in *; cbn [size_chunk]; lia].
+        [rewrite qsd_nb; apply Ple_refl | exact LQb | intros o Ho; apply LQm; unfold MARIOOBJ_OFF, USED_OFF, QSD_OFF in *; cbn [size_chunk]; lia
+        | intros o Ho; apply LQm; unfold QSD_OFF in *; cbn [size_chunk]; lia].
     Qed.
   End QSD.
 

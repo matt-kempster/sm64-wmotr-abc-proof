@@ -501,6 +501,11 @@ Section MovSplitS.
       { intros mm mm' w S. apply (Mem.load_store_other _ _ _ _ _ _ S). right. unfold MARIOOBJ_OFF, USED_OFF in Ho.
         destruct Hcase as [(-> & ->) | (-> & -> & _)]; cbn [size_chunk]; lia. }
       unfold MarioFoot.same. rewrite (L _ _ _ H2). exact (L _ _ _ H1).
+    - intros o Ho. assert (L : forall mm mm' w, Mem.store ch mm bm dc w = Some mm' ->
+                    Mem.load Mint32 mm' bm o = Mem.load Mint32 mm bm o).
+      { intros mm mm' w S. apply (Mem.load_store_other _ _ _ _ _ _ S). right.
+        destruct Hcase as [(-> & ->) | (-> & -> & _)]; cbn [size_chunk]; lia. }
+      unfold MarioFoot.same. rewrite (L _ _ _ H2). exact (L _ _ _ H1).
   Qed.
 
   (* a store to a field of m, `m->f = a` *)

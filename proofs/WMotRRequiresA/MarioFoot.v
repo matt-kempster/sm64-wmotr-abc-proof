@@ -38,7 +38,7 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
-From SM64.Generated Require object_list_processor level_update camera save_file mario area memory debug surface_load behavior_script behavior_data.
+From SM64.Generated Require object_list_processor level_update camera save_file mario area memory debug surface_load behavior_script behavior_data wmotr_level_data.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange FloorExec FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require TabDef.
@@ -50,12 +50,34 @@ Local Notation u := Ptrofs.unsigned.
 (* the behavior scripts: every defined variable of behavior_data *)
 Definition mf_scr : list ident := Eval vm_compute in map fst (filter (fun x : ident * globdef Clight.fundef Ctypes.type =>
   match snd x with Gvar v => match gvar_init v with nil => false | _ :: _ => true end | _ => false end) (Ctypes.prog_defs behavior_data.prog)).
+(* the other globals ObjWorld.obj_w reads (PollKeep.ow_ids but the pool; Unwired/MarioOwn.ow_all checks the list) *)
+Definition mf_own_g : list ident :=
+  [debug._gDebugInfo; object_list_processor._sObjectListUpdateOrder;
+   surface_load._sSurfacePoolSize; surface_load._gNumStaticSurfaces;
+   surface_load._gNumStaticSurfaceNodes; wmotr_level_data._exclamation_box_outline_seg8_collision_08025F78;
+   wmotr_level_data._cannon_lid_seg8_collision_08004950; wmotr_level_data._bobomb_seg8_anims_0802396C;
+   wmotr_level_data._bowser_key_seg3_anims_list; wmotr_level_data._toad_seg6_anims_0600FB58;
+   wmotr_level_data._peach_seg5_anims_0501C41C; wmotr_level_data._bobomb_seg8_anim_080237FC;
+   wmotr_level_data._bobomb_seg8_anim_08023954; wmotr_level_data._bowser_key_seg3_anim_unlock_door;
+   wmotr_level_data._bowser_key_seg3_anim_course_exit; wmotr_level_data._toad_seg6_anim_0600B66C;
+   wmotr_level_data._toad_seg6_anim_0600CE78; wmotr_level_data._toad_seg6_anim_0600E414;
+   wmotr_level_data._toad_seg6_anim_0600FB40; wmotr_level_data._toad_seg6_anim_060099F0;
+   wmotr_level_data._toad_seg6_anim_0600A0D0; wmotr_level_data._toad_seg6_anim_06008F7C;
+   wmotr_level_data._toad_seg6_anim_06009310; wmotr_level_data._peach_seg5_anim_0500C638;
+   wmotr_level_data._peach_seg5_anim_0500E6B4; wmotr_level_data._peach_seg5_anim_0500ED94;
+   wmotr_level_data._peach_seg5_anim_0500F474; wmotr_level_data._peach_seg5_anim_0500FE84;
+   wmotr_level_data._peach_seg5_anim_05011050; wmotr_level_data._peach_seg5_anim_05012F40;
+   wmotr_level_data._peach_seg5_anim_05015468; wmotr_level_data._peach_seg5_anim_05016798;
+   wmotr_level_data._peach_seg5_anim_05018664; wmotr_level_data._peach_seg5_anim_0501B328;
+   wmotr_level_data._peach_seg5_anim_0501C404; behavior_data._gShallowWaterSplashDropletParams;
+   behavior_data._gShallowWaterWaveDropletParams; debug._gDebugInfoFlags].
 (* what the rest of Mario's turn reads (MarioEnd.EMB) *)
 Definition mf_more : list ident :=
   [surface_load._sSurfaceNodePool; surface_load._sSurfacePool; surface_load._gSurfaceNodesAllocated; surface_load._gSurfacesAllocated;
    debug._sDebugPage; behavior_script._gCurBhvCommand; behavior_script._BehaviorCmdTable; object_list_processor._gCurrentObject;
    object_list_processor._gObjectLists; object_list_processor._gFreeObjectList; memory._gGfxPoolEnd; mario._gMarioState;
-   area._gObjParentGraphNode] ++ mf_scr ++ TabDef.tab_l.   (* and the tables a spawn reads (TabDef.TABS) *)
+   area._gObjParentGraphNode] ++ mf_scr ++ TabDef.tab_l   (* and the tables a spawn reads (TabDef.TABS) *)
+  ++ mf_own_g.
 Definition mf_ids : list ident :=
   [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer; camera._gCamera;
    camera._gCutsceneTimer; camera._sCutsceneShot; camera._gRecentCutscene;
@@ -131,8 +153,24 @@ Definition dlg_ok (m m' : mem) : Prop :=
 (* a slot whose oInteractStatus the call may write: a cannon; a collided one only for mk *)
 Definition marked (m : mem) (pool : block) (mo : ptrofs) (k : Z) : Prop :=
   touched m pool mo k /\ (mk \/ cannon_obj_ok m pool (k * 608)).
+(* a pole / cannon action after: it was one before, with the same usedObj; or usedObj is a collided pole or cannon *)
+Definition use_ok (m m' : mem) : Prop :=
+  forall a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
+    ((exists a0, Mem.load Mint32 m bm 12 = Some (Vint a0) /\ In (Int.unsigned a0) used_acts) /\ same m m' Mint32 bm USED_OFF)
+    \/ (mk /\ exists pool mo k t, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) /\ 0 <= k < 240 /\ apart_mo mo k
+          /\ in_coll m pool mo k /\ Mem.load Mint32 m pool (k * 608 + 304) = Some (Vint t)
+          /\ (Int.unsigned t = INTERACT_POLE \/ Int.unsigned t = INTERACT_CANNON_BASE)
+          /\ Mem.load Mint32 m' bm USED_OFF = Some (Vptr pool (Ptrofs.repr (k * 608)))).
 (* what a call does to the action and usedObj *)
-Definition act_ok (m m' : mem) : Prop := (used_slot bm m -> used_slot bm m') /\ (used_slot bm m -> dlg_ok m m').
+Definition act_ok (m m' : mem) : Prop :=
+  (used_slot bm m -> used_slot bm m') /\ (used_slot bm m -> dlg_ok m m') /\ (used_slot bm m -> use_ok m m').
+(* interactObj, heldObj, usedObj, riddenObj: kept, or a pool slot (ObjWorld.ow_stale) *)
+Definition ST_CELLS : list Z := [120; 124; 128; 132].
+Definition st_ok (m m' : mem) : Prop :=
+  forall pool mo z, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> In z ST_CELLS ->
+    same m m' Mint32 bm z \/ exists k, 0 <= k < 240 /\ Mem.load Mint32 m' bm z = Some (Vptr pool (Ptrofs.repr (k * 608))).
+Lemma st_same : forall m m', (forall o, o = 120 \/ o = 124 \/ o = 128 \/ o = 132 -> same m m' Mint32 bm o) -> st_ok m m'.
+Proof. intros m m' K pool mo z _ I. left. apply K. unfold ST_CELLS in I. cbn [In] in I. intuition auto. Qed.
 
 (* gTimeStopState: the word kept, its request bit (TIME_STOP_ENABLED) *)
 Definition time_same (m m' : mem) : Prop := forall b, Genv.find_symbol ge TSS = Some b -> same m m' Mint32 b 0.
@@ -188,7 +226,9 @@ Record MFzg (m m' : mem) : Prop := {
   mf_surf : forall hd b o ch d, part_head ge m hd -> on_list m hd (Vptr b o) -> 0 <= d -> d + size_chunk ch <= 48 ->
     same m m' ch b (u (Ptrofs.add o (Ptrofs.repr d)));
   mf_flg : flg_ok m m';
-  mf_tnum : tnum_ok m m' }.
+  mf_tnum : tnum_ok m m';
+  mf_st : st_ok m m';
+  mf_use : used_slot bm m -> use_ok m m' }.
 Local Notation MFz := MFzg.
 Definition MFtg (m m' : mem) : Prop := MFz m m' /\ time_same m m'.
 Local Notation MFt := MFtg.
@@ -233,7 +273,8 @@ Proof. intros m m' K N. apply (mf_of_t m m' K). intros S. destruct (N S). Qed.
 
 Lemma MFz_refl : forall m, MFz m m.
 Proof.
-  intros m. split; [ .. | exact (flg_same m m (fun b _ => eq_refl)) | exact (tnum_same m m (fun b _ => eq_refl)) ]; intros; try reflexivity; try assumption; try (left; reflexivity).
+  intros m. split; [ .. | exact (flg_same m m (fun b _ => eq_refl)) | exact (tnum_same m m (fun b _ => eq_refl)) | exact (st_same m m (fun _ _ => eq_refl))
+    | exact (fun _ a L I => or_introl (conj (ex_intro _ a (conj L I)) eq_refl)) ]; intros; try reflexivity; try assumption; try (left; reflexivity).
   intros a L _. left. exact L.
 Qed.
 Lemma MFt_refl : forall m, MFt m m.
@@ -330,6 +371,14 @@ Proof.
     exact (eq_trans (mf_surf _ _ B hd b o ch d (proj2 (part_iff _ _ A hd) P) (on_fw _ _ A hd _ P O) D1 D2) (mf_surf _ _ A hd b o ch d P O D1 D2)).
   - exact (flg_trans _ _ _ (mf_flg _ _ A) (mf_flg _ _ B)).
   - exact (tnum_trans _ _ _ (mf_tnum _ _ A) (mf_tnum _ _ B)).
+  - intros pool mo z M I. destruct (mf_st _ _ B pool mo z (MO _ M) I) as [E | E]; [ | right; exact E ].
+    destruct (mf_st _ _ A pool mo z M I) as [E1 | (k & R & L)]; [ left; exact (eq_trans E E1) | right; exists k; split; [ exact R | exact (eq_trans E L) ] ].
+  - intros U a L I. destruct (mf_use _ _ B (mf_us _ _ A U) a L I) as [((a0 & L0 & I0) & E) | (Mk & pool & mo & k & t & M & R & N & C & T & Ty & L2)].
+    + destruct (mf_use _ _ A U a0 L0 I0) as [(X & E1) | (Mk & pool & mo & k & t & M & R & N & C & T & Ty & L2)]; [ left; exact (conj X (eq_trans E E1)) | right ].
+      split; [ exact Mk | ]. exists pool, mo, k, t. repeat (split; [ assumption | ]). exact (eq_trans E L2).
+    + right. split; [ exact Mk | ]. pose proof M as M0. rewrite (mf_mo _ _ A) in M0. exists pool, mo, k, t.
+      split; [ exact M0 | split; [ exact R | split; [ exact N | split; [ exact (coll_bk _ _ A pool mo k M0 C) | split; [ | exact (conj Ty L2) ] ] ] ] ].
+      rewrite <- (mf_pool _ _ A U pool mo k 304 Mint32 M0 R N ltac:(unfold mf_cells; cbn [In]; auto 20)). exact T.
 Qed.
 Lemma MFt_trans : forall m1 m2 m3, MFt m1 m2 -> MFt m2 m3 -> MFt m1 m3.
 Proof. intros m1 m2 m3 (A & S) (B & T). exact (conj (MFz_trans _ _ _ A B) (time_same_trans _ _ _ S T)). Qed.
@@ -419,16 +468,18 @@ Proof.
   congruence.
 Qed.
 Lemma us_act : forall m m' a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> ~ In (Int.unsigned a) used_acts -> dlg_ok m m' -> act_ok m m'.
-Proof. intros m m' a L N D. split; [ | intros _; exact D ]. intros _ a' L' H. rewrite L in L'. injection L' as <-. destruct (N H). Qed.
+Proof. intros m m' a L N D. split; [ | split; [ intros _; exact D | ] ]; intros _ a' L' H; rewrite L in L'; injection L' as <-; destruct (N H). Qed.
 Lemma us_used : forall m m' a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
   same m m' Mint32 bm USED_OFF -> same m m' Mint32 bm MARIOOBJ_OFF -> dlg_ok m m' -> act_ok m m'.
 Proof.
-  intros m m' a L I E1 E2 D. split; [ | intros _; exact D ]. intros U a' _ _. destruct (U a L I) as (mb & mo & k & R & L1 & L2).
+  intros m m' a L I E1 E2 D. split; [ | split; [ intros _; exact D | intros _ a' _ _; left; split; [ exists a; exact (conj L I) | exact E1 ] ] ]. intros U a' _ _. destruct (U a L I) as (mb & mo & k & R & L1 & L2).
   exists mb, mo, k. rewrite E1, E2. auto.
 Qed.
 Lemma us_keep : forall m m', (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) -> act_ok m m'.
 Proof.
-  intros m m' E. split; [ | intros _ a L _; left; rewrite <- (E 12 ltac:(auto)); exact L ]. intros U a L I. rewrite (E 12 ltac:(auto)) in L. destruct (U a L I) as (mb & mo & k & R & L1 & L2).
+  intros m m' E. split; [ | split; [ intros _ a L _; left; rewrite <- (E 12 ltac:(auto)); exact L | ] ].
+  2: { intros _ a L I. left. split; [ exists a; rewrite <- (E 12 ltac:(auto)); exact (conj L I) | exact (E USED_OFF ltac:(auto)) ]. }
+  intros U a L I. rewrite (E 12 ltac:(auto)) in L. destruct (U a L I) as (mb & mo & k & R & L1 & L2).
   exists mb, mo, k. rewrite (E MARIOOBJ_OFF ltac:(auto)), (E USED_OFF ltac:(auto)). auto.
 Qed.
 
@@ -467,9 +518,10 @@ Theorem mf_offP : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge 
   (used_slot bm m -> forall k dd ch, 0 <= k < 240 -> apart_mo (fw_oo d) k -> offist dd ch ->
      same m m' ch (fw_bo d) (k * 608 + dd)) ->
   (forall dd ch, In (dd, ch) own_cells -> same m m' ch (fw_bo d) (u (fw_oo d) + dd)) ->
+  (forall o, o = 120 \/ o = 124 \/ o = 128 \/ o = 132 -> same m m' Mint32 bm o) ->
   MFt m m'.
 Proof.
-  intros m m' d (GN & _ & _) F LV NB OFF PC IST US MO NC CC RAD ALL HIS.
+  intros m m' d (GN & _ & _) F LV NB OFF PC IST US MO NC CC RAD ALL HIS ST.
   assert (MS : forall pool mo, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> pool = fw_bo d /\ mo = fw_oo d).
   { intros pool mo L. pose proof (ff_Lo _ _ _ _ F) as Lo. change FFW_OBJ with MARIOOBJ_OFF in Lo.
     rewrite Lo in L. injection L as <- <-. auto. }
@@ -492,7 +544,7 @@ Proof.
   - intros pool mo i L I. destruct (MS _ _ L) as (-> & ->). exact (CC i I).
   - intros pool mo L. destruct (MS _ _ L) as (-> & ->). exact RAD.
   - exact (proj1 US).
-  - exact (proj2 US).
+  - exact (proj1 (proj2 US)).
   - intros U pool mo k dd ch L. destruct (MS _ _ L) as (-> & ->). exact (PC U k dd ch).
   - intros U pool mo k L. destruct (MS _ _ L) as (-> & ->). exact (IST U k).
   - intros U pool mo k dd ch L. destruct (MS _ _ L) as (-> & ->). exact (ALL U k dd ch).
@@ -501,6 +553,8 @@ Proof.
   - exact (proj2 (nodes_reg m m' _ _ (ff_W _ _ _ _ F) OFF)).
   - apply flg_same. intros b S. exact (GK camera._gCameraMovementFlags b _ _ ltac:(vm_compute; reflexivity) S).
   - apply tnum_same. intros b S. exact (GK TSS b _ _ ltac:(vm_compute; reflexivity) S).
+  - exact (st_same m m' ST).
+  - exact (proj2 (proj2 US)).
 Qed.
 
 (* THE WALKS' FORM: KbRow / FfRow / AhwRow / LedgeRow / PoleRowT *)
@@ -514,9 +568,10 @@ Theorem mf_off : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge m
   (forall i, 0 <= i < 4 -> same m m' Mint32 (fw_bo d) (u (fw_oo d) + COLL_OFF + 4 * i)) ->
   same m m' Mfloat32 (fw_bo d) (u (fw_oo d) + 504) ->
   (forall dd ch, In (dd, ch) own_cells -> same m m' ch (fw_bo d) (u (fw_oo d) + dd)) ->
+  (forall o, o = 120 \/ o = 124 \/ o = 128 \/ o = 132 -> same m m' Mint32 bm o) ->
   MFt m m'.
 Proof.
-  intros m m' d Hf F LV NB OFF OBJ US MO NC CC RAD HIS. apply (mf_offP m m' d Hf F LV NB OFF); [ | | exact US | exact MO | exact NC | exact CC | exact RAD | | exact HIS ].
+  intros m m' d Hf F LV NB OFF OBJ US MO NC CC RAD HIS ST. apply (mf_offP m m' d Hf F LV NB OFF); [ | | exact US | exact MO | exact NC | exact CC | exact RAD | | exact HIS | exact ST ].
   - intros _ k dd ch R N I. apply OBJ. unfold apart_mo in N. pose proof (mf_cells_in _ _ I). unfold SZ_OBJECT. lia.
   - intros _ k R N. left. apply OBJ. unfold apart_mo in N. unfold SZ_OBJECT, MF_IST. cbn [size_chunk]. lia.
   - intros _ k dd ch R N (I1 & I2 & _). apply OBJ. unfold apart_mo in N. unfold SZ_OBJECT. lia.
@@ -553,12 +608,12 @@ Theorem mf_dyn : forall m m' pool mo, ffw ge bm m -> lvl_w ge m ->
   (used_slot bm m -> forall k dd ch, 0 <= k < 240 -> apart_mo mo k -> offist dd ch ->
      same m m' ch pool (k * 608 + dd)) ->
   (forall dd ch, In (dd, ch) own_cells -> same m m' ch pool (u mo + dd)) ->
-  flg_ok m m' -> tnum_ok m m' ->
+  flg_ok m m' -> tnum_ok m m' -> st_ok m m' ->
   MFz m m'.
 Proof.
-  intros m m' pool mo (_ & (d & F) & _) LV NB LO DY GL CUT MO NC CC RAD US PC IST ALL HIS FLG TNM.
+  intros m m' pool mo (_ & (d & F) & _) LV NB LO DY GL CUT MO NC CC RAD US PC IST ALL HIS FLG TNM STO.
   pose proof (ff_W _ _ _ _ F) as (_ & _ & _ & W4 & _ & W6 & _).
-  split; try assumption; try exact (proj1 US); try exact (proj2 US).
+  split; try assumption; try exact (proj1 US); try exact (proj1 (proj2 US)); try exact (proj2 (proj2 US)).
   - intros bc b o S L. destruct (cam_dyn m bc b o LV S L) as (V & G). exact (DY _ _ _ V G).
   - intros pool' mo' L. rewrite LO in L. injection L as <- <-. exact NC.
   - intros pool' mo' i L I. rewrite LO in L. injection L as <- <-. exact (CC i I).
@@ -599,7 +654,7 @@ Proof.
   - intros pool' mo' i L _. rewrite (P _ _ L). apply KO.
   - intros pool' mo' L. rewrite (P _ _ L). apply KO.
   - exact (proj1 (us_keep m m' (fun o _ => KM Mint32 o))).
-  - exact (proj2 (us_keep m m' (fun o _ => KM Mint32 o))).
+  - exact (proj1 (proj2 (us_keep m m' (fun o _ => KM Mint32 o)))).
   - intros _ pool' mo' k d ch L _ _ _. rewrite (P _ _ L). apply KO.
   - intros _ pool' mo' k L _ _. left. rewrite (P _ _ L). apply KO.
   - intros _ pool' mo' k d ch L _ _ _. rewrite (P _ _ L). apply KO.
@@ -608,10 +663,13 @@ Proof.
   - exact (proj2 (nodes_reg m m' gp vs W R)).
   - exact FLG.
   - exact (tnum_same _ _ TM).
+  - exact (st_same m m' (fun o _ => KM Mint32 o)).
+  - exact (proj2 (proj2 (us_keep m m' (fun o _ => KM Mint32 o)))).
 Qed.
 
 (* k (relative to Mario's object, s bytes) is outside his object or in a cell of it MF keeps *)
 Definition ocell (k s : Z) : Prop := k + s <= 0 \/ 608 <= k \/ (112 <= k /\ k + s <= 136) \/ (504 <= k /\ k + s <= 508)
+  \/ (0 <= k /\ k + s <= 2) \/ (304 <= k /\ k + s <= 308) \/ (332 <= k /\ k + s <= 336)
   \/ (160 <= k /\ k + s <= 172) \/ (4 <= k /\ k + s <= 16) \/ (96 <= k /\ k + s <= 144) \/ (460 <= k /\ k + s <= 504) \/ (524 <= k /\ k + s <= 528) \/ (604 <= k /\ k + s <= 608).
 Lemma own_ocell : forall d ch, In (d, ch) own_cells -> ocell d (size_chunk ch).
 Proof.
@@ -635,10 +693,10 @@ Theorem mf_hole : forall m m' pool mo (W : list ident), ffw ge bm m -> lvl_w ge 
      b <> pool \/ ocell (z - u mo) (size_chunk ch) -> same m m' ch b z) ->
   (existsb (Pos.eqb camera._gCameraMovementFlags) W = false \/ flg_ok m m') ->
   (existsb (Pos.eqb TSS) W = false \/ tnum_ok m m') ->
-  same m m' Mint32 bm MARIOOBJ_OFF -> act_ok m m' ->
+  same m m' Mint32 bm MARIOOBJ_OFF -> act_ok m m' -> st_ok m m' ->
   MFz m m' /\ (existsb (Pos.eqb TSS) W = false -> time_same m m').
 Proof.
-  intros m m' pool mo W Hf HL NB LO NW HC LD FG TG MO US.
+  intros m m' pool mo W Hf HL NB LO NW HC LD FG TG MO US STO.
   pose proof Hf as (_ & (d & F) & _).
   pose proof (ff_Spool _ _ _ _ F) as Sp. pose proof (ff_Lo _ _ _ _ F) as Lo.
   assert (VG : forall id b, Genv.find_symbol ge id = Some b -> Plt b (Mem.nextblock m))
@@ -687,6 +745,7 @@ Proof.
   - intros dd ch I. apply OP. replace (u mo + dd - u mo) with dd by lia. exact (own_ocell dd ch I).
   - destruct FG as [FG | FG]; [ | exact FG ]. apply flg_same. intros b S. apply (G1 _ _ _ _ S FG); intros E; vm_compute in E; discriminate E.
   - destruct TG as [TG | TG]; [ | exact TG ]. apply tnum_same. intros b S. apply (G1 _ _ _ _ S TG); intros E; vm_compute in E; discriminate E.
+  - exact STO.
 Qed.
 
 (* ... and keeps the time-stop word *)
@@ -702,10 +761,13 @@ Theorem mf_hole_t : forall m m' pool mo (W : list ident), ffw ge bm m -> lvl_w g
      b <> pool \/ ocell (z - u mo) (size_chunk ch) -> same m m' ch b z) ->
   (existsb (Pos.eqb camera._gCameraMovementFlags) W = false \/ flg_ok m m') ->
   (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) ->
+  (forall o, o = 120 \/ o = 124 \/ o = 132 -> same m m' Mint32 bm o) ->
   MFt m m' /\ MF m m'.
 Proof.
-  intros m m' pool mo W Hf HL NB LO NW HC LD FG MO. apply andb_true_iff in NW as (NW & NT). apply negb_true_iff in NT.
-  destruct (mf_hole m m' pool mo W Hf HL NB LO NW HC LD FG (or_introl NT) (MO _ (or_introl eq_refl)) (us_keep m m' MO)) as (K & T).
+  intros m m' pool mo W Hf HL NB LO NW HC LD FG MO MS.
+  assert (STO : st_ok m m') by (apply st_same; intros o [E | [E | [E | E]]]; [ apply MS | apply MS | apply MO | apply MS ]; auto).
+  apply andb_true_iff in NW as (NW & NT). apply negb_true_iff in NT.
+  destruct (mf_hole m m' pool mo W Hf HL NB LO NW HC LD FG (or_introl NT) (MO _ (or_introl eq_refl)) (us_keep m m' MO) STO) as (K & T).
   pose proof (conj K (T NT) : MFt m m') as KT. split; [ exact KT | ].
   exact (mf_of_t m m' KT (stopa_keep m m' (MO 12 (or_intror (or_introl eq_refl))))).
 Qed.
@@ -713,10 +775,11 @@ Qed.
 (* a call that changes only Mario's state *)
 Lemma mf_bm : forall m m', ffw ge bm m -> lvl_w ge m -> Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall ch b z, b <> bm -> same m m' ch b z) ->
-  (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) -> MF m m'.
+  (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) ->
+  (forall o, o = 120 \/ o = 124 \/ o = 132 -> same m m' Mint32 bm o) -> MF m m'.
 Proof.
-  intros m m' Hf HL NB LD MO. pose proof Hf as (_ & (d & F) & _).
-  exact (proj2 (mf_hole_t m m' _ _ [] Hf HL NB (ff_Lo _ _ _ _ F) eq_refl (or_introl eq_refl) (fun ch b z _ _ N _ => LD ch b z N) (or_introl eq_refl) MO)).
+  intros m m' Hf HL NB LD MO MS. pose proof Hf as (_ & (d & F) & _).
+  exact (proj2 (mf_hole_t m m' _ _ [] Hf HL NB (ff_Lo _ _ _ _ F) eq_refl (or_introl eq_refl) (fun ch b z _ _ N _ => LD ch b z N) (or_introl eq_refl) MO MS)).
 Qed.
 End MF.
 
@@ -733,6 +796,7 @@ Proof.
   intros a b c d ge bm m m' I J K. destruct K. split; try assumption.
   - intros U x L Ix. destruct (mf_dlg0 U x L Ix) as [E | (T & E)]; [ left; exact E | right; exact (conj (I T) E) ].
   - intros U pool mo k M R N. destruct (mf_ist0 U pool mo k M R N) as [E | (T & [C | C])]; [ left; exact E | right; exact (conj T (or_introl (J C))) | right; exact (conj T (or_intror C)) ].
+  - intros U x L Ix. destruct (mf_use0 U x L Ix) as [E | (T & E)]; [ left; exact E | right; exact (conj (J T) E) ].
 Qed.
 Lemma mft_mono : forall (a b c d : Prop) ge bm m m', (a -> b) -> (c -> d) -> @MFtg a c ge bm m m' -> @MFtg b d ge bm m m'.
 Proof. intros a b c d ge bm m m' I J (K & T). exact (conj (mfz_mono a b c d ge bm m m' I J K) T). Qed.

@@ -602,7 +602,8 @@ Section PR.
       - rewrite (Mem.nextblock_store _ _ _ _ _ _ Hst). apply Ple_refl.
       - intros ch b z N. exact (Mem.load_store_other _ _ _ _ _ _ Hst ch b z (or_introl N)).
       - intros o Ho. apply (Mem.load_store_other _ _ _ _ _ _ Hst). right.
-        unfold MARIOOBJ_OFF, USED_OFF, QSD_OFF in *. cbn [size_chunk]. lia. }
+        unfold MARIOOBJ_OFF, USED_OFF, QSD_OFF in *. cbn [size_chunk]. lia.
+      - intros o Ho. apply (Mem.load_store_other _ _ _ _ _ _ Hst). right. unfold QSD_OFF in *. cbn [size_chunk]. lia. }
     split; [exact (qsd_fworld lp bm _ _ Hst Hw) |].
     split; [exists c; split; [exact (qsd_cells lp bm _ _ Hst c Hf Hc) | apply rt_refl] |].
     exact (qsd_fresh bm _ _ Hst Hfr).
@@ -1056,6 +1057,7 @@ Section PR.
       - left. vm_compute. reflexivity.
       - intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
         destruct Ho as [-> | [-> | ->]]; hside.
+      - intros o Ho. apply BM. destruct Ho as [-> | [-> | ->]]; hside.
     Qed.
   End HOLE.
 

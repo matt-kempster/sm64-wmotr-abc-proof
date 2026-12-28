@@ -687,7 +687,8 @@ Proof.
       | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
       | apply MarioFoot.coll4; apply CO; mem_tac
       | exact (CO 504 Mfloat32 ltac:(mem_tac))
-      | intros dd ch I; exact (CO dd ch (fk_own RM RO RLD dd ch I)) ] |].
+      | intros dd ch I; exact (CO dd ch (fk_own RM RO RLD dd ch I))
+      | intros o [-> | [-> | [-> | ->]]]; apply CM; mem_tac ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0T G)) = RL1 ++ [Some (Vptr bo uo)]).
   { rewrite <- RL. eapply map_den_ext; [| exact X].

@@ -502,7 +502,7 @@ Section MS.
     cbn in Zu. injection Zu as <-. cbn in Zs. injection Zs as <-. cbn in Ca. injection Ca as <-.
     rename m11 into m'.
     assert (HI2 : IF.Inv lp bm pb km m AUD 1 m').
-    { apply (IF.inv_store lp bm pb km m AUD 1 m Mint32 bm 164 _ m' I0 As); [| right; right; lia].
+    { apply (IF.inv_store lp bm pb km m AUD 1 m Mint32 bm 164 _ m' I0 As); [| right; cbn [size_chunk]; lia].
       intros j Hj. left. split; [reflexivity | unfold IF.bm_prot; cbn [size_chunk] in Hj; lia]. }
     assert (HW2 : W m').
     { apply (same_step km m m' HW HA HI2).

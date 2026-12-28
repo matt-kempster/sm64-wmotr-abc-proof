@@ -239,6 +239,7 @@ Section StatSplitS.
       + rewrite N. apply Ple_refl.
       + intros ch b z Nb. apply L. left. exact Nb.
       + intros o Ho. apply L. right. unfold MARIOOBJ_OFF, USED_OFF in Ho. cbn [size_chunk]. lia.
+      + intros o Ho. apply L. right. cbn [size_chunk]. lia.
   Qed.
 
   Section GRP.

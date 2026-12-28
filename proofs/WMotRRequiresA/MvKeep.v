@@ -41,7 +41,7 @@ Definition fk_sameT : list (positive * Z * memory_chunk) :=
    (rO, COLL_OFF + 12, Mint32);
    (rO, O_INTERACT_TYPE, Mint32); (rO, O_POSY, Mfloat32); (rO, HITBOX_DOWN_OFF, Mfloat32);
    (rO, HITBOX_H_OFF, Mfloat32); (rM, 118, Mint16signed); (rM, 152, Mint32);
-   (rO, 504, Mfloat32)]
+   (rO, 504, Mfloat32); (rM, 120, Mint32); (rM, 128, Mint32)]
   ++ map (fun x : Z * memory_chunk => (rO, fst x, snd x)) own_cells.
 Lemma fkT_own : forall d ch, In (d, ch) own_cells -> In (rO, d, ch) fk_sameT.
 Proof.
