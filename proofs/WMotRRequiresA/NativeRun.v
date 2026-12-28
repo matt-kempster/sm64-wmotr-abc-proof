@@ -174,6 +174,7 @@ Section PUT.
     /\ (forall i, OW.ld32 g1 pool (i * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (i * OW.OSZ + OW.O_CMD))
     /\ OW.tsa G g1 = OW.tsa G g /\ StepFree.sfr G g g1.
   Proof using Hbm_sym Hbc_sym Hp.
+    clear Hncf.
     intros g v j g1 HP Hj Nv S. pose proof HP as (P1 & P2 & P3 & P4 & _ & P6).
     assert (HC : ClearKeep.Pc lp bm bc0 oc0 SafeB g) by exact (conj P1 (conj P2 (conj P3 (conj P4 P6)))).
     destruct flag_dn as (D1 & D2 & Dh).
@@ -183,15 +184,15 @@ Section PUT.
     assert (C1 : ClearKeep.Pc lp bm bc0 oc0 SafeB g1).
     { refine (ObjFld.fld_pc lp bm Hbm_sym bc0 oc0 SafeB Hbc_sym pool j Hp 224 228 Hdn ltac:(left; lia) g g1 Mint32 _ v HC Hz
                 (fun _ => False) (fun b F => False_ind _ F) (fun b F => False_ind _ F) (Nv _) S Dh _).
-      eapply ObjFld.flg_win; try eassumption. right. lia. }
+      eapply ObjFld.flg_win; try eassumption; first [ left; lia | right; lia ]. }
     split; [ | split; [ | split; [ | split ] ] ].
     - destruct C1 as (Q1 & Q2 & Q3 & Q4 & Q6). split; [ exact Q1 | split; [ exact Q2 | split; [ exact Q3 | split; [ exact Q4 | ] ] ] ].
       split; [ exact (RenderKeep.phiw_surf_apart lp bm _ g1 Q2) | exact Q6 ].
-    - intros la Sl. eapply ObjFld.fld_rings; try eassumption. exact (NE _ _ _ _ Sl Hp ltac:(vm_compute; reflexivity)).
-    - intros i. apply PK.ld32_eq. intros ch' z'. idtac.
+    - intros la Sl. eapply ObjFld.fld_rings; try eassumption; first [ left; lia | exact (NE _ _ _ _ Sl Hp ltac:(vm_compute; reflexivity)) ].
+    - intros i. unfold OW.ld32. rewrite !CM.load_eq.
       apply (Mem.load_store_other _ _ _ _ _ _ S). right. unfold PFL, OW.O_CMD, OW.OSZ. cbn [size_chunk]. lia.
     - unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [b |] eqn:Hs; [ | reflexivity ].
-      unfold OW.ld32. rewrite !CM.load_eq, (Mem.load_store_other _ _ _ _ _ _ S); [ reflexivity | left ].
+      rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ reflexivity | left ].
       exact (NE _ _ _ _ Hs Hp ltac:(vm_compute; reflexivity)).
     - exact (StepFree.sfr_store lp bm g g1 _ _ pool _ _ P2 Hp eq_refl S).
   Qed.
@@ -202,6 +203,7 @@ Section PUT.
     /\ (forall i, OW.ld32 g1 pool (i * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (i * OW.OSZ + OW.O_CMD))
     /\ OW.tsa G g1 = OW.tsa G g /\ StepFree.sfr G g g1.
   Proof using H12 Hbm_sym Hbc_sym Hp Hoc0.
+    clear Hncf.
     intros g ch b z v g1 HP Hs Hv S. pose proof HP as (P1 & P2 & P3 & P4 & _ & P6). destruct mist_ok as (K1 & K2 & K3).
     destruct (ClearKeep.gstore_core lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym Hoc0 MIST b ch z v g g1 Hs K1 Hv S P1 P2 P3 P4)
       as (Q1 & Q2 & Q3 & Q4 & LO).
@@ -220,7 +222,7 @@ Section PUT.
       + intros z'. apply PK.ld32_eq. intros ch' z''. exact (LO _ _ _ (NI _ _ Sl ltac:(vm_compute; reflexivity))).
     - intros i. apply PK.ld32_eq. intros ch' z'. exact (LO _ _ _ Npb).
     - unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [b' |] eqn:Ht; [ | reflexivity ].
-      unfold OW.ld32. rewrite !CM.load_eq, LO; [ reflexivity | exact (NI _ _ Ht ltac:(vm_compute; reflexivity)) ].
+      rewrite LO; [ reflexivity | exact (NI _ _ Ht ltac:(vm_compute; reflexivity)) ].
     - exact (StepFree.sfr_store lp bm g g1 _ _ b _ _ P2 Hs ltac:(vm_compute; reflexivity) S).
   Qed.
 
@@ -358,6 +360,7 @@ Section PUT.
   Lemma g_low : forall m, JS m -> Ple (Genv.genv_next G) nb0 /\ Ple nb0 (Mem.nextblock m)
     /\ forall id x, Genv.find_symbol G id = Some x -> Plt x nb0 /\ Mem.valid_block m x.
   Proof using Type.
+    clear Hncf.
     intros m (Hn & _ & _ & g & (HP & _) & Hgn & _). pose proof HP as (Ok & _). destruct Ok as (_ & _ & HM).
     destruct HM as ((_ & _ & _ & _ & _ & _ & _ & Hg) & _).
     assert (A : Ple (Genv.genv_next G) nb0) by (exact (Ple_trans _ _ _ Hg Hgn)).
@@ -369,6 +372,7 @@ Section PUT.
   (* parentObj: obj_w's par_ok, for every slot *)
   Lemma par_val : forall m j v, JS m -> 0 <= j < OW.NSLOT -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV v.
   Proof using Hp Hbcc.
+    clear Hncf.
     intros m j v HJ Hj L. pose proof HJ as (_ & _ & _ & g & (HP & _) & _ & Ug & _).
     pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & _ & _ & _ & _ & _ & _ & C)).
     rewrite Hp in S1. injection S1 as <-.
@@ -382,6 +386,7 @@ Section PUT.
   Qed.
   Lemma mar_val : forall m gm v, JS m -> Genv.find_symbol G OLP._gMarioObject = Some gm -> Mem.load Mint32 m gm 0 = Some v -> SLV v.
   Proof using Hp Hbcc.
+    clear Hncf.
     intros m gm v HJ Sm L. pose proof HJ as (_ & _ & _ & g & (HP & _) & _ & Ug & _).
     pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C)).
     rewrite Hp in S1. injection S1 as <-.
@@ -398,6 +403,7 @@ Section PUT.
   Lemma js_ext : forall m m1, JS m -> Mem.unchanged_on (fun b _ => Plt b nb0) m m1 ->
     (forall g, Ple (Mem.nextblock g) nb0 -> BhvStep.nvB (BhvStep.scr_b lp) g m -> BhvStep.nvB (BhvStep.scr_b lp) g m1) -> JS m1 /\ mono m m1.
   Proof using Hp Hgo Hbcc.
+    clear Hncf.
     intros m m1 HJ U1 Hnv. pose proof (g_low m HJ) as (_ & Hn & VS).
     pose proof HJ as (_ & Hcu & HV & g & (HP & HVg & HX) & Hgn & Ug & NV).
     assert (LD : forall id x ch z v, Genv.find_symbol G id = Some x -> Mem.load ch m x z = Some v -> Mem.load ch m1 x z = Some v).
@@ -415,7 +421,10 @@ Section PUT.
     split.
     - split; [ exact (Ple_trans _ _ _ Hn (Mem.unchanged_on_nextblock _ _ _ U1)) | split; [ exact (LD _ _ _ _ _ Hgo Hcu) | split ] ].
       + destruct HV as ((bb & Hbb & L) & L2 & K). split; [ exists bb; exact (conj Hbb (LD _ _ _ _ _ Hbcc L)) | split; [ exact (LD _ _ _ _ _ Hp L2) | ] ].
-        intros n f Hf. exact (LD _ _ _ _ _ Hp (K n f Hf)).
+        intros n f Hf. pose proof (K n f Hf) as Q.
+        match type of Q with OW.frame_ok _ _ (Mem.load Mint32 m pool ?z) => destruct (Mem.load Mint32 m pool z) as [vf |] eqn:Lf end.
+        * rewrite (LD _ _ _ _ _ Hp Lf). exact Q.
+        * exfalso. unfold OW.frame_ok in Q. destruct f; [ destruct Q as (? & _ & E); discriminate E | destruct Q as (? & E); discriminate E ].
       + exists g. exact (conj (conj HP (conj HVg HX)) (conj Hgn (conj U2 (Hnv g Hgn NV)))).
     - intros i (Hi & Ni & (c & bs & Kid & Hbs & L1 & L2) & Ri). split; [ exact Hi | split; [ exact Ni | split ] ].
       + exists c, bs. exact (conj Kid (conj Hbs (conj (LD _ _ _ _ _ Hp L1) (LD _ _ _ _ _ Hp L2)))).
@@ -424,6 +433,7 @@ Section PUT.
   Qed.
   Lemma js_alloc : forall m lo hi m1 b, JS m -> Mem.alloc m lo hi = (m1, b) -> JS m1 /\ mono m m1 /\ Ple nb0 b.
   Proof using Hp Hgo Hbcc.
+    clear Hncf.
     intros m lo hi m1 b HJ A. pose proof (g_low m HJ) as (_ & Hn & _).
     destruct (js_ext m m1 HJ) as (J1 & M1).
     - exact (Mem.alloc_unchanged_on _ _ _ _ _ _ A).
@@ -432,9 +442,10 @@ Section PUT.
   Qed.
   Lemma js_free : forall m b lo hi m1, JS m -> Ple nb0 b -> Mem.free m b lo hi = Some m1 -> JS m1 /\ mono m m1.
   Proof using Hp Hgo Hbcc.
+    clear Hncf.
     intros m b lo hi m1 HJ Hb F. pose proof (g_low m HJ) as (_ & Hn & _). apply (js_ext m m1 HJ).
     - apply (Mem.free_unchanged_on _ _ _ _ _ _ F). intros i _ H. unfold Plt, Ple in *. lia.
-    - intros g Hgn NV. apply (BhvStep.nvB_free_new _ _ _ _ _ _ _ NV); [ unfold Plt, Ple in *; lia | exact (Ple_trans _ _ _ Hgn Hn) | exact F ].
+    - intros g Hgn NV. refine (BhvStep.nvB_free_new _ _ _ _ _ _ _ NV _ _ F); [ unfold Plt, Ple in *; lia | exact (Ple_trans _ _ _ Hgn Hn) ].
   Qed.
 End PUT.
 
@@ -713,7 +724,7 @@ Section SOUND.
     - match goal with L : load_bitfield _ _ _ _ _ _ _ _ |- _ => inv L end. discriminate.
   Qed.
   Lemma intv_ok : forall a v, ev a v -> intv si a = true -> kval KI m v.
-  Proof using HTI.
+  Proof using HTI HE.
     induction a; intros v E H; cbn [intv] in H; try discriminate H; inv E;
       try (match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => solve [ inv L ] end);
       try (intros b o; discriminate);
@@ -746,7 +757,7 @@ Section SOUND.
         intros b o ->; pose proof (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ K) as E1; exact (IHa _ V H b o E1) end.
   Qed.
   Lemma scrv_ok : forall a v, ev a v -> scrv ss a = true -> kval KS m v.
-  Proof using HTI.
+  Proof using HTI HE.
     intros a v E H. destruct a; try discriminate H; cbn [scrv] in H.
     - apply andb_prop in H as [H H3]. apply negb_true_iff in H3. apply andb_prop in H as [H1 H2]. inv E. match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
       { noloc. }
@@ -871,14 +882,14 @@ Section SOUND.
             try (match goal with T0 : _ = Tstruct _ _ |- _ => cbn [typeof] in T0; subst; match goal with A : access_mode _ = _ |- _ => discriminate A end end);
             try (match goal with T0 : _ = Tunion _ _ |- _ => cbn [typeof] in T0; subst; match goal with A : access_mode _ = _ |- _ => discriminate A end end);
             assumption. }
-        pose proof (np_cast _ _ _ _ _ H1 (intv_ok _ le m HTI _ _ H0 K2)) as N.
+        pose proof (np_cast _ _ _ _ _ H1 (intv_ok _ Ee le m HTI _ _ H0 K2)) as N.
         match goal with A : assign_loc _ _ _ _ _ _ _ _ |- _ => inv A end;
           try (match goal with A : access_mode _ = _ |- _ => rewrite Am in A; discriminate A end).
         - match goal with S : Mem.storev ?c _ _ ?w = Some _ |- _ => cbn [Mem.storev] in S;
             assert (Nv : NativeBulk.nptr c w) by (intros P; destruct c; try exact I; destruct w; try exact I; destruct (N _ _ eq_refl));
             destruct (Jput _ _ _ _ _ _ HJ (or_intror (or_intror (or_intror (conj Sm N)))) Nv S) as (J1 & M1) end.
           exact (conj J1 (conj M1 (conj (ti_mono _ _ _ M1 HTI) I))).
-        - match goal with A : store_bitfield _ _ _ _ _ _ _ _ _ |- _ => inv A end.
+        - match goal with A : store_bitfield _ _ _ _ _ _ _ _ _ _ |- _ => inv A end.
           match goal with S : Mem.storev ?c _ _ ?w = Some _ |- _ => cbn [Mem.storev] in S;
             assert (Nv : NativeBulk.nptr c w) by (intros P; destruct c; exact I);
             destruct (Jput _ _ _ _ _ _ HJ (or_intror (or_intror (or_intror (conj Sm (fun b0 o0 (E0 : Vint _ = Vptr b0 o0) => ltac:(discriminate E0)))))) Nv S) as (J1 & M1) end.
@@ -902,13 +913,13 @@ Section SOUND.
         match goal with A : access_mode _ = _ |- _ => rewrite Am in A; inv A | _ => idtac end.
       assert (Nv : NativeBulk.nptr chunk v).
       { intros P. apply orb_prop in C1 as [C1 | C1]; [ destruct chunk; try discriminate C1; exact I | ].
-        pose proof (np_cast _ _ _ _ _ H1 (intv_ok _ le m HTI _ _ H0 C1)) as N. unfold BhvStep.cvok, BhvStep.pvok.
+        pose proof (np_cast _ _ _ _ _ H1 (intv_ok _ Ee le m HTI _ _ H0 C1)) as N. unfold BhvStep.cvok, BhvStep.pvok.
         destruct chunk; try exact I; destruct v; try exact I; destruct (N _ _ eq_refl). }
       match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in S; destruct (Jput _ _ _ _ _ _ HJ W Nv S) as (J1 & M1) end.
       exact (conj J1 (conj M1 (conj (ti_mono _ _ _ M1 HTI) I))).
     - (* set *)
       split; [ exact HJ | split; [ exact (mono_refl _ _ _ _) | split; [ | exact I ] ] ].
-      exact (ti_set _ _ _ _ _ _ _ HTI C (objv_ok _ Ee le m HJ HTI _ _ H) (intv_ok _ le m HTI _ _ H) (parv_ok _ Ee le m HJ HTI _ _ H)).
+      exact (ti_set _ _ _ _ _ _ _ HTI C (objv_ok _ Ee le m HJ HTI _ _ H) (intv_ok _ Ee le m HTI _ _ H) (parv_ok _ Ee le m HJ HTI _ _ H)).
     - (* call *)
       destruct a; try discriminate C. destruct t0; try discriminate C.
       destruct (cfind i T) as [[ks r] |] eqn:F; [ | discriminate C ]. apply andb_prop in C as [C C3]. apply andb_prop in C as [C1 C2]. apply negb_true_iff in C3.
@@ -930,7 +941,7 @@ Section SOUND.
     - (* if *) apply andb_prop in C as [C1 C2]. apply (IHexec_stmt Ee); [ destruct b; assumption | exact HJ | exact HTI ].
     - exact (conj HJ (conj (mono_refl _ _ _ _) (conj HTI I))).
     - (* return *) split; [ exact HJ | split; [ exact (mono_refl _ _ _ _) | split; [ exact HTI | ] ] ]. cbn [OutOk].
-      destruct rk; try discriminate C; [ exact (objv_ok _ Ee le m HJ HTI _ _ H C) | exact (intv_ok _ le m HTI _ _ H C) | exact I ].
+      destruct rk; try discriminate C; [ exact (objv_ok _ Ee le m HJ HTI _ _ H C) | exact (intv_ok _ Ee le m HTI _ _ H C) | exact I ].
     - exact (conj HJ (conj (mono_refl _ _ _ _) (conj HTI I))).
     - exact (conj HJ (conj (mono_refl _ _ _ _) (conj HTI I))).
     - (* loop, stop 1 *) pose proof C as C0. apply andb_prop in C as [C1 C2]. destruct (IHexec_stmt Ee C1 HJ HTI) as (J1 & M1 & T1 & O1).
@@ -1003,9 +1014,13 @@ Section SOUND.
       rewrite Ey, E in K. discriminate K. }
     match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ =>
       destruct (chk_ok T HT so si ss sp rk _ _ _ _ _ _ _ _ X Ee C4 HJ T0) as (J1 & M1 & _ & O1) end.
-    match goal with R : Mem.free_list ?mz _ = Some _ |- _ => destruct (free_ok _ _ _ J1 ltac:(
-      intros b0 lo0 hi0 I0; unfold blocks_of_env in I0; apply in_map_iff in I0 as ([x0 [b1 ty1]] & E1 & I1); cbn [block_of_binding] in E1;
-      injection E1 as <- _ _; exact (proj2 (Ee _ _ _ (PTree.elements_complete _ _ _ I1)))) R) as (J2 & M2); set (me := mz) in * end.
+    match goal with R : Mem.free_list _ (blocks_of_env _ ?e0) = Some _ |- _ => rename R into Fr;
+      assert (Bl : forall b0 lo0 hi0, In (b0, lo0, hi0) (blocks_of_env G e0) -> Ple nbJ b0) end.
+    { intros b0 lo0 hi0 I0. unfold blocks_of_env in I0. apply in_map_iff in I0 as ([x0 [b1 ty1]] & E1 & I1).
+      cbn [block_of_binding] in E1. injection E1 as E1 _ _. subst b1.
+      exact (proj2 (Ee _ _ _ (PTree.elements_complete _ _ _ I1))). }
+    destruct (free_ok _ _ _ J1 Bl Fr) as (J2 & M2).
+    match type of Fr with Mem.free_list ?mz _ = _ => set (me := mz) in * end.
     split; [ exact J2 | split; [ exact (mono_tr _ _ _ _ _ _ Ma (mono_tr _ _ _ _ _ _ M1 M2)) | ] ].
     apply (kval_mono rk _ _ _ M2). clear J2 M2.
     assert (Ku : kval rk me Vundef)
