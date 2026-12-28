@@ -88,7 +88,7 @@ Section DK.
   Hypothesis Rr : OW.runs ge pool m k0 OW.REDS = false.
   Hypothesis Rh : OW.runs ge pool m k0 OW.HSTARS = false.
   Hypothesis Rp : OW.runs ge pool m k0 OW.POLES = false.
-  Hypothesis Rc : OW.runs ge pool m k0 OW.CANS = false.
+  Hypothesis Rcn : OW.runs ge pool m k0 OW.CANS = false.
 
   Ltac sd := unfold OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
     OW.O_FLAGS, OW.O_NEXT, OW.O_PREV, OW.OSZ, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF,
@@ -109,7 +109,7 @@ Section DK.
   Proof.
     intros k id R Hid ->. cbn [In] in Hid.
     destruct Hid as [<- | [<- | [<- | [<- | [<- | []]]]]];
-      [ rewrite Rm in R | rewrite Rr in R | rewrite Rh in R | rewrite Rp in R | rewrite Rc in R ]; discriminate R.
+      [ rewrite Rm in R | rewrite Rr in R | rewrite Rh in R | rewrite Rp in R | rewrite Rcn in R ]; discriminate R.
   Qed.
 
   Lemma ring_from_d : forall hb, (forall z, OW.ld32 m' hb z = OW.ld32 m hb z) ->
@@ -690,7 +690,7 @@ Section DEACT.
     Hypothesis Rr : OW.runs G pool g k0 OW.REDS = false.
     Hypothesis Rh : OW.runs G pool g k0 OW.HSTARS = false.
     Hypothesis Rp : OW.runs G pool g k0 OW.POLES = false.
-    Hypothesis Rc : OW.runs G pool g k0 OW.CANS = false.
+    Hypothesis Rcn : OW.runs G pool g k0 OW.CANS = false.
 
   Lemma ow1 : OW.obj_w G bm m1.
   Proof.
@@ -726,7 +726,7 @@ Section DEACT.
     assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
     { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
-    exact (obj_w_deact g m1 G pool k0 LPs F1 Rm Rr Rh Rp Rc Hpool bm K KS KC Kbm KSc How).
+    exact (obj_w_deact g m1 G pool k0 LPs F1 Rm Rr Rh Rp Rcn Hpool bm K KS KC Kbm KSc How).
   Qed.
 
   Theorem deact_pc : Pc m1.
