@@ -121,9 +121,10 @@ Section HK.
     fworld lp bm m -> eval_funcall function_entry2 ge m fd vargs t m' vr ->
     (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) ->
     Q2 (LtwFrame.aki lp ws bm) m m' -> AudioInv ge m' -> warp_w ge m' -> cut_w ge m' ->
+    existsb (Pos.eqb MarioFoot.TSS) ws = false \/ MarioFoot.tnum_ok ge m m' ->
     existsb (Pos.eqb camera._sObjectCutscene) ws = false \/ cut_mf m m' -> hole0 m m'.
   Proof.
-    intros m m' fd vargs t vr Hw Hev Hva HQ AI1 HWW HCT HCM.
+    intros m m' fd vargs t vr Hw Hev Hva HQ AI1 HWW HCT HTM HCM.
     pose proof Hws as Hk. unfold hole_ids_ok in Hk.
     apply andb_true_iff in Hk as [Hk FR]. apply andb_true_iff in FR as [FR FN]. apply negb_true_iff in FN. pose proof (or_introl FN : existsb (Pos.eqb camera._gCameraMovementFlags) ws = false \/ MarioFoot.flg_ok ge m m') as FG. apply andb_true_iff in Hk as [Hk K2]. apply andb_true_iff in Hk as [XGok K1].
     apply negb_true_iff in K1, K2.
@@ -195,13 +196,14 @@ Section HK.
     forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
     eval_funcall function_entry2 ge m fd vargs t m' vr ->
     (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) ->
+    existsb (Pos.eqb MarioFoot.TSS) ws = false \/ MarioFoot.tnum_ok ge m m' ->
     existsb (Pos.eqb camera._sObjectCutscene) ws = false \/ (cut_w ge m' /\ cut_mf m m') -> hole0 m m'.
   Proof.
-    intros f HA Hwr m m' fd vargs t vr (b & Hs & Hff) Hw Hev Hva HC.
+    intros f HA Hwr m m' fd vargs t vr (b & Hs & Hff) Hw Hev Hva HTM HC.
     rewrite Genv.find_funct_find_funct_ptr in Hff.
     pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & HL).
     destruct (HA b fd Hs Hff m vargs t m' vr Hev (proj1 (aud_w_eq ge m) (lvl_w_aud ge m HL))) as (HQ & AI).
-    apply (hole_keep0 m m' fd vargs t vr Hw Hev Hva); [| exact AI | | | destruct HC as [Nc | (_ & HC)]; [left; exact Nc | right; exact HC]].
+    apply (hole_keep0 m m' fd vargs t vr Hw Hev Hva); [| exact AI | | | exact HTM | destruct HC as [Nc | (_ & HC)]; [left; exact Nc | right; exact HC]].
     - exact (Q2_mono _ _ m m' (LtwFrame.aki_ak lp ws bm) HQ).
     - apply (SfRow.warp_w_keep ge m m'); [| exact (proj1 (proj2 (proj2 HL)))].
       intros id b0 ch Hin Hs0. apply (Q2_load _ _ _ HQ). intros i _.
@@ -223,7 +225,7 @@ Section HK.
     existsb (Pos.eqb camera._sObjectCutscene) ws = false \/ (cut_w ge m' /\ cut_mf m m') -> hole m m'.
   Proof.
     intros f HA Hwr NT m m' fd vargs t vr Hr Hw Hev Hva HC.
-    apply (hole_t m m' (hole_of_afi0 f HA Hwr m m' fd vargs t vr Hr Hw Hev Hva HC)); [| exact NT].
+    apply (hole_t m m' (hole_of_afi0 f HA Hwr m m' fd vargs t vr Hr Hw Hev Hva (or_introl NT) HC)); [| exact NT].
     destruct Hr as (b & Hs & Hff). rewrite Genv.find_funct_find_funct_ptr in Hff.
     pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & HL).
     destruct (HA b fd Hs Hff m vargs t m' vr Hev (proj1 (aud_w_eq ge m) (lvl_w_aud ge m HL))) as (HQ & _).
@@ -371,16 +373,6 @@ Section CALLS.
     exact (hole_of_afi lp bm Hbm snd_ws snd_ws_ok f HA snd_nw eq_refl m m' fd vargs t vr Hr Hw Hev Hva
              (or_introl snd_nc)).
   Qed.
-  Theorem tim_hole : forall f, In f [OH._enable_time_stop; OH._disable_time_stop] ->
-    forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
-    eval_funcall function_entry2 (lp_ge lp) m fd vargs t m' vr ->
-    (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) -> hole0 lp bm m m'.
-  Proof.
-    intros f Hf m m' fd vargs t vr Hr Hw Hev Hva.
-    assert (HA : afi lp tim_ws f) by (destruct Hf as [<- | [<- | []]]; [exact ho_ets | exact ho_dts]).
-    exact (hole_of_afi0 lp bm Hbm tim_ws ltac:(vm_compute; reflexivity) f HA ltac:(vm_compute; reflexivity) m m' fd vargs t vr Hr Hw Hev Hva
-             (or_introl eq_refl)).
-  Qed.
   Theorem gui_hole : forall f, In f [LU._load_level_init_text] ->
     forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
     eval_funcall function_entry2 (lp_ge lp) m fd vargs t m' vr ->
@@ -444,6 +436,43 @@ Section CALLS.
     change (Int.testbit (Int.and n (Int.repr (-3))) 1 = true) in T.
     rewrite Int.bits_and in T by (vm_compute; split; [discriminate | reflexivity]).
     apply andb_prop in T as (_ & T). vm_compute in T. discriminate T.
+  Qed.
+
+  (* ... and both calls store a number *)
+  Lemma dm_ets : (prog_defmap OH.prog) ! OH._enable_time_stop = Some (Gfun (Internal OH.f_enable_time_stop)).
+  Proof. vm_compute. reflexivity. Qed.
+  Lemma tim_num : forall f, In f [OH._enable_time_stop; OH._disable_time_stop] ->
+    forall m fd vargs t m' vr, resolves lp f fd -> eval_funcall function_entry2 ge m fd vargs t m' vr -> MarioFoot.tnum_ok ge m m'.
+  Proof.
+    intros f Hf m fd vargs t m' vr Hr Hev b0 n0 S0 _.
+    assert (X : exists op c le m1 t1 le1 out, (op = Oor \/ op = Oand) /\ typeof c = tint /\
+      exec_stmt function_entry2 ge empty_env le m1 (Sassign (Evar OH._gTimeStopState tuint) (Ebinop op (Etempvar OH._t'1 tuint) c tuint)) t1 le1 m' out).
+    { destruct Hf as [<- | [<- | []]]; [ pose proof (resolve_pin_fd lp _ _ _ _ LOh dm_ets Hr) as -> | pose proof (resolve_pin_fd lp _ _ _ _ LOh dm_dts Hr) as -> ];
+        (apply ProRows.fc_entry in Hev as (le & le' & t0 & out & _ & Hx); [| reflexivity]);
+        [ unfold OH.f_enable_time_stop in Hx | unfold OH.f_disable_time_stop in Hx ]; cbn [fn_body] in Hx;
+        (inv Hx; [| match goal with H : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _, N : _ <> Out_normal |- _ => inv H; elim N; reflexivity end]);
+        match goal with H : exec_stmt _ _ _ _ _ (Sassign _ _) _ _ _ _ |- _ => do 7 eexists; split; [ | split; [ | exact H ] ] end; auto. }
+    destruct X as (op & c & le & m1 & t1 & le1 & out & Op & Tc & H).
+    apply BootMWF.sassign_inv in H as (b1 & o1 & bf1 & v1 & w1 & L1 & E1 & C1 & A1).
+    apply ev_glob in L1 as (Hb1 & -> & ->). rewrite S0 in Hb1. injection Hb1 as <-.
+    apply RenderAnim.ev_binop in E1 as (x & y & _ & _ & S). rewrite Tc in S. cbn [typeof] in S.
+    assert (X : exists n, v1 = Vint n) by (destruct Op as [-> | ->]; destruct x, y; cbn in S; try discriminate S; injection S as <-; eexists; reflexivity).
+    destruct X as (n & ->). cbn in C1. injection C1 as <-.
+    inv A1; try (match goal with H : access_mode _ = By_copy |- _ => discriminate H end).
+    match goal with H : access_mode _ = By_value _ |- _ => cbn in H; injection H as <- end.
+    match goal with H : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in H; rewrite Ptrofs.unsigned_zero in H;
+      pose proof (Mem.load_store_same _ _ _ _ _ _ H) as LS end.
+    exists n. exact LS.
+  Qed.
+  Theorem tim_hole : forall f, In f [OH._enable_time_stop; OH._disable_time_stop] ->
+    forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
+    eval_funcall function_entry2 (lp_ge lp) m fd vargs t m' vr ->
+    (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) -> hole0 lp bm m m'.
+  Proof.
+    intros f Hf m m' fd vargs t vr Hr Hw Hev Hva.
+    assert (HA : afi lp tim_ws f) by (destruct Hf as [<- | [<- | []]]; [exact ho_ets | exact ho_dts]).
+    exact (hole_of_afi0 lp bm Hbm tim_ws ltac:(vm_compute; reflexivity) f HA ltac:(vm_compute; reflexivity) m m' fd vargs t vr Hr Hw Hev Hva
+             (or_intror (tim_num f Hf m fd vargs t m' vr Hr Hev)) (or_introl eq_refl)).
   Qed.
 
   Lemma soc_cut : forall m t m' vr,
@@ -571,6 +600,7 @@ Section CALLS.
     - apply (HoleX.cut_w_keep _ m m'); [| exact HL]. intros b Hb.
       exact (LtwFrame.ws_keep lp bm Hbm _ _ _ _ _ _ Hb ltac:(vm_compute; reflexivity) ltac:(RenderAnim.neq)
                (LtwFrame.ltw_frame lp H12 bm m _ t m' vr Hcall)).
+    - left. vm_compute. reflexivity.
     - left. vm_compute. reflexivity.
   Qed.
 End CALLS.

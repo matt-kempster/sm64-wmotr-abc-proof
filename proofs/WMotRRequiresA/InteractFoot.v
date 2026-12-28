@@ -822,7 +822,7 @@ Section IF.
        pole's coll_pole_ok cells: no handler writes them) *)
     \/ (164 <= d < 168) \/ (504 <= d < 512) \/ (520 <= d < 524)
     (* 2026-12-24: every slot's header (gfx), and Mario's own oInteractStatus *)
-    \/ (0 <= d < 136) \/ (k = km /\ (308 <= d < 312 \/ 140 <= d < 144 \/ 604 <= d < 608))   (* oFlags, respawnInfo *)
+    \/ (0 <= d < 136) \/ (k = km /\ (308 <= d < 312 \/ 140 <= d < 144 \/ 604 <= d < 608 \/ 160 <= d < 172))   (* oFlags, respawnInfo, oPosX .. oPosZ *)
     (* 2026-12-26: a collided object keeps all but its oInteractStatus *)
     \/ (k <> km /\ (d < 308 \/ 312 <= d))
     (* one handler's call: his object's oPosX .. oPosZ *)

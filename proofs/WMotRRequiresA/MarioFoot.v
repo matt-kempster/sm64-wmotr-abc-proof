@@ -28,6 +28,7 @@
 (*   So the walks prove MFz (all but mf_time), or MFt (MFz, and the         *)
 (*   time-stop word kept), and the whole handler is closed by mf_of_t or,   *)
 (*   where it calls enable / disable_time_stop, by StCut's request state.   *)
+(* gTimeStopState holds a number after if it did before (mf_tnum).         *)
 (* It says nothing of the dialog and sound globals, Mario's state, or the   *)
 (* rest of his object.                                                      *)
 (*   mf_off    MF from a walk's frame (KbRow's OFF and OBJ).  The camera is *)
@@ -148,6 +149,14 @@ Proof. intros m m' K b f S L. exists f. split; [ rewrite (K b S); exact L | intr
 Lemma flg_trans : forall m1 m2 m3, flg_ok m1 m2 -> flg_ok m2 m3 -> flg_ok m1 m3.
 Proof. intros m1 m2 m3 A B b f S L. destruct (A b f S L) as (g & L2 & X). destruct (B b g S L2) as (h & L3 & Y). exists h. split; [ exact L3 | intros Z; exact (Y (X Z)) ]. Qed.
 
+(* gTimeStopState: every writer is |= or &= of integers, so a number stays a number *)
+Definition tnum_ok (m m' : mem) : Prop := forall b n, Genv.find_symbol ge TSS = Some b -> Mem.load Mint32 m b 0 = Some (Vint n) ->
+  exists n', Mem.load Mint32 m' b 0 = Some (Vint n').
+Lemma tnum_same : forall m m', time_same m m' -> tnum_ok m m'.
+Proof. intros m m' K b n S L. exists n. rewrite (K b S). exact L. Qed.
+Lemma tnum_trans : forall m1 m2 m3, tnum_ok m1 m2 -> tnum_ok m2 m3 -> tnum_ok m1 m3.
+Proof. intros m1 m2 m3 A B b n S L. destruct (A b n S L) as (k & L2). exact (B b k S L2). Qed.
+
 Record MFzg (m m' : mem) : Prop := {
   mf_nb : Ple (Mem.nextblock m) (Mem.nextblock m');
   mf_gl : forall id b ch z, In id mf_ids -> Genv.find_symbol ge id = Some b -> same m m' ch b z;
@@ -178,7 +187,8 @@ Record MFzg (m m' : mem) : Prop := {
     same m m' Mint32 b (u (Ptrofs.add o (Ptrofs.repr d)));
   mf_surf : forall hd b o ch d, part_head ge m hd -> on_list m hd (Vptr b o) -> 0 <= d -> d + size_chunk ch <= 48 ->
     same m m' ch b (u (Ptrofs.add o (Ptrofs.repr d)));
-  mf_flg : flg_ok m m' }.
+  mf_flg : flg_ok m m';
+  mf_tnum : tnum_ok m m' }.
 Local Notation MFz := MFzg.
 Definition MFtg (m m' : mem) : Prop := MFz m m' /\ time_same m m'.
 Local Notation MFt := MFtg.
@@ -223,7 +233,7 @@ Proof. intros m m' K N. apply (mf_of_t m m' K). intros S. destruct (N S). Qed.
 
 Lemma MFz_refl : forall m, MFz m m.
 Proof.
-  intros m. split; [ .. | exact (flg_same m m (fun b _ => eq_refl)) ]; intros; try reflexivity; try assumption; try (left; reflexivity).
+  intros m. split; [ .. | exact (flg_same m m (fun b _ => eq_refl)) | exact (tnum_same m m (fun b _ => eq_refl)) ]; intros; try reflexivity; try assumption; try (left; reflexivity).
   intros a L _. left. exact L.
 Qed.
 Lemma MFt_refl : forall m, MFt m m.
@@ -319,6 +329,7 @@ Proof.
   - intros hd b o ch d P O D1 D2.
     exact (eq_trans (mf_surf _ _ B hd b o ch d (proj2 (part_iff _ _ A hd) P) (on_fw _ _ A hd _ P O) D1 D2) (mf_surf _ _ A hd b o ch d P O D1 D2)).
   - exact (flg_trans _ _ _ (mf_flg _ _ A) (mf_flg _ _ B)).
+  - exact (tnum_trans _ _ _ (mf_tnum _ _ A) (mf_tnum _ _ B)).
 Qed.
 Lemma MFt_trans : forall m1 m2 m3, MFt m1 m2 -> MFt m2 m3 -> MFt m1 m3.
 Proof. intros m1 m2 m3 (A & S) (B & T). exact (conj (MFz_trans _ _ _ A B) (time_same_trans _ _ _ S T)). Qed.
@@ -489,6 +500,7 @@ Proof.
   - exact (proj1 (nodes_reg m m' _ _ (ff_W _ _ _ _ F) OFF)).
   - exact (proj2 (nodes_reg m m' _ _ (ff_W _ _ _ _ F) OFF)).
   - apply flg_same. intros b S. exact (GK camera._gCameraMovementFlags b _ _ ltac:(vm_compute; reflexivity) S).
+  - apply tnum_same. intros b S. exact (GK TSS b _ _ ltac:(vm_compute; reflexivity) S).
 Qed.
 
 (* THE WALKS' FORM: KbRow / FfRow / AhwRow / LedgeRow / PoleRowT *)
@@ -541,10 +553,10 @@ Theorem mf_dyn : forall m m' pool mo, ffw ge bm m -> lvl_w ge m ->
   (used_slot bm m -> forall k dd ch, 0 <= k < 240 -> apart_mo mo k -> offist dd ch ->
      same m m' ch pool (k * 608 + dd)) ->
   (forall dd ch, In (dd, ch) own_cells -> same m m' ch pool (u mo + dd)) ->
-  flg_ok m m' ->
+  flg_ok m m' -> tnum_ok m m' ->
   MFz m m'.
 Proof.
-  intros m m' pool mo (_ & (d & F) & _) LV NB LO DY GL CUT MO NC CC RAD US PC IST ALL HIS FLG.
+  intros m m' pool mo (_ & (d & F) & _) LV NB LO DY GL CUT MO NC CC RAD US PC IST ALL HIS FLG TNM.
   pose proof (ff_W _ _ _ _ F) as (_ & _ & _ & W4 & _ & W6 & _).
   split; try assumption; try exact (proj1 US); try exact (proj2 US).
   - intros bc b o S L. destruct (cam_dyn m bc b o LV S L) as (V & G). exact (DY _ _ _ V G).
@@ -595,11 +607,12 @@ Proof.
   - exact (proj1 (nodes_reg m m' gp vs W R)).
   - exact (proj2 (nodes_reg m m' gp vs W R)).
   - exact FLG.
+  - exact (tnum_same _ _ TM).
 Qed.
 
 (* k (relative to Mario's object, s bytes) is outside his object or in a cell of it MF keeps *)
 Definition ocell (k s : Z) : Prop := k + s <= 0 \/ 608 <= k \/ (112 <= k /\ k + s <= 136) \/ (504 <= k /\ k + s <= 508)
-  \/ (4 <= k /\ k + s <= 16) \/ (96 <= k /\ k + s <= 144) \/ (460 <= k /\ k + s <= 504) \/ (524 <= k /\ k + s <= 528) \/ (604 <= k /\ k + s <= 608).
+  \/ (160 <= k /\ k + s <= 172) \/ (4 <= k /\ k + s <= 16) \/ (96 <= k /\ k + s <= 144) \/ (460 <= k /\ k + s <= 504) \/ (524 <= k /\ k + s <= 528) \/ (604 <= k /\ k + s <= 608).
 Lemma own_ocell : forall d ch, In (d, ch) own_cells -> ocell d (size_chunk ch).
 Proof.
   intros d ch I. unfold own_cells in I. cbn [In] in I. unfold ocell.
@@ -621,10 +634,11 @@ Theorem mf_hole : forall m m' pool mo (W : list ident), ffw ge bm m -> lvl_w ge 
   (forall ch b z, Plt b (Mem.nextblock m) -> (forall id, In id W -> Genv.find_symbol ge id <> Some b) -> b <> bm ->
      b <> pool \/ ocell (z - u mo) (size_chunk ch) -> same m m' ch b z) ->
   (existsb (Pos.eqb camera._gCameraMovementFlags) W = false \/ flg_ok m m') ->
+  (existsb (Pos.eqb TSS) W = false \/ tnum_ok m m') ->
   same m m' Mint32 bm MARIOOBJ_OFF -> act_ok m m' ->
   MFz m m' /\ (existsb (Pos.eqb TSS) W = false -> time_same m m').
 Proof.
-  intros m m' pool mo W Hf HL NB LO NW HC LD FG MO US.
+  intros m m' pool mo W Hf HL NB LO NW HC LD FG TG MO US.
   pose proof Hf as (_ & (d & F) & _).
   pose proof (ff_Spool _ _ _ _ F) as Sp. pose proof (ff_Lo _ _ _ _ F) as Lo.
   assert (VG : forall id b, Genv.find_symbol ge id = Some b -> Plt b (Mem.nextblock m))
@@ -672,6 +686,7 @@ Proof.
   - intros _ k dd ch K A (I1 & I2 & _). apply OP. unfold apart_mo in A. unfold ocell. lia.
   - intros dd ch I. apply OP. replace (u mo + dd - u mo) with dd by lia. exact (own_ocell dd ch I).
   - destruct FG as [FG | FG]; [ | exact FG ]. apply flg_same. intros b S. apply (G1 _ _ _ _ S FG); intros E; vm_compute in E; discriminate E.
+  - destruct TG as [TG | TG]; [ | exact TG ]. apply tnum_same. intros b S. apply (G1 _ _ _ _ S TG); intros E; vm_compute in E; discriminate E.
 Qed.
 
 (* ... and keeps the time-stop word *)
@@ -690,7 +705,7 @@ Theorem mf_hole_t : forall m m' pool mo (W : list ident), ffw ge bm m -> lvl_w g
   MFt m m' /\ MF m m'.
 Proof.
   intros m m' pool mo W Hf HL NB LO NW HC LD FG MO. apply andb_true_iff in NW as (NW & NT). apply negb_true_iff in NT.
-  destruct (mf_hole m m' pool mo W Hf HL NB LO NW HC LD FG (MO _ (or_introl eq_refl)) (us_keep m m' MO)) as (K & T).
+  destruct (mf_hole m m' pool mo W Hf HL NB LO NW HC LD FG (or_introl NT) (MO _ (or_introl eq_refl)) (us_keep m m' MO)) as (K & T).
   pose proof (conj K (T NT) : MFt m m') as KT. split; [ exact KT | ].
   exact (mf_of_t m m' KT (stopa_keep m m' (MO 12 (or_intror (or_introl eq_refl))))).
 Qed.

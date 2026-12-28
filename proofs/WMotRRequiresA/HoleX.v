@@ -339,20 +339,22 @@ Section HX.
             Mem.load Mint8unsigned m' b 0 = Mem.load Mint8unsigned m b 0
             \/ Mem.load Mint8unsigned m' b 0 = Some (Vint MarioFoot.READ_MESSAGE)) ->
       (existsb (Pos.eqb camera._gCameraMovementFlags) XG = false \/ MarioFoot.flg_ok ge m m') ->
+      (existsb (Pos.eqb MarioFoot.TSS) XG = false \/ MarioFoot.tnum_ok ge m m') ->
       MarioFoot.MFz ge bm m m'.
     Proof.
-      intros Hf HL FR HC FG.
+      intros Hf HL FR HC FG TG.
       assert (BM : forall ch z, hzi z (size_chunk ch) -> Mem.load ch m' bm z = Mem.load ch m bm z).
       { intros ch z H. apply (LD ch bm z); [| right; exact H | left; exact NBO].
         apply (nchg_safe _ _ Hbm); [vm_compute; reflexivity | | vm_compute; reflexivity].
         apply existsb_exists. exists level_update._gMarioStates. split; [left; reflexivity | apply Pos.eqb_refl]. }
-      refine (proj1 (MarioFoot.mf_hole ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ _ _ _ _ _ _)).
+      refine (proj1 (MarioFoot.mf_hole ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ _ _ _ _ _ _ _)).
       - rewrite MarioFoot.mf_free_app, FR. vm_compute. reflexivity.
       - destruct HC as [HC | HC]; [left | right; exact HC]. rewrite existsb_app. apply orb_false_iff. split; [vm_compute; reflexivity | exact HC].
       - intros ch b z _ N Nb O. apply LD; [| left; exact Nb |].
         + intros [(id & I & S) | (id & I & S)]; [exact (N id (in_or_app _ _ _ (or_introl I)) S) | exact (N id (in_or_app _ _ _ (or_intror I)) S)].
         + destruct O as [O | O]; [left; exact O | right]. unfold ohz. unfold MarioFoot.ocell in O. lia.
       - destruct FG as [FG | FG]; [left | right; exact FG]. rewrite existsb_app. apply orb_false_iff. split; [vm_compute; reflexivity | exact FG].
+      - destruct TG as [TG | TG]; [left | right; exact TG]. rewrite existsb_app. apply orb_false_iff. split; [vm_compute; reflexivity | exact TG].
       - apply BM. unfold MARIOOBJ_OFF. hsi.
       - apply MarioFoot.us_keep. intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
         destruct Ho as [-> | [-> | ->]]; hsi.
