@@ -21,6 +21,8 @@ Module OLP := object_list_processor.
 Module FW := FfWorld.
 Local Notation u := Ptrofs.unsigned.
 Set Default Timeout 120.
+Ltac ks := unfold OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2, OW.O_FLAGS, OW.OSZ,
+  O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF, HITBOX_H_OFF, OW.O_OFLAGS, OW.O_INTSTAT, RAW_OFF in *; cbn [size_chunk] in *; lia.
 
 Section SURF.
 Variable lp : Clight.program.
@@ -55,10 +57,10 @@ Hypothesis Ko : forall k d ch, 0 <= k < OW.NSLOT -> k <> k0 -> 0 <= d -> d + siz
 Lemma sp_o : forall k, 0 <= k < OW.NSLOT -> k <> k0 -> OW.sp_vm G pool m0 k -> OW.sp_vm G pool m' k.
 Proof.
   intros k R N (st & Is & Ss & V). exists st. split; [ exact Is | split; [ exact Ss | ] ]. destruct V as ((b & Hs & L1) & L2 & F). pose proof (PollKeep.vm_depth st Is) as Dp.
-  split; [ exists b; rewrite (Ko k _ _ R N) by (unfold OW.O_CMD; cbn [size_chunk]; lia); exact (conj Hs L1)
-         | split; [ rewrite (Ko k _ _ R N) by (unfold OW.O_SIDX; cbn [size_chunk]; lia); exact L2 | ] ].
+  split; [ exists b; rewrite (Ko k _ _ R N) by (ks); exact (conj Hs L1)
+         | split; [ rewrite (Ko k _ _ R N) by (ks); exact L2 | ] ].
   intros n f Hn. pose proof (F n f Hn) as Fn. assert (Hlt : (n < List.length (BhvVM.v_k st))%nat) by (apply nth_error_Some; rewrite Hn; discriminate).
-  unfold OW.stk_cell in *. rewrite <- Z.add_assoc in *. rewrite (Ko k _ _ R N) by (unfold OW.O_STK; cbn [size_chunk]; lia). exact Fn.
+  unfold OW.stk_cell in *. rewrite <- Z.add_assoc in *. rewrite (Ko k _ _ R N) by (ks). exact Fn.
 Qed.
 
 Lemma kpart : forall id bp z, In id part_ids -> Genv.find_symbol G id = Some bp -> Mem.load Mint32 m' bp z = Mem.load Mint32 m0 bp z.

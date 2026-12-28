@@ -20,6 +20,8 @@ Module OW := ObjWorld.
 Module OLP := object_list_processor.
 Notation bhvM := behavior_data._bhvMario.
 Set Default Timeout 120.
+Ltac ks := unfold OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2, OW.O_FLAGS, OW.OSZ,
+  O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF, HITBOX_H_OFF, OW.O_OFLAGS, OW.O_INTSTAT, RAW_OFF in *; cbn [size_chunk] in *; lia.
 
 (* ---- 1. what is kept ---- *)
 Record own_kept (ge : genv) (pool la fl gol gmo sdp bm : block) (k0 : Z) (m : mem) (rs : list (list Z)) (fs : list Z) : Prop := {
@@ -148,12 +150,12 @@ Lemma kruns : forall k id, 0 <= k < OW.NSLOT -> OW.runs ge pool m' k id = OW.run
 Proof.
   intros k id R. destruct (Z.eq_dec k k0) as [-> | N].
   - destruct (Pos.eq_dec id bhvM) as [-> | Ne]; [ congruence | rewrite (other m' id RUN' Ne), (other m id RUN Ne); reflexivity ].
-  - unfold OW.runs, OW.ld32. rewrite !OW.CM.load_eq, (Ko k OW.O_CMD Mint32 R N); [ reflexivity | .. ]; unfold OW.O_CMD; cbn [size_chunk]; lia.
+  - unfold OW.runs, OW.ld32. rewrite !OW.CM.load_eq, (Ko k OW.O_CMD Mint32 R N); [ reflexivity | .. ]; ks.
 Qed.
 Lemma kflag : forall k, 0 <= k < OW.NSLOT -> Mem.load Mint16signed m' pool (k * OW.OSZ + OW.O_FLAGS) = Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_FLAGS).
-Proof. intros k R. destruct (Z.eq_dec k k0) as [-> | N]; [ exact Kf | apply (Ko k _ _ R N); unfold OW.O_FLAGS; cbn [size_chunk]; lia ]. Qed.
+Proof. intros k R. destruct (Z.eq_dec k k0) as [-> | N]; [ exact Kf | apply (Ko k _ _ R N); ks ]. Qed.
 Lemma ktype : forall k, 0 <= k < OW.NSLOT -> Mem.load Mint32 m' pool (k * OW.OSZ + O_INTERACT_TYPE) = Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE).
-Proof. intros k R. destruct (Z.eq_dec k k0) as [-> | N]; [ exact Kt | apply (Ko k _ _ R N); unfold O_INTERACT_TYPE, RAW_OFF; cbn [size_chunk]; lia ]. Qed.
+Proof. intros k R. destruct (Z.eq_dec k k0) as [-> | N]; [ exact Kt | apply (Ko k _ _ R N); ks ]. Qed.
 Lemma kgmo : Mem.load Mint32 m' gmo 0 = Mem.load Mint32 m gmo 0.
 Proof. apply (Kw OLP._gMarioObject gmo); [ unfold PollKeep.ow_ids; cbn [In]; auto 20 | discriminate | exact Hgm ]. Qed.
 Lemma inw : forall id, existsb (Pos.eqb id) PollKeep.ow_ids = true -> In id PollKeep.ow_ids.
@@ -217,7 +219,7 @@ Proof.
   intros k I C. pose proof (rk k I) as R. pose proof C as (Rr & _ & (Px & Py & Pz) & _).
   assert (N : k <> k0) by (intros ->; rewrite (other m OW.REDS RUN ltac:(discriminate)) in Rr; discriminate Rr).
   apply (OW.coin2_at_ext ge pool m m' k (kruns k _ R)); [ .. | exact C ].
-  1-5: apply (Ko k _ _ R N); unfold OW.O_BHV, O_POSX, O_POSY, O_POSZ, OW.O_FLAGS, RAW_OFF; cbn [size_chunk]; lia.
+  1-5: apply (Ko k _ _ R N); ks.
   destruct (Ki k R N) as [E | [E | (y & Iy & Ly)]]; [ exact E | | ]; exfalso.
   - exact (proj1 (coll_nc2 k R E) Rr Py).
   - rewrite Py in Ly. apply (can_c2y y Iy). symmetry. congruence.
@@ -232,7 +234,7 @@ Proof.
     exists f. rewrite (kflag k R). exact (conj Lf Ef). }
   intros j c Rj Rr Lc. rewrite (kruns j _ Rj) in Rr.
   assert (N : j <> k0) by (intros ->; rewrite (other m OW.HSTARS RUN ltac:(discriminate)) in Rr; discriminate Rr).
-  rewrite (Ko j _ _ Rj N) in Lc by (unfold OW.O_HSCOUNT; cbn [size_chunk]; lia).
+  rewrite (Ko j _ _ Rj N) in Lc by (ks).
   unfold OW.rc_cnt. rewrite (filter_ext_in _ _ (concat rs) (Pd j)). exact (C j c Rj Rr Lc).
 Qed.
 
@@ -245,10 +247,10 @@ Proof.
     { intros ->. destruct P as [P | P]; [ rewrite (other m OW.POLES RUN ltac:(discriminate)) in P | rewrite (other m OW.CANS RUN ltac:(discriminate)) in P ]; discriminate P. }
     split; [ exact N | split; [ | exact (OW.pc_run_ext ge pool m m' k (fun id _ => kruns k id R) P) ] ].
     intros (st & Is & Ss & V). exists st. split; [ exact Is | split; [ exact Ss | ] ]. destruct V as ((b & Hs & L1) & L2 & F). pose proof (PollKeep.vm_depth st Is) as Dp.
-    split; [ exists b; rewrite (Ko k _ _ R N) by (unfold OW.O_CMD; cbn [size_chunk]; lia); exact (conj Hs L1)
-           | split; [ rewrite (Ko k _ _ R N) by (unfold OW.O_SIDX; cbn [size_chunk]; lia); exact L2 | ] ].
+    split; [ exists b; rewrite (Ko k _ _ R N) by (ks); exact (conj Hs L1)
+           | split; [ rewrite (Ko k _ _ R N) by (ks); exact L2 | ] ].
     intros n f Hn. pose proof (F n f Hn) as Fn. assert (Hlt : (n < List.length (BhvVM.v_k st))%nat) by (apply nth_error_Some; rewrite Hn; discriminate).
-    unfold OW.stk_cell in *. rewrite <- Z.add_assoc in *. rewrite (Ko k _ _ R N) by (unfold OW.O_STK; cbn [size_chunk]; lia). exact Fn. }
+    unfold OW.stk_cell in *. rewrite <- Z.add_assoc in *. rewrite (Ko k _ _ R N) by (ks). exact Fn. }
   intros a La Ia. destruct (Ku a La Ia) as [((a0 & L0 & I1) & E) | (k & R & N & C & Ty & E)].
   - destruct (proj2 (OW.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ W) a0 L0 I1) as (k & R & Lu & Sp & I & P). destruct (SP k R P I) as (_ & S & P').
     exists k. split; [ exact R | split; [ rewrite E; exact Lu | split; [ exact (S Sp) | exact (conj I P') ] ] ].
@@ -297,7 +299,7 @@ Proof.
       rewrite <- (Kc i Ri). exact Lj.
     + intros j R Rr. rewrite (kruns j _ R) in Rr. split; [ exact Rr | ].
       assert (N : j <> k0) by (intros ->; rewrite (other m OW.REDS RUN ltac:(discriminate)) in Rr; discriminate Rr).
-      apply (Ko j _ _ R N); unfold O_POSY, RAW_OFF; cbn [size_chunk]; lia.
+      apply (Ko j _ _ R N); ks.
     + intros j R (t & Lt & Ht) (f & Lf & Ef). rewrite (ktype j R) in Lt. rewrite (kflag j R) in Lf. split; [ exists t; exact (conj Lt Ht) | exists f; exact (conj Lf Ef) ].
   - intros k I. destruct (Z.eq_dec k k0) as [-> | N]; [ exact FL0 | exact (Afl k I N) ].
   - intros k R. destruct (Z.eq_dec k k0) as [-> | N]; [ | exact (An2 k R N) ]. rewrite Z.add_0_r in Kn. rewrite Kn. exact (OW.ow_n24 _ _ _ _ _ _ _ _ _ _ _ _ W k0 R).
