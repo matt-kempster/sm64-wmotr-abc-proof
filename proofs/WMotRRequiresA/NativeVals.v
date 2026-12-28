@@ -435,7 +435,7 @@ End NV.
 (*    full pool asks nothing (SpawnRow.took_ghost), but the running object *)
 (*    must not be in ring 12.  Freshness is not carried and sc_free covers *)
 (*    opcode 28 only: BLOCKED on that (docs/spawn-pool-plan.md, S1 / U1).  *)
-(*    Their stored values are done for 23                                  *)
+(*    Their stored values are done for 14                                  *)
 (*    (tab_vals), not for the other 14 (obj_set_hitbox copies words from a *)
 (*    table not known SafeB; the exclamation box calls through a table).   *)
 (*  B 3 spawn nothing, values done; what is left is the footprint:         *)
@@ -451,5 +451,5 @@ Lemma open_classes :
   (let vt := NvTab.vt_of NvTab.vt0 nat_tab in
    let c := map (fun x => (NativeSweep.reach "allocate_object"%string (snd x), val_in vt (snd x))) NativeSweep.open_sites in
    let n := fun a b => List.length (filter (fun p => Bool.eqb (fst p) a && Bool.eqb (snd p) b) c) in
-   (n true true, n true false, n false true, n false false)) = (23, 14, 3, 5)%nat.
+   (n true true, n true false, n false true, n false false)) = (14, 14, 3, 5)%nat.
 Proof. vm_compute. reflexivity. Qed.

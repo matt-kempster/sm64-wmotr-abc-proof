@@ -513,7 +513,7 @@ Section GK.
         split; [ exact R | apply Kd; sd ].
       + (* k0 is no pole or cannon *)
         intros j Hj T (f & Lf & Ef). apply (OW.pty_eq pool m m' j) in T; [ | apply Kd; sd ]. split; [ exact T | ].
-        assert (Hpl : pool <> la) by (intros E; subst la; exact (Genv.global_addresses_distinct ge ltac:(vm_compute; discriminate) Hpool S2 eq_refl)).
+        assert (Hpl : pool <> la) by (intros E; subst la; refine (Genv.global_addresses_distinct ge _ Hpool S2 eq_refl); vm_compute; discriminate).
         destruct (ObjRing.pty_case ge pool la fl m rs fs j Hpl Cr Cf Cp Cfo Cpin Hj T) as [P | O]; [ | exact O ].
         assert (Nk : j <> k0) by (destruct P as [P | P]; exact (ne_of_runs j _ P ltac:(k6))).
         exists f. rewrite <- (Kd Mint16signed j OW.O_FLAGS) by sd. exact (conj Lf Ef).
