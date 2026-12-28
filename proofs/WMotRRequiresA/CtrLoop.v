@@ -444,14 +444,14 @@ Section ROW.
     destruct (HX BV.hd_begin m st w t m' vr b Ptrofs.zero Hst HV (f_cur m HF) Hw Ho L (ld_vp m b v Lv)) as (l & st' & Hl & Hin & HV' & _ & -> & U); [ | exact Hev | ].
     - intros id3 H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3). exists b3. split; [ exact Hb3 | split; [ | exact (ld_vp m b3 v3 L3) ] ].
       intros ->. apply (OW.bhv_ids_n3 id0 id3 Hid0 H3). eapply Genv.genv_vars_inj; eassumption.
-    - refine (fin st l st' m m' w 0 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (pfr_q m m' ltac:(first [ exact U | eapply BV.pfk_n; exact U ]))); discriminate.
+    - refine (fin st l st' m m' w 0 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (pfr_q m m' ltac:(first [ exact U | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U) ]))); discriminate.
   Qed.
   Lemma row8 : ROW 8.
   Proof.
     intros m st w id hb fd t m' vr Hst HQ HV HI Hw Ho Hid Hhb Hfd Hev. hd BS._bhv_cmd_begin_loop BS.f_bhv_cmd_begin_loop.
     assert (N9 : op_of st <> 9) by nop Ho. destruct (I_F st m N9 HI) as (HF & _ & _).
     destruct (HX BV.hd_begin_loop m st w t m' vr Hst HV (f_cur m HF) Hw Ho Hev) as (l & st' & Hl & Hin & HV' & _ & -> & U).
-    refine (fin st l st' m m' w 8 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (pfr_q m m' ltac:(first [ exact U | eapply BV.pfk_n; exact U ]))); discriminate.
+    refine (fin st l st' m m' w 8 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (pfr_q m m' ltac:(first [ exact U | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U) ]))); discriminate.
   Qed.
   Lemma row9 : ROW 9.
   Proof.
@@ -459,7 +459,7 @@ Section ROW.
     unfold I in HI. rewrite (op_w st w 9 Hw Ho) in HI. cbn [Z.eqb Pos.eqb] in HI. destruct HI as (C & _ & _ & D & GV).
     destruct (HX BV.hd_end_loop m st w t m' vr Hst HV C Hw Ho Hev) as (l & st' & Hl & Hin & HV' & _ & -> & U).
     exists l, st'. split; [ exact Hl | split; [ exact Hin | split; [ exact HV' | split ] ] ].
-    - exact (Ix_q st' m m' (conj C (conj D GV)) (pfr_q m m' ltac:(first [ exact U | eapply BV.pfk_n; exact U ]))).
+    - exact (Ix_q st' m m' (conj C (conj D GV)) (pfr_q m m' ltac:(first [ exact U | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U) ]))).
     - right. split; [ reflexivity | apply BV.brk_in; vm_compute; reflexivity ].
   Qed.
   Lemma st_w : forall st w, In st vm_tab -> Qs st -> word_at (v_s st) (v_i st) = Some w ->
@@ -476,7 +476,7 @@ Section ROW.
     destruct (HX BV.hd_set_float m st w t m' vr Hst (f_scr m HF) HV (f_cur m HF) Hw Ho Hev) as (l & st' & Hl & Hin & HV' & _ & -> & m1 & S & U).
     rewrite (proj1 (st_w st w Hst HQ Hw) Ho) in S. replace (oc + 136 + 4 * 67) with (oc + 404) in S by lia.
     assert (U1 : QU m m1) by (apply (st_q _ m 404 _ m1 S); unfold W; cbn [size_chunk]; intros; lia).
-    refine (fin st l st' m m' w 14 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (Mem.unchanged_on_trans _ _ _ _ U1 (pfr_q m1 m' U))); discriminate.
+    refine (fin st l st' m m' w 14 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (Mem.unchanged_on_trans _ _ _ _ U1 (pfr_q m1 m' ltac:(first [ exact U | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U) ])))); discriminate.
   Qed.
   Lemma row17 : ROW 17.
   Proof.
@@ -485,7 +485,7 @@ Section ROW.
     destruct (HX BV.hd_or_int m st w t m' vr Hst (f_scr m HF) HV (f_cur m HF) Hw Ho Hev) as (l & st' & Hl & Hin & HV' & _ & -> & old & m1 & _ & S & U).
     rewrite (proj2 (st_w st w Hst HQ Hw) Ho) in S. replace (oc + 136 + 4 * 1) with (oc + 140) in S by lia.
     assert (U1 : QU m m1) by (apply (st_q _ m 140 _ m1 S); unfold W; cbn [size_chunk]; intros; lia).
-    refine (fin st l st' m m' w 17 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (Mem.unchanged_on_trans _ _ _ _ U1 (pfr_q m1 m' U))); discriminate.
+    refine (fin st l st' m m' w 17 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (Mem.unchanged_on_trans _ _ _ _ U1 (pfr_q m1 m' ltac:(first [ exact U | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U) ])))); discriminate.
   Qed.
   Lemma row45 : ROW 45.
   Proof.
@@ -499,7 +499,7 @@ Section ROW.
     assert (U2 : QU m1 m2) by (apply (st_q _ m1 360 _ m2 S2); unfold W; cbn [size_chunk]; intros; lia).
     assert (U3 : QU m2 m3) by (apply (st_q _ m2 364 _ m3 S3); unfold W; cbn [size_chunk]; intros; lia).
     refine (fin st l st' m m' w 45 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (Mem.unchanged_on_trans _ _ _ _ U1 (Mem.unchanged_on_trans _ _ _ _ U2
-      (Mem.unchanged_on_trans _ _ _ _ U3 (pfr_q m3 m' U))))); discriminate.
+      (Mem.unchanged_on_trans _ _ _ _ U3 (pfr_q m3 m' ltac:(first [ exact U | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U) ])))))); discriminate.
   Qed.
 
   (* LOAD_COLLISION_DATA stores the script's own mesh *)
@@ -573,7 +573,7 @@ Section ROW.
     pose proof (op_w st w 42 Hw Ho) as Eo. assert (N9 : op_of st <> 9) by (rewrite Eo; discriminate). destruct (I_F st m N9 HI) as (HF & _ & _).
     destruct (HX BV.hd_load_collision_data m st w t m' vr Hst (f_scr m HF) HV (f_cur m HF) Hw Ho Hev)
       as (l & st' & Hl & Hin & HV' & _ & -> & ta & oa & bt & m1 & Ha & Sbt & S & U).
-    pose proof (F_coll m m1 _ HF S) as F1. pose proof (pfr_q m1 m' U) as U1.
+    pose proof (F_coll m m1 _ HF S) as F1. pose proof (pfr_q m1 m' ltac:(first [ exact U | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U) ])) as U1.
     destruct (edge_f st l st' Hst HQ Hl Hin N9) as (N0 & _ & O9 & _).
     assert (N12 : op_of st <> 12) by (rewrite Eo; discriminate).
     assert (C1 : CO (v_s st) m1).
@@ -698,7 +698,7 @@ Section ROW.
     - apply existsb_exists in E as (x & Hx & E). apply Z.eqb_eq in E. subst x. cbn [In] in Hx.
       destruct Hx as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]];
         [ exact row0 | exact row8 | exact row9 | | exact row14 | exact row17 | exact row42 | exact row45 ].
-      exact (BV.row_call_native lp H12 go Ob oc hoc Hpg bcc Sbc Hbp Hbg sb Hsp I Ix Qs I_inv (fun s m m' H U => I_q s m m' H (pfr_q m m' ltac:(first [ exact U | eapply BV.pfk_n; exact U ]))) native).
+      exact (BV.row_call_native lp H12 go Ob oc hoc Hpg bcc Sbc Hbp Hbg sb Hsp I Ix Qs I_inv (fun s m m' H U => I_q s m m' H (pfr_q m m' ltac:(first [ exact U | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U) ]))) native).
     - intros m st w id hb fd t m' vr Hst HQ _ _ Hw Ho. exfalso.
       pose proof (st_facts st Hst HQ) as H. unfold st_b in H. rewrite (op_w st w op Hw Ho), E in H. discriminate H.
   Qed.
@@ -741,7 +741,7 @@ Section ROW.
       [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y1 eq_refl)) ].
     apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _ Y1 (BV.cou_ag bF)) in N1.
     destruct (HX BV.copyin _ _ _ _ _ _ st N1 C1 V1 Hst) as (_ & V2 & U2).
-    pose proof (I_q st qm1 rm1 I1 (pfr_q _ _ U2)) as I2.
+    pose proof (I_q st qm1 rm1 I1 (pfr_q _ _ ltac:(first [ exact U2 | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U2) ]))) as I2.
     pose proof (BV.dloop lp go Ob oc Hpg bcc Sbc Hbp Hbg sb Hsp I Ix Qs qs_cl I_inv rows) as DL.
     apply RA.seq_inv in Y2 as [(r3 & re3 & rm3 & r4 & Y3 & Y4) | (Y3 & Xn)].
     2: { exfalso. apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _ Y3 (BV.cou_ag bF)) in N2.
@@ -752,7 +752,7 @@ Section ROW.
       [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y5 eq_refl)) ].
     apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _ Y5 (BV.cou_ag bF)) in N3.
     destruct (HX BV.copyout _ _ _ _ _ _ st3 N3 (proj1 I3) V3 Hst3) as (_ & _ & U4).
-    destruct (Ix_q st3 _ _ I3 (pfr_q _ _ U4)) as (C4 & (D4 & CO4) & GV4).
+    destruct (Ix_q st3 _ _ I3 (pfr_q _ _ ltac:(first [ exact U4 | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U4) ]))) as (C4 & (D4 & CO4) & GV4).
     pose proof (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _ Y6 (BV.cou_ag bF) PostWalk.post_nofv) as Y7.
     destruct (CtrCou.post_quiet lp H12 Hsq Ob go Sob Sgo k Hk bcc Sbc _ _ _ _ _ _ C4 (GV4 _ _ Sob) Y7) as (L5 & L6).
     specialize (L5 Mint32 _ bsa 0 Ssa (GV4 _ _ Ssa) eq_refl).
