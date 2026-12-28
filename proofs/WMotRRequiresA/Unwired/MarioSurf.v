@@ -14,6 +14,7 @@ From SM64.Generated Require object_list_processor surface_load behavior_data lev
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRLevel WMotRWorld FloorList.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvVM PollKeep LidHold HoldFrame HoldSame SurfSo PoolData FfWorld.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioSplice.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.
@@ -132,7 +133,6 @@ Proof.
 Qed.
 End TWO.
 
-Definition Yok (f : float32) : Prop := Binary.is_finite 24 128 f = true /\ Float32.cmp Cle f OW.MY_HI = true /\ Float32.cmp Cle OW.MY_LO f = true.
 (* m': where the frame world is known; x: the same but some of his own raw words and his script's cells *)
 Section ONE.
 Variables (bm : block) (m' x : mem).

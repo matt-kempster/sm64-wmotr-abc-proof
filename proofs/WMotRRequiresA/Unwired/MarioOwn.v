@@ -22,7 +22,7 @@ Local Open Scope Z_scope.
 From SM64.Proofs.WMotRRequiresA Require ObjStep ObjRows EmaCall BhvStep SurfSame CoinHold.
 From SM64.Proofs.WMotRRequiresA Require ListRel EmaSurf SurfXf HoldFrame SurfSo EnvUnl PoolData FfWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioRest.
-From SM64.Proofs.WMotRRequiresA.Unwired Require MarioSurf.
+From SM64.Proofs.WMotRRequiresA.Unwired Require MarioSurf MarioSplice.
 Module OW := ObjWorld.
 Module OLP := object_list_processor.
 Module MF := MarioFoot.
@@ -445,7 +445,7 @@ Hypothesis Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB.
 Hypothesis Snp : Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp.
 Hypothesis Fw : FfWorld.ffw G bm m'.
 Hypothesis RL : ListRel.red_live G m0.
-Hypothesis Yx : exists y, Mem.load Mfloat32 x pool (k0 * OW.OSZ + O_POSY) = Some (Vsingle y) /\ MarioSurf.Yok y.
+Hypothesis Yx : exists y, Mem.load Mfloat32 x pool (k0 * OW.OSZ + O_POSY) = Some (Vsingle y) /\ MarioSplice.Yok y.
 
 Theorem ema_ow : OW.obj_w G bm x.
 Proof.
