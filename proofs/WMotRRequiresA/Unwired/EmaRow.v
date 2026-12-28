@@ -3,14 +3,9 @@
 (* of HoldReal.mario_turn_row, from the real code.  Hema and Hemb of         *)
 (* MarioEnd are EmaAll.ema_HM, EmaAfter.ema_after and EmaTurn.emb_of at      *)
 (* EmaEnt's facts; the frame rows of the code are FrameRun's.               *)
-(* STILL ASKED, named arguments, none of them a labeled premise:             *)
-(*   nums       after execute_mario_action the cells the view reads of him   *)
-(*              (his x and z, his object's, gTimeStopState) hold numbers.    *)
-(*              MarioFoot.MF names none of them.  Not proved, and not checked *)
-(*              to hold for every m it speaks of: nothing says yet that his   *)
-(*              speeds are numbers at m.  Closing: MF fields (his object's    *)
-(*              160 and 168 and the time word kept or a number, x and z       *)
-(*              numbers)                                                     *)
+(* His cells after his action are numbers: his x and z by the copy's run     *)
+(* (CopyHold.copy_num), the rest by MarioFoot (his_of).                      *)
+(* STILL ASKED, a named argument, not a labeled premise:                     *)
 (*   part_bd    at the turn's start: a partition word is read below 2^32     *)
 (*              (true; branch native-bulk carries it: ObjWorld.cls_surf_at)  *)
 (* What sqrtf returns is SqrtIeee.sqrtf_ieee, which is to replace            *)
@@ -28,6 +23,7 @@ From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame.
 From SM64.Proofs.WMotRRequiresA Require LidPlace LidUpd LidView SavePin HoldMore HoldKeep OtherKeep NonTerWalk NonTerTurn HoldReal BuddyFit UnloadRows ProRows.
 From SM64.Proofs Require OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA.Unwired Require MarioCopy MarioRaw MarioRel MarioEnd EmaPost EmaEmb EmaTurn EmaCall EmaAll EmaAfter EmaEnt FrameRun SqrtIeee.
+From SM64.Proofs.WMotRRequiresA Require CopyHold SlotUpd.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -95,14 +91,54 @@ Hypothesis Hsq : sqrtf_spec.
 Hypothesis Hsqf : sqrtf_float.
 Hypothesis SV : SqrtIeee.sqrtf_ieee.
 
-Definition nums : Prop := forall m m', mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
-  (exists v, rd_view G m = Some v) -> forall vs t vr, eval_funcall function_entry2 G m (Internal mario.f_execute_mario_action) vs t m' vr ->
-  exists a st sx sz ox oz tm, HoldKeep.his G m' a st sx sz ox oz tm.
-Hypothesis NUM : nums.
 Definition Xt (m : mem) : Prop := EmaTurn.part_bd G m.
 
 Lemma scr : forall b, BhvStep.scr_b lp b -> SafeB b.
 Proof. exact (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)). Qed.
+
+(* his cells after execute_mario_action: his x and z by the copy's run (Nm), the rest by the frame.  C1: his action and state words *)
+Lemma his_of : forall m m' pool gmo bco k0 v c', 0 <= k0 < OW.NSLOT -> bm <> pool ->
+  Genv.find_symbol G OLP._gMarioObject = Some gmo -> Genv.find_symbol G OLP._gCurrentObject = Some bco ->
+  MF.MFw G bm m m' -> rd_view G m = Some v ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))) ->
+  Mem.load Mint32 m gmo 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))) -> Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))) ->
+  read_cells bm m' c' -> CopyHold.Nm bm bco gmo pool (k0 * OW.OSZ) m' ->
+  exists a st sx sz ox oz tm, HoldKeep.his G m' a st sx sz ox oz tm.
+Proof using Hbm.
+  intros m m' pool gmo bco k0 v c' Rk Nb Sg Sc F Rv Lo Lg Lc (Ca & Cs & _) Nu.
+  pose proof (MF.mf_z _ _ _ _ F) as Fz.
+  assert (U0 : Ptrofs.unsigned (Ptrofs.repr (k0 * OW.OSZ)) = k0 * OW.OSZ) by (apply Ptrofs.unsigned_repr; unfold OW.NSLOT, OW.OSZ in *; change Ptrofs.max_unsigned with 4294967295; lia).
+  assert (Kg : forall id b, existsb (Pos.eqb id) MF.mf_ids = true -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0).
+  { intros id b I S. apply existsb_exists in I as (x & Ix & E). apply Pos.eqb_eq in E. subst x. exact (MF.mf_gl _ _ _ _ Fz id b Mint32 0 Ix S). }
+  pose proof (Kg _ _ ltac:(vm_compute; reflexivity) Sg) as Kgm. pose proof (Kg _ _ ltac:(vm_compute; reflexivity) Sc) as Kcm.
+  destruct (Nu (eq_trans Kcm Lc) (eq_trans Kgm Lg)) as (sx & sz & Lx & Lz).
+  assert (Kh : forall d, In (d, Mfloat32) FfKeepCheck.own_cells -> Mem.load Mfloat32 m' pool (k0 * OW.OSZ + d) = Mem.load Mfloat32 m pool (k0 * OW.OSZ + d))
+    by (intros d I; pose proof (MF.mf_his _ _ _ _ Fz pool _ d Mfloat32 Lo I) as E; unfold MF.same in E; rewrite U0 in E; exact E).
+  assert (W : (exists ox, Mem.load Mfloat32 m pool (k0 * OW.OSZ + 160) = Some (Vsingle ox)) /\ (exists oz, Mem.load Mfloat32 m pool (k0 * OW.OSZ + 168) = Some (Vsingle oz))
+    /\ exists bt n, Genv.find_symbol G OLP._gTimeStopState = Some bt /\ Mem.load Mint32 m bt 0 = Some (Vint n)).
+  { unfold rd_view in Rv. assert (Gm : gl G m Mint32 OLP._gMarioObject 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ)))) by (unfold gl; rewrite Sg, CM.load_eq; exact Lg).
+    rewrite Gm in Rv. rewrite !CM.load_eq, U0 in Rv.
+    change O_POSX with 160 in Rv. change O_POSZ with 168 in Rv.
+    repeat match type of Rv with
+    | match fs (Mem.load Mfloat32 m pool (k0 * OW.OSZ + 160)) with _ => _ end = _ => destruct (Mem.load Mfloat32 m pool (k0 * OW.OSZ + 160)) as [[ | | | | ox | ]|] eqn:Eox; cbn [fs] in Rv; try discriminate Rv
+    | match fs (Mem.load Mfloat32 m pool (k0 * OW.OSZ + 168)) with _ => _ end = _ => destruct (Mem.load Mfloat32 m pool (k0 * OW.OSZ + 168)) as [[ | | | | oz | ]|] eqn:Eoz; cbn [fs] in Rv; try discriminate Rv
+    | match zu (gl G m Mint32 OLP._gTimeStopState 0) with _ => _ end = _ => destruct (gl G m Mint32 OLP._gTimeStopState 0) as [[ | n | | | | ]|] eqn:Etm; cbn [zu] in Rv; try discriminate Rv
+    | match ?x with _ => _ end = _ => let E := fresh "Ev" in destruct x eqn:E; try discriminate Rv
+    end.
+    all: split; [ eexists; reflexivity | split; [ eexists; reflexivity | ] ].
+    all: unfold gl in Etm; destruct (Genv.find_symbol G OLP._gTimeStopState) as [bt|]; [ | discriminate Etm ]; rewrite CM.load_eq in Etm; exists bt, n; auto. }
+  destruct W as ((ox & Lox) & (oz & Loz) & bt & n & St & Lt).
+  destruct (MF.mf_tnum _ _ _ _ Fz bt n St Lt) as (n' & Lt').
+  exists (Int.unsigned (c_action c')), (Int.unsigned (c_state c')), sx, sz, ox, oz, (Int.unsigned n'). change level_update._gMarioStates with OLP._gMarioStates in Hbm.
+  constructor; unfold gl.
+  - change level_update._gMarioStates with OLP._gMarioStates. rewrite Hbm, CM.load_eq. change (Mem.load Mint32 m' bm M_ACT) with (Mem.load Mint32 m' bm OFS_ACTION). rewrite Ca. reflexivity.
+  - change level_update._gMarioStates with OLP._gMarioStates. rewrite Hbm, CM.load_eq. change (Mem.load Mint16unsigned m' bm M_ST) with (Mem.load Mint16unsigned m' bm OFS_ASTATE). rewrite Cs. reflexivity.
+  - change level_update._gMarioStates with OLP._gMarioStates. rewrite Hbm, CM.load_eq. change M_PX with 60. rewrite Lx. reflexivity.
+  - change level_update._gMarioStates with OLP._gMarioStates. rewrite Hbm, CM.load_eq. change M_PZ with 68. rewrite Lz. reflexivity.
+  - exists pool, (Ptrofs.repr (k0 * OW.OSZ)). rewrite Sg, !CM.load_eq, U0. change O_POSX with 160. change O_POSZ with 168. split; [ exact (eq_trans Kgm Lg) | ].
+    rewrite (Kh 160 ltac:(unfold FfKeepCheck.own_cells; cbn [In]; tauto)), (Kh 168 ltac:(unfold FfKeepCheck.own_cells; cbn [In]; tauto)), Lox, Loz. split; reflexivity.
+  - rewrite St, CM.load_eq, Lt'. reflexivity.
+Qed.
 
 Section SYMS.
 Variables pool la fl bpg gol gmo bco bcc bnp bsp : block.
@@ -121,10 +157,10 @@ Notation EMB := (MN.EMB lp pool la fl gol gmo bco bcc bnp).
 
 (* execute_mario_action, from a memory the turn calls it in *)
 Theorem ema_call : forall PB no so k0 rs m0 m m' vs t vr, CALL PB no so k0 rs m0 m ->
-  eval_funcall function_entry2 G m (Internal mario.f_execute_mario_action) vs t m' vr ->
+  eval_funcall function_entry2 G m (Internal mario.f_execute_mario_action) vs t m' vr -> MN.NmU bm pool gmo bco k0 m' ->
   (LP.holdp G m' /\ HoldMore.more G m') /\ EMB PB no so k0 rs m0 m m'.
 Proof using All.
-  intros PB no so k0 rs m0 m m' vs t vr (HA & H50 & Gl & Q & E & Pt) Ev.
+  intros PB no so k0 rs m0 m m' vs t vr (HA & H50 & Gl & Q & E & Pt) Ev Nu.
   pose proof (MarioRaw.gs_k _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q) as Kb. pose proof (NonTerTurn.kb_r _ _ _ _ _ _ Kb) as Vr.
   pose proof (MarioRaw.gs_i _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q) as Ki.
   pose proof (MarioRaw.gs_x _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q) as RUN0.
@@ -166,12 +202,16 @@ Proof using All.
   assert (ET : BuddyGeo.etop G m) by exact (EmaEnt.en_etop lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp Snp PB no so k0 rs m0 m H50 Q E).
   assert (Gm : gl G m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF) by exact (EmaEnt.en_gm lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m HA Q E).
   assert (Mo : forall p mo, HoldKeep.mslot G m p mo -> mo = Ptrofs.repr (k0 * OW.OSZ)) by exact (EmaEnt.en_ms lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp Hp Hmo Hcc PB no so k0 rs m0 m HA Q E).
-  pose proof (NUM m m' Ok Ph Ad Cs (ex_intro _ v Rv) vs t vr Ev) as Hs.
+  assert (Lo : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ)))) by exact (EmaTurn.lo_en lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m HA Q E).
+  assert (Np : bm <> pool) by (intros X; rewrite <- X in Hp; pose proof (Genv.genv_vars_inj G _ _ Hp Hbm) as Y; vm_compute in Y; discriminate Y).
+  assert (Lgm : Mem.load Mint32 m gmo 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ)))).
+  { pose proof Gm as X. unfold gl in X. rewrite Hmo, CM.load_eq in X. rewrite X. exact Lo. }
+  assert (Lbc : Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ)))) by exact (SlotUpd.bw_o _ _ _ _ _ (proj2 (proj1 E))).
+  pose proof (his_of m m' pool gmo bco k0 v c' Rk0 Np Hmo Hco F Rv Lo Lgm Lbc Rc' Nu) as Hs.
   destruct (EmaAll.ema_HM lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore NsBM NsAB NsBC Hrc Hrr Hra (proj2 Hls) Hbm Win Ints Hdma Hsq Hsqf
     c m m' k0 v Bc S0 Cs Hh Mr Rv Ap Gt N1 Wq LY ET CN RA BY TB Rk0 Gm Mo F W Hs vs t vr Ev) as ((Hh' & Mr') & _).
   destruct (EmaAfter.ema_after lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore NsBM NsAB NsBC Hrc Hrr Hra (proj2 Hls) Hbm Win Ints Hdma Hsq Hsqf
     c m m' k0 v Bc S0 Cs Hh Mr Rv Ap Gt N1 Ld Wq LY ET CN RA BY TB Rk0 Gm Mo F W Hs Y' vs t vr Ev) as (w & Rw & [Eu El Vw Ev']).
-  assert (Lo : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ)))) by exact (EmaTurn.lo_en lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m HA Q E).
   assert (B : EMB PB no so k0 rs m0 m m').
   { refine (EmaTurn.emb_of lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hco Hcc Snp PB no so k0 rs m0 m m' HA Q Rk0 D0 E F (proj2 Cs) Lw _ _ Ev' Pt).
     - exists w. exact (conj Rw Vw).
@@ -205,8 +245,8 @@ Theorem turn_syms : forall k m m', Xt m -> NW.FS lp bm bc oc0 SafeB pool la Hold
   NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' -> NW.H5 lp bm bc oc0 SafeB pool la HoldFrame.Sn1 m'.
 Proof using All.
   refine (MN.mario_turn lp H12 Hsq bm bc oc0 SafeB Hbm Hbc pool la fl bpg gol gmo bco bcc bnp bsp Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Ssp Xt _ _).
-  - intros PB no so k0 rs m0 bf fd m vs t m' vr S F C Ev. rewrite (ema_fd bf fd S F) in Ev. exact (proj1 (ema_call _ _ _ _ _ _ _ _ _ _ _ C Ev)).
-  - intros PB no so k0 rs m0 m C bf fd x vs t m' vr S F -> Ev. rewrite (ema_fd bf fd S F) in Ev. exists rs. exact (proj2 (ema_call _ _ _ _ _ _ _ _ _ _ _ C Ev)).
+  - intros PB no so k0 rs m0 bf fd m vs t m' vr S F C Ev Nu. rewrite (ema_fd bf fd S F) in Ev. exact (proj1 (ema_call _ _ _ _ _ _ _ _ _ _ _ C Ev Nu)).
+  - intros PB no so k0 rs m0 m C bf fd x vs t m' vr S F -> Ev Nu. rewrite (ema_fd bf fd S F) in Ev. exists rs. exact (proj2 (ema_call _ _ _ _ _ _ _ _ _ _ _ C Ev Nu)).
 Qed.
 End SYMS.
 

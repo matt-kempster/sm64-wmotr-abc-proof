@@ -30,7 +30,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Fpu
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjLoop ObjPhase ObjSelf LinkWalk SurfObj SurfXf BhvVM BhvStep ClearKeep FfWorld TabDef.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame.
-From SM64.Proofs.WMotRRequiresA Require LidReal LidPlace LidUpd LidView SavePin HoldMore BuddyPlace BuddyEnv BuddyFit ObjLists NonTerWalk NonTerTurn OtherKeep SpawnWalk SpawnHold SlotUpd SlotMore BoxHold CoinHold SurfSame ListRel.
+From SM64.Proofs.WMotRRequiresA Require LidReal LidPlace LidUpd LidView SavePin HoldMore BuddyPlace BuddyEnv BuddyFit ObjLists NonTerWalk NonTerTurn OtherKeep SpawnWalk SpawnHold SlotUpd SlotMore BoxHold CoinHold SurfSame ListRel CopyHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require SurfSo ParticleBits MarioTurn MarioRow MarioStage MarioPart MarioRaw MarioCopy MarioCou MarioRel EmaCall.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -161,13 +161,16 @@ Record EMB PB no so (k0 : Z) (rs : list (list Z)) (m0 m m' : mem) : Prop := {
   eb_ev : MR.EV lp m';
   eb_d : ME.DBG lp m';
   eb_vm : VMK k0 m m' }.
+(* his x and z are numbers, when gCurrentObject and gMarioObject point at slot k0: what the copy's run says of the memory before it
+   (CopyHold.copy_num), so of the one execute_mario_action leaves *)
+Definition NmU (k0 : Z) (m : mem) : Prop := CopyHold.Nm bm bco gmo pool (k0 * OW.OSZ) m.
 (* what the turn's start says beside the invariant (EmaRow: part_cells, and his object's x and z are no huge numbers) *)
 Variable Xt : mem -> Prop.
 (* a memory execute_mario_action is called in *)
 Definition CALL PB no so k0 rs m0 m : Prop := An m0 /\ H5 HF.Sn0 m0 /\ (forall id b, Genv.find_symbol G id = Some b -> b <> PB) /\ GS PB no so k0 rs m0 /\ ENTRY PB no so k0 rs m0 m /\ Xt m0.
 
-Hypothesis Hema : forall PB no so k0 rs m0, OP.call_rel G (CALL PB no so k0 rs m0) (fun m' => LidPlace.holdp G m' /\ HoldMore.more G m') OLP._execute_mario_action.
-Hypothesis Hemb : forall PB no so k0 rs m0 m, CALL PB no so k0 rs m0 m -> OP.call_rel G (fun x => x = m) (fun m' => exists rs', EMB PB no so k0 rs' m0 m m') OLP._execute_mario_action.
+Hypothesis Hema : forall PB no so k0 rs m0, OP.call_rel G (CALL PB no so k0 rs m0) (fun m' => NmU k0 m' -> LidPlace.holdp G m' /\ HoldMore.more G m') OLP._execute_mario_action.
+Hypothesis Hemb : forall PB no so k0 rs m0 m, CALL PB no so k0 rs m0 m -> OP.call_rel G (fun x => x = m) (fun m' => NmU k0 m' -> exists rs', EMB PB no so k0 rs' m0 m m') OLP._execute_mario_action.
 (* ---- 1. the turn's start ---- *)
 Lemma gs_start : forall k m, An m -> H5 HF.Sn0 m -> NW.at_turn lp pool la m 0 k bhvM -> exists PB no so rs,
   (forall id b, Genv.find_symbol G id = Some b -> b <> PB) /\ 0 <= k < OW.NSLOT /\ GS PB no so k rs m /\ ME.DBG lp m /\ OW.vm_ok G pool m k.
@@ -266,10 +269,12 @@ Proof.
   intros a b A R v E. pose proof (A v E) as L. unfold gl in L |- *. destruct (Genv.find_symbol G camera._gCamera) as [c|] eqn:S; [ | discriminate L ]. rewrite CM.load_eq in L |- *.
   apply (SurfXf.fr_keep _ _ _ _ _ _ _ R L). intros i _ (X & _). exact (ne_pool camera._gCamera c ltac:(discriminate) S X).
 Qed.
-Lemma ema_p1 : OP.call_rel G (fun x => x = mU) P1 OLP._execute_mario_action.
+(* the stages up to the copy, given what the copy's run says *)
+Definition P1n (x : mem) : Prop := NmU k0 x -> P1 x.
+Lemma ema_p1 : OP.call_rel G (fun x => x = mU) P1n OLP._execute_mario_action.
 Proof.
-  intros bf fd m vs t m' vr S F -> Ev. assert (C : CALL PB no so k0 rs0 m0 mU) by exact (conj HA0 (conj H50 (conj Gl (conj Q0 (conj QU X0))))).
-  destruct (Hema PB no so k0 rs0 m0 bf fd mU vs t m' vr S F C Ev) as (HH1 & HM1). destruct (Hemb PB no so k0 rs0 m0 mU C bf fd mU vs t m' vr S F eq_refl Ev) as (rs & B).
+  intros bf fd m vs t m' vr S F -> Ev Nu. assert (C : CALL PB no so k0 rs0 m0 mU) by exact (conj HA0 (conj H50 (conj Gl (conj Q0 (conj QU X0))))).
+  destruct (Hema PB no so k0 rs0 m0 bf fd mU vs t m' vr S F C Ev Nu) as (HH1 & HM1). destruct (Hemb PB no so k0 rs0 m0 mU C bf fd mU vs t m' vr S F eq_refl Ev Nu) as (rs & B).
   destruct B as [B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 B13 B14 B15 B16 B17 B18 B19 B20 B21 B22 B23].
   split; [ split; [ exists rs; constructor; try assumption | exact B21 ] | split; [ exact B22 | split; [ exact B19 | split; [ | exact B23 ] ] ] ].
   - split; [ split; [ exact (conj HH1 (conj B1 B2)) | exact (conj B3 B4) ] | exact (conj HM1 (conj B5 (conj B6 (conj B7 (conj (MarioStill.mf_of G m' pool gmo k0 Hp Hmo Hk0 B10 B20) I))))) ].
@@ -292,6 +297,27 @@ Proof.
   exists rs, m'. split; [ exact Q' | split; [ exact (cam_os _ _ C R) | split; [ exact (Ple_trans _ _ _ N (proj1 R)) | split; [ | split; [ exact Wx | exact (vmk_os _ _ V R) ] ] ] ] ].
   exact (ME.ls_0 lp pool la bco PB no so k0 rs m' Vr ME.DL Gx (dbg_os _ _ D R) Bx).
 Qed.
+Lemma copy_ne : bm <> bco /\ bm <> gmo /\ bm <> pool /\ bco <> pool /\ gmo <> pool.
+Proof.
+  assert (I : forall i j b, Genv.find_symbol G i = Some b -> Genv.find_symbol G j = Some b -> i = j) by (intros i j b A B; exact (Genv.genv_vars_inj G _ _ A B)).
+  repeat split; intros E; subst;
+    match goal with A : Genv.find_symbol G ?i = Some ?b, B : Genv.find_symbol G ?j = Some ?b |- _ => pose proof (I i j b A B) as X; vm_compute in X; discriminate X end.
+Qed.
+Lemma raw_p1n : forall le m t le' m' out, P1n m -> exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> P1n m'.
+Proof.
+  intros le m t le' m' out H X Nu. refine (raw_p1 le m t le' m' out (H _) X). intros Lc Lm. pose proof Hcm as Hcm0. pose proof (LidReal.Hcs lp H12) as Hcs0.
+  destruct copy_ne as (_ & _ & N3 & N4 & N5).
+  assert (St : exists w, Mem.store Mint32 m pool (oo + 244) w = Some m') by (eapply MR.raw_run; try eassumption; unfold OW.NSLOT, OW.OSZ in *; lia).
+  destruct St as (w & St). assert (K : forall ch b z, b <> pool -> Mem.load ch m' b z = Mem.load ch m b z) by (intros ch b z N; apply (Mem.load_store_other _ _ _ _ _ _ St); left; exact N).
+  unfold NmU, CopyHold.Nm in Nu. rewrite !K in Nu by assumption. exact (Nu Lc Lm).
+Qed.
+Lemma copy_p3n : OP.call_rel G P1n P3 OLP._copy_mario_state_to_object.
+Proof.
+  intros bf fd m vs t m' vr S F H Ev. refine (copy_p3 bf fd m vs t m' vr S F (H _) Ev).
+  pose proof (MarioCopy.fd_olp lp H12 OLP._copy_mario_state_to_object OLP.f_copy_mario_state_to_object bf fd ltac:(vm_compute; reflexivity) S F) as ->.
+  pose proof (MarioCopy.no_args lp OLP.f_copy_mario_state_to_object m vs t m' vr eq_refl Ev) as ->.
+  exact (CopyHold.copy_num G (ClearKeep.cenv_G lp H12) Hcm bm bco gmo pool oo Hbm_sym Hco Hmo ltac:(unfold OW.NSLOT, OW.OSZ in *; lia) copy_ne m t m' vr Ev).
+Qed.
 Lemma tabs_p3 : forall m, P3 m -> TabDef.TABS G m.
 Proof. intros m (rs & g & _ & _ & _ & _ & W & _). pose proof (SpawnWalk.j_l _ _ _ _ _ _ _ _ _ _ _ _ (proj2 W)) as L. eapply LinkWalk.i_tb. exact L. Qed.
 Lemma part_p3 : forall bf fd m vs t m' vr, Genv.find_symbol G OLP._spawn_particle = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
@@ -312,7 +338,7 @@ Qed.
 Lemma upd_stage : forall t m' vr, eval_funcall function_entry2 G mU (Internal OLP.f_bhv_mario_update) [] t m' vr -> QB m' /\ VK m'.
 Proof.
   intros t m' vr Ev.
-  destruct (MarioTurn.mario_upd G (fun x => x = mU) P1 P1 P3 ema_p1 raw_p1 copy_p3
+  destruct (MarioTurn.mario_upd G (fun x => x = mU) P1n P1n P3 ema_p1 raw_p1n copy_p3n
     (fun le m i v P Hi I Fl => MarioRow.flag_lt G Hcm le m i v (tabs_p3 m P) Hi I Fl) part_p3 mU t m' vr eq_refl Ev) as (rs & g & Q & C & N & L & _ & V).
   split; [ exists rs, g; exact (conj Q (conj C (conj N L))) | exact V ].
 Qed.
