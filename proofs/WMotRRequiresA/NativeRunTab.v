@@ -27,7 +27,7 @@ Section PAR.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
-  Ltac go := repeat first [ exact I | stp | progress evs | (apply cst_any; intro) | match goal with |- forall _ : val, _ => intro end ].
+  Ltac go := repeat first [ exact I | stp | progress evs | (apply cst_any; intro) | lazymatch goal with |- forall (_ : val) (_ : mem), _ => fail | |- forall _ : val, _ => intro end ].
   Lemma cp_np : forall m vd i t m' vr, eval_funcall function_entry2 G m (Internal OH.f_obj_copy_pos) [vd; Vint i] t m' vr -> False.
   Proof using Type. intros m vd i t m' vr H. fstart OH.f_obj_copy_pos. go. Qed.
   Lemma cpa_np : forall m vd i t m' vr, eval_funcall function_entry2 G m (Internal OH.f_obj_copy_pos_and_angle) [vd; Vint i] t m' vr -> False.
