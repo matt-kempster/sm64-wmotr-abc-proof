@@ -310,8 +310,8 @@ after the first real frame (`PoolFrame.v`). The open object and camera rows must
 invariant, for terrain objects and for all others. The object loops, the behavior-script
 interpreter, and the clearing, collision, unloading and platform stages are PROVED. What remains:
 
-- **`native_res_on`**: 45 call sites where a behavior script calls a C function that needs its own
-  proof (`NativeSweep.open_counts`; 25 of 79 sites are dead and 3 are proved). Mario's own update,
+- **`native_res_on`**: 30 call sites where a behavior script calls a C function that needs its own
+  proof (`NativeSweep.open_counts`; 23 of 74 sites are dead and 21 are proved). Mario's own update,
   `bhv_mario_update`, is one of them: the proved part of Mario's frame covers only
   `execute_mario_action` inside it. The hard obligations here:
   - Mario's own update (behavior `bhvMario`, command 9) must leave coin #2 uncollected; part of that is
