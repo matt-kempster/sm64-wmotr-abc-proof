@@ -240,6 +240,9 @@ Proof.
   - intros j v Hj Nj L. apply (fr_keep _ _ _ _ _ _ _ R L). change ObjWorld.O_CMD with 460. change ObjWorld.OSZ with 608. cbn [size_chunk]. intros i Hi Q. destruct (O _ _ Q) as [(_ & D & _) | (id & Ii & S')].
     + unfold OSZ in D. lia.
     + exact (proj1 (ow_ids id Ii) (Genv.genv_vars_inj G _ _ S' Hp)).
+  - intros j v Hj Nj _ L. apply (fr_keep _ _ _ _ _ _ _ R L). change ObjWorld.O_FLAGS with 116. change ObjWorld.OSZ with 608. cbn [size_chunk]. intros i Hi Q. destruct (O _ _ Q) as [(_ & D & _) | (id & Ii & S')].
+    + unfold OSZ in D. lia.
+    + exact (proj1 (ow_ids id Ii) (Genv.genv_vars_inj G _ _ S' Hp)).
 Qed.
 Lemma free_lsr : forall bF m m', ~ Mem.valid_block m0 bF -> fr (fun b _ => b = bF) m m' -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> LSR m m'.
 Proof.
@@ -248,6 +251,7 @@ Proof.
   - intros rs1 R1. apply (rgs_fr' rs1 _ m m' P R); [ intros j i _ _ E; exact (NG _ _ Hp E) | intros i E; exact (NG _ _ Hl E) | exact R1 ].
   - intros g b v _ S L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ E. exact (NG _ _ S E).
   - intros j v _ _ L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ E. exact (NG _ _ Hp E).
+  - intros j v _ _ _ L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ E. exact (NG _ _ Hp E).
 Qed.
 
 (* ---- 4. what is carried from the entry ---- *)
@@ -371,6 +375,7 @@ Proof.
     + exact (ls_id g _ _ I ltac:(right; apply in_or_app; right; left; reflexivity) S S1).
     + exact (ls_id g _ _ I ltac:(right; apply in_or_app; right; right; left; reflexivity) S S1).
   - intros j v _ _ L. rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | left; exact Np ].
+  - intros j v _ _ _ L. rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | left; exact Np ].
 Qed.
 Lemma ks_t : forall a b c, KS a b /\ Bc a b -> KS b c /\ Bc b c -> KS a c /\ Bc a c.
 Proof. intros a b c (A1 & A2) (B1 & B2). split; [ exact (LU.kd_t _ a b c A1 B1) | intros ch q v L; exact (B2 _ _ _ (A2 _ _ _ L)) ]. Qed.

@@ -335,7 +335,7 @@ Qed.
 Lemma kx_reg : forall (F : reg) m m' rs k, In k (nth 9 rs []) -> fr F m m' -> rings m pool la = Some rs ->
   (forall j i, 0 <= j < NSLOT -> j * OSZ + 96 <= i < j * OSZ + 104 -> ~ F pool i) -> (forall i, ~ F la i) ->
   (forall g b z, g = OLP._gMarioObject \/ In g LinkWalk.bset -> Genv.find_symbol G g = Some b -> ~ F b z) ->
-  (forall j i, 0 <= j < NSLOT -> j <> k0 -> j * OSZ + 460 <= i < j * OSZ + 464 -> ~ F pool i) ->
+  (forall j i, 0 <= j < NSLOT -> j <> k0 -> j * OSZ + 460 <= i < j * OSZ + 464 \/ j * OSZ + 116 <= i < j * OSZ + 118 -> ~ F pool i) ->
   (forall i, oo + 524 <= i < oo + 528 -> ~ F pool i) -> KX G pool k0 m m'.
 Proof.
   intros F m m' rs k I R Rg H1 H2 H3 H4 H5. split.
@@ -343,6 +343,7 @@ Proof.
     + intros rs1 R1. pose proof R1 as R2. rewrite Rg in R2. injection R2 as <-. exact (rings_fr lp pool la Hp Hl F m m' rs k I R H1 H2 R1).
     + intros g b x Ig Sg L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _. exact (H3 g b i Ig Sg).
     + intros j x Hj Nj L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i Hi. apply (H4 j i Hj Nj). change O_CMD with 460 in Hi. cbn [size_chunk] in Hi. lia.
+    + intros j x Hj Nj _ L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i Hi. apply (H4 j i Hj Nj). change O_FLAGS with 116 in Hi. cbn [size_chunk] in Hi. lia.
   - intros x L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i Hi. apply (H5 i). change O_BHV with 524 in Hi. cbn [size_chunk] in Hi. lia.
 Qed.
 Lemma ls_kbl : forallb (fun g => negb (existsb (Pos.eqb g) KBL)) (OLP._gMarioObject :: LinkWalk.bset) = true.

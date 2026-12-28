@@ -235,6 +235,7 @@ Proof.
     + intros i. exact (B _ _ i (or_introl eq_refl) Hl).
   - intros g b v I Sg L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _. apply (B g b i); [ right; destruct I as [-> | I]; [ left; reflexivity | right; exact I ] | exact Sg ].
   - intros j v Hj N L. apply (fr_keep _ _ _ _ _ _ _ R L). change ObjWorld.O_CMD with 460. change ObjWorld.OSZ with 608. cbn [size_chunk]. intros i Hi W. apply A in W. unfold OSZ in W. lia.
+  - intros j v Hj N _ L. apply (fr_keep _ _ _ _ _ _ _ R L). change ObjWorld.O_FLAGS with 116. change ObjWorld.OSZ with 608. cbn [size_chunk]. intros i Hi W. apply A in W. unfold OSZ in W. lia.
 Qed.
 Lemma ow_lsr : forall m m', HK m0 m -> fr Ow m m' -> LSR m m'.
 Proof.

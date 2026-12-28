@@ -5,6 +5,7 @@
 (*         full), no store reaches one                                       *)
 (*   W     ranges of the RUNNING slot's cells that must stay; [] asks        *)
 (*         nothing.  Then a "fresh" pointer is never the running slot        *)
+(*         A red coin of ring 6 is one (j_c)                                 *)
 (*   R9, R4  the lists of the surface objects and of the buddies: no walked  *)
 (*         body spawns into them (j_9; 4, 5 and 10 are LinkWalk's)           *)
 (*   WInv, WRel   LinkWalk.LInv / LRel with those, and ListRel.LSR (which   *)
@@ -261,7 +262,8 @@ Section SOUND.
     j_9 : forall s b w, In s bset -> Genv.find_symbol G s = Some b -> Mem.load Mint32 m b 0 = Some (Vint w) -> ObjMake.bhv_list w <> 9;
     j_o : OPT m;
     j_m : PIN m;
-    j_n : NWP m }.
+    j_n : NWP m;
+    j_c : ListRel.R6 G (ListRel.oth k0) Q m }.
   Lemma w_nb : forall m, WInv m -> Ple NB (Mem.nextblock m).
   Proof. intros m H. exact (i_nb _ _ _ _ _ _ _ _ _ (j_l m H)). Qed.
   Lemma wrel_refl : forall m, WRel m m.
@@ -329,11 +331,14 @@ Section SOUND.
     assert (KB : OW.bhv_at G pool m' k0).
     { apply (OW.bhv_at_eq G pool m m' k0); [ | exact (proj2 (proj2 (j_o m H))) ]. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U0 (g_valid lp nb0 Hnb0 _ _ _ (w_nb m H) Hp)).
       intros z Hz. right. split; [ reflexivity | ]. exists k0, (524, 528). split; [ exact Hk0 | split; [ cbn; tauto | unfold OW.O_BHV in Hz; cbn [fst snd size_chunk] in *; lia ] ]. }
-    split; [ | split; [ exact R' | split; [ exact (Mem.unchanged_on_implies _ _ _ _ U (fun b z Hz _ => or_intror Hz)) | ] ] ].
-    2:{ apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob m m' H R')). intros k v Hk _ L.
-      refine (Mem.load_unchanged_on _ _ _ _ _ _ _ U0 _ L). intros z Hz. right. split; [ reflexivity | ]. exists k, (460, 500).
-      split; [ exact Hk | split; [ cbn; tauto | unfold OW.O_CMD in Hz; cbn [fst snd size_chunk] in *; lia ] ]. }
-    constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' (psl_l m m' H RF) KB) | exact (pin_keep m m' H R' (gfp_l m m' H RF)) | exact (nw_keep m m' H R') ].
+    assert (KL : LSR m m').
+    { apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob m m' H R')).
+      - intros k v Hk _ L. refine (Mem.load_unchanged_on _ _ _ _ _ _ _ U0 _ L). intros z Hz. right. split; [ reflexivity | ]. exists k, (460, 500).
+        split; [ exact Hk | split; [ cbn; tauto | unfold OW.O_CMD in Hz; cbn [fst snd size_chunk] in *; lia ] ].
+      - intros k v Hk _ Co L. refine (Mem.load_unchanged_on _ _ _ _ _ _ _ U _ L). intros z Hz. right. split; [ reflexivity | left ]. exists k, (z - k * OW.OSZ).
+        split; [ exact (Co Q (j_c m H)) | split; [ exact Hk | split; [ unfold Dq, OW.O_FLAGS in *; cbn [size_chunk] in Hz; lia | lia ] ] ]. }
+    split; [ | split; [ exact R' | split; [ exact (Mem.unchanged_on_implies _ _ _ _ U (fun b z Hz _ => or_intror Hz)) | exact KL ] ] ].
+    constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' (psl_l m m' H RF) KB) | exact (pin_keep m m' H R' (gfp_l m m' H RF)) | exact (nw_keep m m' H R') | exact (ListRel.lsr_r6 _ _ _ _ _ KL (j_c m H)) ].
     destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l m H)) as (rs & fs & L1 & _). intros rs' L1'.
     rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r m H rs L1).
   Qed.
@@ -447,8 +452,23 @@ Section SOUND.
       refine (Mem.load_unchanged_on_1 (fun b0 z => b0 = pool /\ k0 * OW.OSZ + 524 <= z < k0 * OW.OSZ + 528) _ _ _ _ _ (UP _ _) (g_valid lp nb0 Hnb0 _ _ _ N Hp) _).
       + intros b0 z (-> & Hz). split; [ reflexivity | ]. replace z with (k0 * OW.OSZ + (z - k0 * OW.OSZ)) by lia. apply (QB k0 _ (fun E => Nk (eq_sym E)) Hk0). unfold Dt. lia.
       + intros z Hz. unfold OW.O_BHV in Hz. cbn [size_chunk] in Hz. split; [ reflexivity | lia ]. }
+    assert (KL : LSR m m').
+    { assert (Inc : forall i j, In j (nth i rs1 []) -> In j (nth i rs []) /\ j <> k).
+      { intros i j Ij. destruct (Nat.eq_dec i 12) as [-> | Ni].
+        2:{ destruct (TK i Ni) as (N1 & N2). rewrite N2 in Ij. split; [ exact Ij | intros ->; exact (N1 Ij) ]. }
+        destruct Tk as [(E1 & _ & ->) | (E1 & _ & (l & t1 & r & E12 & -> & _))].
+        - split; [ exact Ij | intros ->; subst fs; exact (nodup_mid _ _ _ _ L3 (in_cat _ _ _ Ij) eq_refl) ].
+        - pose proof (proj1 (proj1 (ObjRing.rings_iff pool m la rs (ne_g lp _ _ _ _ Hp Hl eq_refl)) L1)) as El.
+          rewrite ObjRing.upd_nth_eq in Ij by (rewrite El; change OW.NLIST with 13%nat; lia). rewrite E12. split; [ right; exact Ij | intros ->; exact (ring_hd12 rs fs k l L3 E12 Ij) ]. }
+      refine (ListRel.lsr_spawn G k0 pool la Hp Hl m m' rs rs1 k s bs w _ L1 Inc (proj2 (TK 0%nat ltac:(lia))) (fun i N => proj2 (TK i N)) Hin Sbs Lw (conj Wn W13) Nk Len R' Fc (ls_glob m m' HX Rl) _ _).
+      { intros j v Hj Nj L. refine (Mem.load_unchanged_on (fun b0 z => b0 = pool /\ j * OW.OSZ + 460 <= z < j * OW.OSZ + 464) _ _ _ _ _ _ (UP _ _) _ L).
+      + intros b0 z (-> & Hz). split; [ reflexivity | ]. replace z with (j * OW.OSZ + (z - j * OW.OSZ)) by lia. apply (QB j _ Nj Hj). unfold Dt. lia.
+      + intros z Hz. unfold OW.O_CMD in Hz. cbn [size_chunk] in Hz. split; [ reflexivity | lia ]. }
+      intros j v Hj Nj _ _ L. refine (Mem.load_unchanged_on (fun b0 z => b0 = pool /\ j * OW.OSZ + 116 <= z < j * OW.OSZ + 118) _ _ _ _ _ _ (UP _ _) _ L).
+      + intros b0 z (-> & Hz). split; [ reflexivity | ]. replace z with (j * OW.OSZ + (z - j * OW.OSZ)) by lia. apply (QB j _ Nj Hj). unfold Dt. lia.
+      + intros z Hz. unfold OW.O_FLAGS in Hz. cbn [size_chunk] in Hz. split; [ reflexivity | lia ]. }
     split; [ | split; [ split; [ exact Rl | split ] | ] ].
-    - constructor; [ exact I' | | exact (j9_keep m m' HX Rl) | exact (opt_keep m m' HX Rl (psl_l m m' HX RF) KB) | exact (pin_keep m m' HX Rl (gfp_l m m' HX RF)) | exact (nw_keep m m' HX Rl) ]. intros rs' E. rewrite R' in E. injection E as <-. split; [ | split ].
+    - constructor; [ exact I' | | exact (j9_keep m m' HX Rl) | exact (opt_keep m m' HX Rl (psl_l m m' HX RF) KB) | exact (pin_keep m m' HX Rl (gfp_l m m' HX RF)) | exact (nw_keep m m' HX Rl) | exact (ListRel.lsr_r6 _ _ _ _ _ KL (j_c m HX)) ]. intros rs' E. rewrite R' in E. injection E as <-. split; [ | split ].
       + rewrite ObjRing.upd_nth_ne by lia. rewrite (proj2 (TK 9%nat ltac:(lia))). exact Q9.
       + rewrite ObjRing.upd_nth_ne by lia. rewrite (proj2 (TK 4%nat ltac:(lia))). exact Q4.
       + intros j Qj. destruct (QQ j Qj) as (Rj & i & Hi12 & I). split; [ exact Rj | exists i ]. split; [ exact Hi12 | ].
@@ -459,17 +479,7 @@ Section SOUND.
       { destruct Hz as [(j & d & Qj & Hj & D & E) | Hz]; [ exists j, d; split; [ intros ->; exact (Nq Qj) | pose proof (dq_t d D); auto ] | ].
         destruct (qcw_d z Hz) as (d & D & E). exists k0, d. split; [ intros E1; exact (Nk (eq_sym E1)) | auto ]. }
       destruct Hz' as (j & d & Njk & Hj & D & ->). exact (QB j d Njk Hj D).
-    - assert (Inc : forall i j, In j (nth i rs1 []) -> In j (nth i rs []) /\ j <> k).
-      { intros i j Ij. destruct (Nat.eq_dec i 12) as [-> | Ni].
-        2:{ destruct (TK i Ni) as (N1 & N2). rewrite N2 in Ij. split; [ exact Ij | intros ->; exact (N1 Ij) ]. }
-        destruct Tk as [(E1 & _ & ->) | (E1 & _ & (l & t1 & r & E12 & -> & _))].
-        - split; [ exact Ij | intros ->; subst fs; exact (nodup_mid _ _ _ _ L3 (in_cat _ _ _ Ij) eq_refl) ].
-        - pose proof (proj1 (proj1 (ObjRing.rings_iff pool m la rs (ne_g lp _ _ _ _ Hp Hl eq_refl)) L1)) as El.
-          rewrite ObjRing.upd_nth_eq in Ij by (rewrite El; change OW.NLIST with 13%nat; lia). rewrite E12. split; [ right; exact Ij | intros ->; exact (ring_hd12 rs fs k l L3 E12 Ij) ]. }
-      refine (ListRel.lsr_spawn G k0 pool la Hp Hl m m' rs rs1 k s bs w _ L1 Inc (proj2 (TK 0%nat ltac:(lia))) (fun i N => proj2 (TK i N)) Hin Sbs Lw (conj Wn W13) Nk Len R' Fc (ls_glob m m' HX Rl) _).
-      intros j v Hj Nj L. refine (Mem.load_unchanged_on (fun b0 z => b0 = pool /\ j * OW.OSZ + 460 <= z < j * OW.OSZ + 464) _ _ _ _ _ _ (UP _ _) _ L).
-      + intros b0 z (-> & Hz). split; [ reflexivity | ]. replace z with (j * OW.OSZ + (z - j * OW.OSZ)) by lia. apply (QB j _ Nj Hj). unfold Dt. lia.
-      + intros z Hz. unfold OW.O_CMD in Hz. cbn [size_chunk] in Hz. split; [ reflexivity | lia ].
+    - exact KL.
     - intros _ b0 o0 E. rewrite Ev in E. injection E as <- <-. split; [ reflexivity | exists k; auto ].
   Qed.
   Lemma spawn_w : LM = 12%nat -> forall b fd, Genv.find_symbol G SPAWN = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
@@ -947,11 +957,13 @@ Section SOUND.
       - intros i. exact (ne_g lp _ _ _ _ Hl Sb eq_refl). }
     assert (KB : OW.bhv_at G pool m' k0).
     { apply (OW.bhv_at_eq G pool m m' k0); [ | exact (proj2 (proj2 (j_o m H))) ]. apply (Mem.load_store_other _ _ _ _ _ _ St). left. congruence. }
-    split; [ constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' KP KB) | exact (pin_keep m m' H R' KG) | exact (nw_keep m m' H R') ] | split; [ exact R' | split ] ].
+    assert (KL : LSR m m').
+    { apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob m m' H R'));
+        [ intros k w _ _ L | intros k w _ _ _ L ]; (rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | left; congruence ]). }
+    split; [ constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' KP KB) | exact (pin_keep m m' H R' KG) | exact (nw_keep m m' H R') | exact (ListRel.lsr_r6 _ _ _ _ _ KL (j_c m H)) ] | split; [ exact R' | split ] ].
     - destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l m H)) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r m H rs L1).
     - apply U. intros z _ (E & _). exact (Np E).
-    - apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob m m' H R')). intros k w _ _ L.
-      rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | left; congruence ].
+    - exact KL.
   Qed.
   Section CLR.
     Variables (ce : composite_env) (ss sn : list ident) (sf : list ident * list ident) (sb : list ident) (kc : list (ident * int)) (lv : list ident) (e : env).
@@ -1140,12 +1152,14 @@ Section SOUND.
         - intros i. left. reflexivity. }
       assert (KB : OW.bhv_at G pool m' k0).
       { apply (OW.bhv_at_eq G pool m m' k0); [ | exact (proj2 (proj2 (j_o m H))) ]. apply (Mem.load_store_other _ _ _ _ _ _ St). right. unfold OW.O_BHV. cbn [size_chunk]. lia. }
-      split; [ constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' KP KB) | exact (pin_keep m m' H R' KG) | exact (nw_keep m m' H R') ] | split; [ exact R' | split ] ].
+      assert (KL : LSR m m').
+      { apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob m m' H R')); [ intros k w Hk _ L | intros k w Hk _ _ L ];
+          (rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | right ]); unfold OW.O_CMD, OW.O_FLAGS; change OW.OSZ with 608 in *; cbn [size_chunk]; lia. }
+      split; [ constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' KP KB) | exact (pin_keep m m' H R' KG) | exact (nw_keep m m' H R') | exact (ListRel.lsr_r6 _ _ _ _ _ KL (j_c m H)) ] | split; [ exact R' | split ] ].
       - destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l m H)) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r m H rs L1).
       - apply U. intros z Hz (_ & [(j & d & Qj & Hj & D & E) | (r & Ir & _)]); [ | rewrite W0 in Ir; destruct Ir ]. unfold Dq in D. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *.
         assert (j = k0) by lia. subst j. exact (HQ Qj).
-      - apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob m m' H R')). intros k w Hk _ L.
-        rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | right ]. unfold OW.O_CMD. change OW.OSZ with 608 in *. cbn [size_chunk]. lia.
+      - exact KL.
     Qed.
     Lemma pst_ok : forall h s, pst bset ce tab rft ss sn sf sb kc lv h s = true -> forall le m t le' m' out, ex le m s t le' m' out -> WInv m -> TT le ->
       (forall v, le ! h = Some v -> slv v) -> WInv m' /\ WRel m m' /\ TT le'.

@@ -136,6 +136,7 @@ Proof.
   intros a c R L. apply (ListRel.lsr_keep G k0 pool la Hp Hl a c R).
   - intros g b v Ig S H. rewrite L; [ exact H | ]. apply (nmi g b); [ | exact S ]. destruct Ig as [-> | Ig]; [ left; reflexivity | right; apply in_or_app; left; exact Ig ].
   - intros k v _ _ H. rewrite L; [ exact H | exact npl ].
+  - intros k v _ _ _ H. rewrite L; [ exact H | exact npl ].
 Qed.
 Lemma bw_p : forall a c, push2 a c -> BW lp pool bco k0 a -> BW lp pool bco k0 c.
 Proof.

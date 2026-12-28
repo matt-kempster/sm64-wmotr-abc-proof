@@ -97,6 +97,7 @@ Proof.
     + exact (ObjWorld.ow_gfx _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W).
     + eapply SpawnHold.opt_of; eassumption.
+    + intros j I6. destruct (ObjWorld.ow_script _ _ _ _ _ _ _ _ _ _ _ _ W j (ObjRing.nth_in_concat _ _ _ I6)) as (id6 & b6 & o6 & _ & _ & L6). exists b6, o6. exact L6.
   - intros l Rl E. unfold runs in Rk. destruct (ld32 m pool (k * OSZ + O_CMD)) as [[| | | | |b w]|] eqn:Lk; try discriminate Rk.
     apply sym_is_sound in Rk. unfold LidHold.rd_lid in Rl. cbv zeta in Rl. rewrite Lk in Rl.
     assert (Ew : Ptrofs.unsigned w = 32).

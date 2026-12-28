@@ -273,7 +273,7 @@ Qed.
 (* what the detection left for Mario: his cells, the buddies' cells and the rings' members are kept *)
 Lemma t_coll : OW.obj_w G bm m /\ L0 <> 0%nat -> OL.lists_ok G m' -> CollBud.coll_bud G bm m -> CollBud.coll_bud G bm m'.
 Proof.
-  intros (O0 & Nz) L'. destruct (proj2 X pool la rs Hp Hl Vr) as (rs' & R' & Kr).
+  intros (O0 & Nz) L'. destruct (proj1 (proj2 X) pool la rs Hp Hl Vr) as (rs' & R' & Kr).
   destruct O0 as (p0 & l0 & fl & gol & gmo0 & sdp & gdi & rs0 & fs & E1 & E2 & _ & _ & _ & _ & _ & W0). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
   pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W0) as R0. rewrite Vr in R0. injection R0 as <-.
   assert (Oc : forall j, CollWalk.on_coll rs j -> CollWalk.on_coll rs' j).

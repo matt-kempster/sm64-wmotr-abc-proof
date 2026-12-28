@@ -466,7 +466,7 @@ Proof.
   destruct (Star0 Es) as (_ & Nk & Rk & I6). assert (Z1 : 0 <= oo /\ oo + 608 <= 4294967295) by (unfold OSZ, NSLOT in *; lia).
   destruct F as [-> | ->].
   - rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) ST.dm_ini _ _ S Ff) in Ev.
-    destruct (proj2 Xl pool la rs Hp Hl Vr) as (rs1 & R1 & K1). pose proof (K1 6%nat k2 ltac:(lia) I6) as I2.
+    destruct (proj1 (proj2 Xl) pool la rs Hp Hl Vr) as (rs1 & R1 & K1). pose proof (K1 6%nat k2 ltac:(lia) I6) as I2.
     destruct (ST.star_init_w lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs) k2 Nk Rk
       m t m1 vr bl rs1 (SW.winv_lm (HLM (stb_spk S0 Es)) (proj2 P)) R1 I2 Sb B2 Ev) as (mA & n & IA & RA0 & KA & KB & Bn & St).
     apply (SW.winv_lm (eq_sym (HLM (stb_spk S0 Es)))) in IA. destruct (walk_cst m mA C P IA RA0) as (CA & K & Kb).
@@ -827,6 +827,7 @@ Proof.
       * intros i (E & _). revert E. ne Hl Hp.
     + intros g b v I S L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ (-> & _). exact (ls_id g _ _ I (or_introl eq_refl) S Hp).
     + intros j v Hj _ L. apply (Rk (fun d => 460 <= d < 464) ltac:(intros d0 Hd; cbv beta in Hd; lia) j Hj Mint32 460 v); [ cbn [size_chunk]; intros d0 Hd; lia | exact L ].
+    + intros j v Hj _ _ L. apply (Rk (fun d => 116 <= d < 118) ltac:(intros d0 Hd; cbv beta in Hd; lia) j Hj Mint16signed 116 v); [ cbn [size_chunk]; intros d0 Hd; lia | exact L ].
   - apply (pk_t m m' Pk); [ apply Rk; [ intros d0 Hd; cbv beta in Hd; lia | exact Hk0 ] | | apply (gx_fr _ m m' R); [ intros b Sb z (E & _); revert E; ne Sb Hp | exact (proj2 (proj2 Pk)) ] ]. split; intros X; [ destruct (Star0 X) as (_ & _ & R2 & _) | ].
     { split; apply Rk; try assumption; intros d0 Hd; cbv beta in Hd; lia. }
     split; [ apply Rk; [ unfold PXd; intros d0 Hd; lia | exact Hk0 ] | apply (pbk_fr PBr m m' R); intros b Sb q (E & _); revert E; ne Sb Hp ].

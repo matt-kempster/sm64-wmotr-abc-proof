@@ -188,6 +188,8 @@ Proof.
     + pose proof Qli as Oli. pose proof (NW.an_ph lp bm bc oc0 SafeB m0 HA) as Ph. eapply SpawnHold.opt_of; eassumption.
     + exact (BuddyEnv.be_pin _ _ Qev).
     + exact Lw.
+    + intros j I6. split; [ intros ->; exact (CollWalk.nodup_disj rs 0 6 k0 (NoDup_app_remove_r _ _ (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W))) ltac:(discriminate) Qi I6) | ].
+      destruct (OW.ow_script _ _ _ _ _ _ _ _ _ _ _ _ W j (ObjRing.nth_in_concat _ _ _ I6)) as (id6 & b6 & o6 & _ & _ & L6). exists b6, o6. exact L6.
   - exact X6.
   - exact Y1.
   - exact X7.

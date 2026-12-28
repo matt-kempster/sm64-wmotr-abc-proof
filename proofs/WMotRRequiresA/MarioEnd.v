@@ -212,6 +212,7 @@ Proof.
       * exact (FfWorld.lvl_w_tabs _ _ Lv).
       * eapply SpawnHold.opt_of; eassumption.
       * exact (BuddyEnv.be_pin _ _ Hev).
+      * intros j I6. destruct (OW.ow_script _ _ _ _ _ _ _ _ _ _ _ _ W j (ObjRing.nth_in_concat _ _ _ I6)) as (id6 & b6 & o6 & _ & _ & L6). exists b6, o6. exact L6.
     + exact (proj2 (proj2 (BuddyEnv.be_pin _ _ Hev))).
     + exact (SurfSo.so_ow lp bm m O).
     + exact L2.

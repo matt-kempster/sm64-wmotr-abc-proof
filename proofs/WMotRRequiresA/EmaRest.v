@@ -104,9 +104,10 @@ Theorem spw_mf : forall rs fs, Ple (Genv.genv_next G) (Mem.nextblock m') ->
   Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))) -> Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero) ->
   OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs -> NoDup (concat rs ++ fs) -> In k0 (nth 0 rs []) ->
   OW.resp_ok G pool m k0 -> OW.gfx_ok G pool m -> OW.scr_ok G m -> SpawnWalk.OPT lp pool k0 m -> SpawnWalk.PIN lp m -> FfWorld.lvl_w G m' ->
+  (forall j, In j (nth 6 rs []) -> j <> k0 /\ exists b o, Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some (Vptr b o)) ->
   SpawnHold.SpW lp pool bco la fl gol k0 rs m'.
 Proof.
-  intros rs fs N C O Vr Vf Nd Ik Rs Gx Sc Op Pi Lw. apply (SpawnHold.spw_of lp pool bco la fl gol k0 rs m' fs); try assumption.
+  intros rs fs N C O Vr Vf Nd Ik Rs Gx Sc Op Pi Lw V6. apply (SpawnHold.spw_of lp pool bco la fl gol k0 rs m' fs); try assumption.
   - rewrite (Kg OLP._gCurrentObject bco Mint32 0 ltac:(vm_compute; reflexivity) Hco). exact C.
   - rewrite (Kg OLP._gObjectLists gol Mint32 0 ltac:(vm_compute; reflexivity) Hgl). exact O.
   - refine (eq_trans _ Vr). eapply EP.k_rings; eassumption.
@@ -119,5 +120,7 @@ Proof.
   - exact (FfWorld.lvl_w_tabs _ _ Lw).
   - eapply EP.k_opt; eassumption.
   - eapply EP.k_pin; eassumption.
+  - intros j I6. destruct (V6 j I6) as (Nj & b & o & L). exists b, o. rewrite <- L. apply Ko; [ exact (ObjLoop.ring_k _ _ _ _ 6%nat _ Vr ltac:(unfold OW.NLIST; lia) I6) | exact Nj | ].
+    unfold MF.offist, OW.O_CMD. change MF.MF_IST with 308. cbn [size_chunk]. lia.
 Qed.
 End SW.

@@ -524,11 +524,17 @@ Proof.
   - eexists. split; [ exact R | ]. rewrite !upd_nth_ne by discriminate. split; apply TK; discriminate.
   - intros kr Nk. pose proof (proj1 (proj1 (ObjRing.rings_iff pool m la rs (Npl lp pool la Hp Hl)) Vr)) as Len.
     refine (ListRel.lsr_spawn0 G kr pool la Hp Hl m m1 rs rs1 k OB._bhvCannon bc w Vr (took_in _ _ _ _ _ _ _ E2 Len T) (proj2 (TK 0%nat ltac:(lia))) (fun i N => proj2 (TK i N))
-      _ Sbc L ltac:(rewrite Lw; lia) Nk (eq_trans (took_len _ _ _ _ _ _ _ T) Len) R0 Lc' _ _).
+      _ Sbc L ltac:(rewrite Lw; lia) Nk (eq_trans (took_len _ _ _ _ _ _ _ T) Len) R0 Lc' _ _ _).
     + assert (Q : existsb (Pos.eqb OB._bhvCannon) LinkWalk.bset = true) by (vm_compute; reflexivity).
       apply existsb_exists in Q as (x & I & Q). apply Pos.eqb_eq in Q. subst x. exact I.
     + intros g b0 v0 I Sg L0. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ UQ); [ | exact L0 ]. intros i _. exact (nbl_spr k b0 i (ls_nb g b0 I Sg)).
     + intros j v0 Hj Njk L0. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ UQ); [ | exact L0 ]. intros i Hi. unfold O_CMD in Hi. cbn [size_chunk] in Hi.
+      split; [ split | split ].
+      * unfold Gkeep, GCELL, G_PREV, G_CHILD, OSZ in *. intros [(_ & j' & Hj' & K) | (K & _)]; [ lia | exact (Npb lp pool bpg Hp Hb K) ].
+      * unfold RCELL, O_NEXT, O_PREV, OSZ in *. intros [(_ & j' & Hj' & K) | [K | K]]; [ lia | exact (Npl lp pool la Hp Hl K) | exact (Npf lp pool fl Hp Hf K) ].
+      * unfold KP, OSZ in *. right. lia.
+      * apply (UnloadObj.gblk_not G _ _ _ Hp). vm_compute. reflexivity.
+    + intros j v0 Hj Njk _ _ L0. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ UQ); [ | exact L0 ]. intros i Hi. unfold O_FLAGS in Hi. cbn [size_chunk] in Hi.
       split; [ split | split ].
       * unfold Gkeep, GCELL, G_PREV, G_CHILD, OSZ in *. intros [(_ & j' & Hj' & K) | (K & _)]; [ lia | exact (Npb lp pool bpg Hp Hb K) ].
       * unfold RCELL, O_NEXT, O_PREV, OSZ in *. intros [(_ & j' & Hj' & K) | [K | K]]; [ lia | exact (Npl lp pool la Hp Hl K) | exact (Npf lp pool fl Hp Hf K) ].
