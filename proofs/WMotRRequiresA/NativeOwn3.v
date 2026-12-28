@@ -48,7 +48,6 @@ Section RUN.
   Proof.
     pose proof (alloc_ok lp pool kc J nbJ Jal) as alloc_ok. pose proof (free_ok lp pool kc J nbJ Jfr) as free_ok.
     pose proof (bind_ok lp pool kc) as bind_ok. pose proof (list_forall2_mono_k lp pool kc) as list_forall2_mono_k. pose proof (kval_mono lp pool kc) as kval_mono.
-    pose proof (mono_tr lp pool kc) as mono_tr.
     intros so si sp fn ks rk C HB m args t m' vr HJ Fa Hev.
     unfold chk_sig in C.
     set (ss := pick isS (map fst (fn_params fn)) ks) in *.
@@ -196,6 +195,11 @@ Section KEEP3.
   Notation TG := (TG lp pool k J).
 
 
+  Lemma tgc : forall T f c, TG T -> Good f (fst c) (snd c) -> TG ((f, c) :: T).
+  Proof using Type.
+    intros T f c HT Hf f1 ks1 rk1 F. cbn [cfind] in F. destruct (Pos.eqb f f1) eqn:Ef; [ | exact (HT _ _ _ F) ].
+    apply Pos.eqb_eq in Ef. subst f1. injection F as ->. exact Hf.
+  Qed.
   Lemma ops3 : (forall m, J m -> BhvStep.cur go pool (k * OW.OSZ) m)
     /\ (forall m ch b z v m1, J m -> where_ok lp pool k m ch b z v -> NativeBulk.nptr ch v -> Mem.store ch m b z v = Some m1 -> J m1 /\ mono m m1)
     /\ (forall m j v, J m -> 0 <= j < OW.NSLOT -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV pool v)
@@ -227,13 +231,13 @@ Section KEEP3.
     refine (TabDef.tabs_unch G _ g m U _ _ (FfWorld.lvl_w_tabs _ _ W)).
     - intros b (t & _ & S). exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g t b HP S).
     - intros b o (t & It & S). destruct (tab_no t It) as (N1 & N2).
-      split; [ | intros (E & _) ]; intros; subst; [ exact (N1 (Genv.genv_vars_inj _ _ _ S Hbcc)) | exact (N2 (Genv.genv_vars_inj _ _ _ S Hp)) ].
+      split; [ intros E | intros (E & _) ]; subst b; [ exact (N1 (Genv.genv_vars_inj _ _ _ S Hbcc)) | exact (N2 (Genv.genv_vars_inj _ _ _ S Hp)) ].
   Qed.
 
   Lemma swd_ok : ~ In (v_s st0) ObjCensus.live12 -> TabF lp pool k J OH._spawn_water_droplet SplashNat.DPT.
   Proof.
     intros N12. destruct ops3 as (O1 & O2 & O3 & O4 & O5 & O6). pose proof js_tabs as JT.
-    assert (HT : TG (SOe :: TE3)) by (refine (NativeOwn.tg_cons lp pool k st nb0 TE3 _ (snd SOe) te3x _); eapply NativeOwn.so_good; eassumption).
+    assert (HT : TG (SOe :: TE3)) by (refine (tgc TE3 _ (snd SOe) te3x _); eapply NativeOwn.so_good; eassumption).
     assert (R : Run lp pool k J SplashNat.sd_rw [KO; KA] KO).
     { refine (fun_run lp pool k J nb0 O5 O6 (fst (fst swd_s)) (snd (fst swd_s)) (snd swd_s) _ _ _ _ _); [ vm_compute; reflexivity | ].
       refine (chk3 _ _ _ _ _ (SOe :: TE3) _ HT _). vm_compute. reflexivity. }
@@ -259,7 +263,7 @@ Section KEEP3.
   Lemma par_good : Good BA._bhv_particle_loop [] KA.
   Proof.
     destruct ops3 as (O1 & O2 & O3 & O4 & O5 & O6).
-    assert (HT : TG (TSe :: TE3)) by (refine (NativeOwn.tg_cons lp pool k st nb0 TE3 _ (snd TSe) te3x _); eapply NativeOwn.tts_good; try eassumption; exact te3).
+    assert (HT : TG (TSe :: TE3)) by (refine (tgc TE3 _ (snd TSe) te3x _); eapply NativeOwn.tts_good; try eassumption; exact te3).
     assert (Fn : is_fn G BA._bhv_particle_loop BA.f_bhv_particle_loop)
       by (apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12)); vm_compute; reflexivity).
     exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce (TSe :: TE3) _ _ _ _ HT Fn ltac:(vm_compute; reflexivity)).

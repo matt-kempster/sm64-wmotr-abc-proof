@@ -113,7 +113,7 @@ Section XF.
     eval_funcall function_entry2 ge m (Internal OH.f_obj_build_relative_transform) [v] t m' vr -> False.
   Proof using Hcenv Fbld.
     intros m v t m' vr N H. pose proof bld_np as BN. destruct v; [ .. | exact (N _ _ eq_refl) ]; clear N;
-      (fstart OH.f_obj_build_relative_transform; goi; callee Fbld m1 E1; exfalso; eapply BN; [ | exact E1 ]; discriminate).
+      (fstart OH.f_obj_build_relative_transform; goi; (callee Fbld m1 E1; exfalso; eapply BN; [ | exact E1 ]; discriminate)).
   Qed.
 End XF.
 
@@ -191,19 +191,20 @@ Section SPLIT.
     do 7 eexists. split; [ exact A0 | ]. split; [ reflexivity | ]. do 4 (split; [ reflexivity | ]).
     intros i Ei. subst.
     match goal with C : sem_cast (Vint (Int.repr 0)) _ _ _ = Some _ |- _ => vm_compute in C; injection C as <- end.
-    refine (eval_funcall_internal _ _ m OH.f_spawn_object _ _ empty_env _ m _ _ m2 _ m2 _ _ _ _).
+    eapply eval_funcall_internal with (e := empty_env).
     - apply function_entry2_intro; [ constructor | .. | constructor | reflexivity ].
       + repeat constructor; intros K; vm_compute in K; repeat destruct K as [K | K]; try discriminate K; exact K.
       + intros x y Hx Hy ->. vm_compute in Hx, Hy. repeat destruct Hx as [Hx | Hx]; repeat destruct Hy as [Hy | Hy]; subst; first [ discriminate | contradiction ].
     - rewrite so_body. eapply exec_Sseq_1.
       + eapply exec_Sseq_1; [ | apply exec_Sset; constructor; cbn [set_opttemp]; apply PTree.gss ].
-        eapply dir_call; [ exact S1 | exact F1 | exact T1 | | exact E1 ].
+        refine (dir_call _ _ (Some OH._t'1) _ _ _ _ _ _ _ _ _ _ S1 F1 T1 _ E1).
         unfold SOA. repeat (eapply eval_Econs; [ first [ apply eval_Econst_int | apply eval_Etempvar; vm_compute; reflexivity ] | cbn [typeof]; first [ solve [ auto ] | reflexivity ] | ]). apply eval_Enil.
       + eapply exec_Sseq_1; [ | apply exec_Sreturn_some; apply eval_Etempvar; cbn [set_opttemp]; apply PTree.gss ].
-        eapply dir_call; [ exact S2 | exact F2 | exact T2 | | exact E2 ].
+        refine (dir_call _ _ None _ _ _ _ _ _ _ _ _ _ S2 F2 T2 _ E2).
         eapply eval_Econs; [ apply eval_Etempvar; apply PTree.gss | cbn [typeof]; solve [ auto ] | ].
         eapply eval_Econs; [ apply eval_Etempvar; cbn [set_opttemp]; rewrite PTree.gso by (vm_compute; discriminate); rewrite PTree.gso by (vm_compute; discriminate); vm_compute; reflexivity | cbn [typeof]; solve [ auto ] | apply eval_Enil ].
     - cbn [outcome_result_value typeof]. split; [ discriminate | auto ].
+    - reflexivity.
   Qed.
 End SPLIT.
 
@@ -218,7 +219,7 @@ Proof.
 Qed.
 Lemma xr_okd : forall d, XR d -> NativeRun.okd d 4 = true.
 Proof.
-  intros d H. unfold NativeRun.okd. repeat (apply andb_true_intro; split); try (apply Z.leb_le; unfold XR in H; lia).
+  intros d H. unfold NativeRun.okd. rewrite !andb_true_iff, !Z.leb_le. split; [ split; [ unfold XR in H; lia | ] | ].
   - apply forallb_forall. intros r Hr. unfold ObjFrame.XBn in Hr. cbn [In] in Hr. apply orb_true_iff. rewrite !Z.leb_le. unfold XR in H.
     repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd]; lia | ]). destruct Hr.
   - apply orb_true_iff. rewrite !Z.leb_le. unfold XR in H. lia.
@@ -277,6 +278,11 @@ Section KEEP2.
   Notation TG := (TG lp pool k J).
 
 
+  Lemma tgc : forall T f c, TG T -> Good f (fst c) (snd c) -> TG ((f, c) :: T).
+  Proof using Type.
+    intros T f c HT Hf f1 ks1 rk1 F. cbn [cfind] in F. destruct (Pos.eqb f f1) eqn:Ef; [ | exact (HT _ _ _ F) ].
+    apply Pos.eqb_eq in Ef. subst f1. injection F as ->. exact Hf.
+  Qed.
   Lemma ops2 : (forall m, J m -> BhvStep.cur go pool (k * OW.OSZ) m)
     /\ (forall m ch b z v m1, J m -> where_ok lp pool k m ch b z v -> NativeBulk.nptr ch v -> Mem.store ch m b z v = Some m1 -> J m1 /\ mono m m1)
     /\ (forall m j v, J m -> 0 <= j < OW.NSLOT -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV pool v)
@@ -332,7 +338,7 @@ Section KEEP2.
     assert (SR0 : forall m args t m' vr, NS.noev lp pool st0 m -> J m -> Forall2 (fun k0 v => kval lp pool k k0 m v) [KO; KM; KS] args ->
       eval_funcall function_entry2 G m (Internal OH.f_spawn_object) args t m' vr -> J m' /\ mono m m' /\ kval lp pool k KO m' vr)
       by (eapply NativeOwn.so_run; eassumption).
-    assert (HT : TG (BRe :: TE)) by exact (NativeOwn.tg_cons lp pool k st nb0 TE _ (snd BRe) te2 brt_good).
+    assert (HT : TG (BRe :: TE)) by exact (tgc TE _ (snd BRe) te2 brt_good).
     refine (fun_ok_b lp pool k J nb0 O5 O6 (fst (fst sor_s)) (snd (fst sor_s)) (snd sor_s) _ _ _ _
               (fn_oh OH._spawn_object_relative OH.f_spawn_object_relative ltac:(vm_compute; reflexivity)) _ _); [ vm_compute; reflexivity | ].
     intros e le m t le' m' out Ex Ee HJ HTI. rewrite rel_body in Ex.
@@ -373,7 +379,7 @@ Section KEEP2.
       by exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce TE _ _ _ _ te2
                   (fn_oh OH._is_point_within_radius_of_mario OH.f_is_point_within_radius_of_mario ltac:(vm_compute; reflexivity)) ltac:(vm_compute; reflexivity)).
     assert (HT : TG (SRe :: IPe :: TE))
-      by exact (NativeOwn.tg_cons lp pool k st nb0 _ _ (snd SRe) (NativeOwn.tg_cons lp pool k st nb0 TE _ (snd IPe) te2 Gi) (sor_good N12)).
+      by exact (tgc _ _ (snd SRe) (tgc TE _ (snd IPe) te2 Gi) (sor_good N12)).
     exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce (SRe :: IPe :: TE) _ _ _ _ HT Fn ltac:(vm_compute; reflexivity)).
   Qed.
   End ST.
