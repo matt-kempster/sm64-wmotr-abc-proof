@@ -451,7 +451,13 @@ Definition idle_sites : list site :=
   map (fun i => (behavior_data._bhvIdleWaterWave, i, behavior_actions._bhv_idle_water_wave_loop)) [8; 12; 15]%nat.
 (* they spawn: a run NativeRun's checker accepts (NativeRunTab.run_keep) *)
 Definition spawn_sites : list site :=
-  [ (behavior_data._bhvTriangleParticleSpawner, 5%nat, behavior_actions._bhv_punch_tiny_triangle_init);
+  [ (behavior_data._bhvLeafParticleSpawner, 2%nat, behavior_actions._bhv_snow_leaf_particle_spawn_init);
+    (behavior_data._bhvBreathParticleSpawner, 3%nat, behavior_actions._bhv_water_mist_spawn_loop);
+    (behavior_data._bhvDirtParticleSpawner, 3%nat, behavior_actions._bhv_ground_sand_init);
+    (behavior_data._bhvSnowParticleSpawner, 2%nat, behavior_actions._bhv_ground_snow_init);
+    (behavior_data._bhvMistCircParticleSpawner, 2%nat, behavior_actions._bhv_pound_white_puffs_init);
+    (behavior_data._bhvStarKeyCollectionPuffSpawner, 5%nat, obj_behaviors._bhv_star_key_collection_puff_spawner_loop);
+    (behavior_data._bhvTriangleParticleSpawner, 5%nat, behavior_actions._bhv_punch_tiny_triangle_init);
     (behavior_data._bhvHorStarParticleSpawner, 5%nat, behavior_actions._bhv_pound_tiny_star_particle_init);
     (behavior_data._bhvVertStarParticleSpawner, 5%nat, behavior_actions._bhv_tiny_star_particles_init);
     (behavior_data._bhvPlungeBubble, 4%nat, behavior_actions._bhv_water_waves_init);
@@ -467,16 +473,22 @@ Definition open_sites : list site :=
   filter (fun x => match x with (s, i, f) =>
             negb (BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in done_sites s i f) end) res_sites.
 
-(* 74 = 23 dead + 15 done + 36 open; the Mario and pole ones are live special sites *)
+(* 74 = 23 dead + 21 done + 30 open; the Mario and pole ones are live special sites *)
 Lemma open_counts :
   (List.length open_sites, map sname done_sites,
    forallb (fun x => existsb (site_eqb x) (filter (fun x => sp (fst (fst x))) live_sites)) (done_mario ++ done_pole))
-  = (36%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
+  = (30%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
               ("bhvMario", 11%nat, "try_do_mario_debug_object_spawn");
               ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop");
               ("bhvIdleWaterWave", 8%nat, "bhv_idle_water_wave_loop");
               ("bhvIdleWaterWave", 12%nat, "bhv_idle_water_wave_loop");
               ("bhvIdleWaterWave", 15%nat, "bhv_idle_water_wave_loop");
+              ("bhvLeafParticleSpawner", 2%nat, "bhv_snow_leaf_particle_spawn_init");
+              ("bhvBreathParticleSpawner", 3%nat, "bhv_water_mist_spawn_loop");
+              ("bhvDirtParticleSpawner", 3%nat, "bhv_ground_sand_init");
+              ("bhvSnowParticleSpawner", 2%nat, "bhv_ground_snow_init");
+              ("bhvMistCircParticleSpawner", 2%nat, "bhv_pound_white_puffs_init");
+              ("bhvStarKeyCollectionPuffSpawner", 5%nat, "bhv_star_key_collection_puff_spawner_loop");
               ("bhvTriangleParticleSpawner", 5%nat, "bhv_punch_tiny_triangle_init");
               ("bhvHorStarParticleSpawner", 5%nat, "bhv_pound_tiny_star_particle_init");
               ("bhvVertStarParticleSpawner", 5%nat, "bhv_tiny_star_particles_init");

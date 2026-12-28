@@ -114,8 +114,7 @@ Notation fam_ok := (fam_okt BhvStep.sp_scripts ObjCensus.live12 [OW.BOXS; OW.LID
 Definition T1 : ctab := Eval vm_compute in snd (tab_run T0 ENTS1).
 
 Definition site_of (n : ident * nat * ident * function) : NativeSweep.site := let '(s, i, f, _) := n in (s, i, f).
-Definition SPS := map site_of NATS.
-Lemma sites_are : map site_of NATS = SPS.
+Lemma sites_are : map site_of NATS = NativeSweep.spawn_sites.
 Proof. reflexivity. Qed.
 Lemma tab1_ok : tab_run T0 ENTS1 = (map (fun _ => true) ENTS1, T1).
 Proof. vm_compute. reflexivity. Qed.
@@ -255,7 +254,7 @@ Section KEEP.
   Qed.
 
   Theorem run_keep : BhvStep.native_res_on lp pool (k * OW.OSZ) bcc
-    (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) SPS.
+    (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) NativeSweep.spawn_sites.
   Proof.
     rewrite <- sites_are.
     exact (run_gen CE ENTS1 _ T1 NATS (ObjAlloc.cenv_of lp _ (linked12_LO_beh lp H12)) tab1_ok ents_fn nats_ok nats_fn).
