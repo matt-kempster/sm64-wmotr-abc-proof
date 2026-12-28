@@ -42,7 +42,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvS
   UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
-From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep NativeBulk NativeSpawn NativeRunTab NativeOwn TurnTab.
+From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep NativeBulk NativeSpawn NativeRunTab NativeOwn NativeOwn2 TurnTab.
 From SM64.Proofs.WMotRRequiresA Require CtrLoop CtrCall NoAActions.
 From SM64.Proofs Require Generic.ClosedMem WMotRWorld.
 Import ListNotations.
@@ -503,10 +503,13 @@ Section STEP.
   Definition xf_nr9 (XF : val -> block -> Z -> mem -> Prop) : Prop :=
     forall pool hd k g, XF hd pool k g -> StepFree.nr9 G g.
   Lemma bulk_split : forall s i f, BhvStep.nsite_in NativeSweep.bulk_sites s i f = true ->
-    BhvStep.nsite_in NativeSweep.idle_sites s i f = true \/ BhvStep.nsite_in (NativeSweep.spawn_sites ++ NativeSweep.own_sites) s i f = true.
+    BhvStep.nsite_in NativeSweep.idle_sites s i f = true \/ BhvStep.nsite_in (NativeSweep.spawn_sites ++ NativeSweep.own_sites ++ NativeSweep.own2_sites) s i f = true.
   Proof using Type. intros s i f H. unfold NativeSweep.bulk_sites in H. rewrite NativeSweep.nsite_in_app in H. apply orb_prop in H. exact H. Qed.
-  Lemma run_split : forall s i f, BhvStep.nsite_in (NativeSweep.spawn_sites ++ NativeSweep.own_sites) s i f = true ->
-    BhvStep.nsite_in NativeSweep.spawn_sites s i f = true \/ BhvStep.nsite_in NativeSweep.own_sites s i f = true.
+  Lemma run_split : forall s i f, BhvStep.nsite_in (NativeSweep.spawn_sites ++ NativeSweep.own_sites ++ NativeSweep.own2_sites) s i f = true ->
+    BhvStep.nsite_in NativeSweep.spawn_sites s i f = true \/ BhvStep.nsite_in (NativeSweep.own_sites ++ NativeSweep.own2_sites) s i f = true.
+  Proof using Type. intros s i f H. rewrite NativeSweep.nsite_in_app in H. apply orb_prop in H. exact H. Qed.
+  Lemma own_split : forall s i f, BhvStep.nsite_in (NativeSweep.own_sites ++ NativeSweep.own2_sites) s i f = true ->
+    BhvStep.nsite_in NativeSweep.own_sites s i f = true \/ BhvStep.nsite_in NativeSweep.own2_sites s i f = true.
   Proof using Type. intros s i f H. rewrite NativeSweep.nsite_in_app in H. apply orb_prop in H. exact H. Qed.
 
   Lemma rings_unch : forall pool bcc k g m' la, Genv.find_symbol G OLP._gObjectPool = Some pool ->
@@ -2503,23 +2506,29 @@ Section STEP.
                   (rest_g XF Hxs Hxr Hxp go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hpg Hbp Hk Hst0)
                   (NativeDone.done_keep lp H12 bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m)
                      (XF hd pool k) Hsq Hbm_sym Hbc_sym Hoc0 Hgo (xf_bm XF Hxs pool hd k Hp)
-                     (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ NativeSweep.bulk_sites NativeSweep.idle_sites (NativeSweep.spawn_sites ++ NativeSweep.own_sites)
+                     (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ NativeSweep.bulk_sites NativeSweep.idle_sites (NativeSweep.spawn_sites ++ NativeSweep.own_sites ++ NativeSweep.own2_sites)
                        bulk_split (NativeBulk.bulk_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
                         st0 (Mem.nextblock m) (XF hd pool k) Hst0
                         (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                            (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
                         (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1))
-                       (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ (NativeSweep.spawn_sites ++ NativeSweep.own_sites) NativeSweep.spawn_sites NativeSweep.own_sites run_split
+                       (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ (NativeSweep.spawn_sites ++ NativeSweep.own_sites ++ NativeSweep.own2_sites) NativeSweep.spawn_sites (NativeSweep.own_sites ++ NativeSweep.own2_sites) run_split
                        (NativeRunTab.run_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gs HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
                         st0 (Mem.nextblock m) (XF hd pool k) (ex_intro _ st0 (conj eq_refl Hst0)) (Hxp pool hd k Hp Hk)
                         (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                            (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
                         (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1) (Hxn pool hd k))
+                       (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ (NativeSweep.own_sites ++ NativeSweep.own2_sites) NativeSweep.own_sites NativeSweep.own2_sites own_split
                        (NativeOwn.own_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gs HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
                         st0 (Mem.nextblock m) (XF hd pool k) (ex_intro _ st0 (conj eq_refl Hst0)) (Hxp pool hd k Hp Hk)
                         (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                            (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
-                        (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1) (Hxn pool hd k)))))) as KR.
+                        (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1) (Hxn pool hd k))
+                       (NativeOwn2.own2_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gs HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
+                        st0 (Mem.nextblock m) (XF hd pool k) (ex_intro _ st0 (conj eq_refl Hst0)) (Hxp pool hd k Hp Hk)
+                        (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
+                           (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
+                        (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1) (Hxn pool hd k))))))) as KR.
     destruct (BhvStep.cou_real lp H12 go pool (k * OW.OSZ) Hgo Hoc Hpg bcc Hbcc Hbp Hbg Hps sb Hsb
                 (fun E => Hsp (eq_sym E))
                 (INV go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
