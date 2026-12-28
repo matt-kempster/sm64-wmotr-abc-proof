@@ -11,7 +11,7 @@
 (* What reads [244, 248):                                                  *)
 (*   - obj_w: only at a slot running bhvHiddenRedCoinStar -- red_ok (by    *)
 (*     oBehavior; hs_tie turns that into "runs"), the slot table's row 1,  *)
-(*     coin2_par's and rcount's hidden star j (runs HSTARS).  So the       *)
+(*     rcount's hidden star j (runs HSTARS).  So the                       *)
 (*     hypothesis "k0 does not run HSTARS" (Rh) keeps them off k0.         *)
 (*   - PhiW (RenderKeep.owinc): every non-window byte of Mario's slot and  *)
 (*     of the objects Q names.  Mario's slot runs bhvMario (Rm: not k0);   *)
