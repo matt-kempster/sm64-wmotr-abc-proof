@@ -113,7 +113,7 @@ Proof.
   - exact (Ple_trans _ _ _ A1 (proj1 R)).
   - exact (OtherKeep.hk_t _ _ _ _ _ _ _ _ _ _ _ A2 (CH.own_hk lp pool la PB no so Hp Hl k0 rs g Vr N0 F m m' O A1 R A2)).
   - exact (SurfSame.lk_t _ _ _ _ _ _ A3 (CH.own_lk lp pool PB no Hp Gl k0 g N0 PBv F m m' O A1 R)).
-  - exact (ListRel.lsr_trans _ _ _ _ _ A4 (ScriptHold.own_lsr (LM := 12%nat) lp pool la Hp Hl 1%positive (fun _ => eq_refl) k0 g N0 F m m' O A1 R)).
+  - exact (ListRel.lsr_trans _ _ _ _ _ A4 ltac:(eapply CH.own_lsr; eassumption)).
   - apply (ScriptHold.gx_fr lp F m m' R); [ | exact A5 ]. intros b Sb z Q. destruct (O _ _ Q) as [(E & _) | (id & I & S)].
     + subst b. discriminate (Genv.genv_vars_inj G _ _ Sb Hp).
     + exact (proj1 (oids_off id I) (Genv.genv_vars_inj G _ _ S Sb)).
