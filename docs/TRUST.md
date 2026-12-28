@@ -57,8 +57,7 @@ Most important first.
    [3.2](#row-32-undefined-behavior-means-no-execution).
 7. **The proof's C is not exactly the ROM's C.** Every difference is listed in
    [2.2](#22-register-every-place-the-proofs-c-differs-from-the-roms-c).
-8. **Accepted floors, meant to stay.** One audio-loader call, whose premise is still worded too
-   strongly and is false that way ([4.1](#row-41-code-outside-the-link)),
+8. **Accepted floors, meant to stay.** One audio-loader call ([4.1](#row-41-code-outside-the-link)),
    the N64 operating system, DMA and `sqrtf` ([3.5](#row-35-the-os-dma-and-fpu-floor)), Mario's
    animation bytes in the ROM ([0.8(f)](#row-08-the-level-data)), the memory pool as one block
    ([3.6](#row-36-the-main-pool-is-one-block)), and no interference from other threads
@@ -66,10 +65,8 @@ Most important first.
 9. **The usual foundations**: Rocq, CompCert's definition of C, `clightgen`, and the decompilation
    being the ROM (sections [1](#1-foundations) and [2](#2-from-the-rom-to-the-c-we-verify)).
 
-**What does hold today:** strictly, nothing yet. The closest is the narrow GOAL 1 theorem
-`noA_no_spawn_never_flying_linked12`. Its one premise found false as worded is `Hls`: it also covers
-memories whose audio pointers aim at Mario, which the game never has ([4.1](#row-41-code-outside-the-link)).
-The theorem covers repeated calls of Mario's own update function,
+**What does hold today:** the narrow GOAL 1 theorem `noA_no_spawn_never_flying_linked12`. None of its
+premises is known to be false. The theorem covers repeated calls of Mario's own update function,
 `execute_mario_action`, with no object, level, camera or controller code in between. It rests on
 item 8's audio, OS / DMA and `sqrtf` rows and on the starting state being well formed.
 
@@ -84,7 +81,7 @@ those marked †.
 | `H12` † | The program is the link of our 53 generated files. Such a link exists (`Linked12Sat`) | 4.1 |
 | `Hbm_sym`, `Hbc_sym`, `Hoc0` † | Names for Mario's block and the controller block. Not assumptions about the game | – |
 | `HSafeB_syms` † | Which blocks Mario's pointers may reach | 4.4 |
-| `Hls` † | `load_sequence` (audio) keeps to audio memory. **False as worded: covers memories the game never has** | 4.1 |
+| `Hls` † | `load_sequence` (audio) keeps to audio memory, if the pointers there do | 4.1 |
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
@@ -629,25 +626,22 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
 - **What is not:** the audio thread and music loader, most of the renderer, geometry layouts, other
   levels, `main.c`, `mario_misc.c` and `shadow.c`.
 - **Believe:** `load_sequence` (`audio/load.c`), the one unlinked game function a premise names
-  (`Hls`), behaves as follows:
-  - It keeps GOAL 1's facts about Mario.
-  - GOAL 2 adds (`AudioInv.ls_frame_ai`): if audio memory points only into audio memory, the call
-    changes only audio memory and keeps that so. The condition is proved at the start
-    (`AudioBoot.audio_inv_boot`) and carried through every phase.
-- **Status:** ASSUMED, from reading the US version of the audio code. The proved start is an all-zero
-  audio state, since the audio driver never runs in the model, so it is no evidence about the real
+  (`Hls`, which is `AudioInv.ls_frame_ai`), behaves as follows: if the pointers in audio memory
+  point only into audio memory (into `gSequenceChannelNone` only at its start), the call changes
+  only audio memory and keeps that so.
+- **Status:** ASSUMED, from reading the US version of the audio code.
+- **The condition** is part of GOAL 1's invariant (`MWFReal.MWF_real`, clause R15), so every theorem
+  asks it of the start and carries it. R15 also asks that no block the call writes is one Mario's
+  pointers may reach (`SafeB`); `HSafeB_syms` does not say this. Both hold of the boot memory
+  (`BootMWF.boot_mwf`) and are to hold of the GOAL 2 start (`StartSat`). There the audio state is
+  all zero, since the audio driver never runs in the model, so this is no evidence about the real
   driver.
-- **First half: false as worded.** It is asked of every memory satisfying GOAL 1's invariant. In one
-  whose audio pointers aim at Mario, `load_sequence` writes into him. Asking it only when audio
-  points into audio is not enough: `HSafeB_syms` also lets an audio block count as one Mario's
-  pointers may reach, and then the call can break the invariant there. The repair needs both facts
-  in GOAL 1's invariant (`MWFReal.MWF_real`). Not done.
-- **Second half: too strong in one case.** The "audio points into audio" condition allows a pointer
-  into the middle of `gSequenceChannelNone`. The code only recognizes that block by its start, so it
-  would write there. The repair (offset 0) changes `FfWorld.aud_w`. Not done.
+- **PROVED, formerly assumed:** that `load_sequence` keeps GOAL 1's facts about Mario
+  (`AudioInv.ls_first_half`). As a premise it was false: it covered memories whose audio pointers
+  aim at Mario.
 - **Also open:** `sequence_player_disable`, another unlinked audio function, would need the same
   treatment if WMotR can reach it.
-- **PROVED, formerly assumed:** every other external call GOAL 1 used, now walked from its real body
+- **Also PROVED, formerly assumed:** every other external call GOAL 1 used, now walked from its real body
   (`AudioBodies`, `MenuBodies`, `SpawnBodies`, `CameraModeBody`, `SaveDoSaveBody`, `PrintBodies`,
   `GraphNodeBodies`, `ObjHelpersBodies`, `MathBodies`, `LptBody`, `WLExempt`).
 - **Would remove it:** linking and walking `load.c`, `heap.c`, `seqplayer.c` and `playback.c`.
@@ -669,7 +663,8 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
 ### Row 4.4: proof vocabulary in the statement
 
 - **Believe:** that you can read the statement. Some conditions use internal terms:
-  - `MWF_real`: memory around Mario is well formed (pointers valid, tables at their boot values).
+  - `MWF_real`: memory around Mario is well formed (pointers valid, tables at their boot values), and
+    audio memory points only into itself (4.1).
   - `SafeB`: the set of memory blocks Mario's pointers may lead to.
   - `HSafeB_syms`: that set excludes Mario's own block, the controllers, and a list of plain-data
     globals. It includes the behavior scripts and a few pointer globals.

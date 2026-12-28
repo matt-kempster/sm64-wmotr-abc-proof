@@ -647,19 +647,17 @@ Section HeightLinked12.
      set_camera_mode reached from mario.c is a pinned rest case; its gated
      body row Hscm_body_real is PROVED in NoAImpliesNoFlyTwelve from the
      real camera.c body (CameraModeBody, 2026-10-23).  No longer a row. *)
-  (* THE ONE OPEN AUDIO PREMISE of GOAL 1's surface (labeled, TRUST 4.1; the
-     audio link, 2026-10-23): load_sequence (audio/load.c, not linked) keeps
-     the carried facts.  GOAL 1's audio rows (Hpres_sta_ext, Hsss, the audio
-     entries of the obj / cut / warp / floors lists) are PROVED from the real
-     audio/external.c and sound_init.c bodies (AudioBodies).
-     SCOPED (2026-11-02): its footprint half is AudioInv.ls_frame_ai (from an
-     AudioInv memory the call changes only the ls_ids blocks and keeps
-     AudioInv), no longer the unscoped LsContract.ls_frame (FALSE as
-     stated).  PhiW's lvl_w carries AudioInv (FfWorld.aud_w), so the one
-     frame call that reaches load_sequence on the spine
-     (mario_update_hitbox_and_cap_model's cap music, NaSplit.hitbox_row)
-     starts from it. *)
-  Hypothesis Hls : AudioInv.ls_contract_ai lp bm (NoA_real bm) MWF.
+  (* THE ONE OPEN AUDIO PREMISE (labeled, TRUST 4.1): load_sequence
+     (audio/load.c, not linked), called from an AudioInv memory, changes only
+     the ls_ids blocks and keeps AudioInv.  GOAL 1's MWF_real carries AudioInv
+     (R15, 2026-12-28), as PhiW's lvl_w does (FfWorld.aud_w).  GOAL 1's audio
+     rows (Hpres_sta_ext, Hsss, the audio entries of the obj / cut / warp /
+     floors lists) are PROVED from the real audio/external.c and sound_init.c
+     bodies (AudioBodies). *)
+  Hypothesis Hls : AudioInv.ls_frame_ai lp.
+  (* it keeps GOAL 1's carried facts: PROVED from its footprint *)
+  Lemma Hls_row : FloorsSurface.call_pres_ext lp bm (NoA_real bm) MWF audio_external._load_sequence.
+  Proof. exact (AudioInv.ls_first_half lp bm bc oc0 SafeB Hls Hbm_sym Hbc_sym). Qed.
   (* load_patchable_table: PROVED from its real memory.c body and dma_read's
      (LptBody), down to the libultra DMA calls, whose effect is the
      hardware/OS floor spec (OsDmaFloor, TRUST 3.5). *)
@@ -959,7 +957,7 @@ Section HeightLinked12.
     intros b fd m c t m' vres Hs Hff Hev Hc Hok.
     exact (UpdateCameraBody.update_camera_pres lp H12 bm bc oc0 SafeB HSafeB_syms
              (NoAImpliesNoFlyTwelve.Hspawn lp H12 bm bc oc0 Hbm_sym Hbc_sym Hoc0)
-             Hsqrtf Hdma_floor (proj1 Hls) b fd m c t m' vres Hs Hff Hev Hc Hok).
+             Hsqrtf Hdma_floor Hls_row b fd m c t m' vres Hs Hff Hev Hc Hok).
   Qed.
 
   (* the automatic dispatcher's cases: all twelve proved *)
@@ -982,7 +980,7 @@ Section HeightLinked12.
     /\ chase_safe_stmt bm SafeB MWF /\ store_safe_stmt lp bm SafeB MWF.
   Proof.
     exact (frame_call_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-             Hsqrtf (proj1 Hls) Hdma_floor).
+             Hsqrtf Hls Hdma_floor).
   Qed.
 
   Lemma air_leaves :
@@ -991,7 +989,7 @@ Section HeightLinked12.
       body_pres lp (NoA_real bm) MWF bm f.
   Proof.
     exact (air_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-             Hsqrtf (proj1 Hls) Hdma_floor).
+             Hsqrtf Hls Hdma_floor).
   Qed.
 
   Lemma auto_leaves :
@@ -1000,26 +998,26 @@ Section HeightLinked12.
       body_pres lp (NoA_real bm) MWF bm f.
   Proof.
     exact (auto_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-             Hsqrtf (proj1 Hls) Hdma_floor).
+             Hsqrtf Hls Hdma_floor).
   Qed.
 
   (* the per-call row, from NaSplit *)
   Lemma Hseg_call_na : seg_call_rows_naFA lp bm MWF.
   Proof.
     destruct call_facts as (_ & _ & Hgms & _).
-    exact (naFA_proved lp H12 bm MWF Hgms (proj2 Hls)
+    exact (naFA_proved lp H12 bm MWF Hgms Hls
              (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM) Hbm_sym
              (mwf_window_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0)
              (MovLeaves.mov_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls_row Hdma_floor)
              (StatLeaves.sta_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls_row Hdma_floor)
              (StatLeaves.obj_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls_row Hdma_floor)
              (StatLeaves.cut_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls_row Hdma_floor)
              (IntLeaves.int_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls_row Hdma_floor)
              Hdma_floor Hsqrtf Hsqrtf_float).
   Qed.
 
@@ -1742,7 +1740,7 @@ Section HeightLinked12.
     pose proof (Hcam_ow_res m m' Hc Hok Hphi) as Kbm.
     pose proof Hphi as (_ & _ & _ & (Hgn & _) & _ & _ & Hlw).
     assert (Hfp : CamRows.cam_fp lp m m').
-    { refine (CamRows.cam_foot_step lp H12 Hsqrtf (proj2 Hls) Hdma_floor m m' Hc
+    { refine (CamRows.cam_foot_step lp H12 Hsqrtf Hls Hdma_floor m m' Hc
                 (lvl_w_cam _ _ Hlw) (proj1 (AudioInv.aud_w_eq _ _) (lvl_w_aud _ _ Hlw)) Hgn _).
       intros gb b o Hgb Hl.
       pose proof Hok as (_ & _ & HM).
@@ -1984,7 +1982,7 @@ Section HeightLinked12.
   Lemma h_post_linked12 : forall m m', at_cut bm MWF Phi OWl m -> HoldReal.lid_out lp bm bc oc0 SafeB m -> seg_level_post_spec lp m m' -> LR m'.
   Proof.
     intros m m' F H S pool la Sp Sl. pose proof (H pool la Sp Sl) as H0. cbv beta in H0 |- *.
-    pose proof update_camera_ok_linked12 as Uc. pose proof (proj2 Hls) as La.
+    pose proof update_camera_ok_linked12 as Uc. pose proof Hls as La.
     eapply HoldReal.post_real with (m3 := m); first [ eassumption | exact Hcam_ow ].
   Qed.
   Lemma h_draw_linked12 : forall m m', at_cut bm MWF Phi OWl m -> LR m -> seg_render_spec lp bm m m' -> LR m'.

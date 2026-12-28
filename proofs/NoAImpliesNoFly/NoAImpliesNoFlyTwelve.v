@@ -60,6 +60,7 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require WLExempt CameraBodies FpuFloor.
 From SM64.Proofs Require GraphNodeBodies MtxfBody SaveFileBody ObjHelpersBodies FpuFloor OsDmaFloor
   LptBody BootMWF MathBodies ObjExtBodies SaveDoSaveBody MenuBodies SpawnStarBody.
+From SM64.Proofs.WMotRRequiresA Require AudioInv.
 
 (* The open any-argument object-external list, minus memory.c's two
    segment converters: those are linked (the 15th TU) and pure, so their
@@ -447,11 +448,17 @@ Section NoAImpliesNoFlyTwelve.
       as (Hv' & Hs' & HM').
     exact (conj Hv' (conj Hs' (conj HM' (mwf_real_ctl lp bm bc oc0 SafeB _ HM')))).
   Qed.
-  (* THE ONE OPEN AUDIO PREMISE (labeled, TRUST 4.1; the audio link,
-     2026-10-23): load_sequence (audio/load.c, not linked: the sequence DMA
-     into the audio heap) keeps the carried facts.  Every music-starting audio
-     body reaches it through seq_player_play_sequence (AudioBodies). *)
-  Hypothesis Hls : call_pres_ext lp bm (NoA_real bm) MWF audio_external._load_sequence.
+  (* THE ONE OPEN AUDIO PREMISE (labeled, TRUST 4.1): load_sequence
+     (audio/load.c, not linked: the sequence DMA into the audio heap), called
+     from a memory whose audio pointers stay in the audio state, writes only
+     the audio blocks and keeps that so.  MWF_real carries the condition (R15,
+     2026-12-28).  Every music-starting audio body reaches the call through
+     seq_player_play_sequence (AudioBodies). *)
+  Hypothesis Hls : AudioInv.ls_frame_ai lp.
+  (* it keeps the carried facts: PROVED from its footprint (a premise until
+     2026-12-28, false as worded) *)
+  Lemma Hls_row : call_pres_ext lp bm (NoA_real bm) MWF audio_external._load_sequence.
+  Proof. exact (AudioInv.ls_first_half lp bm bc oc0 SafeB Hls Hbm_sym Hbc_sym). Qed.
   (* THE AUDIO LINK (2026-10-23): the four audio rest bodies, PROVED from
      their real Clight (AudioBodies; play_infinite_stairs_music and
      stop_cap_music reach load_sequence). *)
@@ -460,13 +467,13 @@ Section NoAImpliesNoFlyTwelve.
   Proof. exact (AudioBodies.Hps_body_proved lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn). Qed.
   Lemma Hstcm_body_real :
     RestSurface.body_pres_w lp MWF bm SafeB sound_init.f_stop_cap_music.
-  Proof. exact (AudioBodies.Hstcm_body_proved lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hls). Qed.
+  Proof. exact (AudioBodies.Hstcm_body_proved lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hls_row). Qed.
   Lemma Hfcm_body_real :
     RestSurface.body_pres_w lp MWF bm SafeB sound_init.f_fadeout_cap_music.
   Proof. exact (AudioBodies.Hfcm_body_proved lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn). Qed.
   Lemma Hpism_body_real :
     RestSurface.body_pres_w lp MWF bm SafeB sound_init.f_play_infinite_stairs_music.
-  Proof. exact (AudioBodies.Hpism_body_proved lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hls). Qed.
+  Proof. exact (AudioBodies.Hpism_body_proved lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hls_row). Qed.
   (* load_patchable_table: PROVED from its real memory.c body and dma_read's
      (LptBody), down to the libultra DMA calls, whose effect is the
      hardware/OS floor spec (OsDmaFloor, TRUST 3.5). *)
@@ -498,7 +505,7 @@ Section NoAImpliesNoFlyTwelve.
       mem_id fid StationaryLeafSurface.sta_ext_ids = true ->
       call_pres_ext lp bm (NoA_real bm) MWF fid.
   Proof.
-    intros fid H. apply (AudioBodies.audio_rows lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hls).
+    intros fid H. apply (AudioBodies.audio_rows lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hls_row).
     unfold StationaryLeafSurface.sta_ext_ids, mem_id in H. cbn [existsb] in H.
     repeat (apply orb_true_iff in H as [H | H]; [ apply Pos.eqb_eq in H; subst fid; vm_compute; reflexivity | ]).
     discriminate H.
@@ -533,7 +540,7 @@ Section NoAImpliesNoFlyTwelve.
       mem_id fid NoAImpliesNoFlyLinked.cut_ext_open_ids = true ->
       call_pres_ext lp bm (NoA_real bm) MWF fid.
   Proof.
-    exact (cut_ext_open_of2 lp bm bc oc0 SafeB H12 HSafeB_syms Hspawn Hdma_floor Hls).
+    exact (cut_ext_open_of2 lp bm bc oc0 SafeB H12 HSafeB_syms Hspawn Hdma_floor Hls_row).
   Qed.
   (* PROVED 2026-10-20 (were rows): graph_node.c is linked (the 19th TU), so
      both animation externals are real bodies.  geo_update_animation_frame
@@ -574,7 +581,7 @@ Section NoAImpliesNoFlyTwelve.
     intros fid H.
     destruct (NoAImpliesNoFlyLinked.mem_id_filter_split AudioBodies.audio_id fid _ H)
       as [Ha | Ho]; [ | exact (Hpres_floors_ext_open fid Ho) ].
-    exact (AudioBodies.audio_rows lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hls fid Ha).
+    exact (AudioBodies.audio_rows lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hls_row fid Ha).
   Qed.
   Lemma Hcp_spawn_real : call_pres_ext_sg lp bm (NoA_real bm) MWF SafeB
       behavior_actions._spawn_object.
@@ -587,7 +594,7 @@ Section NoAImpliesNoFlyTwelve.
       call_pres_ext lp bm (NoA_real bm) MWF fid.
   Proof.
     exact (obj_ext_open_of2 lp bm bc oc0 SafeB H12 HSafeB_syms Hspawn Hsq Hcp_spawn_real
-             Hls).
+             Hls_row).
   Qed.
   (* PROVED 2026-10-21 (was a row): save_file.c and buffers.c are linked
      (TUs 20 and 21).  save_file_set_cap_pos stores capLevel / capArea through
@@ -627,7 +634,7 @@ Section NoAImpliesNoFlyTwelve.
   Lemma Hpres_warp_ext : forall fid,
       mem_id fid warp_ext_ids = true ->
       call_pres_ext lp bm (NoA_real bm) MWF fid.
-  Proof. exact (warp_ext_of_open lp bm bc oc0 SafeB H12 HSafeB_syms Hspawn Hls). Qed.
+  Proof. exact (warp_ext_of_open lp bm bc oc0 SafeB H12 HSafeB_syms Hspawn Hls_row). Qed.
   (* Hret_unsafe REMOVED (task #99): the v2 engine no longer consumes any
      return-value row (it was dead plumbing / a latent vacuity -- see
      NoAImpliesNoFlyLinked). *)

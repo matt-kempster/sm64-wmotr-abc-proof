@@ -105,10 +105,10 @@
 (*    (TRUST 0.7).                                                        *)
 (*  - Hls, Hdma_floor, Hdma_anim, Hsqrtf, Hsqrtf_float: GOAL 1's own     *)
 (*    model-boundary rows (audio load_sequence, the OS DMA floor, sqrtf).*)
-(*    Hls's footprint half is SCOPED since 2026-11-02:                   *)
-(*    AudioInv.ls_frame_ai (from an AudioInv memory; lvl_w carries       *)
-(*    AudioInv as aud_w), no longer the unscoped LsContract.ls_frame     *)
-(*    (FALSE as stated) (TRUST 4.1).                                      *)
+(*    Hls is AudioInv.ls_frame_ai, load_sequence's footprint from an     *)
+(*    AudioInv memory (MWF_real's R15 and lvl_w's aud_w carry it); that  *)
+(*    the call keeps GOAL 1's facts is proved from it (2026-12-28,       *)
+(*    AudioInv.ls_first_half) (TRUST 4.1).                               *)
 (* ====================================================================== *)
 
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory Globalenvs
@@ -141,7 +141,7 @@ Section NoAImpliesNoFlyFrame.
   Hypothesis Hoc0 : oc0 = Ptrofs.zero.
 
   (* the model-boundary rows *)
-  Hypothesis Hls : AudioInv.ls_contract_ai lp bm (NoA_real bm) MWF.
+  Hypothesis Hls : AudioInv.ls_frame_ai lp.
   Hypothesis Hdma_floor : OsDmaFloor.os_dma_floor.
   Hypothesis Hdma_anim : DmaContent.pi_dma_anim_read_spec.
   Hypothesis Hsqrtf : FpuFloor.sqrtf_spec.
