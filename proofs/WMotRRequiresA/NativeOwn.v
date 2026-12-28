@@ -100,6 +100,7 @@ Section KEEP.
   Hypothesis F1 : existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false.
   Hypothesis Hncf : v_s st <> OW.COINF.
   Hypothesis Hnt : ~ In (v_s st0) [OW.BOXS; OW.LIDS; OW.COINF].
+  Hypothesis Hnb : Ple (Genv.genv_next G) nb0.
   Definition J : mem -> Prop := NS.JS lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st.
   Notation mono := (mono lp pool k).
   Notation Good := (Good lp pool k J).
@@ -125,7 +126,7 @@ Section KEEP.
   Lemma so_run : forall m args t m' vr, NS.noev lp pool st0 m -> J m -> Forall2 (fun k0 v => kval lp pool k k0 m v) [KO; KM; KS] args ->
     eval_funcall function_entry2 G m (Internal OH.f_spawn_object) args t m' vr -> J m' /\ mono m m' /\ kval lp pool k KO m' vr.
   Proof.
-    intros m args t m' vr Ne HJ Fa E0.
+    clear Hoc0. intros m args t m' vr Ne HJ Fa E0.
     inversion Fa as [ | k1 vp ks1 r1 K1 R1 ]; subst. inversion R1 as [ | k2 vm ks2 r2 K2 R2 ]; subst.
     inversion R2 as [ | k3 vs ks3 r3 K3 R3 ]; subst. inversion R3; subst. clear Fa R1 R2 R3.
     destruct K2 as (mdl & ->). destruct K3 as (c & bs & Kid & Hbs & ->).
@@ -156,14 +157,14 @@ Section KEEP.
   Lemma chk_s : forall T s, TG T -> chk CE T so si ss sp rk s = true -> SOK s.
   Proof.
     destruct ops as (O1 & O2 & O3 & O4 & O5 & O6). intros T s HT C.
-    exact (sok_chk lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 CE Hce T so si ss sp rk s HT C).
+    exact (sok_chk lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce T so si ss sp rk s HT C).
   Qed.
 
   (* gMarioObject's value, read just now, names Mario's slot *)
   Lemma gmo_val : forall e le m v, EE e -> eval_expr G e le m GMO v ->
     exists gm, Genv.find_symbol G OLP._gMarioObject = Some gm /\ Mem.load Mint32 m gm 0 = Some v.
-  Proof using Type.
-    intros e le m v Ee E. inv E. match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
+  Proof.
+    clear Hoc0. intros e le m v Ee E. inv E. match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
     { match goal with K : e ! _ = Some _ |- _ => destruct (ee_no _ _ _ _ _ Ee K ltac:(vm_compute; reflexivity)) end. }
     match goal with D : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in D; inv D end;
       match goal with A : access_mode _ = _ |- _ => try discriminate A; injection A as <- | _ => idtac end.
@@ -176,10 +177,10 @@ Section KEEP.
     EE e -> J m -> TI m le -> Genv.find_symbol G OLP._gMarioObject = Some gm -> Mem.load Mint32 m gm 0 = Some v -> le ! a = Some v ->
     J m' /\ mono m m' /\ TI m' le' /\ out = Out_normal.
   Proof.
-    destruct ops as (O1 & O2 & O3 & O4 & O5 & O6).
-    intros a r e le m t le' m' out gm v X Hty Ho Ee HJ HTI Sm Lm La. inv X.
+    destruct ops as (O1 & O2 & O3 & O4 & O5 & O6). clear Hoc0.
+    intros a r e le m t le' m' out gm v Ex Hty Ho Ee HJ HTI Sm Lm La. inv Ex.
     match goal with E : eval_expr _ _ _ _ r ?w |- _ =>
-      pose proof (objv_ok lp go pool k Hgo Hk J O1 nb0 so si ss sp e Ee le m HJ HTI _ _ E Ho) as Kv end.
+      pose proof (objv_ok lp go pool k Hgo Hk J O1 nb0 so si ss sp _ Ee _ _ HJ HTI _ _ E Ho) as Kv end.
     match goal with C : sem_cast ?w _ _ _ = Some ?z |- _ =>
       assert (Kz : forall b o, z = Vptr b o -> b = pool)
         by (intros b o ->; exact (proj1 (Kv b o (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ C)))) end.
@@ -190,7 +191,7 @@ Section KEEP.
     match goal with L : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv L end.
     match goal with E : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv E end;
       try match goal with L : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv L end.
-    match goal with K : le ! a = Some (Vptr _ _) |- _ => rewrite La in K; injection K as -> end.
+    match goal with K : _ ! a = Some (Vptr _ _) |- _ => rewrite La in K; injection K as -> end.
     match goal with D : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in D; inv D end;
       match goal with A : access_mode TO = _ |- _ => try discriminate A end.
     match goal with C : (genv_cenv G) ! _ = Some ?co, F : field_offset _ _ _ = OK _ |- _ =>
@@ -199,6 +200,7 @@ Section KEEP.
     match goal with A : assign_loc _ _ _ _ _ _ _ _ |- _ => inv A end;
       match goal with A : access_mode _ = _ |- _ => cbn [typeof PREV] in A; try discriminate A; injection A as <- end.
     match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in S; rewrite (off_u km 108 Rkm ltac:(lia)) in S; rename S into St end.
+    change Mptr with Mint32 in St.
     match type of St with Mem.store Mint32 m pool _ ?z0 = Some ?m0 => rename z0 into z; rename m0 into m2 end.
     destruct (put_core lp bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st Hst0 Hst HQ F1 Hncf HXr HXt Hnt
                 m Mint32 pool (km * OW.OSZ + 108) z m2 HJ) as (J2 & M2); [ | | exact St | ].
@@ -215,7 +217,7 @@ Section KEEP.
       assert (R2 : 0 <= k2 < OW.NSLOT)
         by exact (ObjLoop.ring_k _ _ _ _ 0%nat _ (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) ltac:(unfold OW.NLIST; lia) I2).
       assert (E2 : k2 = km).
-      { rewrite Lm in L2m. unfold OW.slot_v in L2m. injection L2m as E. apply (f_equal Ptrofs.unsigned) in E.
+      { rewrite Lm in L2m. unfold OW.slot_v in L2m. assert (E : Ptrofs.repr (km * OW.OSZ) = Ptrofs.repr (k2 * OW.OSZ)) by congruence. clear L2m. apply (f_equal Ptrofs.unsigned) in E.
         rewrite (PR.Uj km Rkm), (PR.Uj k2 R2) in E. unfold OW.OSZ in E. lia. }
       subst k2.
       assert (Hr : forall la' rs', Genv.find_symbol G OLP._gObjectListArray = Some la' -> OW.rings g pool la' = Some rs' -> In km (concat rs')).
@@ -227,7 +229,7 @@ Section KEEP.
       assert (B3 : forall a b i, SlotHole.SPW a b -> a <= i < b -> ~ PrevR i) by (unfold PrevR, SlotHole.SPW; intros; lia).
       assert (Cv : BhvStep.cvok PV Mint32 z) by (unfold BhvStep.cvok, BhvStep.pvok, PV; destruct z; try exact I; exact (Kz _ _ eq_refl)).
       assert (CH1 : PR.CH pool km PrevR PV g g1).
-      { apply (PR.ch_store pool km PrevR PV g Mint32 108 z g1 Sg); [ unfold PrevR; cbn [size_chunk]; intros; lia | exact Cv ]. }
+      { apply (PR.ch_store pool km PrevR PV Mint32 g 108 z g1 Sg); [ unfold PrevR; cbn [size_chunk]; intros; lia | exact Cv ]. }
       pose proof (PR.h_cmd pool km PrevR _ B1 B3 g g1 CH1) as Cmd.
       pose proof (PR.h_rings lp pool km Hp PrevR _ B1 B3 g g1 CH1) as Rng.
       assert (Ld : forall ch off, off + size_chunk ch <= 108 \/ 112 <= off ->
@@ -246,7 +248,13 @@ Section KEEP.
       refine (PR.hole_pc lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym pool km Hp Rkm PrevR PV B1 B2 B3 g g1 CH1 HP
         Hr KT HF KF _ _ _).
       - unfold PrevR. intros; lia.
-      - intros b ->. apply (HSafeB_gsv OLP._gObjectPool pool); [ vm_compute; reflexivity | exact Hp ].
+      - intros b ->. pose proof HP as ((_ & _ & HM) & _).
+        assert (Lc : Mem.load Mint32 g go 0 = Some (Vptr pool (Ptrofs.repr (k * OW.OSZ)))).
+        { rewrite <- (O1 m HJ). symmetry. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ Ug (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hgo)).
+          intros i _. split; [ exact (NE1 _ _ _ _ Hgo Hbcc ltac:(vm_compute; reflexivity))
+            | intros (E & _); exact (NE1 _ _ _ _ Hgo Hp ltac:(vm_compute; reflexivity) E) ]. }
+        refine (mwf_real_chase_step lp bm bc0 oc0 SafeB g go Ptrofs.zero pool _ HM (HSafeB_gsv BS._gCurrentObject go _ Hgo) Lc).
+        vm_compute. reflexivity.
       - intros gp _ Hsy b ->. exact (Hsy _ _ Hp). }
     split; [ exact J2 | split; [ exact M2 | split; [ exact (ti_mono lp pool k so si ss sp _ _ _ M2 HTI) | reflexivity ] ] ].
   Qed.
@@ -255,28 +263,28 @@ Section KEEP.
   Lemma prev_1 : forall T a r, TG T -> chk CE T so si ss sp rk (Sset a GMO) = true -> objv so si r = true ->
     typeof r = tptr TO \/ typeof r = tptr tvoid -> SOK (Ssequence (Sset a GMO) (Sassign (PREV a) r)).
   Proof.
-    intros T a r HT C Ho Hty e le m t le' m' out X Ee HJ HTI. inv X;
+    pose proof chk_s as CS. pose proof prev_as as PA. clear Hoc0. intros T a r HT C Ho Hty e le m t le' m' out Ex Ee HJ HTI. inv Ex;
       [ | match goal with Y : xs _ _ _ (Sset _ _) _ _ _ _ |- _ => inv Y end; congruence ].
-    match goal with Y : xs _ _ _ (Sset _ _) _ _ _ _ |- _ => destruct (chk_s T _ HT C _ _ _ _ _ _ _ Y Ee HJ HTI) as (_ & _ & T1 & _); inv Y end.
+    match goal with Y : xs _ _ _ (Sset _ _) _ _ _ _ |- _ => destruct (CS T _ HT C _ _ _ _ _ _ _ Y Ee HJ HTI) as (_ & _ & T1 & _); inv Y end.
     match goal with E : eval_expr _ _ _ _ GMO _ |- _ => destruct (gmo_val _ _ _ _ Ee E) as (gm & Sm & Lm) end.
     match goal with Y : xs _ _ _ (Sassign _ _) _ _ _ _ |- _ =>
-      destruct (prev_as _ _ _ _ _ _ _ _ _ gm _ Y Hty Ho Ee HJ T1 Sm Lm (PTree.gss _ _ _)) as (J2 & M2 & T2 & ->) end.
+      destruct (PA _ _ _ _ _ _ _ _ _ gm _ Y Hty Ho Ee HJ T1 Sm Lm (PTree.gss _ _ _)) as (J2 & M2 & T2 & ->) end.
     exact (conj J2 (conj M2 (conj T2 I))).
   Qed.
   Lemma prev_2 : forall T a b x r, TG T -> chk CE T so si ss sp rk (Sset a GMO) = true -> chk CE T so si ss sp rk (Sset b x) = true ->
     Pos.eqb a b = false -> objv so si r = true -> typeof r = tptr TO \/ typeof r = tptr tvoid ->
     SOK (Ssequence (Sset a GMO) (Ssequence (Sset b x) (Sassign (PREV a) r))).
   Proof.
-    intros T a b x r HT C Cb Nab Ho Hty e le m t le' m' out X Ee HJ HTI. inv X;
+    pose proof chk_s as CS. pose proof prev_as as PA. clear Hoc0. intros T a b x r HT C Cb Nab Ho Hty e le m t le' m' out Ex Ee HJ HTI. inv Ex;
       [ | match goal with Y : xs _ _ _ (Sset _ _) _ _ _ _ |- _ => inv Y end; congruence ].
-    match goal with Y : xs _ _ _ (Sset _ _) _ _ _ _ |- _ => destruct (chk_s T _ HT C _ _ _ _ _ _ _ Y Ee HJ HTI) as (_ & _ & T1 & _); inv Y end.
+    match goal with Y : xs _ _ _ (Sset _ _) _ _ _ _ |- _ => destruct (CS T _ HT C _ _ _ _ _ _ _ Y Ee HJ HTI) as (_ & _ & T1 & _); inv Y end.
     match goal with E : eval_expr _ _ _ _ GMO _ |- _ => destruct (gmo_val _ _ _ _ Ee E) as (gm & Sm & Lm) end.
     match goal with Y : xs _ _ _ (Ssequence _ _) _ _ _ _ |- _ => inv Y end;
       [ | match goal with Y : xs _ _ _ (Sset _ _) _ _ _ _ |- _ => inv Y end; congruence ].
-    match goal with Y : xs _ _ _ (Sset _ _) _ _ _ _ |- _ => destruct (chk_s T _ HT Cb _ _ _ _ _ _ _ Y Ee HJ T1) as (_ & _ & T3 & _); inv Y end.
+    match goal with Y : xs _ _ _ (Sset _ _) _ _ _ _ |- _ => destruct (CS T _ HT Cb _ _ _ _ _ _ _ Y Ee HJ T1) as (_ & _ & T3 & _); inv Y end.
     apply Pos.eqb_neq in Nab.
     match goal with Y : xs _ _ _ (Sassign _ _) _ _ _ _ |- _ =>
-      destruct (prev_as _ _ _ _ _ _ _ _ _ gm _ Y Hty Ho Ee HJ T3 Sm Lm (eq_trans (PTree.gso _ _ Nab) (PTree.gss _ _ _))) as (J2 & M2 & T2 & ->) end.
+      destruct (PA _ _ _ _ _ _ _ _ _ gm _ Y Hty Ho Ee HJ T3 Sm Lm (eq_trans (PTree.gso _ _ Nab) (PTree.gss _ _ _))) as (J2 & M2 & T2 & ->) end.
     exact (conj J2 (conj M2 (conj T2 I))).
   Qed.
 
@@ -286,7 +294,7 @@ Section KEEP.
     argsk so si ss [KO; KM; KS] tys al = true -> setk so si ss sp id true false false = true ->
     J m' /\ mono m m' /\ TI m' le' /\ out = Out_normal.
   Proof.
-    destruct ops as (O1 & _). intros e le m t le' m' out id tys r cc al Ne X Ee HJ HTI Ca Cs. inv X.
+    destruct ops as (O1 & _). clear Hoc0. intros e le m t le' m' out id tys r cc al Ne Ex Ee HJ HTI Ca Cs. inv Ex.
     match goal with H : classify_fun _ = _ |- _ => cbn [typeof classify_fun] in H; injection H as <- <- <- end.
     match goal with E : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv E end.
     match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
@@ -294,7 +302,7 @@ Section KEEP.
     match goal with D : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in D; inv D end;
       match goal with A : access_mode _ = _ |- _ => try discriminate A | _ => idtac end.
     match goal with A : eval_exprlist _ _ _ _ _ _ _ |- _ =>
-      pose proof (argsk_ok lp go pool k Hgo Hk J O1 nb0 so si ss sp e Ee le m HJ HTI _ _ _ _ Ca A) as Fa end.
+      pose proof (argsk_ok lp go pool k Hgo Hk J O1 nb0 so si ss sp _ Ee _ _ HJ HTI _ _ _ _ Ca A) as Fa end.
     match goal with Sb : Genv.find_symbol _ _ = Some ?b0, Ff : Genv.find_funct _ _ = Some ?fd0, E0 : eval_funcall _ _ _ ?fd0 _ _ _ _ |- _ =>
       rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjDroplet.dm_so b0 fd0 Sb Ff) in E0;
       destruct (so_run _ _ _ _ _ Ne HJ Fa E0) as (J1 & M1 & Kr) end.
@@ -303,14 +311,15 @@ Section KEEP.
       intros E; discriminate E.
   Qed.
 
+  Set Default Timeout 40.
   (* gFreeObjectList.next, tested *)
   Lemma free_test : forall e le m v ty a ty2 ty3 b, EE e -> OW.O_NEXT = 96 ->
     eval_expr G e le m (Efield (Evar OH._gFreeObjectList (Tstruct OH._ObjectNode noattr)) OH._next ty) v -> access_mode ty = By_value Mint32 ->
     ty = tptr ty2 -> b = true ->
     (exists w, eval_expr G e (PTree.set a v le) m (Ebinop One (Etempvar a ty) (Ecast (Econst_int (Int.repr 0) tint) (tptr ty3)) tint) w /\ bool_val w tint m = Some b) ->
     NS.noev lp pool st0 m.
-  Proof using Hce.
-    intros e le m v ty a ty2 ty3 b Ee ON E Am Ety -> (w & Ew & Bw). right. intros fl Sf Fl.
+  Proof.
+    clear Hoc0. intros e le m v ty a ty2 ty3 b Ee ON E Am Ety -> (w & Ew & Bw). right. intros fl Sf Fl.
     inv E. match goal with L : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv L end;
       match goal with T : typeof _ = _ |- _ => cbn [typeof] in T; first [ discriminate T | injection T as <- <- ] end.
     match goal with E : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv E end.
@@ -330,7 +339,7 @@ Section KEEP.
     assert (Ev : v = Vnullptr).
     { unfold OW.WFUEL in Fl. cbn [OW.free_from] in Fl. destruct (OW.veqb v Vnullptr) eqn:Q; [ exact (OW.veqb_eq _ _ Q) | exfalso ].
       destruct v; try discriminate Fl. repeat match type of Fl with context [match ?x with _ => _ end] => destruct x; try discriminate Fl end. }
-    subst v ty. inv Ew. 2: { match goal with L : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv L end. }
+    subst v. inv Ew. 2: { match goal with L : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv L end. }
     match goal with E : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv E end;
       try match goal with L : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv L end.
     match goal with K : (PTree.set _ _ _) ! _ = Some _ |- _ => rewrite PTree.gss in K; injection K as <- end.
@@ -344,34 +353,45 @@ Section KEEP.
   Qed.
   End TT.
 
+  (* one statement of a run, checked; the call of spawn_object in one *)
+  Ltac cks CS T HT Ee HJ HI Y N := lazymatch type of HI with NativeRun.TI _ _ _ ?so ?si ?ss ?sp _ _ =>
+    lazymatch type of Y with exec_stmt _ _ _ _ _ ?s _ _ _ _ => let C := fresh "C" in
+      assert (C : chk CE T so si ss sp KO s = true) by (vm_compute; reflexivity);
+      pose proof (CS so si ss sp KO T s HT C _ _ _ _ _ _ _ Y Ee HJ HI) as N; clear C end end.
+  Ltac cso SC Ne Ee HJ HI Y N := lazymatch type of HI with NativeRun.TI _ _ _ ?so ?si ?ss ?sp _ _ =>
+    lazymatch type of Y with exec_stmt _ _ _ _ _ (Scall (Some ?id) (Evar _ (Tfunction ?tys _ _)) ?al) _ _ _ _ => let C := fresh "C" in let D := fresh "D" in
+      assert (C : argsk so si ss [KO; KM; KS] tys al = true) by (vm_compute; reflexivity);
+      assert (D : setk so si ss sp id true false false = true) by (vm_compute; reflexivity);
+      pose proof (SC so si ss sp _ _ _ _ _ _ _ _ _ _ _ _ Ne Y Ee HJ HI C D) as N; clear C D end end.
   (* no script of ring 12 runs, or the pool has a free slot *)
-  Lemma tts_good : TG TE -> Good (fst TSe) (fst (snd TSe)) (snd (snd TSe)).
+  Lemma tts_good : TG TE -> Good OH._try_to_spawn_object [KA; KA; KO; KM; KS] KO.
   Proof.
     intros HT. destruct ops as (O1 & O2 & O3 & O4 & O5 & O6).
-    refine (fun_ok_b lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 O5 O6 (fst (fst tts_s)) (snd (fst tts_s)) (snd tts_s) _ OH.f_try_to_spawn_object _ _
-              (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ltac:(vm_compute; reflexivity)) ltac:(vm_compute; reflexivity) _).
-    intros e le m t le' m' out X Ee HJ HTI. unfold OH.f_try_to_spawn_object in X at 1. cbn [fn_body] in X.
-    inv X; [ | match goal with Y : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv Y end; congruence ].
+    assert (Fn : is_fn G OH._try_to_spawn_object OH.f_try_to_spawn_object)
+      by (apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12)); vm_compute; reflexivity).
+    refine (fun_ok_b lp pool k J nb0 O5 O6 (fst (fst tts_s)) (snd (fst tts_s)) (snd tts_s) _ _ _ _ Fn _ _); [ vm_compute; reflexivity | ].
+    pose proof chk_s as CS. pose proof free_test as FT0. pose proof so_call as SC. clear Hoc0 O2. intros e le m t le' m' out Ex Ee HJ HTI. unfold OH.f_try_to_spawn_object in Ex at 1. cbn [fn_body] in Ex.
+    inv Ex; [ | match goal with Y : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv Y end; congruence ].
     match goal with Y : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ =>
-      destruct (chk_s _ _ _ _ KO TE _ HT ltac:(vm_compute; reflexivity) _ _ _ _ _ _ _ Y Ee HJ HTI) as (_ & _ & T1 & _); inv Y end.
+      cks CS TE HT Ee HJ HTI Y N1; destruct N1 as (_ & _ & T1 & _); inv Y end.
     match goal with Y : exec_stmt _ _ _ _ _ (Sifthenelse _ _ _) _ _ _ _ |- _ => inv Y end.
     match goal with Y : exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ |- _ => destruct b eqn:Eb end.
     2: { match goal with Y : exec_stmt _ _ _ _ _ (Sreturn _) _ _ _ _ |- _ =>
-           exact (chk_s _ _ _ _ KO TE _ HT ltac:(vm_compute; reflexivity) _ _ _ _ _ _ _ Y Ee HJ T1) end. }
+           cks CS TE HT Ee HJ T1 Y N1; exact N1 end. }
     match goal with E : eval_expr _ _ _ _ (Efield _ _ _) _, C : eval_expr _ _ (PTree.set _ _ _) _ _ ?w, B : bool_val ?w _ _ = _ |- _ =>
-      pose proof (free_test _ _ _ _ _ _ _ _ _ Ee eq_refl E eq_refl eq_refl eq_refl (ex_intro _ w (conj C B))) as Ne; clear E C B end.
-    match goal with Y : exec_stmt _ _ _ _ _ (Ssequence _ _) _ _ _ _ |- _ => rename Y into X end.
-    match type of X with exec_stmt _ _ _ _ _ (Ssequence ?s1 ?s2) _ _ _ _ => set (REST := s2) in X; inv X end.
+      pose proof (FT0 _ _ _ _ _ _ _ _ _ Ee eq_refl E eq_refl eq_refl eq_refl (ex_intro _ w (conj C B))) as Ne; clear E C B end.
+    match goal with Y : exec_stmt _ _ _ _ _ (Ssequence _ _) _ _ _ _ |- _ => rename Y into Ex end.
+    match type of Ex with exec_stmt _ _ _ _ _ (Ssequence ?s1 ?s2) _ _ _ _ => set (REST := s2) in Ex; inv Ex end.
     2: { match goal with Y : exec_stmt _ _ _ _ _ (Ssequence _ _) _ _ _ _ |- _ => inv Y end;
          [ match goal with Y : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv Y end; congruence
          | match goal with Y : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _ |- _ => inv Y end; congruence ]. }
     match goal with Y : exec_stmt _ _ _ _ _ (Ssequence _ _) _ _ _ _ |- _ => inv Y end; [ | congruence ].
     match goal with Y : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _ |- _ =>
-      destruct (so_call _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ne Y Ee HJ T1 ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)) as (J2 & M2 & T2 & _) end.
+      cso SC Ne Ee HJ T1 Y N1; destruct N1 as (J2 & M2 & T2 & _) end.
     match goal with Y : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ =>
-      destruct (chk_s _ _ _ _ KO TE _ HT ltac:(vm_compute; reflexivity) _ _ _ _ _ _ _ Y Ee J2 T2) as (J3 & M3 & T3 & _) end.
+      cks CS TE HT Ee J2 T2 Y N1; destruct N1 as (J3 & M3 & T3 & _) end.
     match goal with Y : exec_stmt _ _ _ _ _ REST _ _ _ _ |- _ =>
-      destruct (chk_s _ _ _ _ KO TE _ HT ltac:(vm_compute; reflexivity) _ _ _ _ _ _ _ Y Ee J3 T3) as (J4 & M4 & T4 & O) end.
+      cks CS TE HT Ee J3 T3 Y N1; destruct N1 as (J4 & M4 & T4 & O) end.
     exact (conj J4 (conj (mono_tr _ _ _ _ _ _ (mono_tr _ _ _ _ _ _ M2 M3) M4) (conj T4 O))).
   Qed.
 
@@ -382,10 +402,10 @@ Section KEEP.
   Qed.
   Lemma te_good : TG TE.
   Proof.
-    destruct ops as (O1 & O2 & O3 & O4 & O5 & O6). refine (tab_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 _ O5 O6 CE Hce ENTS [] _ TE _ ents_fn te_ok).
+    destruct ops as (O1 & O2 & O3 & O4 & O5 & O6). refine (tab_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce ENTS [] _ TE _ ents_fn te_ok).
     - intros f ks rk F. discriminate F.
   Qed.
-  Lemma so_good : ~ In (v_s st0) ObjCensus.live12 -> Good (fst SOe) (fst (snd SOe)) (snd (snd SOe)).
+  Lemma so_good : ~ In (v_s st0) ObjCensus.live12 -> Good OH._spawn_object [KO; KM; KS] KO.
   Proof.
     intros N12 b fd m args t m' vr Sb Ff HJ Fa E0.
     rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjDroplet.dm_so b fd Sb Ff) in E0.
@@ -395,23 +415,26 @@ Section KEEP.
   Lemma spa_good : Good BA._bhv_sparkle_spawn_loop [] KA.
   Proof.
     destruct ops as (O1 & O2 & O3 & O4 & O5 & O6). pose proof te_good as HT.
-    refine (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 _ O5 O6 CE Hce (TSe :: TE) _ BA.f_bhv_sparkle_spawn_loop _ _
-              (tg_cons TE _ (snd TSe) HT (tts_good HT)) (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12) ltac:(vm_compute; reflexivity)) _).
-    vm_compute. reflexivity.
+    assert (Fn : is_fn G BA._bhv_sparkle_spawn_loop BA.f_bhv_sparkle_spawn_loop)
+      by (apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12)); vm_compute; reflexivity).
+    assert (C : chk_fun CE (TSe :: TE) BA.f_bhv_sparkle_spawn_loop [] KA = true) by (vm_compute; reflexivity).
+    pose proof (tg_cons TE _ (snd TSe) HT (tts_good HT)) as HT1.
+    exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce (TSe :: TE) _ _ _ _ HT1 Fn C).
   Qed.
 
   Lemma fla_good : ~ In (v_s st0) ObjCensus.live12 -> Good BA._bhv_flame_mario_loop [] KA.
   Proof.
     intros N12. destruct ops as (O1 & O2 & O3 & O4 & O5 & O6).
     pose proof (tg_cons TE _ (snd SOe) te_good (so_good N12)) as HT. change (TG (SOe :: TE)) in HT.
-    refine (fun_ok_b lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 O5 O6 (fst (fst fla_s)) (snd (fst fla_s)) (snd fla_s) _ BA.f_bhv_flame_mario_loop _ _
-              (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12) ltac:(vm_compute; reflexivity)) ltac:(vm_compute; reflexivity) _).
+    assert (Fn : is_fn G BA._bhv_flame_mario_loop BA.f_bhv_flame_mario_loop)
+      by (apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12)); vm_compute; reflexivity).
+    refine (fun_ok_b lp pool k J nb0 O5 O6 (fst (fst fla_s)) (snd (fst fla_s)) (snd fla_s) _ _ _ _ Fn _ _); [ vm_compute; reflexivity | ].
     unfold BA.f_bhv_flame_mario_loop. cbn [fn_body fn_params].
     repeat first
       [ refine (chk_s _ _ _ _ _ (SOe :: TE) _ HT _); vm_compute; reflexivity
       | refine (prev_2 _ _ _ _ _ (SOe :: TE) _ _ _ _ HT _ _ _ _ _); [ vm_compute; reflexivity .. | left; reflexivity ]
       | refine (prev_1 _ _ _ _ _ (SOe :: TE) _ _ HT _ _ _); [ vm_compute; reflexivity .. | right; reflexivity ]
-      | refine (sok_seq _ _ _ _ _ _ _ _ _ _ _ _ _) | refine (sok_if _ _ _ _ _ _ _ _ _ _ _ _ _ _) ].
+      | apply sok_seq | apply sok_if ].
   Qed.
   End ST.
 
@@ -419,11 +442,11 @@ Section KEEP.
   Lemma own_gen : forall l, (forall s i f, In (s, i, f) l -> fam_okt BhvStep.sp_scripts [] [OW.BOXS; OW.LIDS; OW.COINF] s = true
       /\ forall st, (exists s0, s0 = st /\ In s0 vm_tab) -> v_s st = s -> ObjFamily.Qfam (v_s st0) st ->
            existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false -> v_s st <> OW.COINF -> ~ In (v_s st0) [OW.BOXS; OW.LIDS; OW.COINF] ->
-           NativeRun.Good lp pool k (J st) f [] KA) ->
+           Ple (Genv.genv_next G) nb0 -> NativeRun.Good lp pool k (J st) f [] KA) ->
     BhvStep.native_res_on lp pool (k * OW.OSZ) bcc
       (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) l.
   Proof.
-    intros l Hl m st w fid bfn fd t m1 vres Hn HI HV Hst HQ Hw Ho Ha _ Hs Hff Hev.
+    clear Hoc0. intros l Hl m st w fid bfn fd t m1 vres Hn HI HV Hst HQ Hw Ho Ha _ Hs Hff Hev.
     apply NativeSweep.nsite_in_ex in Hn. destruct (Hl _ _ _ Hn) as (Fam & Hg). destruct (fam_split _ _ _ _ Fam) as (F1 & _ & Nts). clear Fam.
     assert (Hncf : v_s st <> OW.COINF) by (intros E; apply Nts; rewrite E; right; right; left; reflexivity).
     assert (Hnt : ~ In (v_s st0) [OW.BOXS; OW.LIDS; OW.COINF]).
@@ -435,7 +458,7 @@ Section KEEP.
           | subst st; cbn [v_s ObjInv.sL] in F1; rewrite ObjInv.P_sp in F1; discriminate F1
           | rewrite E, ObjInv.P_sp in F1; discriminate F1 .. ]. }
     assert (HJ : J st m) by (split; [ exact Hn0 | split; [ exact Hc | split; [ exact HV | exists g; exact (conj HG (conj Hgn (conj U NV))) ] ] ]).
-    destruct (Hg st (ex_intro _ st (conj eq_refl Hst)) eq_refl HQ F1 Hncf Hnt bfn fd m [] t m1 vres Hs Hff HJ (Forall2_nil _) Hev)
+    destruct (Hg st (ex_intro _ st (conj eq_refl Hst)) eq_refl HQ F1 Hncf Hnt (proj1 (g_low lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m HJ)) bfn fd m [] t m1 vres Hs Hff HJ (Forall2_nil _) Hev)
       as ((Hn1 & Hc1 & HV1 & g1 & HG1 & Hgn1 & U1 & NV1) & _).
     split; [ | exact HV1 ].
     intros l0 st' Hl0 Hin'. split; [ exact Hn1 | split; [ exact Hc1 | split; [ | split ] ] ].
@@ -452,10 +475,10 @@ Section KEEP.
     (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) own_l.
   Proof.
     apply own_gen. intros s i f [E | [E | []]]; injection E as <- <- <-; (split; [ vm_compute; reflexivity | ]);
-      intros st Hst Es HQ F1 Hncf Hnt.
-    - exact (spa_good st Hst HQ F1 Hncf Hnt).
-    - apply (fla_good st Hst HQ F1 Hncf Hnt). intros I0. pose proof (proj2 (ObjFamily.Qfam_live12 _ _ HQ) I0) as I1. rewrite Es in I1.
-      assert (B : mem_i behavior_data._bhvFireParticleSpawner ObjCensus.live12 = false) by (vm_compute; reflexivity).
-      exact (proj1 (proj2 (fam_split [] ObjCensus.live12 [] _ ltac:(vm_compute; reflexivity))) I1).
+      intros st Hst Es HQ F1 Hncf Hnt Hnb.
+    - exact (spa_good st Hst HQ F1 Hncf Hnt Hnb).
+    - apply (fla_good st Hst HQ F1 Hncf Hnt Hnb). intros I0. pose proof (proj2 (ObjFamily.Qfam_live12 _ _ HQ) I0) as I1. rewrite Es in I1.
+      assert (B : fam_okt [] ObjCensus.live12 [] behavior_data._bhvFireParticleSpawner = true) by (vm_compute; reflexivity).
+      exact (proj1 (proj2 (fam_split _ _ _ _ B)) I1).
   Qed.
 End KEEP.
