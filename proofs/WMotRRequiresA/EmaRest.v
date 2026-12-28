@@ -107,7 +107,7 @@ Theorem spw_mf : forall rs fs, Ple (Genv.genv_next G) (Mem.nextblock m') ->
   (forall j, In j (nth 6 rs []) -> j <> k0 /\ exists b o, Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some (Vptr b o)) ->
   SpawnHold.SpW lp pool bco la fl gol k0 rs m'.
 Proof.
-  intros rs fs N C O Vr Vf Nd Ik Rs Gx Sc Op Pi Lw V6. apply (SpawnHold.spw_of lp pool bco la fl gol k0 rs m' fs); try assumption.
+  intros rs fs N C O Vr Vf Nd Ik Rs Gx Sc Op Pi Lw V6. apply (SpawnHold.spw_of lp pool bco la fl gol Hp Hl k0 rs m' fs); try assumption.
   - rewrite (Kg OLP._gCurrentObject bco Mint32 0 ltac:(vm_compute; reflexivity) Hco). exact C.
   - rewrite (Kg OLP._gObjectLists gol Mint32 0 ltac:(vm_compute; reflexivity) Hgl). exact O.
   - refine (eq_trans _ Vr). eapply EP.k_rings; eassumption.

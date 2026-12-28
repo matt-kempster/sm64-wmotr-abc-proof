@@ -57,7 +57,7 @@ Proof.
   refine (coin_hold lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl bnp Snp k rs m Hk Vr N Pv L2
     (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ _ bm OB _ _ _).
   - constructor; [ exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (ObjWorld.ow_cmdtab _ _ _ _ _ _ _ _ _ _ _ _ W) | exact Lc | exact (Bh k Ic) | exact B3 ].
-  - apply (SpawnHold.spw_of lp pool bco la fl gol k rs m fs); try assumption.
+  - apply (SpawnHold.spw_of lp pool bco la fl gol Hp Hl k rs m fs); try assumption.
     + exact (ObjWorld.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_free _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exists i. split; [ (unfold LinkWalk.rl12; lia) | exact Ik ].

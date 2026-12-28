@@ -86,7 +86,7 @@ Proof.
     rewrite Snp in Sb9. injection Sb9 as <-. rewrite L2 in Lb9. injection Lb9 as <- <-.
     destruct (Q9 id bp z hd Ip Sp Lz) as (l & Hw & _). exists l. exact Hw.
   - constructor; [ exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (ObjWorld.ow_cmdtab _ _ _ _ _ _ _ _ _ _ _ _ W) | exact Lc | exact (Bh k Ic) | exact B3 ].
-  - intros Q. apply (SpawnHold.spw_of lp pool bco la fl gol k rs m fs); try assumption.
+  - intros Q. apply (SpawnHold.spw_of lp pool bco la fl gol Hp Hl k rs m fs); try assumption.
     + exact (ObjWorld.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_free _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exists i. exact (conj (I12 Q) Ik).

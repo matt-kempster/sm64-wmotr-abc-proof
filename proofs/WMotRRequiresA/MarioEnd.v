@@ -201,7 +201,7 @@ Proof.
       rewrite Hp in F1. injection F1 as <-. rewrite Hl in F2. injection F2 as <-. rewrite R in R2. injection R2 as <-.
       rewrite Eh in I1, Ik. cbn [In] in I1, Ik. destruct I1 as [<- | []]. destruct Ik as [<- | []]. exact Lm.
     + exact Rn.
-    + apply (SpawnHold.spw_of lp pool bco la fl gol k rs m fs); try assumption.
+    + apply (SpawnHold.spw_of lp pool bco la fl gol Hp Hl k rs m fs); try assumption.
       * exact (OW.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).
       * exact (OW.ow_free _ _ _ _ _ _ _ _ _ _ _ _ W).
       * exists 0%nat. split; [ apply Nat.ltb_lt; vm_compute; reflexivity | exact Ik ].

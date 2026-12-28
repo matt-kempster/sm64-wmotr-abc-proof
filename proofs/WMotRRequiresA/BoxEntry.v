@@ -89,7 +89,7 @@ Proof.
     k rs m Hk Vr Ik Gv gmo Hmo Pv (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ _ _ _ _ _).
   - constructor; [ exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (ObjWorld.ow_cmdtab _ _ _ _ _ _ _ _ _ _ _ _ W) | exact Lc | exact (Bh k Ic) | exact B3 ].
   - split; [ exact B | split; [ exists BB; auto | split; [ exact Ta | split; [ exact (TabsSine.read_sine G m Ta) | ] ] ] ].
-    apply (SpawnHold.spw_of lp pool bco la fl gol k rs m fs); try assumption.
+    apply (SpawnHold.spw_of lp pool bco la fl gol Hp Hl k rs m fs); try assumption.
     + exact (ObjWorld.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_free _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exists 9%nat. split; [ (unfold LinkWalk.rl12; lia) | exact Ik ].
