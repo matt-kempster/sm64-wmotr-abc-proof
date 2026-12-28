@@ -164,7 +164,7 @@ Section NoAImpliesNoFlyFrame.
      swapped the one row for the narrower one. *)
   Hypothesis Hobj_cou_nt : HeightFrame.mario_hole lp bm MWF Phi ->
     @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
-  (* 2026-12-28 (HeightFrame.Hobj_turns has the commentary): for the 7 scripts
+  (* 2026-12-28 (HeightFrame.Hobj_turns has the commentary): for the 9 scripts
      of TurnTab.turn_scripts, Mario's among them, one WHOLE update is assumed,
      from its start, where the lid rule holds; the two rows above ask nothing
      at those scripts any more *)

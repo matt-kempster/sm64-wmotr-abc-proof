@@ -1559,9 +1559,10 @@ Section HeightLinked12.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
     Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
-  (* THE TURNS (2026-12-28).  For 7 scripts (TurnTab.turn_scripts: the
-     exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole,
-     the wing cap, the bob-omb buddy, Mario) the WHOLE update is assumed, not
+  (* THE TURNS (2026-12-28).  For 9 scripts (TurnTab.turn_scripts: the
+     exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole
+     and its spawner, the wing cap, the water splash, the bob-omb buddy,
+     Mario) the WHOLE update is assumed, not
      one native call: from the memory where cur_obj_update starts for a slot
      running one of them, with the invariant AND the walk's own facts there
      (the lid rule: box and lid at home, gGfxPoolEnd in gGfxPools, the rings'
@@ -1572,6 +1573,9 @@ Section HeightLinked12.
      So Hobj_cou_t / Hobj_cou_nt ask nothing at a slot that starts in one of
      them (ObjStep.cou_row, TurnTab.row_sites), nor in the script (the normal cap) no
      listed slot runs (TurnTab.never_scripts, P10); counts: TurnRow.turn_counts.
+     P14, P15: the splash, the spawner, the two 1-Ups and the cap are there
+     because obj_w pins their HEIGHT (ObjWorld.sink_at), so none of them makes
+     a droplet or a bubble; the walked updates never meet one of the five.
      P7: at Mario's turn every listed red coin is active (the lid rule's
      NonTerWalk.rls), so his collided list has no finished coin. *)
   Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
