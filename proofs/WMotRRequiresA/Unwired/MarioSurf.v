@@ -132,17 +132,22 @@ Proof.
 Qed.
 End TWO.
 
+Definition Yok (f : float32) : Prop := Binary.is_finite 24 128 f = true /\ Float32.cmp Cle f OW.MY_HI = true /\ Float32.cmp Cle OW.MY_LO f = true.
+(* m': where the frame world is known; x: the same but some of his own raw words and his script's cells *)
 Section ONE.
-Variables (bm : block) (m0 m' : mem).
+Variables (bm : block) (m' x : mem).
 Hypothesis Fw : FW.ffw G bm m'.
+Hypothesis Kb : forall ch z, Mem.load ch x bm z = Mem.load ch m' bm z.
+Hypothesis Kx : forall id b ch z, id <> OLP._gObjectPool -> Genv.find_symbol G id = Some b -> Mem.load ch x b z = Mem.load ch m' b z.
 
-Theorem floor_rest : OW.surf_obj_ok G pool m' -> OW.msurf_ok G bm m'.
+Theorem floor_rest : OW.surf_obj_ok G pool x -> OW.msurf_ok G bm x.
 Proof.
-  intros (P & no & so & _ & (b1 & S1 & L1) & _ & (_ & Lay) & _) z v I Lv. destruct I as [<- | []].
+  intros (P & no & so & _ & (b1 & S1 & L1) & _ & (_ & Lay) & _) z v I Lv. destruct I as [<- | []]. rewrite Kb in Lv.
+  pose proof L1 as L1'. rewrite (Kx _ b1 Mint32 0 ltac:(discriminate) S1) in L1'.
   destruct Fw as (_ & (d & F) & _). pose proof (FW.ff_Lf _ _ _ _ F) as Lf. change FW.FFW_FLOOR with 104 in Lf. change FLOOR_OFF with 104 in Lv. rewrite Lf in Lv. injection Lv as <-.
   destruct (FW.ff_Wf _ _ _ _ F) as [(b & o & E & _) | E]; [ right | left; exact E ]. exists b, o. split; [ exact E | ].
   intros P1 so1 (b2 & S2 & L2). rewrite S1 in S2. injection S2 as <-. rewrite L1 in L2. injection L2 as <- <-.
-  destruct (FW.ff_Slot _ _ _ _ F b1 P so b o S1 L1) as (-> & i & Ri & Eo); [ change PoolData.PD_FLOOR with 104; rewrite Lf, E; reflexivity | right ].
+  destruct (FW.ff_Slot _ _ _ _ F b1 P so b o S1 L1') as (-> & i & Ri & Eo); [ change PoolData.PD_FLOOR with 104; rewrite Lf, E; reflexivity | right ].
   unfold OW.in_sp, OW.in_slot. unfold PoolData.SURFS in Ri. change OW.SP_SPAN with (2300 * 48) in *. unfold OW.SURF_SZ. rewrite Eo.
   rewrite !andb_true_iff, !Z.leb_le, Z.ltb_lt, Z.eqb_eq. split; [ split; [ lia | ] | lia ].
   replace (u so + 48 * i - u so) with (i * 48) by lia. apply Z.mod_mul. lia.
@@ -150,23 +155,18 @@ Qed.
 
 (* his own row of the slot table *)
 Theorem mario_row : 0 <= k0 < OW.NSLOT -> Mem.load Mint32 m' bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))) ->
-  OW.pin_at G pool m0 k0 -> OW.runs G pool m0 k0 behavior_data._bhvMario = true ->
-  Mem.load Mfloat32 m' pool (k0 * OW.OSZ + O_POSY) = Mem.load Mfloat32 m0 pool (k0 * OW.OSZ + O_POSY) ->
-  forall o, OW.my_chk o (OW.rd_cells m' pool (k0 * OW.OSZ) OW.my_cells) = true.
+  Mem.load Mfloat32 x pool (k0 * OW.OSZ + HITBOX_DOWN_OFF) = Mem.load Mfloat32 m' pool (k0 * OW.OSZ + HITBOX_DOWN_OFF) ->
+  Mem.load Mfloat32 x pool (k0 * OW.OSZ + HITBOX_H_OFF) = Mem.load Mfloat32 m' pool (k0 * OW.OSZ + HITBOX_H_OFF) ->
+  (exists y, Mem.load Mfloat32 x pool (k0 * OW.OSZ + O_POSY) = Some (Vsingle y) /\ Yok y) ->
+  forall o, OW.my_chk o (OW.rd_cells x pool (k0 * OW.OSZ) OW.my_cells) = true.
 Proof.
-  intros Rk Lo (_ & _ & _ & _ & T) R Ky o. unfold OW.runs, OW.sym_is in R.
-  destruct (OW.ld32 m0 pool (k0 * OW.OSZ + OW.O_CMD)) as [[ | | | | | b1 o1]|] eqn:Lc; try discriminate R.
-  destruct (Genv.find_symbol G behavior_data._bhvMario) as [b|] eqn:S; [ | discriminate R ]. apply Pos.eqb_eq in R. subst b1.
-  pose proof (OW.tab_at_row G pool m0 k0 {| OW.tr_s := OW.MARIOS; OW.tr_cells := OW.my_cells; OW.tr_chk := OW.my_chk |} b o1 T ltac:(do 3 right; left; reflexivity) S Lc) as X.
-  cbn [OW.tr_chk OW.tr_cells] in X.
+  intros Rk Lo Kd Kh (y & Ly & Y1 & Y2 & Y3) o.
   destruct Fw as (_ & (d & F) & _). pose proof (FW.ff_Lo _ _ _ _ F) as Lo1. change FW.FFW_OBJ with MARIOOBJ_OFF in Lo1. rewrite Lo in Lo1. injection Lo1 as Eb Eo.
   pose proof (FW.ff_HD _ _ _ _ F) as HD. destruct (FW.ff_HH _ _ _ _ F) as (h & HH & Hv). rewrite <- Eb, <- Eo in HD, HH.
   assert (U : u (Ptrofs.repr (k0 * OW.OSZ)) = k0 * OW.OSZ) by (apply Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; unfold OW.NSLOT, OW.OSZ in *; lia).
   rewrite U in HD, HH. change FW.FFW_HD with HITBOX_DOWN_OFF in HD. change FW.FFW_HH with HITBOX_H_OFF in HH.
-  unfold OW.rd_cells, OW.my_cells in *. cbn [map fst snd] in *. rewrite !OW.CM.load_eq in *. rewrite Ky, HD, HH.
-  destruct (Mem.load Mfloat32 m0 pool (k0 * OW.OSZ + O_POSY)) as [[ | | | | f | ]|]; try discriminate X.
-  unfold OW.my_chk in *. rewrite !andb_true_iff in X. destruct X as ((((X1 & X2) & X3) & _) & _). rewrite X1, X2, X3.
-  destruct Hv as [-> | ->]; vm_compute; reflexivity.
+  unfold OW.rd_cells, OW.my_cells. cbn [map fst snd]. rewrite !OW.CM.load_eq, Ly, Kd, Kh, HD, HH.
+  unfold OW.my_chk. rewrite Y1, Y2, Y3. destruct Hv as [-> | ->]; vm_compute; reflexivity.
 Qed.
 End ONE.
 End SURF.

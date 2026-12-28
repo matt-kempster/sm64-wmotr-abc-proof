@@ -19,6 +19,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjLoop SurfXf BhvVM Cl
 From SM64.Proofs.WMotRRequiresA Require NonTerWalk NonTerTurn LidPlace MarioRaw EmaKeep MarioEnd EmaPost EmaRest EmaEmb EmaTurn.
 Import ListNotations.
 Local Open Scope Z_scope.
+From SM64.Proofs.WMotRRequiresA Require ObjStep ObjRows EmaCall BhvStep SurfSame CoinHold.
 From SM64.Proofs.WMotRRequiresA Require ListRel EmaSurf SurfXf HoldFrame SurfSo EnvUnl PoolData FfWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioRest.
 From SM64.Proofs.WMotRRequiresA.Unwired Require MarioSurf.
@@ -228,6 +229,8 @@ Qed.
 End OWN.
 
 (* ---- 4. at Mario's turn ---- *)
+(* what x may change of m': his raw words the copy writes, his script's cells *)
+Definition TL (pool : block) (k0 : Z) : SurfXf.reg := fun b z => b = pool /\ (160 <= z - k0 * OW.OSZ < 288 \/ 460 <= z - k0 * OW.OSZ < 502).
 Section EMA.
 Variable lp : Clight.program.
 Notation G := (lp_ge lp).
@@ -247,10 +250,41 @@ Hypothesis Rk0 : 0 <= k0 < OW.NSLOT.
 Hypothesis E : MarioEnd.ENTRY lp bm bc oc0 SafeB pool la bco bcc PB no so k0 rs m0 m.
 Hypothesis F : MF.MFw G bm m m'.
 Hypothesis U : CollSlots.used_slot bm m.
+(* 2026-12-28, FOUND: obj_w is FALSE at m' itself in the first frame of his script: his command pointer still names word 0 (only
+   cur_obj_update writes it, after the loop) while the stack holds BEGIN_LOOP's return address, and no state of vm_tab has both.
+   So the theorem is about x: m' (or what the copy makes of it) with his script's cells as at the ghost g of MarioEnd.ENTRY,
+   which has them from one state st0 *)
+Variables (g x : mem) (st0 : BhvVM.vst).
+Hypothesis Eg : BhvVM.v_s st0 = OW.MARIOS.
+Hypothesis Rg : EmaCall.GRm lp pool bcc k0 m0 g m.
+Hypothesis Hg : ObjRows.GP lp bm bc oc0 SafeB pool (k0 * OW.OSZ) st0 (EmaCall.XK lp Vundef pool k0) g.
+Hypothesis Rx : SurfXf.fr (TL pool k0) m' x.
+Hypothesis Vx : forall d, In d MarioEnd.VMC -> Mem.load Mint32 x pool (k0 * OW.OSZ + d) = Mem.load Mint32 g pool (k0 * OW.OSZ + d).
+
+Lemma mN : Ple (Genv.genv_next G) (Mem.nextblock m').
+Proof.
+  pose proof (EmaTurn.N0 lp bm bc oc0 SafeB m0 HA) as N. refine (Ple_trans _ _ _ N (Ple_trans _ _ _ (proj1 (proj1 (proj2 (proj2 (proj2 E))))) _)). exact (MF.mf_nb _ _ _ _ (MF.mf_z _ _ _ _ F)).
+Qed.
+Lemma xg : forall id b ch z, id <> OLP._gObjectPool -> Genv.find_symbol G id = Some b -> Mem.load ch x b z = Mem.load ch m' b z.
+Proof.
+  intros id b ch z N S. apply (SurfXf.fr_load _ _ _ _ _ _ Rx (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) mN)).
+  intros i _ (X & _). subst b. exact (N (Genv.genv_vars_inj G _ _ S Hp)).
+Qed.
+Lemma xs : forall k d ch, 0 <= k < OW.NSLOT -> 0 <= d -> d + size_chunk ch <= 608 -> k <> k0 \/ d + size_chunk ch <= 160 \/ 288 <= d /\ d + size_chunk ch <= 460 \/ 502 <= d ->
+  Mem.load ch x pool (k * OW.OSZ + d) = Mem.load ch m' pool (k * OW.OSZ + d).
+Proof.
+  intros k d ch Rk D0 D1 D. apply (SurfXf.fr_load _ _ _ _ _ _ Rx (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) mN)).
+  intros i Hi (_ & X). change OW.OSZ with 608 in *. lia.
+Qed.
+Lemma xrun : OW.runs G pool x k0 bhvM = true.
+Proof.
+  pose proof (proj2 (ObjStep.runs_Vo lp pool k0 g st0 OW.MARIOS (proj1 (proj2 Hg))) Eg) as X. unfold OW.runs, OW.ld32 in *. rewrite OW.CM.load_eq in *.
+  rewrite (Vx 460 ltac:(unfold MarioEnd.VMC; inl)). exact X.
+Qed.
 
 (* m': the memory execute_mario_action leaves (EmaRow.ema_call's m') *)
 Theorem own_ema : exists sdp gdi fs, Genv.find_symbol G debug._sDebugPage = Some sdp /\ Genv.find_symbol G debug._gDebugInfo = Some gdi
-  /\ OW.ow_core G pool la fl gol gmo sdp gdi bm m0 rs fs /\ own_kept G pool la fl gol gmo sdp bm k0 m' rs fs.
+  /\ OW.ow_core G pool la fl gol gmo sdp gdi bm m0 rs fs /\ own_kept G pool la fl gol gmo sdp bm k0 x rs fs.
 Proof.
   pose proof (NonTerWalk.an_ow lp bm bc oc0 SafeB m0 HA) as (p1 & l1 & fl1 & gol1 & gmo1 & sdp & gdi & rs1 & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & W).
   rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. rewrite Hf in E3. injection E3 as <-. rewrite Hgl in E4. injection E4 as <-. rewrite Hmo in E5. injection E5 as <-.
@@ -263,17 +297,22 @@ Proof.
     by exact (EmaTurn.own_c lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m m' HA Q Rk0 E F).
   assert (Bn : bm <> bcc /\ bm <> pool) by (split; intros ->; [ pose proof (Genv.genv_vars_inj G _ _ Hbm Hcc) as X | pose proof (Genv.genv_vars_inj G _ _ Hbm Hp) as X ]; discriminate X).
   pose proof (MF.mf_z _ _ _ _ F) as Z0. pose proof (EmaKeep.u0 k0 Rk0) as U0.
-  apply (own_mf lp bm pool la fl gol gmo sdp gdi k0 m0 m' rs fs Hp Hl Hf Hgl Hmo E6 Rk0
-    (EE.c_g lp bm pool bcc k0 m0 m m' Hp Hcc N0 Ren F) (EE.c_o lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F U Lo Rn0) (EE.c_h lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F Lo Rn0)
-    (EE.run' lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F Lo Rn0) Rn0).
-  - rewrite (MF.mf_mo _ _ _ _ Z0), Lo. symmetry. rewrite <- Lo. symmetry. exact (EmaTurn.en_g lp bm bc oc0 SafeB pool la bco bcc PB no so k0 rs m0 m E bm Mint32 MARIOOBJ_OFF (proj1 Bn) (proj2 Bn) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) N0)).
-  - pose proof (MF.mf_num _ _ _ _ Z0 pool _ Lo) as X. unfold MF.same in X. rewrite U0 in X. change (k0 * OW.OSZ + 118) with (k0 * 608 + NUMCOLL_OFF). rewrite X.
+  assert (Xh : forall d ch, In (d, ch) EP.hc -> Mem.load ch x pool (k0 * OW.OSZ + d) = Mem.load ch m0 pool (k0 * OW.OSZ + d)).
+  { intros d ch I. rewrite <- (EE.c_h lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F Lo Rn0 d ch I). unfold EP.hc in I. cbn [In] in I.
+    repeat (destruct I as [I | I]; [ injection I as <- <-; apply xs; [ exact Rk0 | lia | cbn [size_chunk]; lia | first [ right; left; cbn [size_chunk]; lia | do 3 right; lia ] ] | ]). destruct I. }
+  apply (own_mf lp bm pool la fl gol gmo sdp gdi k0 m0 x rs fs Hp Hl Hf Hgl Hmo E6 Rk0
+    (fun id b ch z Ei S => eq_trans (xg id b ch z ltac:(intros ->; vm_compute in Ei; discriminate Ei) S) (EE.c_g lp bm pool bcc k0 m0 m m' Hp Hcc N0 Ren F id b ch z Ei S))
+    (fun k d ch Rk N O => eq_trans (xs k d ch Rk (proj1 O) (proj1 (proj2 O)) (or_introl N)) (EE.c_o lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F U Lo Rn0 k d ch Rk N O)) Xh xrun Rn0).
+  - rewrite (xg level_update._gMarioStates bm Mint32 MARIOOBJ_OFF ltac:(discriminate) Hbm).
+    rewrite (MF.mf_mo _ _ _ _ Z0), Lo. symmetry. rewrite <- Lo. symmetry. exact (EmaTurn.en_g lp bm bc oc0 SafeB pool la bco bcc PB no so k0 rs m0 m E bm Mint32 MARIOOBJ_OFF (proj1 Bn) (proj2 Bn) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) N0)).
+  - rewrite xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). pose proof (MF.mf_num _ _ _ _ Z0 pool _ Lo) as X. unfold MF.same in X. rewrite U0 in X. change (k0 * OW.OSZ + 118) with (k0 * 608 + NUMCOLL_OFF). rewrite X.
     change (k0 * 608 + NUMCOLL_OFF) with (k0 * OW.OSZ + 118). eapply EE.en_pool; try eassumption; cbn [size_chunk]; lia.
-  - intros i Ri. pose proof (MF.mf_coll _ _ _ _ Z0 pool _ i Lo Ri) as X. unfold MF.same in X. rewrite U0 in X. change (k0 * OW.OSZ + 120) with (k0 * 608 + COLL_OFF). rewrite X.
+  - intros i Ri. rewrite <- (Z.add_assoc (k0 * OW.OSZ) 120 (4 * i)), xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). rewrite Z.add_assoc.
+    pose proof (MF.mf_coll _ _ _ _ Z0 pool _ i Lo Ri) as X. unfold MF.same in X. rewrite U0 in X. change (k0 * OW.OSZ + 120) with (k0 * 608 + COLL_OFF). rewrite X.
     change (k0 * 608 + COLL_OFF) with (k0 * OW.OSZ + 120). rewrite <- Z.add_assoc.
     eapply EE.en_pool; try eassumption; cbn [size_chunk]; lia.
-  - apply (Own 502 Mint16signed); [ unfold FfKeepCheck.own_cells; cbn [In]; tauto | lia | left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ].
-  - apply (Own 604 Mint32); [ unfold FfKeepCheck.own_cells; cbn [In]; tauto | lia | right; lia | cbn [size_chunk]; lia ].
+  - rewrite xs by (first [ exact Rk0 | do 3 right; lia | cbn [size_chunk]; lia ]). apply (Own 502 Mint16signed); [ unfold FfKeepCheck.own_cells; cbn [In]; tauto | lia | left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ].
+  - rewrite xs by (first [ exact Rk0 | do 3 right; lia | cbn [size_chunk]; lia ]). apply (Own 604 Mint32); [ unfold FfKeepCheck.own_cells; cbn [In]; tauto | lia | right; lia | cbn [size_chunk]; lia ].
   - exact W.
   - exact (ObjRing.nth_in_concat _ _ _ (MarioRaw.gs_i _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q)).
   - exact Lm.
@@ -322,26 +361,87 @@ Proof.
   change OW.O_COLLS with 120. rewrite <- Z.add_assoc in L |- *. rewrite en_c in L by (cbn [size_chunk]; lia). exact L.
 Qed.
 
-(* what is left to the caller: his script's state and his oFlags (the words before the action move them), and red_live (H5 at Sn0) *)
+(* the ghost g: his script's state, his flags and his oFlags come from its obj_w *)
+Lemma gN : Ple (Genv.genv_next G) (Mem.nextblock g).
+Proof. exact (EmaTurn.N0 lp bm bc oc0 SafeB g (proj1 Hg)). Qed.
+Lemma gm_l : forall id b ch z, Genv.find_symbol G id = Some b -> b <> bcc -> (b = pool -> z + size_chunk ch <= k0 * OW.OSZ + 460 \/ k0 * OW.OSZ + 502 <= z) ->
+  Mem.load ch m b z = Mem.load ch g b z.
+Proof.
+  intros id b ch z S Nc D. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 (proj2 Rg)) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) gN)).
+  intros i Hi. unfold BhvStep.Pfr. split; [ exact Nc | ]. intros (X & Y). specialize (D X). change OW.O_CMD with 460 in Y. change OW.O_STK with 468 in Y. lia.
+Qed.
+Lemma g_ow : exists sdp gdi rsg fsg, OW.ow_core G pool la fl gol gmo sdp gdi bm g rsg fsg /\ In k0 (concat rsg).
+Proof.
+  pose proof (NonTerWalk.an_ow lp bm bc oc0 SafeB g (proj1 Hg)) as (p1 & l1 & fl1 & gol1 & gmo1 & sdp & gdi & rs1 & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & W).
+  rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. rewrite Hf in E3. injection E3 as <-. rewrite Hgl in E4. injection E4 as <-. rewrite Hmo in E5. injection E5 as <-.
+  exists sdp, gdi, rs1, fs. split; [ exact W | exact (proj2 (proj2 Hg) la rs1 Hl (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W)) ].
+Qed.
+Lemma x_140 : Mem.load Mint32 x pool (k0 * OW.OSZ + 140) = Mem.load Mint32 g pool (k0 * OW.OSZ + 140).
+Proof.
+  rewrite xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]).
+  rewrite (EmaKeep.own G bm pool k0 m m' F Rk0 Lo 140 Mint32 ltac:(unfold FfKeepCheck.own_cells; inl)).
+  apply (gm_l OLP._gObjectPool pool _ _ Hp (fun X => EE.pne lp pool bcc Hp Hcc X)). intros _. left. cbn [size_chunk]. lia.
+Qed.
+Lemma x_116 : Mem.load Mint16signed x pool (k0 * OW.OSZ + 116) = Mem.load Mint16signed g pool (k0 * OW.OSZ + 116).
+Proof.
+  rewrite xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]).
+  rewrite (EmaKeep.own G bm pool k0 m m' F Rk0 Lo 116 Mint16signed ltac:(unfold FfKeepCheck.own_cells; inl)).
+  apply (gm_l OLP._gObjectPool pool _ _ Hp (fun X => EE.pne lp pool bcc Hp Hcc X)). intros _. left. cbn [size_chunk]. lia.
+Qed.
+Lemma stk_in : forall n, 0 <= n < 8 -> In (468 + 4 * n) MarioEnd.VMC.
+Proof. intros n R. assert (X : n = 0 \/ n = 1 \/ n = 2 \/ n = 3 \/ n = 4 \/ n = 5 \/ n = 6 \/ n = 7) by lia. unfold MarioEnd.VMC. repeat (destruct X as [-> | X]; [ inl | ]). subst n. inl. Qed.
+Lemma x_vm : OW.vm_ok G pool x k0.
+Proof.
+  destruct g_ow as (sdp & gdi & rsg & fsg & W & I). pose proof (OW.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k0 I) as H.
+  apply OW.vm_ok_at in H as (st & Is & ((b & Hs & L1) & L2 & Fr)). apply OW.vm_ok_at. exists st. split; [ exact Is | ].
+  pose proof (PollKeep.vm_depth st Is) as Dp.
+  split; [ exists b; split; [ exact Hs | rewrite <- L1; apply Vx; unfold MarioEnd.VMC; inl ] | split; [ rewrite <- L2; apply Vx; unfold MarioEnd.VMC; inl | ] ].
+  intros n f Hn. pose proof (Fr n f Hn) as Fn. assert (Hlt : (n < List.length (BhvVM.v_k st))%nat) by (apply nth_error_Some; rewrite Hn; discriminate).
+  unfold OW.stk_cell in *. rewrite <- Z.add_assoc in *. change OW.O_STK with 468 in *. rewrite Vx; [ exact Fn | apply stk_in; lia ].
+Qed.
+Lemma g_gmo : Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0).
+Proof.
+  assert (Nc : gmo <> bcc) by (intros X; subst bcc; pose proof (Genv.genv_vars_inj G _ _ Hmo Hcc) as Y; discriminate Y).
+  assert (Np : gmo <> pool) by (intros X; subst pool; pose proof (Genv.genv_vars_inj G _ _ Hmo Hp) as Y; discriminate Y).
+  rewrite <- (gm_l _ gmo Mint32 0 Hmo Nc (fun X => False_ind _ (Np X))).
+  rewrite (EmaTurn.en_g lp bm bc oc0 SafeB pool la bco bcc PB no so k0 rs m0 m E gmo Mint32 0 Nc Np (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hmo) N0)).
+  exact (MarioRaw.gs_m _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q).
+Qed.
+Lemma x_mact : Mem.load Mint32 x gmo 0 = Some (OW.slot_v pool k0) -> OW.mact_ok G pool gmo x.
+Proof.
+  intros Lx k R L. rewrite Lx in L. assert (X : OW.slot_v pool k0 = OW.slot_v pool k) by congruence. apply (OW.slot_v_inj pool k0 k Rk0 R) in X. subst k.
+  destruct g_ow as (sdp & gdi & rsg & fsg & W & _). destruct (OW.ow_mact _ _ _ _ _ _ _ _ _ _ _ _ W k0 Rk0 g_gmo) as ((f & L1 & E1) & (b & S & (o & L2) & D)).
+  split; [ exists f; split; [ rewrite <- L1; exact x_116 | exact E1 ] | ]. exists b. split; [ exact S | ].
+  split; [ exists o; rewrite <- L2; apply Vx; unfold MarioEnd.VMC; inl | ].
+  intros d n Ld Hn. change OW.O_SIDX with 464 in *. change OW.O_STK with 468 in *. rewrite (Vx 464 ltac:(unfold MarioEnd.VMC; inl)) in Ld.
+  rewrite <- Z.add_assoc, (Vx _ (stk_in n ltac:(lia))), Z.add_assoc. exact (D d n Ld Hn).
+Qed.
+Lemma x_flg : OW.flg_at G pool x k0.
+Proof.
+  destruct g_ow as (sdp & gdi & rsg & fsg & W & I). intros s Is R.
+  assert (Rg0 : OW.runs G pool g k0 s = true) by (unfold OW.runs, OW.ld32 in *; rewrite OW.CM.load_eq in *; rewrite <- (Vx 460 ltac:(unfold MarioEnd.VMC; inl)); exact R).
+  destruct (OW.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ W k0 I s Is Rg0) as (f & L & Ef). exists f. split; [ rewrite <- L; exact x_140 | exact Ef ].
+Qed.
+
+(* the caller's: the frame world after the action, red_live (H5 at Sn0), and his object's y *)
+Hypothesis Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB.
 Hypothesis Snp : Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp.
 Hypothesis Fw : FfWorld.ffw G bm m'.
 Hypothesis RL : ListRel.red_live G m0.
-Hypothesis VMH : OW.vm_ok G pool m' k0.
-Hypothesis MAC : OW.mact_ok G pool gmo m'.
-Hypothesis FL0 : OW.flg_at G pool m' k0.
+Hypothesis Yx : exists y, Mem.load Mfloat32 x pool (k0 * OW.OSZ + O_POSY) = Some (Vsingle y) /\ MarioSurf.Yok y.
 
-Theorem ema_ow : OW.obj_w G bm m'.
+Theorem ema_ow : OW.obj_w G bm x.
 Proof.
   destruct own_ema as (sdp & gdi & fs & E6 & E7 & W & A). exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs. do 7 (split; [ assumption | ]).
   pose proof Q as [Qh Qk Qi Qm Qx Qw Qg Qo Qn Qp Qb Qc Qs]. pose proof Qh as ((_ & _ & Qs1) & _).
   assert (Ic : In k0 (concat rs)) by exact (ObjRing.nth_in_concat _ _ _ Qi).
   assert (Vr : OW.rings m0 pool la = Some rs) by exact (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W).
-  assert (Kw : forall id b ch z, In id PollKeep.ow_ids -> id <> OLP._gObjectPool -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m0 b z).
-  { intros id b ch z I N S. apply (Cg id b ch z); [ | exact S ]. pose proof (proj1 (forallb_forall _ _) ow_all id I) as X. cbv beta in X.
+  assert (Kw : forall id b ch z, In id PollKeep.ow_ids -> id <> OLP._gObjectPool -> Genv.find_symbol G id = Some b -> Mem.load ch x b z = Mem.load ch m0 b z).
+  { intros id b ch z I N S. rewrite (xg id b ch z N S). apply (Cg id b ch z); [ | exact S ]. pose proof (proj1 (forallb_forall _ _) ow_all id I) as X. cbv beta in X.
     apply orb_true_iff in X as [X | X]; [ exact X | apply Pos.eqb_eq in X; destruct (N X) ]. }
   assert (Ko : forall k d ch, 0 <= k < OW.NSLOT -> k <> k0 -> 0 <= d -> d + size_chunk ch <= 608 -> d + size_chunk ch <= 308 \/ 312 <= d ->
-    Mem.load ch m' pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d)).
-  { intros k d ch R N D0 D1 D2. apply (Co k d ch R N). unfold MF.offist, MF.MF_IST. auto. }
+    Mem.load ch x pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d)).
+  { intros k d ch R N D0 D1 D2. rewrite (xs k d ch R D0 D1 (or_introl N)). apply (Co k d ch R N). unfold MF.offist, MF.MF_IST. auto. }
   assert (Npl : pool <> la) by (intros X; subst la; pose proof (Genv.genv_vars_inj G _ _ Hl Hp) as Y; discriminate Y).
   assert (N9 : forall rs1 k, OW.rings m0 pool la = Some rs1 -> In k (nth 9 rs1 []) -> k <> k0).
   { intros rs1 k V1 I ->. rewrite Vr in V1. injection V1 as <-.
@@ -355,29 +455,36 @@ Proof.
   assert (Zb : forall id b z v, In id FloorList.part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Some v -> 0 <= z <= Ptrofs.max_unsigned)
     by (intros id b z v I S L; apply (Pt id b z I S); rewrite L; discriminate).
   destruct (EmaSurf.surf_end lp bm PB no bnp m0 m m' Ow Snp Qn (MarioRel.l_l _ _ _ _ _ _ _ _ _ _ _ (proj1 (proj1 E))) F Zb Kg) as (Y0 & Y1 & _).
-  destruct (MarioSurf.surf_rest lp pool la k0 m0 m' Y0 Y1 (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ W)) Qs1 N9) as (SOH & CSH).
-  { intros id b ch z I S. apply (Cg id b ch z); [ | exact S ]. cbn [In] in I. repeat (destruct I as [<- | I]; [ vm_compute; reflexivity | ]). destruct I. }
+  assert (Lnp : Mem.load Mint32 m' bnp 0 = Some (Vptr PB no)) by (rewrite (Cg surface_load._sSurfaceNodePool bnp Mint32 0 ltac:(vm_compute; reflexivity) Snp); exact Qn).
+  assert (Vb : Mem.valid_block m' PB) by exact (Plt_Ple_trans _ _ _ Qp (Ple_trans _ _ _ (proj1 Ren) (MF.mf_nb _ _ _ _ Z0))).
+  assert (Lk : SurfSame.LK lp PB no m' x).
+  { refine (CoinHold.own_lk lp pool PB no Hp Gl k0 m' mN Vb (TL pool k0) m' x _ (Ple_refl _) Rx). intros b q (Eb & D). left. split; [ exact Eb | ]. change ObjWorld.OSZ with OW.OSZ. lia. }
+  pose proof (EmaSurf.sf_tr lp m0 m' x Y0 (SurfSo.so_sf lp PB no bnp Snp m' x Y1 Lnp Lk)) as Y2. pose proof (SurfSo.so_lk lp PB no bnp Snp m' x Y1 Lnp Lk) as Y3.
+  destruct (MarioSurf.surf_rest lp pool la k0 m0 x Y2 Y3 (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ W)) Qs1 N9) as (SOH & CSH).
+  { intros id b ch z I S. rewrite (xg id b ch z) by (first [ exact S | cbn [In] in I; repeat (destruct I as [<- | I]; [ discriminate | ]); destruct I ]). apply (Cg id b ch z); [ | exact S ]. cbn [In] in I. repeat (destruct I as [<- | I]; [ vm_compute; reflexivity | ]). destruct I. }
   { exact Ko. }
+  assert (Xb : forall ch z, Mem.load ch x bm z = Mem.load ch m' bm z) by (intros ch z; exact (xg _ bm ch z ltac:(discriminate) Hbm)).
   assert (Lo' : Mem.load Mint32 m' bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ)))) by (rewrite (MF.mf_mo _ _ _ _ Z0); exact Lo).
   assert (Can : forall k, 0 <= k < OW.NSLOT -> k <> k0 -> cannon_obj_ok m pool (k * 608) -> cannon_obj_ok m0 pool (k * OW.OSZ)).
   { intros k R N (y & Iy & Ly). exists y. split; [ exact Iy | ]. rewrite <- Ly. symmetry. apply (EE.en_pool lp pool bcc k0 m0 m Hp Hcc N0 Ren k O_POSY Mfloat32 R); [ discriminate | discriminate | left; exact N ]. }
   assert (Ty : forall k, 0 <= k < OW.NSLOT -> k <> k0 -> Mem.load Mint32 m pool (k * 608 + 304) = Mem.load Mint32 m0 pool (k * OW.OSZ + O_INTERACT_TYPE)).
   { intros k R N. apply (EE.en_pool lp pool bcc k0 m0 m Hp Hcc N0 Ren k 304 Mint32 R); [ discriminate | discriminate | left; exact N ]. }
   assert (Ap : forall k, MF.apart_mo (Ptrofs.repr (k0 * OW.OSZ)) k -> k <> k0) by (intros k X ->; unfold MF.apart_mo in X; rewrite U0 in X; lia).
-  apply (rest_ow G pool la fl gol gmo sdp gdi bm k0 m0 m' rs fs W A Hmo Npl Rk0 Ic Qm Rn0 (EE.run' lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F Lo Rn0) Kw Ko).
-  - apply (his_c 0 Mint16signed); [ unfold FfKeepCheck.own_cells; inl | left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
-  - apply (his_c 116 Mint16signed); [ unfold FfKeepCheck.own_cells; inl | left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
-  - apply (his_c 304 Mint32); [ unfold FfKeepCheck.own_cells; inl | right; left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
-  - apply (his_c 332 Mint32); [ unfold FfKeepCheck.own_cells; inl | right; left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
-  - apply (his_c 524 Mint32); [ unfold FfKeepCheck.own_cells; inl | right; right; lia | lia | cbn [size_chunk]; lia ].
-  - intros i Ri. pose proof (MF.mf_coll _ _ _ _ Z0 pool _ i Lo Ri) as X. unfold MF.same in X. rewrite U0 in X. change OW.O_COLLS with 120. change (k0 * OW.OSZ + 120) with (k0 * 608 + COLL_OFF). rewrite X.
+  apply (rest_ow G pool la fl gol gmo sdp gdi bm k0 m0 x rs fs W A Hmo Npl Rk0 Ic Qm Rn0 xrun Kw Ko).
+  - change (Mem.load Mint16signed x pool (k0 * OW.OSZ + 0) = Mem.load Mint16signed m0 pool (k0 * OW.OSZ + 0)). rewrite xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). apply (his_c 0 Mint16signed); [ unfold FfKeepCheck.own_cells; inl | left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
+  - change (Mem.load Mint16signed x pool (k0 * OW.OSZ + 116) = Mem.load Mint16signed m0 pool (k0 * OW.OSZ + 116)). rewrite xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). apply (his_c 116 Mint16signed); [ unfold FfKeepCheck.own_cells; inl | left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
+  - change (Mem.load Mint32 x pool (k0 * OW.OSZ + 304) = Mem.load Mint32 m0 pool (k0 * OW.OSZ + 304)). rewrite xs by (first [ exact Rk0 | do 2 right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). apply (his_c 304 Mint32); [ unfold FfKeepCheck.own_cells; inl | right; left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
+  - change (Mem.load Mint32 x pool (k0 * OW.OSZ + 332) = Mem.load Mint32 m0 pool (k0 * OW.OSZ + 332)). rewrite xs by (first [ exact Rk0 | do 2 right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). apply (his_c 332 Mint32); [ unfold FfKeepCheck.own_cells; inl | right; left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
+  - change (Mem.load Mint32 x pool (k0 * OW.OSZ + 524) = Mem.load Mint32 m0 pool (k0 * OW.OSZ + 524)). rewrite xs by (first [ exact Rk0 | do 3 right; lia | cbn [size_chunk]; lia ]). apply (his_c 524 Mint32); [ unfold FfKeepCheck.own_cells; inl | right; right; lia | lia | cbn [size_chunk]; lia ].
+  - intros i Ri. change OW.O_COLLS with 120. rewrite <- (Z.add_assoc (k0 * OW.OSZ) 120 (4 * i)), xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). rewrite Z.add_assoc.
+    pose proof (MF.mf_coll _ _ _ _ Z0 pool _ i Lo Ri) as X. unfold MF.same in X. rewrite U0 in X. change (k0 * OW.OSZ + 120) with (k0 * 608 + COLL_OFF). rewrite X.
     change (k0 * 608 + COLL_OFF) with (k0 * OW.OSZ + 120). rewrite <- Z.add_assoc. apply en_c; cbn [size_chunk]; lia.
-  - intros k R N. destruct (MF.mf_ist _ _ _ _ Z0 U pool _ k Lo R (EmaKeep.apart k0 Rk0 k R N)) as [X | ([X | X] & _)].
+  - intros k R N. rewrite (xs k OW.O_INTSTAT Mint32 R) by (first [ left; exact N | ks ]). destruct (MF.mf_ist _ _ _ _ Z0 U pool _ k Lo R (EmaKeep.apart k0 Rk0 k R N)) as [X | ([X | X] & _)].
     + left. unfold MF.same in X. refine (eq_trans X _). apply (EE.en_pool lp pool bcc k0 m0 m Hp Hcc N0 Ren k MF.MF_IST Mint32 R); [ discriminate | discriminate | left; exact N ].
     + right. left. exact (coll_en k R X).
     + right. right. exact (Can k R N X).
-  - intros z I. destruct (MF.mf_st _ _ _ _ Z0 pool _ z Lo I) as [X | (k & R & L)]; [ left; unfold MF.same in X; rewrite X; apply en_b | right; exists k; exact (conj R L) ].
-  - intros a La Ia. destruct (MF.mf_use _ _ _ _ Z0 U a La Ia) as [((a0 & L0 & I0) & X) | (_ & p1 & mo & k & t & M & R & N & C & Lt & Ht & Lu)].
+  - intros z I. rewrite Xb. destruct (MF.mf_st _ _ _ _ Z0 pool _ z Lo I) as [X | (k & R & L)]; [ left; unfold MF.same in X; rewrite X; apply en_b | right; exists k; exact (conj R L) ].
+  - intros a La Ia. rewrite Xb in La. rewrite Xb. destruct (MF.mf_use _ _ _ _ Z0 U a La Ia) as [((a0 & L0 & I0) & X) | (_ & p1 & mo & k & t & M & R & N & C & Lt & Ht & Lu)].
     + left. rewrite en_b in L0. unfold MF.same in X. rewrite en_b in X. exact (conj (ex_intro _ a0 (conj L0 I0)) X).
     + right. rewrite Lo in M. injection M as <- <-. pose proof (Ap k N) as Nk. rewrite (Ty k R Nk) in Lt.
       exists k. split; [ exact R | split; [ exact Nk | split; [ exact (coll_en k R C) | split; [ exists t; exact (conj Lt Ht) | exact Lu ] ] ] ].
@@ -385,13 +492,14 @@ Proof.
     destruct RL as (p1 & l1 & rs1 & S1 & S2 & V1 & K). rewrite Hp in S1. injection S1 as <-. rewrite Hl in S2. injection S2 as <-. rewrite Vr in V1. injection V1 as <-.
     destruct (K k I6 Logic.I) as (b & o & Lb & T). apply runs_true in R as (b1 & o1 & Sb & L1). unfold OW.ld32 in L1. rewrite OW.CM.load_eq, Lb in L1. injection L1 as -> ->.
     destruct (T Sb pool Hp) as (g & Lg & Bg). right. exists g. exact (conj Lg (bit0 g Bg)).
-  - exact VMH.
-  - exact MAC.
-  - apply (MarioSurf.mario_row lp pool k0 bm m0 m' Fw Rk0 Lo' (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ W k0 Ic) Rn0).
-    apply (his_c 164 Mfloat32); [ unfold FfKeepCheck.own_cells; inl | right; left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
-  - exact FL0.
+  - exact x_vm.
+  - apply x_mact. rewrite (Kw OLP._gMarioObject gmo Mint32 0 ltac:(unfold PollKeep.ow_ids; inl) ltac:(discriminate) Hmo). exact Qm.
+  - apply (MarioSurf.mario_row lp pool k0 bm m' x Fw Rk0 Lo'); [ .. | exact Yx ].
+    + apply xs; [ exact Rk0 | ks | ks | do 3 right; ks ].
+    + apply xs; [ exact Rk0 | ks | ks | do 3 right; ks ].
+  - exact x_flg.
   - exact SOH.
   - exact CSH.
-  - exact (MarioSurf.floor_rest lp pool bm m' Fw SOH).
+  - exact (MarioSurf.floor_rest lp pool bm m' x Fw Xb xg SOH).
 Qed.
 End EMA.
