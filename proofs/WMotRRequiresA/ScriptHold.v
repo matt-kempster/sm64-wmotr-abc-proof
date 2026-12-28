@@ -687,7 +687,7 @@ Qed.
 Lemma step1 : forall st w m m1 l st', In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> succs st = Some l -> In st' l ->
   EFF lp pool k0 S0 (v_i st) w m m1 -> IS (v_i st) m -> if Z.shiftr w 24 =? 9 then ISx (v_i st') m1 else IS (v_i st') m1.
 Proof. intros st w m m1 l st' I E Hw Hs Hin Ef C. apply (step2 st w m m1 l st' I E Hw Hs Hin); [ | exact C ]. unfold SM.EFF2. cbv zeta. left. exact Ef. Qed.
-Definition icu : forall (i : nat) m m', fr (SlotUpd.CUk pool bcc k0) m m' -> IS i m -> IS i m' := fun i m m' R => it_cu i m m' (SlotUpd.cuk_cu pool bcc k0 m m' R).
+Definition icu : forall (i : nat) m m', SlotUpd.BX.PfkN lp pool oo bcc m m' -> IS i m -> IS i m' := fun i m m' R => it_cu i m m' (SlotUpd.ks_cu lp pool bcc k0 m m' R).
 Definition ibw : forall (i : nat) m, IS i m -> BW lp pool bco k0 m := it_bw.
 Lemma inat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = S0 -> word_at S0 (v_i s0) = Some w -> Z.shiftr w 24 = 12 -> IS (v_i s0) m ->
   nth_error (words S0) (v_i s0 + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn ->
@@ -703,7 +703,7 @@ Ltac hdl op id f Hid Hhb Hfd Hev :=
   rewrite (BX.fun_bs lp H12 id f ltac:(vm_compute; reflexivity) _ _ Hhb Hfd) in Hev; clear E.
 Ltac pre B := intros m st w id hb fd t m' vr Hst HQ HV HI Hw Ho Hid Hhb Hfd Hev; cbv beta in HQ, HI;
   let Hw' := fresh "Hw'" in pose proof Hw as Hw'; rewrite HQ in Hw'; apply (is_c st w m Hst HQ Hw' ltac:(rewrite Ho; first [ (intros X9; discriminate X9) | assumption ])) in HI; pose proof (cst_bw _ HI) as B; pose proof (proj1 (proj2 (word3 _ _ Hst HQ Hw'))) as Rw; rewrite Ho in Rw.
-Notation pf_cu := (SlotUpd.pf_cu lp pool bcc k0).
+Notation pf_cu := (SlotUpd.ks_cu lp pool bcc k0).
 Lemma fin0 : forall op st l st' m', succs st = Some l -> In st' l -> VM m' st' -> CST m' ->
   exists l0 st0, succs st = Some l0 /\ In st0 l0 /\ VM m' st0
     /\ BX.INVv (fun (st : BhvVM.vst) (m : mem) => IS (v_i st) m) (fun (st : BhvVM.vst) (m : mem) => ISx (v_i st) m) (Vint (Int.repr 0)) st0 m'

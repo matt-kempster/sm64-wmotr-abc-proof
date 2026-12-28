@@ -447,7 +447,7 @@ Proof.
   assert (C0 : CO m0) by (constructor; [ apply Ple_refl | exact (hk_refl lp pool la PB no so rs k0 m0 Vr) | apply SurfSame.lk_r | exact Bw0 | exact (fun E => E) ]).
   assert (I0 : forall m, fr (PRg pool k0) m0 m -> act_kept pool k0 m0 m -> CST (v_i st) m).
   { intros m R _. apply (cst_ow _ m0 m); [ | exact (conj (conj C0 (ListRel.lsr_refl _ _ _)) (fun _ => Sp0)) ]. refine (fr_impl _ _ _ _ _ R). intros b q _ (E & D). right. split; [ exact E | lia ]. }
-  destruct (slot_upd lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 COINF coin_ops CST CSTx (fun i m m' R => cst_cu i m m' (SlotUpd.cuk_cu pool bcc k0 m m' R)) cstx_cu cstx_cur cst_bw coin_step coin_nat
+  destruct (slot_upd lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 COINF coin_ops CST CSTx (fun i m m' R => cst_cu i m m' (SlotUpd.ks_cu lp pool bcc k0 m m' R)) cstx_cu cstx_cur cst_bw coin_step coin_nat
      m0 t m' vr st Ev Hst Es HV (bw_o _ _ _ _ _ Bw0) cgv I0) as (st' & bF & le & m3 & t3 & le3 & m6 & out & Hst' & Es' & PO & HV' & XT & NF & RF).
   destruct PO as ([P1 P2 P3 P4 P5] & X3).
   pose proof (ListRel.lsr_trans _ _ _ _ _ X3 (own_lsr _ m3 m6 tl_ownr P1 (tail_any le m3 t3 le3 m6 out (bw_o _ _ _ _ _ P4) (Plt_Ple_trans _ _ _ (cgv _ _ Hp) P1) XT))) as X6.

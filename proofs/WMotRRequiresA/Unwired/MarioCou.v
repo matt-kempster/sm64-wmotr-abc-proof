@@ -90,8 +90,13 @@ Definition VK (m m1 : mem) : Prop := forall st, In st vm_tab -> VM m st -> VM m1
 
 Variables QA QB : mem -> Prop.
 (* the script's words before the update do not write curBhvCommand (460) *)
-Hypothesis Acu : forall m m', fr (SlotUpd.CUk pool bcc k0) m m' -> QA m -> QA m'.
-Hypothesis Aini : forall m m', fr INI m m' -> (LidPlace.bstill m pool oo -> LidPlace.bstill m' pool oo) -> QA m -> QA m'.
+Hypothesis Acu : forall m m', SM.BX.PfkN lp pool oo bcc m m' -> QA m -> QA m'.
+(* a SET_INT / OR_INT word of his *)
+Definition ISTO (st : vst) (w : Z) (m m1 : mem) : Prop :=
+  Z.shiftr w 24 = 16 /\ Mem.store Mint32 m pool (oo + 136 + 4 * byte2 w) (Vint (SM.BX.s16_of w)) = Some m1
+  \/ Z.shiftr w 24 = 17 /\ exists old, Mem.load Mint32 m pool (oo + 136 + 4 * byte2 w) = Some (Vint old)
+       /\ Mem.store Mint32 m pool (oo + 136 + 4 * byte2 w) (Vint (Int.or old (SM.BX.u16_of w))) = Some m1.
+Hypothesis Aini : forall st w m m', In st vm_tab -> v_s st = MARIOS -> word_at MARIOS (v_i st) = Some w -> ISTO st w m m' -> fr INI m m' -> (LidPlace.bstill m pool oo -> LidPlace.bstill m' pool oo) -> QA m -> QA m'.
 Hypothesis Ahb : forall m m1 m2, Mem.store Mfloat32 m pool (oo + 504) F37 = Some m1 -> Mem.store Mfloat32 m1 pool (oo + 508) F160 = Some m2 -> QA m -> QA m2.
 Hypothesis Abw : forall m, QA m -> BW m.
 Hypothesis Bcu : forall m m', fr CU m m' -> QB m -> QB m'.
@@ -103,8 +108,8 @@ Hypothesis Hupd : forall m t m1 vr, QA m -> eval_funcall function_entry2 G m (In
 
 Definition IS (i : nat) (m : mem) : Prop := if (i <=? 9)%nat then QA m else QB m.
 Definition ISx (_ : nat) (m : mem) : Prop := QB m.
-Lemma is_cu : forall i m m', fr (SlotUpd.CUk pool bcc k0) m m' -> IS i m -> IS i m'.
-Proof. intros i m m' R. unfold IS. destruct (i <=? 9)%nat; [ exact (Acu m m' R) | exact (Bcu m m' (SlotUpd.cuk_cu pool bcc k0 m m' R)) ]. Qed.
+Lemma is_cu : forall i m m', SM.BX.PfkN lp pool oo bcc m m' -> IS i m -> IS i m'.
+Proof. intros i m m' R. unfold IS. destruct (i <=? 9)%nat; [ exact (Acu m m' R) | exact (Bcu m m' (SlotUpd.ks_cu lp pool bcc k0 m m' R)) ]. Qed.
 Lemma is_bw : forall i m, IS i m -> BW m.
 Proof. intros i m. unfold IS. destruct (i <=? 9)%nat; [ exact (Abw m) | exact (Bbw m) ]. Qed.
 Lemma is_dbg : forall i m, IS i m -> forall b, Genv.find_symbol G DB._sDebugPage = Some b -> Mem.load Mint8signed m b 0 = Some (Vint Int.zero).
@@ -152,17 +157,17 @@ Proof.
     + intros ch q v L. exact (K ch bcc q v (Bgv m H _ _ Hcc) L).
     + intros ch d v _ L. exact (K ch pool _ v (Bgv m H _ _ Hp) L).
 Qed.
-Lemma eff_ini : forall i w m m1, In i idx -> word_at MARIOS i = Some w -> Z.shiftr w 24 <> 12 -> SM.EFF2 lp pool k0 MARIOS i w m m1 -> IS i m -> (i <> 13%nat -> IS (nxt i) m1) /\ (i = 13%nat -> m1 = m).
+Lemma eff_ini : forall st i w m m1, In st vm_tab -> v_s st = MARIOS -> v_i st = i -> In i idx -> word_at MARIOS i = Some w -> Z.shiftr w 24 <> 12 -> SM.EFF2 lp pool k0 MARIOS i w m m1 -> IS i m -> (i <> 13%nat -> IS (nxt i) m1) /\ (i = 13%nat -> m1 = m).
 Proof.
-  intros i w m m1 I W N12 E H. pose proof W as W0. apply (w_at i w I) in W0. unfold ws in W0. cbn [In] in W0. unfold SM.EFF2, EFF in E. cbv zeta in E.
+  intros st i w m m1 It Es Ei I W N12 E H. pose proof W as W1. rewrite <- Ei in W1. pose proof W as W0. apply (w_at i w I) in W0. unfold ws in W0. cbn [In] in W0. unfold SM.EFF2, EFF in E. cbv zeta in E.
   repeat (destruct W0 as [Q | W0]; [ injection Q as <- <-; try (exfalso; apply N12; reflexivity) | ]); [ .. | destruct W0 ];
     match type of E with context [Z.shiftr ?x 24] => let y := eval vm_compute in (Z.shiftr x 24) in change (Z.shiftr x 24) with y in E end;
     destruct E as [[(_ & E) | [(O & E) | [(O & E) | [(O & E) | [(O & E) | (O & E)]]]]] | [(O & E) | [(O & E) | [(O & E) | [(O & E) | [(O & E) | (O & E)]]]]]];
     try discriminate O; try (subst m1; split; [ first [ intros _; exact H | intros X; destruct (X eq_refl) ] | intros X; first [ reflexivity | discriminate X ] ]).
   all: split; [ intros _ | intros X; discriminate X ].
-  - apply (Aini m m1); [ | exact (st_off Mint32 m _ 156 _ m1 (eq_sym (Z.add_assoc oo 136 20)) E ltac:(cbn [size_chunk]; lia)) | exact H ]. exact (ini_st 156 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 20)) ltac:(cbn [size_chunk]; lia) E).
-  - destruct E as (old & Lo & E). apply (Aini m m1); [ | exact (st_or m _ old _ m1 (eq_sym (Z.add_assoc oo 136 4)) Lo E ltac:(vm_compute; reflexivity)) | exact H ]. exact (ini_st 140 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 4)) ltac:(cbn [size_chunk]; lia) E).
-  - destruct E as (old & _ & E). apply (Aini m m1); [ | exact (st_off Mint32 m _ 148 _ m1 (eq_sym (Z.add_assoc oo 136 12)) E ltac:(cbn [size_chunk]; lia)) | exact H ]. exact (ini_st 148 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 12)) ltac:(cbn [size_chunk]; lia) E).
+  - apply (Aini st _ m m1 It Es W1); [ left; exact (conj eq_refl E) | | exact (st_off Mint32 m _ 156 _ m1 (eq_sym (Z.add_assoc oo 136 20)) E ltac:(cbn [size_chunk]; lia)) | exact H ]. exact (ini_st 156 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 20)) ltac:(cbn [size_chunk]; lia) E).
+  - destruct E as (old & Lo & E). apply (Aini st _ m m1 It Es W1); [ right; split; [ reflexivity | exists old; split; [ assumption | exact E ] ] | | exact (st_or m _ old _ m1 (eq_sym (Z.add_assoc oo 136 4)) Lo E ltac:(vm_compute; reflexivity)) | exact H ]. exact (ini_st 140 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 4)) ltac:(cbn [size_chunk]; lia) E).
+  - destruct E as (old & Lo & E). apply (Aini st _ m m1 It Es W1); [ right; split; [ reflexivity | exists old; split; [ assumption | exact E ] ] | | exact (st_off Mint32 m _ 148 _ m1 (eq_sym (Z.add_assoc oo 136 12)) E ltac:(cbn [size_chunk]; lia)) | exact H ]. exact (ini_st 148 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 12)) ltac:(cbn [size_chunk]; lia) E).
   - destruct E as (z & m2 & Wz & S1 & S2). change (4 + 1)%nat with 5%nat in Wz. rewrite w5 in Wz. injection Wz as <-. exact (Ahb m m2 m1 S1 S2 H).
 Qed.
 Lemma tab_sm : forall st l st', In st vm_tab -> v_s st = MARIOS -> succs st = Some l -> In st' l -> v_s st' = MARIOS.
@@ -172,7 +177,7 @@ Lemma istep : forall st w m m1 l st', In st vm_tab -> v_s st = MARIOS -> word_at
 Proof.
   intros st w m m1 l st' I E W S I' F H. destruct (m_at vm_tab m_tab st I E) as (Ix & N). destruct (N l st' S I') as (_ & ->).
   assert (Q : (v_i st <> 13%nat -> IS (nxt (v_i st)) m1) /\ (v_i st = 13%nat -> m1 = m)).
-  { destruct (Z.eq_dec (Z.shiftr w 24) 12) as [O | O]; [ | exact (eff_ini _ w m m1 Ix W O F H) ].
+  { destruct (Z.eq_dec (Z.shiftr w 24) 12) as [O | O]; [ | exact (eff_ini st _ w m m1 I E eq_refl Ix W O F H) ].
     unfold SM.EFF2, EFF in F. cbv zeta in F. rewrite O in F.
     destruct F as [[([Q | [Q | Q]] & _) | [(Q & _) | [(Q & _) | [(Q & _) | [(Q & _) | (_ & F)]]]]] | [(Q & _) | [(Q & _) | [(Q & _) | [(Q & _) | [(Q & _) | (Q & _)]]]]]]; try discriminate Q.
     destruct F as (fid & bfn & fd & t & vr & Nf & Sf & Ff & Ev). split; [ intros _; exact (proj1 (nat_run _ w fid bfn fd m t m1 vr Ix W O Nf Sf Ff Ev H)) | ].
@@ -198,14 +203,14 @@ Qed.
 Theorem mario_cou : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->
   In st vm_tab -> v_s st = MARIOS -> SM.BX.Vo lp pool oo m0 st -> cur m0 -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) ->
   (* QA at the start; or QB, if the frame starts past the call *)
-  (forall m, fr (PRg pool k0) m0 m -> act_kept pool k0 m0 m -> QA m /\ QB m) ->
+  (forall m, fr (PRg pool k0) m0 m -> act_kept pool k0 m0 m -> SM.PRE lp pool bcc k0 m0 m -> QA m /\ QB m) ->
   exists st' bF le m3 t3 le3 m6 out, v_s st' = MARIOS /\ QB m3 /\ SM.BX.Vo lp pool oo m3 st'
     /\ exec_stmt function_entry2 G empty_env le m3 SM.BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m'.
 Proof.
   intros m0 t m' vr st Ev I E V C Gv I0.
-  destruct (SM.slot_run lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 MARIOS IS ISx is_cu (fun _ => Bcu) (fun _ m H => bw_o _ _ _ _ _ (Bbw m H)) is_bw tab_sm
+  destruct (SM.slot_run_g lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 MARIOS IS ISx is_cu (fun _ => Bcu) (fun _ m H => bw_o _ _ _ _ _ (Bbw m H)) is_bw tab_sm
      (SM.srows2 lp H12 pool bco bcc Hp Hco Hcc k0 Hk0 MARIOS IS ISx is_cu (fun _ => Bcu) is_bw m_ops istep inat no30) m0 t m' vr st Ev I E V C Gv) as (st' & bF & le & m3 & t3 & le3 & m6 & out & _ & E' & Q & R).
-  - intros m R A. destruct (I0 m R A) as (X & Y). unfold IS. destruct (v_i st <=? 9)%nat; assumption.
+  - intros m R A Pm. destruct (I0 m R A Pm) as (X & Y). unfold IS. destruct (v_i st <=? 9)%nat; assumption.
   - exists st', bF, le, m3, t3, le3, m6, out. exact (conj E' (conj Q R)).
 Qed.
 End COU.

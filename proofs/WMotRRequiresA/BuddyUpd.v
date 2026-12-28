@@ -538,8 +538,8 @@ Proof.
   assert (I0 : forall m, fr (PRg pool k0) m0 m -> act_kept pool k0 m0 m -> IS2 (v_i st) m).
   { intros m R _. destruct Start as [(-> & Fr) | (-> & Pc)]; [ split; [ exact (start_0 (Dw Fr) Fr m R) | right; split; intros; lia ] | split; [ exact (start_15 Pc m R) | left; split; [ lia | ] ] ].
     intros ch z Z0. apply (fr_load _ m0 m ch _ _ R (gvu _ _ Hp)). intros i Hi (_ & D). cbv beta in D. lia. }
-  destruct (slot_run lp H12 SS pool bco bcc Hp Hco Hcc k0 Hk0 BUDS IS2 IX2 (fun i m m' R => is2_cu i m m' (SlotUpd.cuk_cu pool bcc k0 m m' R)) ix2_cu (fun i m P => istx_cur i m (proj1 P)) (fun i m P => ist_bw i m (proj1 P)) (tab_s2 BUDS bud_ops)
-     (srows2 lp H12 pool bco bcc Hp Hco Hcc k0 Hk0 BUDS IS2 IX2 (fun i m m' R => is2_cu i m m' (SlotUpd.cuk_cu pool bcc k0 m m' R)) ix2_cu (fun i m P => ist_bw i m (proj1 P)) bud_ops
+  destruct (slot_run lp H12 SS pool bco bcc Hp Hco Hcc k0 Hk0 BUDS IS2 IX2 (fun i m m' R => is2_cu i m m' (SlotUpd.ks_cu lp pool bcc k0 m m' R)) ix2_cu (fun i m P => istx_cur i m (proj1 P)) (fun i m P => ist_bw i m (proj1 P)) (tab_s2 BUDS bud_ops)
+     (srows2 lp H12 pool bco bcc Hp Hco Hcc k0 Hk0 BUDS IS2 IX2 (fun i m m' R => is2_cu i m m' (SlotUpd.ks_cu lp pool bcc k0 m m' R)) ix2_cu (fun i m P => ist_bw i m (proj1 P)) bud_ops
        (fun st w m m1 l st' I Q Hw Hs Hin X P => word_step2 _ _ w m m1 (bud_word st l st' I Q Hs Hin) Hw X P)
        (fun s0 w m fid bfn fd t m1 vr A1 A2 A3 A4 P => word_nat s0 w m fid bfn fd t m1 vr A1 A2 A3 A4 (proj1 P)) (fun i _ m _ _ P => word_ff i m (proj1 P)))
      m0 t m' vr st Ev Hst Es HV (bw_o _ _ _ _ _ Bw0) gvu I0) as (st' & bF & le & m3 & t3 & le3 & m6 & out & Hst' & Es' & X3 & HV' & XT & NF & RF).

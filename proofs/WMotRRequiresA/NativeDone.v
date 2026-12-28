@@ -261,7 +261,7 @@ Section ND.
     - (* word 11: try_do_mario_debug_object_spawn *)
       rewrite (ObjPhase.fun_of lp _ _ _ (linked12_LO_debug lp H12) dm_sp bfn fd Hs Hff) in Hev.
       destruct (sp_af G m [] t m1 vres (page_pin st m Es HQ HI) Hev) as (m0 & b & A & F).
-      pose proof (ObjInv.inv_frame lp bm bc0 oc0 SafeB go pool oc bcc Hbcc Hpool Hpg Hbg st0 nb0 X st m m1 HI
+      pose proof (ObjInv.inv_frame_r lp bm bc0 oc0 SafeB go pool oc bcc Hbcc Hpool Hpg Hbg st0 nb0 X st m m1 HI
                     (af_pfrn m m0 b m1 A F)) as HI1.
       split; [ intros l st' Hl Hin; exact (inv_mario_succ st l st' m1 Hst Es HQ Hl Hin HI1) | exact (af_V m m0 b m1 st A F HV) ].
   Qed.

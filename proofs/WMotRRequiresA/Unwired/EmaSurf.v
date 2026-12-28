@@ -111,7 +111,7 @@ Lemma at0 : forall h b o, h = Vptr b o -> MF.node m h b o.
 Proof. intros h b o ->. apply MF.nd_here. Qed.
 
 Hypothesis O : SO m.
-Lemma kpps : same_pps m m'.
+Lemma kpps : same_pps lp m m'.
 Proof.
   intros id b z I S. apply (gsm id b Mint32 z); [ | exact S ]. apply ids_b.
   destruct I as [<- | [<- | [<- | []]]]; vm_compute; reflexivity.

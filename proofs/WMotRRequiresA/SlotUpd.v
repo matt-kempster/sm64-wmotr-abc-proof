@@ -92,6 +92,8 @@ Proof.
 Qed.
 Lemma cuk_cu : forall m m', fr CUk m m' -> fr CU m m'.
 Proof. intros m m'. apply fr_impl. intros b z _ [E | (E & D)]; [ left; exact E | right; split; [ exact E | lia ] ]. Qed.
+Lemma ks_cu : forall m m', BX.PfkN lp pool oo bcc m m' -> fr CU m m'.
+Proof. intros m m' U. exact (cuk_cu m m' (pfk_cu m m' U)). Qed.
 Lemma un_rg : forall (H D : Z -> Prop) m m', Mem.unchanged_on (fun b o => ~ (b = pool /\ H (o - oo))) m m' -> (forall i, H i -> D i) -> fr (Rgs D) m m'.
 Proof.
   intros H D m m' U I. split; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | ]. apply (Mem.unchanged_on_implies _ _ _ _ U).
@@ -114,7 +116,8 @@ Proof.
 Qed.
 Variable IST : nat -> mem -> Prop.         (* before the word *)
 Variable ISTx : nat -> mem -> Prop.        (* once the script ends the frame *)
-Hypothesis Icu : forall i m m', fr CUk m m' -> IST i m -> IST i m'.
+(* the handler's own frame, with the values it stores (nvB) *)
+Hypothesis Icu : forall i m m', BX.PfkN lp pool oo bcc m m' -> IST i m -> IST i m'.
 Hypothesis Xcu : forall i m m', fr CU m m' -> ISTx i m -> ISTx i m'.
 Hypothesis Xcur : forall i m, ISTx i m -> cur m.
 Record BW (m : mem) : Prop := { bw_s : scr_ok G m; bw_c : cmdtab_ok G m; bw_o : cur m; bw_b : bhv_at G pool m k0; bw_3 : bh3_ok G m }.
@@ -151,7 +154,7 @@ Lemma step_i : forall st w m m1 m' l st', In st vm_tab -> v_s st = S0 -> word_at
   EFF (v_i st) w m m1 -> IST (v_i st) m -> Z.shiftr w 24 <> 9 -> BX.PfkN lp pool oo bcc m1 m' -> IST (v_i st') m'.
 Proof.
   intros st w m m1 m' l st' Hst HQ Hw Hs Hin E HI N U. rewrite HQ in Hw. pose proof (Istep st w m m1 l st' Hst HQ Hw Hs Hin E HI) as Q.
-  destruct (Z.eqb_spec (Z.shiftr w 24) 9) as [E9 | _]; [ contradiction | ]. exact (Icu _ _ _ (pfk_cu _ _ U) Q).
+  destruct (Z.eqb_spec (Z.shiftr w 24) 9) as [E9 | _]; [ contradiction | ]. exact (Icu _ _ _ U Q).
 Qed.
 Lemma fin_ : forall op st w m m1 m' l st', Z.shiftr w 24 = op -> op <> 9 -> In st vm_tab -> v_s st = S0 -> word_at (v_s st) (v_i st) = Some w -> succs st = Some l -> In st' l ->
   VM m' st' -> IST (v_i st) m -> BX.PfkN lp pool oo bcc m1 m' -> EFF (v_i st) w m m1 ->
@@ -226,7 +229,7 @@ Proof.
   destruct (BX.ctl_step lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg scr_pool bco Npg 9 BS.f_bhv_cmd_end_loop 1 m st w t m' vr ltac:(unfold BX.ctl_handler; do 7 right; left; split; [ reflexivity | split; reflexivity ])
     Hst (bw_s _ B) HV (bw_o _ B) Hw Ho Hev) as (l1 & st' & Hs & Hin & HV' & _ & -> & U).
   exists l1, st'. split; [ exact Hs | split; [ exact Hin | split; [ exact HV' | split ] ] ].
-  - change (ISTx (v_i st') m'). apply (Xcu _ _ _ (pf_cu _ _ U)). pose proof Hw as Hw'. rewrite HQ in Hw'.
+  - change (ISTx (v_i st') m'). apply (Xcu _ _ _ (ks_cu _ _ U)). pose proof Hw as Hw'. rewrite HQ in Hw'.
     assert (EF : EFF (v_i st) w m m) by (left; exact (conj (or_intror (or_intror Ho)) eq_refl)).
     pose proof (Istep st w m m l1 st' Hst HQ Hw' Hs Hin EF HI) as Q. rewrite Ho in Q. exact Q.
   - right. split; [ reflexivity | ]. right. right. left. reflexivity.
@@ -234,7 +237,7 @@ Qed.
 Lemma srow12 : row 12.
 Proof.
   apply (BX.row_call_native lp H12 bco pool oo Hoc Npg bcc Hcc Nbp Nbg bco Npg INV INVx QL (fun s m HI => conj (bw_s _ (Ibw _ _ HI)) (bw_c _ (Ibw _ _ HI)))
-    (fun s m m' H U => Icu _ m m' (pfk_cu _ _ U) H)).
+    (fun s m m' H U => Icu _ m m' U H)).
   intros m st w fid bfn fd t m1 vr HI HV Hst HQ Hw Ho Ha Hfs Hff Hev. cbv beta in *. rewrite HQ in Ha, Hw.
   split; [ | exact (Inat st w m fid bfn fd t m1 vr Hst HQ Hw Ho HI Ha Hfs Hff Hev st Hst HV) ].
   intros l1 st' Hs Hin.
@@ -294,7 +297,7 @@ Proof.
   apply RA.seq_inv in XR as [(r1 & re1 & rm1 & r2 & Y1 & Y2) | (Y1 & Xn)]; [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y1 eq_refl)) ].
   apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N1) in Y1.
   destruct (BX.copyin lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg _ _ _ _ _ _ st Y1 (bw_o _ (Ibw _ _ I1)) V1 Hst) as (_ & HVc & Uc).
-  pose proof (Icu _ _ _ (pfk_cu _ _ Uc) I1) as I2.
+  pose proof (Icu _ _ _ Uc I1) as I2.
   assert (Lp : forall le mx tx le' mz out, exec_stmt function_entry2 G (PTree.set BS._filler (bF, tarray tuchar 4) empty_env) le mx BX.DLOOP tx le' mz out ->
     VM mx st -> IST (v_i st) mx -> out = Out_normal /\ exists st', In st' vm_tab /\ v_s st' = S0 /\ VM mz st' /\ ISTx (v_i st') mz).
   { intros lx mx tx ly mz ox Y V I. apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N2) in Y.
