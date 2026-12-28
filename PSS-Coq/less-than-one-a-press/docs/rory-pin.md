@@ -1,6 +1,6 @@
 # Rory Coughlan’s guardrail pin on Princess’s Secret Slide
 
-**[The local sustained minimum](../instrumentation/fast-reset/pin_survival.md)** The calculator excludes every slower first paired contact than +281.6334228515625 for one uninterrupted, fixed-facing positive brake that stays in the corner. The prepared line reaches +315.200012. The unrestricted gameplay problem remains open.
+**[The local sustained minimum](pin-sustain.md)** The calculator excludes every slower first paired contact than +281.6334228515625 for one uninterrupted, fixed-facing positive brake that stays in the corner. The prepared line reaches +315.200012. The unrestricted gameplay problem remains open.
 
 **[Can the +281.884 return turn into a brake?](pin-return-tests.md)** Mario is already moving uphill when he reaches the corner. Rocq excludes an immediate repeat of the pair at yaw −8901 for forward speeds through +512 on the ordinary road step. The exact geometric repeat thresholds over all headings are +135.286621 after a lower pair and +281.848022 after an upper pair. A slower approach can still miss contacts. The global minimum remains open.
 

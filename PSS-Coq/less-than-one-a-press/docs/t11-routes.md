@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Sustaining Rory’s pin](pin-sustain.md)** For a fixed heading and one continuous forward brake in the local rectangle on 1220 and 1541, the interval calculator establishes a sharp first-contact minimum of +281.6334228515625. Rocq shows that slower charges cannot skip the tested speed range and proves exact horizontal thresholds for three and four consecutive pairs. Approaches that change action or leave the corner remain open.
+
 **[The backward approach to Rory’s corner](../instrumentation/fast-reset/pin_backward_inputs.md)** The −284.689056 arrival on 1541 is real in both A histories. The proposed turn would reverse travel by about 166°. The tested late inputs still fall. Even an arbitrary sequence of nearby ordinary reflections needs at least 23 updates to reach that heading range in the larger search square. The early brake can reverse speed at 1212 but leaves only +89.160.
 
 **[Can the +281.884 return turn into a brake?](pin-return-tests.md)** Mario is already moving uphill when he reaches the corner. Rocq excludes an immediate repeat of the pair at yaw −8901 for forward speeds through +512 on the ordinary road step. The exact geometric repeat thresholds over all headings are +135.286621 after a lower pair and +281.848022 after an upper pair. A slower approach can still miss contacts. The global minimum remains open.

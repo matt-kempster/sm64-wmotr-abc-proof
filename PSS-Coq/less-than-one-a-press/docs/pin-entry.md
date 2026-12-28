@@ -1,5 +1,7 @@
 # How slowly can Mario enter Rory’s guardrail pin?
 
+**[The newer sustained-entry check](pin-sustain.md)** covers all headings and starting positions within the local braking model. Its first-contact minimum agrees with this example. The new Rocq result extends the +282.642944 four-pair threshold beyond the particular quarter-two point used here.
+
 Start a little way uphill with the brakes already on. At **+281.507232666015625**, Mario slides into the corner on the fourth quarter of his first movement. He misses some of the next wall contacts, spends seven updates ending on floor 1220 and then settles into the same alternating wall pushes used to build speed in Rory Coughlan’s recording. With A inherited he reaches **+315.20001220703125**. The initial position, action, speed and facing are supplied. Reaching that approach from the window and collecting the box star from this charge are both open.
 
 [Route report](t11-routes.md) · [Rory’s original approach](rory-pin.md) · [Rocq proof](../proofs/PinEntry.v) · [Calculator](../instrumentation/fast-reset/pin_window.cpp) · [JP comparison](../instrumentation/fast-reset/rory_minimum.py)
