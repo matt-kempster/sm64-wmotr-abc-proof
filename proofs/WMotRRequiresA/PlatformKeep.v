@@ -190,7 +190,7 @@ Section Link.
         * rewrite (LD _ _ _ NbD (safeb_not_bm lp init bm bc oc0 SafeB Hspawn HSafeB_syms b Sb)) in Hl.
           exact Hl.
       + apply maud_w_syms. intros ch id b z Hin Hs'.
-        destruct (sym_apart bD _ _ HbD Hs' (maud_ids_ne _ _ Hin eq_refl) (maud_ids_ne _ _ Hin eq_refl)) as (N1 & N2).
+        destruct (sym_apart bD _ _ HbD Hs' (ltac:(apply (maud_ids_ne _ _ Hin); reflexivity)) (ltac:(apply (maud_ids_ne _ _ Hin); reflexivity))) as (N1 & N2).
         exact (LD ch b z N1 N2).
   Qed.
 

@@ -1009,15 +1009,15 @@ Section HeightLinked12.
              (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM) Hbm_sym
              (mwf_window_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0)
              (MovLeaves.mov_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf Hls_row Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (StatLeaves.sta_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf Hls_row Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (StatLeaves.obj_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf Hls_row Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (StatLeaves.cut_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf Hls_row Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (IntLeaves.int_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf Hls_row Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              Hdma_floor Hsqrtf Hsqrtf_float).
   Qed.
 

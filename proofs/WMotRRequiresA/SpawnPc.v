@@ -255,7 +255,7 @@ Section PC.
           unfold misc_ids. apply in_or_app. right. exact (MtxfBody.mem_id_In _ _ Hkt).
         * rewrite (LM _ _ H) in L by (first [ cbn; tauto | vm_compute; discriminate ]). exact L.
       + apply maud_w_syms. intros ch id x z Hin H.
-        apply (LM _ _ H); [ | exact (maud_ids_ne _ _ Hin eq_refl) ].
+        apply (LM _ _ H); [ | exact (ltac:(apply (maud_ids_ne _ _ Hin); reflexivity)) ].
         cbn in Hin. cbn. tauto.
   Qed.
 
