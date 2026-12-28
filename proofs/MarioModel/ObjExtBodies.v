@@ -891,6 +891,7 @@ Section ObjExtRows.
         * apply (R7 b ofs b' o' Hs). cbn.
           rewrite <- Hld. symmetry.
           eapply Mem.load_store_other; [ exact Hst | exact Hdis ].
+      + exact (maud_w_store_np _ _ _ _ _ _ _ Hst Hnp).
   Qed.
 
   (* 2026-11-02: a SafeB-pointer store into such a global keeps them too
@@ -898,11 +899,12 @@ Section ObjExtRows.
      (TRUST 2.2) stores gGfxPool's buffer into sSegmentTable. *)
   Lemma safe_store_pres : forall g bg ch z v m1 m2,
       mem_id g mwf_syms = false -> Genv.find_symbol (lp_ge lp) g = Some bg ->
+      ~ maud_blk (lp_ge lp) maud_ids bg ->
       (forall bb oo, v = Vptr bb oo -> SafeB bb) ->
       Mem.store ch m1 bg z v = Some m2 ->
       ow_facts bm MWF m1 -> ow_facts bm MWF m2.
   Proof.
-    intros g bg ch z v m1 m2 Hg Hfs Hsv Hst (Hvb & Hsat & HM).
+    intros g bg ch z v m1 m2 Hg Hfs Hna Hsv Hst (Hvb & Hsat & HM).
     pose proof Hspawn as (init & _ & Hbm & Hbc & _).
     assert (Hne : forall id b, mem_id id mwf_syms = true ->
                  Genv.find_symbol (lp_ge lp) id = Some b -> bg <> b)
@@ -940,6 +942,7 @@ Section ObjExtRows.
         * apply (R7 b ofs b' o' Hs). cbn.
           rewrite <- Hld. symmetry.
           eapply Mem.load_store_other; [ exact Hst | exact Hdis ].
+      + exact (maud_w_store_other _ _ _ _ _ _ _ Hst Hna).
   Qed.
 
   Lemma ast_store_pres : forall lv rhs le m t le' m' out,

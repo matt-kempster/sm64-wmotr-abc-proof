@@ -240,7 +240,7 @@ Section PC.
     assert (Hbc_bm : bc <> bm) by (apply (SNE _ _ _ _ Hbc_sym Hbm_sym); vm_compute; discriminate).
     split; [ unfold Mem.valid_block; rewrite NB; exact Hv | split ].
     - intros v L. rewrite LBM in L. exact (Hnt v L).
-    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm g g1); [ | | | exact R7' | exact M ].
+    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm g g1); [ | | | exact R7' | | exact M ].
       + intros b H. unfold Mem.valid_block. rewrite NB. exact H.
       + intros v L. rewrite LBM in L. exact (mwf_real_inp lp bm bc oc0 SafeB g M v L).
       + intros ch x ofs v Hx L.
@@ -254,6 +254,9 @@ Section PC.
           rewrite (LM _ _ H) in L; [ exact L | | exact A2 ].
           unfold misc_ids. apply in_or_app. right. exact (MtxfBody.mem_id_In _ _ Hkt).
         * rewrite (LM _ _ H) in L by (first [ cbn; tauto | vm_compute; discriminate ]). exact L.
+      + apply maud_w_syms. intros ch id x z Hin H.
+        apply (LM _ _ H); [ | exact (maud_ids_ne _ _ Hin eq_refl) ].
+        cbn in Hin. cbn. tauto.
   Qed.
 
   (* ---- the A gate ---- *)

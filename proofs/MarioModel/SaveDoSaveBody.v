@@ -378,7 +378,8 @@ Section SDS.
     \/ Genv.find_symbol ge interaction._sInteractionHandlers = Some b
     \/ (exists gid, mem_id gid knockback_table_ids = true
                     /\ Genv.find_symbol ge gid = Some b)
-    \/ Genv.find_symbol ge mario._gMarioAnimsBuf = Some b.
+    \/ Genv.find_symbol ge mario._gMarioAnimsBuf = Some b
+    \/ maud_blk ge maud_ids b.
 
   (* a block nothing the carried facts read *)
   Definition harm (b : block) : Prop :=
@@ -390,7 +391,8 @@ Section SDS.
     intros gid b Hg Hfs.
     destruct (sd_glob gid b Hg Hfs) as (B1 & B2 & B3).
     split; [ exact B1 | split; [ exact B2 | split; [ exact B3 | ] ] ].
-    intros [F | [F | [F | [(g2 & Hg2 & F) | F]]]];
+    intros [F | [F | [F | [(g2 & Hg2 & F) | [F | F]]]]];
+      [ | | | | | exact (maud_sym ge gid b (stored_globals_not_aud _ Hg) Hfs F) ];
       (eapply Genv.global_addresses_distinct; [ | exact Hfs | exact F | reflexivity ]);
       intro E; subst.
     - rewrite stored_globals_not_gms in Hg; discriminate.
@@ -407,12 +409,13 @@ Section SDS.
     split; [ intro E; subst; exact (Hnv Vbm) | ].
     split; [ intro E; subst; exact (Hnv Vbc) | ].
     split; [ intro S; exact (Hnv (Vsafe _ S)) | ].
-    intros [F | [F | [F | [(g2 & Hg2 & F) | F]]]].
+    intros [F | [F | [F | [(g2 & Hg2 & F) | [F | F]]]]].
     - exact (Hnv (Vgms _ F)).
     - exact (Hnv (Vgt _ F)).
     - exact (Hnv (Vtb _ F)).
     - exact (Hnv (Vkt _ _ Hg2 F)).
     - exact (Hnv (proj2 (proj2 (proj2 (mwf_real_anim_blk lp bm bc oc0 SafeB m b M F))))).
+    - exact (Hnv (proj2 (proj2 (proj2 (mwf_real_aud_blk lp bm bc oc0 SafeB m b M F))))).
   Qed.
 
   (* THE BRICK: a change confined to harm blocks keeps the carried facts *)
@@ -430,7 +433,7 @@ Section SDS.
     - eapply action_sat_unchanged_on; [ | exact Vb | exact AS ].
       eapply Mem.unchanged_on_implies; [ exact UO | ].
       intros b z [-> _] _. exact NHbm.
-    - apply (MWF_real_transfer lp bm bc oc0 SafeB sd_Hbc_bm m m'); [ | | | | exact M ].
+    - apply (MWF_real_transfer lp bm bc oc0 SafeB sd_Hbc_bm m m'); [ | | | | | exact M ].
       + intros b Hv. eapply Mem.valid_block_unchanged_on; eauto.
       + intros v Hld. pose proof M as (_ & R1 & _). apply R1.
         rewrite <- Hld. symmetry. exact (Lsame _ _ _ Vbm NHbm).
@@ -447,12 +450,14 @@ Section SDS.
                          exists gid; split; [ exact Hg | exact F ] ].
         * apply Lsame;
             [ exact (proj2 (proj2 (proj2 (mwf_real_anim_blk lp bm bc oc0 SafeB m b M F))))
-            | intros (_ & _ & _ & W); apply W; right; right; right; right; exact F ].
+            | intros (_ & _ & _ & W); apply W; do 4 right; left; exact F ].
       + intros b ofs b' o' Hs Hld.
         pose proof M as (_ & _ & _ & _ & _ & _ & _ & R7 & _).
         apply (R7 b ofs b' o' Hs). cbn in Hld |- *.
         rewrite <- Hld. symmetry.
         apply Lsame; [ exact (Vsafe _ Hs) | intros (_ & _ & H & _); exact (H Hs) ].
+      + apply (mwf_real_aud_keep lp bm bc oc0 SafeB m m' M). intros ch b z Hb (_ & _ & _ & V).
+        apply Lsame; [ exact V | intros (_ & _ & _ & W); apply W; do 5 right; exact Hb ].
   Qed.
 
   Lemma harm_change_blk : forall m m' (P : block -> Z -> Prop),

@@ -826,6 +826,7 @@ Section XW.
   Proof.
     intros dm nb0 lv tc e l r le m t le' m' out HN HEI Hok HP Hx Hi.
     unfold kp_stored in Hok. apply andb_prop in Hok as [Hbv Hcl].
+    apply andb_prop in Hbv as [Hbv _].
     pose proof HNL as (_ & Hsafe_nl & _).
     inv Hx.
     lazymatch goal with Hlv : eval_lvalue _ _ _ _ _ ?loc _ _ |- _ =>

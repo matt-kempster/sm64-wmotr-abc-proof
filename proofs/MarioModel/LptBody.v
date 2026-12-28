@@ -459,14 +459,16 @@ Section LptFrame.
                   /\ (Genv.find_symbol (lp_ge lp) interaction._sInteractionHandlers = Some b -> False)
                   /\ (forall gid, mem_id gid knockback_table_ids = true ->
                         Genv.find_symbol (lp_ge lp) gid = Some b -> False)
-                  /\ (Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some b -> False)).
+                  /\ (Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some b -> False)
+                  /\ ~ maud_blk (lp_ge lp) maud_ids b).
     { intros b z Hw. destruct (CL b z Hw) as [[S _] | (gid & Hg & Hfs)].
       - split; [ exact (HSafeB_not_bm _ S) | split; [ intro E; subst; exact (HSafeB_not_bc S) | ] ].
         split; [ intro F; exact (proj2 (proj2 (Hgms_blk _ F)) S) | ].
         split; [ intro F; exact (proj2 (proj2 (Hgtimer_blk _ F)) S) | ].
         split; [ intro F; exact (proj2 (proj2 (Htable_blk _ F)) S) | ].
         split; [ intros gid Hg F; exact (proj2 (proj2 (Hktab_blk _ _ Hg F)) S) | ].
-        intro F. exact (proj1 (proj2 (proj2 (mwf_real_anim_blk lp bm bc oc0 SafeB m b M F))) S).
+        split; [ intro F; exact (proj1 (proj2 (proj2 (mwf_real_anim_blk lp bm bc oc0 SafeB m b M F))) S) | ].
+        exact (mwf_real_aud_safe lp bm bc oc0 SafeB m b M S).
       - destruct (Hglob_blk _ _ Hg Hfs) as (B1 & B2 & _).
         split; [ exact B1 | split; [ exact B2 | ] ].
         split; [ intro F; eapply Genv.global_addresses_distinct; [ | exact Hfs | exact F | reflexivity ];
@@ -477,6 +479,7 @@ Section LptFrame.
                  intro E; subst gid; rewrite stored_globals_not_itab in Hg; discriminate | ].
         split; [ intros gid2 Hg2 F; eapply Genv.global_addresses_distinct; [ | exact Hfs | exact F | reflexivity ];
                  intro E; subst gid2; rewrite (stored_globals_not_ktab _ Hg2) in Hg; discriminate | ].
+        split; [ | exact (maud_sym _ gid b (stored_globals_not_aud _ Hg) Hfs) ].
         intro F. eapply Genv.global_addresses_distinct; [ | exact Hfs | exact F | reflexivity ].
         intro E; subst gid; rewrite stored_globals_not_anim in Hg; discriminate. }
     pose proof SP as (NB & PP).
@@ -499,11 +502,11 @@ Section LptFrame.
     - eapply action_sat_unchanged_on; [ | exact Vb | exact AS ].
       eapply Mem.unchanged_on_implies; [ exact UO | ].
       intros b z [Eb _] _ Hw. exact (proj1 (Wb b z Hw) Eb).
-    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm m m'); [ exact Hval | | | | exact M ].
+    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm m m'); [ exact Hval | | | | | exact M ].
       + intros v Hld. pose proof M as (_ & R1 & _). apply R1.
         rewrite <- Hld. symmetry. apply Lsame. intros i _ Hw. exact (proj1 (Wb _ _ Hw) eq_refl).
       + intros ch b ofs v Hrow Hld. rewrite <- Hld. symmetry. apply Lsame.
-        intros i _ Hw. destruct (Wb _ _ Hw) as (B1 & B2 & B3 & B4 & B5 & B6 & B7).
+        intros i _ Hw. destruct (Wb _ _ Hw) as (B1 & B2 & B3 & B4 & B5 & B6 & B7 & _).
         destruct Hrow as [ [Eb _] | [ Eb | [ F | [ F | [ F | [ (gid & Hg & F) | F ] ] ] ] ] ].
         * exact (B1 Eb).
         * exact (B2 Eb).
@@ -523,6 +526,9 @@ Section LptFrame.
         * left. eapply Mem.unchanged_on_contents; [ exact UO | exact Hnw | ].
           apply PP. pose proof (Mem.load_valid_access _ _ _ _ _ Hld) as [RP _].
           eapply Mem.perm_implies; [ apply RP; exact Hi | constructor ].
+      + apply (mwf_real_aud_keep lp bm bc oc0 SafeB m m' M). intros ch b z Hb _.
+        apply Lsame. intros i _ Hw.
+        exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (Wb _ _ Hw))))))) Hb).
   Qed.
 
   Hypothesis Hlink : linked12 lp.

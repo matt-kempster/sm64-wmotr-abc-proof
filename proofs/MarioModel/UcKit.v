@@ -256,8 +256,24 @@ Definition mode_ok (dm dme : bool) (pcs : list kcls) : bool :=
 
 Definition kp_setd dm lv gs tc (id : ident) (a : expr) : bool :=
   kle (kxd dm lv gs tc a) (tc id).
+(* 2026-12-28 (MWF_real's R15): the lvalue's root is a global that is not one
+   of load_sequence's audio blocks *)
+Definition lv_na (lv : list ident) (l : expr) : bool :=
+  match SaveFileBody.groot_l l with
+  | Some g => negb (mem_id g lv) && negb (mem_id g maud_ids)
+  | None => false
+  end.
+
+(* a store at a kW lvalue (which may lie in the audio state) puts in no
+   pointer, or its root is not audio *)
+Definition kaud_ok dm lv gs tc (l r : expr) : bool :=
+  match klvd dm lv gs tc l with
+  | kW => (kle (kxd dm lv gs tc r) kN || nonptr_scalar (typeof l)) || lv_na lv l
+  | _ => true
+  end.
+
 Definition kp_stored dm lv gs tc (l r : expr) : bool :=
-  MtxfBody.is_byval (typeof l) &&
+  MtxfBody.is_byval (typeof l) && kaud_ok dm lv gs tc l r &&
   match klvd dm lv gs tc l with
   | kS => kle (kxd dm lv gs tc r) kS || nonptr_scalar (typeof l)
   | kL => dm || kle (kxd dm lv gs tc r) kW || nonptr_scalar (typeof l)
@@ -846,9 +862,10 @@ Section UK.
         upc nb0 c b ->
         (forall K', kle K K' || nonptr_scalar ty = true ->
            uvok nb0 K' vv /\ (K' = kN \/ nonptr_scalar ty = true -> forall bb oo, vv <> Vptr bb oo)) ->
+        (c = kW -> (forall bb oo, vv <> Vptr bb oo) \/ ~ maud_blk ge maud_ids b) ->
         Mem.store ch m b z vv = Some m' -> UInv dm nb0 m -> UInv dm nb0 m'.
     Proof.
-      intros c ch m b z vv m' K ty Hc Hp Hval Hst Hi.
+      intros c ch m b z vv m' K ty Hc Hp Hval Hau Hst Hi.
       destruct c; try discriminate Hc.
       - destruct (Hval kS Hc) as (Hv & _).
         exact (u_store_safe nb0 HN _ _ _ _ _ _ _ Hp Hv Hst Hi).
@@ -882,7 +899,10 @@ Section UK.
             intros _. exact (kle_vok _ _ _ _ _ _ _ (eq_refl : kle kS kW = true) Hv).
         + destruct Hp as (g & Hg & Hng). destruct Hi as (Hf & Hnb & HL).
           destruct (hn_base _ HN) as (_ & _ & Hn_glob).
-          split; [ exact (ObjExtBodies.safe_store_pres lp bm bc oc0 SafeB Hspawn g b ch z vv m m' Hng Hg Hv Hst Hf) | split ].
+          split; [ destruct (Hau eq_refl) as [Hnp | Hna];
+                   [ exact (ObjExtBodies.np_store_pres lp bm bc oc0 SafeB Hspawn g b ch z vv m m' Hng Hg Hnp Hst Hf)
+                   | exact (ObjExtBodies.safe_store_pres lp bm bc oc0 SafeB Hspawn g b ch z vv m m' Hng Hg Hna Hv Hst Hf) ]
+                 | split ].
           * rewrite (Mem.nextblock_store _ _ _ _ _ _ Hst). exact Hnb.
           * intros Hd. exact (u_rl_other nb0 _ _ _ _ _ _ (Hn_glob _ _ Hg) Hst (HL Hd)).
     Qed.
@@ -894,20 +914,34 @@ Section UK.
     Proof.
       intros l r le m t le' m' out Hok HP Hx Hi.
       unfold kp_stored in Hok. apply andb_prop in Hok as [Hbv Hcl].
+      apply andb_prop in Hbv as [Hbv Hao].
       inv Hx.
       lazymatch goal with Hlv : eval_lvalue _ _ _ _ _ ?loc _ _ |- _ =>
         pose proof (ub_lv _ _ _ _ _ _ HP Hi Hlv) as Hpc end.
       match goal with Hre : eval_expr _ _ _ _ r ?v2, Hc : sem_cast ?v2 _ _ _ = Some ?vv |- _ =>
         pose proof (fun K' H => ustore_val K' _ _ _ _ _ _ HP Hi Hre Hc H) as Hval end.
+      lazymatch goal with Hlv : eval_lvalue _ _ _ _ _ ?loc _ _, Hc : sem_cast _ _ _ _ = Some ?vv |- _ =>
+        assert (Hau : klvd dm lv gs tc l = kW ->
+                      (forall bb oo, vv <> Vptr bb oo) \/ ~ maud_blk ge maud_ids loc)
+          by (intros Ek; unfold kaud_ok in Hao; rewrite Ek in Hao;
+              apply orb_true_iff in Hao as [Hao | Hao];
+              [ left; apply (proj2 (Hval kN Hao)); left; reflexivity
+              | right; unfold lv_na in Hao;
+                destruct (SaveFileBody.groot_l l) as [g |] eqn:Eg; [ | discriminate Hao ];
+                apply andb_prop in Hao as [Hnl Hna]; apply negb_true_iff in Hnl, Hna;
+                refine (maud_sym ge g loc Hna (SaveFileBody.groot_l_blk_env _ _ _ _ _ _ _ _ _ Eg _ Hlv));
+                destruct (e ! g) as [[b0 ty0] |] eqn:E0; [ | reflexivity ];
+                rewrite (proj1 (proj1 HEI _ _ _ E0)) in Hnl; discriminate Hnl ]) end.
       match goal with Ha : assign_loc _ _ _ _ _ _ _ _ |- _ => inv Ha end.
       - match goal with Hst : Mem.storev _ _ _ _ = Some _ |- _ =>
-          unfold Mem.storev in Hst; exact (ub_store_mem _ _ _ _ _ _ _ _ _ Hcl Hpc Hval Hst Hi) end.
+          unfold Mem.storev in Hst; exact (ub_store_mem _ _ _ _ _ _ _ _ _ Hcl Hpc Hval Hau Hst Hi) end.
       - unfold MtxfBody.is_byval in Hbv.
         match goal with Hc : access_mode _ = By_copy |- _ => rewrite Hc in Hbv; discriminate Hbv end.
       - match goal with Hb : store_bitfield _ _ _ _ _ _ _ _ _ _ |- _ => inv Hb end.
         match goal with Hst : Mem.storev _ _ _ _ = Some _ |- _ =>
           unfold Mem.storev in Hst;
-          refine (ub_store_mem _ _ _ _ _ _ _ _ _ Hcl Hpc _ Hst Hi) end.
+          refine (ub_store_mem _ _ _ _ _ _ _ _ _ Hcl Hpc _ (fun _ => or_introl _) Hst Hi) end;
+          [ | intros bb oo E; discriminate E ].
         intros K' _. split; [ intros bb oo E; discriminate E | intros _ bb oo E; discriminate E ].
     Qed.
 

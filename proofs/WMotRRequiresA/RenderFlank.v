@@ -138,10 +138,11 @@ Section MwfStore.
   Lemma mwf_store_apart : forall mm ch b z v mm',
     MWF mm -> b <> bm -> b <> bc ->
     (forall id gb, mwf_watched id -> Genv.find_symbol (lp_ge lp) id = Some gb -> gb <> b) ->
+    ~ maud_blk (lp_ge lp) maud_ids b ->
     (forall b' o', v = Vptr b' o' -> SafeB b') ->
     Mem.store ch mm b z v = Some mm' -> MWF mm'.
   Proof.
-    intros mm ch b z v mm' M Hbm Hbc Hw Hsafe Hst.
+    intros mm ch b z v mm' M Hbm Hbc Hw Hna Hsafe Hst.
     apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm mm mm'); [ .. | exact M ].
     - intros b0 Hv. eapply Mem.store_valid_block_1; eauto.
     - intros v0 Hld. pose proof M as (_ & R1 & _). apply R1.
@@ -167,6 +168,7 @@ Section MwfStore.
       + apply (R7 b1 ofs b' o' Hs). cbn [Mem.loadv].
         rewrite <- Hld. symmetry.
         eapply Mem.load_store_other; [ exact Hst | exact Hdis ].
+    - exact (maud_w_store_other _ _ _ _ _ _ _ Hst Hna).
   Qed.
 End MwfStore.
 
@@ -247,6 +249,13 @@ Section RenderOk.
           intros id gb Hw Hfs E. subst gb. exact (mwf_watched_not_safe id mb Hw Hfs Smb).
         - exact (render_gvar_apart id b Hin Hfs). }
       destruct Hap as (Hbm & Hbc & Hw).
+      assert (Hna : ~ maud_blk (lp_ge lp) maud_ids b).
+      { destruct Hloc as [(-> & _) | (id & Hin & Hfs & _)].
+        - exact (mwf_real_aud_safe lp bm bc oc0 SafeB m1 mb HM Smb).
+        - refine (maud_sym _ id b _ Hfs).
+          assert (T : forallb (fun g => negb (mem_id g maud_ids)) render_gvars = true)
+            by (vm_compute; reflexivity).
+          apply negb_true_iff. exact (proj1 (forallb_forall _ _) T id Hin). }
       (* a stored pointer is SafeB: read from Mario's object or the header *)
       assert (Hsv : forall b' o', v = Vptr b' o' -> SafeB b').
       { intros b' o' Ev. destruct (Hval b' o' Ev) as (b0 & o0 & Hl & Hb0).
@@ -256,7 +265,7 @@ Section RenderOk.
       + eapply Mem.store_valid_block_1; eauto.
       + intros a Hl. apply Hs. rewrite <- Hl. symmetry.
         eapply Mem.load_store_other; [ exact Hst | left; congruence ].
-      + exact (mwf_store_apart lp bm bc oc0 SafeB Hbc_bm m1 ch b z v m2 HM Hbm Hbc Hw Hsv Hst).
+      + exact (mwf_store_apart lp bm bc oc0 SafeB Hbc_bm m1 ch b z v m2 HM Hbm Hbc Hw Hna Hsv Hst).
   Qed.
 
   (* the animFrame range on the link (RenderSet.gsag_frame): with no

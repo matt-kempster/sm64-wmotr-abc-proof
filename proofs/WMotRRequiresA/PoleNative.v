@@ -210,7 +210,7 @@ Section Keep.
     { destruct Ok as (Hv & Hs & HM).
       split; [ exact (Hval _ Hv) | split ].
       - intros v Hl. apply Hs. rewrite <- Hl. symmetry. apply LM. left. cbn. lia.
-      - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm g g1); [ exact Hval | | | | exact HM ].
+      - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm g g1); [ exact Hval | | | | | exact HM ].
         + pose proof HM as (_ & R1 & _). intros v Hl. apply R1. rewrite <- Hl. symmetry. apply LM. left. cbn. lia.
         + intros ch b ofs v Hrow Hl. rewrite <- Hl. symmetry.
           destruct Hrow as [ (-> & Hc') | Hrow ].
@@ -230,7 +230,8 @@ Section Keep.
           destruct (Mem.load_pointer_store _ _ _ _ _ _ _ _ _ _ _ St Hld) as [ (Evv & _) | Hdis ].
           * discriminate Evv.
           * apply (R7 b ofs b' o' Sb). cbn.
-            rewrite <- Hld. symmetry. eapply Mem.load_store_other; [ exact St | exact Hdis ]. }
+            rewrite <- Hld. symmetry. eapply Mem.load_store_other; [ exact St | exact Hdis ].
+        + apply (maud_w_store_np _ _ _ _ _ _ _ St). intros bb oo E. discriminate E. }
     assert (Hphi1 : phiw lp bm g1).
     { pose proof Hphi as (_ & _ & _ & Hf & _).
       pose proof Hf as (Hgn & (d & FWF) & FD).

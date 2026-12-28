@@ -2487,7 +2487,8 @@ Section POLL.
       /\ ~ Genv.find_symbol G interaction._gGlobalTimer = Some b
       /\ ~ Genv.find_symbol G interaction._sInteractionHandlers = Some b
       /\ ~ (exists gid, mem_id gid knockback_table_ids = true /\ Genv.find_symbol G gid = Some b)
-      /\ ~ Genv.find_symbol G mario._gMarioAnimsBuf = Some b.
+      /\ ~ Genv.find_symbol G mario._gMarioAnimsBuf = Some b
+      /\ ~ maud_blk G maud_ids b.
   Proof.
     intros id b Hg Hs.
     destruct (SaveDoSaveBody.harm_sglob lp bm bc oc0 SafeB HSafeB_syms Hspawn id b Hg Hs)
@@ -2497,7 +2498,8 @@ Section POLL.
     split; [ intro F; apply W; right; left; exact F | ].
     split; [ intro F; apply W; right; right; left; exact F | ].
     split; [ intro F; apply W; right; right; right; left; exact F | ].
-    intro F; apply W; right; right; right; right; exact F.
+    split; [ intro F; apply W; do 4 right; left; exact F | ].
+    intro F; apply W; do 5 right; exact F.
   Qed.
 
   (* the globals read_controller_inputs writes (its footprint, from the

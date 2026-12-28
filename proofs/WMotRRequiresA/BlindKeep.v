@@ -90,7 +90,7 @@ Section BK.
   Proof.
     intros (Hv & Hnt & M). split; [ exact (vb _ Hv) | split ].
     - intros v L. rewrite (ld _ _ _ Mbm) in L. exact (Hnt v L).
-    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm m m' vb); [ | | | exact M ].
+    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm m m' vb); [ | | | | exact M ].
       + intros v L. rewrite (ld _ _ _ Mbm) in L. exact (mwf_real_inp lp bm bc oc0 SafeB m M v L).
       + intros ch x ofs v Hx L. rewrite ld in L; [ exact L | ].
         destruct Hx as [ (-> & _) | [ -> | [ H | [ H | [ H | [ (gid & _ & H) | H ] ] ] ] ] ];
@@ -99,6 +99,7 @@ Section BK.
         cbn [Mem.loadv] in L |- *. rewrite ld_ne in L; [ exact L | | ].
         * exact (mwf_real_safe_valid lp bm bc oc0 SafeB m M x Hx).
         * intros ->. exact (Hsafe Hx).
+      + apply maud_w_syms. intros ch id x z _ H. exact (ld ch x z (mp_sym id x H)).
   Qed.
 
   (* ---- 3. PhiW: the height cells, the world, the apartness facts ---- *)
