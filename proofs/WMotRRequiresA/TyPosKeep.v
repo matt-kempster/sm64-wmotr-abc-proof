@@ -102,7 +102,9 @@ Section TPB.
     \/ exists tv, Mem.load Mint32 m' pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint tv)
          /\ In (Int.unsigned tv) wmotr_interact_types /\ Int.unsigned tv <> INTERACT_POLE
          /\ (Int.unsigned tv = INTERACT_CANNON_BASE <-> OW.runs ge pool m k OW.CANS = true)
-         /\ (Int.unsigned tv = INTERACT_TEXT -> OW.runs ge pool m k OW.TEXTS = true).
+         /\ (Int.unsigned tv = INTERACT_TEXT -> OW.runs ge pool m k OW.TEXTS = true)
+         /\ (forall la rs, Genv.find_symbol ge OLP._gObjectListArray = Some la -> OW.rings m pool la = Some rs ->
+               In k (concat rs)).
 
   Ltac sd := unfold OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
     OW.O_FLAGS, OW.O_NEXT, OW.O_PREV, OW.OSZ, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF,
@@ -315,7 +317,7 @@ Section TPB.
   Proof.
     intros k (T & P & D & Tr & Tb). destruct pos3 as (I1 & I2 & I3).
     split; [ | split; [ | split; [ exact (can_pin_d k D) | split; [ exact (can_traj_d k Tr) | exact (tab_d k Tb) ] ] ] ].
-    - intros t Lt. rewrite !runs_d. destruct (HTY k) as [E0 | (tv & Lv & _ & Np & Ec & Tx)].
+    - intros t Lt. rewrite !runs_d. destruct (HTY k) as [E0 | (tv & Lv & _ & Np & Ec & Tx & _)].
       + rewrite E0 in Lt. destruct (T t Lt) as (T1 & T2 & T3 & T4). split; [ exact T1 | split; [ exact T2 | split; [ | exact T4 ] ] ].
         intros R Ht. destruct (T3 R Ht) as (x & z & y & dj & Hin & Hdj & L1 & L2 & L3).
         pose proof (fun off => HPOS k OW.CANS Mfloat32 off ps_can R eq_refl) as K.
@@ -535,7 +537,17 @@ Section TPB.
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
       + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
       + intros j _ R. rewrite (runs_d j OW.REDS) in R. split; [ exact R | exact (HPOS j OW.REDS Mfloat32 _ ps_red R eq_refl (proj1 (proj2 pos3))) ].
-      + apply OW.pty_same; intros j; apply Kd; sd.
+      + (* a slot whose type is new is listed and not a pole; if the new type is the
+           cannon's it runs bhvCannonBarrel's script, so PCA has it active *)
+        intros j Hj T F.
+        assert (F0 : OW.off0 pool m j) by (unfold OW.off0 in *; rewrite Kd in F by sd; exact F).
+        split; [ | exact F0 ].
+        destruct (HTY j) as [E0 | (tv & Lv & _ & Np & Ec & _ & Hl)]; [ exact (OW.pty_eq pool m m' j E0 T) | exfalso ].
+        destruct T as (t & Lt & Ht). rewrite Lv in Lt. injection Lt as <-.
+        destruct Ht as [E | E]; [ exact (Np E) | ].
+        destruct (Cpca j (Hl la rs S2 Cr) (or_intror (proj1 Ec E))) as (f1 & L1 & A1).
+        destruct F0 as (f0 & L0 & A0). rewrite L1 in L0. injection L0 as <-.
+        rewrite A1 in A0. discriminate A0.
     - (* FLG (2026-12-25): oFlags, field 1 *)
       intros k Hk. apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
       intros s _ R. rewrite (runs_d k s) in R. exact R.
@@ -974,10 +986,12 @@ Section TP.
               \/ exists tv, Mem.load Mint32 m1 pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint tv)
                    /\ In (Int.unsigned tv) wmotr_interact_types /\ Int.unsigned tv <> INTERACT_POLE
                    /\ (Int.unsigned tv = INTERACT_CANNON_BASE <-> OW.runs G pool g k OW.CANS = true)
-                   /\ (Int.unsigned tv = INTERACT_TEXT -> OW.runs G pool g k OW.TEXTS = true)).
+                   /\ (Int.unsigned tv = INTERACT_TEXT -> OW.runs G pool g k OW.TEXTS = true)
+                   /\ (forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs ->
+                         In k (concat rs))).
     { intros k. destruct (Z.eq_dec k k0) as [-> | Nk].
-      - destruct Hcase as [(tv & Ez & Ech & Ev & Hin & Np & Ec) | (Ez & _)].
-        + right. exists tv. split; [ | exact (conj Hin (conj Np Ec)) ].
+      - destruct Hcase as [(tv & Ez & Ech & Ev & Hin & Np & Ec & Tx) | (Ez & _)].
+        + right. exists tv. split; [ | exact (conj Hin (conj Np (conj Ec (conj Tx Hring)))) ].
           pose proof (Mem.load_store_same _ _ _ _ _ _ S) as Ls. rewrite Ez, Ech, Ev in Ls. exact Ls.
         + left. apply (LP Ez); unfold O_INTERACT_TYPE, OW.OSZ, RAW_OFF; cbn [size_chunk]; lia.
       - left. apply LPs; [ unfold O_INTERACT_TYPE, RAW_OFF; lia
