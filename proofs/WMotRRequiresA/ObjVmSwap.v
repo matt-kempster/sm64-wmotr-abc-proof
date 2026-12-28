@@ -739,7 +739,7 @@ Section VS.
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24): the scripts' runs (runs_all), a red coin's position
          (k0's by HMy) *)
-      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS gmo S5)); [ | exact Cmc ].
+      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS gmo S5)); [ | apply OW.pty_same; intros j; apply Kv; sv | exact Cmc ].
       intros j _ R. destruct (Z.eq_dec j k0) as [-> | Ne].
       + rewrite (runs_k0t OW.REDS ltac:(right; right; right; left; reflexivity)) in R.
         split; [ exact R | exact (HMy (or_intror (or_introl R))) ].

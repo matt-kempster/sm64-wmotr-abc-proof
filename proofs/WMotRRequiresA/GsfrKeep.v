@@ -506,11 +506,17 @@ Section GK.
       + intros j Hj. split; [ exact Hj | apply Kd; sd ].
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
-      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | exact Cmc ].
+      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
       + intros k i j Hk Lg Hi _ L. pose proof (Mne k Hk Lg) as Nk. left.
         rewrite <- !Z.add_assoc in L |- *. rewrite Kd in L by sd. exact L.
       + intros j _ R. rewrite (runs_d j OW.REDS) in R. pose proof (ne_of_runs j _ R ltac:(k6)) as Nk.
         split; [ exact R | apply Kd; sd ].
+      + (* k0 is no pole or cannon *)
+        intros j Hj T (f & Lf & Ef). apply (OW.pty_eq pool m m' j) in T; [ | apply Kd; sd ]. split; [ exact T | ].
+        assert (Hpl : pool <> la) by (intros E; subst la; exact (Genv.global_addresses_distinct ge ltac:(vm_compute; discriminate) Hpool S2 eq_refl)).
+        destruct (ObjRing.pty_case ge pool la fl m rs fs j Hpl Cr Cf Cp Cfo Cpin Hj T) as [P | O]; [ | exact O ].
+        assert (Nk : j <> k0) by (destruct P as [P | P]; exact (ne_of_runs j _ P ltac:(k6))).
+        exists f. rewrite <- (Kd Mint16signed j OW.O_FLAGS) by sd. exact (conj Lf Ef).
     - (* FLG (2026-12-25): k0 runs none of the scripts *)
       intros k Hk. destruct (Z.eq_dec k k0) as [-> | Nk].
       + apply OW.flg_other. intros s Hs. rewrite (runs_d k0 s).

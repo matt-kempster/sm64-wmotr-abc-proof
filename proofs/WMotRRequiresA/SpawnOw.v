@@ -675,14 +675,21 @@ Proof.
     + apply (OW.bh3_ok_ext ge m m'); [ | exact B3 ].
       intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
   - (* MC2: the child runs no bhvRedCoin; Mario's slot and the others are kept *)
-    apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | exact Cmc ].
+    apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | | exact Cmc ].
     + intros j a j' Hj Lg' Ha Hj' Le. left. rewrite Lg in Lg'.
       assert (Ejk : j = km) by exact (eq_sym (OW.slot_v_inj pool km j Rkm Hj (some_inj _ _ Lg'))).
       subst j. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Le |- *.
       rewrite (SK km Nkm) in Le by ks. exact Le.
     + intros j _ R. destruct (Z.eq_dec j k) as [-> | Nj].
       * exfalso. rewrite (NR OW.REDS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R. discriminate R.
-      * rewrite (runs_u ge pool m m' j (SK j Nj)) in R. split; [ exact R | apply (SK j Nj); ks ].  - (* FLG (2026-12-25): the child runs none of the scripts, whatever its oFlags *)
+      * rewrite (runs_u ge pool m m' j (SK j Nj)) in R. split; [ exact R | apply (SK j Nj); ks ].
+    + (* the child has no such type *)
+      intros j _ T F. destruct (Z.eq_dec j k) as [-> | Nj].
+      * exfalso. destruct T as (t & Lt & Ht). destruct Sp as (_ & _ & _ & (t' & Lt' & _ & N1 & N2 & _) & _).
+        rewrite Lt in Lt'. injection Lt' as <-. destruct Ht as [E | E]; [ exact (N1 E) | exact (N2 E) ].
+      * split; [ apply (OW.pty_eq pool m m' j); [ apply (SK j Nj); ks | exact T ] | ].
+        unfold OW.off0 in *. rewrite (SK j Nj) in F by ks. exact F.
+  - (* FLG (2026-12-25): the child runs none of the scripts, whatever its oFlags *)
     intros j Hj. apply Inw in Hj as [-> | Hj].
     + apply OW.flg_other. intros s Hs. exact (NR s (flg_pinned s Hs)).
     + pose proof (Nn j Hj) as Nj.

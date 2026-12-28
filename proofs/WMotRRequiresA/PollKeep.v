@@ -766,8 +766,9 @@ Section OWK.
       + intros j Hj. split; [ exact Hj | apply Kp; sk_side ].
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24) *)
-      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS pool gmo S1 S5)); [ | exact Cmc ].
-      intros j _ R. rewrite (runs_eq ge pool Kp j OW.REDS) in R. split; [ exact R | apply Kp; sk_side ].
+      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS pool gmo S1 S5)); [ | | exact Cmc ].
+      + intros j _ R. rewrite (runs_eq ge pool Kp j OW.REDS) in R. split; [ exact R | apply Kp; sk_side ].
+      + apply OW.pty_same; intros j; apply Kp; sk_side.
     - (* FLG (2026-12-25) *)
       intros k Hk. exact (KFl pool k S1 (Cfl k Hk)).
     - (* NODE24 (2026-12-26): bytes 0-1 *)

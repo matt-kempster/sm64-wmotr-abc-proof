@@ -568,10 +568,17 @@ Proof.
     + intros j Hj. split; [ exact (Inw j Hj) | apply (SK pool k m m' Ku j (Nn j Hj)); ks ].
     + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
   - (* MC2: every slot's fields from 104 on, the freed one's too *)
-    apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | exact Cmc ].
+    apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | | exact Cmc ].
     + apply OW.lst_same. intros j a _ Ha. unfold OW.O_COLLS. rewrite <- !Z.add_assoc. apply Ku; ks.
     + intros j _ R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
-      rewrite (Ku Mint32 j OW.O_CMD) in R by ks. split; [ exact R | apply Ku; ks ].  - (* FLG (2026-12-25): oFlags, field 1, of the slots still listed *)
+      rewrite (Ku Mint32 j OW.O_CMD) in R by ks. split; [ exact R | apply Ku; ks ].
+    + (* the freed slot is no pole or cannon (N4) *)
+      intros j Hj T F. assert (T0 : OW.pty pool m j) by (apply (OW.pty_eq pool m m' j); [ apply Ku; ks | exact T ]).
+      split; [ exact T0 | ].
+      destruct (ObjRing.pty_case ge pool la fl m rs fs j Hpl Cr Cf Cp Cfo Cpin Hj T0) as [P | O]; [ | exact O ].
+      assert (Nj : j <> k) by (intros ->; exact (N4 P)).
+      unfold OW.off0 in *. rewrite (SK pool k m m' Ku j Nj) in F by ks. exact F.
+  - (* FLG (2026-12-25): oFlags, field 1, of the slots still listed *)
     intros j Hj. apply (OW.flg_at_ext ge pool m m' j); [ | apply Ku; unfold OW.O_OFLAGS; ks | exact (Cfl j (Inw j Hj)) ].
     intros s _ R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
     rewrite (Ku Mint32 j OW.O_CMD) in R by ks. exact R.

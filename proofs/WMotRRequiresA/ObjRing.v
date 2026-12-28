@@ -364,6 +364,42 @@ Proof.
   pose proof (NoDup_incl_length Hn Hi) as L. rewrite map_length, seq_length in L. exact L.
 Qed.
 
+(* every slot is listed or free *)
+Lemma slot_cover : forall pool la fl m rs fs, pool <> la ->
+  rings m pool la = Some rs -> free_list m pool fl = Some fs ->
+  NoDup (concat rs ++ fs) /\ Z.of_nat (List.length (concat rs ++ fs)) = NSLOT ->
+  forall k, 0 <= k < NSLOT -> In k (concat rs) \/ In k fs.
+Proof.
+  intros pool la fl m rs fs Hpl Cr Cf (Nd & Len) k Hk. apply in_app_or.
+  assert (Rg : forall x, In x (concat rs ++ fs) -> 0 <= x < NSLOT).
+  { intros x Hx. apply in_app_or in Hx as [Hx | Hx].
+    - destruct (proj1 (rings_iff pool m la rs Hpl) Cr) as (Hl & He).
+      apply in_concat in Hx as (l & Hl1 & Hx). apply (In_nth _ _ []) in Hl1 as (i & Hi & <-).
+      rewrite Hl in Hi. destruct (He i Hi) as He1. unfold ring_enc in He1.
+      exact (chain_range pool m _ _ _ (proj1 (proj2 He1)) x Hx).
+    - exact (fchain_range pool m fs (proj1 (proj2 (proj1 (free_list_iff pool m fl fs) Cf))) x Hx). }
+  destruct (in_dec Z.eq_dec k (concat rs ++ fs)) as [I | N]; [ exact I | exfalso ].
+  assert (L : (List.length (k :: concat rs ++ fs) <= 240)%nat).
+  { apply slots_len; [ constructor; [ exact N | exact Nd ] | ].
+    intros x [<- | Hx]; [ exact Hk | exact (Rg x Hx) ]. }
+  cbn [List.length] in L. unfold NSLOT in Len. lia.
+Qed.
+
+(* a slot with a pole's / cannon's type runs its script, or is inactive
+   (ObjWorld.nc2's second half, 2026-12-28) *)
+Lemma pty_case : forall (ge : genv) pool la fl m rs fs j, pool <> la ->
+  rings m pool la = Some rs -> free_list m pool fl = Some fs ->
+  NoDup (concat rs ++ fs) /\ Z.of_nat (List.length (concat rs ++ fs)) = NSLOT ->
+  (forall k, In k fs -> Mem.load Mint16signed m pool (k * OSZ + O_FLAGS) = Some (Vint Int.zero)) ->
+  pin_ok ge pool m rs -> 0 <= j < NSLOT -> pty pool m j -> pc_run ge pool m j \/ off0 pool m j.
+Proof.
+  intros ge pool la fl m rs fs j Hpl Cr Cf Cp Cfo Cpin Hj (t & Lt & Ht).
+  destruct (slot_cover pool la fl m rs fs Hpl Cr Cf Cp j Hj) as [I | I];
+    [ left | right; exact (off0_zero pool m j (Cfo j I)) ].
+  destruct (Cpin j I) as (T & _). destruct (T t Lt) as (Tp & Tc & _).
+  destruct Ht as [E | E]; [ left; exact (Tp E) | right; exact (Tc E) ].
+Qed.
+
 (* ---------------------------------------------------------------------- *)
 (* THE TAIL INSERT (try_allocate_object's list surgery): the free list's   *)
 (* head slot k moves to the end of ring i.  m' stores, at the five link   *)

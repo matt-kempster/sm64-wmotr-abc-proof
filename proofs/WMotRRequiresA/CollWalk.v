@@ -934,7 +934,9 @@ Section CW.
   Lemma partner_nc2 : forall m k j, R m -> In k (concat rs) -> In j (concat rs) ->
     obj_contact m pool (k * OW.OSZ) pool (j * OW.OSZ) -> CollKeep.mario_at pool gmo m k -> OW.nc2 G pool m j.
   Proof.
-    intros m k j HR Hk Hj Ct Hma Rr. destruct (R_core m HR) as (fl & sdp & gdi & fs & Hc).
+    intros m k j HR Hk Hj Ct Hma. destruct (R_core m HR) as (fl & sdp & gdi & fs & Hc).
+    split; [ intros Rr | exact (OW.pty_active G pool m rs j (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ Hc)
+                                  (OW.ow_pca _ _ _ _ _ _ _ _ _ _ _ _ Hc) Hj) ].
     destruct (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ Hc j Hj) as (_ & _ & _ & _ & T).
     exact (RedLow.contact_not_high m pool (k * OW.OSZ) pool (j * OW.OSZ) OW.C2Y ltac:(unfold OW.C2Y; lia)
              Ct (mario_hb_k m k HR Hk Hma) (OW.red_down_at G pool m j T Rr)).
