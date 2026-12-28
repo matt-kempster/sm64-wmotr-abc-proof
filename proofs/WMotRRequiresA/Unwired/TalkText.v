@@ -311,6 +311,7 @@ Proof using All.
   - intros dd ch I. apply t3_ld; [ intros _ | intros E; exfalso; exact (Npb E) ].
     rewrite ?U. unfold FfKeepCheck.own_cells in I. cbn [In] in I.
     repeat (destruct I as [I | I]; [ injection I as <- <-; cbn [size_chunk]; lia | ]). destruct I.
+  - apply MarioFoot.flg_same. intros b S. apply (GL _ b _ _ S); intros E; vm_compute in E; discriminate E.
 Qed.
 Lemma t3_atb : forall x y z, gl G m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm 136 -> CollSlots.used_slot bm m -> atb x y z m -> atb x y z m3.
 Proof using All.

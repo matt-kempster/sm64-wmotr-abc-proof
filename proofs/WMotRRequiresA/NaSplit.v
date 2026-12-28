@@ -1965,8 +1965,8 @@ Section NA.
 
   Theorem naFA_proved : seg_call_rows_naFA lp bm MWF.
   Proof.
-    pose proof (StaCan.sta_cancel_proved lp H12 Hdma Hsq Hsqf bm Hbm MWF) as Hsc.
-    pose proof (FpRow.st_rest_proved lp H12 Hdma Hsq Hsqf bm Hbm MWF) as Hst.
+    pose proof (StaCan.sta_cancel_proved lp H12 Hdma Hsq Hsqf Hlsf bm Hbm MWF) as Hsc.
+    pose proof (FpRow.st_rest_proved lp H12 Hdma Hsq Hsqf Hlsf bm Hbm MWF) as Hst.
     intros f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)

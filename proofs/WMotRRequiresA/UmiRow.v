@@ -501,7 +501,7 @@ Proof.
   destruct (GeoSquish.geo_in_fw lp bm m d c F HL ltac:(exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 HWd))))))) Hc Hb)
     as (Gi & Dg).
   destruct (GeoSquish.umi_squish lp H12 bm Hbm m d _ _ _ _ t m' vr F SQ Cok Dg Gi Hev)
-    as ((IS & IA & IT & IG) & _ & _ & (inp & Li) & m1 & m2 & Fp & _ & Wf1 & _ & HE & Fs).
+    as ((IS & IA & IT & IG) & _ & _ & (inp & Li) & m1 & m2 & Fp & _ & Wf1 & _ & HE & Fs & Ffl).
   destruct HE as (ma & xv & zv & hf & hc & (Sj & _) & P & Q & WLa & C).
   assert (Vbm : Plt bm (Mem.nextblock m)) by exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) Hgn).
   pose proof Fp as (_ & N1 & P1). pose proof Sj as (_ & Pj). pose proof Fs as (_ & N2 & P2).
@@ -647,6 +647,16 @@ Proof.
     - left. vm_compute. reflexivity.
     - intros ch b z V N Nb _. apply (LD ch b z V); [| intros E; exfalso; exact (Nb E)].
       intros [(id & I & S) | (id & I & S)]; [exact (N id (in_or_app _ _ _ (or_introl I)) S) | exact (N id (in_or_app _ _ _ (or_intror I)) S)].
+    - (* the flags: kept up to m2, and their bit 11 is not turned on after it *)
+      right. apply (MarioFoot.flg_trans ge _ m2 _).
+      + apply MarioFoot.flg_same. intros b S. unfold MarioFoot.same.
+        assert (Nst : ~ is_static ge b) by (intros (x & Ix & Sx); pose proof (Genv.genv_vars_inj _ _ _ Sx S) as Ex; subst x; revert Ix; vm_compute; intuition discriminate).
+        assert (Nlt : ~ LsContract.gblk ge LtwFrame.ltw_ws b) by (intros (x & Ix & Sx); pose proof (Genv.genv_vars_inj _ _ _ Sx S) as Ex; subst x; revert Ix; vm_compute; intuition discriminate).
+        assert (Nbm : b <> bm) by (intros ->; pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as Ex; vm_compute in Ex; discriminate Ex).
+        transitivity (Mem.load Mint16signed ma b 0).
+        * apply (Q2_load _ _ _ Q2w). intros i _. split; [exact Nlt | intros (E & _); exact (Nbm E)].
+        * exact (H2 Mint16signed b 0 (symv lp m Hgn _ b S) Nst (fun E => False_ind _ (Nbm E))).
+      + apply Ffl. rewrite <- N2. exact (Ple_trans _ _ _ Hgn NB).
     - intros o [-> | [-> | ->]]; apply KMm; vm_compute; reflexivity. }
   split; [exact (ux_fworld lp bm Hbm m m' d Hgn F FD NB PM LD CLK FLn SLn CLn INn HAU HWW HCT Hw) |].
   split.

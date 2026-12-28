@@ -20,6 +20,7 @@ From SM64.Proofs Require Import Interp.SymExec2 Interp.LinkGenv MarioModel.Linke
 From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirSplit AirXc AirRun AirSum
   FfRun KbRun WithGe MvKeep KbRow MovSplit StatSplit MvRun MvJoin MvRow ProRows StCut.
+From SM64.Proofs.WMotRRequiresA Require AudioInv.
 From SM64.Proofs.WMotRRequiresA Require Import PoolData ScmHole.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -64,6 +65,7 @@ Local Notation G := (globalenv lp).
 Hypothesis Hdma : os_dma_floor.
 Hypothesis Hsq : sqrtf_spec.
 Hypothesis Hsqf : sqrtf_float.
+Hypothesis Hlsai : AudioInv.ls_frame_ai lp.
 Variable bm : block.
 Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 Variable MWF : mem -> Prop.
@@ -78,7 +80,7 @@ Lemma hw_step : forall s k, hw [] s = Some k -> forall m0 le m t le' m' out, xs 
   (out = Out_normal \/ exists r, out = Out_return r) /\ Inv m0 m' le'.
 Proof.
   intros s k Hh m0 le m t le' m' out X (HH & Hm & HC).
-  destruct (hw_sound lp H12 Hsq bm Hbm s [] k Hh le m t le' m' out X (holeP_W lp bm _ _ HH) Hm HC) as (O & P & M & _);
+  destruct (hw_sound lp H12 Hsq Hlsai bm Hbm s [] k Hh le m t le' m' out X (holeP_W lp bm _ _ HH) Hm HC) as (O & P & M & _);
     [intros y [] |].
   split; [exact O | split; [exact (holeP_trans lp bm _ _ _ HH P) | split; [exact M | exact (cl_exec lp _ _ _ _ _ _ _ X HC)]]].
 Qed.
@@ -108,7 +110,7 @@ Proof.
   assert (HE : CC.env_mapped g empty_env) by (intros id b' ty E; rewrite PTree.gempty in E; discriminate E).
   pose proof (CC.eval_exprlist_ok G g empty_env le m Cg Sg HE Tg _ _ _ Hal) as V.
   split; [| split; [exact Hm | exact HC']].
-  refine (holeP_trans lp bm _ _ _ HH (usc_hole lp H12 Hsq bm Hbm m m' fd t vres _ (holeP_W lp bm _ _ HH) Hev _)).
+  refine (holeP_trans lp bm _ _ _ HH (usc_hole lp H12 Hsq Hlsai bm Hbm m m' fd t vres _ (holeP_W lp bm _ _ HH) Hev _)).
   - exists b. split; assumption.
   - exists g. exact (conj Cg (conj Sg V)).
 Qed.

@@ -320,14 +320,14 @@ Section HC.
   Qed.
 
   (* THE RESULT *)
-  Theorem hc_keep : fworld lp bm m ->
+  Theorem hc_keep : MarioFoot.flg_ok ge m m' -> fworld lp bm m ->
     fworld lp bm m' /\ pool_w ge bm m'
     /\ (forall ch z, Mem.load ch m' bm z = Mem.load ch m bm z)
     /\ (forall c, read_cells bm m c -> read_cells bm m' c)
     /\ (fresh bm m -> fresh bm m')
     /\ MarioFoot.MFt ge bm m m'.
   Proof.
-    intros (Ha & Hw & Hmo & Hd & Hf & Hu & Haw & Hl). pose proof (lvl_w_cam ge m Hl) as CW. pose proof (LM CW) as KM.
+    intros FG (Ha & Hw & Hmo & Hd & Hf & Hu & Haw & Hl). pose proof (lvl_w_cam ge m Hl) as CW. pose proof (LM CW) as KM.
     split; [| split; [exact (hc_pool CW Hf) | split; [exact KM | split; [| split]]]].
     - split; [intros v Hl'; apply Ha; rewrite KM in Hl'; exact Hl' |].
       split; [exact (hc_world CW Hf Hw) |]. split; [exact (hc_mobj CW Hf Hmo) |].
@@ -354,5 +354,6 @@ Section HC.
         rewrite Sg in Sg'. injection Sg' as <-. rewrite Lg in Lg'. injection Lg' as <- <-. rewrite Lc in Lc'. injection Lc' as _ <-.
         right. right. lia.
       + intros b S. exact (LG CW _ b S ltac:(vm_compute; reflexivity) _ _).
+      + exact FG.
   Qed.
 End HC.

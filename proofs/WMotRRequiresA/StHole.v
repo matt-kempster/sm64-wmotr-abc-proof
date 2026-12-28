@@ -81,7 +81,7 @@ Definition hole_ids_ok (ws : list ident) : bool :=
   forallb (fun id => negb (existsb (Pos.eqb id) HoleX.safe_ids) || existsb (Pos.eqb id) HoleX.warp_ids) ws
   && negb (existsb (Pos.eqb level_update._gMarioStates) ws)
   && negb (existsb (Pos.eqb object_list_processor._gObjectPool) ws)
-  && MarioFoot.mf_free ws.
+  && (MarioFoot.mf_free ws && negb (existsb (Pos.eqb camera._gCameraMovementFlags) ws)).
 
 Section HK.
   Variable lp : Clight.program.
@@ -125,7 +125,7 @@ Section HK.
   Proof.
     intros m m' fd vargs t vr Hw Hev Hva HQ AI1 HWW HCT HCM.
     pose proof Hws as Hk. unfold hole_ids_ok in Hk.
-    apply andb_true_iff in Hk as [Hk FR]. apply andb_true_iff in Hk as [Hk K2]. apply andb_true_iff in Hk as [XGok K1].
+    apply andb_true_iff in Hk as [Hk FR]. apply andb_true_iff in FR as [FR FN]. apply negb_true_iff in FN. pose proof (or_introl FN : existsb (Pos.eqb camera._gCameraMovementFlags) ws = false \/ MarioFoot.flg_ok ge m m') as FG. apply andb_true_iff in Hk as [Hk K2]. apply andb_true_iff in Hk as [XGok K1].
     apply negb_true_iff in K1, K2.
     pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
     pose proof HF9 as (Hgn & EX & _).

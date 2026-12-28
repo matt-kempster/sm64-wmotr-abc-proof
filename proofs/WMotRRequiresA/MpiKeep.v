@@ -607,6 +607,11 @@ Section MK.
         { clear - I. unfold FfKeepCheck.own_cells in I. cbn [In] in I.
           repeat (destruct I as [I | I]; [injection I as <- <-; cbn [size_chunk]; lia |]). destruct I. }
         apply KP; [lia | lia |]. intros i Hi. unfold IF.slot_prot. lia.
+      - apply MarioFoot.flg_same. intros b S. apply (GL camera._gCameraMovementFlags b).
+        + unfold IF.mpi_kept. rewrite !in_app_iff. do 4 right. left. reflexivity.
+        + exact S.
+        + intros ->. pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as X. vm_compute in X. discriminate X.
+        + intros ->. pose proof (Genv.genv_vars_inj _ _ _ S Hpb) as X. vm_compute in X. discriminate X.
     Qed.
   End STEP.
 End MK.

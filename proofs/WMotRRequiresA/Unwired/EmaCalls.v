@@ -517,7 +517,7 @@ Section REST.
   Proof.
     intros m t m' vr bo oo L P C GEO Hev.
     destruct (UmiSplit.umi_shape lp H12 bm Hbm m t m' vr Hev C) as (m1 & t1 & m2 & vr1 & F1 & _ & Hg & Suf).
-    destruct (GEO _ _ _ _ F1 Hg) as (S2 & D & Nn). destruct (Suf D) as (F3 & _).
+    destruct (GEO _ _ _ _ F1 Hg) as (S2 & D & Nn). destruct (Suf D) as ((F3 & _) & _).
     split; [ | intros Nl; apply Nn; unfold floor_null in *; rewrite <- Nl; symmetry; apply (UmiRow.fpx_ld lp bm UmiFoot.suf_cells [mario._gCameraMovementFlags] _ _ Mint32 bm FFW_FLOOR eq_refl F3);
       [ intros _; vm_compute; reflexivity | intros (g & I & X); destruct I as [<- | []];
         pose proof (Genv.genv_vars_inj _ _ _ Hbm X) as E; vm_compute in E; discriminate E ] ].

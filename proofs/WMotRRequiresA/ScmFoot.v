@@ -116,10 +116,6 @@ Lemma scm_entry_sig : match ft_find camera._set_camera_mode scm_tab with
     | Some se => ffits se ([fC scm_SZ; fN; fN], fN) | None => false end = true.
 Proof. vm_compute. reflexivity. Qed.
 
-(* its globals may all be a hole's: no world fact reads them *)
-Lemma scm_hole_ids : StHole.hole_ids_ok scm_FP = true.
-Proof. vm_compute. reflexivity. Qed.
-
 (* ---------------------------------------------------------------------- *)
 (* On the link.                                                            *)
 (* ---------------------------------------------------------------------- *)

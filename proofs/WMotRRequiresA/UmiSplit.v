@@ -18,7 +18,7 @@ From SM64.Generated Require mario math_util mario_step camera level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.LinkGenv MarioModel.MathGeomGated
   MarioModel.MathBodies MarioModel.RealFrameValue MarioModel.RealFrameLinked
   WMotRRequiresA.AirXc WMotRRequiresA.FpWalk WMotRRequiresA.UmiFoot.
-From SM64.Proofs.WMotRRequiresA Require BodyFrame FrameSplit ProRows RenderAnim CollWalk WMotRWorld.
+From SM64.Proofs.WMotRRequiresA Require FlagBit MarioFoot BodyFrame FrameSplit ProRows RenderAnim CollWalk WMotRWorld.
 (* the INPUT_SQUISHED repair's proved pieces (SKILL.md 2026-11-30 SQUISH,
    2026-12-06 SQ_DATA): who sets SURFACE_FLAG_DYNAMIC, the level's
    dynamic-surface gaps, and the world clause sq_data with its payoff at
@@ -561,6 +561,8 @@ Proof.
   cbn. eauto.
 Qed.
 
+Lemma gl_cmf1 : forall b, Genv.find_symbol G FlagBit.FLG = Some b -> b <> bm.
+Proof. intros b S. exact (gl_cmf _ b (or_introl eq_refl) S). Qed.
 Theorem umi_suf : forall le m2 t le' m' out,
   le ! M._m = Some (Vptr bm Ptrofs.zero) -> dbg_off m2 ->
   exec_stmt function_entry2 G empty_env le m2 (upc 7) t le' m' out ->
@@ -630,6 +632,23 @@ Qed.
 (* The whole call: everything outside update_mario_geometry_inputs is
    footprinted, and INPUT_SQUISHED (0x40) at the end can only have come from
    the geometry call (the prefix zeroes input, the suffix never ORs 0x40). *)
+(* bit 11 of the flags stays off: they are written by `t = flags; flags = t & e` only *)
+Lemma spc_fw : FlagBit.fw G M._m suf_cells (mcall [M._stub_mario_step_1]) (spc 1) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem umi_suf_flg : forall le m2 t le' m' out, Ple (Genv.genv_next G) (Mem.nextblock m2) ->
+  le ! M._m = Some (Vptr bm Ptrofs.zero) -> dbg_off m2 ->
+  exec_stmt function_entry2 G empty_env le m2 (upc 7) t le' m' out -> MarioFoot.flg_ok G m2 m'.
+Proof.
+  intros le m2 t le' m' out N Hg Hd Hx. rewrite suf_eq in Hx.
+  assert (S0 : strt (spc 0) = true) by (vm_compute; reflexivity).
+  destruct (seq_n _ _ _ _ _ _ _ _ _ _ Hx S0) as (ta & le1 & m3 & tb & X0 & X1). rewrite spc0_eq in X0.
+  pose proof (dbg_memid _ _ _ _ _ _ _ _ _ mcall_dbg Hg Hd X0) as E3. subst m3.
+  destruct (scall_le _ _ _ _ _ _ _ _ _ _ _ X0) as (v & E1 & _). cbn [set_opttemp] in E1. subst le1.
+  refine (FlagBit.fw_flg G M._m bm suf_cells (mcall [M._stub_mario_step_1]) gl_cmf1 _ _ _ _ _ _ _ _ _ X1 spc_fw Hg _).
+  - intros optid a al le0 m0 t0 le0' m0' out0 Hc Hg0 Hx0. rewrite (stub_memid _ _ _ _ _ _ _ _ _ Hc Hg0 Hx0). apply fpx_refl.
+  - intros optid a al le0 m0 t0 le0' m0' out0 Hc Hg0 Hx0. rewrite (stub_memid _ _ _ _ _ _ _ _ _ Hc Hg0 Hx0). apply fpx_refl.
+  - intros b S. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) N).
+Qed.
 Theorem umi_shape : forall m t m' vr,
   eval_funcall function_entry2 G m (Internal M.f_update_mario_inputs) [Vptr bm Ptrofs.zero] t m' vr ->
   ctl_ok m ->
@@ -638,13 +657,13 @@ Theorem umi_shape : forall m t m' vr,
     /\ eval_funcall function_entry2 G m1 (Internal M.f_update_mario_geometry_inputs)
          [Vptr bm Ptrofs.zero] t1 m2 vr1
     /\ (dbg_off m2 ->
-          fpx G bm suf_cells [M._gCameraMovementFlags] m2 m'
+          (fpx G bm suf_cells [M._gCameraMovementFlags] m2 m' /\ (Ple (Genv.genv_next G) (Mem.nextblock m2) -> MarioFoot.flg_ok G m2 m'))
           /\ (ib bm KA m2 -> ib bm KA m') /\ (ib bm KS m2 -> ib bm KS m')
           /\ (ib bm KG m2 -> ib bm KG m') /\ (stomp_ok m2 -> (ib bm KT m2 -> ib bm KT m') /\ exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i))).
 Proof.
   intros m t m' vr Hev Hc.
   destruct (umi_split _ _ _ _ Hev) as (m1 & t1 & m2 & vr1 & le2 & t2 & le' & out & F & I & Hg & G2 & X).
   exists m1, t1, m2, vr1. split; [exact F |]. split; [exact (I Hc) |]. split; [exact Hg |].
-  intros Hd. exact (umi_suf _ _ _ _ _ _ G2 Hd X).
+  intros Hd. destruct (umi_suf _ _ _ _ _ _ G2 Hd X) as (A & B). split; [split; [exact A | intros N; exact (umi_suf_flg _ _ _ _ _ _ N G2 Hd X)] | exact B].
 Qed.
 End LP.

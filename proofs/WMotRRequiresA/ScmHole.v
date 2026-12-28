@@ -4,7 +4,8 @@
 (*   scm_hole    set_camera_mode(m->area->camera, integers)                *)
 (*   snd_holeP   raise_ / lower_background_noise (StHole's, and pool_w)    *)
 (*   hw_sound    any run of a statement hw accepts: assignments to temps,  *)
-(*               those calls, and `gCameraMovementFlags = e`               *)
+(*               those calls, and `t = gCameraMovementFlags;               *)
+(*               gCameraMovementFlags = t & e` (bit 11 stays off: FlagBit)  *)
 (*   usc_hole    the real update_mario_sound_and_camera(m)                 *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia Bool.
@@ -19,6 +20,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec RegRange Body
 From SM64.Proofs.WMotRRequiresA Require HoleX StHole SfRow StCut CamFootSound.
 From SM64.Proofs.WMotRRequiresA Require Import PoolData PoolFrame ScmFoot ScmCall HoleC.
 From SM64.Proofs Require FpuFloor.
+From SM64.Proofs.WMotRRequiresA Require CamHoleTab FlagBit.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module H := StHole.
@@ -62,6 +64,7 @@ Definition scm_args (k : kenv) (al : list expr) (tyl : list type) : bool :=
       && int_ty a && int_ty b && (if list_eq_dec type_eq tyl scm_sig then true else false)
   | _ => false end.
 
+Definition flg_pr (a b : statement) : bool := match a with Sset t _ => negb (Pos.eqb t mario._m) | _ => false end && CamHoleTab.fl_pair [] a b.
 Fixpoint hw (k : kenv) (s : statement) : option kenv :=
   match s with
   | Sskip => Some k
@@ -73,15 +76,12 @@ Fixpoint hw (k : kenv) (s : statement) : option kenv :=
           match is_fe e mario._Area mario._camera mario._Camera with
           | Some y => if kin k y false then Some ((x, true) :: kdel k x) else Some (kdel k x)
           | None => Some (kdel k x) end end
-  | Ssequence a b => match hw k a with Some k1 => hw k1 b | None => None end
+  | Ssequence a b => if flg_pr a b then Some [] else match hw k a with Some k1 => hw k1 b | None => None end
   | Sifthenelse _ a b =>
       match hw k a, hw k b with
       | Some k1, Some k2 => Some (filter (fun y => kin k2 (fst y) (snd y)) k1)
       | _, _ => None end
   | Sreturn _ => Some k
-  | Sassign (Evar g ty) e =>
-      if Pos.eqb g gcmf && (if type_eq ty tshort then true else false) && (if type_eq (typeof e) tint then true else false)
-      then Some [] else None
   | Scall None (Evar f (Tfunction tyl _ _)) al =>
       if snd_call f then Some []
       else if Pos.eqb f camera._set_camera_mode && scm_args k al tyl then Some [] else None
@@ -108,6 +108,7 @@ Section SH.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Hypothesis Hsq : FpuFloor.sqrtf_spec.
+  Hypothesis Hlsai : AudioInv.ls_frame_ai lp.
   Variable bm : block.
   Notation ge := (lp_ge lp).
   Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
@@ -174,15 +175,15 @@ Section SH.
   Qed.
 
   (* a change HoleC accepts, by a step closed under injections *)
-  Lemma hc_holeP : forall XG, xg_strict XG = true -> forall m m' cb co, W0 m -> cam_cb ge m cb co ->
+  Lemma hc_holeP : forall XG, xg_strict XG = true -> forall m m' cb co, W0 m -> cam_cb ge m cb co -> MarioFoot.flg_ok ge m m' ->
     Ple (Mem.nextblock m) (Mem.nextblock m') -> (forall b o k p, Mem.perm m b o k p -> Mem.perm m' b o k p) ->
     (forall ch b z, ~ HoleX.xg lp XG b -> (b <> cb \/ z + size_chunk ch <= Ptrofs.unsigned co \/ Ptrofs.unsigned co + 48 <= z) ->
        Mem.load ch m' b z = Mem.load ch m b z) ->
     (forall gp, closed_by gp m -> CC.syms_mapped ge gp -> gp bm <> None ->
        exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m' /\ CC.syms_mapped ge gp') -> holeP m m'.
   Proof.
-    intros XG XS m m' cb co (HW & HP) CB NB PM LD CLK.
-    destruct (hc_keep lp bm XG XS m m' cb co Hbm CB HP NB PM LD CLK HW) as (A & P & K & R & F & MK).
+    intros XG XS m m' cb co (HW & HP) CB FL NB PM LD CLK.
+    destruct (hc_keep lp bm XG XS m m' cb co Hbm CB HP NB PM LD CLK FL HW) as (A & P & K & R & F & MK).
     split; [| exact P]. split; [exact A |]. split; [intros ch z _; exact (K ch z) | exact (conj R (conj F MK))].
   Qed.
 
@@ -211,7 +212,7 @@ Section SH.
     destruct (scm_call lp H12 Hsq bm m bad o Hgn (lvl_w_cam ge m HL) HP ltac:(congruence) La)
       as (cb1 & co1 & L1 & _ & _ & _ & K). rewrite Lc in L1. injection L1 as <- <-.
     destruct (K b fd md fr t m' vr Hs Hff Hev) as (PK & _ & LD).
-    apply (hc_holeP scm_FP scm_strict m m' cb co HW CB (proj1 PK)).
+    apply (hc_holeP scm_FP scm_strict m m' cb co HW CB (FlagBit.scm_flg lp H12 Hsq Hlsai m cb co b fd md fr t m' vr Hgn HL CB Hs Hff Hev) (proj1 PK)).
     - intros b0 z k p Hp. exact (proj1 (proj1 (proj2 PK) b0 z k p (Mem.perm_valid_block _ _ _ _ _ Hp)) Hp).
     - intros ch b0 z N R. apply LD; [| exact R]. intros (g & Hg & Hsg). apply N. exists g. split; [| exact Hsg].
       apply existsb_exists in Hg as (x & Ix & Ex). apply Pos.eqb_eq in Ex. subst x. exact Ix.
@@ -226,10 +227,10 @@ Section SH.
 
   (* gCameraMovementFlags = an integer *)
   Lemma gcmf_hole : forall m m' b v, W0 m -> Genv.find_symbol ge gcmf = Some b ->
-    Mem.store Mint16signed m b 0 v = Some m' -> holeP m m'.
+    Mem.store Mint16signed m b 0 v = Some m' -> MarioFoot.flg_ok ge m m' -> holeP m m'.
   Proof.
-    intros m m' b v HW Hs Hst. destruct (area_cam m HW) as (_ & _ & cb & co & _ & _ & CB).
-    apply (hc_holeP [gcmf] gcmf_strict m m' cb co HW CB).
+    intros m m' b v HW Hs Hst FL. destruct (area_cam m HW) as (_ & _ & cb & co & _ & _ & CB).
+    apply (hc_holeP [gcmf] gcmf_strict m m' cb co HW CB FL).
     - rewrite (Mem.nextblock_store _ _ _ _ _ _ Hst). apply Ple_refl.
     - intros b0 o k p Hp. exact (Mem.perm_store_1 _ _ _ _ _ _ Hst _ _ _ _ Hp).
     - intros ch b0 z N _. apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. intros ->. apply N.
@@ -303,19 +304,6 @@ Section SH.
     induction s as [ | l e | x e | optid f al | | a IHa b IHb | c a IHa b IHb | | | | r | | | ];
       intros k k' Hh le m t le' m' out X HW Hm HC HK; cbn [hw] in Hh; try discriminate Hh.
     - injection Hh as <-. inv X. split; [auto | split; [exact (holeP_refl _ HW) | auto]].
-    - (* gCameraMovementFlags = e *)
-      destruct l as [| | | | g ty | | | | | | | | |]; try discriminate Hh.
-      destruct (Pos.eqb g gcmf) eqn:Eg; [| discriminate Hh]. apply Pos.eqb_eq in Eg. subst g.
-      destruct (type_eq ty tshort) as [-> |]; [| discriminate Hh].
-      destruct (type_eq (typeof e) tint) as [Te |]; [| discriminate Hh]. injection Hh as <-. inv X.
-      match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L;
-        [match goal with Q : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in Q; discriminate Q end |] end.
-      match goal with A : assign_loc _ _ _ _ _ _ _ _ |- _ => inv A;
-        match goal with Q : access_mode _ = _ |- _ => cbn in Q; try discriminate Q end end.
-      match goal with Q : By_value _ = By_value _ |- _ => injection Q as <- end.
-      match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in S; rewrite Ptrofs.unsigned_zero in S;
-        match goal with Q : Genv.find_symbol _ gcmf = Some ?bb |- _ => pose proof (gcmf_hole _ _ _ _ HW Q S) as HH end end.
-      split; [auto | split; [exact HH | split; [exact Hm | intros _ y []]]].
     - (* x = e *)
       inv X. destruct (Pos.eqb x mario._m) eqn:Ex; [discriminate Hh |]. apply Pos.eqb_neq in Ex.
       match goal with E : eval_expr _ _ _ _ e ?w |- _ => rename E into Ev; rename w into wv end.
@@ -356,6 +344,23 @@ Section SH.
           exact (scm_hole m m' fd bad o w i j t vres R HW La Lc Hev Ar). }
       destruct HH as (HH & ->). split; [auto | split; [exact HH | split; [exact Hm | intros _ y []]]].
     - (* sequence *)
+      destruct (flg_pr a b) eqn:Ep.
+      { injection Hh as <-. unfold flg_pr in Ep. apply andb_prop in Ep as (En & Ep). destruct a as [| | x e | | | | | | | | | | |]; try discriminate En.
+        apply negb_true_iff, Pos.eqb_neq in En. inv X; [| match goal with X1 : xs _ _ (Sset _ _) _ _ _ _ |- _ => inv X1 end; congruence].
+        match goal with X1 : xs _ _ (Sset _ _) _ _ _ _, X2 : exec_stmt _ _ _ _ _ b _ _ _ _ |- _ =>
+          pose proof (FlagBit.pair_flg _ _ _ _ _ _ _ _ _ _ _ _ _ Ep X1 X2) as FL; inv X1; rename X2 into Y end.
+        cbn [CamHoleTab.fl_pair] in Ep. destruct e as [| | | | g1 ty1 | | | | | | | | |]; try discriminate Ep. destruct b as [| l r | | | | | | | | | | | |]; try discriminate Ep.
+        destruct l as [| | | | g ty | | | | | | | | |]; try discriminate Ep. repeat (apply andb_prop in Ep as [Ep ?]). unfold CamHoleTab.ch_spc in *.
+        repeat match goal with Q : Pos.eqb _ _ = true |- _ => apply Pos.eqb_eq in Q; subst end.
+        destruct (type_eq ty tshort) as [-> |]; [| discriminate]. inv Y.
+        match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L;
+          [match goal with Q : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in Q; discriminate Q end |] end.
+        match goal with A : assign_loc _ _ _ _ _ _ _ _ |- _ => inv A;
+          match goal with Q : access_mode _ = _ |- _ => cbn in Q; try discriminate Q end end.
+        match goal with Q : By_value _ = By_value _ |- _ => injection Q as <- end.
+        match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in S; rewrite Ptrofs.unsigned_zero in S;
+          match goal with Q : Genv.find_symbol _ CamHoleTab.FLGID = Some ?bb |- _ => pose proof (gcmf_hole _ _ _ _ HW Q S FL) as HH end end.
+        split; [auto | split; [exact HH | split; [rewrite PTree.gso by congruence; exact Hm | intros _ y []]]]. }
       destruct (hw k a) as [k1 |] eqn:H1; [| discriminate Hh]. inv X.
       + match goal with X1 : xs le m a _ _ _ Out_normal, X2 : exec_stmt _ _ _ _ _ b _ _ _ _ |- _ =>
           destruct (IHa _ _ H1 _ _ _ _ _ _ X1 HW Hm HC HK) as (_ & P1 & M1 & K1);

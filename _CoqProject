@@ -727,6 +727,7 @@ proofs/WMotRRequiresA/CamWrites.v
 proofs/WMotRRequiresA/CamFlag.v
 proofs/WMotRRequiresA/CamHoleTab.v
 proofs/WMotRRequiresA/CamHole.v
+proofs/WMotRRequiresA/FlagBit.v
 proofs/WMotRRequiresA/CamEffTab.v
 proofs/WMotRRequiresA/CamEff.v
 proofs/WMotRRequiresA/CamLeft.v

@@ -172,7 +172,7 @@ Definition mpi_kept : list ident :=
   (* 2026-12-24: and every global the frame world reads (HoleX.safe_ids) *)
   ++ HoleX.safe_ids
   (* 2026-12-26: and those Mario's footprint keeps (MarioFoot.MF), gTimeStopState too *)
-  ++ MarioFoot.mf_ids ++ [MarioFoot.TSS].
+  ++ MarioFoot.mf_ids ++ [MarioFoot.TSS] ++ [camera._gCameraMovementFlags].
 
 (* the audio heap's globals (FfWorld.aud_w): kept by every handler but
    interact_cap (its music); the walks check them, and FP keeps the part KX *)
