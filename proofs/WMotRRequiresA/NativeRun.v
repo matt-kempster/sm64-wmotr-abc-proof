@@ -280,7 +280,7 @@ Section CHECK.
   Definition valch (ty : type) : bool := match access_mode ty with By_value ch => npch ch | _ => false end.
   Fixpoint intv (a : expr) : bool :=
     match a with
-    | Econst_int _ _ | Econst_float _ _ | Econst_single _ _ | Econst_long _ _ => true
+    | Econst_int _ _ | Econst_float _ _ | Econst_single _ _ | Econst_long _ _ | Eunop _ _ _ => true
     | Etempvar t _ => mem_i t si
     | Ebinop op a1 a2 _ => npb op (typeof a1) (typeof a2)
     | Ecast a1 _ => intv a1

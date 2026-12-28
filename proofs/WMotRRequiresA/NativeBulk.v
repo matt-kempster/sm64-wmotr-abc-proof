@@ -70,7 +70,7 @@ Module BA := SM64.Generated.behavior_actions.
 Module PR := PreKeep.
 
 Definition IWAVE : ident := behavior_data._bhvIdleWaterWave.
-Notation bulk_sites := NativeSweep.bulk_sites.
+Notation bulk_sites := NativeSweep.idle_sites.
 
 (* where a W store may land in the running slot *)
 Definition OwnR (a b : Z) : Prop :=
@@ -371,7 +371,7 @@ Proof.
   intros m st w fid bfn fd t m1 vres Hn HI HV Hst HQ Hw Ho Ha _ Hs Hff Hev.
   apply NativeSweep.nsite_in_ex in Hn.
   assert (E2 : v_s st = IWAVE /\ fid = BA._bhv_idle_water_wave_loop).
-  { unfold NativeSweep.bulk_sites in Hn. apply in_map_iff in Hn as (i & E & _). injection E as E1 _ E3. exact (conj (eq_sym E1) (eq_sym E3)). }
+  { unfold NativeSweep.idle_sites in Hn. apply in_map_iff in Hn as (i & E & _). injection E as E1 _ E3. exact (conj (eq_sym E1) (eq_sym E3)). }
   destruct E2 as (Es & ->).
   assert (Hgen : existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false) by (rewrite Es; vm_compute; reflexivity).
   rewrite (is_fn_of lp _ _ _ (linked12_LO_beh lp H12) dm_idle _ _ Hs Hff) in Hev.
