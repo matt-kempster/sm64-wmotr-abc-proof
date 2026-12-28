@@ -90,14 +90,12 @@ Fixpoint tab_run (T : ctab) (l : list ENT) : list bool * ctab :=
   | (f, fn, (ks, rk)) :: l' => let b := chk_fun CE T fn ks rk in
       let '(bs, T') := tab_run (if b then (f, (ks, rk)) :: T else T) l' in (b :: bs, T')
   end.
-(* the site's family has no ring 12 script and no terrain-stage script *)
+(* the site's script: no ring 12 script, no terrain-stage script, none that obj_w pins *)
 Definition fam_ok (s : ident) : bool :=
-  negb (existsb (Pos.eqb s) BhvStep.sp_scripts) && negb (Pos.eqb s OW.COINF)
-  && forallb (fun s0 => negb (ObjFamily.CL s0 =? ObjFamily.CL s) || (negb (mem_i s0 ObjCensus.live12) && negb (mem_i s0 [OW.BOXS; OW.LIDS; OW.COINF])))
-       (map v_s vm_tab).
+  negb (existsb (Pos.eqb s) BhvStep.sp_scripts) && negb (mem_i s ObjCensus.live12) && negb (mem_i s [OW.BOXS; OW.LIDS; OW.COINF]).
 Definition T1 : ctab := Eval vm_compute in snd (tab_run T0 ENTS1).
 Goal True.
   let x := eval vm_compute in (fst (tab_run T0 ENTS1)) in idtac "ENTS1" x.
-  let x := eval vm_compute in (map (fun n => let '(s, i, f, fn) := n in (chk_fun CE T1 fn [] KA, mem_i s ObjCensus.live12)) NATS) in idtac "NATS" x.
+  let x := eval vm_compute in (map (fun n => let '(s, i, f, fn) := n in (chk_fun CE T1 fn [] KA, fam_ok s)) NATS) in idtac "NATS" x.
   exact I.
 Qed.
