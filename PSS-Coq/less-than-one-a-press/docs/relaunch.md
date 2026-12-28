@@ -12,6 +12,8 @@ There are three different locations to keep straight. The map labels **where Mar
 
 ## The useful connection to T11
 
+**[Follow-up on reaching this descent](incoming1510.md)** The stored yaw in the original diagnostic falls between ordinary slide table values. The finish still works at −14216 with both velocity vectors corrected. The new distance proof and controller searches explain why the exact descent is a poor target. See also [what leaving over a death plane means](incoming1510.md#what-a-death-plane-departure-means).
+
 **One prepared airborne state now leads through two resets and a box-star pickup.** Credit nim for T11 and Kieran for the reference setup and controller work. This test uses the existing finish inputs. It does not require a second supplied state on the road or at the box.
 
 After 654 inputs of the slide approach, the unchanged run is at +41.099133. The separate test supplies a descending airborne butt slide at (1596.456177, −2270.000244, −5740.785645), speed +310.340485, facing and stored slide yaw −14224, vertical velocity −48 and timer 24. The stored slide components are (−302.388550, +63.531658). The camera, objects and earlier input history matter. The [replay](../instrumentation/fast-reset/relaunch_t11.py) records the exact setup. After that single initialization the game takes all movement and collision steps.
