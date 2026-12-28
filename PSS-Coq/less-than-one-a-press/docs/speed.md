@@ -1,5 +1,7 @@
 # How much speed can Mario use on Princess’s Secret Slide?
 
+**[Rocq maxima by charging spot](charge-maxima.md)** Both arch posts have the same +272.877533 local contact ceiling. From Rory’s prepared +295.8 start the last qualifying speed is +401.168793 at his original yaw or +418.456848 with a free choice of final heading. Floor 868 reaches +612.208862 on the last fully supported update of one prepared straight run. On 982 and 1131, the fastest stick for the speed display keeps Mario grounded. The report separates these results from verified departures.
+
 **Mario can leave the lower west rail in freefall at −401.375183 with no new A press.** A controller-only dive off that route produces **+373.625092** at wall 698, followed by −16 on the very next update. A different return keeps positive speed for four updates, starting at **+358.924561**. Only the first two readings clear the corresponding −345.845 and +360.845 targets. They occur in different actions and locations from the required transfer to T11.
 
 **The largest speed reachable over every PSS input history is open.** The proof below gives exact limits on specified velocity components and on a constrained sliding-speed calculation at ten candidate spots. The replays establish speeds available from particular approaches. The distinction matters when a collision changes Mario's actual motion while the signed forward-speed field still contains a large number.

@@ -135,4 +135,7 @@ proofs/ReturnAir.v
 proofs/PillarSpeed.v
 proofs/PinSpeed.v
 proofs/BrakePeaks.v
+proofs/ChargeMax.v
+proofs/BendSpeed.v
+proofs/LowerPeaks.v
 proofs/MainTheorem.v

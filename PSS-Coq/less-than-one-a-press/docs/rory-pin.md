@@ -1,5 +1,7 @@
 # Rory Coughlan’s guardrail pin on Princess’s Secret Slide
 
+**[How long can the corner hold?](charge-maxima.md)** Rocq confirms that with the movie’s +295.8 start and the ordinary 50-then-24 contact pattern, +401.168793 at the original yaw and +418.456848 allowing any final yaw are the last qualifying readings. The next braking update in each case is too fast. Controller entry and the fastest usable exit remain open.
+
 **[Skipping the pin can put Mario straight onto the top of 1033](../instrumentation/fast-reset/approach1494.md).** Change the stick after the +118.478 crossing. He rides the inner rail from 1040 through 1023 and reaches 1033 on sample 553 at +92.819 with either A history. He still travels the wrong way along Z. A separate flight turns in time to reach 1482, well short of the finish. No tested join to the pickup worked.
 
 [The longer western flight](../instrumentation/fast-reset/west1494.md) lands on 1494 with no bounce. [Catching the end of 1502 first](../instrumentation/fast-reset/flight1494.md) gives +24 vertical speed. Keep inherited A through 559 and Mario can ride onto the outer rail on 1173. Releasing one update too early costs 56 units of height by 563. The best tested second takeoff has +100.945 and carries Mario over the void. [The west-side return from 1493](../instrumentation/fast-reset/east1493.md) reaches 1038 without the earlier 903 push. The next useful test is to bring the turn toward positive Z earlier on the inner rail.

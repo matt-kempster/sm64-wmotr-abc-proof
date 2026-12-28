@@ -1,5 +1,7 @@
 # Charging against two walls at a bend
 
+**[New upper bounds](charge-maxima.md)** Under the consecutive paired lower-contact assumptions, Rocq puts the 1155/1195 hold below +383 on 1466 and below +395 on 1458 or 1467. The corresponding bounds are below +386 for 828/829 and below +399.6 for 840/852. The gap between these ceilings and the calculator runs remains open.
+
 **A speed source on paper, with a difficult entry.** The two faces at 1155 and 1195 can push Mario back toward the road together. In the local movement calculator, 254 consecutive braking updates raised speed from +190.458420 to +378.825409. We do not have controller inputs that put Mario there in braking. We also have no pickup from the exit.
 
 This bend is on the later road, beyond the 1021 departure. It would create a **new** takeoff. It cannot retroactively speed up the 1021 flight. The other two candidates are in the upper part of the course. All three need access checks.

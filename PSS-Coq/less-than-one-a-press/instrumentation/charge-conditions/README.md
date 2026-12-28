@@ -1,5 +1,7 @@
 # Checking the two lower-rail record releases
 
+[The one-stick maxima](../../docs/charge-maxima.md#lower-rails) are now checked in Rocq for the two recorded landing states. Run [peaks.py](peaks.py) in place of verify.py with the same movie argument to compare each edge departure with the fastest grounded speed reading. The replay checks the two winning inputs per rail. The proof covers all raw sticks and uses the projected triangle test for leaving the edge.
+
 The [replay check](verify.py) reproduced the signed speed and both horizontal velocity components **bit for bit** at both the air landing and the following ground release. These are the two released-A JP controller lines in the [speed report](../../docs/speed.md). Both examples meet the numeric conditions of the tighter column of [the Rocq result](../../docs/charging-limit.md).
 
 | Measurement | Floor 982 at wall 768 | Floor 1131 at wall 767 |

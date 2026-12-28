@@ -29,7 +29,7 @@ From PSS.Proofs Require Import LipOpt.
 From PSS.Proofs Require Import Return1502.
 From PSS.Proofs Require Import Landing1494 SkipPin SkipCorrection SkipGround SkipDistance Lift1021 Drift SkipFlight ArchExit HoldCadence HoldApproach BounceClock BendFlight FirstArch Headroom.
 From PSS.Proofs Require Import Relaunch Incoming1510 FreshSlide FreshAir SlideCarry ReturnAir.
-From PSS.Proofs Require Import BrakePeaks PillarSpeed PinSpeed.
+From PSS.Proofs Require Import BrakePeaks PillarSpeed PinSpeed ChargeMax BendSpeed LowerPeaks.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -193,6 +193,9 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  ChargeMax.boundary /\
+  BendSpeed.boundary /\
+  LowerPeaks.boundary /\
   BrakePeaks.boundary /\
   PillarSpeed.boundary /\
   PinSpeed.boundary /\
@@ -274,6 +277,9 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact charge_max_checked|].
+  split; [exact bend_speed_checked|].
+  split; [exact lower_peaks_checked|].
   split; [exact brake_peaks_checked|].
   split; [exact pillar_speed_checked|].
   split; [exact pin_speed_checked|].
