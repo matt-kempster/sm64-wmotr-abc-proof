@@ -837,7 +837,7 @@ Section STEP.
       - destruct Kd as [D | (_ & D)]; [ rewrite D in E; vm_compute in E; discriminate E | lia ]. }
     destruct HGo as (HPg & HVg & (_ & Nx)).
     destruct Nx as (Nr & _).
-    exact (NativeSpawn.fresh_of lp bm bc oc0 SafeB pool bcc k Hp Hbcc g m la fl rs j fs' (pc_of_P _ HPg) Nr U Sl Sf R Hfr).
+    exact (NativeSpawn.fresh_of lp bm bc oc0 SafeB pool bcc k Hp Hbcc g m la fl rs j fs' HPg Nr U Sl Sf R Hfr).
   Qed.
 
   (* ---- the ghost keeps PROVED here: an s16 store into slot k's

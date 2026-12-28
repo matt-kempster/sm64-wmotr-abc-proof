@@ -80,7 +80,7 @@ Section XF.
     intros vr0 m5 (b & fd & t0 & F1 & F2 & EV). rewrite (Frot _ _ F1 F2) in EV. clear F1 F2 b fd.
     apply RK in EV; [ | assumption ].
     unfold Post; evs. intros mf Hf. refine (k_frees _ _ _ _ Hf EV).
-    apply Forall_forall. intros x I. vm_compute in I. repeat (destruct I as [<- | I]; [ cbn [fst]; assumption | ]). destruct I.
+    apply Forall_forall. intros x I. vm_compute in I. repeat match type of I with _ \/ _ => destruct I as [<- | I]; [ cbn [fst]; assumption | ] | False => destruct I end.
   Qed.
 
   Lemma trl_k : forall m t m' vr, K m ->
@@ -98,11 +98,9 @@ Section XF.
     eval_funcall function_entry2 ge m (Internal OH.f_obj_build_relative_transform) [Vptr Ob (Ptrofs.repr oo)] t m' vr -> K m'.
   Proof using Hcenv Hoo Frot Fbld Ftrl Kst Klo Kal Kfr.
     intros m t m' vr HK H. pose proof bld_k as BK. pose proof trl_k as TK. fstart OH.f_obj_build_relative_transform.
-    stp. stp. repeat pcast. anyl. callee Fbld m1 E1. apply BK in E1; [ | exact HK ]. evs.
+    stp. stp. repeat pcast. callee Fbld m1 E1. apply BK in E1; [ | exact HK ]. evs.
     stp. repeat pcast.
-    let v := fresh "v" in let E := fresh "E" in intros v E; vm_compute in E; injection E as <-.
-    let v := fresh "v" in let E := fresh "E" in intros v E; vm_compute in E; injection E as <-.
-    evs. callee Ftrl m2 E2. unfold Post; evs. exact (TK _ _ _ _ E1 E2).
+    callee Ftrl m2 E2. rewrite !sext_small in E2 by lia. unfold Post; evs. exact (TK _ _ _ _ E1 E2).
   Qed.
   (* the slot argument is a pointer *)
   Ltac goi := repeat first [ exact I | stp | progress evs | (let E := fresh "E" in intros E; discriminate E) | (apply cst_any; intro) | lazymatch goal with |- forall (_ : val) (_ : mem), _ => fail | |- forall _ : val, _ => intro end ].
@@ -114,9 +112,8 @@ Section XF.
   Lemma brt_np : forall m v t m' vr, (forall b o, v <> Vptr b o) ->
     eval_funcall function_entry2 ge m (Internal OH.f_obj_build_relative_transform) [v] t m' vr -> False.
   Proof using Hcenv Fbld.
-    intros m v t m' vr N H. pose proof bld_np as BN. fstart OH.f_obj_build_relative_transform. stp. stp.
-    intros w Cw. assert (w = v) by (destruct v; vm_compute in Cw; first [ discriminate Cw | congruence | destruct (N _ _ eq_refl) ]). subst w.
-    evs. goi. callee Fbld m1 E1. destruct (BN _ _ _ _ _ _ _ N E1).
+    intros m v t m' vr N H. pose proof bld_np as BN. destruct v; [ .. | exact (N _ _ eq_refl) ]; clear N;
+      (fstart OH.f_obj_build_relative_transform; goi; callee Fbld m1 E1; exfalso; eapply BN; [ | exact E1 ]; discriminate).
   Qed.
 End XF.
 
