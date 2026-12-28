@@ -102,8 +102,8 @@ Qed.
 
 Let Rn0 : OW.runs G pool m0 k0 behavior_data._bhvMario = true := MarioRaw.gs_x _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q.
 Let Cg := EE.c_g lp bm pool bcc k0 m0 m m' Hp Hcc N0 Ren F.
-Let Co := EE.c_o lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F U lo_en.
-Let Ch := EE.c_h lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F lo_en.
+Let Co := EE.c_o lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F U lo_en Rn0.
+Let Ch := EE.c_h lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F lo_en Rn0.
 Let Rn' := EE.run' lp bm pool bcc k0 m0 m m' Hp Hcc Rk0 N0 Ren F lo_en Rn0.
 Lemma own_c : forall d ch, In (d, ch) FfKeepCheck.own_cells -> 502 <= d -> d + size_chunk ch <= 504 \/ 512 <= d -> d + size_chunk ch <= 608 -> Mem.load ch m' pool (k0 * OW.OSZ + d) = Mem.load ch m0 pool (k0 * OW.OSZ + d).
 Proof.
@@ -144,7 +144,7 @@ Proof.
   - exact Qi.
   - exact X4.
   - exact X5.
-  - apply (EmaRest.spw_mf lp pool la fl gol gmo bco k0 m0 m' Hp Hl Hf Hgl Hmo Hco Rk0 Cg Co Ch) with (fs := fs).
+  - apply (EmaRest.spw_mf lp pool la fl gol bco k0 m0 m' Hl Hf Hgl Hco Rk0 Cg Co Ch) with (fs := fs).
     + exact (own_c 502 Mint16signed ltac:(unfold FfKeepCheck.own_cells; cbn [In]; tauto) ltac:(lia) ltac:(left; cbn [size_chunk]; lia) ltac:(cbn [size_chunk]; lia)).
     + exact (own_c 604 Mint32 ltac:(unfold FfKeepCheck.own_cells; cbn [In]; tauto) ltac:(lia) ltac:(right; lia) ltac:(cbn [size_chunk]; lia)).
     + exact (Ple_trans _ _ _ N0 (EE.c_n lp bm pool bcc k0 m0 m m' Ren F)).
