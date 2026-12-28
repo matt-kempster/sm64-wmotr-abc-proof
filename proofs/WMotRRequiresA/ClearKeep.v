@@ -834,7 +834,7 @@ Section CK.
     assert (Nbm : bm <> bx) by exact (NX _ _ Hbm_sym eq_refl).
     split.
     { exact (ObjExtBodies.safe_store_pres lp bm bc oc0 SafeB hsp SC._gDynamicSurfacePartition bx Mint32 (8 * w)
-               _ m m2 ltac:(vm_compute; reflexivity) Sbx (maud_sym _ _ _ eq_refl Sbx) (fun bb oo E => False_ind _ (vint_np Int.zero bb oo E)) St Ok). }
+               _ m m2 ltac:(vm_compute; reflexivity) Sbx (maud_sym _ SC._gDynamicSurfacePartition _ eq_refl Sbx) (fun bb oo E => False_ind _ (vint_np Int.zero bb oo E)) St Ok). }
     split; [ exact (phiw_keep3 lp m m2 bx Sbx Hnb Hperm Hld Hbx bm Hbm_sym CLk Hphi) | ].
     split.
     { pose proof Ok as (_ & _ & HM). pose proof HM as (_ & _ & R2 & _).
