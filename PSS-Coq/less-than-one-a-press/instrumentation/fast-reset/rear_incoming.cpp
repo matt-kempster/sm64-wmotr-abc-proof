@@ -4,17 +4,24 @@
 // both the T11 airborne target and required 1510 landing.
 #include "pair1198.h"
 struct Start {string src; int id,t; M m;};
+#include "fresh_gate.h"
 struct Result {long n=0; double cost=1e20; string desc;};
 map<string,Result> results;
 long rows=0;
 void trace(const Start &r){
     M m=r.m;
     ++rows;
+    ++inputRows;
 
     string turns;
     set<string> counted;
     for(int t=r.t+1;t<=3750 && abs(m.s)>=265;t++){
         int w=frame(m);
+        if(freshOnly){
+            if(w<0)break;
+            gate(r,t,m);
+            continue;
+        }
         if(w>0)turns+=" "+to_string(w);
         int a=s16(m.a+(m.s<0?32768:0)),dy=abs(int(s16(a+14224)));
         double d=hypot(m.x-1596.456177,m.z+5740.785645);
@@ -55,12 +62,14 @@ void trace(const Start &r){
     }
 }
 void report(string title){
+    if(freshOnly){rows=0;return;}
     cout<<title<<" "<<rows<<" rows\n";
     for(auto &[k,v]:results)cout<<k<<" n="<<v.n<<" cost="<<setprecision(10)<<v.cost<<" "<<v.desc<<"\n";
     results.clear();rows=0;
 }
 int main(int argc,char **argv){
     init();
+    freshOnly=argc==2 && string(argv[1])=="--first-slide";
     for(int t:{3601,3602,3603,3607}){
         ifstream in("../air1026/sample"+to_string(t));assert(in);
         int j,x,y;
@@ -73,7 +82,7 @@ int main(int argc,char **argv){
         report(to_string(t));
     }
     if(argc==1)return 0;
-    assert(string(argv[1])=="--archive");
+    assert(freshOnly || string(argv[1])=="--archive");
     for(string prefix:{"starts","coast"})for(int row:{1,9043,14485}){
         ifstream in("../movement1512/"+prefix+to_string(row));assert(in);
         int j,w,a,e,n;
@@ -130,4 +139,5 @@ int main(int argc,char **argv){
         }
     }
     report("archive");
+    if(freshOnly)summary();
 }
