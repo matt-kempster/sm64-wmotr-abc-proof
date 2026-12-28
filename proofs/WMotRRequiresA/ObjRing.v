@@ -375,7 +375,7 @@ Proof.
   { intros x Hx. apply in_app_or in Hx as [Hx | Hx].
     - destruct (proj1 (rings_iff pool m la rs Hpl) Cr) as (Hl & He).
       apply in_concat in Hx as (l & Hl1 & Hx). apply (In_nth _ _ []) in Hl1 as (i & Hi & <-).
-      rewrite Hl in Hi. destruct (He i Hi) as He1. unfold ring_enc in He1.
+      rewrite Hl in Hi. pose proof (He i Hi) as He1. unfold ring_enc in He1.
       exact (chain_range pool m _ _ _ (proj1 (proj2 He1)) x Hx).
     - exact (fchain_range pool m fs (proj1 (proj2 (proj1 (free_list_iff pool m fl fs) Cf))) x Hx). }
   destruct (in_dec Z.eq_dec k (concat rs ++ fs)) as [I | N]; [ exact I | exfalso ].
@@ -387,7 +387,7 @@ Qed.
 
 (* a slot with a pole's / cannon's type runs its script, or is inactive
    (ObjWorld.nc2's second half, 2026-12-28) *)
-Lemma pty_case : forall (ge : genv) pool la fl m rs fs j, pool <> la ->
+Lemma pty_case : forall (ge : Clight.genv) pool la fl m rs fs j, pool <> la ->
   rings m pool la = Some rs -> free_list m pool fl = Some fs ->
   NoDup (concat rs ++ fs) /\ Z.of_nat (List.length (concat rs ++ fs)) = NSLOT ->
   (forall k, In k fs -> Mem.load Mint16signed m pool (k * OSZ + O_FLAGS) = Some (Vint Int.zero)) ->

@@ -279,6 +279,8 @@ Proof.
                  Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca].
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
+  assert (PC : forall j, 0 <= j < OW.NSLOT -> OW.pty pool m j -> OW.pc_run ge pool m j \/ OW.off0 pool m j)
+    by (intros j Hj T; exact (ObjRing.pty_case ge pool la fl m rs fs j Hpl Cr Cf Cp Cfo Cpin Hj T)).
   pose proof (proj1 (ObjRing.rings_iff pool m la rs Hpl) Cr) as (Hlen & Henc).
   assert (Hlen' : (i < List.length rs)%nat) by (rewrite Hlen; exact Hi).
   set (rs' := ObjRing.upd rs i (l1 ++ l2)) in *.
@@ -575,7 +577,7 @@ Proof.
     + (* the freed slot is no pole or cannon (N4) *)
       intros j Hj T F. assert (T0 : OW.pty pool m j) by (apply (OW.pty_eq pool m m' j); [ apply Ku; ks | exact T ]).
       split; [ exact T0 | ].
-      destruct (ObjRing.pty_case ge pool la fl m rs fs j Hpl Cr Cf Cp Cfo Cpin Hj T0) as [P | O]; [ | exact O ].
+      destruct (PC j Hj T0) as [P | O]; [ | exact O ].
       assert (Nj : j <> k) by (intros ->; exact (N4 P)).
       unfold OW.off0 in *. rewrite (SK pool k m m' Ku j Nj) in F by ks. exact F.
   - (* FLG (2026-12-25): oFlags, field 1, of the slots still listed *)
