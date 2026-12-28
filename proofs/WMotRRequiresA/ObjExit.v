@@ -568,8 +568,11 @@ Section EX.
     { intros Hl. apply (OW.lid_at_eq G pool m' m2 k0); [ | | exact (HLt Hl) ].
       - unfold OW.ld32. rewrite !CM.load_eq. exact (LM' Mint32 _).
       - intros c _. exact (LM' (fst c) _). }
+    assert (KRs : forall k, OW.runs G pool g k OW.REDS = true ->
+              Mem.load Mfloat32 m2 pool (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 g pool (k * OW.OSZ + OW.O_SCALEY)).
+    { intros k _. unfold OW.O_SCALEY. apply LPs; unfold OW.OSZ, OW.O_HOMEX, OW.O_HOMEZ, OW.O_CMD, OW.O_STK, O_POSY, RAW_OFF; cbn [size_chunk]; lia. }
     exact (ObjVmSwap.obj_w_vm_swap g m2 G pool k0 Kv st0 st' H1 V0 (vm_at_cut st' V1) HQ (or_introl Hy0) Hpool
-             bm HCn HCt2 HLt2 (OW.coll_set_ext G pool m' m2 k0 (LM' Mint32 _) (LM' Mint32 _) HCo) (fun _ => Hy0 Mfloat32) K KS KC Kbm KSc KNC KMC KLS KFl How).
+             bm HCn HCt2 HLt2 (OW.coll_set_ext G pool m' m2 k0 (LM' Mint32 _) (LM' Mint32 _) HCo) (fun _ => Hy0 Mfloat32) K KS KC Kbm KSc KNC KMC KLS KFl KRs How).
   Qed.
 
   (* ---- THE EXIT ---- *)

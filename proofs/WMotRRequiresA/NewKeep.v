@@ -422,6 +422,7 @@ Section NK.
       destruct (C k Hk Lg i Hi) as (v & Lv & Sv). exists v. rewrite (ld_sym _ _ _ _ Hp). exact (conj Lv Sv).
     - intros pool gmo Hp _. apply ObjWorld.lst_same. intros k i _ _. exact (ld_sym _ _ _ _ Hp).
     - intros pool k Hp. exact (ld_sym _ _ _ _ Hp).
+    - intros pool Hsy k _. exact (ld_sym _ _ _ _ Hsy).
   Qed.
 
   (* THE LEMMA: the object phase's invariant (ClearKeep.Pc's conjunction)

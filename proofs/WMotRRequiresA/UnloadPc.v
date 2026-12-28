@@ -433,6 +433,13 @@ Section UP.
           destruct (Z_lt_le_dec j k) as [Hlt | Hge]; [ left; nia | ].
           destruct (Z.eq_dec j k) as [-> | Ne]; [ left; lia | right; nia ].
         + intros j'. sz. destruct (Z_lt_le_dec j' j) as [Hlt | Hge]; [ right; nia | left; nia ].
+        + intros j'. sz. destruct (Z_lt_le_dec j' j) as [Hlt | Hge]; [ right; nia | left; nia ].
+      - (* FIX: another slot's scale[1] (@48) *)
+        intros j Nj. unfold OW.O_SCALEY. apply LP. intros z' Hz'. cbn [size_chunk] in Hz'.
+        split; [ | split ].
+        + intros d n Hin. pose proof (UWLi d n Hin) as Hd. sz.
+          destruct (Z_lt_le_dec j k) as [Hlt | Hge]; [ left; nia | right; nia ].
+        + intros j'. sz. destruct (Z_lt_le_dec j j') as [Hlt | Hge]; [ left; nia | right; nia ].
         + intros j'. sz. destruct (Z_lt_le_dec j' j) as [Hlt | Hge]; [ right; nia | left; nia ]. }
     exact (conj Ok' (conj Phi' (conj HD' (conj Hst' How')))).
   Qed.

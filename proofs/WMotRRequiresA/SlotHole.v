@@ -315,12 +315,13 @@ End PHI.
 (* ---------------------------------------------------------------------- *)
 Definition SPWL : list (Z * Z) :=
   [(4, 20); (96, 108); (118, 136); (160, 172); (244, 248); (276, 288); (304, 312); (324, 328); (332, 336);
-   (356, 368); (392, 396); (460, 528); (536, 540); (604, 608); (0, 2)].
+   (356, 368); (392, 396); (460, 528); (536, 540); (604, 608); (0, 2); (48, 52)].
 Definition SPW (a b : Z) : Prop :=
   (4 <= a /\ b <= 20) \/ (96 <= a /\ b <= 108) \/ (118 <= a /\ b <= 136) \/ (160 <= a /\ b <= 172)
   \/ (244 <= a /\ b <= 248) \/ (276 <= a /\ b <= 288) \/ (304 <= a /\ b <= 312) \/ (324 <= a /\ b <= 328)
   \/ (332 <= a /\ b <= 336) \/ (356 <= a /\ b <= 368) \/ (392 <= a /\ b <= 396) \/ (460 <= a /\ b <= 528)
-  \/ (536 <= a /\ b <= 540) \/ (604 <= a /\ b <= 608) \/ (0 <= a /\ b <= 2).
+  \/ (536 <= a /\ b <= 540) \/ (604 <= a /\ b <= 608) \/ (0 <= a /\ b <= 2)
+  \/ (48 <= a /\ b <= 52).
 Definition spw_b (a b : Z) : bool := existsb (fun r => (fst r <=? a) && (b <=? snd r)) SPWL.
 Lemma spw_b_ok : forall a b, spw_b a b = true -> SPW a b.
 Proof.
@@ -626,7 +627,7 @@ Section OWH.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -797,5 +798,12 @@ Section OWH.
     - (* PCA (2026-12-27): the scripts, and bit 0 of activeFlags (act_f) *)
       intros k Hk P. apply (act_f k _). apply (Cpca k Hk).
       exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P).
+    - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      + intros k id _. apply runs_d.
+      + intros k _ a Ha. rewrite <- !Z.add_assoc. apply Kd; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sd.
+      + intros k. apply Kd; sd.
+      + intros k. apply Kd; sd.
+      + intros k _. unfold OW.O_SCALEY. apply Kd; sd.
   Qed.
 End OWH.

@@ -636,8 +636,11 @@ Section CK.
     (* nor the box or the lid: ObjWorld.coll_set asks nothing *)
     assert (HCo : OW.coll_set G pool m1 k0)
       by (apply OW.coll_set_other; rewrite (ObjVmSwap.runs_vm_at G pool m1 k0 st' _ V1), Ecs'; vm_compute; reflexivity).
+    assert (KRs : forall k, OW.runs G pool g k OW.REDS = true ->
+              Mem.load Mfloat32 m1 pool (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 g pool (k * OW.OSZ + OW.O_SCALEY)).
+    { intros k _. unfold OW.O_SCALEY. apply LPs; unfold OW.OSZ, OW.O_HOMEX, OW.O_HOMEZ, OW.O_CMD, OW.O_STK, O_POSY, RAW_OFF; cbn [size_chunk]; lia. }
     exact (ObjVmSwap.obj_w_vm_swap g m1 G pool k0 Kv st st' Hst' V0 V1 HQ Hy0 Hpool
-             bm HCn HCt HLt HCo HMy K KS KC Kbm KSc KNC KMC KLS KFl How).
+             bm HCn HCt HLt HCo HMy K KS KC Kbm KSc KNC KMC KLS KFl KRs How).
   Qed.
 
   Theorem can_drop_pc : Pc m1.
