@@ -66,7 +66,6 @@ Definition TE3 : ctab := Eval vm_compute in snd (tab_runc CE TE ENTS3).
 Lemma te3_run : tab_runc CE TE ENTS3 = (map (fun _ => true) ENTS3, TE3).
 Proof. vm_compute. reflexivity. Qed.
 
-Set Default Timeout 60.
 Section KEEP2.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.
@@ -205,12 +204,14 @@ Section KEEP2.
     intros N12. destruct ops2 as (O1 & O2 & O3 & O4 & O5 & O6).
     assert (Fn : is_fn G obj_behaviors._bhv_1up_hidden_in_pole_spawner_loop obj_behaviors.f_bhv_1up_hidden_in_pole_spawner_loop)
       by (apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12)); vm_compute; reflexivity).
-    assert (Gi : Good OB._is_point_within_radius_of_mario [KA; KA; KA; KA] KI)
-      by exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce TE _ _ _ _ te2
-                  (LidReal.is_fn_of lp _ OB._is_point_within_radius_of_mario OB.f_is_point_within_radius_of_mario (linked12_LO_obj_behaviors lp H12) ltac:(vm_compute; reflexivity)) ltac:(vm_compute; reflexivity)).
+    assert (Fi : is_fn G OB._is_point_within_radius_of_mario OB.f_is_point_within_radius_of_mario)
+      by (apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12)); vm_compute; reflexivity).
+    assert (Ci : chk_fun CE TE OB.f_is_point_within_radius_of_mario [KA; KA; KA; KA] KI = true) by (vm_compute; reflexivity).
+    pose proof (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce TE _ _ _ _ te2 Fi Ci) as Gi. clear Fi Ci.
     pose proof (tgc TE _ (snd IPe) te2 Gi) as H1. change (TG (IPe :: TE)) in H1.
     pose proof (tgc (IPe :: TE) _ (snd SRe) H1 (sor_good N12)) as HT. change (TG (SRe :: IPe :: TE)) in HT.
-    exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce (SRe :: IPe :: TE) _ _ _ _ HT Fn ltac:(vm_compute; reflexivity)).
+    assert (C : chk_fun CE (SRe :: IPe :: TE) obj_behaviors.f_bhv_1up_hidden_in_pole_spawner_loop [] KA = true) by (vm_compute; reflexivity).
+    exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce (SRe :: IPe :: TE) _ _ _ _ HT Fn C).
   Qed.
 
   Lemma tts3 : TG TE -> Good OH._try_to_spawn_object [KA; KA; KO; KM; KS] KO.
@@ -232,7 +233,8 @@ Section KEEP2.
     pose proof (tgc TE3 _ (snd TSe) te3x G0) as HT. change (TG (TSe :: TE3)) in HT.
     assert (Fn : is_fn G BA._bhv_particle_loop BA.f_bhv_particle_loop)
       by (apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12)); vm_compute; reflexivity).
-    exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce (TSe :: TE3) _ _ _ _ HT Fn ltac:(vm_compute; reflexivity)).
+    assert (C : chk_fun CE (TSe :: TE3) BA.f_bhv_particle_loop [] KA = true) by (vm_compute; reflexivity).
+    exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce (TSe :: TE3) _ _ _ _ HT Fn C).
   Qed.
   End ST.
 
