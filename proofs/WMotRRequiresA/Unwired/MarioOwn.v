@@ -83,7 +83,8 @@ Record own_kept (ge : genv) (pool la fl gol gmo sdp bm : block) (k0 : Z) (m : me
   a_mario : exists k, In k (nth 0%nat rs []) /\ Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool k)
     /\ Mem.load Mint32 m bm MARIOOBJ_OFF = Some (OW.slot_v pool k) /\ (forall j, In j (concat rs) -> j <> k -> OW.kind_ok pool m j);
   a_script : forall k, In k (concat rs) -> OW.script_ok ge pool m k;
-  a_act : forall k, In k (concat rs) -> OW.act_ok ge pool m k;
+  (* not his: obj_w does not say his oBehavior is bhvMario, so act_ok could ask of his oAction *)
+  a_act : forall k, In k (concat rs) -> k <> k0 -> OW.act_ok ge pool m k;
   a_red : forall k, In k (concat rs) -> OW.red_ok ge pool m k;
   a_dbg : Mem.load Mint8signed m sdp 0 = Some (Vint Int.zero);
   a_dry12 : forall k, In k (nth 12%nat rs []) -> OW.script12_ok ge pool m k;
@@ -103,10 +104,9 @@ Record own_kept (ge : genv) (pool la fl gol gmo sdp bm : block) (k0 : Z) (m : me
   a_par : OW.par_ok ge pool m rs;
   a_cls1 : forall k t, In k (concat rs) -> k <> k0 -> Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) ->
     Int.unsigned t = INTERACT_POLE \/ Int.unsigned t = INTERACT_CANNON_BASE -> OW.sp_vm ge pool m k;
-  a_dp : OW.dp_ok ge m;
   a_ncoll : OW.ncoll_ok pool m rs;
   a_mcoll : OW.mcoll_ok pool gmo m;
-  a_tie1 : forall k bh, In k (concat rs) -> In bh OW.tie_bhvs -> OW.is_bhv ge pool m k bh -> OW.sp_vm ge pool m k;
+  a_tie1 : forall k bh, In k (concat rs) -> k <> k0 -> In bh OW.tie_bhvs -> OW.is_bhv ge pool m k bh -> OW.sp_vm ge pool m k;
   a_pin : forall k, In k (concat rs) -> k <> k0 -> OW.pin_at ge pool m k;
   a_rctie : OW.rc_tie ge pool m rs;
   a_hsl : OW.hsl_ok ge pool m rs;
@@ -117,9 +117,6 @@ Record own_kept (ge : genv) (pool la fl gol gmo sdp bm : block) (k0 : Z) (m : me
   a_fix : OW.fix_ok ge pool m rs }.
 
 (* ---- 3. from the frame facts ---- *)
-Lemma m_nsp : existsb (Pos.eqb bhvM) OW.sp_scripts = false.
-Proof. vm_compute. reflexivity. Qed.
-
 Section OWN.
 Variable lp : Clight.program.
 Notation G := (lp_ge lp).
@@ -150,7 +147,7 @@ Let Vr : OW.rings m pool la = Some rs := OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W.
 Lemma rk : forall k, In k (concat rs) -> 0 <= k < OW.NSLOT.
 Proof.
   intros k I. apply in_concat in I as (l & Il & Ik). apply (In_nth _ _ []) in Il as (i & Hi & <-).
-  rewrite (EP.all_len lp pool la k0 _ rs Vr) in Hi. exact (ObjLoop.ring_k _ _ _ _ i k Vr Hi Ik).
+  rewrite (EP.all_len lp pool la Hp Hl m rs Vr) in Hi. exact (ObjLoop.ring_k _ _ _ _ i k Vr Hi Ik).
 Qed.
 Lemma rn : forall i k, In k (nth i rs []) -> In k (concat rs).
 Proof. intros i k I. exact (ObjRing.nth_in_concat _ _ _ I). Qed.
@@ -175,32 +172,27 @@ Proof.
   destruct (Genv.find_symbol G bhvM) as [b1|] eqn:S1; [ | discriminate R ]. apply Pos.eqb_eq in R. subst b1.
   destruct (Genv.find_symbol G id) as [b2|] eqn:S2; [ | reflexivity ]. apply Pos.eqb_neq. intros ->. exact (N (Genv.genv_vars_inj G _ _ S2 S1)).
 Qed.
-Lemma his_nsp : ~ OW.sp_vm G pool m k0.
+(* nor has he the hidden star's oBehavior *)
+Lemma his_nhs : ~ OW.is_bhv G pool m k0 OW.HSTARS.
 Proof.
-  intros (st & _ & Is & (b & S & L) & _). assert (X : BhvVM.v_s st = bhvM).
-  { destruct (Pos.eq_dec (BhvVM.v_s st) bhvM) as [E | N]; [ exact E | exfalso ]. pose proof (his_run m _ RUN0 N) as Q.
-    unfold OW.runs, OW.ld32, OW.sym_is in Q. rewrite OW.CM.load_eq, L, S, Pos.eqb_refl in Q. discriminate Q. }
-  rewrite X in Is. assert (T : existsb (Pos.eqb bhvM) OW.sp_scripts = true) by (apply existsb_exists; exists bhvM; split; [ exact Is | apply Pos.eqb_refl ]).
-  rewrite m_nsp in T. discriminate T.
+  intros H. pose proof (proj2 (proj2 (proj2 (proj2 (OW.ow_coin2 _ _ _ _ _ _ _ _ _ _ _ _ W)))) k0 I0 H) as Q.
+  rewrite (his_run m OW.HSTARS RUN0 ltac:(discriminate)) in Q. discriminate Q.
 Qed.
-(* nor has he a tied oBehavior *)
-Lemma his_tie : forall bh, In bh OW.tie_bhvs -> ~ OW.is_bhv G pool m k0 bh.
-Proof. intros bh I H. exact (his_nsp (proj1 (OW.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ W) k0 bh I0 I H)). Qed.
 
 Theorem own_mf : own_kept G pool la fl gol gmo sdp bm k0 m' rs fs.
 Proof.
-  destruct W as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
+  pose proof W as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
     Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
   pose proof (fun k I N d ch O => Ko k d ch (rk k I) N O) as SK.
   assert (Rf : forall k, In k fs -> 0 <= k < OW.NSLOT /\ k <> k0).
   { intros k I. split; [ exact (ObjRing.fchain_range pool m fs (proj1 (proj2 (proj1 (ObjRing.free_list_iff pool m fl fs) Cf))) k I) | intros ->; exact (ObjRing.nodup_app_disj _ _ k0 (proj1 Cp) I0 I) ]. }
   constructor.
-  - rewrite (Kg _ gol Mint32 0 ltac:(vm_compute; reflexivity) Hgl). exact Cg.
+  - rewrite (Kg OLP._gObjectLists gol Mint32 0 ltac:(vm_compute; reflexivity) Hgl). exact Cg.
   - refine (eq_trans _ Cr). eapply EP.k_rings; eassumption.
   - refine (eq_trans _ Cf). eapply EP.k_free; eassumption.
   - exact Cp.
   - intros k I. rewrite (lflg k (proj1 (Rf k I))). exact (Cfo k I).
-  - destruct Cm as (k & I & L1 & L2 & Kd). exists k. split; [ exact I | split; [ rewrite (Kg _ gmo Mint32 0 ltac:(vm_compute; reflexivity) Hmo); exact L1 | split; [ rewrite Kmo; exact L2 | ] ] ].
+  - destruct Cm as (k & I & L1 & L2 & Kd). exists k. split; [ exact I | split; [ rewrite (Kg OLP._gMarioObject gmo Mint32 0 ltac:(vm_compute; reflexivity) Hmo); exact L1 | split; [ rewrite Kmo; exact L2 | ] ] ].
     assert (E : k = k0).
     { rewrite Lm in L1. assert (Q : OW.slot_v pool k0 = OW.slot_v pool k) by congruence. exact (eq_sym (OW.slot_v_inj pool k0 k Rk0 (rk k (rn 0 k I)) Q)). }
     subst k. intros j Ij N. exact (kind_u pool m m' j (SK j Ij N) (Kd j Ij N)).
@@ -208,55 +200,51 @@ Proof.
     + destruct (EP.run_word lp pool k0 m' RUN) as (b' & o' & S' & L'). destruct (EP.run_word lp pool k0 m RUN0) as (b1 & o1 & S1 & L1).
       change (k0 * OW.OSZ + OW.O_CMD) with (k0 * OW.OSZ + 460) in *. rewrite S1 in S'. injection S' as <-. rewrite L1 in L. injection L as <- <-. exists id, b1, o'. exact (conj Il (conj S L')).
     + exists id, b, o. rewrite (SK k I N) by ks. exact (conj Il (conj S L)).
-  - intros k I bh t Ib Hb. apply (isb k bh (rk k I)) in Hb. destruct (Z.eq_dec k k0) as [-> | N].
-    + exfalso. refine (his_tie bh _ Hb). unfold OW.act_pairs in Ib. unfold OW.tie_bhvs. cbn [In] in Ib |- *.
-      destruct Ib as [E | [E | [E | []]]]; injection E as <- _; tauto.
-    + destruct (Ca k I bh t Ib Hb) as (a & La & R). exists a. rewrite (SK k I N) by ks. exact (conj La R).
+  - intros k I N bh t Ib Hb. apply (isb k bh (rk k I)) in Hb.
+    destruct (Ca k I bh t Ib Hb) as (a & La & R). exists a. rewrite (SK k I N) by ks. exact (conj La R).
   - intros k I. destruct (Crd k I) as (N1 & R). split; [ intros H; exact (N1 (isb k _ (rk k I) H)) | ].
     intros H. apply (isb k _ (rk k I)) in H. destruct (Z.eq_dec k k0) as [-> | N].
-    + exfalso. refine (his_tie _ _ H). unfold OW.tie_bhvs. cbn [In]. tauto.
+    + exfalso. exact (his_nhs H).
     + rewrite (SK k I N) by ks. exact (R H).
-  - rewrite (Kg _ sdp Mint8signed 0 ltac:(vm_compute; reflexivity) Hsd). exact (proj1 Cdb).
+  - rewrite (Kg debug._sDebugPage sdp Mint8signed 0 ltac:(vm_compute; reflexivity) Hsd). exact (proj1 Cdb).
   - intros k I. destruct (Cd12 k I) as (id & b & o & Il & S & L). destruct (Z.eq_dec k k0) as [-> | N].
     + destruct (EP.run_word lp pool k0 m' RUN) as (b' & o' & S' & L'). destruct (EP.run_word lp pool k0 m RUN0) as (b1 & o1 & S1 & L1).
       change (k0 * OW.OSZ + OW.O_CMD) with (k0 * OW.OSZ + 460) in *. rewrite S1 in S'. injection S' as <-. rewrite L1 in L. injection L as <- <-. exists id, b1, o'. exact (conj Il (conj S L')).
     + exists id, b, o. rewrite (SK k (rn 12 k I) N) by ks. exact (conj Il (conj S L)).
-  - destruct Cct as (b & S & L). exists b. split; [ exact S | ]. intros j id H. rewrite (Kg _ b Mint32 _ ltac:(vm_compute; reflexivity) S). exact (L j id H).
+  - destruct Cct as (b & S & L). exists b. split; [ exact S | ]. intros j id H. rewrite (Kg behavior_script._BehaviorCmdTable b Mint32 _ ltac:(vm_compute; reflexivity) S). exact (L j id H).
   - intros k I N. exact (vm_u G pool m m' k (SK k I N) (Cvm k I)).
   - assert (E : forall id, filter (OW.is_bhv_b G pool m' id) (concat rs) = filter (OW.is_bhv_b G pool m id) (concat rs)).
     { intros id. apply filter_ext_in. intros k I. unfold OW.is_bhv_b, OW.ld32. rewrite !OW.CM.load_eq, (lbhv k (rk k I)). reflexivity. }
     unfold OW.coll_ok. rewrite !E. exact Cco.
-  - destruct Cctr as (a & (b & S & L) & R). exists a. split; [ exists b; split; [ exact S | rewrite (Kg _ b Mint32 0 ltac:(vm_compute; reflexivity) S); exact L ] | exact R ].
+  - destruct Cctr as (a & (b & S & L) & R). exists a. split; [ exists b; split; [ exact S | rewrite (Kg surface_load._gSurfacesAllocated b Mint32 0 ltac:(vm_compute; reflexivity) S); exact L ] | exact R ].
   - intros i k I. unfold OW.sdyn. rewrite !(run k _ (rn i k I)). exact (proj1 Cter i k I).
   - intros i k Hi I. rewrite !(run k _ (rn i k I)). exact (proj1 (proj2 Cter) i k Hi I).
   - rewrite (map_ext_in (OW.sdyn G pool m') (OW.sdyn G pool m)); [ exact (proj1 (proj2 (proj2 Cter))) | ].
     intros k I. unfold OW.sdyn. rewrite !(run k _ (rn 9 k I)). reflexivity.
   - intros k I. destruct (Z.eq_dec k k0) as [-> | N].
-    + apply OW.coll_set_other; apply (his_run m' _ RUN); vm_compute; discriminate.
+    + apply OW.coll_set_other; apply (his_run m' _ RUN); discriminate.
     + apply (OW.coll_set_ext G pool m m' k); [ apply (SK k I N); ks | apply (SK k I N); ks | exact (proj1 (proj2 (proj2 (proj2 Cter))) k I) ].
   - eapply EP.k_scr; eassumption.
   - intros k I. destruct (Z.eq_dec k k0) as [-> | N]; [ eapply EmaRest.resp_mf; try eassumption; exact (Cresp k0 I) | ].
     destruct (Cresp k I) as (t & Lt & R1 & R2). exists t. rewrite !(SK k I N) by ks. split; [ exact Lt | split; [ | exact R2 ] ].
     intros Et. destruct (R1 Et) as (b & o & Lr & [H | (no & (bn & Sn & Ln) & H)]); exists b, o; (split; [ exact Lr | ]); [ left; exact H | right ].
-    exists no. split; [ exists bn; split; [ exact Sn | rewrite (Kg _ bn Mint32 0 ltac:(vm_compute; reflexivity) Sn); exact Ln ] | exact H ].
+    exists no. split; [ exists bn; split; [ exact Sn | rewrite (Kg surface_load._sSurfaceNodePool bn Mint32 0 ltac:(vm_compute; reflexivity) Sn); exact Ln ] | exact H ].
   - eapply EmaRest.gfx_mf; eassumption.
   - destruct Cpar as (P1 & P2). split; [ intros k R; rewrite (lpar k R); exact (P1 k R) | ].
     intros k id I Ii R. rewrite (run k id I) in R. rewrite (lpar k (rk k I)). exact (P2 k id I Ii R).
   - intros k t I N L T. rewrite (SK k I N) in L by ks. exact (sp_u G pool m m' k (SK k I N) (proj1 Ccls k t I L T)).
-  - apply (OW.dp_ok_ext G m m'); [ | exact Cdp ]. intros p b Ip S. apply (Kg p b); [ | exact S ].
-    assert (A : forallb EP.gk_ok OW.dparams = true) by (vm_compute; reflexivity). exact (proj1 (forallb_forall _ _) A p Ip).
   - intros k I. destruct (Cnco k I) as (n & Ln & Rn). exists n. split; [ | exact Rn ]. rewrite <- Ln. destruct (Z.eq_dec k k0) as [-> | N]; [ exact Kn | apply (SK k I N); ks ].
-  - intros k Rk Lk i Ri. rewrite (Kg _ gmo Mint32 0 ltac:(vm_compute; reflexivity) Hmo) in Lk. pose proof Lk as Lk0. rewrite Lm in Lk.
+  - intros k Rk Lk i Ri. rewrite (Kg OLP._gMarioObject gmo Mint32 0 ltac:(vm_compute; reflexivity) Hmo) in Lk. pose proof Lk as Lk0. rewrite Lm in Lk.
     assert (Q : OW.slot_v pool k0 = OW.slot_v pool k) by congruence. apply (OW.slot_v_inj pool k0 k Rk0 Rk) in Q. subst k.
     destruct (Cmco k0 Rk Lk0 i Ri) as (v & Lv & Sv). exists v. split; [ | exact Sv ]. change OW.O_COLLS with 120 in *. rewrite (Kc i Ri). exact Lv.
-  - intros k bh I Ib H. apply (isb k bh (rk k I)) in H. destruct (Z.eq_dec k k0) as [-> | N]; [ exfalso; exact (his_tie bh Ib H) | ].
+  - intros k bh I N Ib H. apply (isb k bh (rk k I)) in H.
     exact (sp_u G pool m m' k (SK k I N) (proj1 Ctie k bh I Ib H)).
   - intros k I N. exact (pin_u G pool m m' k (SK k I N) (Cpin k I)).
   - apply (OW.rc_tie_ext G pool m m' rs rs); [ | exact (proj1 (proj2 (proj2 Cc2))) ].
     intros k I. exact (conj I (conj (run k _ I) (conj (lbhv k (rk k I)) (fun X => X)))).
   - destruct (proj2 (proj2 (proj2 Cc2))) as ((j & Ij & Hj) & T). split.
     + exists j. split; [ exact Ij | ]. pose proof (rn _ j Ij) as Ic.
-      assert (N : j <> k0) by (intros ->; pose proof (proj1 Hj) as Q; rewrite (his_run m _ RUN0 ltac:(vm_compute; discriminate)) in Q; discriminate Q).
+      assert (N : j <> k0) by (intros ->; pose proof (proj1 Hj) as Q; rewrite (his_run m OW.HSTARS RUN0 ltac:(discriminate)) in Q; discriminate Q).
       apply (OW.hsl_at_ext G pool m m' j (run j _ Ic) (lbhv j (rk j Ic))); [ | | | exact (lflg j (rk j Ic)) | exact Hj ]; apply (SK j Ic N); ks.
     + apply (OW.hs_tie_ext G pool m m' rs rs); [ | exact T ]. intros k I. exact (conj I (conj (run k _ I) (lbhv k (rk k I)))).
   - split.
@@ -268,7 +256,7 @@ Proof.
   - apply (OW.pca_ok_ext G pool m m' rs rs); [ | exact Cpca ]. intros k I P. split; [ exact I | split; [ | exact (lflg k (rk k I)) ] ].
     exact (OW.pc_run_ext G pool m' m k (fun id _ => eq_sym (run k id I)) P).
   - intros k I. destruct (Z.eq_dec k k0) as [-> | N].
-    + apply OW.fix_other. intros id Ii. apply (his_run m' id RUN). intros ->. revert Ii. vm_compute. intuition discriminate.
+    + apply OW.fix_other. intros id Ii. apply (his_run m' id RUN). intros ->. unfold OW.fix_ids in Ii. cbn [In] in Ii. repeat (destruct Ii as [Ii | Ii]; [ discriminate Ii | ]). exact Ii.
     + apply (OW.fix_at_ext G pool m m' k); [ intros id _; exact (run k id I) | | | exact (lbhv k (rk k I)) | exact (lpar k (rk k I)) | | exact (Cfix k I) ].
       * intros j H. unfold OW.runs, OW.ld32 in H |- *. exact H.
       * intros _ a Ha. rewrite <- Z.add_assoc. apply (SK k I N). unfold OW.ANGV in Ha. cbn [In] in Ha. destruct Ha as [<- | [<- | [<- | []]]]; ks.
