@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Can the +281.884 return turn into a brake?](pin-return-tests.md)** Mario is already moving uphill when he reaches the corner. The late input tests reproduced the drop under both A histories. Earlier brakes all started backward. Two slower speed ranges failed in the sampled approaches. The global minimum remains open.
+
 **[Minimum speed for one entry into Rory’s pin](pin-entry.md)** A supplied diagonal brake at +281.507233 on 1541 gives +281.633423 on first contact, then +282.642944 when the repeated wall pushes settle in. Mario can charge to +315.200012, but Rory’s follow-up inputs missed in 58 release tests. For controller searches, the wider interval from +282.390564 through +283 at yaw −24544 is a more forgiving calculator target. Reaching this approach and finding a working exit remain open.
 
 **[Current research priorities](route-priorities.md)** The [two resets at T11](timer-routes.md) and [Rory’s pin](rory-pin.md) lead the list at a subjective 1–3% each. Both pickups start from supplied motion. For T11, look for a landing at an edge that ends first-person deceleration in time for a fast westward slide. For Rory, aim diagonally before the first pair of wall contacts. The [985 relaunch](../instrumentation/fast-reset/arch-edge.md) shows a real timer reset with inherited A, but Mario passes the box too low. No complete controller run or global exclusion is known.

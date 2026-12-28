@@ -8,7 +8,7 @@ The reference pin for distance measurements here is X 1479.9991, Z −2786.1646.
 
 Use Kieran’s opening and the standard window warp after the castle setup. Keep A held across entry or up throughout PSS. Use the normal [controller paths](../air-1044/starts.py) from 3585. The [six replays](rory_access.py) change pads only. Both A histories agree on the reported points.
 
-For **camera**, select fast44 and tap C-right on 3604 keeping the original stick. Use C-up with (−47, −116) on 3626, then (0, −120) with no C-up on 3627 and center. The order of speed reversals is 770 → 779 → 770 → 772 → 1212 → 1059 → 1007 → 1202 → 1010 → 1197 → 1187 → 1049 → 1183. The final three updates show the problem.
+For **camera**, select fast44 and tap C-right on 3604 keeping the original stick. Use C-up with (−47, −116) on 3626, then (−31, 53) with no C-up on 3627 and center. The [JP comparison](pin_return_inputs.md) also matched the earlier (0, −120) instruction through 3714. The order of speed reversals is 770 → 779 → 770 → 772 → 1212 → 1059 → 1007 → 1202 → 1010 → 1197 → 1187 → 1049 → 1183. The final three updates show the problem.
 
 | Sample | X | Z | Action | Speed | Facing | Floor | Pushes |
 | ---: | ---: | ---: | --- | ---: | ---: | ---: | --- |
