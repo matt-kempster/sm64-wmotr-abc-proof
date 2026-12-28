@@ -43,7 +43,7 @@ Most important first.
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
-   update, Mario's included (22 native call sites, and 7 scripts' whole updates), and the camera's effect on Mario's
+   update, Mario's included (16 native call sites, and 7 scripts' whole updates), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
@@ -89,7 +89,7 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (22 call sites; Mario and 6 other scripts are in the next row). **Known false in part (red coins, coin formations, the 1-Up trigger)** | 0.7, 0.3 |
+| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (16 call sites; Mario and 6 other scripts are in the next row). | 0.7, 0.3 |
 | `Hobj_turns` | The **whole update** of 7 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole, the wing cap, the bob-omb buddy, and **Mario** | 0.7, 0.3 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
@@ -323,8 +323,8 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   A box or a lid is asked only outside a time stop (in one it is frozen, proved). At
   Mario's turn every listed red coin is still active (`ListRel.red_live`, part of the lid rule: proved at the
   start and kept by the proved code), so no finished coin is among the objects he touches.
-- **`native_res_on`**: 22 call sites (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`) where a behavior
-  script calls a C function that needs its own proof. Of the 36 open sites (`NativeSweep.open_counts`), 9
+- **`native_res_on`**: 16 call sites (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`) where a behavior
+  script calls a C function that needs its own proof. Of the 30 open sites (`NativeSweep.open_counts`), 9
   belong to the 7 scripts above, and 5 to 3 scripts that no listed object runs (`TurnTab.never_scripts`, by
   the lid rule), which need no row. The hard obligations, here and in `Hobj_turns` (Mario's own update,
   `bhv_mario_update`, is in the latter: the proved part of Mario's frame covers only
