@@ -132,4 +132,7 @@ proofs/FreshSlide.v
 proofs/FreshAir.v
 proofs/SlideCarry.v
 proofs/ReturnAir.v
+proofs/PillarSpeed.v
+proofs/PinSpeed.v
+proofs/BrakePeaks.v
 proofs/MainTheorem.v
