@@ -184,6 +184,12 @@ if(timers){
     assert.ok(api.queue().candidates.length);
   }
   const target=goals[4].speed;
+  // At +304.25, either pure budget permits the trip. Their combination
+  // excludes 8041 units of turn even with all thirty movements available.
+  assert.ok(join.airTurn(304.25,30,8040,target));
+  assert.ok(!join.airTurn(304.25,30,8041,target));
+  assert.ok(!join.airTurn(304.25,30,14216-5400-512,target));
+  assert.ok(join.airTurn(target,0,0,target));
   for(const [n,min,peak] of [[25,303.890625,122.22843170166016],[30,303.140655517578125,122.97843933105469]]){
     assert.equal(join.airNeed(target,n),min);
     assert.equal(join.airMax(min,n),target);

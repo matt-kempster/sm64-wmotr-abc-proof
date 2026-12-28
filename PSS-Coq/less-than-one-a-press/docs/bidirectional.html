@@ -66,6 +66,7 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <details id="slides"><summary>First butt-slide movements and timer resets</summary>
 <p id="slideCounts"></p>
 <p>These are actual first movements from the action log, including landings that lead straight back into flight. Near T11 means within 300 horizontally and 100 vertically of the 1510 reference. Each alternative counts separately. Braking + B can follow an earlier crouch slide. An immediate reset requires an airborne butt slide, a grounded landing and airborne butt slide again on the following update with both counters cleared.</p>
+<p>Each column narrows the previous one. An ordinary airborne butt slide spends some of its speed on turning. The combined test allows a new stick every update and ignores obstacles. A landing, wall impact or reset ends that flight. Passing the test leaves the actual trip to be checked.</p>
 <div id="airGate"></div>
 <div id="freshMoves"></div></details><div id="coverage" aria-live="polite"></div>
 <details><summary>Inspect the backward layers</summary><div id="layers"></div>
@@ -213,8 +214,8 @@ function render(){
   d.logged+" logged updates · "+d.brakeB+" braking + B · "+d.rebuild+" braking rebuilds · "+d.reset+" immediate resets · "+d.near+" first movements near T11 · "+d.fast+" of those at speed magnitude 300 or more.":
   "This older archive lacks action logs. Rebuild with timer_routes.py before drawing conclusions about T11.";
  el("airGate").innerHTML="";
- if(report.air.length)table("airGate","Air updates left|Needed speed|Eligible air starts|Fast enough|Yaw in reach|Stored yaw too",report.air.map(b=>
- [b.steps,b.minimum.toFixed(6),b.available,b.speed,b.angle,b.stored]));
+ if(report.air.length)table("airGate","Air updates left|Needed speed|Eligible air starts|Fast enough|Yaw in reach|Speed and turn together|Stored yaw too",report.air.map(b=>
+ [b.steps,b.minimum.toFixed(6),b.available,b.speed,b.angle,b.joint,b.stored]));
  if(report.air.length)el("slideCounts").textContent+=" The table works backward from the nominal landing speed. Counts include speed tolerance and assume ordinary positive air slides with no intervening action or wall turn. The first expiry check uses the actual floor height. Later steps need replay.";
  table("freshMoves","Route|Branch|Sample|X|Y|Z|Speed at dispatch|Facing|Result|End floor|Technique",report.firstSlides.slice(0,160).map(r=>
  [r.route,r.branch?.family||"Base",r.sample,...[r.x,r.y,r.z,r.speed].map(fmt),r.yaw,r.after,r.floor,r.technique]));

@@ -130,4 +130,6 @@ proofs/Relaunch.v
 proofs/Incoming1510.v
 proofs/FreshSlide.v
 proofs/FreshAir.v
+proofs/SlideCarry.v
+proofs/ReturnAir.v
 proofs/MainTheorem.v

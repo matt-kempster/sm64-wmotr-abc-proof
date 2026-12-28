@@ -81,6 +81,11 @@ function makeJoin(model, forward, makeGround) {
     for(let i=0;i<n;i++)v=f(f(f(v-f(.35))+1.5)-1);
     return v;
   }
+  // ReturnAir.budget, scaled by 6400. Use only for an uninterrupted
+  // ordinary flight. delta is the distance to the nearest permitted yaw.
+  function airTurn(start,n,delta,minimum){
+    return start*6400+7424*n-25*delta+1e-7>=minimum*6400;
+  }
   function airNeed(speed,n){
     if(!Number.isInteger(n)||n<1||n>30||!(speed>=36&&speed<=512))
       throw Error("Use 1–30 ordinary air movements and a positive speed from 36 through 512");
@@ -348,7 +353,7 @@ function makeJoin(model, forward, makeGround) {
     const firstSlides=[];
     const air=t.slide?.land&&t.speed-t.speed_tol>=36&&t.speed<=512?
       Array.from({length:30},(_,i)=>({steps:i+1,minimum:airNeed(t.speed,i+1),
-        threshold:airNeed(t.speed-t.speed_tol,i+1),tested:0,available:0,speed:0,angle:0,stored:0,
+        threshold:airNeed(t.speed-t.speed_tol,i+1),tested:0,available:0,speed:0,angle:0,joint:0,stored:0,
         maxSpeed:null,example:null})):[];
     const initial=bounds(t,t.xz_tol,t.y_tol);
     const envelope=new Map();
@@ -384,6 +389,8 @@ function makeJoin(model, forward, makeGround) {
               b.speed++;
               if(g.angle>b.steps*513)continue;
               b.angle++;
+              if(!airTurn(p.speed,b.steps,g.angle,t.speed-t.speed_tol))continue;
+              b.joint++;
               if(t.slide.stored===undefined||d.stored===t.slide.stored)b.stored++;
             }
           }
@@ -573,6 +580,6 @@ function makeJoin(model, forward, makeGround) {
     firstSlides.sort((a,b)=>a.dist-b.dist);
     return {target:t,techniques,firstSlides,air,turnAtEnd:!!q.turnAtEnd,lastWalls:[...last],penultimate:[...previous],turnGap:delay,contacts,stats,layer,catalog,observed,budget,hits,measured,closest};
   }
-  return {query,goals,slideGoal,timerGoals,label,airNeed,airMax,at,transitions,reflect,allowance,defaultQuery,simulate,costRecord,edges,fixedOrder,last1509,in1509,extra1509,leading,canLead};
+  return {query,goals,slideGoal,timerGoals,label,airNeed,airMax,airTurn,at,transitions,reflect,allowance,defaultQuery,simulate,costRecord,edges,fixedOrder,last1509,in1509,extra1509,leading,canLead};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports=makeJoin;
