@@ -1226,7 +1226,7 @@ Section Rows.
     | |- forall _, _ => let x := fresh "x" in intro x; first [ wkn W constr:(Z x) | wkn W constr:(Z (W _ x)) ]
     | _ => exact Z
     end.
-  Ltac wk W Z := let H := fresh "Z" in pose proof Z as H; first [ exact H | red; red in H; wkn W H ].
+  Ltac wk W Z := let H := fresh "Z" in pose proof Z as H; first [ red; red in H; wkn W H | exact H ].
   Theorem rows_k : In st0 vm_tab -> ghost_keeps -> (v_s st0 = OW.CANS -> ghost_keeps_8) -> anc_keep -> home8_keep ->
     lidp_keep -> rest_keeps -> BhvStep.native_vals lp pool oc bcc INV Qk (NvTab.PVr lp) -> rest_done -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
     BhvStep.row_keeps lp go pool oc bcc sb INV (TurnTab.Qout (v_s st0)) (NvTab.PVr lp).

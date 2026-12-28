@@ -9,6 +9,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_list_processor level_update mario behavior_data.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates OsDmaFloor FpuFloor.
+From SM64.Proofs.WMotRRequiresA Require HoldTer.
 From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree RenderKeep RenderFlank ClearKeep LevelFlank LevelKeep PollFlank MidKeep AudioInv.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame.

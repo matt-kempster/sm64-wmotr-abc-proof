@@ -178,23 +178,22 @@ Proof.
     pose proof (HoldRow.tw_a _ _ _ _ _ _ _ _ _ T) as HA2. pose proof (HoldSame.sv_sv0 _ _ _ _ (HoldRow.tw_s _ _ _ _ _ _ _ _ _ T)) as S.
     pose proof (HoldSame.rings_same lp pool la Hl m m2 S) as R2.
     assert (Cr : OW.ctrv G m2 + OW.sdyn G pool m2 k = OW.ctrv G m + OW.sdyn G pool m k) by (eapply HoldRow.run_ctr; [ exact T | exact (a_ow m HA) ]).
-    destruct (Tn k rs m2 m' HA2 (HoldRow.tw_p _ _ _ _ _ _ _ _ _ T HP)) as (HA' & Ab).
-    + rewrite (HoldRow.tw_t _ _ _ _ _ _ _ _ _ T). exact Ts.
-    + rewrite R2. exact R.
-    + exact I.
-    + rewrite !(HoldSame.runs_same lp pool m m2 k _ S). exact D.
-    + rewrite Cr. exact (Bd Ts).
-    + unfold LidHold.gl. rewrite Sgo, SM64.Proofs.Interp.CMem.load_eq. exact Lc.
-    + exists t2, vr. exact Ev.
-    + split; [ exact HA' | ]. apply (ObjStep.ter_abd_tr G m m2 m'); [ apply abd_st | exact Ab | ].
-      * exact (HoldRow.tw_t _ _ _ _ _ _ _ _ _ T).
-      * exact R2.
-      * intros j id. exact (HoldSame.runs_same lp pool m m2 j id S).
-      * intros p l E1 E2. rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. exists rs. rewrite R2. exact R.
+    assert (Ts2 : OW.tsa G m2 = false) by (rewrite (HoldRow.tw_t _ _ _ _ _ _ _ _ _ T); exact Ts).
+    assert (Rg2 : OW.rings m2 pool la = Some rs) by (rewrite R2; exact R).
+    assert (D2 : OW.runs G pool m2 k OW.BOXS = true \/ OW.runs G pool m2 k OW.LIDS = true) by (rewrite !(HoldSame.runs_same lp pool m m2 k _ S); exact D).
+    assert (Bd2 : OW.ctrv G m2 + OW.sdyn G pool m2 k <= OW.NS + OW.DS) by (rewrite Cr; exact (Bd Ts)).
+    assert (Cu : LidHold.gl G m2 Mint32 BS._gCurrentObject 0 = Some (OW.slot_v pool k))
+      by (unfold LidHold.gl; rewrite Sgo, SM64.Proofs.Interp.CMem.load_eq; exact Lc).
+    destruct (Tn k rs m2 m' HA2 (HoldRow.tw_p _ _ _ _ _ _ _ _ _ T HP) Ts2 Rg2 I D2 Bd2 Cu (ex_intro _ t2 (ex_intro _ vr Ev))) as (HA' & Ab).
+    split; [ exact HA' | ]. apply (ObjStep.ter_abd_tr G m m2 m'); [ apply abd_st | exact Ab | ].
+    + exact (HoldRow.tw_t _ _ _ _ _ _ _ _ _ T).
+    + exact R2.
+    + intros j id. exact (HoldSame.runs_same lp pool m m2 j id S).
+    + intros p l E1 E2. rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. exists rs. rewrite R2. exact R.
 Qed.
 Theorem ter_row : forall b, @ObjStep.ter_row_nt lp ClearKeep.pf_on bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_on) (lp_of b) ->
   ObjStep.ter_ctr_row G bm A (lp_of b) -> turn_ter pool la -> HoldTer.ter_sp lp bm bc oc0 SafeB pool la b (lp_of b).
-Proof.
+Proof using All.
   intros b K Cr Tn hd v le m t le' m' out HA HP Ts In' Vb Kb Hv Ho Hx.
   pose proof (Cr hd v le m t le' m' out HA In' Vb Hv Ho Hx) as Hc.
   destruct (of_inr _ m hd v ter_lt In') as (L & rs & k & R & HL & IL & Eh & Ik & Ev). subst v.
@@ -217,7 +216,7 @@ Qed.
 (* ---- 2. the other lists ---- *)
 Theorem nt_row : forall f, In f NW.loops -> @ObjStep.step_row_nt lp ClearKeep.pf_off bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_off) ObjLoop.nt_ls f ->
   turn_nt pool la -> NW.step_sp lp bm bc oc0 SafeB pool la f.
-Proof.
+Proof using All.
   intros f If K Tn L v le m t le' m' out HL (HA & H) In' Hv Ho Hx.
   destruct (of_inr _ m _ v nt_lt In') as (L' & rs & k & R & HL' & IL & Eh & Ik & Ev). subst v.
   pose proof (ObjStep.head_inj la L L' (nt_lt L HL) HL' Eh) as E. subst L'. pose proof (slot_rng m rs L k R HL' Ik) as Hk.
