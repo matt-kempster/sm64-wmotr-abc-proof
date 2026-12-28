@@ -584,7 +584,7 @@ Section DB.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
     - (* PCA (2026-12-27): the scripts and the activeFlags cell *)
-      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P. 
+      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
       split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P) | apply Kd; sd ] ].
   Qed.
 End DB.
@@ -1124,7 +1124,7 @@ Section HB.
     destruct How as (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
     destruct (OW.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ C) as (_ & T3).
-    destruct (T3 a La Ha) as (j & Hj & Lu' & (st' & _ & Hsp & ((b & Hb & Lc) & _))).
+    destruct (T3 a La Ha) as (j & Hj & Lu' & (st' & _ & Hsp & ((b & Hb & Lc) & _)) & _).
     rewrite Lu in Lu'. unfold OW.slot_v in Lu'. injection Lu' as Eo.
     rewrite Eo, (Uj j Hj) in Eu. assert (Ej : j = k0) by (unfold OW.OSZ in Eu; lia). subst j.
     assert (R : OW.runs G pool g k0 (v_s st') = true).

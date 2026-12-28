@@ -773,7 +773,7 @@ Section OWK.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kp; sk_side.
     - (* PCA (2026-12-27): the scripts and the activeFlags cell *)
-      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P. 
+      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
       split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_eq ge pool Kp k id)) P) | apply Kp; sk_side ] ].
   Qed.
 

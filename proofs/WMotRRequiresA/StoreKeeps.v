@@ -65,8 +65,10 @@ Proof.
   rewrite H, andb_false_r. reflexivity.
 Qed.
 
-Lemma in_mrh : In OW.MARIOS [OW.MARIOS; OW.REDS; OW.HSTARS] /\ In OW.REDS [OW.MARIOS; OW.REDS; OW.HSTARS]
-  /\ In OW.HSTARS [OW.MARIOS; OW.REDS; OW.HSTARS].
+(* the scripts whose slots obj_w asks ACTIVE (2026-12-27: poles and cannons too) *)
+Definition act_scr : list ident := [OW.MARIOS; OW.REDS; OW.HSTARS; OW.POLES; OW.CANS].
+Lemma in_mrh : In OW.MARIOS act_scr /\ In OW.REDS act_scr
+  /\ In OW.HSTARS act_scr.
 Proof. split; [ left; reflexivity | split; [ right; left; reflexivity | right; right; left; reflexivity ] ]. Qed.
 
 (* ---------------------------------------------------------------------- *)
@@ -85,6 +87,8 @@ Section DK.
   Hypothesis Rm : OW.runs ge pool m k0 OW.MARIOS = false.
   Hypothesis Rr : OW.runs ge pool m k0 OW.REDS = false.
   Hypothesis Rh : OW.runs ge pool m k0 OW.HSTARS = false.
+  Hypothesis Rp : OW.runs ge pool m k0 OW.POLES = false.
+  Hypothesis Rc : OW.runs ge pool m k0 OW.CANS = false.
 
   Ltac sd := unfold OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
     OW.O_FLAGS, OW.O_NEXT, OW.O_PREV, OW.OSZ, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF,
@@ -100,11 +104,12 @@ Section DK.
   Lemma runs_d : forall k id, OW.runs ge pool m' k id = OW.runs ge pool m k id.
   Proof. intros k id. unfold OW.runs. rewrite ld32_d by sd. reflexivity. Qed.
 
-  (* a slot running one of the three is not k0 *)
-  Lemma ne_of_runs : forall k id, OW.runs ge pool m k id = true -> In id [OW.MARIOS; OW.REDS; OW.HSTARS] -> k <> k0.
+  (* a slot running one of them is not k0 *)
+  Lemma ne_of_runs : forall k id, OW.runs ge pool m k id = true -> In id act_scr -> k <> k0.
   Proof.
     intros k id R Hid ->. cbn [In] in Hid.
-    destruct Hid as [<- | [<- | [<- | []]]]; [ rewrite Rm in R | rewrite Rr in R | rewrite Rh in R ]; discriminate R.
+    destruct Hid as [<- | [<- | [<- | [<- | [<- | []]]]]];
+      [ rewrite Rm in R | rewrite Rr in R | rewrite Rh in R | rewrite Rp in R | rewrite Rc in R ]; discriminate R.
   Qed.
 
   Lemma ring_from_d : forall hb, (forall z, OW.ld32 m' hb z = OW.ld32 m hb z) ->
@@ -452,7 +457,9 @@ Section DK.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
     - (* PCA (2026-12-27): the scripts and the activeFlags cell *)
-      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P. 
+      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
+      assert (Nk : k <> k0).
+      { destruct P as [P | P]; rewrite runs_d in P; apply (ne_of_runs k _ P); unfold act_scr; cbn [In]; tauto. }
       split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P) | apply Kd; sd ] ].
   Qed.
 End DK.
@@ -682,6 +689,8 @@ Section DEACT.
     Hypothesis Rm : OW.runs G pool g k0 OW.MARIOS = false.
     Hypothesis Rr : OW.runs G pool g k0 OW.REDS = false.
     Hypothesis Rh : OW.runs G pool g k0 OW.HSTARS = false.
+    Hypothesis Rp : OW.runs G pool g k0 OW.POLES = false.
+    Hypothesis Rc : OW.runs G pool g k0 OW.CANS = false.
 
   Lemma ow1 : OW.obj_w G bm m1.
   Proof.
@@ -717,7 +726,7 @@ Section DEACT.
     assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
     { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
-    exact (obj_w_deact g m1 G pool k0 LPs F1 Rm Rr Rh Hpool bm K KS KC Kbm KSc How).
+    exact (obj_w_deact g m1 G pool k0 LPs F1 Rm Rr Rh Rp Rc Hpool bm K KS KC Kbm KSc How).
   Qed.
 
   Theorem deact_pc : Pc m1.
@@ -728,12 +737,12 @@ Section DEACT.
 End DEACT.
 
 (* ---------------------------------------------------------------------- *)
-(* 3. No bhvMario / bhvRedCoin / bhvHiddenRedCoinStar state is at a        *)
+(* 3. No bhvMario / bhvRedCoin / bhvHiddenRedCoinStar / pole / cannon state is at a *)
 (*    DEACTIVATE word (computed over every reachable VM state)             *)
 (* ---------------------------------------------------------------------- *)
 Definition deact_cls_b (st : vst) : bool :=
   match word_at (v_s st) (v_i st) with
-  | Some w => negb (Z.shiftr w 24 =? 29) || negb (existsb (Pos.eqb (v_s st)) [OW.MARIOS; OW.REDS; OW.HSTARS])
+  | Some w => negb (Z.shiftr w 24 =? 29) || negb (existsb (Pos.eqb (v_s st)) act_scr)
   | None => true
   end.
 
@@ -741,12 +750,12 @@ Lemma deact_cls_ok : forallb deact_cls_b vm_tab = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma deact_ne : forall st w, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 29 ->
-  ~ In (v_s st) [OW.MARIOS; OW.REDS; OW.HSTARS].
+  ~ In (v_s st) act_scr.
 Proof.
   intros st w Hst Hw Ho Hin. pose proof (proj1 (forallb_forall _ _) deact_cls_ok st Hst) as H.
   unfold deact_cls_b in H. rewrite Hw, Ho, Z.eqb_refl in H. cbn [negb orb] in H.
   apply negb_true_iff in H.
-  assert (E : existsb (Pos.eqb (v_s st)) [OW.MARIOS; OW.REDS; OW.HSTARS] = true)
+  assert (E : existsb (Pos.eqb (v_s st)) act_scr = true)
     by (apply existsb_exists; exists (v_s st); split; [ exact Hin | apply Pos.eqb_refl ]).
   rewrite E in H. discriminate H.
 Qed.

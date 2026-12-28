@@ -12,14 +12,15 @@
 (*   - spawned: slot k is a just-created object of script c with a pool    *)
 (*     slot parent (what ObjCreate.facts of create_object say);            *)
 (*   - child_cls: c's class (computed by vm at each spawn site);           *)
-(*   - fresh_ok: nothing in m still points at k.                           *)
+(*   - no_surf_at: no listed surface of m names k.                         *)
 (*                                                                        *)
-(* FOUND (2026-12-24): fresh_ok is NOT a consequence of ow_core m.  obj_w  *)
-(* admits states whose free slot k is still named by a surface of a        *)
-(* partition list (true in the game between an unload and the next         *)
-(* clear_dynamic_surfaces), by Mario's usedObj in a pole / cannon action,  *)
-(* or by red coin #2's parentObj.  In the first two a spawn of an ordinary *)
-(* object into k breaks cls_ok / tie_ok, in the third coin2_ok.            *)
+(* no_surf_at is NOT a consequence of ow_core m: a free slot can still be  *)
+(* named by a surface of a partition list (true in the game between an     *)
+(* unload and the next clear_dynamic_surfaces); StepFree gives it.         *)
+(* REPAIRED (2026-12-27): obj_w also admitted a free slot named by Mario's *)
+(* usedObj in a pole / cannon action, or by red coin #2's parentObj.  The  *)
+(* tie now says usedObj is listed (free_used), and no clause reads the     *)
+(* coin's parent.                                                          *)
 (* Reusable for every spawn site: the two script opcodes (28, 55) and the  *)
 (* natives' spawns (native_res).                                           *)
 (* ====================================================================== *)
@@ -273,6 +274,10 @@ Proof.
   apply NoDup_remove_2 in Nd. apply Nd. apply in_or_app. left. apply in_or_app. left. exact Ij.
 Qed.
 
+(* what a spawn asks of the free slot (the name BhvStep's rows use) *)
+Definition fresh (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) (k : Z) : Prop :=
+  no_surf_at ge pool m k.
+
 (* the scripts are distinct symbols *)
 Lemma runs_child : forall (ge : genv) pool m k c bsc id,
   Genv.find_symbol ge c = Some bsc ->
@@ -458,7 +463,7 @@ Proof.
       by (intros id Hin Hn ch v; apply (PollKeep.gcell_K m m'); exact (KG id Hin Hn)).
     split; [ | split; [ | split; [ | split ] ] ];
       (apply Kc; [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | assumption ]).
-  - (* the listed surfaces' objects: none is k (fresh_ok) *)
+  - (* the listed surfaces' objects: none is k (no_surf_at) *)
     assert (KS : forall id b, In id OW.surf_gids -> Genv.find_symbol ge id = Some b ->
               forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
     { intros id b Hin Hs. apply (KG id); [ | | exact Hs ];

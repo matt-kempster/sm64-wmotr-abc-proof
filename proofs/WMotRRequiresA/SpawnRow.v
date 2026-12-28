@@ -15,11 +15,11 @@
 (*     params stores are free);                                           *)
 (*   - values: SpawnNv.NI for every load-closed S (its recognizer nv_body *)
 (*     gives it for a function whose calls are the spawn tree's);         *)
-(*   - SpawnOw.fresh_ok at m, SpawnOw.spawned and angular velocity 0 at   *)
+(*   - SpawnOw.no_surf_at at m, SpawnOw.spawned and angular velocity 0 at   *)
 (*     m'.                                                                *)
 (* took_ghost: the same with the pool FULL: slot k is ring 12's     *)
 (* head, unloaded first (mm is the memory between), then handed out.      *)
-(* Nothing is asked of k: obj_w at g says what fresh_ok says (FullPool's  *)
+(* Nothing is asked of k: obj_w at g says what no_surf_at says (FullPool's  *)
 (* victim lemmas); only the running object must not be k (run_not12: a    *)
 (* script that spawns is never in ring 12).                               *)
 (* sc_k: SPAWN_CHILD's row, at INV_k (row_k: any command that spawns).    *)
@@ -302,10 +302,9 @@ Section SR.
         OW.O_PARENT; cbn [size_chunk]; lia ]). exact H.
     Qed.
 
-    Lemma t_fresh : forall rs k, SpawnOw.fresh_ok G pool bm b rs k -> SpawnOw.fresh_ok G pool bm a rs k.
+    Lemma t_fresh : forall k, SpawnOw.no_surf_at G pool b k -> SpawnOw.no_surf_at G pool a k.
     Proof.
-      intros rs k (F1 & F2 & F3). split; [ | split ].
-      - intros P no so id bp z hd l o HP (x1 & X1 & L1) (x2 & X2 & L2) Hin Hs L W Hl' Ho L'.
+      intros k F1 P no so id bp z hd l o HP (x1 & X1 & L1) (x2 & X2 & L2) Hin Hs L W Hl' Ho L'.
         assert (NG : forall id' x, Genv.find_symbol G id' = Some x -> P <> x).
         { intros id' x Hs' ->. pose proof (Genv.genv_symb_range _ _ Hs') as R. unfold Plt, Ple in *. lia. }
         assert (MP : forall ch z' v, Mem.load ch a P z' = Some v -> Mem.load ch b P z' = Some v).
@@ -316,15 +315,6 @@ Section SR.
         + exists x2. split; [ exact X2 | rewrite (tsym _ _ X2 eq_refl); exact L2 ].
         + rewrite (tsym _ _ Hs (proj1 (forallb_forall _ _) part_off2 id Hin)). exact L.
         + exact (swalk_mono a b P no MP _ _ _ W).
-      - intros x Lx Hin. pose proof (tsym _ _ Hbm_sym eq_refl) as T.
-        rewrite <- (T Mint32 USED_OFF). apply (F2 x); [ rewrite (T Mint32 12); exact Lx | exact Hin ].
-      - intros c Hc ((x & Hx & Lx) & (P1 & P2 & P3)).
-        rewrite <- (tslot Mint32 c OW.O_PARENT) by (unfold OW.O_PARENT; cbn [size_chunk]; lia).
-        apply (F3 c Hc). split.
-        + exists x. split; [ exact Hx | ]. rewrite tslot by (unfold OW.O_BHV; cbn [size_chunk]; lia). exact Lx.
-        + unfold OW.can_pos.
-          rewrite !tslot by (unfold O_POSX, O_POSY, O_POSZ, RAW_OFF; cbn [size_chunk]; lia).
-          exact (conj P1 (conj P2 P3)).
     Qed.
   End TR.
 
@@ -528,7 +518,7 @@ Section SR.
     Hypothesis Hwsp : SpawnPc.ws_ok ws = true.
     Hypothesis Er : rs0 = rs.
     Hypothesis Hfr : OW.free_list m pool fl = Some (k :: fs).
-    Hypothesis Hfresh : SpawnOw.fresh_ok G pool bm m rs k.
+    Hypothesis Hfresh : SpawnOw.no_surf_at G pool m k.
     Hypothesis Hf1 : OW.free_list m' pool fl = Some fs.
 
     Lemma free_g : OW.free_list g pool fl = Some (k :: fs).
@@ -768,7 +758,7 @@ Section TK.
     Mem.unchanged_on (KW lp pool la fl bpg ws k) m1 m' ->
     OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs -> k <> kc -> 0 <= k < OW.NSLOT ->
     (i < OW.NLIST)%nat -> SpawnOw.child_cls c i -> Genv.find_symbol G c = Some bsc ->
-    (fs = k :: fs1 -> SpawnOw.fresh_ok G pool bm m rs k) ->
+    (fs = k :: fs1 -> SpawnOw.no_surf_at G pool m k) ->
     OW.rings m' pool la = Some (ObjRing.upd rs1 i (nth i rs1 [] ++ [k])) -> OW.free_list m' pool fl = Some fs1 ->
     OW.gfx_ok G pool m' -> SpawnOw.spawned pool m' k bsc ->
     (forall a, In a OW.ANGV -> Mem.load Mint32 m' pool (k * OW.OSZ + (136 + 4 * a)) = Some (Vint Int.zero)) ->
