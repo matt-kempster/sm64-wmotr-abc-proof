@@ -97,7 +97,7 @@ Theorem ls_first_half : forall lp bm bc oc0 SafeB,
     ls_frame_ai lp ->
     Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
     Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc ->
-    FloorsSurface.call_pres_ext lp bm (NoA_real bm) (MWF_real lp bm bc oc0 SafeB) AX._load_sequence.
+    FloorsSurface.call_pres_ext lp bm (fun m => AGates.ctl_a_clear m bm) (MWF_real lp bm bc oc0 SafeB) AX._load_sequence.
 Proof.
   intros lp bm bc oc0 SafeB Hai Hbm Hbc fd m vargs t m' vres Hev Hr _ HM Hv Hs.
   assert (Hne : bc <> bm).
