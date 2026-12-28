@@ -384,7 +384,7 @@ Proof.
   - intros k I R. destruct (proj1 (proj2 (proj2 (OW.ow_coin2 _ _ _ _ _ _ _ _ _ _ _ _ W))) k I R) as (_ & I6).
     destruct RL as (p1 & l1 & rs1 & S1 & S2 & V1 & K). rewrite Hp in S1. injection S1 as <-. rewrite Hl in S2. injection S2 as <-. rewrite Vr in V1. injection V1 as <-.
     destruct (K k I6 Logic.I) as (b & o & Lb & T). apply runs_true in R as (b1 & o1 & Sb & L1). unfold OW.ld32 in L1. rewrite OW.CM.load_eq, Lb in L1. injection L1 as -> ->.
-    destruct (T Sb pool Hp) as (g & Lg & Bg). exists g. exact (conj Lg (bit0 g Bg)).
+    destruct (T Sb pool Hp) as (g & Lg & Bg). right. exists g. exact (conj Lg (bit0 g Bg)).
   - exact VMH.
   - exact MAC.
   - apply (MarioSurf.mario_row lp pool k0 bm m0 m' Fw Rk0 Lo' (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ W k0 Ic) Rn0).

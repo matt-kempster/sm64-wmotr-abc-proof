@@ -122,9 +122,10 @@ Hypothesis Ks : forall z, In z [120; 124; 128; 132] -> Mem.load Mint32 m' bm z =
 Hypothesis Ku : forall a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
   ((exists a0, Mem.load Mint32 m bm 12 = Some (Vint a0) /\ In (Int.unsigned a0) used_acts) /\ Mem.load Mint32 m' bm USED_OFF = Mem.load Mint32 m bm USED_OFF)
   \/ exists k, 0 <= k < OW.NSLOT /\ k <> k0 /\ collk k /\ OW.pty pool m k /\ Mem.load Mint32 m' bm USED_OFF = Some (OW.slot_v pool k).
-(* a listed red coin is active (ListRel.red_live) *)
+(* a listed red coin keeps its oInteractStatus, or is active (ListRel.red_live) *)
 Hypothesis RL : forall k, In k (concat rs) -> OW.runs ge pool m k OW.REDS = true ->
-  exists f, Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_FLAGS) = Some (Vint f) /\ Int.and f Int.one = Int.one.
+  Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_INTSTAT) = Mem.load Mint32 m pool (k * OW.OSZ + OW.O_INTSTAT)
+  \/ exists f, Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_FLAGS) = Some (Vint f) /\ Int.and f Int.one = Int.one.
 (* the caller's *)
 Hypothesis VMH : OW.vm_ok ge pool m' k0.
 Hypothesis MAC : OW.mact_ok ge pool gmo m'.
@@ -230,7 +231,9 @@ Proof.
   destruct (OW.ow_coin2 _ _ _ _ _ _ _ _ _ _ _ _ W) as (_ & C & _).
   assert (Pd : forall j k, In k (concat rs) -> OW.rc_pend ge pool m' j k = OW.rc_pend ge pool m j k).
   { intros j k I. pose proof (rk k I) as R. unfold OW.rc_pend. rewrite (kruns k _ R). destruct (OW.runs ge pool m k OW.REDS) eqn:Er; [ | reflexivity ].
-    destruct (RL k I Er) as (f & Lf & Ef). rewrite (red_done pool m k (ex_intro _ f (conj Lf Ef))), (red_done pool m' k); [ reflexivity | ].
+    destruct (RL k I Er) as [Es | (f & Lf & Ef)].
+    { assert (D : OW.rc_done pool m' k = OW.rc_done pool m k) by (unfold OW.rc_done, OW.ld32; rewrite !OW.CM.load_eq, (kflag k R), Es; reflexivity). rewrite D. reflexivity. }
+    rewrite (red_done pool m k (ex_intro _ f (conj Lf Ef))), (red_done pool m' k); [ reflexivity | ].
     exists f. rewrite (kflag k R). exact (conj Lf Ef). }
   intros j c Rj Rr Lc. rewrite (kruns j _ Rj) in Rr.
   assert (N : j <> k0) by (intros ->; rewrite (other m OW.HSTARS RUN ltac:(discriminate)) in Rr; discriminate Rr).
