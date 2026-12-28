@@ -315,12 +315,13 @@ End PHI.
 (* ---------------------------------------------------------------------- *)
 Definition SPWL : list (Z * Z) :=
   [(4, 20); (96, 108); (118, 136); (160, 172); (244, 248); (276, 288); (304, 312); (324, 328); (332, 336);
-   (356, 368); (392, 396); (460, 528); (536, 540); (604, 608); (0, 2)].
+   (356, 368); (392, 396); (460, 528); (536, 540); (604, 608); (0, 2); (48, 52)].
 Definition SPW (a b : Z) : Prop :=
   (4 <= a /\ b <= 20) \/ (96 <= a /\ b <= 108) \/ (118 <= a /\ b <= 136) \/ (160 <= a /\ b <= 172)
   \/ (244 <= a /\ b <= 248) \/ (276 <= a /\ b <= 288) \/ (304 <= a /\ b <= 312) \/ (324 <= a /\ b <= 328)
   \/ (332 <= a /\ b <= 336) \/ (356 <= a /\ b <= 368) \/ (392 <= a /\ b <= 396) \/ (460 <= a /\ b <= 528)
-  \/ (536 <= a /\ b <= 540) \/ (604 <= a /\ b <= 608) \/ (0 <= a /\ b <= 2).
+  \/ (536 <= a /\ b <= 540) \/ (604 <= a /\ b <= 608) \/ (0 <= a /\ b <= 2)
+  \/ (48 <= a /\ b <= 52).
 Definition spw_b (a b : Z) : bool := existsb (fun r => (fst r <=? a) && (b <=? snd r)) SPWL.
 Lemma spw_b_ok : forall a b, spw_b a b = true -> SPW a b.
 Proof.
@@ -575,13 +576,10 @@ Section OWH.
   Proof. intros j R. pose proof (ne_of_runs j _ R ltac:(k6)) as Nk. apply Kd; sd. Qed.
   Lemma coin2_at_d : forall k, OW.coin2_at ge pool m k -> OW.coin2_at ge pool m' k.
   Proof.
-    intros k (R & (b & Hb & B) & (Px & Py & Pz) & F & S & P). pose proof (ne_of_runs k _ R ltac:(k6)) as Nk.
+    intros k (R & (b & Hb & B) & (Px & Py & Pz) & F & S). pose proof (ne_of_runs k _ R ltac:(k6)) as Nk.
     split; [ rewrite runs_d; exact R | split; [ exists b; rewrite Kd by sd; exact (conj Hb B) | ] ].
     split; [ unfold OW.can_pos; rewrite !Kd by sd; exact (conj Px (conj Py Pz)) | ].
-    split; [ exact (act_f k _ F) | split; [ rewrite Kd by sd; exact S | ] ].
-    unfold OW.coin2_par in *. rewrite (Kd Mint32 k OW.O_PARENT) by sd.
-    destruct P as [P | (j & c & Hj & Lj & Rj & Cj & Hc)]; [ left; exact P | right ].
-    exists j, c. rewrite runs_d, (hsc_d j Rj). exact (conj Hj (conj Lj (conj Rj (conj Cj Hc)))).
+    split; [ exact (act_f k _ F) | rewrite Kd by sd; exact S ].
   Qed.
 
   (* the count: read at hidden-star slots only *)
@@ -629,7 +627,7 @@ Section OWH.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -754,9 +752,10 @@ Section OWH.
     - destruct Ctie as (T1 & T3). split.
       + intros k bh Hk Hb Hi. exact (sp_vm_d k (T1 k bh Hk Hb (is_bhv_d' k bh Hi))).
       + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
-        destruct (T3 a La Ha) as (k & Rk & Lu & Sk). exists k. split; [ exact Rk | split ].
+        destruct (T3 a La Ha) as (k & Rk & Lu & Sk & Ik & Pk). exists k. split; [ exact Rk | split; [ | split; [ | split; [ exact Ik | ] ] ] ].
         * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
         * exact (sp_vm_d k Sk).
+        * exact (OW.pc_run_ext ge pool m m' k (fun id _ => runs_d k id) Pk).
     - intros k Hk. exact (pin_d k (Cpin k Hk)).
     - (* coin #2 (ACTIVE, runs bhvRedCoin: not k0), the count (drops), the
          tie, the hidden star (ACTIVE, runs bhvHiddenRedCoinStar: not k0) *)
@@ -779,16 +778,32 @@ Section OWH.
       + intros j Hj. split; [ exact Hj | apply Kd; sd ].
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
-      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | exact Cmc ].
+      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
       + intros k i j Hk Lg Hi _ L. pose proof (Mne k Hk Lg) as Nk. left.
         rewrite <- !Z.add_assoc in L |- *. rewrite Kd in L by sd. exact L.
       + intros j _ R. rewrite (runs_d j OW.REDS) in R. pose proof (ne_of_runs j _ R ltac:(k6)) as Nk.
         split; [ exact R | apply Kd; sd ].
+      + (* bit 0 of activeFlags (fb_d) *)
+        intros j _ T (f & Lf & Ef). split; [ exact (OW.pty_eq pool m m' j ltac:(apply Kd; sd) T) | ].
+        pose proof (fb_d j) as H. unfold fb0 in H. rewrite Lf in H.
+        destruct (Mem.load Mint16signed m pool (j * OW.OSZ + OW.O_FLAGS)) as [[| f' | | | |] |] eqn:L'; try discriminate H.
+        exists f'. split; [ exact L' | ]. assert (H' : Int.and f Int.one = Int.and f' Int.one) by congruence.
+        rewrite <- H'. exact Ef.
     - (* FLG (2026-12-25) *)
       intros k Hk. destruct (Z.eq_dec k k0) as [-> | Nk]; [ exact (HFl (Cfl k0 Hk)) | ].
       apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
       intros s _ R. rewrite (runs_d k s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
+    - (* PCA (2026-12-27): the scripts, and bit 0 of activeFlags (act_f) *)
+      intros k Hk P. apply (act_f k _). apply (Cpca k Hk).
+      exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P).
+    - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      + intros k id _. apply runs_d.
+      + intros k _ a Ha. rewrite <- !Z.add_assoc. apply Kd; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sd.
+      + intros k. apply Kd; sd.
+      + intros k. apply Kd; sd.
+      + intros k _. unfold OW.O_SCALEY. apply Kd; sd.
   Qed.
 End OWH.

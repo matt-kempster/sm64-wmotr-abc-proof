@@ -73,7 +73,7 @@ From SM64.Proofs Require SpawnBodies CameraBodies.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked NoAImpliesNoFlyTwelve.
 From SM64.Proofs Require Import FrameCalls FrameSplit AirSplit AutoSplit.
 From SM64.Proofs.WMotRRequiresA Require Import ProRows NaSplit.
-From SM64.Proofs.WMotRRequiresA Require MovLeaves StatLeaves IntLeaves.
+From SM64.Proofs.WMotRRequiresA Require ObjVmSwap MovLeaves StatLeaves IntLeaves.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld FfRow AhwRow KbRow FpuFloor ExtInert.
 From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv.
 From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld PlatformKeep PollFlank.
@@ -1812,7 +1812,7 @@ Section HeightLinked12.
     pose proof How as (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     pose proof (ObjWorld.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as Cr.
     pose proof (ObjWorld.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as Cm.
-    destruct Cm as (k & Hk & _ & Lb & _).
+    destruct Cm as (k & Hk & Lgm & Lb & _).
     assert (Lb' : Mem.load Mint32 m bm 136 = Some (ObjWorld.slot_v pool k)) by exact Lb.
     rewrite Lmo in Lb'. unfold ObjWorld.slot_v in Lb'. injection Lb' as Eb Emo. subst mb mo.
     assert (H0 : (0 < ObjWorld.NLIST)%nat) by (unfold ObjWorld.NLIST; lia).
@@ -1822,7 +1822,7 @@ Section HeightLinked12.
     { apply Ptrofs.unsigned_repr. unfold ObjWorld.OSZ, ObjWorld.NSLOT in *.
       change Ptrofs.max_unsigned with 4294967295. lia. }
     rewrite Uo in LD.
-    apply (PollKeep.obj_w_slots m m' (lp_ge lp) bm); [ | | | | | exact How ].
+    apply (PollKeep.obj_w_slots m m' (lp_ge lp) bm); [ | | | | | | exact How ].
     3: { intros b Hb ch z. apply LD.
          - intros (id & _ & Hs). pose proof (Genv.genv_symb_range _ _ Hs) as R. unfold Plt, Ple in *. lia.
          - left. intro E. subst b. pose proof (Genv.genv_symb_range _ _ S1) as R. unfold Plt, Ple in *. lia. }
@@ -1850,6 +1850,14 @@ Section HeightLinked12.
         assert (Es : s = object_list_processor._gObjectPool)
           by (eapply Genv.genv_vars_inj; [ exact Hs | exact S1 ]).
         subst s. refine (PollKeep.not_in_of_existsb _ _ _ Hin); vm_compute; reflexivity.
+    - (* FIX (2026-12-28): a red coin's scale; Mario's own slot, which the drawing
+         writes, runs bhvMario *)
+      intros pool' Hs' k' Rr. rewrite S1 in Hs'. injection Hs' as <-. apply LD.
+      + exact (render_sym_apart _ _ S1 ltac:(vm_compute; reflexivity)).
+      + right. unfold ObjWorld.OSZ, ObjWorld.O_SCALEY in *. cbn [size_chunk].
+        destruct (Z.lt_trichotomy k' k) as [Hlt | [-> | Hgt]]; [ left; nia | exfalso | right; nia ].
+        destruct (ObjWorld.ow_mvm _ _ _ _ _ _ _ _ _ _ _ _ C k Rk Lgm) as (st & _ & Es & Vk).
+        rewrite (ObjVmSwap.runs_vm_at (lp_ge lp) pool m k st _ Vk), Es in Rr. vm_compute in Rr. discriminate Rr.
   Qed.
   Notation Hrender_ow := render_ow_linked12.
 

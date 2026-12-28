@@ -652,7 +652,7 @@ Section MK.
         + right. cbn [size_chunk]. unfold OW.OSZ in *.
           destruct (Z.lt_trichotomy k' k) as [Hlt | [-> | Hgt]]; [ left; nia | left; lia | right; nia ]. } }
     (* obj_w: PollKeep.obj_w_slots, the pool's hole at [532, 536) *)
-    apply (PollKeep.obj_w_slots m m' G bm); [ | | | | | exact How ].
+    apply (PollKeep.obj_w_slots m m' G bm); [ | | | | | | exact How ].
     - intros id b Hin Hne Hs ch z. apply (ES id b Hs).
       + exact (avoid_of PollKeep.ow_ids mp_gvars ltac:(vm_compute; reflexivity) id Hin).
       + intros ->. apply Hne. eapply Genv.genv_vars_inj; [ exact Hs | exact S1 ].
@@ -670,5 +670,9 @@ Section MK.
       + intros ->.
         assert (Es : s = OLP._gObjectPool) by (eapply Genv.genv_vars_inj; [ exact Hs | exact S1 ]).
         subst s. refine (PollKeep.not_in_of_existsb _ _ _ Hin); vm_compute; reflexivity.
+    - (* FIX: scale[1] is below the platform field *)
+      intros pool' Hs' k' _. rewrite S1 in Hs'. injection Hs' as <-. apply E4; [ exact NpS | exact Npl | right ].
+      unfold OW.OSZ, OW.O_SCALEY in *. cbn [size_chunk].
+      destruct (Z.lt_trichotomy k' k) as [Hlt | [-> | Hgt]]; [ left; nia | lia | right; nia ].
   Qed.
 End MK.

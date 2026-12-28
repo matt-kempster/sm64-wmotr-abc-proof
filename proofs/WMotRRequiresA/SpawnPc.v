@@ -13,7 +13,7 @@
 (*   - angular velocity zero, unless the slot is not gMarioPlatform;      *)
 (*   - SpawnOw.child_cls: the script is live, unpinned, its ring neither  *)
 (*     9 nor 11 (child_ok computes it; spawn_children lists them).        *)
-(* Asked of the entry: SpawnOw.fresh_ok, nothing still names slot k.      *)
+(* Asked of the entry: SpawnOw.no_surf_at, no surface names slot k.       *)
 (* Position, angle, scale, velocity, hitbox, behaviour params are free.   *)
 (* Users: the script commands SPAWN_CHILD / SPAWN_WATER_DROPLET           *)
 (* (SpawnRow); the natives' spawn_object calls next.                      *)
@@ -535,7 +535,7 @@ Section TWO.
     Genv.find_symbol G debug._sDebugPage = Some sdp ->
     OW.ow_core G pool la fl gol gmo sdp gdi bm g rs (k :: fs) ->
     0 <= k < OW.NSLOT -> (i < OW.NLIST)%nat -> SpawnOw.child_cls c i -> Genv.find_symbol G c = Some bsc ->
-    SpawnOw.fresh_at G pool bm g rs k ->
+    SpawnOw.no_surf_at G pool g k ->
     OW.rings g1 pool la = Some (ObjRing.upd rs i (nth i rs [] ++ [k])) ->
     OW.free_list g1 pool fl = Some fs -> OW.gfx_ok G pool g1 -> SpawnOw.spawned pool g1 k bsc ->
     OW.ow_core G pool la fl gol gmo sdp gdi bm g1 (ObjRing.upd rs i (nth i rs [] ++ [k])) fs.
@@ -549,6 +549,7 @@ Section TWO.
     - eapply Kscr; eassumption.
     - intros j Nj ch off A B. eapply LP; try eassumption; [ lia | right; right; exact A ].
     - intros j Hj. eapply L24; eassumption.
+    - intros j Nj. unfold OW.O_SCALEY. eapply LP; try eassumption; [ lia | unfold OW.OSZ; cbn [size_chunk]; lia | right; left; cbn [size_chunk]; lia ].
   Qed.
 
   Variables (g g1 : mem) (rs : list (list Z)) (k : Z) (fs : list Z) (i : nat) (c : ident) (bsc : block).
@@ -573,7 +574,7 @@ Section TWO.
 
   (* THE LEMMA: a slot off the free list *)
   Theorem spawn_pobjc : ws_ok ws = true -> OW.free_list g pool fl = Some (k :: fs) ->
-    SpawnOw.fresh_ok G pool bm g rs k ->
+    SpawnOw.no_surf_at G pool g k ->
     OW.rings g1 pool la = Some (ObjRing.upd rs i (nth i rs [] ++ [k])) -> OW.free_list g1 pool fl = Some fs ->
     Pobjc g1.
   Proof.
@@ -596,11 +597,11 @@ Section TWO.
       pose proof (ObjRing.chain_range pool g _ _ _ Hch km Hkm) as Rkm.
       apply (SpawnOw.old_ne rs fs k Hnd km (SpawnOw.in_nth_concat rs 0%nat km Hkm)).
       exact (OW.slot_v_inj pool km k Rkm Hk (SpawnOw.some_inj _ _ L)).
-    - exact (proj1 (proj2 Hfresh)).
+    - exact (SpawnOw.free_used G pool la fl gol gmo sdp gdi bm g rs (k :: fs) k C (or_introl eq_refl) Hk).
     - exists pool, la, fl, gol, gmo, sdp, gdi, (ObjRing.upd rs i (nth i rs [] ++ [k])), fs.
       do 7 (split; [ assumption | ]).
       exact (ow_pop Hw1 g g1 rs k fs i c bsc gol gmo sdp gdi NB U S4 S5 S6 C Hk Hi Hc Hbsc
-               (SpawnOw.fresh_ok_at _ _ _ _ _ _ Hfresh) Hr1 Hf1 Hg1 Hsp).
+               Hfresh Hr1 Hf1 Hg1 Hsp).
     - eapply lvl1; try eassumption. eapply aud1; eassumption.
   Qed.
 
@@ -665,7 +666,8 @@ Section TWO.
       - intros z _. eapply LBM with (k := k); eassumption.
       - eapply Kscr with (k := k); eassumption.
       - exact Ku.
-      - intros j Hj. eapply L24 with (k := k); eassumption. }
+      - intros j Hj. eapply L24 with (k := k); eassumption.
+      - intros j Nj. unfold OW.O_SCALEY. eapply LP with (k := k); try eassumption; [ lia | unfold OW.OSZ; cbn [size_chunk]; lia | right; left; cbn [size_chunk]; lia ]. }
     assert (Vm : OW.script12_ok G pool gm k).
     { destruct V as (id & b & o & Hin & Hs & L). exists id, b, o. split; [ exact Hin | split; [ exact Hs | ] ].
       rewrite (Ku Mint32 k OW.O_CMD); [ exact L | | | right; right; right ]; unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia. }
@@ -678,10 +680,7 @@ Section TWO.
     - exists pool, la, fl, gol, gmo, sdp, gdi, (ObjRing.upd (ObjRing.upd rs 12 l) i (nth i (ObjRing.upd rs 12 l) [] ++ [k])), [].
       do 7 (split; [ assumption | ]).
       refine (ow_pop Hw1 gm g1 _ k [] i c bsc gol gmo sdp gdi (eq_trans NB (eq_sym NBm)) UB S4 S5 S6 Cm Hk Hi Hc Hbsc
-               (FullPool.victim_fresh G bm pool la fl gol gmo sdp gdi gm _ [k] Cm k Vm Hk _) Hr1 Hf1 Hg1 Hsp).
-      intros c0 Hc0. apply in_concat in Hc0 as (x & Hx & Hcx). apply (In_nth _ _ []) in Hx as (n0 & Hn0 & <-).
-      pose proof (proj1 (ObjRing.rings_iff pool gm la _ Npl) Rm) as (Hlen & _). rewrite Hlen in Hn0.
-      exact (ObjLoop.ring_k gm pool la _ n0 c0 Rm Hn0 Hcx).
+               (FullPool.victim_surf G bm pool la fl gol gmo sdp gdi gm _ [k] Cm k Vm Hk) Hr1 Hf1 Hg1 Hsp).
     - eapply lvl1; eassumption.
   Qed.
 End TWO.

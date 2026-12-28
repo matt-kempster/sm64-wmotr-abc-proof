@@ -35,6 +35,7 @@ From SM64.Proofs Require Import Generic.PermWalk Generic.ClosedMem Generic.Cligh
 From SM64.Proofs Require SpawnBodies.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep.
+From SM64.Proofs.WMotRRequiresA Require SpawnOw.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc PollKeep PlatformKeep ObjPhase BhvVM
   ClearKeep UnloadObj UnloadLoop UnloadSharp UnloadRows UnloadOw AudioInv CapAudio LsContract AnimWorld.
 Import ListNotations.
@@ -410,7 +411,8 @@ Section UP.
     { exists pool, la, fl, gol, gmo, sdp, gdi, (ObjRing.upd rs i (l1 ++ l2)), (k :: fs).
       do 7 (split; [ assumption | ]).
       apply (UnloadOw.obj_w_unload G bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2 Hp Hl S3 S4 S5 S6 S7 C
-               Hi El (UnloadOw.inactive_out G bm pool la fl gol gmo sdp gdi m rs fs k C Rk Ina) R' F' G' A').
+               Hi El (UnloadOw.inactive_out G bm pool la fl gol gmo sdp gdi m rs fs k C Rk
+                 (SpawnOw.in_nth_concat rs i k ltac:(rewrite El; apply in_or_app; right; left; reflexivity)) Ina) R' F' G' A').
       - intros id b Hin Hn Hs ch z. apply (LGs id b Hs Hn).
         assert (A : forallb (fun g => negb (existsb (Pos.eqb g) UnloadObj.ws_u)) PollKeep.ow_ids = true)
           by (vm_compute; reflexivity).
@@ -431,6 +433,13 @@ Section UP.
           destruct (Z_lt_le_dec j k) as [Hlt | Hge]; [ left; nia | ].
           destruct (Z.eq_dec j k) as [-> | Ne]; [ left; lia | right; nia ].
         + intros j'. sz. destruct (Z_lt_le_dec j' j) as [Hlt | Hge]; [ right; nia | left; nia ].
+        + intros j'. sz. destruct (Z_lt_le_dec j' j) as [Hlt | Hge]; [ right; nia | left; nia ].
+      - (* FIX: another slot's scale[1] (@48) *)
+        intros j Nj. unfold OW.O_SCALEY. apply LP. intros z' Hz'. cbn [size_chunk] in Hz'.
+        split; [ | split ].
+        + intros d n Hin. pose proof (UWLi d n Hin) as Hd. sz.
+          destruct (Z_lt_le_dec j k) as [Hlt | Hge]; [ left; nia | right; nia ].
+        + intros j'. sz. destruct (Z_lt_le_dec j j') as [Hlt | Hge]; [ left; nia | right; nia ].
         + intros j'. sz. destruct (Z_lt_le_dec j' j) as [Hlt | Hge]; [ right; nia | left; nia ]. }
     exact (conj Ok' (conj Phi' (conj HD' (conj Hst' How')))).
   Qed.

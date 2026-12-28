@@ -404,7 +404,10 @@ Section FLD.
     assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
     { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
-    apply (PK.obj_w_slots_h g m1 G bm K KP KT' KL' KS KC Kbm KSc); [ | | | | exact How ].
+    assert (KRs : forall pool', Genv.find_symbol G OLP._gObjectPool = Some pool' -> forall k, OW.runs G pool' g k OW.REDS = true ->
+              Mem.load Mfloat32 m1 pool' (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 g pool' (k * OW.OSZ + OW.O_SCALEY)).
+    { intros pool' Sp' k Rk. rewrite Hpool in Sp'. injection Sp' as <-. unfold OW.O_SCALEY. apply LPlo; cbn [size_chunk]; lia. }
+    apply (PK.obj_w_slots_h g m1 G bm K KP KT' KL' KS KC Kbm KSc); [ | | | | exact KRs | exact How ].
     - intros pool' rs S1 Cnco k Hk. rewrite Hpool in S1. injection S1 as <-.
       destruct (Cnco k Hk) as (n0 & Ln & Rn). exists n0.
       unfold OW.O_NCOLL in *. rewrite LPlo by (cbn [size_chunk]; lia). exact (conj Ln Rn).

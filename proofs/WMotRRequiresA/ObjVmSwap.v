@@ -94,7 +94,7 @@ Lemma cls_surf_mv : forall (ge : genv) pool mw mv mv',
   (forall k, OW.sp_vm ge pool mv k -> OW.sp_vm ge pool mv' k) ->
   OW.cls_surf_at ge pool mw mv -> OW.cls_surf_at ge pool mw mv'.
 Proof.
-  intros ge pool mw mv mv' K C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
+  intros ge pool mw mv mv' K (B & C). split; [ exact B | ]. intros P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
   exact (K k (C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo)).
 Qed.
 
@@ -430,6 +430,29 @@ Section VS.
     destruct Hs as (st & Hin & Hsp & V). exists st. exact (conj Hin (conj Hsp (vm_at_ne k Ne st Hin V))).
   Qed.
 
+  Lemma runs_pc : forall k id, In id [OW.POLES; OW.CANS] -> OW.runs ge pool m' k id = OW.runs ge pool m k id.
+  Proof.
+    intros k id Hid. destruct (Z.eq_dec k k0) as [-> | Ne]; [ apply runs_k0' | exact (runs_ne k Ne id) ].
+    destruct Hid as [<- | [<- | []]]; [ left | right; left ]; reflexivity.
+  Qed.
+
+  (* 2026-12-28: ObjWorld.fix_ok's scripts *)
+  Lemma runs_fix : forall k id, In id OW.fix_ids -> OW.runs ge pool m' k id = OW.runs ge pool m k id.
+  Proof.
+    intros k id Hid. destruct (Z.eq_dec k k0) as [-> | Ne]; [ | exact (runs_ne k Ne id) ].
+    unfold OW.fix_ids in Hid. cbn [In] in Hid. destruct Hid as [<- | [<- | [<- | [<- | [<- | []]]]]].
+    - apply runs_k0. left. reflexivity.
+    - apply runs_k0. right. left. reflexivity.
+    - apply runs_k0t. unfold OW.tab_scripts. left. reflexivity.
+    - rewrite (runs_vm_at ge pool m' k0 st' OW.COINFS V1), (runs_vm_at ge pool m k0 st0 OW.COINFS V0).
+      pose proof (OF.Qfam_cfs (v_s st0) st' HQ) as E.
+      destruct (Pos.eqb_spec OW.COINFS (v_s st')) as [E1 | N1]; destruct (Pos.eqb_spec OW.COINFS (v_s st0)) as [E2 | N2];
+        try reflexivity.
+      + exfalso. apply N2. symmetry. apply E. symmetry. exact E1.
+      + exfalso. apply N1. symmetry. apply E. symmetry. exact E2.
+    - apply runs_k0t. unfold OW.tab_scripts. right. right. right. left. reflexivity.
+  Qed.
+
   Lemma runs_all : forall k id, In id [OW.BOXS; OW.LIDS; OW.COINF] ->
     OW.runs ge pool m' k id = OW.runs ge pool m k id.
   Proof.
@@ -502,9 +525,12 @@ Section VS.
     (forall gmo, Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo -> OW.lst_keep ge pool gmo m m') ->
     (* FLG (2026-12-25): oFlags is a script-written field, off Kv *)
     (forall k, Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 m pool (k * OW.OSZ + OW.O_OFLAGS)) ->
+    (* FIX (2026-12-28): the scale is below Kv's 96 *)
+    (forall k, OW.runs ge pool m k OW.REDS = true ->
+       Mem.load Mfloat32 m' pool (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 m pool (k * OW.OSZ + OW.O_SCALEY)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros bm HCn HCt HLt HCo HMy K KS KC Kbm KSc KNC KMC KLS KFl
+    intros bm HCn HCt HLt HCo HMy K KS KC Kbm KSc KNC KMC KLS KFl KRs
       (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
     assert (Kl := K object_list_processor._gObjectListArray la ltac:(iow) ltac:(vm_compute; reflexivity) S2).
@@ -516,7 +542,7 @@ Section VS.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
     assert (HMy1 := fun R => HMy (or_introl R)).
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
@@ -644,9 +670,11 @@ Section VS.
       destruct Ctie as (T1 & T3). split.
       + intros k bh Hk Hb Hi. exact (sp_all k (T1 k bh Hk Hb (is_bhv_v' k bh Hi))).
       + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
-        destruct (T3 a La Ha) as (k & Rk & Lu & Sk). exists k. split; [ exact Rk | split ].
+        destruct (T3 a La Ha) as (k & Rk & Lu & Sk & Ik & Pk).
+        exists k. split; [ exact Rk | split; [ | split; [ | split; [ exact Ik | ] ] ] ].
         * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
         * exact (sp_all k Sk).
+        * exact (OW.pc_run_ext ge pool m m' k (fun id Hid => runs_pc k id Hid) Pk).
     - (* PINS (2026-11-09): slot fields off the VM cells; the pole /
          cannon-base identity of k0 by its class *)
       intros k Hk.
@@ -717,24 +745,21 @@ Section VS.
            - intros j _. apply Kv; sv.
            - intros j _. unfold OW.O_INTSTAT. apply Kv; sv. }
       intros c Hc Cc. split; [ exact Hc | ].
-      apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | | | | exact Cc ].
+      apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | exact Cc ].
       + apply Rt. unfold OW.tab_scripts. right; right; right; left; reflexivity.
-      + intros j. apply Rt. unfold OW.tab_scripts. left; reflexivity.
       + apply Kv; sv.
       + apply Kv; sv.
       + destruct (Z.eq_dec c k0) as [-> | Ne]; [ apply HMy; right; left; exact (proj1 Cc) | apply Kv; sv ].
       + apply Kv; sv.
       + apply Kv; sv.
       + unfold OW.O_INTSTAT. apply Kv; sv.
-      + apply Kv; sv.
-      + intros j. apply Kv; sv.
     - (* BHV (2026-12-24): oBehavior, field 524 *)
       apply (OW.bhv_w_ext ge pool m m' rs rs); [ | | exact Cbh ].
       + intros j Hj. split; [ exact Hj | apply Kv; sv ].
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24): the scripts' runs (runs_all), a red coin's position
          (k0's by HMy) *)
-      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS gmo S5)); [ | exact Cmc ].
+      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS gmo S5)); [ | apply OW.pty_same; intros j; apply Kv; sv | exact Cmc ].
       intros j _ R. destruct (Z.eq_dec j k0) as [-> | Ne].
       + rewrite (runs_k0t OW.REDS ltac:(right; right; right; left; reflexivity)) in R.
         split; [ exact R | exact (HMy (or_intror (or_introl R))) ].
@@ -748,5 +773,15 @@ Section VS.
         intros s _ R. rewrite (runs_ne k Ne s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kv; sv.
+    - (* PCA (2026-12-27): the scripts and the activeFlags cell *)
+      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
+      split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id Hid => eq_sym (runs_pc k id Hid)) P) | apply Kv; sv ] ].
+    - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      + intros k id Hid. exact (runs_fix k id Hid).
+      + intros k _ a Ha. rewrite <- !Z.add_assoc. apply Kv; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sv.
+      + intros k. apply Kv; sv.
+      + intros k. apply Kv; sv.
+      + exact KRs.
   Qed.
 End VS.

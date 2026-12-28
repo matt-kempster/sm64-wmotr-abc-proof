@@ -32,19 +32,20 @@ Most important first.
 1. **The whole-frame theorems say nothing yet.** GOAL 2 (`wmotr_noA_height_bound_linked12`), its star
    form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1 (`noA_never_flying_frame_linked12`)
    are proved *from* the same list of open rows,
-   and some of those rows are **known to be false as stated**: each covers states the game never
-   reaches, and fails on them. A theorem with a false premise is empty. The known false parts are in
-   the object rows (`native_res_on` and `sc_rest`).
-   Until they are restated and proved, none of these theorems is a result about the game.
+   and one part of those rows is **known to be false as stated**: it covers states the game never
+   reaches, and fails on them. A theorem with a false premise is empty. The known false part is
+   Mario's own update (`bhvMario`@9), inside the object rows: nothing says that a pole or cannon in
+   Mario's collided list is a live object.
+   Until it is restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
-   update, Mario's included (48 native call sites, plus the code around them), and the camera's effect on Mario's
+   update, Mario's included (45 native call sites, plus the code around them), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
-   a *real* entry satisfies it is assumed, and in one respect it does not: the invariant asks for
-   the animation buffer to be in a different memory block from the level's surfaces, and in the real
-   game both come from one pool. See [0.4](#row-04-the-starting-states).
+   a *real* entry satisfies it is assumed. The animation buffer and the level's surfaces share one
+   memory pool in the real game; the invariant only asks that their byte ranges are apart, but that
+   a real entry places them so is not shown. See [0.4](#row-04-the-starting-states).
 4. **"Star not collected" does not follow from the height bound.** The star theorem takes it from
    open rows that themselves say coin #2 stays uncollected. Nothing on the spine derives it from
    "y ≤ 2796". See [0.3](#row-03-from-the-height-bound-to-the-star).
@@ -84,7 +85,7 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | DMA delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **`Hobj_cou_nt` is known false in part** | 0.7, 0.3 |
+| `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **Known false in part (`bhvMario`@9)** | 0.7, 0.3 |
 | `Hmario_turn` | One update of Mario keeps the lid rule | 0.7 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
@@ -309,7 +310,7 @@ after the first real frame (`PoolFrame.v`). The open object and camera rows must
 invariant, for terrain objects and for all others. The object loops, the behavior-script
 interpreter, and the clearing, collision, unloading and platform stages are PROVED. What remains:
 
-- **`native_res_on`**: 48 call sites where a behavior script calls a C function that needs its own
+- **`native_res_on`**: 45 call sites where a behavior script calls a C function that needs its own
   proof (`NativeSweep.open_counts`; 25 of 79 sites are dead and 3 are proved). Mario's own update,
   `bhv_mario_update`, is one of them: the proved part of Mario's frame covers only
   `execute_mario_action` inside it. The hard obligations here:
@@ -324,10 +325,14 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
-- **`sc_rest`** (was `sc_free`, which was false): when a script spawns a child into a free object slot, that
-  slot is not the object Mario holds on to in a pole or cannon action, nor coin #2's parent, and no
-  partition word lies past 2^32. That no surface and not `gMarioPlatform` names the slot is now PROVED,
-  from the lid rule. A full pool is
+- **`bhvMario`@9 is false as stated** (found 2026-12-27 by reading; older than the change below). The
+  invariant says only that Mario's collided objects are pool slots. On a state the game never reaches, one is
+  a free slot with a pole's fields: Mario grabs it, and the invariant's "the pole or cannon Mario uses is
+  a listed one that runs its script" fails. The repair: a collided pole or cannon is in the object lists.
+- **A script's spawn into a free slot** (was the row `sc_rest`, false as stated) is now PROVED: no surface
+  and not `gMarioPlatform` names the slot (lid rule), and it is not the pole or cannon Mario uses. For that the
+  invariant says two things more: that object is in the lists, and a listed pole or cannon is active
+  (`ObjWorld.tie_ok`, `pca_ok`; checked at the start). The open native calls must keep both. A full pool is
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
 

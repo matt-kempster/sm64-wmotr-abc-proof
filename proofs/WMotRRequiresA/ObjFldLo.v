@@ -67,6 +67,8 @@ Section FLDL.
   Hypothesis PG : forall gp, closed_by gp g -> (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) ->
     forall b, Pv b -> gp b <> None.
   Hypothesis Hv : BhvStep.cvok Pv ch v0.
+  (* 2026-12-28 (ObjWorld.fix_ok, P9): no store to a red coin's scale[1] *)
+  Hypothesis Hsc : OW.runs G pool g k0 OW.REDS = false \/ n <= OW.O_SCALEY \/ OW.O_SCALEY + 4 <= d.
   Hypothesis S : Mem.store ch g pool z0 v0 = Some m1.
 
   Lemma LO : forall ch' b z, b <> pool -> Mem.load ch' m1 b z = Mem.load ch' g b z.
@@ -310,7 +312,12 @@ Section FLDL.
     assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
     { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
-    apply (PK.obj_w_slots_c g m1 G bm K KP KS KC Kbm KSc); [ | | | | exact How ].
+    assert (KRs : forall pool', Genv.find_symbol G OLP._gObjectPool = Some pool' -> forall k, OW.runs G pool' g k OW.REDS = true ->
+              Mem.load Mfloat32 m1 pool' (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 g pool' (k * OW.OSZ + OW.O_SCALEY)).
+    { intros pool' Sp' k Rk. rewrite Hpool in Sp'. injection Sp' as <-. unfold OW.O_SCALEY. apply LPs; [ lia | unfold OW.OSZ; cbn [size_chunk]; lia | ]. cbn [size_chunk].
+      pose proof Hsc as Hsc'. unfold OW.O_SCALEY in Hsc'. destruct Hsc' as [R0 | [H1 | H1]]; [ | right; lia | right; lia ].
+      left. intros ->. rewrite R0 in Rk. discriminate Rk. }
+    apply (PK.obj_w_slots_c g m1 G bm K KP KS KC Kbm KSc); [ | | | | exact KRs | exact How ].
     - intros pool' rs S1 Cnco k Hk. rewrite Hpool in S1. injection S1 as <-.
       destruct (Cnco k Hk) as (n0 & Ln & Rn). exists n0.
       unfold OW.O_NCOLL in *. rewrite LPhi by (unfold OW.OSZ; cbn [size_chunk]; lia). exact (conj Ln Rn).

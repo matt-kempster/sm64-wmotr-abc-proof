@@ -426,7 +426,7 @@ Section NV.
 End NV.
 
 (* ---------------------------------------------------------------------- *)
-(* THE 48 OPEN native_res SITES, CLASSED (computed: reference closures of  *)
+(* THE 45 OPEN native_res SITES, CLASSED (computed: reference closures of  *)
 (* the generated ASTs, and nat_tab).                                       *)
 (*  A 37 reach allocate_object.  36 of them spawn by their own code        *)
 (*    (bhv_yellow_coin_init only names its script, whose loop spawns).     *)
@@ -438,10 +438,10 @@ End NV.
 (*    Their stored values are done for 23                                  *)
 (*    (tab_vals), not for the other 14 (obj_set_hitbox copies words from a *)
 (*    table not known SafeB; the exclamation box calls through a table).   *)
-(*  B 6 spawn nothing, values done; what is left is the footprint:         *)
+(*  B 3 spawn nothing, values done; what is left is the footprint:         *)
 (*    bhv_init_room and bhv_pole_init (special scripts; both SFR'-clean    *)
 (*    since 2026-12-25), bhv_1up_hidden_in_pole_trigger_loop (stores into  *)
-(*    another slot), bhv_idle_water_wave_loop (3; stores into Mario's).    *)
+(*    another slot).  (bhv_idle_water_wave_loop: NativeBulk.)             *)
 (*  C 5 spawn nothing, values open: bhv_red_coin_init, bhv_normal_cap_init,*)
 (*    bhv_1up_loop, bhv_cannon_base_loop, load_object_collision_model.     *)
 (* ---------------------------------------------------------------------- *)
@@ -451,5 +451,5 @@ Lemma open_classes :
   (let vt := NvTab.vt_of NvTab.vt0 nat_tab in
    let c := map (fun x => (NativeSweep.reach "allocate_object"%string (snd x), val_in vt (snd x))) NativeSweep.open_sites in
    let n := fun a b => List.length (filter (fun p => Bool.eqb (fst p) a && Bool.eqb (snd p) b) c) in
-   (n true true, n true false, n false true, n false false)) = (23, 14, 6, 5)%nat.
+   (n true true, n true false, n false true, n false false)) = (23, 14, 3, 5)%nat.
 Proof. vm_compute. reflexivity. Qed.

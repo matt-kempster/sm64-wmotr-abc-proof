@@ -33,7 +33,7 @@ From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep PlatformKeep ClearKeep BhvStep ObjFamily.
-From SM64.Proofs.WMotRRequiresA Require ObjExit ObjInv ObjRows CannonKeep ObjFld FieldWin ObjFlags.
+From SM64.Proofs.WMotRRequiresA Require ObjExit ObjInv ObjRows CannonKeep ObjFld FieldWin ObjFlags StepFree.
 From SM64.Proofs Require Interp.CMem.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -103,7 +103,7 @@ Section AN.
   Hypothesis HXm : forall s0 s1 m m1, ObjFamily.Qfam (v_s s0) s1 -> Pobjl m -> Pobjl m1 -> Vo m s0 -> Vo m1 s1 ->
     (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m1 pool la = OW.rings m pool la) ->
     (forall j, j <> k -> OW.ld32 m1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (j * OW.OSZ + OW.O_CMD)) ->
-    OW.tsa G m1 = OW.tsa G m -> v_s s1 = OW.CANS /\ (7 <= v_i s1 <= 8)%nat -> X m -> X m1.
+    OW.tsa G m1 = OW.tsa G m -> StepFree.sfr G m m1 -> v_s s1 = OW.CANS /\ (7 <= v_i s1 <= 8)%nat -> X m -> X m1.
   Hypothesis HXr : forall g, X g -> forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la ->
     OW.rings g pool la = Some rs -> In k (concat rs).
 
@@ -342,14 +342,17 @@ Section AN.
         unfold O_POSY, RAW_OFF, OW.O_SIDX; cbn [size_chunk]; lia.
       - intros n f Hn. destruct n; discriminate Hn. }
     assert (X1 : X g1).
-    { apply (HXm st0 ObjInv.sL g g1 HQL HP Pg1 HV0 Vo1); [ | | | split; [ exact eq_refl | exact (conj (proj1 (Nat.leb_le 7 7) eq_refl) (proj1 (Nat.leb_le 7 8) eq_refl)) ] | exact HX ].
+    { apply (HXm st0 ObjInv.sL g g1 HQL HP Pg1 HV0 Vo1); [ | | | | split; [ exact eq_refl | exact (conj (proj1 (Nat.leb_le 7 7) eq_refl) (proj1 (Nat.leb_le 7 8) eq_refl)) ] | exact HX ].
       - intros la2 Sl2.
         exact (CannonKeep.can_rings pool k st0 ObjInv.sL y g (pk g bC 28) g1 Ec EsL HviL
                  (fun ch' b z0 H => pk_load g bC 28 ch' b z0 H) (pk_nb g bC 28) Sg la2
                  (SNE _ _ _ _ Sl2 Hpool ltac:(vm_compute; discriminate))).
       - intros j Nj. exact (CannonKeep.can_cmd pool k st0 ObjInv.sL y g (pk g bC 28) g1 Ec EsL HviL
                  (fun ch' b z0 H => pk_load g bC 28 ch' b z0 H) (pk_nb g bC 28) Sg j Nj).
-      - exact (CannonKeep.can_tsa lp pool k Hpool y g (pk g bC 28) g1 (fun ch' b z0 H => pk_load g bC 28 ch' b z0 H) Sg). }
+      - exact (CannonKeep.can_tsa lp pool k Hpool y g (pk g bC 28) g1 (fun ch' b z0 H => pk_load g bC 28 ch' b z0 H) Sg).
+      - apply (StepFree.sfr_ld lp bm g g1 (proj1 (proj2 HP))). intros bx z0 _ Kx.
+        pose proof (StepFree.kb_ne G _ pool Hpool eq_refl bx Kx) as Nx.
+        rewrite (Mem.load_store_other _ _ _ _ _ _ Sg) by (left; exact Nx). apply pk_load. left. exact Nx. }
     exists g1. split; [ exact (conj Pg1 (conj Vo1 X1)) | ].
     split; [ | exact (conj U1 NV1) ].
     rewrite (Mem.nextblock_store _ _ _ _ _ _ Sg), pk_nb. exact Hgn.
@@ -577,7 +580,7 @@ Section AN.
     { destruct V8 as (Hc8 & Hs8 & _). split; [ exact Hc8 | split; [ exact Hs8 | ] ].
       intros n f Hn. destruct n; discriminate Hn. }
     assert (X8 : X g8).
-    { apply (HXm ObjInv.sL ObjInv.s8 g g8 HQ8 HP Pg8 HV Vo8); [ | | | split; [ exact eq_refl | exact (conj (proj1 (Nat.leb_le 7 8) eq_refl) (proj1 (Nat.leb_le 8 8) eq_refl)) ] | exact HX ].
+    { apply (HXm ObjInv.sL ObjInv.s8 g g8 HQ8 HP Pg8 HV Vo8); [ | | | | split; [ exact eq_refl | exact (conj (proj1 (Nat.leb_le 7 8) eq_refl) (proj1 (Nat.leb_le 8 8) eq_refl)) ] | exact HX ].
       - intros la2 Sl2. assert (Npl : la2 <> pool) by exact (SNE _ _ _ _ Sl2 Hpool ltac:(vm_compute; discriminate)).
         apply (CannonKeep.rings_eq' g g8 pool la2).
         + intros j off Hoff. unfold OW.ld32. rewrite !CM.load_eq.
@@ -587,7 +590,9 @@ Section AN.
         assert (Nj' : j < k \/ k < j) by lia.
         apply L8; cbn [size_chunk]; unfold OW.O_CMD, OW.OSZ; lia.
       - unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [bt |] eqn:Et; [ | reflexivity ].
-        rewrite (L8o _ _ _ (SNE _ _ _ _ Et Hpool ltac:(vm_compute; discriminate))). reflexivity. }
+        rewrite (L8o _ _ _ (SNE _ _ _ _ Et Hpool ltac:(vm_compute; discriminate))). reflexivity.
+      - apply (StepFree.sfr_ld lp bm g g8 (proj1 (proj2 HP))). intros bx z0 _ Kx.
+        exact (L8o Mint32 bx z0 (StepFree.kb_ne G _ pool Hpool eq_refl bx Kx)). }
     exists g8. split; [ exact (conj Pg8 (conj Vo8 X8)) | ].
     split; [ | split ].
     - unfold g8. rewrite pk_nb, (Mem.nextblock_store _ _ _ _ _ _ Sc), (Mem.nextblock_store _ _ _ _ _ _ Sb),

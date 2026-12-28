@@ -1,6 +1,6 @@
-Chars 0 - 36 [From~Coq~Require~Import~List~S...] 0.23 secs (0.199u,0.031s)
-Chars 37 - 96 [From~SM64.Proofs.WMotRRequires...] 3.628 secs (2.907u,0.719s)
-Chars 97 - 121 [Set~Printing~Depth~2000.] 0.002 secs (0.002u,0.s)
+Chars 0 - 36 [From~Coq~Require~Import~List~S...] 0.234 secs (0.202u,0.031s)
+Chars 37 - 96 [From~SM64.Proofs.WMotRRequires...] 3.721 secs (3.196u,0.524s)
+Chars 97 - 121 [Set~Printing~Depth~2000.] 0. secs (0.u,0.s)
      = ("bhvLeafParticleSpawner"%string, 2,
         "bhv_snow_leaf_particle_spawn_init"%string)
        :: ("bhvTriangleParticleSpawner"%string, 5,
@@ -184,10 +184,10 @@ Chars 97 - 121 [Set~Printing~Depth~2000.] 0.002 secs (0.002u,0.s)
                                                  "bhv_pound_white_puffs_init"%string)
                                                  :: nil
      : list (string * nat * string)
-Chars 122 - 164 [Eval~vm_compute~in~map~sname~o...] 94.803 secs (93.91u,0.88s)
+Chars 122 - 164 [Eval~vm_compute~in~map~sname~o...] 95.741 secs (95.043u,0.663s)
      = ("bhvMario"%string, 7, "try_print_debug_mario_level_info"%string)
        :: ("bhvMario"%string, 11, "try_do_mario_debug_object_spawn"%string)
           :: ("bhvPoleGrabbing"%string, 9, "bhv_pole_base_loop"%string)
              :: nil
      : list (string * nat * string)
-Chars 165 - 207 [Eval~vm_compute~in~map~sname~d...] 0.003 secs (0.003u,0.s)
+Chars 165 - 207 [Eval~vm_compute~in~map~sname~d...] 0.004 secs (0.004u,0.s)

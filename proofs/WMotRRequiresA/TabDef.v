@@ -13,7 +13,7 @@ From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Memdata
   Globalenvs Ctypes Clight.
 From SM64.Generated Require behavior_actions obj_behaviors object_list_processor
-  mario_actions_moving math_util camera.
+  mario_actions_moving math_util camera mario.
 From SM64.Proofs Require Import LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable.
 Import ListNotations.
@@ -52,7 +52,8 @@ Definition tab_rows : list (ident * string) :=
     (camera._sCutsceneQuicksandDeath, cam_why); (camera._sCutsceneSuffocation, cam_why); (camera._sCutsceneExitBowserSuccess, cam_why);
     (camera._sCutsceneExitBowserDeath, cam_why); (camera._sCutsceneExitSpecialSuccess, cam_why); (camera._sCutsceneExitWaterfall, cam_why);
     (camera._sCutsceneFallToCastleGrounds, cam_why); (camera._sCutsceneNonPaintingDeath, cam_why); (camera._sCutsceneReadMessage, cam_why);
-    (camera._sCutsceneDialog, cam_why); (camera._sCutsceneEnterPyramidTop, cam_why) ].
+    (camera._sCutsceneDialog, cam_why); (camera._sCutsceneEnterPyramidTop, cam_why);
+    (mario._sTerrainSounds, "bhvMario@9, the turn row: no SOUND_TERRAIN_WATER, so no splash is spawned (P8)") ].
 Local Close Scope string_scope.
 Definition tab_ids : list ident := map fst tab_rows.
 (* ... spelled out, for case analysis (tab_ids is opaque below) *)
@@ -70,7 +71,8 @@ Definition tab_l : list ident :=
    camera._sCutsceneStandingDeath; camera._sCutsceneEnterPool; camera._sCutsceneDeathStomach; camera._sCutsceneDeathOnBack;
    camera._sCutsceneQuicksandDeath; camera._sCutsceneSuffocation; camera._sCutsceneExitBowserSuccess; camera._sCutsceneExitBowserDeath;
    camera._sCutsceneExitSpecialSuccess; camera._sCutsceneExitWaterfall; camera._sCutsceneFallToCastleGrounds;
-   camera._sCutsceneNonPaintingDeath; camera._sCutsceneReadMessage; camera._sCutsceneDialog; camera._sCutsceneEnterPyramidTop].
+   camera._sCutsceneNonPaintingDeath; camera._sCutsceneReadMessage; camera._sCutsceneDialog; camera._sCutsceneEnterPyramidTop;
+   mario._sTerrainSounds].
 Lemma tab_l_eq : forall t, In t tab_ids -> In t tab_l.
 Proof. intros t H. exact H. Qed.
 
@@ -140,7 +142,8 @@ Definition tini_tab : list (ident * list init_data) :=
     (camera._sCutsceneFallToCastleGrounds, gvar_init camera.v_sCutsceneFallToCastleGrounds);
     (camera._sCutsceneNonPaintingDeath, gvar_init camera.v_sCutsceneNonPaintingDeath);
     (camera._sCutsceneReadMessage, gvar_init camera.v_sCutsceneReadMessage); (camera._sCutsceneDialog, gvar_init camera.v_sCutsceneDialog);
-    (camera._sCutsceneEnterPyramidTop, gvar_init camera.v_sCutsceneEnterPyramidTop) ].
+    (camera._sCutsceneEnterPyramidTop, gvar_init camera.v_sCutsceneEnterPyramidTop);
+    (mario._sTerrainSounds, gvar_init mario.v_sTerrainSounds) ].
 
 Lemma tini_value : map (fun t => (t, tini t)) tab_ids = tini_tab.
 Proof. vm_compute. reflexivity. Qed.

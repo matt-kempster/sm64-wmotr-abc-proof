@@ -68,6 +68,9 @@ jobs:
       # NOT regenerate (no `make all`): that needs the vendor/sm64 submodule +
       # clightgen, and we want CI to verify exactly the artifacts in the repo.
       - name: Build (proofs against committed generated/)
+        # Stops before the job's 6-hour limit, so the next step can save the cache
+        # and the next run goes on from there.
+        timeout-minutes: 285
         run: bash pipeline/build.sh proofs
 
       - name: Save vo cache

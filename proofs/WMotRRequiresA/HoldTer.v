@@ -218,7 +218,7 @@ Proof.
   destruct (proj1 (Forall_forall _ _) Fl s Is) as (o' & -> & In' & _).
   assert (Lo : Mem.load Mint32 m P (Ptrofs.unsigned o' + OW.S_OBJ) = Some (OW.slot_v pool k)).
   { cbn [sobj Mem.loadv] in E. rewrite OW.uadd_small in E by (pose proof (OW.in_sp_lim _ _ In'); unfold OW.SURF_SZ in *; lia). exact E. }
-  destruct (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C) P no so id b _ hd l o' k Np G1 G2 I Sb L0 Wl Is In' Hk Lo) as (st & _ & Isp & ((b1 & S1' & L1) & _)).
+  destruct (proj2 (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C)) P no so id b _ hd l o' k Np G1 G2 I Sb L0 Wl Is In' Hk Lo) as (st & _ & Isp & ((b1 & S1' & L1) & _)).
   unfold OW.runs, OW.ld32 in R. rewrite CM.load_eq, L1 in R. apply OW.sym_is_sound in R.
   pose proof (Genv.genv_vars_inj G _ _ S1' R) as Q. rewrite Q in Isp.
   assert (X : existsb (Pos.eqb OW.COINF) OW.sp_scripts = true) by (apply existsb_exists; exists OW.COINF; exact (conj Isp (Pos.eqb_refl _))).

@@ -588,9 +588,13 @@ Section OWK.
     (* FLG (2026-12-25): oFlags is a script-written field, off SKh *)
     (forall pool k, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
        OW.flg_at ge pool m k -> OW.flg_at ge pool m' k) ->
+    (* FIX (2026-12-28): a red coin's gfx.scale[1] (@48) is below SKp's 96 *)
+    (forall pool, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool -> forall k,
+       OW.runs ge pool m k OW.REDS = true ->
+       Mem.load Mfloat32 m' pool (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 m pool (k * OW.OSZ + OW.O_SCALEY)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros ge bm K KP KT KL KS KC Kbm KSc KNC KMC KLS KFl
+    intros ge bm K KP KT KL KS KC Kbm KSc KNC KMC KLS KFl KRs
       (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     assert (Kp := KP pool S1).
     assert (Kl := K object_list_processor._gObjectListArray la ltac:(unfold ow_ids; cbn [In]; auto 10) ltac:(vm_compute; reflexivity) S2).
@@ -602,7 +606,7 @@ Section OWK.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj S1 (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
     assert (KG : forall id, In id ow_ids -> existsb (Pos.eqb id) ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -705,9 +709,9 @@ Section OWK.
          walk half as the surface clause (KS) *)
       destruct Ccls as (T1 & T2). split.
       + intros k t Hk L Ht. rewrite Kp in L by sk_side. exact (sp_vm_eq ge pool Kp k (T1 k t Hk L Ht)).
-      + intros P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
+      + split; [ exact (proj1 (proj2 (KS pool S1) m T2)) | ]. intros P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
         apply (sp_vm_eq ge pool Kp k).
-        exact (proj2 (KS pool S1) m T2 P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo).
+        exact (proj2 (proj2 (KS pool S1) m T2) P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo).
     - (* 3i: the droplet parameter structs, listed in ow_ids *)
       apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
       intros p b Hp Hs.
@@ -725,9 +729,10 @@ Section OWK.
       destruct Ctie as (T1 & T3). split.
       + intros k bh Hk Hb Hi. exact (sp_vm_eq ge pool Kp k (T1 k bh Hk Hb (is_bhv_eq' ge pool Kp k bh Hi))).
       + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
-        destruct (T3 a La Ha) as (k & Rk & Lu & Sk). exists k. split; [ exact Rk | split ].
+        destruct (T3 a La Ha) as (k & Rk & Lu & Sk & Ik & Pk). exists k. split; [ exact Rk | split; [ | split; [ | split; [ exact Ik | ] ] ] ].
         * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
         * exact (sp_vm_eq ge pool Kp k Sk).
+        * exact (OW.pc_run_ext ge pool m m' k (fun id _ => runs_eq ge pool Kp k id) Pk).
     - (* PINS (2026-11-09): the command pointer and slot fields past 96 *)
       intros k Hk.
       apply (OW.pin_at_eq ge pool m m' k (fun id _ => runs_eq ge pool Kp k id)); [ | | exact (KT pool k S1) | | exact (Cpin k Hk) ].
@@ -753,8 +758,8 @@ Section OWK.
              + intros j. apply (runs_eq ge pool Kp).
              + intros j _. apply Kp; sk_side. }
       { intros c Hc Cc. split; [ exact Hc | ].
-        apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | | | | exact Cc ];
-          try (intros j); try (apply (runs_eq ge pool Kp)); unfold OW.O_INTSTAT, OW.O_PARENT; apply Kp; sk_side. }
+        apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | exact Cc ];
+          try (apply (runs_eq ge pool Kp)); unfold OW.O_INTSTAT; apply Kp; sk_side. }
       (* C3' (the count form): the same cells, at every listed slot *)
       { apply (OW.rcount_same ge pool m m' rs);
           try (intros j); try (intros _); try (apply (runs_eq ge pool Kp)); unfold OW.O_INTSTAT, OW.O_PARENT; apply Kp; sk_side. }
@@ -765,12 +770,23 @@ Section OWK.
       + intros j Hj. split; [ exact Hj | apply Kp; sk_side ].
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24) *)
-      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS pool gmo S1 S5)); [ | exact Cmc ].
-      intros j _ R. rewrite (runs_eq ge pool Kp j OW.REDS) in R. split; [ exact R | apply Kp; sk_side ].
+      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS pool gmo S1 S5)); [ | | exact Cmc ].
+      + intros j _ R. rewrite (runs_eq ge pool Kp j OW.REDS) in R. split; [ exact R | apply Kp; sk_side ].
+      + apply OW.pty_same; intros j; apply Kp; sk_side.
     - (* FLG (2026-12-25) *)
       intros k Hk. exact (KFl pool k S1 (Cfl k Hk)).
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kp; sk_side.
+    - (* PCA (2026-12-27): the scripts and the activeFlags cell *)
+      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
+      split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_eq ge pool Kp k id)) P) | apply Kp; sk_side ] ].
+    - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      + intros k id _. exact (runs_eq ge pool Kp k id).
+      + intros k _ a Ha. rewrite <- !Z.add_assoc. apply Kp; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sk_side.
+      + intros k. unfold OW.O_PARENT, OW.O_BHV. apply Kp; sk_side.
+      + intros k. unfold OW.O_PARENT, OW.O_BHV. apply Kp; sk_side.
+      + exact (KRs pool S1).
   Qed.
 
   Theorem obj_w_slots_c : forall (ge : genv) bm,
@@ -794,10 +810,14 @@ Section OWK.
     (* FLG (2026-12-25): oFlags is a script-written field, off SKc *)
     (forall pool k, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
        Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 m pool (k * OW.OSZ + OW.O_OFLAGS)) ->
+    (* FIX (2026-12-28): a red coin's gfx.scale[1] (@48) is below SKp's 96 *)
+    (forall pool, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool -> forall k,
+       OW.runs ge pool m k OW.REDS = true ->
+       Mem.load Mfloat32 m' pool (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 m pool (k * OW.OSZ + OW.O_SCALEY)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros ge bm K KP KS KC Kbm KSc KNC KMC KLS KFl.
-    refine (obj_w_slots_h ge bm K (fun pool Hs => SKc_h pool (KP pool Hs)) _ _ KS KC Kbm KSc KNC KMC KLS _).
+    intros ge bm K KP KS KC Kbm KSc KNC KMC KLS KFl KRs.
+    refine (obj_w_slots_h ge bm K (fun pool Hs => SKc_h pool (KP pool Hs)) _ _ KS KC Kbm KSc KNC KMC KLS _ KRs).
     3: { intros pool k S1. apply OW.flg_at_ext; [ | exact (KFl pool k S1) ].
          intros s _ R. rewrite (runs_eq ge pool (SKc_h pool (KP pool S1)) k s) in R. exact R. }
     2: { intros pool k S1. apply (OW.lid_at_eq ge pool m m' k).
@@ -822,9 +842,13 @@ Section OWK.
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
     (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+    (* FIX (2026-12-28): a red coin's gfx.scale[1] (@48) is below SKp's 96 *)
+    (forall pool, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool -> forall k,
+       OW.runs ge pool m k OW.REDS = true ->
+       Mem.load Mfloat32 m' pool (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 m pool (k * OW.OSZ + OW.O_SCALEY)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros ge bm K KP KS KC Kbm KSc.
+    intros ge bm K KP KS KC Kbm KSc KRs.
     apply (obj_w_slots_c ge bm K (fun pool Hs => SKp_c pool (KP pool Hs)) KS KC Kbm KSc).
     - intros pool rs S1 Cnco k Hk. destruct (Cnco k Hk) as (n & Ln & Rn). exists n.
       unfold OW.O_NCOLL in *. rewrite (KP pool S1) by (unfold OW.OSZ; cbn [size_chunk]; lia). exact (conj Ln Rn).
@@ -836,6 +860,7 @@ Section OWK.
     - intros pool gmo S1 _. apply OW.lst_same. intros k i _ Hi. unfold OW.O_COLLS. rewrite <- !Z.add_assoc.
       apply (KP pool S1); cbn [size_chunk]; unfold OW.OSZ; lia.
     - intros pool k S1. unfold OW.O_OFLAGS. apply (KP pool S1); cbn [size_chunk]; unfold OW.OSZ; lia.
+    - exact KRs.
   Qed.
 
   (* THE LEMMA, slot-field form: obj_w survives any change off its globals'
@@ -851,9 +876,13 @@ Section OWK.
     (* no store into a script block (ow_scr, 2026-11-03) *)
     (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+    (* FIX (2026-12-28): a red coin's gfx.scale[1] (@48) is below SKp's 96 *)
+    (forall pool, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool -> forall k,
+       OW.runs ge pool m k OW.REDS = true ->
+       Mem.load Mfloat32 m' pool (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 m pool (k * OW.OSZ + OW.O_SCALEY)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros ge bm K KP KS Kbm KSc. apply obj_w_slots_g; [ | exact KP | exact KS | | exact Kbm | exact KSc ].
+    intros ge bm K KP KS Kbm KSc KRs. apply obj_w_slots_g; [ | exact KP | exact KS | | exact Kbm | exact KSc | exact KRs ].
     - intros id b Hin Hn Hs. apply (K id b Hin); [ | exact Hs ]. intros ->. vm_compute in Hn. discriminate Hn.
     - intros (a & Hg & Hb). exists a. split; [ | exact Hb ]. apply gcell_K; [ | exact Hg ].
       intros b Hs. apply (K surface_load._gSurfacesAllocated b); [ unfold ow_ids; cbn [In]; auto 30 | | exact Hs ].
@@ -874,9 +903,13 @@ Section OWK.
     (* no store into a script block (ow_scr, 2026-11-03) *)
     (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+    (* FIX (2026-12-28): a red coin's gfx.scale[1] (@48) is below SKp's 96 *)
+    (forall pool, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool -> forall k,
+       OW.runs ge pool m k OW.REDS = true ->
+       Mem.load Mfloat32 m' pool (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 m pool (k * OW.OSZ + OW.O_SCALEY)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros ge bm K KP KN Kbm KSc. apply obj_w_slots_s; [ exact K | exact KP | | exact Kbm | exact KSc ].
+    intros ge bm K KP KN Kbm KSc KRs. apply obj_w_slots_s; [ exact K | exact KP | | exact Kbm | exact KSc | exact KRs ].
     exact (surf_keep_of_KN ge K (fun pool Hs => SKc_h pool (SKp_c pool (KP pool Hs))) KN).
   Qed.
 
@@ -892,9 +925,10 @@ Section OWK.
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros ge bm K KS Kbm KSc. apply obj_w_slots_s; [ | | exact KS | exact Kbm | exact KSc ].
+    intros ge bm K KS Kbm KSc. apply obj_w_slots_s; [ | | exact KS | exact Kbm | exact KSc | ].
     - intros id b Hin _ Hs. exact (K id b Hin Hs).
     - intros pool Hs. apply SKp_full. apply (K object_list_processor._gObjectPool pool); [ unfold ow_ids; cbn [In]; auto 10 | exact Hs ].
+    - intros pool Hs k _. apply (K object_list_processor._gObjectPool pool); [ unfold ow_ids; cbn [In]; auto 10 | exact Hs ].
   Qed.
 
   (* THE LEMMA: obj_w survives any change off its globals' blocks and off
@@ -910,9 +944,10 @@ Section OWK.
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros ge bm K KN Kbm KSc. apply obj_w_slots; [ | | exact KN | exact Kbm | exact KSc ].
+    intros ge bm K KN Kbm KSc. apply obj_w_slots; [ | | exact KN | exact Kbm | exact KSc | ].
     - intros id b Hin _ Hs. exact (K id b Hin Hs).
     - intros pool Hs. apply SKp_full. apply (K object_list_processor._gObjectPool pool); [ unfold ow_ids; cbn [In]; auto 10 | exact Hs ].
+    - intros pool Hs k _. apply (K object_list_processor._gObjectPool pool); [ unfold ow_ids; cbn [In]; auto 10 | exact Hs ].
   Qed.
 End OWK.
 

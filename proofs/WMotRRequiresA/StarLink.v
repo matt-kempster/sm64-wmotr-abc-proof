@@ -108,7 +108,7 @@ Theorem star_out_of_ow : forall ge bm m, OW.obj_w ge bm m -> star_out ge bm m.
 Proof.
   intros ge bm m (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & _ & _ & _ & _ & _ & C).
   exists pool, la, rs. split; [ exact S1 | split; [ exact S2 | split; [ exact (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) | ] ] ].
-  destruct (OW.ow_coin2 _ _ _ _ _ _ _ _ _ _ _ _ C) as ((k & Hk & (R & B & P & F & I & _)) & _ & _ & ((j & Hj & (Rj & _)) & _)).
+  destruct (OW.ow_coin2 _ _ _ _ _ _ _ _ _ _ _ _ C) as ((k & Hk & (R & B & P & F & I)) & _ & _ & ((j & Hj & (Rj & _)) & _)).
   split; [ exists k; exact (conj Hk (conj R (conj B (conj P (conj F I))))) | ].
   split; [ exists j; split; [ apply in_concat; exists (nth OW.HS_LIST rs []); split; [ | exact Hj ] | exact Rj ] | ].
   { destruct (Nat.lt_ge_cases OW.HS_LIST (List.length rs)) as [L | L]; [ exact (nth_In _ _ L) | ].
@@ -179,7 +179,7 @@ Section MPI.
       vm_compute in X. discriminate X. }
     assert (Nc : ~ InteractFoot.coll_at pool km m0 k).
     { intros (_ & n & i & _ & Hi & Hi4 & Lk).
-      exact (OW.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ C km i k Hkm Lg ltac:(lia) Hk Lk R Py). }
+      exact (proj1 (OW.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ C km i k Hkm Lg ltac:(lia) Hk Lk) R Py). }
     assert (K : forall ch d v, 0 <= d -> d + size_chunk ch <= OW.OSZ ->
               Mem.load ch m0 pool (k * OW.OSZ + d) = Some v -> Mem.load ch m' pool (k * OW.OSZ + d) = Some v).
     { intros ch d v Hd Hs L. destruct HF as (U & _).

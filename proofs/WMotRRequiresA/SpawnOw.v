@@ -12,14 +12,15 @@
 (*   - spawned: slot k is a just-created object of script c with a pool    *)
 (*     slot parent (what ObjCreate.facts of create_object say);            *)
 (*   - child_cls: c's class (computed by vm at each spawn site);           *)
-(*   - fresh_ok: nothing in m still points at k.                           *)
+(*   - no_surf_at: no listed surface of m names k.                         *)
 (*                                                                        *)
-(* FOUND (2026-12-24): fresh_ok is NOT a consequence of ow_core m.  obj_w  *)
-(* admits states whose free slot k is still named by a surface of a        *)
-(* partition list (true in the game between an unload and the next         *)
-(* clear_dynamic_surfaces), by Mario's usedObj in a pole / cannon action,  *)
-(* or by red coin #2's parentObj.  In the first two a spawn of an ordinary *)
-(* object into k breaks cls_ok / tie_ok, in the third coin2_ok.            *)
+(* no_surf_at is NOT a consequence of ow_core m: a free slot can still be  *)
+(* named by a surface of a partition list (true in the game between an     *)
+(* unload and the next clear_dynamic_surfaces); StepFree gives it.         *)
+(* REPAIRED (2026-12-27): obj_w also admitted a free slot named by Mario's *)
+(* usedObj in a pole / cannon action, or by red coin #2's parentObj.  The  *)
+(* tie now says usedObj is listed (free_used), and no clause reads the     *)
+(* coin's parent.                                                          *)
 (* Reusable for every spawn site: the two script opcodes (28, 55) and the  *)
 (* natives' spawns (native_res).                                           *)
 (* ====================================================================== *)
@@ -214,11 +215,24 @@ Definition unl_gids : list ident :=
 (* the scripts an obj_w clause pins: none of them may be the child *)
 Definition pinned_scripts : list ident :=
   [behavior_data._bhvStarSpawnCoordinates; OW.HSTARS; OW.BOXS; OW.LIDS; OW.MARIOS; OW.REDS;
-   OW.CANS; OW.POLES; behavior_data._bhvJumpingBox].
+   OW.CANS; OW.POLES; behavior_data._bhvJumpingBox;
+   (* 2026-12-28: only the coin formation spawns it (its own, open, site: ObjWorld.fix_ok's P6) *)
+   OW.COINFS].
 
 (* FLG's scripts are among them *)
 Lemma flg_pinned : forall s, In s OW.flg_ids -> In s pinned_scripts.
 Proof. unfold OW.flg_ids, pinned_scripts. intros s Hs. cbn [In] in *. tauto. Qed.
+
+(* so are FIX's (by position: tauto compares the names) *)
+Lemma fix_pinned : forall s, In s OW.fix_ids -> In s pinned_scripts.
+Proof.
+  intros s [<- | [<- | [<- | [<- | [<- | []]]]]].
+  - do 2 right. left. reflexivity.
+  - do 3 right. left. reflexivity.
+  - do 1 right. left. reflexivity.
+  - do 9 right. left. reflexivity.
+  - do 5 right. left. reflexivity.
+Qed.
 
 (* the child's class: a live script at its first word, not pinned, in a
    ring other than the collision objects' 9 and 11, and a dry script when
@@ -246,7 +260,7 @@ Definition spawned (pool : block) (m : mem) (k : Z) (bsc : block) : Prop :=
   /\ Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_NCOLL) = Some (Vint Int.zero)
   /\ OW.slot_node pool (Mem.load Mint32 m pool (k * OW.OSZ + OW.O_PARENT)).
 
-(* nothing obj_w reads still names the free slot k *)
+(* no listed surface still names the free slot k *)
 Definition no_surf_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   forall P no so id bp z hd l o,
     Ple (Genv.genv_next ge) P ->
@@ -257,35 +271,25 @@ Definition no_surf_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
     In (Vptr P o) l -> OW.in_sp so (Ptrofs.unsigned o) = true ->
     Mem.load Mint32 m P (Ptrofs.unsigned o + OW.S_OBJ) <> Some (OW.slot_v pool k).
 
-(* a slot with bhvRedCoin's behavior at coin #2's position: obj_w's coin2_at
-   without the cells a running object's script cursor holds *)
-Definition coin2_near (ge : genv) (pool : block) (m : mem) (c : Z) : Prop :=
-  OW.is_bhv ge pool m c OW.REDS /\ OW.can_pos m pool (c * OW.OSZ) OW.C2X OW.C2Y OW.C2Z.
-
-Definition fresh_ok (ge : genv) (pool bm : block) (m : mem) (rs : list (list Z)) (k : Z) : Prop :=
-  no_surf_at ge pool m k
-  /\ (forall a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
-        Mem.load Mint32 m bm USED_OFF <> Some (OW.slot_v pool k))
-  /\ (forall c, In c (concat rs) -> coin2_near ge pool m c ->
-        Mem.load Mint32 m pool (c * OW.OSZ + OW.O_PARENT) <> Some (OW.slot_v pool k)).
-
-(* what obj_w_spawn needs, at a memory that has ow_core (its cursor cells
-   are whole, so coin2_at itself can be asked for) *)
-Definition fresh_at (ge : genv) (pool bm : block) (m : mem) (rs : list (list Z)) (k : Z) : Prop :=
-  no_surf_at ge pool m k
-  /\ (forall a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
-        Mem.load Mint32 m bm USED_OFF <> Some (OW.slot_v pool k))
-  /\ (forall c, In c (concat rs) -> OW.coin2_at ge pool m c ->
-        Mem.load Mint32 m pool (c * OW.OSZ + OW.O_PARENT) <> Some (OW.slot_v pool k)).
-Lemma fresh_ok_at : forall ge pool bm m rs k, fresh_ok ge pool bm m rs k -> fresh_at ge pool bm m rs k.
+(* a free slot is not the pole / cannon Mario is on: that one is listed
+   (obj_w's tie, 2026-12-27) *)
+Lemma free_used : forall ge pool la fl gol gmo sdp gdi bm m rs fs k,
+  OW.ow_core ge pool la fl gol gmo sdp gdi bm m rs fs -> In k fs -> 0 <= k < OW.NSLOT ->
+  forall a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
+    Mem.load Mint32 m bm USED_OFF <> Some (OW.slot_v pool k).
 Proof.
-  intros ge pool bm m rs k (F1 & F2 & F3). split; [ exact F1 | split; [ exact F2 | ] ].
-  intros c Hc Cc. exact (F3 c Hc (conj (proj1 (proj2 Cc)) (proj1 (proj2 (proj2 Cc))))).
+  intros ge pool la fl gol gmo sdp gdi bm m rs fs k C Hf Hk a La Ha E.
+  destruct (proj2 (OW.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ C) a La Ha) as (j & Hj & Lj & _ & Ij & _).
+  assert (Es : OW.slot_v pool k = OW.slot_v pool j) by congruence.
+  pose proof (OW.slot_v_inj pool k j Hk Hj Es) as Ej. subst j.
+  destruct (in_split _ _ Hf) as (f1 & f2 & Ef).
+  pose proof (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C)) as Nd. rewrite Ef, app_assoc in Nd.
+  apply NoDup_remove_2 in Nd. apply Nd. apply in_or_app. left. apply in_or_app. left. exact Ij.
 Qed.
 
-(* the same, gMarioStates by name (BhvStep's rows) *)
+(* what a spawn asks of the free slot (the name BhvStep's rows use) *)
 Definition fresh (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) (k : Z) : Prop :=
-  forall bm, Genv.find_symbol ge level_update._gMarioStates = Some bm -> fresh_ok ge pool bm m rs k.
+  no_surf_at ge pool m k.
 
 (* the scripts are distinct symbols *)
 Lemma runs_child : forall (ge : genv) pool m k c bsc id,
@@ -361,7 +365,7 @@ Theorem obj_w_spawn : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs k
   Genv.find_symbol ge debug._sDebugPage = Some sdp ->
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m rs (k :: fs) ->
   0 <= k < OW.NSLOT -> (i < OW.NLIST)%nat ->
-  child_cls c i -> Genv.find_symbol ge c = Some bsc -> fresh_at ge pool bm m rs k ->
+  child_cls c i -> Genv.find_symbol ge c = Some bsc -> no_surf_at ge pool m k ->
   OW.rings m' pool la = Some (ObjRing.upd rs i (nth i rs [] ++ [k])) ->
   OW.free_list m' pool fl = Some fs ->
   OW.gfx_ok ge pool m' ->
@@ -383,13 +387,15 @@ Theorem obj_w_spawn : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs k
   (* every slot's node type, k's too (ObjWorld.node24) *)
   (forall j, 0 <= j < OW.NSLOT ->
      Mem.load Mint16signed m' pool (j * OW.OSZ + 0) = Mem.load Mint16signed m pool (j * OW.OSZ + 0)) ->
+  (* FIX (2026-12-28): the other slots' scale (@48) *)
+  (forall j, j <> k -> Mem.load Mfloat32 m' pool (j * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 m pool (j * OW.OSZ + OW.O_SCALEY)) ->
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m' (ObjRing.upd rs i (nth i rs [] ++ [k])) fs.
 Proof.
   intros ge bm pool la fl gol gmo sdp gdi m m' rs k fs i c bsc S1 S2 S4 S5 S6 C Rk Hi
-    (Clive & Cbhv & (st0 & Hst0 & Es0 & Ei0 & Ek0) & Nc & N9 & N11 & C12) Hbsc (Fsurf & Fused & Fcoin) R' F' G' Sp
-    K KN Kbm KSc SK K24.
+    (Clive & Cbhv & (st0 & Hst0 & Es0 & Ei0 & Ek0) & Nc & N9 & N11 & C12) Hbsc Fsurf R' F' G' Sp
+    K KN Kbm KSc SK K24 KRs.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
   pose proof Sp as (Lcmd & Lsx & Lbh & (tk & Lit & Itk & Tk1 & Tk2 & _) & Lrt & Lnc & Lpar).
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
@@ -472,7 +478,7 @@ Proof.
       by (intros id Hin Hn ch v; apply (PollKeep.gcell_K m m'); exact (KG id Hin Hn)).
     split; [ | split; [ | split; [ | split ] ] ];
       (apply Kc; [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | assumption ]).
-  - (* the listed surfaces' objects: none is k (fresh_ok) *)
+  - (* the listed surfaces' objects: none is k (no_surf_at) *)
     assert (KS : forall id b, In id OW.surf_gids -> Genv.find_symbol ge id = Some b ->
               forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
     { intros id b Hin Hs. apply (KG id); [ | | exact Hs ];
@@ -588,10 +594,10 @@ Proof.
           first [ solve [ unfold PollKeep.ow_ids; cbn [In]; repeat (first [ left; reflexivity | right ]) ]
                 | vm_compute; reflexivity ].
       * intros P ? ? HP _ _ ch z _. exact (KN P HP ch z).
-      * intros P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo.
+      * split; [ exact (proj1 T2) | ]. intros P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo.
         assert (Nj : j <> k).
         { intros ->. exact (Fsurf P no so id bp z hd l o HP Gp Gn Hid Hs L Hw Ho N Lo). }
-        exact (sp_vm_u ge pool m m' j (SK j Nj) (T2 P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo)).
+        exact (sp_vm_u ge pool m m' j (SK j Nj) (proj2 T2 P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo)).
   - apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
     intros p b Hp Hs.
     assert (A : forallb (fun t => existsb (Pos.eqb t) PollKeep.ow_ids && negb (existsb (Pos.eqb t) unl_gids)) OW.dparams = true)
@@ -610,7 +616,7 @@ Proof.
     subst j. destruct (Cmco km Hj Lg' a Ha) as (v & Lv & Sv).
     exists v. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Lv |- *.
     rewrite (SK km Nkm) by ks. exact (conj Lv Sv).
-  - (* TIE: the child has no tied oBehavior; Mario's usedObj is not k *)
+  - (* TIE: the child has no tied oBehavior; Mario's usedObj is listed, so not k *)
     destruct Ctie as (T1 & T3). split.
     + intros j bh Hj Hb Hib. apply Inw in Hj as [-> | Hj].
       * exfalso. refine (NB bh _ Hib). unfold OW.tie_bhvs in Hb. unfold pinned_scripts. cbn [In] in Hb |- *.
@@ -618,11 +624,13 @@ Proof.
       * pose proof (Nn j Hj) as Nj.
         exact (sp_vm_u ge pool m m' j (SK j Nj) (T1 j bh Hj Hb (is_bhv_u' ge pool m m' j (SK j Nj) bh Hib))).
     + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
-      destruct (T3 a La Ha) as (j & Rj & Lu & Sj).
-      assert (Nj : j <> k) by (intros ->; exact (Fused a La Ha Lu)).
-      exists j. split; [ exact Rj | split ].
+      destruct (T3 a La Ha) as (j & Rj & Lu & Sj & Ij & Pj).
+      pose proof (Nn j Ij) as Nj.
+      exists j. split; [ exact Rj | split; [ | split; [ | split ] ] ].
       * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
       * exact (sp_vm_u ge pool m m' j (SK j Nj) Sj).
+      * apply Inw. right. exact Ij.
+      * exact (OW.pc_run_ext ge pool m m' j (fun id _ => runs_u ge pool m m' j (SK j Nj) id) Pj).
   - (* PINS *)
     intros j Hj. apply Inw in Hj as [-> | Hj]; [ exact (pin_child ge pool m' k c bsc Hbsc Nc Sp) | ].
     pose proof (Nn j Hj) as Nj.
@@ -640,18 +648,13 @@ Proof.
     destruct Cc2 as ((c2 & Hc2 & Cc) & Rc & Tc & (hs & Hhs & Chs) & Th).
     split; [ | split; [ | split; [ | split ] ] ].
     + exists c2. split; [ apply Inw; right; exact Hc2 | ].
-      pose proof (Nn c2 Hc2) as N2. pose proof (Fcoin c2 Hc2 Cc) as Fp.
-      destruct Cc as (R2 & (b & Hb & B) & (Px & Py & Pz) & F & S & P).
+      pose proof (Nn c2 Hc2) as N2.
+      destruct Cc as (R2 & (b & Hb & B) & (Px & Py & Pz) & F & S).
       split; [ rewrite (runs_u ge pool m m' c2 (SK c2 N2)); exact R2 | ].
       split; [ exists b; rewrite (SK c2 N2) by ks; exact (conj Hb B) | ].
       split; [ unfold OW.can_pos in *; rewrite !(SK c2 N2) by ks; exact (conj Px (conj Py Pz)) | ].
       split; [ rewrite (SK c2 N2) by ks; exact F | ].
-      split; [ rewrite (SK c2 N2) by (unfold OW.O_INTSTAT; ks); exact S | ].
-      unfold OW.coin2_par in *. rewrite (SK c2 N2) by ks.
-      destruct P as [P | (j & v & Rj & Lj & Hj & Cj & Hv)]; [ left; exact P | right ].
-      assert (Nj : j <> k) by (intros ->; exact (Fp Lj)).
-      exists j, v. rewrite (runs_u ge pool m m' j (SK j Nj)), (SK j Nj) by ks.
-      exact (conj Rj (conj Lj (conj Hj (conj Cj Hv)))).
+      rewrite (SK c2 N2) by (unfold OW.O_INTSTAT; ks). exact S.
     + intros j v Rj Hj Lj.
       assert (Nj : j <> k) by (intros ->; rewrite Rh in Hj; discriminate Hj).
       rewrite (runs_u ge pool m m' j (SK j Nj)) in Hj. rewrite (SK j Nj) in Lj by ks.
@@ -687,18 +690,43 @@ Proof.
     + apply (OW.bh3_ok_ext ge m m'); [ | exact B3 ].
       intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
   - (* MC2: the child runs no bhvRedCoin; Mario's slot and the others are kept *)
-    apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | exact Cmc ].
+    apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | | exact Cmc ].
     + intros j a j' Hj Lg' Ha Hj' Le. left. rewrite Lg in Lg'.
       assert (Ejk : j = km) by exact (eq_sym (OW.slot_v_inj pool km j Rkm Hj (some_inj _ _ Lg'))).
       subst j. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Le |- *.
       rewrite (SK km Nkm) in Le by ks. exact Le.
     + intros j _ R. destruct (Z.eq_dec j k) as [-> | Nj].
       * exfalso. rewrite (NR OW.REDS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R. discriminate R.
-      * rewrite (runs_u ge pool m m' j (SK j Nj)) in R. split; [ exact R | apply (SK j Nj); ks ].  - (* FLG (2026-12-25): the child runs none of the scripts, whatever its oFlags *)
+      * rewrite (runs_u ge pool m m' j (SK j Nj)) in R. split; [ exact R | apply (SK j Nj); ks ].
+    + (* the child has no such type *)
+      intros j _ T F. destruct (Z.eq_dec j k) as [-> | Nj].
+      * exfalso. destruct T as (t & Lt & Ht). destruct Sp as (_ & _ & _ & (t' & Lt' & _ & N1 & N2 & _) & _).
+        rewrite Lt in Lt'. injection Lt' as <-. destruct Ht as [E | E]; [ exact (N1 E) | exact (N2 E) ].
+      * split; [ apply (OW.pty_eq pool m m' j); [ apply (SK j Nj); ks | exact T ] | ].
+        unfold OW.off0 in *. rewrite (SK j Nj) in F by ks. exact F.
+  - (* FLG (2026-12-25): the child runs none of the scripts, whatever its oFlags *)
     intros j Hj. apply Inw in Hj as [-> | Hj].
     + apply OW.flg_other. intros s Hs. exact (NR s (flg_pinned s Hs)).
     + pose proof (Nn j Hj) as Nj.
       apply (OW.flg_at_ext ge pool m m' j); [ | apply (SK j Nj); unfold OW.O_OFLAGS; ks | exact (Cfl j Hj) ].
       intros s _ R. rewrite (runs_u ge pool m m' j (SK j Nj)) in R. exact R.
   - exact (OW.node24_ext pool m m' K24 Cn24).
+  - (* PCA (2026-12-27): the child is no pole or cannon; the others' cells *)
+    apply (OW.pca_ok_ext ge pool m m' rs rs'); [ | exact Cpca ]. intros j Hj P. apply Inw in Hj as [-> | Hj].
+    + exfalso. destruct P as [P | P]; rewrite NR in P by (unfold pinned_scripts; cbn [In]; inl); discriminate P.
+    + pose proof (Nn j Hj) as Nj. split; [ exact Hj | split ].
+      * exact (OW.pc_run_ext ge pool m' m j (fun id _ => eq_sym (runs_u ge pool m m' j (SK j Nj) id)) P).
+      * apply (SK j Nj); ks.
+  - (* FIX (2026-12-28): the child runs none of the scripts; the others' cells *)
+    intros j Hj. apply Inw in Hj as [-> | Hj].
+    + apply OW.fix_other. intros id Hid. exact (NR id (fix_pinned id Hid)).
+    + pose proof (Nn j Hj) as Nj. apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | exact (Cfix j Hj) ].
+      * intros id _. exact (runs_u ge pool m m' j (SK j Nj) id).
+      * intros x R. destruct (Z.eq_dec x k) as [-> | Nx].
+        -- rewrite (NR OW.HSTARS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R. discriminate R.
+        -- rewrite (runs_u ge pool m m' x (SK x Nx)) in R. exact R.
+      * intros _ a Ha. exact (angv_u pool m m' j (SK j Nj) a Ha).
+      * apply (SK j Nj); ks.
+      * apply (SK j Nj); ks.
+      * intros _. exact (KRs j Nj).
 Qed.
