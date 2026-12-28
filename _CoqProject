@@ -703,6 +703,7 @@ proofs/WMotRRequiresA/Unwired/EmaPost.v
 proofs/WMotRRequiresA/Unwired/MarioEnd.v
 proofs/WMotRRequiresA/Unwired/EmaSurf.v
 proofs/WMotRRequiresA/Unwired/EmaRest.v
+proofs/WMotRRequiresA/Unwired/EmaCall.v
 proofs/WMotRRequiresA/Unwired/EmaEmb.v
 proofs/WMotRRequiresA/CoinNat.v
 proofs/WMotRRequiresA/CoinHold.v
