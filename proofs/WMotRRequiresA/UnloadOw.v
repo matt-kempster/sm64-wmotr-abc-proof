@@ -11,7 +11,8 @@
 (* slot's fields from offset 104 unchanged except k's prevObj (108) and   *)
 (* activeFlags (116).  The slot may be active (a full pool evicts ring     *)
 (* 12's head): asked is only that it is not Mario's, a counted hidden star *)
-(* or red coin #2.  An inactive slot is none of them (inactive_out).       *)
+(* or red coin #2, or a pole / cannon.  A listed inactive slot is none of   *)
+(* them (inactive_out).                                                    *)
 (* PollKeep's slot keeps assume no change from offset 96 on; here the     *)
 (* list links (96..104) change, so the clause keeps are restated over      *)
 (* that narrower keep (KPu).                                               *)
@@ -223,21 +224,22 @@ Definition unl_gids : list ident :=
 (* what the unloaded slot must not be *)
 Definition not_key (ge : genv) (pool gmo : block) (m : mem) (k : Z) : Prop :=
   Mem.load Mint32 m gmo 0 <> Some (OW.slot_v pool k)
-  /\ ~ OW.hsl_at ge pool m k /\ ~ OW.coin2_at ge pool m k.
+  /\ ~ OW.hsl_at ge pool m k /\ ~ OW.coin2_at ge pool m k /\ ~ OW.pc_run ge pool m k.
 
-(* the three are active slots *)
+(* these are active slots *)
 Lemma inactive_out : forall (ge : genv) bm pool la fl gol gmo sdp gdi m rs fs k,
-  OW.ow_core ge pool la fl gol gmo sdp gdi bm m rs fs -> 0 <= k < OW.NSLOT ->
+  OW.ow_core ge pool la fl gol gmo sdp gdi bm m rs fs -> 0 <= k < OW.NSLOT -> In k (concat rs) ->
   UnloadLoop.inactive pool m k -> not_key ge pool gmo m k.
 Proof.
-  intros ge bm pool la fl gol gmo sdp gdi m rs fs k C Rk (a & La & Ea).
+  intros ge bm pool la fl gol gmo sdp gdi m rs fs k C Rk Hin (a & La & Ea).
   assert (Q : forall f, Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_FLAGS) = Some (Vint f) ->
             Int.and f Int.one = Int.one -> False).
   { intros f Lf Ef. rewrite Lf in La. injection La as <-. rewrite Ef in Ea. vm_compute in Ea. discriminate Ea. }
-  split; [ | split ].
+  split; [ | split; [ | split ] ].
   - intros Lg. destruct (OW.ow_mact _ _ _ _ _ _ _ _ _ _ _ _ C k Rk Lg) as ((f & Lf & Ef) & _). exact (Q f Lf Ef).
   - intros (_ & _ & _ & (f & Lf & Ef)). exact (Q f Lf Ef).
   - intros (_ & _ & _ & (f & Lf & Ef) & _). exact (Q f Lf Ef).
+  - intros P. destruct (OW.ow_pca _ _ _ _ _ _ _ _ _ _ _ _ C k Hin P) as (f & Lf & Ef). exact (Q f Lf Ef).
 Qed.
 
 Theorem obj_w_unload : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2,
@@ -271,10 +273,10 @@ Theorem obj_w_unload : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs 
      Mem.load Mint16signed m' pool (j * OW.OSZ + 0) = Mem.load Mint16signed m pool (j * OW.OSZ + 0)) ->
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m' (ObjRing.upd rs i (l1 ++ l2)) (k :: fs).
 Proof.
-  intros ge bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2 S1 S2 S3 S4 S5 S6 S7 C Hi El (N1 & N2 & N3) R' F' G' A'
+  intros ge bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2 S1 S2 S3 S4 S5 S6 S7 C Hi El (N1 & N2 & N3 & N4) R' F' G' A'
     K KN Kbm KSc Ku K24.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca].
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
   pose proof (proj1 (ObjRing.rings_iff pool m la rs Hpl) Cr) as (Hlen & Henc).
@@ -456,8 +458,8 @@ Proof.
           first [ solve [ unfold PollKeep.ow_ids; cbn [In]; repeat (first [ left; reflexivity | right ]) ]
                 | vm_compute; reflexivity ].
       * intros P ? ? HP _ _ ch z _. exact (KN P HP ch z).
-      * intros P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo.
-        exact (sp_vm_all ge pool k m m' Ku j (T2 P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo)).
+      * split; [ exact (proj1 T2) | ]. intros P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo.
+        exact (sp_vm_all ge pool k m m' Ku j (proj2 T2 P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo)).
   - apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
     intros p b Hp Hs.
     assert (A : forallb (fun t => existsb (Pos.eqb t) PollKeep.ow_ids && negb (existsb (Pos.eqb t) unl_gids)) OW.dparams = true)
@@ -480,9 +482,17 @@ Proof.
     + intros j bh Hj Hb Hib. pose proof (Nn j Hj) as Nj.
       exact (sp_vm_all ge pool k m m' Ku j (T1 j bh (Inw j Hj) Hb (is_bhv_u' ge pool k m m' Ku j Nj bh Hib))).
     + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
-      destruct (T3 a La Ha) as (j & Rj & Lu & Sj). exists j. split; [ exact Rj | split ].
+      destruct (T3 a La Ha) as (j & Rj & Lu & Sj & Ij & Pj).
+      assert (Nj : j <> k) by (intros ->; exact (N4 Pj)).
+      exists j. split; [ exact Rj | split; [ | split; [ | split ] ] ].
       * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
       * exact (sp_vm_all ge pool k m m' Ku j Sj).
+      * unfold rs'. rewrite (concat_new rs l1 l2 i Hlen'). rewrite (concat_old rs l1 l2 i k Hlen' El) in Ij.
+        apply in_app_or in Ij as [H | H]; apply in_or_app; [ left; exact H | right ].
+        apply in_app_or in H as [H | H]; [ | apply in_or_app; right; exact H ].
+        apply in_or_app; left. apply in_app_or in H as [H | [E | H]]; apply in_or_app;
+          [ left; exact H | exfalso; exact (Nj (eq_sym E)) | right; exact H ].
+      * exact (OW.pc_run_ext ge pool m m' j (fun id _ => runs_u ge pool k m m' Ku j Nj id) Pj).
   - (* PINS (2026-11-09): the surviving slots' fields from 104 on *)
     intros j Hj. pose proof (Nn j Hj) as Nj.
     apply (OW.pin_at_eq' ge pool m m' j (fun id _ => runs_u ge pool k m m' Ku j Nj id)); [ | | exact (Cpin j (Inw j Hj)) ];
@@ -545,17 +555,14 @@ Proof.
       apply in_app_or in H as [H | H]; [ | apply in_or_app; right; exact H ].
       apply in_or_app; left. apply in_app_or in H as [H | [E | H]]; apply in_or_app;
         [ left; exact H | exfalso; exact (Nc (eq_sym E)) | right; exact H ]. }
-    apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | | | | exact Cc ].
+    apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | exact Cc ].
     + exact (runs_u ge pool k m m' Ku c Nc OW.REDS).
-    + intros j. unfold OW.runs, OW.ld32. rewrite !OW.CM.load_eq, (Ku Mint32 j OW.O_CMD) by ks. reflexivity.
     + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
     + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
     + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
     + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
     + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
     + rewrite (SK pool k m m' Ku c Nc) by (unfold OW.O_INTSTAT; ks). reflexivity.
-    + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
-    + intros j. apply Ku; ks.
   - (* BHV (2026-12-24): oBehavior, field 524 *)
     apply (OW.bhv_w_ext ge pool m m' rs rs'); [ | | exact Cbh ].
     + intros j Hj. split; [ exact (Inw j Hj) | apply (SK pool k m m' Ku j (Nn j Hj)); ks ].
@@ -569,4 +576,9 @@ Proof.
     intros s _ R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
     rewrite (Ku Mint32 j OW.O_CMD) in R by ks. exact R.
   - exact (OW.node24_ext pool m m' K24 Cn24).
+  - (* PCA (2026-12-27): the scripts and the activeFlags cell of the slots still listed *)
+    apply (OW.pca_ok_ext ge pool m m' rs rs'); [ | exact Cpca ]. intros j Hj P. pose proof (Nn j Hj) as Nj.
+    split; [ exact (Inw j Hj) | split ].
+    + exact (OW.pc_run_ext ge pool m' m j (fun id _ => eq_sym (runs_u ge pool k m m' Ku j Nj id)) P).
+    + apply (SK pool k m m' Ku j Nj); ks.
 Qed.

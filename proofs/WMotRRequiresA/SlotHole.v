@@ -575,13 +575,10 @@ Section OWH.
   Proof. intros j R. pose proof (ne_of_runs j _ R ltac:(k6)) as Nk. apply Kd; sd. Qed.
   Lemma coin2_at_d : forall k, OW.coin2_at ge pool m k -> OW.coin2_at ge pool m' k.
   Proof.
-    intros k (R & (b & Hb & B) & (Px & Py & Pz) & F & S & P). pose proof (ne_of_runs k _ R ltac:(k6)) as Nk.
+    intros k (R & (b & Hb & B) & (Px & Py & Pz) & F & S). pose proof (ne_of_runs k _ R ltac:(k6)) as Nk.
     split; [ rewrite runs_d; exact R | split; [ exists b; rewrite Kd by sd; exact (conj Hb B) | ] ].
     split; [ unfold OW.can_pos; rewrite !Kd by sd; exact (conj Px (conj Py Pz)) | ].
-    split; [ exact (act_f k _ F) | split; [ rewrite Kd by sd; exact S | ] ].
-    unfold OW.coin2_par in *. rewrite (Kd Mint32 k OW.O_PARENT) by sd.
-    destruct P as [P | (j & c & Hj & Lj & Rj & Cj & Hc)]; [ left; exact P | right ].
-    exists j, c. rewrite runs_d, (hsc_d j Rj). exact (conj Hj (conj Lj (conj Rj (conj Cj Hc)))).
+    split; [ exact (act_f k _ F) | rewrite Kd by sd; exact S ].
   Qed.
 
   (* the count: read at hidden-star slots only *)
@@ -629,7 +626,7 @@ Section OWH.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -754,9 +751,10 @@ Section OWH.
     - destruct Ctie as (T1 & T3). split.
       + intros k bh Hk Hb Hi. exact (sp_vm_d k (T1 k bh Hk Hb (is_bhv_d' k bh Hi))).
       + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
-        destruct (T3 a La Ha) as (k & Rk & Lu & Sk). exists k. split; [ exact Rk | split ].
+        destruct (T3 a La Ha) as (k & Rk & Lu & Sk & Ik & Pk). exists k. split; [ exact Rk | split; [ | split; [ | split; [ exact Ik | ] ] ] ].
         * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
         * exact (sp_vm_d k Sk).
+        * exact (OW.pc_run_ext ge pool m m' k (fun id _ => runs_d k id) Pk).
     - intros k Hk. exact (pin_d k (Cpin k Hk)).
     - (* coin #2 (ACTIVE, runs bhvRedCoin: not k0), the count (drops), the
          tie, the hidden star (ACTIVE, runs bhvHiddenRedCoinStar: not k0) *)
@@ -790,5 +788,8 @@ Section OWH.
       intros s _ R. rewrite (runs_d k s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
+    - (* PCA (2026-12-27): the scripts and the activeFlags cell *)
+      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P. 
+      split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P) | apply Kd; sd ] ].
   Qed.
 End OWH.

@@ -602,7 +602,7 @@ Section OWK.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj S1 (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca].
     assert (KG : forall id, In id ow_ids -> existsb (Pos.eqb id) ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -725,9 +725,10 @@ Section OWK.
       destruct Ctie as (T1 & T3). split.
       + intros k bh Hk Hb Hi. exact (sp_vm_eq ge pool Kp k (T1 k bh Hk Hb (is_bhv_eq' ge pool Kp k bh Hi))).
       + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
-        destruct (T3 a La Ha) as (k & Rk & Lu & Sk). exists k. split; [ exact Rk | split ].
+        destruct (T3 a La Ha) as (k & Rk & Lu & Sk & Ik & Pk). exists k. split; [ exact Rk | split; [ | split; [ | split; [ exact Ik | ] ] ] ].
         * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
         * exact (sp_vm_eq ge pool Kp k Sk).
+        * exact (OW.pc_run_ext ge pool m m' k (fun id _ => runs_eq ge pool Kp k id) Pk).
     - (* PINS (2026-11-09): the command pointer and slot fields past 96 *)
       intros k Hk.
       apply (OW.pin_at_eq ge pool m m' k (fun id _ => runs_eq ge pool Kp k id)); [ | | exact (KT pool k S1) | | exact (Cpin k Hk) ].
@@ -753,8 +754,8 @@ Section OWK.
              + intros j. apply (runs_eq ge pool Kp).
              + intros j _. apply Kp; sk_side. }
       { intros c Hc Cc. split; [ exact Hc | ].
-        apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | | | | exact Cc ];
-          try (intros j); try (apply (runs_eq ge pool Kp)); unfold OW.O_INTSTAT, OW.O_PARENT; apply Kp; sk_side. }
+        apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | exact Cc ];
+          try (apply (runs_eq ge pool Kp)); unfold OW.O_INTSTAT; apply Kp; sk_side. }
       (* C3' (the count form): the same cells, at every listed slot *)
       { apply (OW.rcount_same ge pool m m' rs);
           try (intros j); try (intros _); try (apply (runs_eq ge pool Kp)); unfold OW.O_INTSTAT, OW.O_PARENT; apply Kp; sk_side. }
@@ -771,6 +772,9 @@ Section OWK.
       intros k Hk. exact (KFl pool k S1 (Cfl k Hk)).
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kp; sk_side.
+    - (* PCA (2026-12-27): the scripts and the activeFlags cell *)
+      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P. 
+      split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_eq ge pool Kp k id)) P) | apply Kp; sk_side ] ].
   Qed.
 
   Theorem obj_w_slots_c : forall (ge : genv) bm,
