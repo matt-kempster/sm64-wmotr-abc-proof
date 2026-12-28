@@ -353,7 +353,7 @@ Section SH.
         cbn [CamHoleTab.fl_pair] in Ep. destruct e as [| | | | g1 ty1 | | | | | | | | |]; try discriminate Ep. destruct b as [| l r | | | | | | | | | | | |]; try discriminate Ep.
         destruct l as [| | | | g ty | | | | | | | | |]; try discriminate Ep. repeat (apply andb_prop in Ep as [Ep ?]). unfold CamHoleTab.ch_spc in *.
         repeat match goal with Q : Pos.eqb _ _ = true |- _ => apply Pos.eqb_eq in Q; subst end.
-        destruct (type_eq ty tshort) as [-> |]; [| match goal with Q : _ = true |- _ => discriminate Q end]. inv Y.
+        destruct (type_eq ty Ctypesdefs.tshort) as [-> |]; [| match goal with Q : _ = true |- _ => discriminate Q end]. inv Y.
         match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L;
           [match goal with Q : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in Q; discriminate Q end |] end.
         match goal with A : assign_loc _ _ _ _ _ _ _ _ |- _ => inv A;
