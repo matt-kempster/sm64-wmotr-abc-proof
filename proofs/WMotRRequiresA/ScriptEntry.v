@@ -30,8 +30,8 @@ Lemma pole_chk : scr_tab BhvVM.vm_tab ObjWorld.POLES = true /\ scr_oth ObjWorld.
 Proof. vm_compute. split; reflexivity. Qed.
 Lemma served_value : served 10 = [] /\ served 6 = [behavior_data._bhvYellowCoin; behavior_data._bhvOrangeNumber; behavior_data._bhvWingCap; behavior_data._bhvCoinFormationSpawn; behavior_data._bhvCannon; behavior_data._bhv1UpWalking; behavior_data._bhv1Up; behavior_data._bhvRedCoin;
     behavior_data._bhvHidden1UpInPoleSpawner; behavior_data._bhvHidden1UpInPole; behavior_data._bhvHidden1UpInPoleTrigger; behavior_data._bhvHiddenRedCoinStar]
-  /\ List.length (served 8) = 27%nat /\ forallb (fun id => existsb (Pos.eqb id) (served 8)) [behavior_data._bhvMistCircParticleSpawner; behavior_data._bhvSnowParticleSpawner; behavior_data._bhvDirtParticleSpawner; behavior_data._bhvBreathParticleSpawner; behavior_data._bhvFireParticleSpawner; behavior_data._bhvLeafParticleSpawner; behavior_data._bhvIdleWaterWave; behavior_data._bhvAirborneWarp; behavior_data._bhvGoldenCoinSparkles; behavior_data._bhvWaterDropletSplash; behavior_data._bhvCoinSparkles; behavior_data._bhvCarrySomething4; behavior_data._bhvCarrySomething5; behavior_data._bhvCarrySomething3; behavior_data._bhvStaticObject; behavior_data._bhvStarKeyCollectionPuffSpawner; behavior_data._bhvBubbleSplash; behavior_data._bhvRotatingExclamationMark; behavior_data._bhvTriangleParticleSpawner; behavior_data._bhvHorStarParticleSpawner; behavior_data._bhvVertStarParticleSpawner; behavior_data._bhvSparkleParticleSpawner; behavior_data._bhvWhitePuff1; behavior_data._bhvWaveTrail; behavior_data._bhvMistParticleSpawner; behavior_data._bhvCannonBarrel; behavior_data._bhvRedCoinStarMarker] = true
-  /\ served 12 = [behavior_data._bhvObjectWaterWave; behavior_data._bhvObjectWaterSplash; behavior_data._bhvWind; behavior_data._bhvWallTinyStarParticle; behavior_data._bhvWaterMist; behavior_data._bhvWhitePuffExplosion; behavior_data._bhvWhitePuff2; behavior_data._bhvCelebrationStarSparkle; behavior_data._bhvSoundSpawner; behavior_data._bhvSparkleSpawn; behavior_data._bhvSparkle; behavior_data._bhvBlackSmokeMario; behavior_data._bhvBreakBoxTriangle; behavior_data._bhvPoundTinyStarParticle; behavior_data._bhvPunchTinyTriangle; behavior_data._bhvTreeSnow; behavior_data._bhvTreeLeaf].
+  /\ List.length (served 8) = 29%nat /\ forallb (fun id => existsb (Pos.eqb id) (served 8)) [behavior_data._bhvWaterSplash; behavior_data._bhvPlungeBubble; behavior_data._bhvMistCircParticleSpawner; behavior_data._bhvSnowParticleSpawner; behavior_data._bhvDirtParticleSpawner; behavior_data._bhvBreathParticleSpawner; behavior_data._bhvFireParticleSpawner; behavior_data._bhvLeafParticleSpawner; behavior_data._bhvIdleWaterWave; behavior_data._bhvAirborneWarp; behavior_data._bhvGoldenCoinSparkles; behavior_data._bhvWaterDropletSplash; behavior_data._bhvCoinSparkles; behavior_data._bhvCarrySomething4; behavior_data._bhvCarrySomething5; behavior_data._bhvCarrySomething3; behavior_data._bhvStaticObject; behavior_data._bhvStarKeyCollectionPuffSpawner; behavior_data._bhvBubbleSplash; behavior_data._bhvRotatingExclamationMark; behavior_data._bhvTriangleParticleSpawner; behavior_data._bhvHorStarParticleSpawner; behavior_data._bhvVertStarParticleSpawner; behavior_data._bhvSparkleParticleSpawner; behavior_data._bhvWhitePuff1; behavior_data._bhvWaveTrail; behavior_data._bhvMistParticleSpawner; behavior_data._bhvCannonBarrel; behavior_data._bhvRedCoinStarMarker] = true
+  /\ served 12 = [behavior_data._bhvObjectWaterWave; behavior_data._bhvObjectWaterSplash; behavior_data._bhvWind; behavior_data._bhvWallTinyStarParticle; behavior_data._bhvWaterMist; behavior_data._bhvWhitePuffExplosion; behavior_data._bhvWhitePuff2; behavior_data._bhvCelebrationStarSparkle; behavior_data._bhvSoundSpawner; behavior_data._bhvSmallParticle; behavior_data._bhvSparkleSpawn; behavior_data._bhvSparkle; behavior_data._bhvBlackSmokeMario; behavior_data._bhvBreakBoxTriangle; behavior_data._bhvPoundTinyStarParticle; behavior_data._bhvPunchTinyTriangle; behavior_data._bhvTreeSnow; behavior_data._bhvTreeLeaf].
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
 Section ENTRY.
@@ -86,7 +86,7 @@ Proof.
     rewrite Snp in Sb9. injection Sb9 as <-. rewrite L2 in Lb9. injection Lb9 as <- <-.
     destruct (Q9 id bp z hd Ip Sp Lz) as (l & Hw & _). exists l. exact Hw.
   - constructor; [ exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (ObjWorld.ow_cmdtab _ _ _ _ _ _ _ _ _ _ _ _ W) | exact Lc | exact (Bh k Ic) | exact B3 ].
-  - intros Q. apply (SpawnHold.spw_of lp pool bco la fl gol k rs m fs); try assumption.
+  - intros Q. apply (SpawnHold.spw_of lp pool bco la fl gol Hp Hl k rs m fs); try assumption.
     + exact (ObjWorld.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_free _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exists i. exact (conj (I12 Q) Ik).
@@ -94,6 +94,7 @@ Proof.
     + exact (ObjWorld.ow_gfx _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W).
     + eapply SpawnHold.opt_of; eassumption.
+    + intros j I6. destruct (ObjWorld.ow_script _ _ _ _ _ _ _ _ _ _ _ _ W j (ObjRing.nth_in_concat _ _ _ I6)) as (id6 & b6 & o6 & _ & _ & L6). exists b6, o6. exact L6.
   - intros j Hj. destruct (ObjWorld.ow_script _ _ _ _ _ _ _ _ _ _ _ _ W j) as (id & b & o & _ & _ & L); [ destruct Hj as [Hj | Hj]; exact (ObjRing.nth_in_concat _ _ _ Hj) | ].
     exists b, o. exact L.
   - destruct (ObjWorld.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & L & _). exists km. split; [ exact I1 | split; [ | exact L ] ].

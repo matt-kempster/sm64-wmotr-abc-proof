@@ -517,14 +517,14 @@ Section KEEP.
   Notation oo := (k0 * OW.OSZ).
   (* the lists at the update's entry *)
   Variable rs : list (list Z).
-  Definition trk (j : Z) : Prop := j <> k0 /\ (In j (nth 0 rs []) \/ In j (nth 4 rs []) \/ In j (nth 9 rs [])).
+  Definition trk (j : Z) : Prop := j <> k0 /\ (In j (nth 0 rs []) \/ In j (nth 4 rs []) \/ In j (nth 9 rs []) \/ In j (nth 6 rs [])).
   Lemma trk0 : ~ trk k0. Proof. intros (N & _). exact (N eq_refl). Qed.
   Notation WI nb := (WInv lp pool gB la fl gol k0 nb trk (nth 9 rs []) (nth 4 rs [])).
   Notation WR nb W := (WRel lp pool k0 nb trk W).
   (* what a spawn asks of the memory it starts in *)
   Definition SpW (m : mem) : Prop := Ple (Genv.genv_next G) (Mem.nextblock m) /\ WI (Mem.nextblock m) m.
   Lemma wi_nb : forall nb nb' m, WI nb m -> Ple nb' (Mem.nextblock m) -> WI nb' m.
-  Proof. intros nb nb' m [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C D E F] P. constructor; [ constructor; assumption | exact B | exact C | exact D | exact E | exact F ]. Qed.
+  Proof. intros nb nb' m [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C D E F I] P. constructor; [ constructor; assumption | exact B | exact C | exact D | exact E | exact F | exact I ]. Qed.
   Lemma spw_back : forall m nb, WI nb m -> Ple (Genv.genv_next G) nb -> SpW m.
   Proof.
     intros m nb H P. split; [ exact (Ple_trans _ _ _ P (w_nb _ _ _ _ _ _ _ _ _ _ _ _ H)) | exact (wi_nb nb _ m H (Ple_refl _)) ].
@@ -534,12 +534,13 @@ Section KEEP.
   Theorem spw_of : forall m fs, Ple (Genv.genv_next G) (Mem.nextblock m) ->
     Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr oo)) -> Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero) ->
     OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs -> NoDup (concat rs ++ fs) ->
-    (exists i, (i < LM)%nat /\ In k0 (nth i rs [])) -> OW.resp_ok G pool m k0 -> OW.gfx_ok G pool m -> FfWorld.aud_w G m -> OW.scr_ok G m -> TABS G m -> OPT lp pool k0 m -> PIN lp m -> SpW m.
+    (exists i, (i < LM)%nat /\ In k0 (nth i rs [])) -> OW.resp_ok G pool m k0 -> OW.gfx_ok G pool m -> FfWorld.aud_w G m -> OW.scr_ok G m -> TABS G m -> OPT lp pool k0 m -> PIN lp m ->
+    (forall j, In j (nth 6 rs []) -> exists b o, Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some (Vptr b o)) -> SpW m.
   Proof.
-    intros m fs N C O L1 L2 L3 L4 RS GF A Sc T OP PI. split; [ exact N | ]. constructor.
+    intros m fs N C O L1 L2 L3 L4 RS GF A Sc T OP PI V6. split; [ exact N | ]. constructor.
     - exact (linv_of lp pool gB la fl gol k0 _ m rs fs (Ple_refl _) C O L1 L2 L3 L4 RS GF A Sc T).
     - intros rs' L1'. rewrite L1 in L1'. injection L1' as <-. split; [ reflexivity | split; [ reflexivity | ] ].
-      intros j (_ & I). assert (J : exists i, (i < 12)%nat /\ In j (nth i rs [])) by (destruct I as [I | [I | I]]; eexists; (split; [ | exact I ]; lia)).
+      intros j (_ & I). assert (J : exists i, (i < 12)%nat /\ In j (nth i rs [])) by (destruct I as [I | [I | [I | I]]]; eexists; (split; [ | exact I ]; lia)).
       split; [ | exact J ]. destruct J as (i & Hi & Ij).
       destruct (ObjLoop.ring_i_spec _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ L1 i ltac:(change OW.NLIST with 13%nat; lia))) as (_ & R9). exact (proj1 (R9 j Ij)).
     - intros s b w Hs Sb L. pose proof (proj1 (forallb_forall _ _) bset9 s Hs) as E. cbv beta in E.
@@ -555,6 +556,7 @@ Section KEEP.
       apply existsb_exists in E1 as (x & Hx & E1). apply Pos.eqb_eq in E1. subst x.
       destruct (BhvVM.words s) as [| d l] eqn:X; [ discriminate E2 | ]. destruct d; try discriminate E2. apply Int.same_if_eq in E2. subst i.
       destruct (Sc s b 0%nat (Init_int32 (Int.repr 393216)) Sb Hx ltac:(rewrite X; reflexivity)) as (v & Lv & V). cbn [OW.init_val] in V. subst v. exact Lv.
+    - exists pool, la, rs. do 3 (split; [ assumption | ]). intros j I Nj. destruct (V6 j I) as (b & o & L). exists b, o. split; [ exact L | ]. intros _. split; [ exact Nj | auto ].
   Qed.
 
   (* OPT from obj_w: ObjWorld.par_ok's FIRST half, true of every slot whatever its script, and ow_mario.
@@ -575,7 +577,7 @@ Section KEEP.
   Definition Ow22 (bcc : block) : SurfXf.reg := fun b z => Own bcc b z \/ (b = pool /\ exists j, 0 <= j < OW.NSLOT /\ j * 608 + 224 <= z < j * 608 + 228).
   Theorem spw_own22 : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Ow22 bcc) m m' -> SpW m -> SpW m'.
   Proof.
-    intros bcc m m' Hcc F (N & [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C Opt0 Pin0 Nw0]). pose proof F as (Nb & U).
+    intros bcc m m' Hcc F (N & [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C Opt0 Pin0 Nw0 Co0]). pose proof F as (Nb & U).
     assert (Nl : pool <> la) by exact (ne_g lp _ _ _ _ Hp Hl eq_refl). assert (Npb : pool <> bpg) by exact (ne_g lp _ _ _ _ Hp Hb eq_refl).
     assert (Ncp : bcc <> pool) by exact (ne_g lp _ _ _ _ Hcc Hp eq_refl).
     set (P := fun b z => Mem.valid_block m b /\ ~ Ow22 bcc b z).
@@ -628,6 +630,9 @@ Section KEEP.
         replace i with (oo + (i - oo)) by lia. apply PS; [ exact Hk0 | lia | lia ].
     - destruct Pin0 as (Pi1 & Pi2 & Pi3). split; [ intros bp bs Sb Ss; rewrite <- (Pi1 bp bs Sb Ss) | split; [ intros b Sb; rewrite <- (Pi2 b Sb) | intros bp bs Sb Ss; destruct (Pi3 bp bs Sb Ss) as (o & Lo); exists o; rewrite <- Lo ] ]; apply (LG _ _ _ _ Sb); reflexivity.
     - intros s b Is Sb. rewrite <- (Nw0 s b Is Sb). cbn [nset In] in Is. destruct Is as [<- | [<- | [<- | [<- | []]]]]; apply (LG _ _ _ _ Sb); reflexivity.
+    - refine (ListRel.r6_step G k0 pool la Hp Hl m m' rs1 rs1 (fun _ => False) _ _ L1 L1' _ _ (fun _ _ _ _ _ X => X) Co0); [ intros j I; left; split; [ exact I | tauto ] | ].
+      intros j v Hj Nj _ L. rewrite <- L. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (V _ _ Hp)). intros i Hi. unfold OW.O_CMD in Hi. cbn [size_chunk] in Hi.
+      split; [ exact (V _ _ Hp) | ]. intros [[E | (_ & d' & E & D')] | (_ & j' & Hj' & E)]; [ exact (Ncp (eq_sym E)) | | ]; change OW.OSZ with 608 in *; lia.
   Qed.
   Theorem spw_own : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Own bcc) m m' -> SpW m -> SpW m'.
   Proof. intros bcc m m' S F. exact (spw_own22 bcc m m' S (SurfXf.fr_impl _ _ _ _ (fun b z _ Q => or_introl Q) F)). Qed.
@@ -653,7 +658,7 @@ Section KEEP.
       refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 (proj2 R)) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
       intros z Hz. split; [ reflexivity | left ]. exists j, (z - j * OW.OSZ).
       split; [ split; [ exact Nj | destruct Hi as [-> | [-> | ->]]; auto ] | split; [ exact Rj | split; [ pose proof (D (z - j * OW.OSZ) ltac:(lia)) as Q; unfold LidUpd.Dk in Q; red; lia | lia ] ] ].
-    - intros ch b z v N1 N2 _ L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ F L). intros i Hi [(g & Hg & Sg) | X]; [ | exact (proj2 (N2 i Hi) X) ]. apply N1. exists g. split; [ | exact Sg ].
+    - intros ch b z v N1 N2 _ _ L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ F L). intros i Hi [(g & Hg & Sg) | X]; [ | exact (proj2 (N2 i Hi) X) ]. apply N1. exists g. split; [ | exact Sg ].
       pose proof (proj1 (forallb_forall _ _) skip_nbl g (mem_i_true _ _ Hg)) as E. apply existsb_exists in E as (y & Iy & Ey). apply Pos.eqb_eq in Ey. subst y. exact Iy.
     - destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l _ _ _ _ _ _ _ _ _ _ _ _ I2)) as (rs' & fs' & L1 & _). exists rs'. split; [ exact L1 | ].
       destruct (j_r _ _ _ _ _ _ _ _ _ _ _ _ I2 rs' L1) as (E9 & E4 & _). auto.

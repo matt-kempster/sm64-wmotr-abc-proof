@@ -14,7 +14,7 @@
 (* AnimEnd check gives anim_st when the action is still a pole action.    *)
 (*                                                                        *)
 (* Premises beyond the link: the DMA floor and the PI DMA copying the ROM *)
-(* bytes (OsDmaFloor.pi_dma_anim_spec, TRUST 0.8(f)).  The audio calls   *)
+(* bytes (DmaContent.pi_dma_anim_read_spec, TRUST 0.8(f)).  The audio calls   *)
 (* are their real bodies (SndXc clobbers, regions RSR / RSRC / RSMS).      *)
 (* ====================================================================== *)
 
@@ -686,7 +686,8 @@ Proof.
       | exact (CM 136 Mint32 ltac:(mem_tac))
       | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
       | apply MarioFoot.coll4; apply CO; mem_tac
-      | exact (CO 504 Mfloat32 ltac:(mem_tac)) ] |].
+      | exact (CO 504 Mfloat32 ltac:(mem_tac))
+      | intros dd ch I; exact (CO dd ch (fk_own RM RO RLD dd ch I)) ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0T G)) = RL1 ++ [Some (Vptr bo uo)]).
   { rewrite <- RL. eapply map_den_ext; [| exact X].

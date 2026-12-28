@@ -30,7 +30,7 @@
 From Coq Require Import ZArith List Lia.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking Errors.
-From SM64.Generated Require mario interaction mario_actions_moving.
+From SM64.Generated Require mario interaction mario_actions_moving audio_external buffers.
 From SM64.Proofs Require Import SymbolicLinking Flying Taint
   ActionValueFrame RealFrameValue RealFrameLinked AGates.
 From SM64.Proofs Require Import CensusV2.
@@ -182,6 +182,76 @@ Proof.
   destruct (plt (Mem.nextblock m') (Mem.nextblock m)) as [Hlt | Hge].
   - exfalso. apply (Plt_strict (Mem.nextblock m')). apply H. exact Hlt.
   - unfold Ple, Plt in *. lia.
+Qed.
+
+(* ---- THE AUDIO STATE (R15, 2026-12-28) ----
+   maud_ids: the blocks load_sequence writes (LsContract.ls_ids).
+   maud_w: a pointer stored in one of them points into an audio block, and
+   at offset 0 if into gSequenceChannelNone (seqplayer.c compares with
+   &gSequenceChannelNone only).  The same proposition as AudioInv.AudioInv
+   and FfWorld.aud_w, stated here because this file is below both. *)
+Definition maud_ids : list ident :=
+  [audio_external._gAudioLoadLock; audio_external._gSequencePlayers; audio_external._gSeqLoadedPool;
+   audio_external._gBankLoadedPool; buffers._gAudioHeap].
+Definition maud_all : list ident := maud_ids ++ [audio_external._gSequenceChannelNone].
+
+Definition maud_blk (G : genv) (ids : list ident) (b : block) : Prop :=
+  exists g, In g ids /\ Genv.find_symbol G g = Some b.
+
+Definition maud_w (G : genv) (m : mem) : Prop :=
+  forall b ch z b' o, maud_blk G maud_ids b -> Mem.load ch m b z = Some (Vptr b' o) ->
+    maud_blk G maud_all b'
+    /\ (Genv.find_symbol G audio_external._gSequenceChannelNone = Some b' -> o = Ptrofs.zero).
+
+(* a symbol outside the list is another block *)
+Lemma maud_sym : forall (G : genv) g b,
+    mem_id g maud_ids = false -> Genv.find_symbol G g = Some b -> ~ maud_blk G maud_ids b.
+Proof.
+  intros G g b Hg Hfs (g' & Hin & Hfs').
+  assert (g' = g) by (eapply Genv.genv_vars_inj; [ exact Hfs' | exact Hfs ]). subst g'.
+  assert (T : mem_id g maud_ids = true).
+  { unfold mem_id. apply existsb_exists. exists g. split; [ exact Hin | apply Pos.eqb_refl ]. }
+  rewrite T in Hg. discriminate Hg.
+Qed.
+
+(* no new pointer in an audio block *)
+Lemma maud_w_sub : forall (G : genv) m m',
+    (forall ch b z b' o, maud_blk G maud_ids b ->
+       Mem.load ch m' b z = Some (Vptr b' o) -> Mem.load ch m b z = Some (Vptr b' o)) ->
+    maud_w G m -> maud_w G m'.
+Proof. intros G m m' U A b ch z b' o Hb Hl. exact (A b ch z b' o Hb (U _ _ _ _ _ Hb Hl)). Qed.
+
+Lemma maud_ids_ne : forall g id, In g maud_ids -> mem_id id maud_ids = false -> g <> id.
+Proof.
+  intros g id Hg H ->. unfold mem_id in H. apply not_true_iff_false in H. apply H.
+  apply existsb_exists. exists id. split; [ exact Hg | apply Pos.eqb_refl ].
+Qed.
+
+(* every audio symbol's block reads the same *)
+Lemma maud_w_syms : forall (G : genv) m m',
+    (forall ch g b z, In g maud_ids -> Genv.find_symbol G g = Some b ->
+       Mem.load ch m' b z = Mem.load ch m b z) ->
+    maud_w G m -> maud_w G m'.
+Proof.
+  intros G m m' U. apply maud_w_sub. intros ch b z b' o (g & Hin & Hg) Hl.
+  rewrite <- (U ch g b z Hin Hg). exact Hl.
+Qed.
+
+Lemma maud_w_store_other : forall (G : genv) ch m b z v m',
+    Mem.store ch m b z v = Some m' -> ~ maud_blk G maud_ids b -> maud_w G m -> maud_w G m'.
+Proof.
+  intros G ch m b z v m' Hst Hb. apply maud_w_sub. intros ch1 b1 z1 b' o H1 Hl.
+  rewrite <- Hl. symmetry. eapply Mem.load_store_other; [ exact Hst | left ].
+  intros ->. exact (Hb H1).
+Qed.
+
+Lemma maud_w_store_np : forall (G : genv) ch m b z v m',
+    Mem.store ch m b z v = Some m' -> (forall bb oo, v <> Vptr bb oo) -> maud_w G m -> maud_w G m'.
+Proof.
+  intros G ch m b z v m' Hst Hv. apply maud_w_sub. intros ch1 b1 z1 b' o _ Hl.
+  destruct (Mem.load_pointer_store _ _ _ _ _ _ _ _ _ _ _ Hst Hl) as [(Ev & _) | D];
+    [ exfalso; exact (Hv _ _ Ev) | ].
+  rewrite <- Hl. symmetry. eapply Mem.load_store_other; [ exact Hst | exact D ].
 Qed.
 
 Section MWFReal.
@@ -366,7 +436,14 @@ Section MWFReal.
        from SpawnInit's symbol facts at the capstone). *)
     /\ (forall ab,
            Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some ab ->
-           ab <> bm /\ ab <> bc /\ ~ SafeB ab /\ Mem.valid_block m ab).
+           ab <> bm /\ ab <> bc /\ ~ SafeB ab /\ Mem.valid_block m ab)
+    (* R15 (2026-12-28): load_sequence's written blocks are apart from bm,
+       bc and SafeB (static, a condition on the start: SafeB_syms_ok does
+       not say it), and the pointers in them stay in the audio state.  With
+       it, load_sequence's footprint (AudioInv.ls_frame_ai) gives that it
+       keeps MWF_real (AudioInv.ls_first_half). *)
+    /\ ((forall b, maud_blk (lp_ge lp) maud_ids b -> b <> bm /\ b <> bc /\ ~ SafeB b)
+        /\ maud_w (lp_ge lp) m).
 
   (* ---------------- the projection discharges ----------------
      Each is the v2 capstone hypothesis of the same shape, with
@@ -539,8 +616,43 @@ Section MWFReal.
       Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some ab ->
       ab <> bm /\ ab <> bc /\ ~ SafeB ab /\ Mem.valid_block m ab.
   Proof.
-    intros m ab (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & R14) Hfs.
+    intros m ab (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & R14 & _) Hfs.
     exact (R14 _ Hfs).
+  Qed.
+
+  (* the R15 projections *)
+  Lemma mwf_real_aud : forall m, MWF_real m -> maud_w (lp_ge lp) m.
+  Proof.
+    intros m (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & A). exact A.
+  Qed.
+
+  Lemma mwf_real_aud_blk : forall m b, MWF_real m -> maud_blk (lp_ge lp) maud_ids b ->
+      b <> bm /\ b <> bc /\ ~ SafeB b /\ Mem.valid_block m b.
+  Proof.
+    intros m b M Hb.
+    pose proof M as ((_ & _ & _ & _ & _ & _ & _ & Hnb)
+                     & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & R15 & _).
+    destruct (R15 b Hb) as (B1 & B2 & B3).
+    split; [ exact B1 | split; [ exact B2 | split; [ exact B3 | ] ] ].
+    destruct Hb as (g & _ & Hfs). unfold Mem.valid_block.
+    eapply Plt_Ple_trans; [ exact (Genv.genv_symb_range _ _ Hfs) | exact Hnb ].
+  Qed.
+
+  Lemma mwf_real_aud_bm : forall m, MWF_real m -> ~ maud_blk (lp_ge lp) maud_ids bm.
+  Proof. intros m M H. exact (proj1 (mwf_real_aud_blk m bm M H) eq_refl). Qed.
+
+  Lemma mwf_real_aud_safe : forall m b, MWF_real m -> SafeB b -> ~ maud_blk (lp_ge lp) maud_ids b.
+  Proof. intros m b M Hs H. exact (proj1 (proj2 (proj2 (mwf_real_aud_blk m b M H))) Hs). Qed.
+
+  (* a change that leaves every audio block's loads *)
+  Lemma mwf_real_aud_keep : forall m m', MWF_real m ->
+      (forall ch b z, maud_blk (lp_ge lp) maud_ids b ->
+         b <> bm /\ b <> bc /\ ~ SafeB b /\ Mem.valid_block m b ->
+         Mem.load ch m' b z = Mem.load ch m b z) ->
+      maud_w (lp_ge lp) m -> maud_w (lp_ge lp) m'.
+  Proof.
+    intros m m' M U. apply maud_w_sub. intros ch b z b' o Hb Hl.
+    rewrite (U ch b z Hb (mwf_real_aud_blk m b M Hb)) in Hl. exact Hl.
   Qed.
 
   (* ---------------- the row-transfer core ----------------
@@ -678,17 +790,18 @@ Section MWFReal.
           Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some ab ->
           Mem.load Mptr m' ab 8 = Some (Vptr bt ot) ->
           Mem.load Mptr m' bm 136 = Some (Vptr mb mo) -> bt <> mb) ->
+      (maud_w (lp_ge lp) m -> maud_w (lp_ge lp) m') ->
       MWF_real m -> MWF_real m'.
   Proof.
-    intros m m' Hval Hinp' Htr R3' Hsafe' R12' R13'
+    intros m m' Hval Hinp' Htr R3' Hsafe' R12' R13' Haud'
            ((Vbm & Vbc & Vgms & Vsafe & Vgt & Vtb & Vkt & Hnb)
             & _ & R2 & R3 & R4 & R5 & R6 & R7 & R8 & R9 & R10
-            & R11 & R12 & R13 & R14).
+            & R11 & R12 & R13 & R14 & (R15 & Raud)).
     split;
       [ | split; [ exact Hinp'
         | split; [ | split; [ | split; [ | split; [ | split;
             [ | split; [ exact Hsafe' | split; [ | split; [ | split;
-              [ | split; [ | split; [ | split ]]]]]]]]]]]]].
+              [ | split; [ | split; [ | split; [ | split ]]]]]]]]]]]]]].
     - (* R0 *)
       split; [ exact (Hval _ Vbm)
              | split; [ exact (Hval _ Vbc)
@@ -830,6 +943,8 @@ Section MWFReal.
     - (* R14: static, plus validity *)
       intros ab Hfs. destruct (R14 ab Hfs) as (A1 & A2 & A3 & A4).
       exact (conj A1 (conj A2 (conj A3 (Hval _ A4)))).
+    - (* R15 *)
+      exact (conj R15 (Haud' Raud)).
   Qed.
 
   (* the core: the six pinned rows transfer; the list block's R12/R13 are
@@ -856,12 +971,13 @@ Section MWFReal.
           Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some ab ->
           Mem.load Mptr m' ab 8 = Some (Vptr bt ot) ->
           Mem.load Mptr m' bm 136 = Some (Vptr mb mo) -> bt <> mb) ->
+      (maud_w (lp_ge lp) m -> maud_w (lp_ge lp) m') ->
       MWF_real m -> MWF_real m'.
   Proof.
-    intros m m' Hval Hinp' Htr Hsafe' R12' R13' M.
+    intros m m' Hval Hinp' Htr Hsafe' R12' R13' Haud' M.
     pose proof M as (_ & _ & _ & R3 & _).
     apply (MWF_real_transfer_core_gen m m' Hval Hinp');
-      [ | | exact Hsafe' | exact R12' | exact R13' | exact M ].
+      [ | | exact Hsafe' | exact R12' | exact R13' | exact Haud' | exact M ].
     - intros ch b ofs v Hrow. apply Htr.
       destruct Hrow as [ H | [ [] | H ] ]; [ left; exact H | right; right; exact H ].
     - intros v Hld. apply R3.
@@ -884,11 +1000,12 @@ Section MWFReal.
           Mem.load ch m' b ofs = Some v -> Mem.load ch m b ofs = Some v) ->
       (forall b ofs b' o', SafeB b ->
           Mem.loadv Mptr m' (Vptr b ofs) = Some (Vptr b' o') -> SafeB b') ->
+      (maud_w (lp_ge lp) m -> maud_w (lp_ge lp) m') ->
       MWF_real m -> MWF_real m'.
   Proof.
-    intros m m' Hval Hinp' Htr Hsafe' M.
+    intros m m' Hval Hinp' Htr Hsafe' Haud' M.
     pose proof M as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & R12 & R13 & _).
-    apply (MWF_real_transfer_core m m' Hval Hinp'); [ | exact Hsafe' | | | exact M ].
+    apply (MWF_real_transfer_core m m' Hval Hinp'); [ | exact Hsafe' | | | exact Haud' | exact M ].
     - intros ch b ofs v Hrow. apply Htr.
       destruct Hrow as [ H | [ H | [ H | [ H | [ H | H ] ] ] ] ];
         [ left | right; left | do 2 right; left | do 3 right; left
@@ -925,11 +1042,12 @@ Section MWFReal.
           Int.and v (Int.repr 32768) = Int.zero) ->
       (forall b ofs b' o', SafeB b ->
           Mem.loadv Mptr m' (Vptr b ofs) = Some (Vptr b' o') -> SafeB b') ->
+      (maud_w (lp_ge lp) m -> maud_w (lp_ge lp) m') ->
       MWF_real m -> MWF_real m'.
   Proof.
-    intros m m' Hval Hinp' Htr R3' Hsafe' M.
+    intros m m' Hval Hinp' Htr R3' Hsafe' Haud' M.
     pose proof M as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & R12 & R13 & _).
-    apply (MWF_real_transfer_core_gen m m' Hval Hinp'); [ | exact R3' | exact Hsafe' | | | exact M ].
+    apply (MWF_real_transfer_core_gen m m' Hval Hinp'); [ | exact R3' | exact Hsafe' | | | exact Haud' | exact M ].
     - intros ch b ofs v Hrow. apply Htr.
       destruct Hrow as [ H | [ [] | [ H | [ H | [ H | H ] ] ] ] ];
         [ left | right; left | do 2 right; left | do 3 right; left | do 4 right; left ]; exact H.
@@ -955,7 +1073,8 @@ Section MWFReal.
          /\ ~ Genv.find_symbol (lp_ge lp) interaction._sInteractionHandlers = Some b
          /\ ~ (exists gid, mem_id gid knockback_table_ids = true
                           /\ Genv.find_symbol (lp_ge lp) gid = Some b)
-         /\ ~ Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some b) ->
+         /\ ~ Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some b
+         /\ ~ maud_blk (lp_ge lp) maud_ids b) ->
       (forall b, Mem.valid_block m b -> Mem.valid_block m' b) ->
       (forall ch b z, b <> bc -> ~ Ch b -> Mem.valid_block m b ->
           Mem.load ch m' b z = Mem.load ch m b z) ->
@@ -968,7 +1087,7 @@ Section MWFReal.
     intros Ch m m' M HCh Hval HL R3'.
     pose proof M as ((Vbm & Vbc & Vgms & Vsafe & Vgt & Vtb & Vkt & _) & R1 & _ & _ & _ & _ & _ & R7 & _).
     assert (NCbm : ~ Ch bm) by (intros C; exact (proj1 (HCh _ C) eq_refl)).
-    apply (MWF_real_transfer_r3 m m' Hval); [ | | exact R3' | | exact M ].
+    apply (MWF_real_transfer_r3 m m' Hval); [ | | exact R3' | | | exact M ].
     - intros v Hld. apply R1. rewrite <- Hld. symmetry.
       exact (HL _ _ _ (not_eq_sym Hbc_bm) NCbm Vbm).
     - intros ch b ofs v Hrow Hld. rewrite <- Hld. symmetry.
@@ -985,11 +1104,14 @@ Section MWFReal.
         exists gid. split; [ exact Hg | exact Hfs2 ].
       + destruct (mwf_real_anim_blk m b M Hab) as (_ & Nc & _ & Va).
         apply HL; [ exact Nc | | exact Va ].
-        intros C. exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (HCh _ C)))))) Hab).
+        intros C. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (HCh _ C))))))) Hab).
     - intros b ofs b' o' Hs Hld. apply (R7 b ofs b' o' Hs).
       cbn in Hld |- *. rewrite <- Hld. symmetry.
       apply HL; [ intro E; subst b; exact (HSafeB_not_bc Hs)
                 | intros C; exact (proj1 (proj2 (HCh _ C)) Hs) | exact (Vsafe _ Hs) ].
+    - apply (mwf_real_aud_keep _ _ M). intros ch b z Hb (_ & Nc & _ & V).
+      apply HL; [ exact Nc | | exact V ].
+      intros C. exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (HCh _ C))))))) Hb).
   Qed.
 
   Lemma mwf_real_bc_store : forall mm ch (d : Z) vv mm',
@@ -1019,7 +1141,7 @@ Section MWFReal.
       Mem.store Mptr mm ab 4 vv = Some mm' -> MWF_real mm'.
   Proof.
     intros mm mm' ab vv M Hfs Hvv Hst.
-    pose proof M as (_ & _ & _ & _ & _ & _ & _ & R7 & _ & _ & _ & _ & R12 & R13 & R14).
+    pose proof M as (_ & _ & _ & _ & _ & _ & _ & R7 & _ & _ & _ & _ & R12 & R13 & R14 & _).
     destruct (R14 ab Hfs) as (Abm & Abc & Asafe & Aval).
     assert (Hgms_ne : forall gb,
         Genv.find_symbol (lp_ge lp) mario._gMarioState = Some gb -> ab <> gb).
@@ -1087,6 +1209,8 @@ Section MWFReal.
         eapply Mem.load_store_other; [ exact Hst | right; right; change (size_chunk Mptr) with 4; lia ].
       + rewrite <- H2. symmetry.
         eapply Mem.load_store_other; [ exact Hst | left; congruence ].
+    - apply (maud_w_store_other _ _ _ _ _ _ _ Hst).
+      exact (maud_sym _ mario._gMarioAnimsBuf ab eq_refl Hfs).
   Qed.
 
   (* ---------------- the bufTarget store ----------------
@@ -1101,7 +1225,7 @@ Section MWFReal.
       Mem.store Mptr mm ab 8 vv = Some mm' -> MWF_real mm'.
   Proof.
     intros mm mm' ab vv M Hfs Hvv Hlay Hst.
-    pose proof M as (_ & _ & _ & _ & _ & _ & _ & R7 & _ & _ & _ & _ & R12 & R13 & R14).
+    pose proof M as (_ & _ & _ & _ & _ & _ & _ & R7 & _ & _ & _ & _ & R12 & R13 & R14 & _).
     destruct (R14 ab Hfs) as (Abm & Abc & Asafe & Aval).
     assert (Hgms_ne : forall gb,
         Genv.find_symbol (lp_ge lp) mario._gMarioState = Some gb -> ab <> gb).
@@ -1171,6 +1295,8 @@ Section MWFReal.
       apply (Hlay _ _ mb mo eq_refl).
       rewrite <- H2. symmetry.
       eapply Mem.load_store_other; [ exact Hst | left; congruence ].
+    - apply (maud_w_store_other _ _ _ _ _ _ _ Hst).
+      exact (maud_sym _ mario._gMarioAnimsBuf ab eq_refl Hfs).
   Qed.
 
   (* ---------------- Hmwf_window ---------------- *)
@@ -1220,6 +1346,7 @@ Section MWFReal.
       cbn in Hld |- *. rewrite <- Hld. symmetry.
       eapply Mem.load_store_other;
         [ exact Hst | left; exact (HSafeB_not_bm _ Hs) ].
+    - exact (maud_w_store_other _ _ _ _ _ _ _ Hst (mwf_real_aud_bm _ M)).
   Qed.
 
   (* ---------------- the ACTION-CELL store row ----------------
@@ -1240,10 +1367,10 @@ Section MWFReal.
     intros mm mm' vv M Hnoptr Hst.
     destruct M as ((Vbm & Vbc & Vgms & Vsafe & Vgt & Vtb & Vkt & Hnb)
                    & R1 & R2 & R3 & R4 & R5 & R6 & R7 & R8 & R9 & R10
-                   & R11 & R12 & R13 & R14).
+                   & R11 & R12 & R13 & R14 & (R15 & Raud)).
     split; [ | split; [ | split; [ | split; [ | split;
       [ | split; [ | split; [ | split; [ | split; [ | split;
-      [ | split; [ | split; [ | split; [ | split ]]]]]]]]]]]]].
+      [ | split; [ | split; [ | split; [ | split; [ | split ]]]]]]]]]]]]]].
     - (* R0: validity is store-stable *)
       split; [ eapply Mem.store_valid_block_1; eauto | ].
       split; [ eapply Mem.store_valid_block_1; eauto | ].
@@ -1423,6 +1550,10 @@ Section MWFReal.
     - (* R14: static, plus validity *)
       intros ab Hfs. destruct (R14 ab Hfs) as (A1 & A2 & A3 & A4).
       exact (conj A1 (conj A2 (conj A3 (Mem.store_valid_block_1 _ _ _ _ _ _ Hst _ A4)))).
+    - (* R15 *)
+      split; [ exact R15 | ].
+      apply (maud_w_store_other _ _ _ _ _ _ _ Hst); [ | exact Raud ].
+      intros H. exact (proj1 (R15 _ H) eq_refl).
   Qed.
 
   (* ---------------- the chase-ROOT-cell store row ----------------
@@ -1448,10 +1579,10 @@ Section MWFReal.
     pose proof (root_store_offsets _ _ Hmem Hnmo Hfo) as Hd6.
     destruct M as ((Vbm & Vbc & Vgms & Vsafe & Vgt & Vtb & Vkt & Hnb)
                    & R1 & R2 & R3 & R4 & R5 & R6 & R7 & R8 & R9 & R10
-                   & R11 & R12 & R13 & R14).
+                   & R11 & R12 & R13 & R14 & (R15 & Raud)).
     split; [ | split; [ | split; [ | split; [ | split;
       [ | split; [ | split; [ | split; [ | split; [ | split;
-      [ | split; [ | split; [ | split; [ | split ]]]]]]]]]]]]].
+      [ | split; [ | split; [ | split; [ | split; [ | split ]]]]]]]]]]]]]].
     - (* R0: validity is store-stable *)
       split; [ eapply Mem.store_valid_block_1; eauto | ].
       split; [ eapply Mem.store_valid_block_1; eauto | ].
@@ -1687,6 +1818,10 @@ Section MWFReal.
     - (* R14: static, plus validity *)
       intros ab Hfs. destruct (R14 ab Hfs) as (A1 & A2 & A3 & A4).
       exact (conj A1 (conj A2 (conj A3 (Mem.store_valid_block_1 _ _ _ _ _ _ Hst _ A4)))).
+    - (* R15 *)
+      split; [ exact R15 | ].
+      apply (maud_w_store_other _ _ _ _ _ _ _ Hst); [ | exact Raud ].
+      intros H. exact (proj1 (R15 _ H) eq_refl).
   Qed.
 
   (* ---------------- the marioObj store ----------------
@@ -1706,10 +1841,10 @@ Section MWFReal.
     intros mm mm' delta vv Hd Hsafe Hlay M Hst.
     destruct M as ((Vbm & Vbc & Vgms & Vsafe & Vgt & Vtb & Vkt & Hnb)
                    & R1 & R2 & R3 & R4 & R5 & R6 & R7 & R8 & R9 & R10
-                   & R11 & R12 & R13 & R14).
+                   & R11 & R12 & R13 & R14 & (R15 & Raud)).
     split; [ | split; [ | split; [ | split; [ | split;
       [ | split; [ | split; [ | split; [ | split; [ | split;
-      [ | split; [ | split; [ | split; [ | split ]]]]]]]]]]]]].
+      [ | split; [ | split; [ | split; [ | split; [ | split ]]]]]]]]]]]]]].
     - (* R0: validity is store-stable *)
       split; [ eapply Mem.store_valid_block_1; eauto | ].
       split; [ eapply Mem.store_valid_block_1; eauto | ].
@@ -1948,6 +2083,10 @@ Section MWFReal.
     - (* R14: static, plus validity *)
       intros ab Hfs. destruct (R14 ab Hfs) as (A1 & A2 & A3 & A4).
       exact (conj A1 (conj A2 (conj A3 (Mem.store_valid_block_1 _ _ _ _ _ _ Hst _ A4)))).
+    - (* R15 *)
+      split; [ exact R15 | ].
+      apply (maud_w_store_other _ _ _ _ _ _ _ Hst); [ | exact Raud ].
+      intros H. exact (proj1 (R15 _ H) eq_refl).
   Qed.
   (* ---------------- the two PINNED-cell stores ----------------
      init_mario_from_save_file (mario.c:1874-1879) is the only code that
@@ -1998,10 +2137,10 @@ Section MWFReal.
       change (size_chunk Mptr) with 4. exact Hdis. }
     destruct M as ((Vbm & Vbc & Vgms & Vsafe & Vgt & Vtb & Vkt & Hnb)
                    & R1 & R2 & R3 & R4 & R5 & R6 & R7 & R8 & R9 & R10
-                   & R11 & R12 & R13 & R14).
+                   & R11 & R12 & R13 & R14 & (R15 & Raud)).
     split; [ | split; [ | split; [ | split; [ | split;
       [ | split; [ | split; [ | split; [ | split; [ | split;
-      [ | split; [ | split; [ | split; [ | split ]]]]]]]]]]]]].
+      [ | split; [ | split; [ | split; [ | split; [ | split ]]]]]]]]]]]]]].
     - (* R0 *)
       split; [ eapply Mem.store_valid_block_1; eauto | ].
       split; [ eapply Mem.store_valid_block_1; eauto | ].
@@ -2073,6 +2212,10 @@ Section MWFReal.
     - (* R14 *)
       intros ab Hfs. destruct (R14 ab Hfs) as (A1 & A2 & A3 & A4).
       exact (conj A1 (conj A2 (conj A3 (Mem.store_valid_block_1 _ _ _ _ _ _ Hst _ A4)))).
+    - (* R15 *)
+      split; [ exact R15 | ].
+      apply (maud_w_store_other _ _ _ _ _ _ _ Hst); [ | exact Raud ].
+      intros H. exact (proj1 (R15 _ H) eq_refl).
   Qed.
 
   (* ---------------- Hmwf_input ---------------- *)
@@ -2109,6 +2252,7 @@ Section MWFReal.
       cbn in Hld |- *. rewrite <- Hld. symmetry.
       eapply Mem.load_store_other;
         [ exact Hst | left; exact (HSafeB_not_bm _ Hs) ].
+    - exact (maud_w_store_other _ _ _ _ _ _ _ Hst (mwf_real_aud_bm _ M)).
   Qed.
 
   (* ---------------- Hmwf_glob ---------------- *)
@@ -2136,6 +2280,17 @@ Section MWFReal.
     repeat (apply Bool.orb_true_iff in H as [E | H];
             [ apply Pos.eqb_eq in E; subst gid; vm_compute; reflexivity | ]).
     discriminate H.
+  Qed.
+
+  Lemma stored_globals_not_aud : forall gid,
+      mem_id gid stored_globals = true -> mem_id gid maud_ids = false.
+  Proof.
+    intros gid Hg.
+    assert (T : forallb (fun g => negb (mem_id g maud_ids)) stored_globals = true)
+      by (vm_compute; reflexivity).
+    unfold mem_id in Hg. apply existsb_exists in Hg as (g & Hin & E).
+    apply Pos.eqb_eq in E. subst g.
+    apply negb_true_iff. exact (proj1 (forallb_forall _ _) T gid Hin).
   Qed.
 
   Lemma mwf_real_glob : forall gid, mem_id gid stored_globals = true ->
@@ -2202,6 +2357,8 @@ Section MWFReal.
       cbn in Hld |- *. rewrite <- Hld. symmetry.
       eapply Mem.load_store_other; [ exact Hst | left ].
       intro E. subst b. exact (Hsafe Hs).
+    - exact (maud_w_store_other _ _ _ _ _ _ _ Hst
+               (maud_sym _ gid bg (stored_globals_not_aud _ Hgid) Hfs)).
   Qed.
 
   (* ---------------- Hmwf_chase ---------------- *)
@@ -2240,6 +2397,7 @@ Section MWFReal.
       + apply (R7 b ofs b' o' Hs). cbn.
         rewrite <- Hld. symmetry.
         eapply Mem.load_store_other; [ exact Hst | exact Hdis ].
+    - exact (maud_w_store_other _ _ _ _ _ _ _ Hst (mwf_real_aud_safe _ _ M Hsb)).
   Qed.
 
   (* the chase-PTR store row: a store of a SafeB-IF-POINTER value into a
@@ -2281,6 +2439,7 @@ Section MWFReal.
       + apply (R7 b ofs b' o' Hs). cbn.
         rewrite <- Hld. symmetry.
         eapply Mem.load_store_other; [ exact Hst | exact Hdis ].
+    - exact (maud_w_store_other _ _ _ _ _ _ _ Hst (mwf_real_aud_safe _ _ M Hsb)).
   Qed.
 
   (* ---- the CAPSTONE WRAPPER ROWS, discharged (the P5 payoff): the two
@@ -2457,6 +2616,8 @@ Section MWFReal.
       rewrite <- Hld. symmetry.
       eapply Mem.load_store_other; [ exact Hst | left ].
       intro E. subst b. exact (HnS Hs).
+    - apply (maud_w_store_other _ _ _ _ _ _ _ Hst).
+      intros (g & _ & Hg). exact (Hglob _ _ Hg eq_refl).
   Qed.
 
   (* ---------------- Hmwf_umbi ---------------- *)
@@ -2495,6 +2656,9 @@ Section MWFReal.
       rewrite <- Hld. symmetry.
       eapply Mem.load_unchanged_on_1; [ exact Hunch | exact (Vsafe _ Hs) | ].
       intros i _ [E _]. exact (HSafeB_not_bm _ Hs E).
+    - apply (mwf_real_aud_keep _ _ M). intros ch b z _ (Nb & _ & _ & V).
+      eapply Mem.load_unchanged_on_1; [ exact Hunch | exact V | ].
+      intros i _ [E _]. exact (Nb E).
   Qed.
 
   (* ---------------- Hmwf_entry ---------------- *)
@@ -2528,6 +2692,8 @@ Section MWFReal.
       rewrite <- Hld. symmetry.
       eapply Mem.load_unchanged_on_1;
         [ exact Hunch | exact (Vsafe _ Hs) | intros; exact (Vsafe _ Hs) ].
+    - apply (mwf_real_aud_keep _ _ M). intros ch b z _ (_ & _ & _ & V).
+      eapply Mem.load_unchanged_on_1; [ exact Hunch | exact V | intros; exact V ].
   Qed.
 
   (* ---------------- Hmwf_free ---------------- *)
@@ -2570,6 +2736,7 @@ Section MWFReal.
       pose proof M as (_ & _ & _ & _ & _ & _ & _ & R7 & _).
       apply (R7 b ofs b' o' Hs). cbn in Hld |- *.
       eapply free_list_load_2; eauto.
+    - apply maud_w_sub. intros ch b z b' o _ Hld. eapply free_list_load_2; eauto.
   Qed.
 
   (* ---------------- Hmwf_alloc (the local-vars entry brick) ----------------
@@ -2601,6 +2768,8 @@ Section MWFReal.
       apply (R7 bb ofs b' o' Hs). cbn in Hld |- *.
       rewrite <- Hld. symmetry.
       eapply Mem.load_alloc_unchanged; [ exact Ha | exact (Vsafe _ Hs) ].
+    - apply (mwf_real_aud_keep _ _ M). intros ch bb z _ (_ & _ & _ & V).
+      eapply Mem.load_alloc_unchanged; [ exact Ha | exact V ].
   Qed.
 
 End MWFReal.

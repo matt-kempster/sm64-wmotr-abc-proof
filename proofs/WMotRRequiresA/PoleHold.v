@@ -136,6 +136,7 @@ Proof.
   intros a c R L. apply (ListRel.lsr_keep G k0 pool la Hp Hl a c R).
   - intros g b v Ig S H. rewrite L; [ exact H | ]. apply (nmi g b); [ | exact S ]. destruct Ig as [-> | Ig]; [ left; reflexivity | right; apply in_or_app; left; exact Ig ].
   - intros k v _ _ H. rewrite L; [ exact H | exact npl ].
+  - intros k v _ _ _ H. rewrite L; [ exact H | exact npl ].
 Qed.
 Lemma bw_p : forall a c, push2 a c -> BW lp pool bco k0 a -> BW lp pool bco k0 c.
 Proof.
@@ -165,7 +166,9 @@ Proof.
   - rewrite NA, NM. exact N.
   - destruct H as [H1 H2 (rs' & R' & H3)]. constructor.
     + intros i j Hi I Nj. exact (KDp j _ (H1 i j Hi I Nj)).
-    + intros ch b q v V1 V2 V3 L. exact (pp x z a a1 a2 m m1 m2 ch b q v A1 A2 M1 M2 V3 (H2 ch b q v V1 V2 V3) L).
+    + intros ch b q v V1 V2 V3 V4 L. refine (pp x z a a1 a2 m m1 m2 ch b q v A1 A2 M1 M2 V3 (H2 ch b q v V1 V2 V3 _) L).
+      destruct V4 as [V4 | V4]; [ left; exact V4 | right ]. intros Gz. destruct (V4 Gz) as (o & E). exists o. unfold gl in *.
+      destruct (Genv.find_symbol G camera._gCamera) as [bg|] eqn:Sg; [ | discriminate E ]. rewrite CM.load_eq in E |- *. rewrite <- LA by exact (nbm _ _ Sg eq_refl). exact E.
     + exists rs'. exact (conj (ring_p m m2 PM rs' R') H3).
   - destruct K as (K1 & K2 & K3). split; [ rewrite NA, NM; exact K1 | split ].
     + intros g b ch q I S. assert (Nb : b <> bm) by (apply (nmi g b); [ right; apply in_or_app; right; apply in_or_app; left; exact I | exact S ]). rewrite LM, LA by exact Nb. exact (K2 g b ch q I S).

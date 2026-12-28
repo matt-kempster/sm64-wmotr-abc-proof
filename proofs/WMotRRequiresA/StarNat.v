@@ -207,12 +207,14 @@ Section INIT.
   Lemma q1_0 : ~ Q1 k0. Proof. intros [X | X]; [ exact (HQ X) | exact (N2 (eq_sym X)) ]. Qed.
   Lemma wi_up : forall m rs1, OW.rings m pool la = Some rs1 -> In k2 (nth 6 rs1 []) -> WI Q m -> WI Q1 m.
   Proof.
-    intros m rs1 R I [A B C D E F]. constructor; try assumption. intros rs R'. rewrite R in R'. injection R' as <-. destruct (B rs1 R) as (B1 & B2 & B3).
+    intros m rs1 R I [A B C D E F Co]. constructor; try assumption.
+    2:{ exact (ListRel.r6_mono _ _ _ _ _ (fun j X => or_introl X) Co). }
+    intros rs R'. rewrite R in R'. injection R' as <-. destruct (B rs1 R) as (B1 & B2 & B3).
     split; [ exact B1 | split; [ exact B2 | ] ]. intros j [X | ->]; [ exact (B3 j X) | split; [ exact Rk2 | exists 6%nat; split; [ lia | exact I ] ] ].
   Qed.
-  Lemma wi_dn : forall m, WI Q1 m -> WI Q m.
+  Lemma wi_dn : forall m, ListRel.R6 G (ListRel.oth k0) Q m -> WI Q1 m -> WI Q m.
   Proof.
-    intros m [A B C D E F]. constructor; try assumption. intros rs R'. destruct (B rs R') as (B1 & B2 & B3).
+    intros m Co [A B C D E F _]. constructor; try assumption. intros rs R'. destruct (B rs R') as (B1 & B2 & B3).
     split; [ exact B1 | split; [ exact B2 | ] ]. intros j X. exact (B3 j (or_introl X)).
   Qed.
   Lemma wr_dn : forall m m', WRel lp pool k0 nb0 Q1 Wa m m' -> WRel lp pool k0 nb0 Q [] m m'.
@@ -237,12 +239,12 @@ Section INIT.
     - intros bk w mA Sk (b & fd & t1 & S1 & F1 & E1).
       destruct (tof_sem lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q1 R9 R4 q1_0 Wa Wa_ok stab stab_ok _ _ stab_sp b fd S1 F1 m _ t1 mA w E1) as (A & B & _); [ | exact H1 | exact (conj A B) ].
       constructor; [ exact I | constructor; [ exact I | constructor; [ | constructor ] ] ]. exact (ex_intro _ _ (ex_intro _ bk (conj (ObjSelf.mem_i_true _ _ mk_b) (conj Sk eq_refl)))).
-    - intros mm PM. pose proof (Kc mm PM) as K2. destruct PM as (Hm & _ & _ & _ & RM). pose proof (j_l _ _ _ _ _ _ _ _ _ _ _ mm Hm) as HL.
+    - intros mm PM. pose proof (Kc mm PM) as K2. destruct PM as (Hm & _ & _ & _ & RM & _). pose proof (j_l _ _ _ _ _ _ _ _ _ _ _ mm Hm) as HL.
       split; [ exact (i_co _ _ _ _ _ _ _ _ _ HL) | split; [ | split; [ exact (j_n _ _ _ _ _ _ _ _ _ _ _ mm Hm _ bl red_n Sb) | split; [ | exact K2 ] ] ] ].
       + intros b S1. change (Genv.find_symbol G OLP._gObjectLists = Some b) in S1. rewrite Hgl in S1. injection S1 as <-. exact (i_go _ _ _ _ _ _ _ _ _ HL).
       + destruct (RM pool la rs1 Hp Hl R) as (rs2 & R2 & K). exists (nth 6 rs2 []). split; [ exact (ObjLoop.rings_nth _ _ _ _ R2 6%nat ltac:(unfold OW.NLIST; lia)) | exact (K 6%nat k2 ltac:(lia) I2) ].
     - exact Ev.
-    - exists mA, c. pose proof (Kc mA PA) as K2. destruct PA as (HA & WA). split; [ exact (wi_dn mA HA) | split; [ exact (wr_dn m mA WA) | split; [ | split; [ exact K2 | split; [ exact Bc | exact S ] ] ] ] ].
+    - exists mA, c. pose proof (Kc mA PA) as K2. destruct PA as (HA & WA). split; [ exact (wi_dn mA (ListRel.lsr_r6 _ _ _ _ _ (proj2 (proj2 WA)) (j_c _ _ _ _ _ _ _ _ _ _ _ m H)) HA) | split; [ exact (wr_dn m mA WA) | split; [ | split; [ exact K2 | split; [ exact Bc | exact S ] ] ] ] ].
       intros d v Hd L. destruct WA as (_ & B & _). refine (Mem.load_unchanged_on _ _ _ _ _ _ _ B _ L). cbn [size_chunk]. intros i Hi. split; [ reflexivity | right ].
       destruct Hd as [-> | ->]; [ exists (332, 336) | exists (244, 248) ]; (split; [ cbn [Wa In]; tauto | cbn [fst snd]; lia ]).
   Qed.

@@ -138,16 +138,19 @@ Section OL.
       - intros i. left. reflexivity. }
     assert (KB : OW.bhv_at G pool m' k0).
     { apply (OW.bhv_at_eq G pool m m' k0); [ | exact (proj2 (proj2 (j_o _ _ _ _ _ _ _ _ _ _ _ m H))) ]. apply Lv; unfold OW.O_BHV; cbn [size_chunk]; lia. }
+    assert (KL : ListRel.LSR G k0 m m').
+    { apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R')).
+      - intros k v Hk _ L. apply (Lp Mint32 k OW.O_CMD v); unfold OW.O_CMD; cbn [size_chunk]; [ lia .. | exact L ].
+      - intros k v Hk _ _ L. apply (Lp Mint16signed k OW.O_FLAGS v); unfold OW.O_FLAGS; cbn [size_chunk]; [ lia .. | exact L ]. }
     split; [ | split; [ exact R' | split ] ].
-    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KP KB) | exact (pin_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KG) | exact (nw_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') ].
+    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KP KB) | exact (pin_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KG) | exact (nw_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (ListRel.lsr_r6 _ _ _ _ _ KL (j_c _ _ _ _ _ _ _ _ _ _ _ m H)) ].
       destruct (i_ls _ _ _ _ _ _ _ _ _ HL) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r _ _ _ _ _ _ _ _ _ _ _ m H rs L1).
     - apply U.
       + intros z (E & _). congruence.
       + intros z (E & _). congruence.
       + intros z Hz (_ & [(j & d & Qj & Hj & D & E) | (r & [] & _)]). unfold Dq in D. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *.
         assert (j = k0) by lia. subst j. exact (HQ Qj).
-    - apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R')). intros k v Hk _ L.
-      apply (Lp Mint32 k OW.O_CMD v); unfold OW.O_CMD; cbn [size_chunk]; [ lia .. | exact L ].
+    - exact KL.
   Qed.
   Theorem ori_w : forall b fd, Genv.find_symbol G ORI = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
     w_sem lp pool gB la fl gol k0 nb0 Q [] R9 R4 fd [AK KSelf; any; any; any] false.

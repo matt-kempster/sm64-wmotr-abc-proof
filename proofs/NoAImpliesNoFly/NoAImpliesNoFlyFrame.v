@@ -105,10 +105,10 @@
 (*    (TRUST 0.7).                                                        *)
 (*  - Hls, Hdma_floor, Hdma_anim, Hsqrtf, Hsqrtf_float: GOAL 1's own     *)
 (*    model-boundary rows (audio load_sequence, the OS DMA floor, sqrtf).*)
-(*    Hls's footprint half is SCOPED since 2026-11-02:                   *)
-(*    AudioInv.ls_frame_ai (from an AudioInv memory; lvl_w carries       *)
-(*    AudioInv as aud_w), no longer the unscoped LsContract.ls_frame     *)
-(*    (FALSE as stated) (TRUST 4.1).                                      *)
+(*    Hls is AudioInv.ls_frame_ai, load_sequence's footprint from an     *)
+(*    AudioInv memory (MWF_real's R15 and lvl_w's aud_w carry it); that  *)
+(*    the call keeps GOAL 1's facts is proved from it (2026-12-28,       *)
+(*    AudioInv.ls_first_half) (TRUST 4.1).                               *)
 (* ====================================================================== *)
 
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory Globalenvs
@@ -119,8 +119,8 @@ From SM64.Proofs Require Import ReachableRun RealFrameLinked LinkedTwelve SpawnI
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
-  ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue.
-From SM64.Proofs.WMotRRequiresA Require HoldReal.
+  ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue TurnRow.
+From SM64.Proofs.WMotRRequiresA Require HoldReal SqrtIeee DmaContent.
 
 Section NoAImpliesNoFlyFrame.
   Variable lp : Clight.program.
@@ -141,9 +141,9 @@ Section NoAImpliesNoFlyFrame.
   Hypothesis Hoc0 : oc0 = Ptrofs.zero.
 
   (* the model-boundary rows *)
-  Hypothesis Hls : AudioInv.ls_contract_ai lp bm (NoA_real bm) MWF.
+  Hypothesis Hls : AudioInv.ls_frame_ai lp.
   Hypothesis Hdma_floor : OsDmaFloor.os_dma_floor.
-  Hypothesis Hdma_anim : OsDmaFloor.pi_dma_anim_spec.
+  Hypothesis Hdma_anim : DmaContent.pi_dma_anim_read_spec.
   Hypothesis Hsqrtf : FpuFloor.sqrtf_spec.
   Hypothesis Hsqrtf_float : ExtInert.sqrtf_float.
 
@@ -164,6 +164,12 @@ Section NoAImpliesNoFlyFrame.
      swapped the one row for the narrower one. *)
   Hypothesis Hobj_cou_nt : HeightFrame.mario_hole lp bm MWF Phi ->
     @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
+  (* 2026-12-28 (HeightFrame.Hobj_turns has the commentary): for the 7 scripts
+     of TurnTab.turn_scripts, Mario's among them, one WHOLE update is assumed,
+     from its start, where the lid rule holds; the two rows above ask nothing
+     at those scripts any more *)
+  Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
+    /\ (HeightFrame.mario_hole lp bm MWF Phi -> TurnRow.turns_nt lp bm bc oc0 SafeB).
 
   (* the camera statement's object-world footprint, its residual part
      (HeightFrame.Hcam_ow_res: Mario's object-pointer cells and, since
@@ -180,8 +186,7 @@ Section NoAImpliesNoFlyFrame.
      numbers, and one real update of Mario.
      GOAL 1 needs them only because the object rows above may now ASSUME the
      rule: without it the free slot of a spawn could still be named *)
-  Hypothesis Hsqrtf_val : FpuValue.sqrtf_value.
-  Hypothesis Hmario_turn : HoldReal.mario_turn_row lp bm bc oc0 SafeB.
+  Hypothesis Hsqrtf_val : SqrtIeee.sqrtf_ieee.
 
   (* THE CAPSTONE: GOAL 1 over GOAL 2's real frame *)
   Theorem noA_never_flying_frame_linked12 :
@@ -197,8 +202,8 @@ Section NoAImpliesNoFlyFrame.
     exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hcam_phi
-                    Hobj_cou_t Hobj_cou_nt
-                    Hcam_ow_res Hsqrtf_val Hmario_turn
+                    Hobj_cou_t Hobj_cou_nt Hobj_turns
+                    Hcam_ow_res Hsqrtf_val
                     init is m Hok Hphi Hst How Hh HA Hr)).
   Qed.
 End NoAImpliesNoFlyFrame.

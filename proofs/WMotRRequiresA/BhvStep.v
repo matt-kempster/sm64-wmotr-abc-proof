@@ -44,7 +44,7 @@
 (* cells hold it, under an invariant INV (carrying scr_ok + cmdtab_ok),   *)
 (* it ends at a reachable state whose cells hold it -- given one row per  *)
 (* opcode (cmd_row_op).  ctl_rows DISCHARGES the rows of the 11 control   *)
-(* opcodes (INV stable under the control handlers' footprint Pfr, and    *)
+(* opcodes (INV stable under the control handlers' footprint Pfk, and    *)
 (* carrying gCurrentObject); the open rows are the other opcodes          *)
 (* (dloop_ctl's premise).                                                 *)
 (* OPEN (the rest of B3 iii): the advancing commands (cmd += cmd_len),    *)
@@ -2251,6 +2251,10 @@ Section Link.
      slot's VM cells (curBhvCommand, stack index, stack, delay timer) *)
   Definition Pfr (b : block) (z : Z) : Prop :=
     b <> bc /\ ~ (b = pool /\ oc + OW.O_CMD <= z < oc + OW.O_STK + 34).
+  (* the command handlers alone (2026-12-27): curBhvCommand is not among
+     them; only cur_obj_update writes it, after the loop (copyout) *)
+  Definition Pfk (b : block) (z : Z) : Prop :=
+    b <> bc /\ ~ (b = pool /\ oc + OW.O_SIDX <= z < oc + OW.O_STK + 34).
 
   (* ... and the VALUES it may leave there (2026-11-07): a changed byte
      holds a pointer only into a reachable script's block (the command
@@ -2258,12 +2262,21 @@ Section Link.
      words above the depth are covered too *)
   Definition scr_b (bp : block) : Prop :=
     exists s, In s (map v_s vm_tab) /\ Genv.find_symbol G s = Some bp.
-  Definition PfrN (m m' : mem) : Prop := Mem.unchanged_on Pfr m m' /\ nvB scr_b m m'.
+  Definition PfkN (m m' : mem) : Prop := Mem.unchanged_on Pfk m m' /\ nvB scr_b m m'.
 
-  Lemma PfrN_refl : forall m, PfrN m m.
+  Definition PfrN (m m' : mem) : Prop := Mem.unchanged_on Pfr m m' /\ nvB scr_b m m'.
+  Lemma pfk_n : forall m m', PfkN m m' -> PfrN m m'.
+  Proof.
+    intros m m' (U & N). split; [ | exact N ]. apply (Mem.unchanged_on_implies _ _ _ _ U).
+    intros b z (H1 & H2) _. split; [ exact H1 | ]. intros (E & H). apply H2. split; [ exact E | ].
+    unfold OW.O_CMD, OW.O_SIDX, OW.O_STK in *. lia.
+  Qed.
+  Coercion pfk_n : PfkN >-> PfrN.
+
+  Lemma PfkN_refl : forall m, PfkN m m.
   Proof. intros m. split; [ apply Mem.unchanged_on_refl | apply nvB_refl ]. Qed.
 
-  Lemma PfrN_trans : forall m1 m2 m3, PfrN m1 m2 -> PfrN m2 m3 -> PfrN m1 m3.
+  Lemma PfkN_trans : forall m1 m2 m3, PfkN m1 m2 -> PfkN m2 m3 -> PfkN m1 m3.
   Proof.
     intros m1 m2 m3 (U1 & N1) (U2 & N2). split; [ exact (Mem.unchanged_on_trans _ _ _ _ U1 U2) | ].
     exact (nvB_trans _ _ _ _ N1 N2 (Mem.unchanged_on_nextblock _ _ _ U1)).
@@ -2324,7 +2337,7 @@ Section Link.
 
   Lemma bc_store : forall m v m', Mem.store Mint32 m bc 0 v = Some m' ->
     (cur m -> cur m') /\ (forall z, Mem.load Mint32 m' pool z = Mem.load Mint32 m pool z)
-    /\ Mem.unchanged_on Pfr m m'.
+    /\ Mem.unchanged_on Pfk m m'.
   Proof.
     intros m v m' Hs. split; [ | split ].
     - intros Hc. unfold cur. rewrite (Mem.load_store_other _ _ _ _ _ _ Hs); [ exact Hc | left; intro E; exact (Hbg (eq_sym E)) ].
@@ -2379,7 +2392,7 @@ Section Link.
 
   Lemma pool_store : forall m z v m', Mem.store Mint32 m pool z v = Some m' ->
     oc + OW.O_SIDX <= z -> z + 4 <= oc + OW.O_STK + 32 ->
-    (cur m -> cur m') /\ Mem.load Mint32 m' bc 0 = Mem.load Mint32 m bc 0 /\ Mem.unchanged_on Pfr m m'.
+    (cur m -> cur m') /\ Mem.load Mint32 m' bc 0 = Mem.load Mint32 m bc 0 /\ Mem.unchanged_on Pfk m m'.
   Proof.
     intros m z v m' Hs H1 H2. split; [ | split ].
     - exact (cur_store _ _ _ _ _ Hs).
@@ -2692,7 +2705,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 4 ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_goto) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr 0) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr 0) /\ PfkN m m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & _ & l & Hl & _).
@@ -2766,7 +2779,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 8 ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_begin_loop) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr 0) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr 0) /\ PfkN m m'.
   Proof.
     intros m st w t m' vr Hst HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & _ & l & Hl & Hcl).
@@ -2819,7 +2832,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 9 ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_end_loop) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr 1) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr 1) /\ PfkN m m'.
   Proof.
     intros m st w t m' vr Hst HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -2873,7 +2886,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 3 ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_return) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr 0) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr 0) /\ PfkN m m'.
   Proof.
     intros m st w t m' vr Hst HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -2910,7 +2923,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 2 ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_call) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr 0) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr 0) /\ PfkN m m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & _ & l & Hl & Hcl).
@@ -3001,7 +3014,7 @@ Section Link.
     In st vm_tab -> V m st -> cur m -> word_at (v_s st) (v_i st) = Some w ->
     eval_funcall function_entry2 G m (Internal f) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr 1) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr 1) /\ PfkN m m'.
   Proof.
     intros f m st w t m' vr Hf Ho Hst HV Hc Hw H.
     destruct (st_facts st Hst) as (_ & _ & _ & l & Hl & _).
@@ -3014,7 +3027,7 @@ Section Link.
     apply RA.ret_inv in X as (-> & rv & Erv & ->). apply RA.ev_const in Erv. subst rv.
     cbn in Hor. destruct Hor as (_ & Hor). cbn in Hor. injection Hor as <-.
     exists [st], st. split; [ exact Hl | split; [ left; reflexivity | ] ].
-    split; [ exact HV | split; [ exact Hc | split; [ reflexivity | apply PfrN_refl ] ] ].
+    split; [ exact HV | split; [ exact Hc | split; [ reflexivity | apply PfkN_refl ] ] ].
   Qed.
 
   (* ---- BEGIN_REPEAT (0x05) ---- *)
@@ -3023,7 +3036,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 5 ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_begin_repeat) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr 0) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr 0) /\ PfkN m m'.
   Proof.
     intros m st w t m' vr Hst HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & _ & l & Hl & Hcl).
@@ -3103,7 +3116,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w ->
     eval_funcall function_entry2 G m (Internal f) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr rc) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr rc) /\ PfkN m m'.
   Proof.
     intros f rc m st w t m' vr Hf Hst HV Hc Hw H.
     assert (Eb : fn_body f = er_body rc /\ fn_vars f = [] /\ fn_params f = [] /\ fn_return f = tint
@@ -3217,7 +3230,7 @@ Section Link.
   (* the slot's bhvDelayTimer store *)
   Lemma timer_store : forall m v m',
     Mem.store Mint16signed m pool (oc + (OW.O_STK + 32)) v = Some m' ->
-    (cur m -> cur m') /\ Mem.load Mint32 m' bc 0 = Mem.load Mint32 m bc 0 /\ Mem.unchanged_on Pfr m m'
+    (cur m -> cur m') /\ Mem.load Mint32 m' bc 0 = Mem.load Mint32 m bc 0 /\ Mem.unchanged_on Pfk m m'
     /\ (forall k, Vstk m k -> (List.length k <= 8)%nat -> Vstk m' k).
   Proof.
     intros m v m' Hs. split; [ | split; [ | split ] ].
@@ -3255,7 +3268,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 1 ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_delay) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr 1) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr 1) /\ PfkN m m'.
   Proof.
     intros m st w t m' vr Hst HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -3328,7 +3341,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 37 ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_delay_var) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr 1) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr 1) /\ PfkN m m'.
   Proof.
     intros m st w t m' vr Hst HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -3492,7 +3505,7 @@ Section Link.
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_set_int) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists m1, Mem.store Mint32 m pool (oc + 136 + 4 * byte2 w) (Vint (s16_of w)) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -3602,7 +3615,7 @@ Section Link.
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_set_float) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists m1, Mem.store Mfloat32 m pool (oc + 136 + 4 * byte2 w) (Vsingle (f32_of w)) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -3767,7 +3780,7 @@ Section Link.
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists old m1, Mem.load Mint32 m pool (oc + 136 + 4 * byte2 w) = Some (Vint old)
          /\ Mem.store Mint32 m pool (oc + 136 + 4 * byte2 w) (Vint (Int.add old (s16_of w))) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -3888,7 +3901,7 @@ Section Link.
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists old m1, Mem.load Mfloat32 m pool (oc + 136 + 4 * byte2 w) = Some (Vsingle old)
          /\ Mem.store Mfloat32 m pool (oc + 136 + 4 * byte2 w) (Vsingle (Float32.add old (f32_of w))) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -4054,7 +4067,7 @@ Section Link.
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists a m1, word_at (v_s st) (v_i st + 1) = Some (Int.unsigned a)
          /\ Mem.store Mint32 m pool (oc + 136 + 4 * 42) (Vint a) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -4133,7 +4146,7 @@ Section Link.
          /\ seed_ch m m1
          /\ Mem.store Mfloat32 m1 pool (oc + 136 + 4 * byte2 w)
               (Vsingle (Float32.add (Float32.mul (rng_of z) (rf_of u)) (f32_of w))) = Some m2
-         /\ PfrN m2 m'.
+         /\ PfkN m2 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -4281,7 +4294,7 @@ Section Link.
          /\ Float32.to_int (Float32.mul (Float32.of_int (rngi_of z)) (rf_of u)) = Some ri
          /\ seed_ch m m1
          /\ Mem.store Mint32 m1 pool (oc + 136 + 4 * byte2 w) (Vint (Int.add ri (s16_of w))) = Some m2
-         /\ PfrN m2 m'.
+         /\ PfkN m2 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -4432,7 +4445,7 @@ Section Link.
          /\ Int.ltu (rngi_of z) Int.iwordsize = true /\ ri = Int.shr u (rngi_of z)
          /\ seed_ch m m1
          /\ Mem.store Mint32 m1 pool (oc + 136 + 4 * byte2 w) (Vint (Int.add ri (s16_of w))) = Some m2
-         /\ PfrN m2 m'.
+         /\ PfkN m2 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -4585,7 +4598,7 @@ Section Link.
          /\ Mem.load Mint32 m pool (po + 136 + 4 * byte2 w) = Some (Vint old)
          /\ Mem.store Mint32 m pool (po + 136 + 4 * byte2 w)
               (Vint (Int.and old (Int.xor a (Int.repr (-1))))) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho Hpar H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -4724,7 +4737,7 @@ Section Link.
       /\ exists m1, (m1 = m \/ exists old, Mem.load Mint32 m pool (oc + 136 + 4 * byte2 w) = Some (Vint old)
                        /\ Mem.store Mint32 m pool (oc + 136 + 4 * byte2 w)
                             (Vint (Int.add old (Int.repr 1))) = Some m1)
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -4847,7 +4860,7 @@ Section Link.
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists old m1, Mem.load Mint16signed m pool (oc + 2) = Some (Vint old)
          /\ Mem.store Mint16signed m pool (oc + 2) (Vint (Int.sign_ext 16 (Int.or old (Int.shl (Int.repr 1) (Int.repr 2))))) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -4919,7 +4932,7 @@ Section Link.
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists old m1, Mem.load Mint16signed m pool (oc + 2) = Some (Vint old)
          /\ Mem.store Mint16signed m pool (oc + 2) (Vint (Int.sign_ext 16 (Int.and old (Int.not (Int.shl (Int.repr 1) (Int.repr 0)))))) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -4995,7 +5008,7 @@ Section Link.
       /\ exists z m1 m2, word_at (v_s st) (v_i st + 1) = Some z
          /\ Mem.store Mfloat32 m pool (oc + 504) (Vsingle (Float32.of_int (rngi_of z))) = Some m1
          /\ Mem.store Mfloat32 m1 pool (oc + 508) (Vsingle (Float32.of_int (s16_of z))) = Some m2
-         /\ PfrN m2 m'.
+         /\ PfkN m2 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -5110,7 +5123,7 @@ Section Link.
          /\ Mem.store Mfloat32 m pool (oc + 504) (Vsingle (Float32.of_int (rngi_of z))) = Some m1
          /\ Mem.store Mfloat32 m1 pool (oc + 508) (Vsingle (Float32.of_int (s16_of z))) = Some m2
          /\ Mem.store Mfloat32 m2 pool (oc + 520) (Vsingle (Float32.of_int (rngi_of z2))) = Some m3
-         /\ PfrN m3 m'.
+         /\ PfkN m3 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -5260,7 +5273,7 @@ Section Link.
          /\ Mem.store Mfloat32 m1 pool (oc + 136 + 4 * 56) (Vsingle f2) = Some m2
          /\ Mem.load Mfloat32 m2 pool (oc + 136 + 4 * 8) = Some (Vsingle f3)
          /\ Mem.store Mfloat32 m2 pool (oc + 136 + 4 * 57) (Vsingle f3) = Some m3
-         /\ PfrN m3 m'.
+         /\ PfkN m3 m'.
   Proof.
     intros m st w t m' vr Hst HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -5413,7 +5426,7 @@ Section Link.
          /\ Mem.store Mfloat32 m3 pool (oc + 136 + 4 * 41) (Vsingle (pdiv (s16_of z2))) = Some m4
          /\ Mem.store Mfloat32 m4 pool (oc + 136 + 4 * 58) (Vsingle (pdiv (rngi_of z3))) = Some m5
          /\ Mem.store Mfloat32 m5 pool (oc + 136 + 4 * 59) (Vsingle (pdiv (s16_of z3))) = Some m6
-         /\ PfrN m6 m'.
+         /\ PfkN m6 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -5698,7 +5711,7 @@ Section Link.
       /\ exists ta oa bt m1, nth_error (words (v_s st)) (v_i st + 1) = Some (Init_addrof ta oa)
          /\ Genv.find_symbol G ta = Some bt
          /\ Mem.store Mint32 m pool (oc + 136 + 4 * byte2 w) (Vptr bt oa) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -5800,7 +5813,7 @@ Section Link.
       /\ exists ta oa bt m1, nth_error (words (v_s st)) (v_i st + 1) = Some (Init_addrof ta oa)
          /\ Genv.find_symbol G ta = Some bt
          /\ Mem.store Mint32 m pool (oc + 536) (Vptr bt oa) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -5880,7 +5893,7 @@ Section Link.
            Mem.store Mfloat32 m pool (oc + 44 + 4 * 0) (Vsingle (pdiv (s16_of w))) = Some m1
          /\ Mem.store Mfloat32 m1 pool (oc + 44 + 4 * 1) (Vsingle (pdiv (s16_of w))) = Some m2
          /\ Mem.store Mfloat32 m2 pool (oc + 44 + 4 * 2) (Vsingle (pdiv (s16_of w))) = Some m3
-         /\ PfrN m3 m'.
+         /\ PfkN m3 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -6012,7 +6025,7 @@ Section Link.
        exists bs, Genv.find_symbol G id = Some bs /\ bs <> bb /\ Mem.valid_pointer m bs 0 = true) ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_begin) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
-      /\ PfrN m m'.
+      /\ PfkN m m'.
   Proof.
     intros m st w t m' vr bb ob Hst HV Hc Hw Ho Hbh Hvb Hsy H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -6077,7 +6090,7 @@ Section Link.
       /\ exists a1 a2 m1, Mem.load Mfloat32 m pool (oc + 136 + 4 * byte3 w) = Some (Vsingle a1)
          /\ Mem.load Mfloat32 m pool (oc + 136 + 4 * byte4 w) = Some (Vsingle a2)
          /\ Mem.store Mfloat32 m pool (oc + 136 + 4 * byte2 w) (Vsingle (Float32.add a1 a2)) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -6229,7 +6242,7 @@ Section Link.
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists old m1, Mem.load Mint32 m pool (oc + 136 + 4 * byte2 w) = Some (Vint old)
          /\ Mem.store Mint32 m pool (oc + 136 + 4 * byte2 w) (Vint (Int.or old (u16_of w))) = Some m1
-         /\ PfrN m1 m'.
+         /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -6372,7 +6385,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = op ->
     eval_funcall function_entry2 G m (Internal f) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m'
-      /\ vr = Vint (Int.repr rc) /\ PfrN m m'.
+      /\ vr = Vint (Int.repr rc) /\ PfkN m m'.
   Proof.
     intros op f rc m st w t m' vr Hh Hst Hscr HV Hc Hw Ho H.
     destruct Hh as [(-> & -> & ->) | [(-> & -> & ->) | [(-> & -> & ->) | [(-> & -> & ->) |
@@ -6398,7 +6411,7 @@ Section Link.
      one command sequence (ObjInv: a pole's hitbox between its SET_INT
      (oInteractType, INTERACT_POLE) and bhv_pole_init) and know at the
      loop's exit that the window is closed.  The memory side moves under
-     PfrN at a fixed index (Hinv_frame); the index moves along a VM edge
+     PfkN at a fixed index (Hinv_frame); the index moves along a VM edge
      whose command stores nothing (Hinv_succ), or with the command's own
      keep (the keeps below are same-index: the command's store at index
      st, then Hinv_succ to the successor; CALL_NATIVE's residual moves the
@@ -6569,7 +6582,7 @@ Section Link.
 
   (* the control opcodes discharge their rows *)
   Hypothesis Hinv_cur : forall s m, INV s m -> cur m.
-  Hypothesis Hinv_frame : forall s m m', INV s m -> PfrN m m' -> INV s m'.
+  Hypothesis Hinv_frame : forall s m m', INV s m -> PfkN m m' -> INV s m'.
   (* the index moves along a VM edge whose command is not a CALL_NATIVE of
      a special script (a CALL_NATIVE's callee may store, and a special
      script's natives are the residual's, which moves the index itself),
@@ -6589,7 +6602,7 @@ Section Link.
     ncn st -> INV st m -> INV st' m.
   (* the exit invariant's links: INV implies it; a control opcode's BREAK
      edge (the index moves, nothing else is stored) lands in it; it is kept
-     by PfrN and gives cur, as INV *)
+     by PfkN and gives cur, as INV *)
   (* (2026-11-09) only from a command that may BREAK (brk_ops): the
      cannon's exit invariant is its post-native ghost (ObjInv.GPN), which
      holds at END_LOOP only *)
@@ -7378,7 +7391,7 @@ Section Link.
      premise (a stuck compare would silently drop a run): the current
      slot's behavior is a valid pointer, and bhvHauntedChair / bhvMadPiano /
      bhvMessagePanel are linked, valid, and in other blocks -- none of the
-     three is a WMotR object.  Then no store besides the cursor (Pfr) *)
+     three is a WMotR object.  Then no store besides the cursor (Pfk) *)
   Definition begin_ok : Prop := forall m st w, INV st m -> In st vm_tab -> Qs st ->
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 0 ->
     exists bb ob, Mem.load Mint32 m pool (oc + 524) = Some (Vptr bb ob)
@@ -7434,7 +7447,7 @@ Section Link.
      symbols; to be discharged by a value-tracking SFR' walk) *)
   Variable PV : mem -> block -> Prop.
   (* byte level since 2026-11-07 (was: changed Mint32 loads), like the
-     handlers' own frame PfrN: every byte of an old block the call changes
+     handlers' own frame PfkN: every byte of an old block the call changes
      holds no pointer fragment except into a PV block *)
   Definition nvals (m m1 : mem) : Prop := nvB (PV m) m m1.
 
@@ -8124,7 +8137,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 40 ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_animate) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
-      /\ exists m1, an_post m m1 w /\ PfrN m1 m'.
+      /\ exists m1, an_post m m1 w /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hscr HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -8347,7 +8360,7 @@ Section Link.
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 30 ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_drop_to_floor) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
-      /\ exists m1, dtf_post m m1 /\ PfrN m1 m'.
+      /\ exists m1, dtf_post m m1 /\ PfkN m1 m'.
   Proof.
     intros m st w t m' vr Hst Hff HV Hc Hw Ho H.
     destruct (st_facts st Hst) as (Hlen & _ & Hd & l & Hl & Hcl).
@@ -8597,7 +8610,7 @@ Section Link.
 
   Lemma copyin : forall le m t le' m' out st,
     exec_stmt function_entry2 G empty_env le m COPYIN t le' m' out -> cur m -> Vo m st -> In st vm_tab ->
-    out = Out_normal /\ V m' st /\ PfrN m m'.
+    out = Out_normal /\ V m' st /\ PfkN m m'.
   Proof.
     intros le m t le' m' out st H Hc ((b & Hb & Hl) & Hk) Hst. unfold COPYIN in H.
     apply RA.seq_inv in H as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Xn)]; [ | kill_sq X1 Xn ].

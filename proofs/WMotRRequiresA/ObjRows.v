@@ -32,7 +32,7 @@ From SM64.Proofs.WMotRRequiresA Require WMotRLevel WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ClearKeep ObjWorld ObjFamily ObjSelf ObjFrame.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjRing ObjMake ObjAlloc ObjCreate ObjOrigin ObjCopy ObjDroplet.
-From SM64.Proofs.WMotRRequiresA Require NativeSweep NvTab.
+From SM64.Proofs.WMotRRequiresA Require NativeSweep NvTab TurnTab.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -1101,7 +1101,7 @@ Section Rows.
      (51 of its 79 sites): the 25 dead sites are vacuous and the done
      sites are PROVED (NativeDone.done_keep), rows_k's argument Kd *)
   Definition rest_keeps : Prop :=
-    BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.open_sites
+    BhvStep.native_res_on lp pool oc bcc INV Qk TurnTab.row_sites
     /\ BhvStep.sc_free lp pool INV Qk.
 
   (* 2026-12-24: native_vals (the bulk natives store no foreign pointer) is
@@ -1219,14 +1219,22 @@ Section Rows.
     repeat (apply conj; [ eassumption | ]). exact Ksfr.
   Qed.
 
+  (* a row at Qk is one at any narrower Q (TurnTab.Qout): the states occur
+     in each row as a hypothesis only *)
+  Ltac wkn W Z :=
+    lazymatch goal with
+    | |- forall _, _ => let x := fresh "x" in intro x; first [ wkn W constr:(Z x) | wkn W constr:(Z (W _ x)) ]
+    | _ => exact Z
+    end.
+  Ltac wk W Z := let H := fresh "Z" in pose proof Z as H; first [ red; red in H; wkn W H | exact H ].
   Theorem rows_k : In st0 vm_tab -> ghost_keeps -> (v_s st0 = OW.CANS -> ghost_keeps_8) -> anc_keep -> home8_keep ->
     lidp_keep -> rest_keeps -> BhvStep.native_vals lp pool oc bcc INV Qk (NvTab.PVr lp) -> rest_done -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
-    BhvStep.row_keeps lp go pool oc bcc sb INV Qk (NvTab.PVr lp).
+    BhvStep.row_keeps lp go pool oc bcc sb INV (TurnTab.Qout (v_s st0)) (NvTab.PVr lp).
   Proof.
     intros H0 (K16 & K14 & K15 & K17 & K13 & K31 & K29 & K47 & K20 & K21 & K19 & K51p & K51 & K52 & K33 & K53
             & K35 & K43 & K45 & K48 & K39 & K42 & K50 & K0 & Ksfr) K8 Kanc Khome Klid
            (Kro & Kc2) Kv (Kc3 & Kw4 & Kw2 & Kc1 & Kw1 & Kw3 & Kan & Kd1 & Kd2) Kd.
-    pose proof (NativeSweep.native_res_of_open lp pool oc bcc INV (v_s st0) Kro Kd) as Kr.
+    pose proof (TurnTab.native_res_of_row lp pool oc bcc INV (v_s st0) Kro Kd) as Kr. pose proof (TurnTab.Qout_fam (v_s st0)) as W.
     (* the keeps at GPx / GPxn *)
     assert (X16 : BhvStep.set_keep pool oc GPxn Qk).
     { intros m st w m1 (Hnw & HG) Hst HQ Hw Hop S. split; [ exact Hnw | ].
@@ -1319,43 +1327,43 @@ Section Rows.
       - exact (K0 m st w H h1 h2 h3 h4).
       - destruct (K8 E) as (L16 & L14 & L15 & L17 & L31 & L29 & L47 & L20 & L21 & L19 & L51p & L51 & L52 & L33 & L53 & L35 & L43 & L48 & L39 & L42 & L50 & L0). exact (L0 m st w H h1 h2 h3 h4). }
     unfold BhvStep.row_keeps.
-    refine (conj (t_set X16) _).
-    refine (conj (t_setf X14) _).
-    refine (conj (t_addi X15) _).
-    refine (conj (t_ori X17) _).
-    refine (conj (t_addf K13 Kanc) _).
-    refine (conj (t_sumf X31) _).
-    refine (conj (t_deact X29) _).
-    refine (conj (t_sit X47) _).
-    refine (conj (t_srf X20) _).
-    refine (conj (t_sri X21) _).
-    refine (conj (t_sir X19) _).
-    refine (conj (t_par51 X51p) _).
-    refine (conj (t_pbc X51) _).
-    refine (conj (t_atex X52) _).
-    refine (conj (t_bb X33) _).
-    refine (conj (t_dr X53) _).
-    refine (conj (t_hb X35) _).
-    refine (conj (t_hbo X43) _).
-    refine (conj (t_home H0 K45 Khome Klid) _).
-    refine (conj (t_phys X48) _).
-    refine (conj (t_la X39) _).
-    refine (conj (t_lcd X42) _).
-    refine (conj (t_scale X50) _).
-    refine (conj (t_begin X0) _).
-    refine (conj (t_sfr Ksfr) _).
-    refine (conj (Kv) _).
-    refine (conj (Kr) _).
-    refine (conj (Kc1) _).
-    refine (conj (Kc2) _).
-    refine (conj (Kc3) _).
-    refine (conj (Kw1) _).
-    refine (conj (Kw2) _).
-    refine (conj (Kw3) _).
-    refine (conj (Kw4) _).
-    refine (conj (Kan) _).
-    refine (conj (Kd1) _).
-    exact (Kd2).
+    split; [ wk W (t_set X16) | ].
+    split; [ wk W (t_setf X14) | ].
+    split; [ wk W (t_addi X15) | ].
+    split; [ wk W (t_ori X17) | ].
+    split; [ wk W (t_addf K13 Kanc) | ].
+    split; [ wk W (t_sumf X31) | ].
+    split; [ wk W (t_deact X29) | ].
+    split; [ wk W (t_sit X47) | ].
+    split; [ wk W (t_srf X20) | ].
+    split; [ wk W (t_sri X21) | ].
+    split; [ wk W (t_sir X19) | ].
+    split; [ wk W (t_par51 X51p) | ].
+    split; [ wk W (t_pbc X51) | ].
+    split; [ wk W (t_atex X52) | ].
+    split; [ wk W (t_bb X33) | ].
+    split; [ wk W (t_dr X53) | ].
+    split; [ wk W (t_hb X35) | ].
+    split; [ wk W (t_hbo X43) | ].
+    split; [ wk W (t_home H0 K45 Khome Klid) | ].
+    split; [ wk W (t_phys X48) | ].
+    split; [ wk W (t_la X39) | ].
+    split; [ wk W (t_lcd X42) | ].
+    split; [ wk W (t_scale X50) | ].
+    split; [ wk W (t_begin X0) | ].
+    split; [ wk W (t_sfr Ksfr) | ].
+    split; [ wk W (Kv) | ].
+    split; [ exact Kr | ].
+    split; [ wk W (Kc1) | ].
+    split; [ wk W (Kc2) | ].
+    split; [ wk W (Kc3) | ].
+    split; [ wk W (Kw1) | ].
+    split; [ wk W (Kw2) | ].
+    split; [ wk W (Kw3) | ].
+    split; [ wk W (Kw4) | ].
+    split; [ wk W (Kan) | ].
+    split; [ wk W (Kd1) | ].
+    wk W Kd2.
   Qed.
 End Rows.
 

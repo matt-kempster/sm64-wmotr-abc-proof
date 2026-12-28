@@ -596,6 +596,54 @@ Proof.
   exact (mem_forallb (fun id => negb (mem_id id non_safeb_syms)) bhv_data_syms bhv_not_nonsafe_b id H).
 Qed.
 
+(* what the witnesses keep out of SafeB: non_safeb_syms and the audio blocks
+   load_sequence writes (MWF_real's R15, 2026-12-28).  SafeB_syms_ok itself
+   does not ask for the second part. *)
+Definition nonsafe_all : list ident := non_safeb_syms ++ maud_ids.
+
+Lemma nonsafe_all_split : forall id, mem_id id nonsafe_all = false ->
+    mem_id id non_safeb_syms = false /\ mem_id id maud_ids = false.
+Proof.
+  intros id H. unfold nonsafe_all, mem_id in *. rewrite existsb_app in H.
+  apply orb_false_elim in H. exact H.
+Qed.
+
+Lemma nonsafe_all_ns : forall id, mem_id id nonsafe_all = false -> mem_id id non_safeb_syms = false.
+Proof. intros id H. exact (proj1 (nonsafe_all_split id H)). Qed.
+
+Lemma bhv_not_nonsafe_all_b : forallb (fun id => negb (mem_id id nonsafe_all)) bhv_data_syms = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma bhv_not_nonsafe_all : forall id,
+    mem_id id bhv_data_syms = true -> mem_id id nonsafe_all = false.
+Proof.
+  intros id H. apply negb_true_iff.
+  exact (mem_forallb (fun id => negb (mem_id id nonsafe_all)) bhv_data_syms bhv_not_nonsafe_all_b id H).
+Qed.
+
+Lemma gobj_not_nonsafe_all : forall id,
+    mem_id id safe_ptr_syms = true -> mem_id id nonsafe_all = false.
+Proof.
+  intros id H. apply negb_true_iff.
+  assert (T : forallb (fun id => negb (mem_id id nonsafe_all)) safe_ptr_syms = true)
+    by (vm_compute; reflexivity).
+  exact (mem_forallb (fun id => negb (mem_id id nonsafe_all)) safe_ptr_syms T id H).
+Qed.
+
+(* R15's static half, for a witness-shaped SafeB: fresh object blocks and
+   symbols outside nonsafe_all *)
+Lemma safeb_wit_aud : forall (lp : Clight.program) (objblks : block -> Prop),
+    (forall b, objblks b -> Ple (Genv.genv_next (lp_ge lp)) b) ->
+    forall b, maud_blk (lp_ge lp) maud_ids b ->
+      ~ SafeB_wit lp objblks (fun id => mem_id id nonsafe_all = false) b.
+Proof.
+  intros lp objblks Hf b Hb [Ho | (id & Hid & Hs)].
+  - destruct Hb as (g & _ & Hs). apply (Plt_strict b).
+    eapply Plt_Ple_trans; [ exact (Genv.genv_symb_range _ _ Hs) | exact (Hf b Ho) ].
+  - refine (maud_sym (lp_ge lp) id b _ Hs Hb).
+    destruct Hid as [H | ->]; [ exact (proj2 (nonsafe_all_split id H)) | vm_compute; reflexivity ].
+Qed.
+
 (* the gobj symbols are permitted SafeB symbols *)
 Lemma gobj_not_nonsafe : forall id,
     mem_id id safe_ptr_syms = true -> mem_id id non_safeb_syms = false.

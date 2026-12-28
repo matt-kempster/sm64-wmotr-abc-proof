@@ -233,14 +233,15 @@ Section PC.
     intros j Hj. apply Ptrofs.unsigned_repr. unfold OW.NSLOT, OW.OSZ in *. change Ptrofs.max_unsigned with 4294967295. lia.
   Qed.
 
-  (* ---- mem_ok ---- *)
-  Lemma ok1 : mem_ok_lp bm MWF g1.
+  (* ---- mem_ok (R15, the audio clause, is the caller's: ws may name audio
+     blocks) ---- *)
+  Lemma ok1 : aud_w G g1 -> mem_ok_lp bm MWF g1.
   Proof.
-    destruct HP as ((Hv & Hnt & M) & _).
+    intros Hau. destruct HP as ((Hv & Hnt & M) & _).
     assert (Hbc_bm : bc <> bm) by (apply (SNE _ _ _ _ Hbc_sym Hbm_sym); vm_compute; discriminate).
     split; [ unfold Mem.valid_block; rewrite NB; exact Hv | split ].
     - intros v L. rewrite LBM in L. exact (Hnt v L).
-    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm g g1); [ | | | exact R7' | exact M ].
+    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm g g1); [ | | | exact R7' | | exact M ].
       + intros b H. unfold Mem.valid_block. rewrite NB. exact H.
       + intros v L. rewrite LBM in L. exact (mwf_real_inp lp bm bc oc0 SafeB g M v L).
       + intros ch x ofs v Hx L.
@@ -254,6 +255,7 @@ Section PC.
           rewrite (LM _ _ H) in L; [ exact L | | exact A2 ].
           unfold misc_ids. apply in_or_app. right. exact (MtxfBody.mem_id_In _ _ Hkt).
         * rewrite (LM _ _ H) in L by (first [ cbn; tauto | vm_compute; discriminate ]). exact L.
+      + intros _. exact Hau.
   Qed.
 
   (* ---- the A gate ---- *)
@@ -477,7 +479,7 @@ Section PC.
   Theorem pobjc_core : Pobjc g1.
   Proof.
     pose proof phi1 as P1.
-    exact (conj ok1 (conj P1 (conj ad1 (conj ps1 (conj (phiw_surf_apart lp bm _ g1 P1) How1))))).
+    exact (conj (ok1 (lvl_w_aud G g1 Hlv1)) (conj P1 (conj ad1 (conj ps1 (conj (phiw_surf_apart lp bm _ g1 P1) How1))))).
   Qed.
   End CORE.
 

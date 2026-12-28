@@ -13,7 +13,7 @@
 (*   (a store of Mario's oActiveParticleFlags or prevObj: walked by the      *)
 (*     second layer, xtab)                                                   *)
 (*   a call through a table: the cannon (FlgNat.cannon_nr)                   *)
-(*   spawn_water_droplet: the water splash;  try_to_spawn_object and the     *)
+(*   spawn_water_droplet: the water splash (SplashNat);  try_to_spawn_object and the     *)
 (*     random translate / scale: the sparkle spawn (reason not localized)    *)
 (* WHAT native_res_on ASKS THAT THIS WALK DOES NOT GIVE.  other_hold is the  *)
 (* footprint half.  The spine row (BhvStep.native_res_on at ObjInv.INVk)     *)
@@ -42,7 +42,7 @@ Definition onames : list (string * nat * list ak) := [
   ("cur_obj_rotate_face_angle_using_vel", 21, []); ("bhv_black_smoke_mario_loop", 9, []); ("bhv_bubble_splash_init", 9, []); 
   ("bhv_bobomb_buddy_init", 43, []); ("bhv_tiny_star_particles_init", 9, []); ("bhv_1up_init", 43, []); ("bhv_1up_common_init", 43, []); ("obj_check_if_collided_with_object", 21, [any; any]); ("set_object_visibility", 43, [fr1; any]); 
   ("is_point_within_radius_of_mario", 43, [any; any; any; any]); ("bhv_star_key_collection_puff_spawner_loop", 43, []); ("bhv_particle_init", 9, []); 
-  ("bhv_particle_loop", 9, []); ("scale_bubble_sin", 9, []); ("bhv_sound_spawner_init", 9, []); ("bhv_celebration_star_sparkle_loop", 43, []); 
+  ("bhv_water_waves_init", 9, []); ("bhv_particle_loop", 9, []); ("scale_bubble_sin", 9, []); ("bhv_sound_spawner_init", 9, []); ("bhv_celebration_star_sparkle_loop", 43, []); 
   ("bhv_cannon_barrel_loop", 9, []); ("cur_obj_disable_rendering", 21, []); ("cur_obj_enable_rendering", 21, []); ("bhv_coin_sparkles_loop", 9, []); 
   ("bhv_white_puff_1_loop", 9, []); ("bhv_white_puff_2_loop", 9, []); ("bhv_wave_trail_shrink", 9, []); ("bhv_water_droplet_loop", 9, []); 
   ("try_to_spawn_object", 21, [any; any; any; any; AB]); ("cur_obj_has_model", 21, [any]); ("bhv_water_droplet_splash_init", 9, []); 

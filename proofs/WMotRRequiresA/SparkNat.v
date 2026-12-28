@@ -1,12 +1,13 @@
 (* ======================================================================= *)
-(* SparkNat.v -- bhvSparkleSpawn's one native keeps SpawnWalk's invariant    *)
+(* SparkNat.v -- bhvSparkleSpawn's one native, and bhvSmallParticle's two    *)
+(* (the plunge bubble's children, list 12 too), keep SpawnWalk's invariant   *)
 (* from ANY list, list 12 too (ScriptHold's rows for a ring-12 slot).        *)
 (*   A spawn with no free slot evicts list 12's head, which could be the     *)
 (*   running slot itself; try_to_spawn_object looks at the free list first,  *)
 (*   so it never evicts (LinkWalk.ROOM, SpawnWalk.spawn_wr).                 *)
 (*   so_run     spawn_object with room                                       *)
 (*   try_w      try_to_spawn_object, room or not                             *)
-(*   spark_w    bhv_sparkle_spawn_loop, with LinkWalk.RLim any number        *)
+(*   spark_w    each of SNATS, with LinkWalk.RLim any number                 *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
@@ -25,11 +26,16 @@ Module OH := object_helpers.
 Module RA := RenderAnim.
 
 Definition SPARKS : ident := behavior_data._bhvSparkleSpawn.
+Definition SMALLP : ident := behavior_data._bhvSmallParticle.
 Definition SLOOP : ident := BO._bhv_sparkle_spawn_loop.
+Definition SPKS : list ident := [SPARKS; SMALLP].
+Definition SBOD : list (ident * function) := [(SLOOP, BO.f_bhv_sparkle_spawn_loop); (BO._bhv_particle_init, BO.f_bhv_particle_init); (BO._bhv_particle_loop, BO.f_bhv_particle_loop)].
+Definition SNATS : list ident := [SLOOP; BO._bhv_particle_init; BO._bhv_particle_loop].
 (* ---- 1. the checks ---- *)
 Definition nof (T : list (ident * nat * list ak)) : atab := map (fun c : ident * nat * list ak => let '(g, _, ks) := c in (g, ks)) T ++ [].
 Definition snm : list ident := [OH._obj_translate_xyz_random; OH._obj_scale_random; OH._random_float; OH._random_f32_around_zero; OH._random_u16;
-  OH._obj_scale; OH._obj_scale_xyz; OH._obj_copy_pos_and_angle; OH._obj_copy_pos; OH._obj_copy_angle; OH._obj_mark_for_deletion].
+  OH._obj_scale; OH._obj_scale_xyz; OH._obj_copy_pos_and_angle; OH._obj_copy_pos; OH._obj_copy_angle; OH._obj_mark_for_deletion;
+  OH._obj_translate_xz_random; OH._find_water_level; BO._scale_bubble_sin].
 Definition stb0 : list (ident * nat * list ak) := Eval vm_compute in filter (fun c => mem_i (fst (fst c)) snm) OtherTab.otab.
 Lemma stb0_ok : forallb (w_ent_ok [] (nof stb0)) stb0 = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -45,7 +51,7 @@ Lemma try_chk : hchk SF1 false (snd_s (fst_s TB)) = true /\ hchk SF1 true (snd_s
 Proof. vm_compute. split; reflexivity. Qed.
 Definition TRY : ident := OH._try_to_spawn_object.
 Definition btab : atab := (TRY, [any; any; any; any; AB]) :: nof stb0.
-Lemma loop_chk : w_fun [] bset (prog_comp_env BO.prog) btab [TRY] false [] BO.f_bhv_sparkle_spawn_loop = true.
+Lemma loop_chk : forallb (fun c => w_fun [] bset (prog_comp_env BO.prog) btab [TRY] false [] (snd c)) SBOD = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (* ---- 2. the runs ---- *)
@@ -187,9 +193,9 @@ Section SPARK.
     - exfalso. apply RA.seq_inv in X4 as [(t6 & le6 & m6 & t7 & X6 & X7) | (X6 & _)]; [ apply RA.set_inv in X7 as (_ & _ & _ & _ & E) | inv X6 ]; congruence.
   Qed.
   (* THE NATIVE *)
-  Theorem spark_w : forall m t m' vr, eval_funcall function_entry2 G m (Internal BO.f_bhv_sparkle_spawn_loop) [] t m' vr -> WI m -> WI m' /\ WR m m'.
+  Theorem spark_w : forall c m t m' vr, In c SBOD -> eval_funcall function_entry2 G m (Internal (snd c)) [] t m' vr -> WI m -> WI m' /\ WR m m'.
   Proof.
-    intros m t m' vr Ev I.
+    intros c m t m' vr Ic Ev I.
     assert (Good : forall f ks, a_find f btab = Some ks -> forall b fd, Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
       w_good lp pool gB la fl gol k0 nb0 Q [] R9 R4 btab [TRY] fd ks (mem_i f [TRY])).
     { intros f ks H b fd S F. right. unfold btab, a_find in H. cbn [find fst] in H. unfold mem_i. cbn [existsb]. rewrite orb_false_r. destruct (Pos.eqb TRY f) eqn:E.
@@ -197,13 +203,16 @@ Section SPARK.
       - rewrite Pos.eqb_sym, E. intros m0 va t0 m1 v0 Ev0 Va I0.
         destruct (w_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] R9 R4 HQ eq_refl (nof stb0) lrft nof_good fd ks _ (nof_good f ks H b fd S F) m0 va t0 m1 v0 Ev0 Va I0) as (A & B & _).
         split; [ exact A | split; [ exact B | intros X; discriminate X ] ]. }
-    assert (Gl : w_good lp pool gB la fl gol k0 nb0 Q [] R9 R4 btab [TRY] (Internal BO.f_bhv_sparkle_spawn_loop) [] false).
-    { left. eexists. eexists. split; [ reflexivity | split; [ | exact loop_chk ] ]. intros id co Hco. exact (linkorder_comp_env_extends lp _ id co (oLO lp H12 9 BO.prog eq_refl) Hco). }
+    assert (Gl : w_good lp pool gB la fl gol k0 nb0 Q [] R9 R4 btab [TRY] (Internal (snd c)) [] false).
+    { left. eexists. eexists. split; [ reflexivity | split; [ | exact (proj1 (forallb_forall _ _) loop_chk c Ic) ] ]. intros id co Hco. exact (linkorder_comp_env_extends lp _ id co (oLO lp H12 9 BO.prog eq_refl) Hco). }
     destruct (w_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] R9 R4 HQ eq_refl btab [TRY] Good _ _ _ Gl m [] t m' vr Ev (Forall2_nil _) I) as (A & B & _). exact (conj A B).
   Qed.
 End SPARK.
-Lemma spark_fn : forall lp, linked12 lp -> forall b fd, Genv.find_symbol (lp_ge lp) SLOOP = Some b -> Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd ->
-  fd = Internal BO.f_bhv_sparkle_spawn_loop.
-Proof. intros lp H12 b fd S F. refine (is_fn lp H12 9 _ _ _ _ _ S F). vm_compute. reflexivity. Qed.
-Lemma spark_nst : OtherTab.nst_in SLOOP = false.
-Proof. vm_compute. reflexivity. Qed.
+Lemma spark_fn : forall lp, linked12 lp -> forall f b fd, In f SNATS -> Genv.find_symbol (lp_ge lp) f = Some b -> Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd ->
+  exists c, In c SBOD /\ fd = Internal (snd c).
+Proof.
+  intros lp H12 f b fd I S F. unfold SNATS in I. cbn [In] in I. unfold SBOD. destruct I as [<- | [<- | [<- | []]]].
+  - exists (SLOOP, BO.f_bhv_sparkle_spawn_loop). split; [ left; reflexivity | ]. refine (is_fn lp H12 9 _ _ _ _ _ S F). vm_compute. reflexivity.
+  - exists (BO._bhv_particle_init, BO.f_bhv_particle_init). split; [ right; left; reflexivity | ]. refine (is_fn lp H12 9 _ _ _ _ _ S F). vm_compute. reflexivity.
+  - exists (BO._bhv_particle_loop, BO.f_bhv_particle_loop). split; [ right; right; left; reflexivity | ]. refine (is_fn lp H12 9 _ _ _ _ _ S F). vm_compute. reflexivity.
+Qed.

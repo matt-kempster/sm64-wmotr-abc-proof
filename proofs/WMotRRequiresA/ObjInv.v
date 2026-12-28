@@ -643,6 +643,14 @@ Qed.
 (* ---------------------------------------------------------------------- *)
 (* 2. INV_k.                                                               *)
 (* ---------------------------------------------------------------------- *)
+(* the handlers' own frame is within the native calls' *)
+Lemma pfk_r : forall lp pool oc bcc m m', BhvStep.PfkN lp pool oc bcc m m' -> BhvStep.PfrN lp pool oc bcc m m'.
+Proof.
+  intros lp pool oc bcc m m' (U & N). split; [ | exact N ]. apply (Mem.unchanged_on_implies _ _ _ _ U).
+  intros b z (H1 & H2) _. split; [ exact H1 | ]. intros (E & H). apply H2. split; [ exact E | ].
+  unfold OW.O_CMD, OW.O_SIDX, OW.O_STK in *. lia.
+Qed.
+
 Section Inv.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.
@@ -816,12 +824,15 @@ Section Inv.
   Qed.
 
   (* ---- Hinv_frame ---- *)
-  Theorem inv_frame : forall s m m', INVk s m -> PfrN m m' -> INVk s m'.
+  Theorem inv_frame_r : forall s m m', INVk s m -> PfrN m m' -> INVk s m'.
   Proof.
     intros s m m' (Hn & Hc & Hcp & Hh & g & Hg & R) F.
     destruct (ex_frame (GPs s) m m' (conj Hn (conj Hc (ex_intro _ g (conj Hg R)))) F) as (Hn' & Hc' & g' & Hg' & R').
     exact (conj Hn' (conj Hc' (conj Hcp (conj (hl_frame s m m' Hh (proj1 F)) (ex_intro _ g' (conj Hg' R')))))).
   Qed.
+
+  Theorem inv_frame : forall s m m', INVk s m -> BhvStep.PfkN lp pool oc bcc m m' -> INVk s m'.
+  Proof. intros s m m' H F. exact (inv_frame_r s m m' H (pfk_r _ _ _ _ _ _ F)). Qed.
 
   (* ---- Hinv_cur ---- *)
   Theorem inv_cur : forall s m, INVk s m -> cur m.
@@ -964,7 +975,7 @@ Section Inv.
   Theorem invx_frame : forall s m m', INVxk s m -> PfrN m m' -> INVxk s m'.
   Proof.
     intros s m m' (A & B) F.
-    split; [ intros E; exact (ex_frame GPN m m' (A E) F) | intros N; exact (inv_frame s m m' (B N) F) ].
+    split; [ intros E; exact (ex_frame GPN m m' (A E) F) | intros N; exact (inv_frame_r s m m' (B N) F) ].
   Qed.
 
   (* freeing a block born after the entry *)

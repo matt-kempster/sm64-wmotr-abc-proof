@@ -13,7 +13,7 @@
 (* camera 2, mario_actions_cutscene 2, object_list_processor 1,          *)
 (* obj_behaviors_2 1), every one re-checked against the generated AST by *)
 (* one vm sweep (ot_walk_ok).  The SafeB-classified globals are every     *)
-(* linked variable outside non_safeb_syms (premise Hgs; any SafeB_wit-    *)
+(* linked variable outside nonsafe_all (premise Hgs; any SafeB_wit-       *)
 (* shaped SafeB meets it, obj_gs_safe_wit).                               *)
 (*                                                                        *)
 (* The leaves (section 3):                                                *)
@@ -75,11 +75,11 @@ Proof.
 Qed.
 
 (* the SafeB-classified globals are SafeB in every SafeB_wit-shaped SafeB
-   whose permitted symbols are those outside non_safeb_syms (BootMWF's
+   whose permitted symbols are those outside nonsafe_all (BootMWF's
    SafeB_boot, StartSat's SB1 / SBw) *)
 Lemma obj_gs_safe_wit : forall lp objblks x b,
     mem_id x obj_gs = true -> Genv.find_symbol (lp_ge lp) x = Some b ->
-    SafeB_wit lp objblks (fun id => mem_id id non_safeb_syms = false) b.
+    SafeB_wit lp objblks (fun id => mem_id id nonsafe_all = false) b.
 Proof.
   intros lp objblks x b Hx Hs. right. exists x. split; [ left; exact (obj_gs_not_nonsafe _ Hx) | exact Hs ].
 Qed.
@@ -116,7 +116,7 @@ Section OK.
   (* the labeled audio premise (TRUST 4.1), as GOAL 1 carries it *)
   Hypothesis Hls : FloorsSurface.call_pres_ext lp bm (fun m => AGates.ctl_a_clear m bm) MWF
                      audio_external._load_sequence.
-  (* every linked variable outside non_safeb_syms is a SafeB block
+  (* every linked variable outside nonsafe_all is a SafeB block
      (obj_gs_safe_wit: any SafeB_wit-shaped SafeB) *)
   Hypothesis Hgs : forall x b, mem_id x obj_gs = true -> Genv.find_symbol ge x = Some b -> SafeB b.
   (* THE OPEN LEAVES (section header): each keeps the carried facts at its

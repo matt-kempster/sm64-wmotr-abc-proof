@@ -412,6 +412,15 @@ Proof.
   congruence.
 Qed.
 
+(* no audio block's name is outside the level cells' read set *)
+Lemma lvl_rd_na : forall id, existsb (Pos.eqb id) lvl_rd_ids = false -> mem_id id maud_ids = false.
+Proof.
+  intros id H. apply not_true_iff_false. intros E. apply not_true_iff_false in H. apply H.
+  assert (T : forallb (fun x => existsb (Pos.eqb x) lvl_rd_ids) maud_ids = true) by (vm_compute; reflexivity).
+  unfold mem_id in E. apply existsb_exists in E as (y & Hy & E). apply Pos.eqb_eq in E. subst y.
+  exact (proj1 (forallb_forall _ _) T id Hy).
+Qed.
+
 Lemma gs_parts : forall id, gs_ok id = true ->
   existsb (Pos.eqb id) core_ids = false /\ existsb (Pos.eqb id) lvl_rd_ids = false
   /\ mem_id id ObjExtBodies.mwf_syms = false
@@ -474,11 +483,12 @@ Section GS.
      target (2026-11-03) *)
   Lemma safe_store_g : forall g bg ch z v m1 m2,
       mem_id g ObjExtBodies.mwf_syms = false -> Genv.find_symbol G g = Some bg ->
+      ~ maud_blk G maud_ids bg ->
       (SafeB bg -> forall bb oo, v = Vptr bb oo -> SafeB bb) ->
       Mem.store ch m1 bg z v = Some m2 ->
       mem_ok_lp bm MWF m1 -> mem_ok_lp bm MWF m2.
   Proof.
-    intros g bg ch z v m1 m2 Hg Hfs Hsv Hst (Hvb & Hsat & HM).
+    intros g bg ch z v m1 m2 Hg Hfs Hna Hsv Hst (Hvb & Hsat & HM).
     pose proof Hsp as Hsp0. pose proof Hsp as (init & _ & Hbm & Hbc & _).
     assert (Hne : forall id b, mem_id id ObjExtBodies.mwf_syms = true ->
                  Genv.find_symbol G id = Some b -> bg <> b)
@@ -516,6 +526,7 @@ Section GS.
         * apply (R7 b ofs b' o' Hs). cbn.
           rewrite <- Hld. symmetry.
           eapply Mem.load_store_other; [ exact Hst | exact Hdis ].
+      + exact (maud_w_store_other _ _ _ _ _ _ _ Hst Hna).
   Qed.
 
   (* mem_ok across an int store into a dynamic block (past every global):
@@ -561,6 +572,7 @@ Section GS.
         * apply (R7 b ofs b' o' Hs). cbn.
           rewrite <- Hld. symmetry.
           eapply Mem.load_store_other; [ exact Hst | exact Hdis ].
+      + apply (maud_w_store_np _ _ _ _ _ _ _ Hst). intros bb oo E. discriminate E.
   Qed.
 
   (* THE GLOBAL STORE: everything of Pobjl but obj_w, and the store's
@@ -587,7 +599,7 @@ Section GS.
     assert (Ngp : bgp <> bg)
       by (refine (symne _ _ _ _ Hgp Hs (not_eq_sym (ne_of_ex _ _ _ Hx _))); apply In_of_ex; vm_compute; reflexivity).
     split.
-    { exact (safe_store_g id bg ch z v m m2 Hmw Hs (fun Hsb bb oo E => proj2 (Hv bb oo E) Hsb) St Ok). }
+    { exact (safe_store_g id bg ch z v m m2 Hmw Hs (maud_sym _ _ _ (lvl_rd_na id Hl) Hs) (fun Hsb bb oo E => proj2 (Hv bb oo E) Hsb) St Ok). }
     split.
     { pose proof Hphi as (_ & _ & _ & Hf & _).
       pose proof Hf as (Hgn & (d & FWF) & FD).
@@ -822,7 +834,7 @@ Section CK.
     assert (Nbm : bm <> bx) by exact (NX _ _ Hbm_sym eq_refl).
     split.
     { exact (ObjExtBodies.safe_store_pres lp bm bc oc0 SafeB hsp SC._gDynamicSurfacePartition bx Mint32 (8 * w)
-               _ m m2 ltac:(vm_compute; reflexivity) Sbx (fun bb oo E => False_ind _ (vint_np Int.zero bb oo E)) St Ok). }
+               _ m m2 ltac:(vm_compute; reflexivity) Sbx (maud_sym _ SC._gDynamicSurfacePartition _ eq_refl Sbx) (fun bb oo E => False_ind _ (vint_np Int.zero bb oo E)) St Ok). }
     split; [ exact (phiw_keep3 lp m m2 bx Sbx Hnb Hperm Hld Hbx bm Hbm_sym CLk Hphi) | ].
     split.
     { pose proof Ok as (_ & _ & HM). pose proof HM as (_ & _ & R2 & _).

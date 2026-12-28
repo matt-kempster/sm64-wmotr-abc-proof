@@ -310,8 +310,9 @@ Hypothesis Hclear : step Sb Sc OLP._clear_dynamic_surfaces.
 (* ring 11 (coin formations), then ring 9: the lids (LidUpd.upd_hold), the
    boxes (BoxEntry.box_hold_ow), coin formations.  The walk needs a cursor (header, 3).
    PROVED: HoldWalk.terrain_hold, given HeightFrame.Hobj_step_terrain (its Hterow) *)
-Variable EX : mem -> Prop.
-Definition X5 (i : stg) (m : mem) : Prop := HH i m /\ EX m.
+(* it knows the stage: the red coins are all active but at Sn1 (NonTerWalk.rls) *)
+Variable EX : stg -> mem -> Prop.
+Definition X5 (i : stg) (m : mem) : Prop := HH i m /\ EX i m.
 Hypothesis Hterrain : OP.call_rel G (fun m => AA Sc m /\ X5 Sc m) (HH St) OLP._update_terrain_objects.
 (* gate -> gMarioPlatform = NULL; and it moves only gMarioStates *)
 Hypothesis Hplatform : step St Sn0 OLP._apply_mario_platform_displacement.
@@ -365,8 +366,8 @@ Hypothesis Htsend : forall b le m t le' m' out v, fblk b -> A m -> HH Sp m -> rd
 (* a private frame block's alloc, stores and free do not show *)
 (* EX through the other 26 components *)
 Hypothesis Hex : forall b j, fblk b -> (j < 27)%nat -> j <> 16%nat ->
-  OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ X5 (fro j) m) EX (nth j cps Sskip).
-Hypothesis Hexb : forall b m m', fblk b -> A m -> EX m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> EX m'.
+  OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ X5 (fro j) m) (EX (nth j ends Se)) (nth j cps Sskip).
+Hypothesis Hexb : forall i b m m', fblk b -> A m -> EX i m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> EX i m'.
 Hypothesis Hblind : forall b m m' i, fblk b -> A m -> HH i m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> HH i m'.
 Hypothesis Hablind : forall b m m', fblk b -> A m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> A m'.
 (* the spine's half, the rows of ObjPhase.uo_keeps, piece by piece; the two
@@ -633,7 +634,7 @@ Proof.
   destruct (Hfresh _ _ _ HA Hal) as (Fb & N0 & N1 & HA1).
   assert (HB1 : X5 Sb ma).
   { assert (Un : Mem.unchanged_on (fun b' _ => b' <> b1) m ma) by (apply (Mem.unchanged_on_implies (fun _ _ => True)); [ exact (Mem.alloc_unchanged_on _ _ _ _ _ _ Hal) | intros; exact I ]).
-    exact (conj (Hblind b1 m ma Sb Fb HA (proj1 HB) N0 Un) (Hexb b1 m ma Fb HA (proj2 HB) N0 Un)). }
+    exact (conj (Hblind b1 m ma Sb Fb HA (proj1 HB) N0 Un) (Hexb _ b1 m ma Fb HA (proj2 HB) N0 Un)). }
   match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ => rewrite cps_body in Hx; rename Hx into X end.
   assert (Pz : forall j, (0 <= j < 0 + 27)%nat -> OP.srel G (OP.uo_env b1) (Z5 b1 j) (Z5 b1 (S j)) (nth j cps Sskip)).
   { intros j Hj x1 x2 x3 x4 x5 x6 X0 E0. exact (conj (piece_a b1 j Fb Hj x1 x2 x3 x4 x5 x6 X0 E0) (piece5 b1 j Fb Hj x1 x2 x3 x4 x5 x6 X0 E0)). }
@@ -645,7 +646,7 @@ Proof.
   destruct (R _ _ _ _ _ _ (conj (conj HA1 (conj (Mem.valid_new_block _ _ _ _ _ Hal) N1)) HY0) X) as ((HA2 & _ & Hn2) & HB2 & _).
   match goal with Hfr : Mem.free_list _ _ = Some _ |- _ => change (blocks_of_env G (OP.uo_env b1)) with [(b1, 0, 240)] in Hfr; apply OP.free_list_one in Hfr; rename Hfr into Hfree end.
   assert (Un : Mem.unchanged_on (fun b' _ => b' <> b1) _ m') by (apply (Mem.free_unchanged_on _ _ _ _ _ _ Hfree); intros i _ N; exact (N eq_refl)).
-  exact (conj (Hablind b1 _ _ Fb HA2 Hn2 Un) (conj (Hblind b1 _ _ Se Fb HA2 (proj1 HB2) Hn2 Un) (Hexb b1 _ _ Fb HA2 (proj2 HB2) Hn2 Un))).
+  exact (conj (Hablind b1 _ _ Fb HA2 Hn2 Un) (conj (Hblind b1 _ _ Se Fb HA2 (proj1 HB2) Hn2 Un) (Hexb _ b1 _ _ Fb HA2 (proj2 HB2) Hn2 Un))).
 Qed.
 
 (* ---- 7. the two conclusions ---- *)
@@ -685,8 +686,8 @@ Qed.
 (* gAreaUpdateCounter++ *)
 Hypothesis Hcounter : forall le m t le' m' out, A m -> HH Sb m ->
   exec_stmt function_entry2 G empty_env le m OP.auo_counter t le' m' out -> A m' /\ HH Sb m'.
-Hypothesis Hexc : forall le m t le' m' out, A m -> HH Sb m -> EX m ->
-  exec_stmt function_entry2 G empty_env le m OP.auo_counter t le' m' out -> EX m'.
+Hypothesis Hexc : forall le m t le' m' out, A m -> HH Sb m -> EX Sb m ->
+  exec_stmt function_entry2 G empty_env le m OP.auo_counter t le' m' out -> EX Sb m'.
 Theorem objects_hold : forall m m', A m -> X5 Sb m -> OP.objects_call lp m m' -> A m' /\ X5 Se m'.
 Proof.
   intros m m' HA HB (t & vr & E). inv E.
@@ -743,9 +744,9 @@ Definition HBX (m : mem) : Prop := X5 Sb m \/ endg m.
 Definition slice (m m' : mem) : Prop := PollFlank.srd_call lp m m' \/ MidKeep.mid_call lp m m'
   \/ (PollFlank.pif_a_real G m = false /\ PollFlank.rci_call lp m m') \/ RST m m' \/ RenderFlank.render_call lp bm m m'.
 Hypothesis Hend : forall m m', Fw m -> endg m -> slice m m' -> endg m'.
-Hypothesis Hexs : forall m m', Fw m -> X5 Sb m -> slice m m' -> EX m' \/ endg m'.
-Hypothesis Hexpre : forall m m', Fw m -> X5 Sb m -> LevelFlank.level_pre_call lp m m' -> EX m'.
-Hypothesis Hexpost : forall m m', Fw m -> X5 Se m -> LevelFlank.level_post_call lp m m' -> EX m' \/ endg m'.
+Hypothesis Hexs : forall m m', Fw m -> X5 Sb m -> slice m m' -> EX Sb m' \/ endg m'.
+Hypothesis Hexpre : forall m m', Fw m -> X5 Sb m -> LevelFlank.level_pre_call lp m m' -> EX Sb m'.
+Hypothesis Hexpost : forall m m', Fw m -> X5 Se m -> LevelFlank.level_post_call lp m m' -> EX Sb m' \/ endg m'.
 Lemma slice_hold : forall m m', Fw m -> HBX m -> slice m m' -> HBX m'.
 Proof.
   intros m m' F [H | H] S; [ | right; exact (Hend m m' F H S) ].

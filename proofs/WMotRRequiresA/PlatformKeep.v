@@ -166,7 +166,7 @@ Section Link.
       by (intros b Hb; unfold Mem.valid_block in *; exact (Plt_Ple_trans _ _ _ Hb NB)).
     split; [ exact (Hval _ Hv) | split ].
     - intros v Hl. apply Hs. rewrite <- Hl. symmetry. apply LM. left. cbn. lia.
-    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm m m'); [ exact Hval | | | | exact HM ].
+    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm m m'); [ exact Hval | | | | | exact HM ].
       + intros v Hl. apply R1. rewrite <- Hl. symmetry. apply LM. left. cbn. lia.
       + intros ch b ofs v Hrow Hl. rewrite <- Hl. symmetry.
         destruct Hrow as [ (-> & Hc') | Hrow ].
@@ -189,6 +189,9 @@ Section Link.
         * exact (PD6 _ _ _ _ Hl).
         * rewrite (LD _ _ _ NbD (safeb_not_bm lp init bm bc oc0 SafeB Hspawn HSafeB_syms b Sb)) in Hl.
           exact Hl.
+      + apply maud_w_syms. intros ch id b z Hin Hs'.
+        destruct (sym_apart bD _ _ HbD Hs' (ltac:(apply (maud_ids_ne _ _ Hin); reflexivity)) (ltac:(apply (maud_ids_ne _ _ Hin); reflexivity))) as (N1 & N2).
+        exact (LD ch b z N1 N2).
   Qed.
 
   Theorem plat_a_down : forall m m',

@@ -1053,6 +1053,7 @@ Section PR.
         apply (LD ch b z N1 N2 (or_introl Nb)). destruct OBJ as [-> | (oo' & Hl & ->)]; [left; exact N1 |].
         change FFW_OBJ with MARIOOBJ_OFF in Lo1. rewrite Hl in Lo1. injection Lo1 as E1 E2. rewrite <- E1, <- E2 in O.
         destruct O as [O | O]; [left; exact O | right]. unfold MarioFoot.ocell in O. lia.
+      - left. vm_compute. reflexivity.
       - intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
         destruct Ho as [-> | [-> | ->]]; hside.
     Qed.

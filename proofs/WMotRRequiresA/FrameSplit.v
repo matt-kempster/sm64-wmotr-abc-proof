@@ -1362,6 +1362,7 @@ Section FrameSplit.
     - intros ch' b z _ _ _ H. apply (Mem.load_store_other _ _ _ _ _ _ Hst). unfold ocell, O_INTERACT_STATUS, RAW_OFF in *.
       destruct H as [N | H]; [left; exact N | right].
       destruct Hlo as [(-> & ->) | (-> & ->)]; cbn [size_chunk]; lia.
+    - left. reflexivity.
     - intros o _. apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. exact (not_eq_sym Hmb).
   Qed.
 

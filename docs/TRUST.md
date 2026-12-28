@@ -32,14 +32,18 @@ Most important first.
 1. **The whole-frame theorems say nothing yet.** GOAL 2 (`wmotr_noA_height_bound_linked12`), its star
    form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1 (`noA_never_flying_frame_linked12`)
    are proved *from* the same list of open rows,
-   and one part of those rows is **known to be false as stated**: it covers states the game never
-   reaches, and fails on them. A theorem with a false premise is empty. The known false part is
-   Mario's own update (`bhvMario`@9), inside the object rows: nothing says that a pole or cannon in
-   Mario's collided list is a live object.
-   Until it is restated and proved, none of these theorems is a result about the game.
+   and several parts of those rows are **known to be false as stated**: they cover states the game never
+   reaches, and fail on them. A theorem with a false premise is empty. Proved or repaired on a branch, not here
+   yet: `native_res_on` at the sites that
+   spawn objects, and at Mario's update (a deleted object that still looks like a pole). A review of every row on
+   2026-12-28 found, by reading, about a dozen more: `native_res_on` at the exclamation box, the cannon lid, red
+   coins, coin formations, the 1-Up trigger, the walking 1-Ups and caps, and Mario's update; and the wording of
+   `Hls` and of the DMA row in `Hdma_floor`. The box, the lid, the walking 1-Ups and the caps are repaired by asking
+   their whole update from its start (`Hobj_turns`, 0.7). Each has a planned repair by a true fact, most of them already carried.
+   Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
-   update, Mario's included (45 native call sites, plus the code around them), and the camera's effect on Mario's
+   update, Mario's included (17 native call sites, and 7 scripts' whole updates), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
@@ -65,8 +69,8 @@ Most important first.
 9. **The usual foundations**: Rocq, CompCert's definition of C, `clightgen`, and the decompilation
    being the ROM (sections [1](#1-foundations) and [2](#2-from-the-rom-to-the-c-we-verify)).
 
-**What does hold today without a premise known to be false:** the narrow GOAL 1 theorem
-`noA_no_spawn_never_flying_linked12`. It covers repeated calls of Mario's own update function,
+**What does hold today:** the narrow GOAL 1 theorem `noA_no_spawn_never_flying_linked12`. None of its
+premises is known to be false. The theorem covers repeated calls of Mario's own update function,
 `execute_mario_action`, with no object, level, camera or controller code in between. It rests on
 item 8's audio, OS / DMA and `sqrtf` rows and on the starting state being well formed.
 
@@ -81,13 +85,13 @@ those marked †.
 | `H12` † | The program is the link of our 53 generated files. Such a link exists (`Linked12Sat`) | 4.1 |
 | `Hbm_sym`, `Hbc_sym`, `Hoc0` † | Names for Mario's block and the controller block. Not assumptions about the game | – |
 | `HSafeB_syms` † | Which blocks Mario's pointers may reach | 4.4 |
-| `Hls` † | `load_sequence` (audio) keeps to audio memory | 4.1 |
+| `Hls` † | `load_sequence` (audio) keeps to audio memory, if the pointers there do | 4.1 |
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
-| `Hdma_anim` | DMA delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **Known false in part (`bhvMario`@9)** | 0.7, 0.3 |
-| `Hmario_turn` | One update of Mario keeps the lid rule | 0.7 |
-| `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root | 3.5 |
+| `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
+| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (17 call sites; Mario and 6 other scripts are in the next row). | 0.7, 0.3 |
+| `Hobj_turns` | The **whole update** of 7 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole, the wing cap, the bob-omb buddy, and **Mario** | 0.7, 0.3 |
+| `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w`, `lid_rule` | The starting state is well formed | 0.4 |
 | Condition on the run: `pif_a_real` is false every frame († `a_pressed_real`) | No A | 0.1 |
@@ -133,7 +137,7 @@ those marked †.
   its conclusion straight off the object invariant `obj_w`. The open rows **carry the coin**: they
   assume that each piece of code keeps `obj_w`, so keeps coin #2 uncollected. The rows with the
   content are:
-  - Mario's update leaves coin #2 alone (`native_res_on` at `bhvMario` command 9);
+  - Mario's update leaves coin #2 alone (`Hobj_turns`, his whole update);
   - red coins and hidden stars keep the count right (`bhvRedCoin` 10, `bhvHiddenRedCoinStar` 2 and 5);
   - the render walk, which keeps `obj_w` by definition of a step (`seg_rest_spec`, 0.5).
 - **Height does part of the work.** `obj_w` says no object Mario is touching is coin #2 (`mc2_ok`).
@@ -292,7 +296,7 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 **Mario's actions: PROVED** (`NaSplit.naFA_proved`; the row `Hseg_na_open` is gone). Precisely: the calls
 `execute_mario_action` makes keep the invariant, *given that the invariant holds* when they start.
 **This does not make Mario's code premise-free.** The game runs `execute_mario_action` inside Mario's object
-update (`native_res_on` at `bhvMario`, command 9), and that whole update is still assumed to keep the object
+update (`Hobj_turns`), and that whole update is still assumed to keep the object
 invariant: coin #2, stars, water objects, his object's y (see "Objects" below).
 
 | Piece | Status |
@@ -306,14 +310,25 @@ that Mario's floor and every loaded surface lie in the surface pool, and that Ma
 (`PoolData.pool_w`, in `FfWorld.ffw`). It is checked at the starting state and
 after the first real frame (`PoolFrame.v`). The open object and camera rows must now keep it too.
 
-**Objects: `Hobj_cou_t` and `Hobj_cou_nt`.** One object's update (`cur_obj_update`) keeps the
+**Objects: `Hobj_cou_t`, `Hobj_cou_nt` and `Hobj_turns`.** One object's update (`cur_obj_update`) keeps the
 invariant, for terrain objects and for all others. The object loops, the behavior-script
 interpreter, and the clearing, collision, unloading and platform stages are PROVED. What remains:
 
-- **`native_res_on`**: 28 call sites where a behavior script calls a C function that needs its own
-  proof (`NativeSweep.open_counts`; 23 of 74 sites are dead and 23 are proved). Mario's own update,
-  `bhv_mario_update`, is one of them: the proved part of Mario's frame covers only
-  `execute_mario_action` inside it. The hard obligations here:
+- **`Hobj_turns`** (2026-12-28, `TurnRow.turns_ter`, `turns_nt`): for 7 scripts (`TurnTab.turn_scripts`: the
+  exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole, the wing cap, the bob-omb buddy,
+  Mario) **the whole update is assumed**, script commands and all, not only its native calls. It is assumed
+  only from memories where such an update starts in the object loops, with the lid rule true there: the box
+  and the lid stand at home, the surface counters are in range, `gGfxPoolEnd` points into `gGfxPools`. The
+  same scripts' native rows were false on phantom states, because they did not know these facts.
+  A box or a lid is asked only outside a time stop (in one it is frozen, proved). At
+  Mario's turn every listed red coin is still active (`ListRel.red_live`, part of the lid rule: proved at the
+  start and kept by the proved code), so no finished coin is among the objects he touches.
+- **`native_res_on`**: 17 call sites (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`) where a behavior
+  script calls a C function that needs its own proof. Of the 28 open sites (`NativeSweep.open_counts`), 9
+  belong to the 7 scripts above, and 2 to the normal cap, a script that no listed object runs (`TurnTab.never_scripts`, by
+  the lid rule), which needs no row. The hard obligations, here and in `Hobj_turns` (Mario's own update,
+  `bhv_mario_update`, is in the latter: the proved part of Mario's frame covers only
+  `execute_mario_action` inside it):
   - Mario's own update (behavior `bhvMario`, command 9) must leave coin #2 uncollected; part of that is
     proved (0.3).
   - Four functions must be shown to spawn no star: the hidden red-coin star's init and loop, the
@@ -325,10 +340,9 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
-- **`bhvMario`@9 is false as stated** (found 2026-12-27 by reading; older than the change below). The
-  invariant says only that Mario's collided objects are pool slots. On a state the game never reaches, one is
-  a free slot with a pole's fields: Mario grabs it, and the invariant's "the pole or cannon Mario uses is
-  a listed one that runs its script" fails. The repair: a collided pole or cannon is in the object lists.
+- **Mario and a free slot that looks like a pole** (found 2026-12-27, by reading; repaired): the invariant now
+  says that a collided object with a pole's or cannon's type is active, so it is listed (`ObjWorld.nc2`,
+  `pca_ok`). Before, Mario's row was false on a state the game never reaches.
 - **A script's spawn into a free slot** (was the row `sc_rest`, false as stated) is now PROVED: no surface
   and not `gMarioPlatform` names the slot (lid rule), and it is not the pole or cannon Mario uses. For that the
   invariant says two things more: that object is in the lists, and a listed pole or cannon is active
@@ -336,12 +350,12 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
 
-**The lid rule: `Hmario_turn`** (2026-12-27, `HoldReal.lid_rule`). A cannon lid that
+**The lid rule** (`HoldReal.lid_rule`; no longer a premise). A cannon lid that
 goes away could leave `gMarioPlatform` or a surface naming its freed slot. The rule excludes that:
 Mario is not on a lid that despawns, every slot a surface names is in the surface list, and
 `gMarioPlatform` is NULL or a listed object. The run carries it beside the object invariant, and an
-object's update may assume it (`HoldAll.objects_all`). Every part of the frame but Mario's own update
-is proved to keep it, given 0.5's statement about drawing. The boxes' and the lids' updates are proved
+object's update may assume it (`HoldAll.objects_all`). Every part of the frame is proved to
+keep it, given 0.5's statement about drawing; Mario's own update is `EmaRow.mario_turn_real`. The boxes' and the lids' updates are proved
 (`HoldTerX`).
 
 The code of `cur_obj_update` before and after the script is proved, not assumed (`PreKeep.v`,
@@ -384,8 +398,7 @@ That is true of the two kinds of solid object in WMotR (`AngleVelCensus`). But a
 deletes itself while its surface is still loaded. If Mario stood on it, his platform pointer would be
 left on a freed slot that a spinning box fragment could take. The lid rule says he does not stand on such
 a lid, and the object rows may now assume its surface part (`ObjStep.NX`). It used to be argued by hand,
-and the box's part of `native_res_on` was false without it (`docs/spawn-pool-plan.md`, section 3). What
-is left of the argument is `Hmario_turn`.
+and the box's part of `native_res_on` was false without it (`docs/spawn-pool-plan.md`, section 3).
 
 ### Row 0.8: the level data
 
@@ -411,8 +424,8 @@ Remaining trust, by letter:
 - **(e)** retired: not used.
 - **(f) Animation data.** The handstand animation raises Mario by up to 174 units, PROVED from the
   decomp's data (`PoleAnim.handstand_y_bound`). ASSUMED (approved, `Hdma_anim`,
-  `OsDmaFloor.pi_dma_anim_spec`): the ROM holds those bytes in that layout, and DMA copies them
-  unchanged. Tethered by real frames that load animations (5.1).
+  `DmaContent.pi_dma_anim_read_spec`): the ROM holds those bytes in that layout, and a DMA read
+  (ROM to RAM, the only direction `dma_read` asks for) copies them unchanged. Tethered by real frames that load animations (5.1).
 
 ### Row 0.9: who writes Mario's height
 
@@ -598,6 +611,7 @@ Classes:
 | `bcopy` | Copies n bytes and changes nothing else |
 | `sqrtf` | Changes no memory (`FpuFloor.sqrtf_spec`) and does not return a pointer (`ExtInert.sqrtf_float`) |
 | `sqrtf`, value | On zero or a positive normal number it *can* return the correctly rounded root (`FpuValue.sqrtf_value`; it is one machine instruction). Used by the example runs (0.4, 5.2), and by the capstones for the lid rule (`Hsqrtf_val`) |
+| `sqrtf` of +infinity or NaN | +infinity, or some NaN (`SqrtIeee.sqrtf_ieee`, approved 2026-12-27). This is the capstones' `Hsqrtf_val`; it implies the value clause above. On a NaN the console traps instead of returning |
 
 `osPiStartDma` on Mario's animation data also copies the ROM's bytes exactly: 0.8(f). The first six
 rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or freed.
@@ -626,21 +640,22 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
 - **What is not:** the audio thread and music loader, most of the renderer, geometry layouts, other
   levels, `main.c`, `mario_misc.c` and `shadow.c`.
 - **Believe:** `load_sequence` (`audio/load.c`), the one unlinked game function a premise names
-  (`Hls`), behaves as follows:
-  - It keeps GOAL 1's facts about Mario.
-  - GOAL 2 adds (`AudioInv.ls_frame_ai`): if audio memory points only into audio memory, the call
-    changes only audio memory and keeps that so. The condition is proved at the start
-    (`AudioBoot.audio_inv_boot`) and carried through every phase.
-- **Status:** ASSUMED, from reading the US version of the audio code. The proved start is an all-zero
-  audio state, since the audio driver never runs in the model, so it is no evidence about the real
+  (`Hls`, which is `AudioInv.ls_frame_ai`), behaves as follows: if the pointers in audio memory
+  point only into audio memory (into `gSequenceChannelNone` only at its start), the call changes
+  only audio memory and keeps that so.
+- **Status:** ASSUMED, from reading the US version of the audio code.
+- **The condition** is part of GOAL 1's invariant (`MWFReal.MWF_real`, clause R15), so every theorem
+  asks it of the start and carries it. R15 also asks that no block the call writes is one Mario's
+  pointers may reach (`SafeB`); `HSafeB_syms` does not say this. Both hold of the boot memory
+  (`BootMWF.boot_mwf`) and are to hold of the GOAL 2 start (`StartSat`). There the audio state is
+  all zero, since the audio driver never runs in the model, so this is no evidence about the real
   driver.
-- **Caveat (unverified):** only the second half has the "audio points into audio" condition. The first
-  half, which is all of narrow GOAL 1's audio premise, is stated for every memory satisfying GOAL 1's
-  invariant. An older, unconditioned version of the second half was found false on phantom states.
-  Whether the first half has the same flaw has not been checked.
+- **PROVED, formerly assumed:** that `load_sequence` keeps GOAL 1's facts about Mario
+  (`AudioInv.ls_first_half`). As a premise it was false: it covered memories whose audio pointers
+  aim at Mario.
 - **Also open:** `sequence_player_disable`, another unlinked audio function, would need the same
   treatment if WMotR can reach it.
-- **PROVED, formerly assumed:** every other external call GOAL 1 used, now walked from its real body
+- **Also PROVED, formerly assumed:** every other external call GOAL 1 used, now walked from its real body
   (`AudioBodies`, `MenuBodies`, `SpawnBodies`, `CameraModeBody`, `SaveDoSaveBody`, `PrintBodies`,
   `GraphNodeBodies`, `ObjHelpersBodies`, `MathBodies`, `LptBody`, `WLExempt`).
 - **Would remove it:** linking and walking `load.c`, `heap.c`, `seqplayer.c` and `playback.c`.
@@ -662,7 +677,8 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
 ### Row 4.4: proof vocabulary in the statement
 
 - **Believe:** that you can read the statement. Some conditions use internal terms:
-  - `MWF_real`: memory around Mario is well formed (pointers valid, tables at their boot values).
+  - `MWF_real`: memory around Mario is well formed (pointers valid, tables at their boot values), and
+    audio memory points only into itself (4.1).
   - `SafeB`: the set of memory blocks Mario's pointers may lead to.
   - `HSafeB_syms`: that set excludes Mario's own block, the controllers, and a list of plain-data
     globals. It includes the behavior scripts and a few pointer globals.

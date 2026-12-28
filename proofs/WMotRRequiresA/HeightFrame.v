@@ -75,12 +75,12 @@ From SM64.Proofs Require Import FrameCalls FrameSplit AirSplit AutoSplit.
 From SM64.Proofs.WMotRRequiresA Require Import ProRows NaSplit.
 From SM64.Proofs.WMotRRequiresA Require ObjVmSwap MovLeaves StatLeaves IntLeaves.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld FfRow AhwRow KbRow FpuFloor ExtInert.
-From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv.
+From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv DmaContent.
 From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld PlatformKeep PollFlank.
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
 From SM64.Proofs.WMotRRequiresA Require FpuValue ObjStores.
-From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal.
+From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow TurnRow.
 From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
@@ -647,19 +647,17 @@ Section HeightLinked12.
      set_camera_mode reached from mario.c is a pinned rest case; its gated
      body row Hscm_body_real is PROVED in NoAImpliesNoFlyTwelve from the
      real camera.c body (CameraModeBody, 2026-10-23).  No longer a row. *)
-  (* THE ONE OPEN AUDIO PREMISE of GOAL 1's surface (labeled, TRUST 4.1; the
-     audio link, 2026-10-23): load_sequence (audio/load.c, not linked) keeps
-     the carried facts.  GOAL 1's audio rows (Hpres_sta_ext, Hsss, the audio
-     entries of the obj / cut / warp / floors lists) are PROVED from the real
-     audio/external.c and sound_init.c bodies (AudioBodies).
-     SCOPED (2026-11-02): its footprint half is AudioInv.ls_frame_ai (from an
-     AudioInv memory the call changes only the ls_ids blocks and keeps
-     AudioInv), no longer the unscoped LsContract.ls_frame (FALSE as
-     stated).  PhiW's lvl_w carries AudioInv (FfWorld.aud_w), so the one
-     frame call that reaches load_sequence on the spine
-     (mario_update_hitbox_and_cap_model's cap music, NaSplit.hitbox_row)
-     starts from it. *)
-  Hypothesis Hls : AudioInv.ls_contract_ai lp bm (NoA_real bm) MWF.
+  (* THE ONE OPEN AUDIO PREMISE (labeled, TRUST 4.1): load_sequence
+     (audio/load.c, not linked), called from an AudioInv memory, changes only
+     the ls_ids blocks and keeps AudioInv.  GOAL 1's MWF_real carries AudioInv
+     (R15, 2026-12-28), as PhiW's lvl_w does (FfWorld.aud_w).  GOAL 1's audio
+     rows (Hpres_sta_ext, Hsss, the audio entries of the obj / cut / warp /
+     floors lists) are PROVED from the real audio/external.c and sound_init.c
+     bodies (AudioBodies). *)
+  Hypothesis Hls : AudioInv.ls_frame_ai lp.
+  (* it keeps GOAL 1's carried facts: PROVED from its footprint *)
+  Lemma Hls_row : FloorsSurface.call_pres_ext lp bm (NoA_real bm) MWF audio_external._load_sequence.
+  Proof. exact (AudioInv.ls_first_half lp bm bc oc0 SafeB Hls Hbm_sym Hbc_sym). Qed.
   (* load_patchable_table: PROVED from its real memory.c body and dma_read's
      (LptBody), down to the libultra DMA calls, whose effect is the
      hardware/OS floor spec (OsDmaFloor, TRUST 3.5). *)
@@ -905,9 +903,9 @@ Section HeightLinked12.
      world carries the animation state (AnimWorld.anim_w, in Phi / fworld)
      that those walks start from.  The premise this needs is below. *)
   (* TRUST 0.8(f), APPROVED: the PI DMA copies the ROM bytes of
-     gMarioAnims into the animation buffer (OsDmaFloor.pi_dma_anim_spec;
+     gMarioAnims into the animation buffer (DmaContent.pi_dma_anim_read_spec;
      it replaced the hypothesis Hauto_rest, the two top-of-pole cases) *)
-  Hypothesis Hdma_anim : OsDmaFloor.pi_dma_anim_spec.
+  Hypothesis Hdma_anim : DmaContent.pi_dma_anim_read_spec.
   (* (find_ceil's height: formerly the open premise Hceil, which was FALSE
      as stated -- it allowed a dangling *pceil; now PROVED,
      CeilHeight.fc_height, from the walker's live-local pceil) *)
@@ -959,7 +957,7 @@ Section HeightLinked12.
     intros b fd m c t m' vres Hs Hff Hev Hc Hok.
     exact (UpdateCameraBody.update_camera_pres lp H12 bm bc oc0 SafeB HSafeB_syms
              (NoAImpliesNoFlyTwelve.Hspawn lp H12 bm bc oc0 Hbm_sym Hbc_sym Hoc0)
-             Hsqrtf Hdma_floor (proj1 Hls) b fd m c t m' vres Hs Hff Hev Hc Hok).
+             Hsqrtf Hdma_floor Hls_row b fd m c t m' vres Hs Hff Hev Hc Hok).
   Qed.
 
   (* the automatic dispatcher's cases: all twelve proved *)
@@ -982,7 +980,7 @@ Section HeightLinked12.
     /\ chase_safe_stmt bm SafeB MWF /\ store_safe_stmt lp bm SafeB MWF.
   Proof.
     exact (frame_call_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-             Hsqrtf (proj1 Hls) Hdma_floor).
+             Hsqrtf Hls Hdma_floor).
   Qed.
 
   Lemma air_leaves :
@@ -991,7 +989,7 @@ Section HeightLinked12.
       body_pres lp (NoA_real bm) MWF bm f.
   Proof.
     exact (air_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-             Hsqrtf (proj1 Hls) Hdma_floor).
+             Hsqrtf Hls Hdma_floor).
   Qed.
 
   Lemma auto_leaves :
@@ -1000,26 +998,26 @@ Section HeightLinked12.
       body_pres lp (NoA_real bm) MWF bm f.
   Proof.
     exact (auto_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-             Hsqrtf (proj1 Hls) Hdma_floor).
+             Hsqrtf Hls Hdma_floor).
   Qed.
 
   (* the per-call row, from NaSplit *)
   Lemma Hseg_call_na : seg_call_rows_naFA lp bm MWF.
   Proof.
     destruct call_facts as (_ & _ & Hgms & _).
-    exact (naFA_proved lp H12 bm MWF Hgms (proj2 Hls)
+    exact (naFA_proved lp H12 bm MWF Hgms Hls
              (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM) Hbm_sym
              (mwf_window_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0)
              (MovLeaves.mov_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (StatLeaves.sta_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (StatLeaves.obj_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (StatLeaves.cut_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              (IntLeaves.int_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor)
+                Hsqrtf Hls Hdma_floor)
              Hdma_floor Hsqrtf Hsqrtf_float).
   Qed.
 
@@ -1561,27 +1559,37 @@ Section HeightLinked12.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
     Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
-  (* THE STEP ROWS, PROVED (ObjStep.step_f / ter_f): one object's update keeps
-     Pobj, given the lid rule's two facts at its start (StepFree: nr9, and pl9
-     in the terrain stage) *)
-  Lemma obj_step_terrain :
-    StepFree.ter_row_f (lp_ge lp) bm (StepFree.Qt (lp_ge lp)) Pobjl object_list_processor.f_update_objects_starting_at
-    /\ StepFree.ter_row_f (lp_ge lp) bm (StepFree.Qt (lp_ge lp)) Pobjl object_list_processor.f_update_objects_during_time_stop.
+  (* THE TURNS (2026-12-28).  For 7 scripts (TurnTab.turn_scripts: the
+     exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole,
+     the wing cap, the bob-omb buddy, Mario) the WHOLE update is assumed, not
+     one native call: from the memory where cur_obj_update starts for a slot
+     running one of them, with the invariant AND the walk's own facts there
+     (the lid rule: box and lid at home, gGfxPoolEnd in gGfxPools, the rings'
+     scripts, the surface counters), its end has the invariant, the slot is
+     still in its ring, and (box, lid) ObjStep.ter_abd's bookkeeping holds.
+     WHY: at a native call those facts are not known, and without them the
+     native rows at these scripts' sites were FALSE (phantoms P1, P3, P4).
+     So Hobj_cou_t / Hobj_cou_nt ask nothing at a slot that starts in one of
+     them (ObjStep.cou_row, TurnTab.row_sites), nor in the script (the normal cap) no
+     listed slot runs (TurnTab.never_scripts, P10); counts: TurnRow.turn_counts.
+     P7: at Mario's turn every listed red coin is active (the lid rule's
+     NonTerWalk.rls), so his collided list has no finished coin. *)
+  Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
+    /\ (mario_hole lp bm MWF Phi -> TurnRow.turns_nt lp bm bc oc0 SafeB).
+  (* THE STEP ROWS, PROVED (ObjStep.step_f / ter_f) for every other script;
+     TurnRow.ter_row / nt_row add the turns (objects_linked12 below) *)
+  Lemma obj_step_terrain : forall f, ObjStep.two f ->
+    @ObjStep.ter_row_nt lp ClearKeep.pf_on bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_on) f.
   Proof.
-    destruct Hobj_ter_ctr as (C1 & C2).
-    split; intros hd v le m t le' m' out HP HQ.
-    - exact (ObjStep.ter_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ (or_introl eq_refl)
-               Hobj_cou_t C1 hd v le m t le' m' out HP (ObjStep.nxq_on lp m HQ)).
-    - exact (ObjStep.ter_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ (or_intror eq_refl)
-               Hobj_cou_t C2 hd v le m t le' m' out HP (ObjStep.nxq_on lp m HQ)).
+    intros f Tf.
+    exact (ObjStep.ter_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv f Tf Hobj_cou_t).
   Qed.
   Lemma obj_step_nonterrain : mario_hole lp bm MWF Phi -> forall f, ObjStep.two f ->
-    StepFree.step_row_f (lp_ge lp) (StepFree.nr9 (lp_ge lp)) Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls) f.
+    @ObjStep.step_row_nt lp ClearKeep.pf_off bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_off) ObjLoop.nt_ls f.
   Proof.
-    intros Hh f Tf hd v le m t le' m' out HP HQ.
+    intros Hh f Tf.
     exact (ObjStep.step_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ f Tf
-             (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) (Hobj_cou_nt Hh)
-             hd v le m t le' m' out HP (ObjStep.nxq_off lp m HQ)).
+             (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) (Hobj_cou_nt Hh)).
   Qed.
   (* the walks' own store: gObjectCounter = <an int>.  PROVED (2026-11-03,
      was the row Hobj_ctr): a global no invariant reads
@@ -1742,7 +1750,7 @@ Section HeightLinked12.
     pose proof (Hcam_ow_res m m' Hc Hok Hphi) as Kbm.
     pose proof Hphi as (_ & _ & _ & (Hgn & _) & _ & _ & Hlw).
     assert (Hfp : CamRows.cam_fp lp m m').
-    { refine (CamRows.cam_foot_step lp H12 Hsqrtf (proj2 Hls) Hdma_floor m m' Hc
+    { refine (CamRows.cam_foot_step lp H12 Hsqrtf Hls Hdma_floor m m' Hc
                 (lvl_w_cam _ _ Hlw) (proj1 (AudioInv.aud_w_eq _ _) (lvl_w_aud _ _ Hlw)) Hgn _).
       intros gb b o Hgb Hl.
       pose proof Hok as (_ & _ & HM).
@@ -1950,8 +1958,12 @@ Section HeightLinked12.
   (* ---- THE LID RULE'S ROWS (2026-12-27) ----
      sqrtf's value on ordinary numbers (TRUST 3.5), and one real update of
      Mario (HoldReal).  The boxes' and the cannon lid's updates are proved. *)
-  Hypothesis Hsqrtf_val : FpuValue.sqrtf_value.
-  Hypothesis Hmario_turn : HoldReal.mario_turn_row lp bm bc oc0 SafeB.
+  Hypothesis Hsqrtf_val : SqrtIeee.sqrtf_ieee.
+  (* one real update of Mario keeps the lid rule *)
+  Lemma Hmario_turn : HoldReal.mario_turn_row lp bm bc oc0 SafeB.
+  Proof.
+    exact (EmaRow.mario_turn_real lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float Hsqrtf_val).
+  Qed.
   Notation LR := (HoldReal.lid_rule lp bm bc oc0 SafeB).
   (* the drawing code: from the cells seg_rest_spec lists (HoldRest) *)
   Lemma h_rest_linked12 : forall m m', at_cut bm MWF Phi OWl m -> LR m -> seg_rest_spec lp bm MWF Phi OWl m m' -> LR m'.
@@ -1969,8 +1981,18 @@ Section HeightLinked12.
               Genv.find_symbol (lp_ge lp) object_list_processor._gObjectListArray = Some la ->
               Pobjl m' /\ HoldFrame.X5 lp bm bc oc0 SafeB pool la (NonTerWalk.EX lp) HoldFrame.Se m').
     { intros pool la Sp Sl.
-      exact (HoldReal.objects_real lp H12 Hsqrtf_val Hsqrtf bm bc oc0 SafeB Hbm_sym HSafeB_syms Hbc_sym Hoc0 pool la Sp Sl
-               obj_step_terrain (obj_step_nonterrain Hh _ (or_introl eq_refl)) (obj_step_nonterrain Hh _ (or_intror eq_refl))
+      pose proof (SqrtIeee.sqrtf_ieee_value Hsqrtf_val) as SV.
+      destruct Hobj_ter_ctr as (C1 & C2). destruct Hobj_turns as (Tt & Tn).
+      assert (T1 : HoldTer.ter_sp lp bm bc oc0 SafeB pool la false object_list_processor.f_update_objects_starting_at)
+        by (refine (TurnRow.ter_row lp H12 SV Hsqrtf bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Sp Sl false _ C1 (Tt pool la Sp Sl)); exact (obj_step_terrain _ (or_introl eq_refl))).
+      assert (T2 : HoldTer.ter_sp lp bm bc oc0 SafeB pool la true object_list_processor.f_update_objects_during_time_stop)
+        by (refine (TurnRow.ter_row lp H12 SV Hsqrtf bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Sp Sl true _ C2 (Tt pool la Sp Sl)); exact (obj_step_terrain _ (or_intror eq_refl))).
+      assert (N1 : NonTerWalk.step_sp lp bm bc oc0 SafeB pool la object_list_processor.f_update_objects_starting_at)
+        by (refine (TurnRow.nt_row lp H12 SV Hsqrtf bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Sp Sl _ (or_introl eq_refl) _ (Tn Hh pool la Sp Sl)); exact (obj_step_nonterrain Hh _ (or_introl eq_refl))).
+      assert (N2 : NonTerWalk.step_sp lp bm bc oc0 SafeB pool la object_list_processor.f_update_objects_during_time_stop)
+        by (refine (TurnRow.nt_row lp H12 SV Hsqrtf bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Sp Sl _ (or_intror (or_introl eq_refl)) _ (Tn Hh pool la Sp Sl)); exact (obj_step_nonterrain Hh _ (or_intror eq_refl))).
+      exact (HoldReal.objects_real lp H12 (SqrtIeee.sqrtf_ieee_value Hsqrtf_val) Hsqrtf bm bc oc0 SafeB Hbm_sym HSafeB_syms Hbc_sym Hoc0 pool la Sp Sl
+               (conj T1 T2) N1 N2
                (HoldSpine.spine lp H12 bm bc oc0 SafeB obj_clock_linked12 (fun f => @obj_stores_linked12 f) obj_debug_linked12
                   obj_surfaces_linked12 obj_platform_linked12 obj_collisions_linked12 obj_unload_linked12 obj_mplat_linked12)
                (Hmario_turn pool la Sp Sl) m m' HP (HL pool la Sp Sl) Hc). }
@@ -1992,7 +2014,7 @@ Section HeightLinked12.
   Lemma h_post_linked12 : forall m m', at_cut bm MWF Phi OWl m -> HoldReal.lid_out lp bm bc oc0 SafeB m -> seg_level_post_spec lp m m' -> LR m'.
   Proof.
     intros m m' F H S pool la Sp Sl. pose proof (H pool la Sp Sl) as H0. cbv beta in H0 |- *.
-    pose proof update_camera_ok_linked12 as Uc. pose proof (proj2 Hls) as La.
+    pose proof update_camera_ok_linked12 as Uc. pose proof Hls as La.
     eapply HoldReal.post_real with (m3 := m); first [ eassumption | exact Hcam_ow ].
   Qed.
   Lemma h_draw_linked12 : forall m m', at_cut bm MWF Phi OWl m -> LR m -> seg_render_spec lp bm m m' -> LR m'.

@@ -177,14 +177,14 @@ Lemma gfx_kp : forall m m', (forall b, Genv.find_symbol G memory._gGfxPoolEnd = 
 Proof. intros m m' K (b & bg & o & S1 & S2 & L). exists b, bg, o. split; [ exact S1 | split; [ exact S2 | ] ]. rewrite (K b S1). exact L. Qed.
 
 (* the view kept, a footprint of any shape *)
-Lemma ex_same : forall m m', OW.obj_w G bm m -> HoldSame.SV0 lp pool m m' -> HoldSame.SF lp m m' ->
+Lemma ex_same : forall {si : HF.stg}, forall m m', OW.obj_w G bm m -> HoldSame.SV0 lp pool m m' -> HoldSame.SF lp m m' ->
   (forall id b, In id (OLP._gMarioObject :: GMS) -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
   (BuddyGeo.gfx_ok G m -> BuddyGeo.gfx_ok G m') ->
   (forall k, Mem.load Mint32 m' pool (k * OW.OSZ + 400) = Mem.load Mint32 m pool (k * OW.OSZ + 400)) ->
   Mem.load Mfloat32 m' bm HM.M_PY = Mem.load Mfloat32 m bm HM.M_PY ->
-  (forall v, rd_view G m = Some v -> rd_view G m' = Some v) -> EX m -> EX m'.
+  (forall v, rd_view G m = Some v -> rd_view G m' = Some v) -> (EX si) m -> (EX si) m'.
 Proof.
-  intros m m' O S F K Gx Kw Ky Vw H.
+  intros si m m' O S F K Gx Kw Ky Vw H.
   assert (Ky' : forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY).
   { intros b Sb. rewrite Hbm_sym in Sb. injection Sb as <-. exact Ky. }
   apply (HoldEx.ex_view lp bm pool la Hp Hl m m' O S F); [ | | | | exact H ].
@@ -194,13 +194,13 @@ Proof.
   - intros v V. exists v. split; [ exact (Vw v V) | ]. do 3 (split; [ reflexivity | ]). split; [ intros T; exact (conj T Ky') | ].
     split; [ reflexivity | intros _ _; exact (conj eq_refl Ky') ].
 Qed.
-Lemma ex_kc : forall m m', OW.obj_w G bm m -> phiw m -> KC m m' ->
+Lemma ex_kc : forall {si : HF.stg}, forall m m', OW.obj_w G bm m -> phiw m -> KC m m' ->
   (forall z, z = M_PX \/ z = M_PZ \/ z = HM.M_PY -> Mem.load Mfloat32 m' bm z = Mem.load Mfloat32 m bm z) ->
   (forall id b, In id GMS -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
   (BuddyGeo.gfx_ok G m -> BuddyGeo.gfx_ok G m') ->
-  (forall k, Mem.load Mint32 m' pool (k * OW.OSZ + 400) = Mem.load Mint32 m pool (k * OW.OSZ + 400)) -> EX m -> EX m'.
+  (forall k, Mem.load Mint32 m' pool (k * OW.OSZ + 400) = Mem.load Mint32 m pool (k * OW.OSZ + 400)) -> (EX si) m -> (EX si) m'.
 Proof.
-  intros m m' O Ph K Px Kg Gx Kw H. pose proof (HoldSteps.kc_sv lp bm Hbm_sym pool m m' Ph K) as S. pose proof (HoldSteps.kc_sf lp bm pool m m' O K) as F.
+  intros si m m' O Ph K Px Kg Gx Kw H. pose proof (HoldSteps.kc_sv lp bm Hbm_sym pool m m' Ph K) as S. pose proof (HoldSteps.kc_sf lp bm pool m m' O K) as F.
   apply (ex_same m m' O S F); [ | exact Gx | exact Kw | exact (Px _ (or_intror (or_intror eq_refl))) | | exact H ].
   - intros id b [<- | I] Sb; [ | exact (Kg id b I Sb) ]. apply (HoldSteps.kc_g _ _ _ _ _ K OLP._gMarioObject b); [ inl | exact Sb ].
   - intros v V. destruct (view_t lp pool la Hp Hl m v V) as (T0 & X0 & Z0).
@@ -214,10 +214,10 @@ Qed.
 Definition xoff (Xs : list ident) : bool := forallb (fun id => negb (existsb (Pos.eqb id) (MS :: Xs))) (OLP._gObjectPool :: GMS).
 Lemma xoff_in : forall Xs id, xoff Xs = true -> In id (OLP._gObjectPool :: GMS) -> existsb (Pos.eqb id) (MS :: Xs) = false.
 Proof. intros Xs id Q I. pose proof (proj1 (forallb_forall _ _) Q id I) as R. cbv beta in R. apply negb_true_iff in R. exact R. Qed.
-Lemma ex_fx0 : forall Xs m m', HoldSteps.fx_off Xs = true -> xoff Xs = true -> LevelWalk.fx lp bm Xs m m' -> OW.obj_w G bm m -> phiw m ->
-  (BuddyGeo.gfx_ok G m -> BuddyGeo.gfx_ok G m') -> EX m -> EX m'.
+Lemma ex_fx0 : forall {si : HF.stg}, forall Xs m m', HoldSteps.fx_off Xs = true -> xoff Xs = true -> LevelWalk.fx lp bm Xs m m' -> OW.obj_w G bm m -> phiw m ->
+  (BuddyGeo.gfx_ok G m -> BuddyGeo.gfx_ok G m') -> (EX si) m -> (EX si) m'.
 Proof.
-  intros Xs m m' Q Q2 F O Ph Gx H. destruct (HoldSteps.fx_kc lp bm Hbm_sym pool Hp Xs m m' Q F) as (K & Kb & Kg).
+  intros si Xs m m' Q Q2 F O Ph Gx H. destruct (HoldSteps.fx_kc lp bm Hbm_sym pool Hp Xs m m' Q F) as (K & Kb & Kg).
   apply (ex_kc m m' O Ph K); [ | | exact Gx | | exact H ].
   - intros z Z. apply Kb. unfold M_PX, M_PZ, HM.M_PY in Z. cbn [size_chunk]. lia.
   - intros id b I. apply Kg. exact (xoff_in Xs id Q2 (or_intror I)).
@@ -228,9 +228,9 @@ Lemma fx_gfx : forall Xs m m', HoldSteps.fx_off Xs = true -> existsb (Pos.eqb me
 Proof.
   intros Xs m m' Q N F. destruct (HoldSteps.fx_kc lp bm Hbm_sym pool Hp Xs m m' Q F) as (_ & _ & Kg). apply gfx_kp. intros b Sb. exact (Kg _ b N Sb).
 Qed.
-Lemma ex_fx : forall Xs m m', HoldSteps.fx_off Xs = true -> xoff Xs = true -> existsb (Pos.eqb memory._gGfxPoolEnd) (MS :: Xs) = false ->
-  LevelWalk.fx lp bm Xs m m' -> OW.obj_w G bm m -> phiw m -> EX m -> EX m'.
-Proof. intros Xs m m' Q Q2 N F O Ph. exact (ex_fx0 Xs m m' Q Q2 F O Ph (fx_gfx Xs m m' Q N F)). Qed.
+Lemma ex_fx : forall {si : HF.stg}, forall Xs m m', HoldSteps.fx_off Xs = true -> xoff Xs = true -> existsb (Pos.eqb memory._gGfxPoolEnd) (MS :: Xs) = false ->
+  LevelWalk.fx lp bm Xs m m' -> OW.obj_w G bm m -> phiw m -> (EX si) m -> (EX si) m'.
+Proof. intros si Xs m m' Q Q2 N F O Ph. exact (ex_fx0 Xs m m' Q Q2 F O Ph (fx_gfx Xs m m' Q N F)). Qed.
 Lemma fx_end : forall Xs m m', HoldSteps.fx_off Xs = true -> existsb (Pos.eqb level_update._sCurrPlayMode) (MS :: Xs) = false -> LevelWalk.fx lp bm Xs m m' -> endg m -> endg m'.
 Proof.
   intros Xs m m' Q N F (b & S & L). destruct (HoldSteps.fx_kc lp bm Hbm_sym pool Hp Xs m m' Q F) as (_ & _ & Kg).
@@ -255,16 +255,16 @@ Proof.
   apply (PollKeep.rci_fx lp H12 Hfloor Hsq bm m m' C).
   exact (proj2 (PollFlank.poll_ok_foot lp H12 Hfloor Hsq bm bc oc0 SafeB HSafeB_syms Hsp m m' Ok Hf Hcw Na C)).
 Qed.
-Theorem ex_srd : forall m m', Fw m -> EX m -> PollFlank.srd_call lp m m' -> EX m'.
-Proof. intros m m' (_ & Ph & O) H C. exact (ex_fx PollKeep.srd_gvars m m' ltac:(vmr) ltac:(vmr) ltac:(vmr) (PollKeep.srd_fx lp H12 Hfloor bm m m' C) O Ph H). Qed.
-Theorem ex_mid : forall m m', Fw m -> EX m -> MidKeep.mid_call lp m m' -> EX m'.
+Theorem ex_srd : forall {si : HF.stg}, forall m m', Fw m -> (EX si) m -> PollFlank.srd_call lp m m' -> (EX si) m'.
+Proof. intros si m m' (_ & Ph & O) H C. exact (ex_fx PollKeep.srd_gvars m m' ltac:(vmr) ltac:(vmr) ltac:(vmr) (PollKeep.srd_fx lp H12 Hfloor bm m m' C) O Ph H). Qed.
+Theorem ex_mid : forall {si : HF.stg}, forall m m', Fw m -> (EX si) m -> MidKeep.mid_call lp m m' -> (EX si) m'.
 Proof.
-  intros m m' F H C. destruct (mid_fx m m' C F) as (i & F1 & F2 & C2 & Phi & Oi). destruct F as (_ & Ph & O).
+  intros si m m' F H C. destruct (mid_fx m m' C F) as (i & F1 & F2 & C2 & Phi & Oi). destruct F as (_ & Ph & O).
   apply (ex_fx0 MidKeep.sgp_gvars i m' ltac:(vmr) ltac:(vmr) F2 Oi Phi (fun _ => sgp_gfx lp H12 i m' C2)).
   exact (ex_fx MidKeep.agt_gvars m i ltac:(vmr) ltac:(vmr) ltac:(vmr) F1 O Ph H).
 Qed.
-Theorem ex_rci : forall m m', Fw m -> PollFlank.pif_a_real G m = false -> EX m -> PollFlank.rci_call lp m m' -> EX m'.
-Proof. intros m m' F Na H C. exact (ex_fx PollFlank.rci_gvars m m' ltac:(vmr) ltac:(vmr) ltac:(vmr) (rci_fxs m m' F Na C) (proj2 (proj2 F)) (proj1 (proj2 F)) H). Qed.
+Theorem ex_rci : forall {si : HF.stg}, forall m m', Fw m -> PollFlank.pif_a_real G m = false -> (EX si) m -> PollFlank.rci_call lp m m' -> (EX si) m'.
+Proof. intros si m m' F Na H C. exact (ex_fx PollFlank.rci_gvars m m' ltac:(vmr) ltac:(vmr) ltac:(vmr) (rci_fxs m m' F Na C) (proj2 (proj2 F)) (proj1 (proj2 F)) H). Qed.
 Theorem end_srd : forall m m', endg m -> PollFlank.srd_call lp m m' -> endg m'.
 Proof. intros m m' H C. exact (fx_end PollKeep.srd_gvars m m' ltac:(vmr) ltac:(vmr) (PollKeep.srd_fx lp H12 Hfloor bm m m' C) H). Qed.
 Theorem end_mid : forall m m', Fw m -> endg m -> MidKeep.mid_call lp m m' -> endg m'.
@@ -276,9 +276,9 @@ Theorem end_rci : forall m m', Fw m -> PollFlank.pif_a_real G m = false -> endg 
 Proof. intros m m' F Na H C. exact (fx_end PollFlank.rci_gvars m m' ltac:(vmr) ltac:(vmr) (rci_fxs m m' F Na C) H). Qed.
 
 (* ---- the draw ---- *)
-Theorem ex_rnd : forall m m', Fw m -> EX m -> RenderFlank.render_call lp bm m m' -> EX m'.
+Theorem ex_rnd : forall {si : HF.stg}, forall m m', Fw m -> (EX si) m -> RenderFlank.render_call lp bm m m' -> (EX si) m'.
 Proof.
-  intros m m' (_ & Ph & O) H C. destruct (HoldRend.rnd_kc lp H12 bm Hbm_sym pool Hp m m' Ph O C) as (K & Kb & Kg).
+  intros si m m' (_ & Ph & O) H C. destruct (HoldRend.rnd_kc lp H12 bm Hbm_sym pool Hp m m' Ph O C) as (K & Kb & Kg).
   apply (ex_kc m m' O Ph K); [ intros z _; apply Kb | | | | exact H ].
   - intros id b I Sb. apply (Kg id b Sb). destruct I as [<- | [<- | []]]; vmr.
   - apply gfx_kp. intros b Sb. exact (Kg memory._gGfxPoolEnd b Sb ltac:(vmr)).
@@ -292,9 +292,9 @@ Proof.
 Qed.
 
 (* ---- the level phase's first slice: gHudDisplay.timer ---- *)
-Theorem ex_pre : forall m m', Fw m -> EX m -> LevelFlank.level_pre_call lp m m' -> EX m'.
+Theorem ex_pre : forall {si : HF.stg}, forall m m', Fw m -> (EX si) m -> LevelFlank.level_pre_call lp m m' -> (EX si) m'.
 Proof.
-  intros m m' (Ok & Ph & O) H C.
+  intros si m m' (Ok & Ph & O) H C.
   destruct (LevelKeep.pre_timer lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 m m' C Ph Ok) as (le & t & le' & out & X).
   destruct (HoldSteps.timer_store lp _ _ _ _ _ _ X) as [-> | (b & ch & z & v & S & St)]; [ exact H | ].
   exact (HoldEx.ex_glob0 lp bm SafeB Hbm_sym pool la Hp Hl level_update._gHudDisplay b ch z v m m' S ltac:(vmr) St O Ph H).
@@ -305,9 +305,9 @@ Hypothesis Hlsai : AudioInv.ls_frame_ai lp.
 Lemma gms_cam : forallb (fun g => negb (CamFootKit.mem_idf g CamFootTable.cf_FP) && negb (CamFootKit.mem_idf g CamFootTable.cf_XP)
   && negb (CamFootKit.mem_idf g (map fst CamFootTable.cf_pins))) [memory._gGfxPoolEnd; behavior_data._bhvBowserCourseRedCoinStar] = true.
 Proof. vmr. Qed.
-Theorem ex_cam : forall m m', Fw m -> HH Se m -> LevelFlank.cam_step lp m m' -> EX m -> EX m'.
+Theorem ex_cam : forall {si : HF.stg}, forall m m', Fw m -> HH Se m -> LevelFlank.cam_step lp m m' -> (EX si) m -> (EX si) m'.
 Proof.
-  intros m m' F H C E. pose proof F as (Ok & Ph & O). destruct (HoldEx.hh_v lp bm bc oc0 SafeB pool la Se m H) as (v & V).
+  intros si m m' F H C E. pose proof F as (Ok & Ph & O). destruct (HoldEx.hh_v lp bm bc oc0 SafeB pool la Se m H) as (v & V).
   assert (R : exists w, CamStep.camr lp m m' v w) by (eapply CamEnd.cam_ok; eassumption). destruct R as (w & R).
   assert (Fp : CamRows.cam_fp lp m m') by (eapply CamStep.cam_foot; eassumption).
   assert (Nx : Ple (Genv.genv_next G) (Mem.nextblock m)) by (eapply CamStep.phiw_next; exact Ph).
@@ -335,9 +335,9 @@ Qed.
 Hypothesis Huc : LevelKeep.uc_keeps lp bm MWF SafeB.
 Hypothesis Hphi_row : LevelKeep.cam_phi_row lp bm MWF.
 Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> mem_ok_lp bm MWF m -> phiw m -> OW.obj_w G bm m -> OW.obj_w G bm m'.
-Theorem ex_post : forall m m', Fw m -> HH Se m -> EX m -> LevelFlank.level_post_call lp m m' -> EX m' \/ endg m'.
+Theorem ex_post : forall {si : HF.stg}, forall m m', Fw m -> HH Se m -> (EX si) m -> LevelFlank.level_post_call lp m m' -> (EX si) m' \/ endg m'.
 Proof.
-  intros m m' (Ok & Ph & O) H He C.
+  intros si m m' (Ok & Ph & O) H He C.
   destruct (linkorder_resolves_symbol lp level_update.prog level_update._sCurrPlayMode _ (linked12_LO_lvl lp H12) ltac:(vmr)) as (bp & Hbp).
   destruct (LvlSave.post_save lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hfloor bp Hbp m m' Huc Hphi_row C Ok Ph)
     as (m1 & m2 & N1 & S1' & Ok1 & Ph1 & Cs & Ok2 & Ph2 & E).

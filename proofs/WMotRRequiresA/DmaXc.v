@@ -2,7 +2,7 @@
 (* DmaXc (GOAL 2): the executor's contract for the REAL dma_read when it  *)
 (* copies Mario's animation data, PROVED SOUND from its generated body    *)
 (* (DmaContent.dma_read_content: the loop walked to the DMA floor, TRUST  *)
-(* 3.5, with the floor's content clause pi_dma_anim_spec, TRUST 0.8(f)).  *)
+(* 3.5, with the floor's content clause pi_dma_anim_read_spec, TRUST 0.8(f)).  *)
 (*                                                                        *)
 (* c_dma answers dma_read(&buffer, &gMarioAnims + a, &gMarioAnims + e)    *)
 (* when                                                                   *)
@@ -220,7 +220,7 @@ Section SND.
 Variable lp : Clight.program.
 Hypothesis Hlink : linked12 lp.
 Hypothesis Hfloor : os_dma_floor.
-Hypothesis Hanim : pi_dma_anim_spec.
+Hypothesis Hanim : pi_dma_anim_read_spec.
 Local Notation G := (globalenv lp).
 Variable nbase : positive.
 Variable R0 : list (positive * Z).

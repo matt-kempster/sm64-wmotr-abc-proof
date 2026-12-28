@@ -27,7 +27,7 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.LinkGenv
   WMotRRequiresA.UmiFoot WMotRRequiresA.GeoFoot WMotRRequiresA.GeoCalls WMotRRequiresA.GeoVals WMotRRequiresA.SquishData.
 From Coq Require Reals Lra.
 From Flocq Require Raux Defs Binary.
-From SM64.Proofs.WMotRRequiresA Require WMotRWorld HeightInvariant CeilHeight FfWorld AnimKeep FrameSplit ProRows RenderAnim LtwFrame
+From SM64.Proofs.WMotRRequiresA Require MarioFoot WMotRWorld HeightInvariant CeilHeight FfWorld AnimKeep FrameSplit ProRows RenderAnim LtwFrame
   TerrainSound UmiSplit.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -1387,7 +1387,7 @@ Theorem umi_squish : forall m d y0 g0 ob oo t m' vr,
        /\ sq_data G m1 /\ Wff G m1 (FfWorld.fw_gp d) FfWorld.SZ_SURFACE (FfWorld.ff_rl_of bm d)
        /\ geo_in m1 y0 g0 ob oo
        /\ End lp bm m1 y0 g0 m2
-       /\ fpx G bm suf_cells [M._gCameraMovementFlags] m2 m'.
+       /\ fpx G bm suf_cells [M._gCameraMovementFlags] m2 m' /\ (Ple (Genv.genv_next G) (Mem.nextblock m2) -> MarioFoot.flg_ok G m2 m').
 Proof.
   intros m d y0 g0 ob oo t m' vr F SQ Hc Hd Gi Hev.
   destruct (UmiSplit.umi_shape lp H12 bm Hbm m t m' vr Hev Hc) as (m1 & t1 & m2 & vr1 & Fp & I & Hg & Suf).
@@ -1411,7 +1411,7 @@ Proof.
   pose proof (geo_in_stp _ _ _ _ _ _ _ S V eq_refl eq_refl Gi) as Gi1.
   destruct (geo_squish m1 _ _ _ _ _ _ _ _ _ Hsr Hbr W1 SQ1 (stp_valid G bm _ _ _ _ S V) Gi1 Hg)
     as (IS & IA & IT & IG & D2 & K2 & E2 & St2).
-  destruct (Suf (D2 D1)) as (Fp2 & SA & SS & SG & ST).
+  destruct (Suf (D2 D1)) as ((Fp2 & Fl2) & SA & SS & SG & ST).
   assert (K : sk G m m').
   { apply (sk_trans G m m1 m'); [exact (stp_sk lp bm Hbm _ rl Hsr Hbr _ _ _ S W) |].
     apply (sk_trans G m1 m2 m' K2). destruct Fp2 as (U & N & _).
@@ -1441,6 +1441,6 @@ Proof.
         destruct Hin as [<- | [<- | [<- | []]]]; auto. }
       exact (FfWorld.ffw_wreg bm d b (FfWorld.ffw_rl_sym G bm m d id b F Hr Hsb)
                (proj2 (FfWorld.ffw_reg_apart G bm m d id b F Hr Hsb))). }
-    exists m1, m2. auto 8.
+    exists m1, m2. auto 9.
 Qed.
 End TOP.

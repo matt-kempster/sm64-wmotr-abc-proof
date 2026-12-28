@@ -148,6 +148,72 @@ Proof.
     injection E as -> ->. exact Hs.
 Qed.
 
+(* the same in any environment that does not bind the root (2026-12-28,
+   UcKit.lv_na) *)
+Lemma evar_global_blk_env : forall (ge : genv) e le m g ty loc ofs bf,
+    e ! g = None -> eval_lvalue ge e le m (Evar g ty) loc ofs bf ->
+    Genv.find_symbol ge g = Some loc.
+Proof. intros ge e le m g ty loc ofs bf Hn H. inv H; [ congruence | assumption ]. Qed.
+
+Lemma groot_e_val_env : forall (ge : genv) e le m a g v,
+    groot_e a = Some g -> e ! g = None -> eval_expr ge e le m a v ->
+    exists b o, v = Vptr b o /\ Genv.find_symbol ge g = Some b.
+Proof.
+  intros ge e le m a. induction a; intros gr v Hg Hn Hev; try discriminate Hg;
+    cbn [groot_e] in Hg.
+  - (* Evar *)
+    destruct (by_addr t) eqn:Hba; [ | discriminate Hg ]. injection Hg as <-.
+    inv Hev.
+    match goal with Hl : eval_lvalue _ _ _ _ _ ?loc ?ofs _,
+                    Hd : deref_loc _ _ _ _ _ _ |- _ =>
+      cbn [typeof] in Hd;
+      rewrite (deref_agg_val _ _ _ _ _ _ Hba Hd);
+      exists loc, ofs; split; [ reflexivity | exact (evar_global_blk_env _ _ _ _ _ _ _ _ _ Hn Hl) ] end.
+  - (* Ederef *)
+    destruct (by_addr t) eqn:Hba; [ | discriminate Hg ].
+    apply eval_expr_Ederef_load in Hev as (loc & ofs & bf & Hlv & Hd).
+    rewrite (deref_agg_val _ _ _ _ _ _ Hba Hd).
+    apply eval_lvalue_Ederef_base in Hlv.
+    destruct (IHa _ _ Hg Hn Hlv) as (b & o & E & Hs). injection E as -> ->.
+    exists b, o. split; [ reflexivity | exact Hs ].
+  - (* Ebinop Oadd, pointer + int *)
+    destruct b; try discriminate Hg.
+    destruct (classify_add (typeof a1) (typeof a2)) eqn:Hca; try discriminate Hg.
+    inv Hev.
+    2:{ match goal with Hl : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv Hl end. }
+    match goal with
+    | Hsem : sem_binary_operation _ Oadd ?v1 _ ?v2 _ _ = Some _,
+      Hev1 : eval_expr _ _ _ _ a1 ?v1 |- _ =>
+        destruct (IHa1 _ _ Hg Hn Hev1) as (b & o & -> & Hs);
+        unfold sem_binary_operation, sem_add in Hsem; rewrite Hca in Hsem;
+        unfold sem_add_ptr_int in Hsem;
+        destruct v2; try discriminate Hsem; injection Hsem as <-
+    end.
+    eexists _, _. split; [ reflexivity | exact Hs ].
+  - (* Efield *)
+    destruct (by_addr t) eqn:Hba; [ | discriminate Hg ].
+    apply eval_expr_Efield_load in Hev as (loc & ofs & bf & Hlv & Hd).
+    rewrite (deref_agg_val _ _ _ _ _ _ Hba Hd).
+    apply eval_lvalue_Efield_base in Hlv as (o0 & Hbase).
+    destruct (IHa _ _ Hg Hn Hbase) as (b & o & E & Hs). injection E as -> ->.
+    exists b, ofs. split; [ reflexivity | exact Hs ].
+Qed.
+
+Lemma groot_l_blk_env : forall (ge : genv) e le m a g loc ofs bf,
+    groot_l a = Some g -> e ! g = None -> eval_lvalue ge e le m a loc ofs bf ->
+    Genv.find_symbol ge g = Some loc.
+Proof.
+  intros ge e le m a g loc ofs bf Hg Hn Hl.
+  destruct a; try discriminate Hg; cbn [groot_l] in Hg.
+  - injection Hg as <-. exact (evar_global_blk_env _ _ _ _ _ _ _ _ _ Hn Hl).
+  - apply eval_lvalue_Ederef_base in Hl.
+    destruct (groot_e_val_env _ _ _ _ _ _ _ Hg Hn Hl) as (b & o & E & Hs).
+    injection E as -> ->. exact Hs.
+  - apply eval_lvalue_Efield_base in Hl as (o0 & Hb).
+    destruct (groot_e_val_env _ _ _ _ _ _ _ Hg Hn Hb) as (b & o & E & Hs).
+    injection E as -> ->. exact Hs.
+Qed.
+
 (* ---------------------------------------------------------------------- *)
 (* 2. A no-locals body walked with the frozen-temps walk, any store class.  *)
 (* ---------------------------------------------------------------------- *)
