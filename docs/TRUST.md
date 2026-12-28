@@ -32,11 +32,14 @@ Most important first.
 1. **The whole-frame theorems say nothing yet.** GOAL 2 (`wmotr_noA_height_bound_linked12`), its star
    form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1 (`noA_never_flying_frame_linked12`)
    are proved *from* the same list of open rows,
-   and one part of those rows is **known to be false as stated**: it covers states the game never
-   reaches, and fails on them. A theorem with a false premise is empty. The known false part is
-   Mario's own update (`bhvMario`@9), inside the object rows: nothing says that a pole or cannon in
-   Mario's collided list is a live object.
-   Until it is restated and proved, none of these theorems is a result about the game.
+   and several parts of those rows are **known to be false as stated**: they cover states the game never
+   reaches, and fail on them. A theorem with a false premise is empty. Proved or repaired on a branch, not here
+   yet: `native_res_on` at the sites that
+   spawn objects, and at Mario's update (a deleted object that still looks like a pole). A review of every row on
+   2026-12-28 found, by reading, about a dozen more: `native_res_on` at the exclamation box, the cannon lid, red
+   coins, coin formations, the 1-Up trigger, the walking 1-Ups and caps, and Mario's update; and the wording of
+   `Hls` and of the DMA row in `Hdma_floor`. Each has a planned repair by a true fact, most of them already carried.
+   Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
    update, Mario's included (45 native call sites, plus the code around them), and the camera's effect on Mario's
