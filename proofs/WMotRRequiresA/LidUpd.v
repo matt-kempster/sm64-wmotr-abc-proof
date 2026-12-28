@@ -749,7 +749,7 @@ Proof.
            ++ intros j i Hj Hi Q. unfold Rd, rng, OSZ in *. lia.
            ++ intros i Q. unfold Rd, rng in Q. pose proof (Npl lp pool la Hp Hl) as N. destruct Q as [(Q & _) | [(Q & _) | [(Q & _) | (Q & _)]]]; congruence.
            ++ intros g b z Ig Sg Q. unfold Rd, rng in Q. pose proof (ls_np g b Ig Sg) as N. destruct Q as [(Q & _) | [(Q & _) | [(Q & _) | (Q & _)]]]; congruence.
-           ++ intros j i Hj _ Hi Q. unfold Rd, rng, OSZ in *. lia.
+           ++ intros j i Hj Nj Hi Q. unfold Rd, rng, OSZ in *. lia.
            ++ intros i Hi Q. unfold Rd, rng, OSZ in *. lia.
         -- intros x. apply (Sl Mint32 524); [ lia | cbn [size_chunk]; lia | cbn [size_chunk]; lia ].
     + split; [ exact C1 | split; [ exact A1 | ] ].
