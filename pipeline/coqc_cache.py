@@ -22,6 +22,14 @@ CI never go through here.
   coqc refuses to load a mix whose digests disagree ("makes inconsistent
   assumptions over library ...").
 
+  COMMENTS: next to that exact key every entry gets a second one, over the same
+  inputs but with the source reduced by `normal_form` (comments that follow
+  whitespace dropped, whitespace outside strings collapsed).  If the exact key
+  misses and the second one is known, the earlier outputs are copied in ("HIT~").
+  So an edit of comments only recompiles nothing, and since the .vo keeps its
+  bytes, nothing that depends on it either.  (The .glob then has the positions
+  of the earlier text; nothing here reads them.)
+
 Only plain compiles are cached: argv must be flags from a small whitelist
 (-q, -R/-Q, -I, -w, -native-compiler) plus exactly one .v file.  Anything else
 (-vos, -vok, -vio, -time, --print-version, ...) is passed straight to coqc.
@@ -77,6 +85,50 @@ def say(msg):
 
 def passthrough(coqc, argv):
     os.execv(coqc, [coqc] + argv)
+
+
+def normal_form(b):
+    """Source bytes without comments and layout, or None if unsure.
+
+    A comment is dropped only right after whitespace (or at the start), where it
+    cannot separate or join tokens; anywhere else (`foo.(*c*)bar`) it leaves a
+    0 byte, so such a file only matches one with a comment in the same place.
+    Strings are kept as they are; like Coq's lexer we honour them in comments."""
+    if b"\0" in b:
+        return None
+    out, i, n = bytearray(), 0, len(b)
+    blank = True                               # last thing emitted was a blank
+    while i < n:
+        c = b[i:i + 1]
+        if c == b'"':
+            j = b.find(b'"', i + 1)
+            if j < 0:
+                return None
+            out += b[i:j + 1]; i = j + 1; blank = False
+        elif b.startswith(b"(*", i):
+            depth, i = 1, i + 2
+            while depth:
+                if i >= n:
+                    return None
+                if b.startswith(b"(*", i):
+                    depth += 1; i += 2
+                elif b.startswith(b"*)", i):
+                    depth -= 1; i += 2
+                elif b[i:i + 1] == b'"':
+                    i = b.find(b'"', i + 1) + 1
+                    if i == 0:
+                        return None
+                else:
+                    i += 1
+            if not blank:
+                out += b"\0"
+        elif c in b" \t\r\n":
+            if not blank:
+                out += b" "; blank = True
+            i += 1
+        else:
+            out += c; i += 1; blank = False
+    return bytes(out)
 
 
 def sha256_file(path):
@@ -180,7 +232,7 @@ def compute_key(coqc, flags, src, root):
     coqdep = os.path.join(os.path.dirname(coqc), "coqdep")
     deps = direct_deps(coqdep, flags, src)
     if deps is None:
-        return None, "coqdep failed"
+        return None, "coqdep failed", None
     h = hashlib.sha256()
     h.update((FORMAT + "\n").encode())
     h.update(("toolchain %s\n" % toolchain_fp(coqc)).encode())
@@ -188,13 +240,40 @@ def compute_key(coqc, flags, src, root):
     with open(src, "rb") as f:
         body = f.read()
     if SIDE_EFFECT_RE.search(body):
-        return None, "side-effecting vernacular"
+        return None, "side-effecting vernacular", None
+    nf = normal_form(body)
+    h2 = h.copy()
     h.update(("src %s %s\n" % (rel(src, root), hashlib.sha256(body).hexdigest())).encode())
+    h2.update(("nf1 %s %s\n" % (rel(src, root), hashlib.sha256(nf or b"").hexdigest())).encode())
     for d in deps:
         if not os.path.isfile(d):
-            return None, "missing dep %s" % d
-        h.update(("dep %s %s\n" % (rel(d, root), sha256_file(d))).encode())
-    return h.hexdigest(), None
+            return None, "missing dep %s" % d, None
+        line = ("dep %s %s\n" % (rel(d, root), sha256_file(d))).encode()
+        h.update(line); h2.update(line)
+    return h.hexdigest(), None, (h2.hexdigest() if nf else None)
+
+
+def write_alias(cache, alias, key):
+    """Remember that the source with this normal form was compiled as `key`."""
+    if alias is None:
+        return
+    p = os.path.join(cache, "alias", alias)
+    try:
+        fd, tmp = tempfile.mkstemp(prefix="alias.", dir=os.path.join(cache, "tmp"))
+        with os.fdopen(fd, "w") as f:
+            f.write(key)
+        os.replace(tmp, p)
+    except OSError:
+        pass
+
+
+def read_alias(cache, alias):
+    try:
+        with open(os.path.join(cache, "alias", alias or "none")) as f:
+            k = f.read().strip()
+        return k if re.fullmatch(r"[0-9a-f]{64}", k) else None
+    except OSError:
+        return None
 
 
 def install_hit(entry, stem):
@@ -304,9 +383,9 @@ def main():
         passthrough(coqc, argv)
     flags, src = parsed
     cache = os.path.abspath(os.path.join(cache, FORMAT))
-    for sub in ("objects", "tmp", "locks"):
+    for sub in ("objects", "tmp", "locks", "alias"):
         os.makedirs(os.path.join(cache, sub), exist_ok=True)
-    key, why = compute_key(coqc, flags, src, root)
+    key, why, alias = compute_key(coqc, flags, src, root)
     if key is None:
         say("BYPASS %s (%s)" % (rel(src, root), why))
         passthrough(coqc, argv)
@@ -315,11 +394,16 @@ def main():
     entry = os.path.join(objroot, key[:2], key)
 
     def try_hit():
-        if os.path.isfile(os.path.join(entry, "manifest.json")):
-            ok, man = install_hit(entry, stem)
-            if ok:
-                say("HIT %s (saved %ss)" % (rel(src, root), man.get("seconds", "?")))
-                return True
+        k2 = read_alias(cache, alias)
+        for k, tag in ((key, "HIT"), (k2, "HIT~")):
+            e = k and os.path.join(objroot, k[:2], k)
+            if e and os.path.isfile(os.path.join(e, "manifest.json")):
+                ok, man = install_hit(e, stem)
+                if ok:
+                    if k == key and k2 is None:
+                        write_alias(cache, alias, key)
+                    say("%s %s (saved %ss)" % (tag, rel(src, root), man.get("seconds", "?")))
+                    return True
         return False
 
     if try_hit():
@@ -334,7 +418,10 @@ def main():
         if try_hit():
             return 0
         say("MISS %s" % rel(src, root))
-        return compile_and_store(coqc, argv, stem, src, key, entry, objroot, cache, root)
+        rc = compile_and_store(coqc, argv, stem, src, key, entry, objroot, cache, root)
+        if rc == 0 and os.path.isfile(os.path.join(entry, "manifest.json")):
+            write_alias(cache, alias, key)
+        return rc
     finally:
         lockf.close()
 
