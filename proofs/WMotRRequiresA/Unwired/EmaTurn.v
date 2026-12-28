@@ -12,7 +12,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Clight Memory Map
 From SM64.Generated Require object_list_processor behavior_script memory area level_update camera surface_load behavior_data debug mario save_file.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjLoop SurfXf BhvVM ClearKeep FfWorld CollSlots MarioFoot FfKeepCheck.
+From SM64.Proofs.WMotRRequiresA Require FloorList ObjWorld ObjRing ObjLoop SurfXf BhvVM ClearKeep FfWorld CollSlots MarioFoot FfKeepCheck.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame.
 From SM64.Proofs.WMotRRequiresA Require LidPlace LidView SavePin BuddyPlace BuddyEnv BuddyFit ObjLists NonTerWalk NonTerTurn SpawnWalk SpawnHold SlotUpd EnvUnl.
 From SM64.Proofs.WMotRRequiresA.Unwired Require SurfSo MarioRaw MarioRel MarioEnd EmaKeep EmaPost EmaSurf EmaRest EmaEmb.
@@ -26,6 +26,13 @@ Module EE := EmaEmb.
 Module NW := NonTerWalk.
 Module MN := MarioEnd.
 Set Default Timeout 120.
+
+Lemma ring0_ne : forall (rs : list (list Z)) fs k, NoDup (concat rs ++ fs) -> In k (nth 0 rs []) -> In k (nth 4 rs [] ++ nth 9 rs []) -> False.
+Proof.
+  intros [ | r0 rt ] fs k Nd Ik I; [ destruct Ik | ]. cbn [concat] in Nd. cbn [nth] in Ik. rewrite <- app_assoc in Nd.
+  refine (ObjRing.nodup_app_disj _ _ k Nd Ik (in_or_app _ _ _ (or_introl _))).
+  apply in_app_or in I as [I | I]; cbn [nth] in I; exact (ObjRing.nth_in_concat _ _ _ I).
+Qed.
 
 Section TURN.
 Variable lp : Clight.program.
@@ -53,7 +60,7 @@ Hypothesis U : CollSlots.used_slot bm m.
 Hypothesis Lw : FfWorld.lvl_w G m'.
 
 Let Ow : OW.obj_w G bm m0 := NW.an_ow lp bm bc oc0 SafeB m0 HA.
-Lemma ew : exists sdp gdi fs, OW.obj_world G pool la fl gol gmo sdp gdi bm rs fs m0.
+Lemma ew : exists sdp gdi fs, OW.ow_core G pool la fl gol gmo sdp gdi bm m0 rs fs.
 Proof.
   pose proof Ow as (p1 & l1 & fl1 & gol1 & gmo1 & sdp & gdi & rs1 & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & W).
   rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. rewrite Hf in E3. injection E3 as <-. rewrite Hgl in E4. injection E4 as <-. rewrite Hmo in E5. injection E5 as <-.
@@ -75,7 +82,7 @@ Lemma en_gl : forall id ch, id <> behavior_script._gCurBhvCommand -> id <> OLP._
 Proof. intros id ch N1 N2. unfold gl. destruct (Genv.find_symbol G id) as [b|] eqn:S; [ | reflexivity ]. rewrite !CM.load_eq. exact (en_s id b ch 0 N1 N2 S). Qed.
 Lemma lo_en : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))).
 Proof.
-  rewrite (en_s _ bm Mint32 MARIOOBJ_OFF ltac:(discriminate) ltac:(discriminate) Hbm).
+  rewrite (en_s level_update._gMarioStates bm Mint32 MARIOOBJ_OFF ltac:(discriminate) ltac:(discriminate) Hbm).
   destruct ew as (sdp & gdi & fs & W). destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (kn & _ & Lm & Lb & _).
   rewrite (MarioRaw.gs_m _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q) in Lm. unfold OW.slot_v in *. rewrite Lm. exact Lb.
 Qed.
@@ -102,19 +109,14 @@ Lemma own_c : forall d ch, In (d, ch) FfKeepCheck.own_cells -> 502 <= d -> d + s
 Proof.
   intros d ch I D1 D2 D3. rewrite (EmaKeep.own G bm pool k0 m m' F Rk0 lo_en d ch I).
   apply (SurfXf.fr_load _ _ _ _ _ _ Ren (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N0)). intros i Hi [X | (_ & X)].
-  - exact (EE.pne lp pool bcc Hp Hcc X).
+  - pose proof Hp as Hq. rewrite X in Hq. pose proof (Genv.genv_vars_inj G _ _ Hq Hcc) as Y. discriminate Y.
   - cbv beta in X. lia.
 Qed.
 Lemma ne_ring : forall k, In k (nth 4 rs [] ++ nth 9 rs []) -> k <> k0.
 Proof.
   intros k I ->. destruct ew as (sdp & gdi & fs & W). destruct (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (Nd & _).
   pose proof (MarioRaw.gs_i _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q) as Ik.
-  assert (Nr : NoDup (concat rs)) by exact (proj1 (NoDup_app_inv _ _ _ Nd)).
-  destruct rs as [ | r0 rt ]; [ destruct Ik | ]. cbn [concat nth] in Nr, Ik.
-  assert (J : In k0 (concat rt)) by (apply in_app_or in I as [I | I]; cbn [nth] in I; exact (ObjRing.nth_in_concat _ _ _ I)).
-  revert Nr Ik J. clear. induction r0 as [ | a r IH ]; [ intros _ [] | ]. cbn [app]. intros Nr [-> | Ik] J; inversion Nr as [ | x l Nx Nr' ]; subst.
-  - apply Nx, in_or_app. right. exact J.
-  - exact (IH Nr' Ik J).
+  exact (ring0_ne rs fs k0 Nd Ik I).
 Qed.
 
 (* what is asked beside the frame: Pt, a partition word is read inside the partition *)
@@ -127,7 +129,7 @@ Proof.
     as (X1 & X2 & X3 & X4 & X5 & X6 & X7 & X8 & X9 & X10 & X11 & X12 & X13).
   assert (Kg : forall id b ch z, In id (save_file._gCurrSaveFileNum :: EnvUnl.two) -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m0 b z).
   { intros id b ch z I S. apply (Cg id b ch z); [ | exact S ]. unfold EnvUnl.two in I. cbn [In] in I. repeat (destruct I as [<- | I]; [ vm_compute; reflexivity | ]). destruct I. }
-  assert (Zb : forall id b z v, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Some v -> 0 <= z <= Ptrofs.max_unsigned) by (intros id b z v I S L; pose proof (Pt id b z v I S L) as X; change (4 * Z.of_nat OW.PCELLS) with 6144 in X; change Ptrofs.max_unsigned with 4294967295; lia).
+  assert (Zb : forall id b z v, In id FloorList.part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Some v -> 0 <= z <= Ptrofs.max_unsigned) by (intros id b z v I S L; pose proof (Pt id b z v I S L) as X; change (4 * Z.of_nat OW.PCELLS) with 6144 in X; change Ptrofs.max_unsigned with 4294967295; lia).
   destruct (EmaSurf.surf_end lp bm PB no bnp m0 m m' Ow Snp Qn (MarioRel.l_l _ _ _ _ _ _ _ _ _ _ _ (proj1 Ls)) F Zb Kg) as (_ & Y1 & Y2 & Y3).
   assert (Ic : In k0 (concat rs)) by exact (ObjRing.nth_in_concat _ _ _ Qi).
   constructor.
