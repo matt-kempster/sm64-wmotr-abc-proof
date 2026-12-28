@@ -680,7 +680,6 @@ proofs/WMotRRequiresA/NativeOwn2.v
 proofs/WMotRRequiresA/SparkNat.v
 proofs/WMotRRequiresA/CanNat.v
 proofs/WMotRRequiresA/SplashNat.v
-proofs/WMotRRequiresA/NativeOwn3.v
 proofs/WMotRRequiresA/ChildRun.v
 proofs/WMotRRequiresA/ScriptHold.v
 proofs/WMotRRequiresA/PoleHold.v
@@ -936,4 +935,3 @@ proofs/NoAImpliesNoFly/Unwired/AltStatements/NoAFlyingSpine.v
 # --- GOAL 1 / action analyses (unwired; ActionGraph.v promoted to MarioModel/) ---
 proofs/NoAImpliesNoFly/Unwired/ActionAnalyses/ActionWriters.v
 
-proofs/WMotRRequiresA/ZProbeOwn3.v

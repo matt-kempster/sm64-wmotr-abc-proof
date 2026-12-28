@@ -1,16 +1,18 @@
 (* ======================================================================= *)
-(* NativeOwn2.v -- the hidden 1-Up's spawner (GOAL 2 objects), in           *)
-(* NativeOwn.v's form.                                                      *)
+(* NativeOwn2.v -- the hidden 1-Up's spawner and the small particle (GOAL  *)
+(* 2 objects), in NativeOwn.v's form.                                       *)
 (*   brt_good   obj_build_relative_transform keeps J (NativeXf)             *)
 (*   sor_good   spawn_object_relative: its first two calls are the run of   *)
 (*              spawn_object (NativeXf.so_join, NativeOwn.so_run)           *)
+(*   par_good   the small particle's loop: it spawns only when a slot is    *)
+(*              free (NativeOwn.tts_good), so it may run in ring 12         *)
 (*   own2_keep  native_res_on at own2_sites                                 *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors Linking.
 From SM64.Generated Require surface_load object_list_processor level_update mario behavior_script object_helpers
-  behavior_actions behavior_data obj_behaviors math_util.
+  behavior_actions behavior_data obj_behaviors math_util surface_collision.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjChild ObjDroplet PollKeep ClearKeep BhvStep ObjFamily ObjSelf NvTab
@@ -24,12 +26,45 @@ Module MU := SM64.Generated.math_util.
 Module OH := SM64.Generated.object_helpers.
 
 Import NativeRun NativeOwn.
+(* a run of spawn_object_relative's body: spawn_object's run, then the rest *)
+Lemma so_two : forall (ge : genv) e le m R t le' m' out, e ! OH._spawn_object_at_origin = None -> e ! OH._obj_copy_pos_and_angle = None ->
+  exec_stmt function_entry2 ge e le m (Ssequence (Ssequence (Scall (Some OH._t'1) SOO SOA) (Sset OH._obj (Etempvar OH._t'1 (tptr NativeXf.TO))))
+    (Ssequence (Scall None CPA [Etempvar OH._obj (tptr NativeXf.TO); Etempvar OH._parent (tptr NativeXf.TO)]) R)) t le' m' out ->
+  exists vp v0 vm vb v tj tr m2, eval_exprlist ge e le m SOA (tptr NativeXf.TO :: tint :: tuint :: tptr tuint :: nil) [vp; v0; vm; vb]
+    /\ (forall i, vm = Vint i -> eval_funcall function_entry2 ge m (Internal OH.f_spawn_object) [vp; vm; vb] tj m2 v)
+    /\ exec_stmt function_entry2 ge e (PTree.set OH._obj v (PTree.set OH._t'1 v le)) m2 R tr le' m' out.
+Proof.
+  intros ge e le m R t le' m' out N1 N2 Ex.
+  inv Ex; [ | match goal with Y : exec_stmt _ _ _ _ _ (Ssequence (Scall _ _ _) _) _ _ _ _ |- _ => inv Y end;
+       [ match goal with Y : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv Y end; congruence
+       | match goal with Y : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _ |- _ => inv Y end; congruence ] ].
+  match goal with Y : exec_stmt _ _ _ _ _ (Ssequence (Scall (Some _) _ _) _) _ _ _ _ |- _ => inv Y end; [ | congruence ].
+  match goal with Y : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv Y end.
+  match goal with E : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv E end;
+    try match goal with L : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv L end.
+  match goal with Y : exec_stmt _ _ _ _ _ (Ssequence (Scall None _ _) _) _ _ _ _ |- _ => inv Y end;
+    [ | match goal with Y : exec_stmt _ _ _ _ _ (Scall None _ _) _ _ _ _ |- _ => inv Y end; congruence ].
+  lazymatch goal with X1 : exec_stmt _ _ _ _ _ (Scall (Some _) _ _) _ _ _ _, W : _ ! OH._t'1 = Some _, X2 : exec_stmt _ _ _ _ _ (Scall None _ _) _ _ _ _ |- _ =>
+    destruct (so_join ge _ _ _ _ _ _ _ _ _ _ _ _ N1 N2 X1 W X2) as (ws1 & wp & w0 & wm & wb & ww & tj & Ev & -> & -> & -> & _ & _ & Run); clear X1 X2 W end.
+  exists wp, w0, wm, wb, ww, tj. do 2 eexists. split; [ exact Ev | split; [ exact Run | eassumption ] ].
+Qed.
 Definition own2_sites : list NativeSweep.site :=
-  [ (behavior_data._bhvHidden1UpInPoleSpawner, 3%nat, obj_behaviors._bhv_1up_hidden_in_pole_spawner_loop) ].
+  [ (behavior_data._bhvHidden1UpInPoleSpawner, 3%nat, obj_behaviors._bhv_1up_hidden_in_pole_spawner_loop);
+    (behavior_data._bhvSmallParticle, 6%nat, BA._bhv_particle_loop) ].
 Definition BRe : ident * (list kd * kd) := (OH._obj_build_relative_transform, ([KO], KA)).
 Definition SRe : ident * (list kd * kd) := (OH._spawn_object_relative, ([KI; KA; KA; KA; KO; KM; KS], KO)).
 Definition IPe : ident * (list kd * kd) := (OB._is_point_within_radius_of_mario, ([KA; KA; KA; KA], KI)).
-Definition sor_s := Eval vm_compute in srt (SOe :: BRe :: TE) OH.f_spawn_object_relative (fst (snd SRe)).
+(* the sorts, with the first call returning an object *)
+Definition sor_s := Eval vm_compute in srt ((OH._spawn_object_at_origin, ([KO; KA; KM; KS], KO)) :: BRe :: TE) OH.f_spawn_object_relative (fst (snd SRe)).
+
+(* the small particle's callees *)
+Definition ENTS3 : list ENT :=
+  [ (SCO._find_water_level, SCO.f_find_water_level, ([KA; KA], KI));
+    (OH._obj_translate_xz_random, OH.f_obj_translate_xz_random, ([KO; KA], KA));
+    (BA._scale_bubble_sin, BA.f_scale_bubble_sin, ([], KA)) ].
+Definition TE3 : ctab := Eval vm_compute in snd (tab_runc CE TE ENTS3).
+Lemma te3_run : tab_runc CE TE ENTS3 = (map (fun _ => true) ENTS3, TE3).
+Proof. vm_compute. reflexivity. Qed.
 
 Set Default Timeout 60.
 Section KEEP2.
@@ -145,25 +180,16 @@ Section KEEP2.
     intros e le m t le' m' out Ex Ee HJ HTI. rewrite rel_body in Ex.
     assert (Loc : forall x, mem_i x LV = false -> e ! x = None).
     { intros x Hx. destruct (e ! x) as [[b0 ty0] |] eqn:E; [ destruct (ee_no nb0 e x b0 ty0 Ee E Hx) | reflexivity ]. }
-    inv Ex; [ | match goal with Y : exec_stmt _ _ _ _ _ (Ssequence (Scall _ _ _) _) _ _ _ _ |- _ => inv Y end;
-         [ match goal with Y : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv Y end; congruence
-         | match goal with Y : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _ |- _ => inv Y end; congruence ] ].
-    match goal with Y : exec_stmt _ _ _ _ _ (Ssequence (Scall (Some _) _ _) _) _ _ _ _ |- _ => inv Y end; [ | congruence ].
-    match goal with Y : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv Y end.
-    match goal with E : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv E end;
-      try match goal with L : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv L end.
-    match goal with Y : exec_stmt _ _ _ _ _ (Ssequence (Scall None _ _) _) _ _ _ _ |- _ => inv Y end;
-      [ | match goal with Y : exec_stmt _ _ _ _ _ (Scall None _ _) _ _ _ _ |- _ => inv Y end; congruence ].
-    match goal with X1 : exec_stmt _ _ _ _ _ (Scall (Some _) _ _) _ _ _ _, W : _ ! OH._t'1 = Some _, X2 : exec_stmt _ _ _ _ _ (Scall None _ _) _ _ _ _ |- _ =>
-      destruct (so_join G _ _ _ _ _ _ _ _ _ _ _ _ (Loc _ ltac:(vm_compute; reflexivity)) (Loc _ ltac:(vm_compute; reflexivity)) X1 W X2)
-        as (vs1 & vp & v0 & vm & vb & v & tj & Ev & -> & -> & -> & _ & _ & Run); clear X1 X2 W end.
-    pose proof (argsk_ok lp go pool k Hgo Hk J O1 nb0 (fst (fst sor_s)) (snd (fst sor_s)) (pick isS (map fst (fn_params OH.f_spawn_object_relative)) (fst (snd SRe))) (snd sor_s) _ Ee _ _ HJ HTI
-      _ [KO; KA; KM; KS] _ _ ltac:(vm_compute; reflexivity) Ev) as Fa. clear Ev.
+    destruct (so_two G _ _ _ _ _ _ _ _ (Loc OH._spawn_object_at_origin ltac:(vm_compute; reflexivity)) (Loc OH._obj_copy_pos_and_angle ltac:(vm_compute; reflexivity)) Ex) as (vp & v0 & vm & vb & v & tj & tr & m2 & Ev & Run & Xr). clear Ex.
+    assert (Ca : argsk (fst (fst sor_s)) (snd (fst sor_s)) (pick isS (map fst (fn_params OH.f_spawn_object_relative)) (fst (snd SRe))) [KO; KA; KM; KS]
+      (tptr NativeXf.TO :: tint :: tuint :: tptr tuint :: nil) SOA = true) by (vm_compute; reflexivity).
+    pose proof (argsk_ok lp go pool k Hgo Hk J O1 nb0 _ _ _ (snd sor_s) _ Ee _ _ HJ HTI _ _ _ _ Ca Ev) as Fa. clear Ev.
     inversion Fa as [ | a1 b1 l1 r1 K1 R1 ]; subst. inversion R1 as [ | a2 b2 l2 r2 _ R2 ]; subst. inversion R2 as [ | a3 b3 l3 r3 K3 R3 ]; subst.
     inversion R3 as [ | a4 b4 l4 r4 K4 _ ]; subst. clear Fa R1 R2 R3.
     pose proof K3 as (im & Em). specialize (Run im Em).
-    destruct (SR0 _ _ _ _ _ (or_introl N12) HJ (Forall2_cons _ _ K1 (Forall2_cons _ _ K3 (Forall2_cons _ _ K4 (Forall2_nil _)))) Run) as (J2 & M2 & Kv).
-    match goal with Y : exec_stmt _ _ _ _ _ REL_REST _ _ _ _ |- _ => rename Y into Xr end.
+    assert (Fa : Forall2 (fun k0 v0 => kval lp pool k k0 m v0) [KO; KM; KS] [vp; vm; vb])
+      by (constructor; [ exact K1 | constructor; [ exact K3 | constructor; [ exact K4 | constructor ] ] ]).
+    destruct (SR0 _ _ _ _ _ (or_introl N12) HJ Fa Run) as (J2 & M2 & Kv).
     destruct (CS (fst (fst sor_s)) (snd (fst sor_s)) (pick isS (map fst (fn_params OH.f_spawn_object_relative)) (fst (snd SRe))) (snd sor_s) KO
                 (BRe :: TE) REL_REST HT ltac:(vm_compute; reflexivity) _ _ _ _ _ _ _ Xr Ee J2) as (J3 & M3 & T3 & O).
     { refine (ti_set lp pool k _ _ _ _ _ _ _ _ true false false (ti_set lp pool k _ _ _ _ _ _ _ _ true false false (ti_mono lp pool k _ _ _ _ _ _ _ M2 HTI) _ _ _ _) _ _ _ _);
@@ -183,13 +209,35 @@ Section KEEP2.
     pose proof (tgc (IPe :: TE) _ (snd SRe) H1 (sor_good N12)) as HT. change (TG (SRe :: IPe :: TE)) in HT.
     exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce (SRe :: IPe :: TE) _ _ _ _ HT Fn ltac:(vm_compute; reflexivity)).
   Qed.
+
+  Lemma tts3 : TG TE -> Good OH._try_to_spawn_object [KA; KA; KO; KM; KS] KO.
+  Proof. eapply NativeOwn.tts_good; eassumption. Qed.
+  Lemma te3x : TG TE3.
+  Proof.
+    destruct ops2 as (O1 & O2 & O3 & O4 & O5 & O6).
+    refine (tab_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce ENTS3 TE _ TE3 te2 _ te3_run).
+    unfold ENTS3. repeat (constructor; [ cbn [fst snd];
+      first [ apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12)); vm_compute; reflexivity
+            | apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12)); vm_compute; reflexivity
+            | apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_surf lp H12)); vm_compute; reflexivity ] | ]). constructor.
+  Qed.
+
+  Lemma par_good : Good BA._bhv_particle_loop [] KA.
+  Proof.
+    destruct ops2 as (O1 & O2 & O3 & O4 & O5 & O6).
+    pose proof (tts3 te2) as G0.
+    pose proof (tgc TE3 _ (snd TSe) te3x G0) as HT. change (TG (TSe :: TE3)) in HT.
+    assert (Fn : is_fn G BA._bhv_particle_loop BA.f_bhv_particle_loop)
+      by (apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12)); vm_compute; reflexivity).
+    exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce (TSe :: TE3) _ _ _ _ HT Fn ltac:(vm_compute; reflexivity)).
+  Qed.
   End ST.
 
   Theorem own2_keep : BhvStep.native_res_on lp pool (k * OW.OSZ) bcc
     (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) own2_sites.
   Proof.
-    eapply NativeOwn.own_gen; try eassumption. intros s i f [E | []]; injection E as <- <- <-; (split; [ vm_compute; reflexivity | ]);
-      intros st Hst Es HQ F1 Hncf Hnt Hnb.
+    eapply NativeOwn.own_gen; try eassumption. intros s i f [E | [E | []]]; injection E as <- <- <-; (split; [ vm_compute; reflexivity | ]);
+      intros st Hst Es HQ F1 Hncf Hnt Hnb; [ | exact (par_good st Hst HQ F1 Hncf Hnt Hnb) ].
     apply (hid_good st Hst HQ F1 Hncf Hnt Hnb). intros I0. pose proof (proj2 (ObjFamily.Qfam_live12 _ _ HQ) I0) as I1. rewrite Es in I1.
     assert (B : fam_okt [] ObjCensus.live12 [] behavior_data._bhvHidden1UpInPoleSpawner = true) by (vm_compute; reflexivity).
     exact (proj1 (proj2 (fam_split _ _ _ _ B)) I1).
