@@ -444,14 +444,14 @@ Section ROW.
     destruct (HX BV.hd_begin m st w t m' vr b Ptrofs.zero Hst HV (f_cur m HF) Hw Ho L (ld_vp m b v Lv)) as (l & st' & Hl & Hin & HV' & _ & -> & U); [ | exact Hev | ].
     - intros id3 H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3). exists b3. split; [ exact Hb3 | split; [ | exact (ld_vp m b3 v3 L3) ] ].
       intros ->. apply (OW.bhv_ids_n3 id0 id3 Hid0 H3). eapply Genv.genv_vars_inj; eassumption.
-    - refine (fin st l st' m m' w 0 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (pfr_q m m' U)); discriminate.
+    - refine (fin st l st' m m' w 0 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (pfr_q m m' ltac:(first [ exact U | eapply BV.pfk_n; exact U ]))); discriminate.
   Qed.
   Lemma row8 : ROW 8.
   Proof.
     intros m st w id hb fd t m' vr Hst HQ HV HI Hw Ho Hid Hhb Hfd Hev. hd BS._bhv_cmd_begin_loop BS.f_bhv_cmd_begin_loop.
     assert (N9 : op_of st <> 9) by nop Ho. destruct (I_F st m N9 HI) as (HF & _ & _).
     destruct (HX BV.hd_begin_loop m st w t m' vr Hst HV (f_cur m HF) Hw Ho Hev) as (l & st' & Hl & Hin & HV' & _ & -> & U).
-    refine (fin st l st' m m' w 8 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (pfr_q m m' U)); discriminate.
+    refine (fin st l st' m m' w 8 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (pfr_q m m' ltac:(first [ exact U | eapply BV.pfk_n; exact U ]))); discriminate.
   Qed.
   Lemma row9 : ROW 9.
   Proof.
@@ -459,7 +459,7 @@ Section ROW.
     unfold I in HI. rewrite (op_w st w 9 Hw Ho) in HI. cbn [Z.eqb Pos.eqb] in HI. destruct HI as (C & _ & _ & D & GV).
     destruct (HX BV.hd_end_loop m st w t m' vr Hst HV C Hw Ho Hev) as (l & st' & Hl & Hin & HV' & _ & -> & U).
     exists l, st'. split; [ exact Hl | split; [ exact Hin | split; [ exact HV' | split ] ] ].
-    - exact (Ix_q st' m m' (conj C (conj D GV)) (pfr_q m m' U)).
+    - exact (Ix_q st' m m' (conj C (conj D GV)) (pfr_q m m' ltac:(first [ exact U | eapply BV.pfk_n; exact U ]))).
     - right. split; [ reflexivity | apply BV.brk_in; vm_compute; reflexivity ].
   Qed.
   Lemma st_w : forall st w, In st vm_tab -> Qs st -> word_at (v_s st) (v_i st) = Some w ->
@@ -698,7 +698,7 @@ Section ROW.
     - apply existsb_exists in E as (x & Hx & E). apply Z.eqb_eq in E. subst x. cbn [In] in Hx.
       destruct Hx as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]];
         [ exact row0 | exact row8 | exact row9 | | exact row14 | exact row17 | exact row42 | exact row45 ].
-      exact (BV.row_call_native lp H12 go Ob oc hoc Hpg bcc Sbc Hbp Hbg sb Hsp I Ix Qs I_inv (fun s m m' H U => I_q s m m' H (pfr_q m m' U)) native).
+      exact (BV.row_call_native lp H12 go Ob oc hoc Hpg bcc Sbc Hbp Hbg sb Hsp I Ix Qs I_inv (fun s m m' H U => I_q s m m' H (pfr_q m m' ltac:(first [ exact U | eapply BV.pfk_n; exact U ]))) native).
     - intros m st w id hb fd t m' vr Hst HQ _ _ Hw Ho. exfalso.
       pose proof (st_facts st Hst HQ) as H. unfold st_b in H. rewrite (op_w st w op Hw Ho), E in H. discriminate H.
   Qed.
