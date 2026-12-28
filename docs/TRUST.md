@@ -90,7 +90,7 @@ those marked †.
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
 | `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (22 call sites; Mario and 6 other scripts are in the next row). **Known false in part (red coins, coin formations, the 1-Up trigger)** | 0.7, 0.3 |
-| `Hobj_turns` | The **whole update** of 7 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole, the wing cap, the bob-omb buddy, and **Mario**. **Known false in part (Mario, P7)** | 0.7, 0.3 |
+| `Hobj_turns` | The **whole update** of 7 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole, the wing cap, the bob-omb buddy, and **Mario** | 0.7, 0.3 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w`, `lid_rule` | The starting state is well formed | 0.4 |
@@ -320,8 +320,9 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   only from memories where such an update starts in the object loops, with the lid rule true there: the box
   and the lid stand at home, the surface counters are in range, `gGfxPoolEnd` points into `gGfxPools`. The
   same scripts' native rows were false on phantom states, because they did not know these facts.
-  A box or a lid is asked only outside a time stop (in one it is frozen, proved). Still false in part:
-  Mario's turn, when a finished red coin is still in his collided list.
+  A box or a lid is asked only outside a time stop (in one it is frozen, proved). At
+  Mario's turn every listed red coin is still active (`ListRel.red_live`, part of the lid rule: proved at the
+  start and kept by the proved code), so no finished coin is among the objects he touches.
 - **`native_res_on`**: 22 call sites (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`) where a behavior
   script calls a C function that needs its own proof. Of the 36 open sites (`NativeSweep.open_counts`), 9
   belong to the 7 scripts above, and 5 to 3 scripts that no listed object runs (`TurnTab.never_scripts`, by

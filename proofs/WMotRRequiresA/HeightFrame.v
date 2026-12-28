@@ -1572,8 +1572,8 @@ Section HeightLinked12.
      So Hobj_cou_t / Hobj_cou_nt ask nothing at a slot that starts in one of
      them (ObjStep.cou_row, TurnTab.row_sites), nor in the 3 scripts no
      listed slot runs (TurnTab.never_scripts, P10); counts: TurnRow.turn_counts.
-     STILL A PHANTOM: Mario's turn with a finished red coin in his collided
-     list (P7; next). *)
+     P7: at Mario's turn every listed red coin is active (the lid rule's
+     NonTerWalk.rls), so his collided list has no finished coin. *)
   Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
     /\ (mario_hole lp bm MWF Phi -> TurnRow.turns_nt lp bm bc oc0 SafeB).
   (* THE STEP ROWS, PROVED (ObjStep.step_f / ter_f) for every other script;

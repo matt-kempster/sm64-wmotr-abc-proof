@@ -20,7 +20,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Spa
 From SM64.Proofs.Generic Require ClosedFrame.
 From SM64.Proofs.WMotRRequiresA Require WMotRWorld ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep DebugKeep CollWalk PlatformKeep PlatformWalk PlatformEff.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame HoldBody.
-From SM64.Proofs.WMotRRequiresA Require HoldMore BuddyEnv BuddyPlace ObjLists EnvUnl EnvStage NonTerWalk SavePin HoldClear HoldSteps HoldUnl LidUnl LidPlace.
+From SM64.Proofs.WMotRRequiresA Require ObjRing ListRel HoldMore BuddyEnv BuddyPlace ObjLists EnvUnl EnvStage NonTerWalk SavePin HoldClear HoldSteps HoldUnl LidUnl LidPlace.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module NW := NonTerWalk.

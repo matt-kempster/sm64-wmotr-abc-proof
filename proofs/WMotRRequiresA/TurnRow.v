@@ -14,8 +14,8 @@
 (* has one start, where the walk holds those facts.                         *)
 (* TurnTab.never_scripts need no row: ObjLists.lists_ok (inside H5) and     *)
 (* ow_ter say that no listed slot runs them (P10).                          *)
-(* KNOWN PHANTOM LEFT: bhvMario (P7): a finished red coin can still be in   *)
-(* his collided list; its repair is a fact of the stage before his turn.    *)
+(* bhvMario (P7): FS at his stage has ListRel.red_live (NonTerWalk.cbs): no  *)
+(* finished red coin is on a list, so none is among the slots he touches.   *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
