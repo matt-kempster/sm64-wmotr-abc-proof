@@ -123,6 +123,37 @@ Proof.
   - match goal with |- Mem.load _ ?M _ ?z = _ => match goal with K : Mem.load _ M pool ?z1 = Some (Vsingle sx) |- _ => replace z with z1 by lia; exact K end end.
   - match goal with |- Mem.load _ ?M _ ?z = _ => match goal with K : Mem.load _ M pool ?z1 = Some (Vsingle sz) |- _ => replace z with z1 by lia; exact K end end.
 Qed.
+(* the run itself says his x and z are numbers: the cast of anything else to an f32 is stuck *)
+Definition Nm (m : mem) : Prop := Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr o)) -> Mem.load Mint32 m gmo 0 = Some (Vptr pool (Ptrofs.repr o)) ->
+  exists sx sz, Mem.load Mfloat32 m bm 60 = Some (Vsingle sx) /\ Mem.load Mfloat32 m bm 68 = Some (Vsingle sz).
+(* KB: his state is the start's (L), as every store goes to the pool *)
+Ltac kbst KB S := match type of S with Mem.store _ ?m ?b _ _ = Some ?m1 => match type of KB with forall ch z, _ = ?L ch z =>
+    let K := fresh "K" in assert (K : forall ch z, Mem.load ch m1 bm z = L ch z)
+      by (intros ch z; rewrite <- KB; apply (Mem.load_store_other _ _ _ _ _ _ S); left; congruence);
+    clear KB; rename K into KB end end.
+Ltac onen KB := lazymatch goal with
+  | |- wp _ _ (Ssequence _ _) _ _ _ => stp
+  | |- wp _ _ (Sset _ (Evar OLP._gCurrentObject _)) _ _ _ => stp; gl; evs; ldk; evs
+  | |- wp _ _ (Sset _ (Ederef (Ebinop Oadd (Efield _ OLP._pos _) (Econst_int (Int.repr 0) _) _) _)) _ _ _ =>
+      apply (wp_pos _ 0); [ lia | clo; reflexivity | let w := fresh "w" in let E := fresh "Lw" in intros w E; rewrite KB in E; change (60 + 4 * 0) with 60 in E; evs ]
+  | |- wp _ _ (Sset _ (Ederef (Ebinop Oadd (Efield _ OLP._pos _) (Econst_int (Int.repr 2) _) _) _)) _ _ _ =>
+      apply (wp_pos _ 2); [ lia | clo; reflexivity | let w := fresh "w" in let E := fresh "Lw" in intros w E; rewrite KB in E; change (60 + 4 * 2) with 68 in E; evs ]
+  | |- wp _ _ (Sset _ _) _ _ _ => apply wp_seta; intros ?; evs
+  | |- wp _ _ (Sassign _ _) _ _ _ => stp; (split; [ reflexivity | ]); cpos;
+      try (match goal with J : ?L Mfloat32 _ = Some ?w |- context [?w] => is_var w; destruct w end; evs);
+      try (let v := fresh "v" in let E := fresh "E" in intros v E; cbn in E; discriminate E);
+      first [ fcast | apply cst_any; intros ? | idtac ];
+      let m1 := fresh "mc" in let S := fresh "S" in intros m1 S; ofs S; kbst KB S; carry S; evs
+  end.
+Theorem copy_num : forall m t m' vr, eval_funcall function_entry2 ge m (Internal OLP.f_copy_mario_state_to_object) [] t m' vr -> Nm m.
+Proof.
+  intros m t m' vr H Lc Lm. destruct V as (N1 & N2 & N3 & N4 & N5).
+  assert (KB : exists L, forall ch z, Mem.load ch m bm z = L ch z) by (exists (fun ch z => Mem.load ch m bm z); reflexivity).
+  destruct KB as (L & KB). rewrite !KB. fstart OLP.f_copy_mario_state_to_object.
+  stp. stp. stp. stp. onen KB. onen KB. stp. gl. evs. ldk. evs. stp. intros v E. apply one_self in E. subst v. evs. stp.
+  repeat onen KB.
+  unfold Post. evs. do 2 eexists. split; eassumption.
+Qed.
 (* and his y: `one' that reads pos[1] too *)
 Ltac oney := lazymatch goal with
   | |- wp _ _ (Sset _ (Ederef (Ebinop Oadd (Efield _ OLP._pos _) (Econst_int (Int.repr 1) _) _) _)) _ _ _ =>
