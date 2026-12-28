@@ -38,11 +38,12 @@ Most important first.
    spawn objects, and at Mario's update (a deleted object that still looks like a pole). A review of every row on
    2026-12-28 found, by reading, about a dozen more: `native_res_on` at the exclamation box, the cannon lid, red
    coins, coin formations, the 1-Up trigger, the walking 1-Ups and caps, and Mario's update; and the wording of
-   `Hls` and of the DMA row in `Hdma_floor`. Each has a planned repair by a true fact, most of them already carried.
+   `Hls` and of the DMA row in `Hdma_floor`. The box, the lid, the walking 1-Ups and the caps are repaired by asking
+   their whole update from its start (`Hobj_turns`, 0.7). Each has a planned repair by a true fact, most of them already carried.
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
-   update, Mario's included (45 native call sites, plus the code around them), and the camera's effect on Mario's
+   update, Mario's included (22 native call sites, and 7 scripts' whole updates), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
@@ -88,7 +89,8 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **Known false in part (`bhvMario`@9)** | 0.7, 0.3 |
+| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (22 call sites; Mario and 6 other scripts are in the next row). **Known false in part (red coins, coin formations, the 1-Up trigger)** | 0.7, 0.3 |
+| `Hobj_turns` | The **whole update** of 7 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole, the wing cap, the bob-omb buddy, and **Mario**. **Known false in part (Mario, P7)** | 0.7, 0.3 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w`, `lid_rule` | The starting state is well formed | 0.4 |
@@ -135,7 +137,7 @@ those marked †.
   its conclusion straight off the object invariant `obj_w`. The open rows **carry the coin**: they
   assume that each piece of code keeps `obj_w`, so keeps coin #2 uncollected. The rows with the
   content are:
-  - Mario's update leaves coin #2 alone (`native_res_on` at `bhvMario` command 9);
+  - Mario's update leaves coin #2 alone (`Hobj_turns`, his whole update);
   - red coins and hidden stars keep the count right (`bhvRedCoin` 10, `bhvHiddenRedCoinStar` 2 and 5);
   - the render walk, which keeps `obj_w` by definition of a step (`seg_rest_spec`, 0.5).
 - **Height does part of the work.** `obj_w` says no object Mario is touching is coin #2 (`mc2_ok`).
@@ -294,7 +296,7 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 **Mario's actions: PROVED** (`NaSplit.naFA_proved`; the row `Hseg_na_open` is gone). Precisely: the calls
 `execute_mario_action` makes keep the invariant, *given that the invariant holds* when they start.
 **This does not make Mario's code premise-free.** The game runs `execute_mario_action` inside Mario's object
-update (`native_res_on` at `bhvMario`, command 9), and that whole update is still assumed to keep the object
+update (`Hobj_turns`), and that whole update is still assumed to keep the object
 invariant: coin #2, stars, water objects, his object's y (see "Objects" below).
 
 | Piece | Status |
@@ -308,14 +310,24 @@ that Mario's floor and every loaded surface lie in the surface pool, and that Ma
 (`PoolData.pool_w`, in `FfWorld.ffw`). It is checked at the starting state and
 after the first real frame (`PoolFrame.v`). The open object and camera rows must now keep it too.
 
-**Objects: `Hobj_cou_t` and `Hobj_cou_nt`.** One object's update (`cur_obj_update`) keeps the
+**Objects: `Hobj_cou_t`, `Hobj_cou_nt` and `Hobj_turns`.** One object's update (`cur_obj_update`) keeps the
 invariant, for terrain objects and for all others. The object loops, the behavior-script
 interpreter, and the clearing, collision, unloading and platform stages are PROVED. What remains:
 
-- **`native_res_on`**: 45 call sites where a behavior script calls a C function that needs its own
-  proof (`NativeSweep.open_counts`; 25 of 79 sites are dead and 3 are proved). Mario's own update,
-  `bhv_mario_update`, is one of them: the proved part of Mario's frame covers only
-  `execute_mario_action` inside it. The hard obligations here:
+- **`Hobj_turns`** (2026-12-28, `TurnRow.turns_ter`, `turns_nt`): for 7 scripts (`TurnTab.turn_scripts`: the
+  exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole, the wing cap, the bob-omb buddy,
+  Mario) **the whole update is assumed**, script commands and all, not only its native calls. It is assumed
+  only from memories where such an update starts in the object loops, with the lid rule true there: the box
+  and the lid stand at home, the surface counters are in range, `gGfxPoolEnd` points into `gGfxPools`. The
+  same scripts' native rows were false on phantom states, because they did not know these facts.
+  A box or a lid is asked only outside a time stop (in one it is frozen, proved). Still false in part:
+  Mario's turn, when a finished red coin is still in his collided list.
+- **`native_res_on`**: 22 call sites (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`) where a behavior
+  script calls a C function that needs its own proof. Of the 36 open sites (`NativeSweep.open_counts`), 9
+  belong to the 7 scripts above, and 5 to 3 scripts that no listed object runs (`TurnTab.never_scripts`, by
+  the lid rule), which need no row. The hard obligations, here and in `Hobj_turns` (Mario's own update,
+  `bhv_mario_update`, is in the latter: the proved part of Mario's frame covers only
+  `execute_mario_action` inside it):
   - Mario's own update (behavior `bhvMario`, command 9) must leave coin #2 uncollected; part of that is
     proved (0.3).
   - Four functions must be shown to spawn no star: the hidden red-coin star's init and loop, the
@@ -327,10 +339,9 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
-- **`bhvMario`@9 is false as stated** (found 2026-12-27 by reading; older than the change below). The
-  invariant says only that Mario's collided objects are pool slots. On a state the game never reaches, one is
-  a free slot with a pole's fields: Mario grabs it, and the invariant's "the pole or cannon Mario uses is
-  a listed one that runs its script" fails. The repair: a collided pole or cannon is in the object lists.
+- **Mario and a free slot that looks like a pole** (found 2026-12-27, by reading; repaired): the invariant now
+  says that a collided object with a pole's or cannon's type is active, so it is listed (`ObjWorld.nc2`,
+  `pca_ok`). Before, Mario's row was false on a state the game never reaches.
 - **A script's spawn into a free slot** (was the row `sc_rest`, false as stated) is now PROVED: no surface
   and not `gMarioPlatform` names the slot (lid rule), and it is not the pole or cannon Mario uses. For that the
   invariant says two things more: that object is in the lists, and a listed pole or cannon is active
