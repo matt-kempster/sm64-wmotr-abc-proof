@@ -22,13 +22,36 @@ At these speeds each update adds 4,135 consecutive Float32 spacings, or 0.126190
 
 These tests do not give the unrestricted minimum. A slower arrival may involve different positions, other headings, changes of action or missed contacts. The best sustained first contact here remains the [prepared +281.633423](pin-entry.md).
 
+## How fast must Mario come back after a push?
+
+The [Rocq proof](../proofs/PinGap.v) lets the first wall query move anywhere in the corner. Suppose 894 and 1050 both push Mario in one wall test. How much speed does he need to get back far enough for both walls to catch him on the very next quarter-step?
+
+| First test | Exact minimum for the next query | First query X, Z at a minimum | Next X, Z |
+|---|---:|---|---|
+| Lower, radius 24 | +135.28662109375 | 1431.869995, −2833.899902 | 1455.991333, −2810 |
+| Upper, radius 50 | +281.8480224609375 | 1405.729980, −2859.979980 | 1455.980591, −2810 |
+
+Both examples use yaw −24544. The lower bound uses just the two projection edges on the next quarter, X ≤ 1456 and Z ≤ −2810. The examples also pass both lower offset tests. At one Float32 step less, even the most favorable corrected Z gives −2809.999755859375 at this heading. That is beyond the end of 1050. The proof checks every JP and US direction table entry. It also shows that up to +135.32 after a lower push or +281.884 after an upper push, only the sine and cosine values for −24544 can work. The low four yaw bits can still matter to the game.
+
+This covers finite, nonnegative speed on the common grade of 1220 and 1541. The first query is within X [1350, 1456] and Z [−2950, −2810], with both offsets in the same radius. Both normals use the original point. Only those two pushes occur before one ordinary ground quarter. The proof includes the Float32 operations and checks the source and mesh facts. Full height and floor selection for arbitrary inputs remain outside this theorem. The [calculator cross-check](../instrumentation/fast-reset/pin_gap.cpp) starts at the two supplied queries with Y −1942.6053466796875. Both lower tests on the next quarter succeed on 1541. Both one-step-slower controls miss the pair and select 1653.
+
+For the actual +281.883850 arrival, keeping yaw −8901 makes the next pair impossible under these assumptions at **any speed from 0 through +512**. The Z component points uphill. Giving Mario braking while keeping that heading would still leave him short. Look for a change in travel direction before the fall.
+
+The limits apply to the quarter **after** a push. The prepared +281.633423 first contact can miss later contacts and build speed in between. It has a lower first pair, then gaps. These limits cannot rule out a slower start with gaps or a different collision sequence. Nor do the two examples establish that Mario can charge or collect the star from those queries.
+
+The PSS audit passed with all 136 modules connected to the main theorem. The main result uses six permitted foundations and the new result uses four. To check them in Ubuntu, run the project pipeline.
+
+~~~sh
+bash pipeline/discipline-check.sh --build-timeout 600 --assumption-timeout 240 PSS.Proofs.MainTheorem pss_speed_boundary PSS.Proofs.PinGap pin_gap_checked
+~~~
+
 ## Reproduce the calculations
 
-From the PSS project directory with the existing corner geometry, run the three finite tests. Keep assertions enabled. The archive diagnostic also requires the saved rory-access/pins and return_bank.h input collections.
+From the PSS project directory with the existing corner geometry, run the three finite tests and the two-quarter cross-check. Keep assertions enabled. The archive diagnostic also requires the saved rory-access/pins and return_bank.h input collections.
 
 ~~~sh
 p=$PWD
-for name in pin_directions pin_phases pin_boxes
+for name in pin_directions pin_phases pin_boxes pin_gap
 do
   g++ -O3 -std=c++17 -ffp-contract=off -fopenmp -I../../../reference-sm64-decomp/include "instrumentation/fast-reset/$name.cpp" -o "build/$name"
   (cd ../../../build/pss-tyler/corner-study && "$p/build/$name")

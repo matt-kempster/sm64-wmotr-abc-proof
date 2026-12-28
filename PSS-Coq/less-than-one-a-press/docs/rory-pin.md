@@ -1,6 +1,6 @@
 # Rory Coughlan’s guardrail pin on Princess’s Secret Slide
 
-**[Can the +281.884 return turn into a brake?](pin-return-tests.md)** Mario is already moving uphill when he reaches the corner. The late input tests reproduced the drop under both A histories. Earlier brakes all started backward. Two slower speed ranges failed in the sampled approaches. The global minimum remains open.
+**[Can the +281.884 return turn into a brake?](pin-return-tests.md)** Mario is already moving uphill when he reaches the corner. Rocq excludes an immediate repeat of the pair at yaw −8901 for forward speeds through +512 on the ordinary road step. The exact geometric repeat thresholds over all headings are +135.286621 after a lower pair and +281.848022 after an upper pair. A slower approach can still miss contacts. The global minimum remains open.
 
 **[A slower entry that charges past +315](pin-entry.md)** At X 1652, Z −2614 and yaw −24544, a prepared brake at +281.507232666015625 reaches both walls at +281.6334228515625. It takes until update 9 to settle into four pairs per update. All 73 Float32 speeds in the first working interval reached +315.1 in JP. Rory’s original follow-up inputs missed the box on this line. The +288 prepared approach below remains a separate pickup.
 

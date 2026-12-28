@@ -140,4 +140,5 @@ proofs/BendSpeed.v
 proofs/LowerPeaks.v
 proofs/Turn1187.v
 proofs/PinEntry.v
+proofs/PinGap.v
 proofs/MainTheorem.v
