@@ -142,4 +142,5 @@ proofs/Turn1187.v
 proofs/PinEntry.v
 proofs/PinGap.v
 proofs/PinSustain.v
+proofs/Before1050.v
 proofs/MainTheorem.v

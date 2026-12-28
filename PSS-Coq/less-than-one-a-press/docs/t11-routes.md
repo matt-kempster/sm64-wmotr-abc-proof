@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Turning before 1050](before1050.md)** The JP approach through 1188 reaches 1541 at +296.886 within 3.17 units of Rory’s pin with either A history. Mario is moving uphill. The recorded positive 1186 exit needs at least 20 ordinary local turns to head west and downhill at positive speed, with only 13 losses available. A separate supplied 894 reflection does get both directions right, but every tested exit at X 1456, Z −2760 loses its floor on the next quarter-step. Rocq verifies the drop under explicit movement and push bounds. A controller-only pickup remains open.
+
 **[Sustaining Rory’s pin](pin-sustain.md)** For a fixed heading and one continuous forward brake in the local rectangle on 1220 and 1541, the interval calculator establishes a sharp first-contact minimum of +281.6334228515625. Rocq shows that slower charges cannot skip the tested speed range and proves exact horizontal thresholds for three and four consecutive pairs. Approaches that change action or leave the corner remain open.
 
 **[The backward approach to Rory’s corner](../instrumentation/fast-reset/pin_backward_inputs.md)** The −284.689056 arrival on 1541 is real in both A histories. The proposed turn would reverse travel by about 166°. The tested late inputs still fall. Even an arbitrary sequence of nearby ordinary reflections needs at least 23 updates to reach that heading range in the larger search square. The early brake can reverse speed at 1212 but leaves only +89.160.

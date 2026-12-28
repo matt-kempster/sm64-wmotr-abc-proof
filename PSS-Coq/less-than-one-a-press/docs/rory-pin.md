@@ -1,5 +1,7 @@
 # Rory Coughlan’s guardrail pin on Princess’s Secret Slide
 
+**[The approach before wall 1050](before1050.md)** The controller route through 1188 reaches the corner at +296.886, facing −4196. It would need an immediate brake and at least 109.06° of turning to sustain the tested charge from that position. A different calculation produced 2,283 isolated turns at 894 with positive speed and both velocity components negative. All 2,283 lost the road on the very next quarter-step, even granting immediate braking. The new proof explains the failure for that class of exits. Neither result establishes access to the pin.
+
 **[The local sustained minimum](pin-sustain.md)** The calculator excludes every slower first paired contact than +281.6334228515625 for one uninterrupted, fixed-facing positive brake that stays in the corner. The prepared line reaches +315.200012. The unrestricted gameplay problem remains open.
 
 **[Can the +281.884 return turn into a brake?](pin-return-tests.md)** Mario is already moving uphill when he reaches the corner. Rocq excludes an immediate repeat of the pair at yaw −8901 for forward speeds through +512 on the ordinary road step. The exact geometric repeat thresholds over all headings are +135.286621 after a lower pair and +281.848022 after an upper pair. A slower approach can still miss contacts. The global minimum remains open.
