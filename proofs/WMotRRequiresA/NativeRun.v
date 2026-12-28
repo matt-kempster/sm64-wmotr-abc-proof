@@ -24,7 +24,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Cen
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjMake PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab GsfrKeep
   BhvKeep CtrCall ObjInv ObjRows ObjCensus ObjDroplet SpawnRow StepFree PostKeep NativeSweep NativeSpawn NativeBulk.
-From SM64.Proofs Require SpawnBodies CameraModeBody.
+From SM64.Proofs Require SpawnBodies CameraModeBody RetSurface ActWriterSurface.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves LidReal.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
@@ -241,6 +241,23 @@ Section PUT.
 End PUT.
 
 (* ---- 3. the checker ---- *)
+(* an operation whose result is no pointer *)
+Definition npb (op : binary_operation) (t1 t2 : type) : bool :=
+  match op with Omul | Odiv | Omod => true | _ => RetSurface.vint_binop op || CameraModeBody.never_ptr_binop op t1 t2 end.
+Lemma npb_ok : forall op t1 t2, npb op t1 t2 = true -> forall ce v1 v2 m v, sem_binary_operation ce op v1 t1 v2 t2 m = Some v ->
+  forall b o, v <> Vptr b o.
+Proof.
+  intros op t1 t2 H ce v1 v2 m v S b o.
+  assert (K : (op = Omul \/ op = Odiv \/ op = Omod) \/ RetSurface.vint_binop op || CameraModeBody.never_ptr_binop op t1 t2 = true)
+    by (destruct op; first [ right; exact H | left; auto ]).
+  destruct K as [[-> | [-> | ->]] | K].
+  - exact (ActWriterSurface.sem_mul_nonptr _ _ _ _ _ _ S b o).
+  - exact (ActWriterSurface.sem_div_nonptr _ _ _ _ _ _ S b o).
+  - exact (ActWriterSurface.sem_mod_nonptr _ _ _ _ _ _ S b o).
+  - apply orb_prop in K as [K | K]; [ exact (RetSurface.sem_binop_vint_not_vptr _ _ _ _ _ _ _ _ K S b o) | ].
+    intros ->. exact (CameraModeBody.never_ptr_binop_sound _ _ _ _ _ _ _ _ _ K S).
+Qed.
+
 (* a value's sort: an object of ours (or no pointer), no pointer, a 32-bit
    int, a harmless child's script, anything *)
 Inductive kd := KO | KI | KM | KS | KA.
@@ -265,7 +282,7 @@ Section CHECK.
     match a with
     | Econst_int _ _ | Econst_float _ _ | Econst_single _ _ | Econst_long _ _ => true
     | Etempvar t _ => mem_i t si
-    | Ebinop op a1 a2 _ => CameraModeBody.never_ptr_binop op (typeof a1) (typeof a2)
+    | Ebinop op a1 a2 _ => npb op (typeof a1) (typeof a2)
     | Ecast a1 _ => intv a1
     | Evar _ ty | Ederef _ ty | Efield _ _ ty => valch ty
     | _ => false
@@ -471,7 +488,7 @@ Section SOUND.
         | match goal with L : _ ! _ = Some _ |- _ => exact (proj1 (proj2 (HTI _ _ L)) H) end
         | match goal with S : sem_unary_operation _ _ _ _ = _ |- _ => exact (un_np _ _ _ _ _ S) end
         | match goal with S : sem_binary_operation _ _ _ _ _ _ _ = _ |- _ =>
-            intros b' o' ->; exact (CameraModeBody.never_ptr_binop_sound _ _ _ _ _ _ _ _ _ H S) end
+            exact (npb_ok _ _ _ H _ _ _ _ _ S) end
         | match goal with IH : forall _, eval_expr _ _ _ _ ?x _ -> _, K : sem_cast _ _ _ _ = Some _, V : eval_expr _ _ _ _ ?x _ |- _ => exact (np_cast _ _ _ _ _ K (IH _ V H)) end
         | match goal with |- ?g => idtac "LEFT" g; fail 1 end ].
   Qed.

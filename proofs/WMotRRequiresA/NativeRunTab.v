@@ -98,5 +98,7 @@ Definition T1 : ctab := Eval vm_compute in snd (tab_run T0 ENTS1).
 Goal True.
   let x := eval vm_compute in (fst (tab_run T0 ENTS1)) in idtac "ENTS1" x.
   let x := eval vm_compute in (map (fun n => let '(s, i, f, fn) := n in (chk_fun CE T1 fn [] KA, fam_ok s)) NATS) in idtac "NATS" x.
+  let x := eval vm_compute in (flat_map (fun e => let '(f, fn, (ks, rk)) := e in if chk_fun CE T1 fn ks rk then [] else
+     let '(so, si) := all_sorts T1 fn ks in (f, map fst (fn_vars fn), length ks, so, si) :: nil) ENTS1) in idtac "BAD" x.
   exact I.
 Qed.
