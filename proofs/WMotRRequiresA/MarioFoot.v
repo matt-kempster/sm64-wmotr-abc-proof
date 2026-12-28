@@ -195,7 +195,8 @@ Proof. intros m m' K b n S L. exists n. rewrite (K b S). exact L. Qed.
 Lemma tnum_trans : forall m1 m2 m3, tnum_ok m1 m2 -> tnum_ok m2 m3 -> tnum_ok m1 m3.
 Proof. intros m1 m2 m3 A B b n S L. destruct (A b n S L) as (k & L2). exact (B b k S L2). Qed.
 
-Record MFzg (m m' : mem) : Prop := {
+(* mf_use apart: TalkText's three stores alone break it *)
+Record MFzb (m m' : mem) : Prop := {
   mf_nb : Ple (Mem.nextblock m) (Mem.nextblock m');
   mf_gl : forall id b ch z, In id mf_ids -> Genv.find_symbol ge id = Some b -> same m m' ch b z;
   mf_cut : forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
@@ -227,8 +228,8 @@ Record MFzg (m m' : mem) : Prop := {
     same m m' ch b (u (Ptrofs.add o (Ptrofs.repr d)));
   mf_flg : flg_ok m m';
   mf_tnum : tnum_ok m m';
-  mf_st : st_ok m m';
-  mf_use : used_slot bm m -> use_ok m m' }.
+  mf_st : st_ok m m' }.
+Record MFzg (m m' : mem) : Prop := { mf_b :> MFzb m m'; mf_use : used_slot bm m -> use_ok m m' }.
 Local Notation MFz := MFzg.
 Definition MFtg (m m' : mem) : Prop := MFz m m' /\ time_same m m'.
 Local Notation MFt := MFtg.
@@ -273,7 +274,7 @@ Proof. intros m m' K N. apply (mf_of_t m m' K). intros S. destruct (N S). Qed.
 
 Lemma MFz_refl : forall m, MFz m m.
 Proof.
-  intros m. split; [ .. | exact (flg_same m m (fun b _ => eq_refl)) | exact (tnum_same m m (fun b _ => eq_refl)) | exact (st_same m m (fun _ _ => eq_refl))
+  intros m. split; [ split; [ .. | exact (flg_same m m (fun b _ => eq_refl)) | exact (tnum_same m m (fun b _ => eq_refl)) | exact (st_same m m (fun _ _ => eq_refl)) ]
     | exact (fun _ a L I => or_introl (conj (ex_intro _ a (conj L I)) eq_refl)) ]; intros; try reflexivity; try assumption; try (left; reflexivity).
   intros a L _. left. exact L.
 Qed.
@@ -285,7 +286,7 @@ Proof. intros m. exact (mf_of_t m m (MFt_refl m) (fun S => S)). Qed.
 (* ---- the lists read the same ---- *)
 Section TWO.
 Variables m m' : mem.
-Hypothesis K : MFz m m'.
+Hypothesis K : MFzb m m'.
 Lemma part_iff : forall hd, part_head ge m' hd <-> part_head ge m hd.
 Proof.
   intros hd. unfold part_head. split; intros (id & bp & o & I & S & L); exists id, bp, o; (split; [ exact I | split; [ exact S | ] ]);
@@ -331,7 +332,7 @@ Proof.
 Qed.
 End TWO.
 
-Lemma marked_bk : forall m m', MFz m m' -> used_slot bm m -> forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
+Lemma marked_bk : forall m m', MFzb m m' -> used_slot bm m -> forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
   apart_mo mo k -> marked m' pool mo k -> marked m pool mo k.
 Proof.
   intros m m' K U pool mo k M R N (T & C). split; [ exact (touched_bk m m' K U pool mo k M R N T) | ].
@@ -339,7 +340,7 @@ Proof.
   rewrite (mf_pool _ _ K U pool mo k O_POSY Mfloat32 M R N ltac:(unfold mf_cells; cbn [In]; auto 20)) in Ly. exact Ly.
 Qed.
 
-Lemma MFz_trans : forall m1 m2 m3, MFz m1 m2 -> MFz m2 m3 -> MFz m1 m3.
+Lemma MFb_trans : forall m1 m2 m3, MFzb m1 m2 -> MFzb m2 m3 -> MFzb m1 m3.
 Proof.
   intros m1 m2 m3 A B.
   assert (MO : forall v, Mem.load Mint32 m1 bm MARIOOBJ_OFF = Some v -> Mem.load Mint32 m2 bm MARIOOBJ_OFF = Some v)
@@ -373,7 +374,11 @@ Proof.
   - exact (tnum_trans _ _ _ (mf_tnum _ _ A) (mf_tnum _ _ B)).
   - intros pool mo z M I. destruct (mf_st _ _ B pool mo z (MO _ M) I) as [E | E]; [ | right; exact E ].
     destruct (mf_st _ _ A pool mo z M I) as [E1 | (k & R & L)]; [ left; exact (eq_trans E E1) | right; exists k; split; [ exact R | exact (eq_trans E L) ] ].
-  - intros U a L I. destruct (mf_use _ _ B (mf_us _ _ A U) a L I) as [((a0 & L0 & I0) & E) | (Mk & pool & mo & k & t & M & R & N & C & T & Ty & L2)].
+Qed.
+Lemma MFz_trans : forall m1 m2 m3, MFz m1 m2 -> MFz m2 m3 -> MFz m1 m3.
+Proof.
+  intros m1 m2 m3 A B. split; [ exact (MFb_trans _ _ _ A B) | ].
+  intros U a L I. destruct (mf_use _ _ B (mf_us _ _ A U) a L I) as [((a0 & L0 & I0) & E) | (Mk & pool & mo & k & t & M & R & N & C & T & Ty & L2)].
     + destruct (mf_use _ _ A U a0 L0 I0) as [(X & E1) | (Mk & pool & mo & k & t & M & R & N & C & T & Ty & L2)]; [ left; exact (conj X (eq_trans E E1)) | right ].
       split; [ exact Mk | ]. exists pool, mo, k, t. repeat (split; [ assumption | ]). exact (eq_trans E L2).
     + right. split; [ exact Mk | ]. pose proof M as M0. rewrite (mf_mo _ _ A) in M0. exists pool, mo, k, t.
@@ -531,7 +536,7 @@ Proof.
     Genv.find_symbol ge id = Some b -> same m m' ch b z)
     by (intros id b ch z N S; exact (OFF ch b z (GB id b S) (not_rblk _ _ _ _ (sym_off m d id b F N S)))).
   split; [ | intros b S; exact (GK TSS b _ _ ltac:(vm_compute; reflexivity) S) ].
-  split.
+  split; [ | exact (proj2 (proj2 US)) ]. split.
   - exact NB.
   - intros id b ch z I S. refine (GK id b ch z _ S). revert id I S. intros id I _.
     assert (E : forallb (fun id => negb (existsb (Pos.eqb id) (level_update._gMarioStates :: object_list_processor._gObjectPool :: ffw_reg_ids))) mf_ids = true)
@@ -554,7 +559,6 @@ Proof.
   - apply flg_same. intros b S. exact (GK camera._gCameraMovementFlags b _ _ ltac:(vm_compute; reflexivity) S).
   - apply tnum_same. intros b S. exact (GK TSS b _ _ ltac:(vm_compute; reflexivity) S).
   - exact (st_same m m' ST).
-  - exact (proj2 (proj2 US)).
 Qed.
 
 (* THE WALKS' FORM: KbRow / FfRow / AhwRow / LedgeRow / PoleRowT *)
@@ -591,6 +595,43 @@ Proof.
 Qed.
 
 (* the surface lists and the Camera are dynamic blocks (Wff's dyn_list, cam_w) *)
+Theorem mf_dynb : forall m m' pool mo, ffw ge bm m -> lvl_w ge m ->
+  Ple (Mem.nextblock m) (Mem.nextblock m') ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
+  (forall ch b z, Plt b (Mem.nextblock m) -> Ple (Genv.genv_next ge) b -> same m m' ch b z) ->
+  (forall id b ch z, In id mf_ids -> Genv.find_symbol ge id = Some b -> same m m' ch b z) ->
+  (forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
+     same m m' Mint8unsigned b 0 \/ Mem.load Mint8unsigned m' b 0 = Some (Vint READ_MESSAGE)) ->
+  same m m' Mint32 bm MARIOOBJ_OFF ->
+  same m m' Mint16signed pool (u mo + NUMCOLL_OFF) ->
+  (forall i, 0 <= i < 4 -> same m m' Mint32 pool (u mo + COLL_OFF + 4 * i)) ->
+  same m m' Mfloat32 pool (u mo + 504) ->
+  (used_slot bm m -> used_slot bm m') /\ (used_slot bm m -> dlg_ok m m') ->
+  (used_slot bm m -> forall k d ch, 0 <= k < 240 -> apart_mo mo k -> In (d, ch) mf_cells -> same m m' ch pool (k * 608 + d)) ->
+  (used_slot bm m -> forall k, 0 <= k < 240 -> apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ marked m pool mo k) ->
+  (used_slot bm m -> forall k dd ch, 0 <= k < 240 -> apart_mo mo k -> offist dd ch ->
+     same m m' ch pool (k * 608 + dd)) ->
+  (forall dd ch, In (dd, ch) own_cells -> same m m' ch pool (u mo + dd)) ->
+  flg_ok m m' -> tnum_ok m m' -> st_ok m m' ->
+  MFzb m m'.
+Proof.
+  intros m m' pool mo (_ & (d & F) & _) LV NB LO DY GL CUT MO NC CC RAD US PC IST ALL HIS FLG TNM STO.
+  pose proof (ff_W _ _ _ _ F) as (_ & _ & _ & W4 & _ & W6 & _).
+  split; try assumption; try exact (proj1 US); try exact (proj2 US).
+  - intros bc b o S L. destruct (cam_dyn m bc b o LV S L) as (V & G). exact (DY _ _ _ V G).
+  - intros pool' mo' L. rewrite LO in L. injection L as <- <-. exact NC.
+  - intros pool' mo' i L I. rewrite LO in L. injection L as <- <-. exact (CC i I).
+  - intros pool' mo' L. rewrite LO in L. injection L as <- <-. exact RAD.
+  - intros U pool' mo' k dd ch L. rewrite LO in L. injection L as <- <-. exact (PC U k dd ch).
+  - intros U pool' mo' k L. rewrite LO in L. injection L as <- <-. exact (IST U k).
+  - intros U pool' mo' k dd ch L. rewrite LO in L. injection L as <- <-. exact (ALL U k dd ch).
+  - intros pool' mo' dd ch L. rewrite LO in L. injection L as <- <-. exact (HIS dd ch).
+  - intros hd b o dd P N _. pose proof (proj1 (W6 hd P)) as W. clear P. induction N as [ b o | b o nx b' o' L N IH ].
+    + inversion W as [| bn on nx V O L W' ]; subst. apply DY; [ exact V | unfold Plt, Ple in *; lia ].
+    + inversion W as [| bn on nx' V O L' W' ]; subst. rewrite L in L'. injection L' as <-. exact (IH W').
+  - intros hd b o ch dd P O _ _. destruct (W4 hd _ P O) as (b' & o' & E & V & _). injection E as <- <-.
+    exact (DY _ _ _ V (proj2 (W6 hd P) b o O)).
+Qed.
 Theorem mf_dyn : forall m m' pool mo, ffw ge bm m -> lvl_w ge m ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
@@ -611,22 +652,8 @@ Theorem mf_dyn : forall m m' pool mo, ffw ge bm m -> lvl_w ge m ->
   flg_ok m m' -> tnum_ok m m' -> st_ok m m' ->
   MFz m m'.
 Proof.
-  intros m m' pool mo (_ & (d & F) & _) LV NB LO DY GL CUT MO NC CC RAD US PC IST ALL HIS FLG TNM STO.
-  pose proof (ff_W _ _ _ _ F) as (_ & _ & _ & W4 & _ & W6 & _).
-  split; try assumption; try exact (proj1 US); try exact (proj1 (proj2 US)); try exact (proj2 (proj2 US)).
-  - intros bc b o S L. destruct (cam_dyn m bc b o LV S L) as (V & G). exact (DY _ _ _ V G).
-  - intros pool' mo' L. rewrite LO in L. injection L as <- <-. exact NC.
-  - intros pool' mo' i L I. rewrite LO in L. injection L as <- <-. exact (CC i I).
-  - intros pool' mo' L. rewrite LO in L. injection L as <- <-. exact RAD.
-  - intros U pool' mo' k dd ch L. rewrite LO in L. injection L as <- <-. exact (PC U k dd ch).
-  - intros U pool' mo' k L. rewrite LO in L. injection L as <- <-. exact (IST U k).
-  - intros U pool' mo' k dd ch L. rewrite LO in L. injection L as <- <-. exact (ALL U k dd ch).
-  - intros pool' mo' dd ch L. rewrite LO in L. injection L as <- <-. exact (HIS dd ch).
-  - intros hd b o dd P N _. pose proof (proj1 (W6 hd P)) as W. clear P. induction N as [ b o | b o nx b' o' L N IH ].
-    + inversion W as [| bn on nx V O L W' ]; subst. apply DY; [ exact V | unfold Plt, Ple in *; lia ].
-    + inversion W as [| bn on nx' V O L' W' ]; subst. rewrite L in L'. injection L' as <-. exact (IH W').
-  - intros hd b o ch dd P O _ _. destruct (W4 hd _ P O) as (b' & o' & E & V & _). injection E as <- <-.
-    exact (DY _ _ _ V (proj2 (W6 hd P) b o O)).
+  intros m m' pool mo H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19. split; [ | exact (proj2 (proj2 H12)) ].
+  exact (mf_dynb m m' pool mo H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 (conj (proj1 H12) (proj1 (proj2 H12))) H13 H14 H15 H16 H17 H18 H19).
 Qed.
 
 (* a call that keeps Mario's state, the pool and mf_ids whole (set_camera_mode's hole, HoleC) *)
@@ -644,7 +671,7 @@ Proof.
   intros m m' gp vs pool mo W R NB LO KM KO GL CUT CAM TM FLG.
   assert (P : forall pool' mo', Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool' mo') -> pool' = pool)
     by (intros pool' mo' L; congruence).
-  split; [ | exact TM ]. split.
+  split; [ | exact TM ]. split; [ | exact (proj2 (proj2 (us_keep m m' (fun o _ => KM Mint32 o)))) ]. split.
   - exact NB.
   - exact GL.
   - intros b S. left. exact (CUT b S).
@@ -664,7 +691,6 @@ Proof.
   - exact FLG.
   - exact (tnum_same _ _ TM).
   - exact (st_same m m' (fun o _ => KM Mint32 o)).
-  - exact (proj2 (proj2 (us_keep m m' (fun o _ => KM Mint32 o)))).
 Qed.
 
 (* k (relative to Mario's object, s bytes) is outside his object or in a cell of it MF keeps *)
@@ -793,10 +819,11 @@ Notation MFw := (@MFg True True).
 Notation MFq P := (@MFg P P).
 Lemma mfz_mono : forall (a b c d : Prop) ge bm m m', (a -> b) -> (c -> d) -> @MFzg a c ge bm m m' -> @MFzg b d ge bm m m'.
 Proof.
-  intros a b c d ge bm m m' I J K. destruct K. split; try assumption.
+  intros a b c d ge bm m m' I J [K Us]. split.
+  2: { intros U x L Ix. destruct (Us U x L Ix) as [E | (T & E)]; [ left; exact E | right; exact (conj (J T) E) ]. }
+  destruct K. split; try assumption.
   - intros U x L Ix. destruct (mf_dlg0 U x L Ix) as [E | (T & E)]; [ left; exact E | right; exact (conj (I T) E) ].
   - intros U pool mo k M R N. destruct (mf_ist0 U pool mo k M R N) as [E | (T & [C | C])]; [ left; exact E | right; exact (conj T (or_introl (J C))) | right; exact (conj T (or_intror C)) ].
-  - intros U x L Ix. destruct (mf_use0 U x L Ix) as [E | (T & E)]; [ left; exact E | right; exact (conj (J T) E) ].
 Qed.
 Lemma mft_mono : forall (a b c d : Prop) ge bm m m', (a -> b) -> (c -> d) -> @MFtg a c ge bm m m' -> @MFtg b d ge bm m m'.
 Proof. intros a b c d ge bm m m' I J (K & T). exact (conj (mfz_mono a b c d ge bm m m' I J K) T). Qed.

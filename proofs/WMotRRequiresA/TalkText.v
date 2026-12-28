@@ -269,13 +269,15 @@ Proof using All.
 Qed.
 Lemma t3_us : Mem.load Mint32 m3 bm 128 = Some (Vptr pool (Ptrofs.repr (k * 608))).
 Proof using All. destruct T as (m1 & m2 & S1 & S2 & S3). exact (Mem.load_store_same _ _ _ _ _ _ S3). Qed.
+Lemma t3_io : Mem.load Mint32 m3 bm 120 = Some (Vptr pool (Ptrofs.repr (k * 608))).
+Proof using All. destruct T as (m1 & m2 & S1 & S2 & S3). rewrite (Mem.load_store_other _ _ _ _ _ _ S3) by (right; cbn [size_chunk]; lia). exact (Mem.load_store_same _ _ _ _ _ _ S2). Qed.
 Hypothesis FW : ffw G bm m.
 Hypothesis LV : lvl_w G m.
 Hypothesis Lo : Mem.load Mint32 m bm 136 = Some (Vptr pool (Ptrofs.repr (km * 608))).
 Hypothesis TO : MarioFoot.touched m pool (Ptrofs.repr (km * 608)) k.
 Lemma ukm : u (Ptrofs.repr (km * 608)) = km * 608.
 Proof using All. apply Ptrofs.unsigned_repr. change Ptrofs.max_unsigned with 4294967295. lia. Qed.
-Lemma t3_mf : MarioFoot.MFw G bm m m3.
+Lemma t3_mf : @MarioFoot.MFzb True True G bm m m3.
 Proof using All.
   pose proof ukm as U. pose proof pool_bm as Npb.
   assert (GL : forall id b ch z, Genv.find_symbol G id = Some b -> id <> level_update._gMarioStates -> id <> object_list_processor._gObjectPool ->
@@ -285,9 +287,7 @@ Proof using All.
     by (intros id b S P; pose proof (Genv.genv_symb_range _ _ S); unfold Plt, Ple in *; lia).
   assert (L12 : Mem.load Mint32 m3 bm 12 = Mem.load Mint32 m bm 12)
     by (apply t3_ld; [ intros E; exfalso; exact (Npb (eq_sym E)) | intros _; cbn [size_chunk]; lia ]).
-  refine (MarioFoot.mf_of_t G bm m m3 (conj _ _) (MarioFoot.stopa_keep bm m m3 L12)).
-  2: { intros b S. apply (GL _ b _ _ S); intros E; vm_compute in E; discriminate E. }
-  apply (MarioFoot.mf_dyn G bm m m3 pool (Ptrofs.repr (km * 608)) FW LV); unfold MarioFoot.same; rewrite ?U.
+  apply (MarioFoot.mf_dynb G bm m m3 pool (Ptrofs.repr (km * 608)) FW LV); unfold MarioFoot.same; rewrite ?U.
   - rewrite t3_nb. apply Ple_refl.
   - exact Lo.
   - intros ch b z _ P. apply t3_ld; intros ->; exfalso; [ exact (GN _ _ Hpb P) | exact (GN _ _ Hbm P) ].
@@ -313,6 +313,9 @@ Proof using All.
     repeat (destruct I as [I | I]; [ injection I as <- <-; cbn [size_chunk]; lia | ]). destruct I.
   - apply MarioFoot.flg_same. intros b S. apply (GL _ b _ _ S); intros E; vm_compute in E; discriminate E.
   - apply MarioFoot.tnum_same. intros b S. apply (GL _ b _ _ S); intros E; vm_compute in E; discriminate E.
+  - intros p mo z M I. rewrite Lo in M. injection M as <- <-. unfold MarioFoot.ST_CELLS in I. cbn [In] in I.
+    destruct I as [<- | [<- | [<- | [<- | []]]]]; [ right; exists k; exact (conj Rk t3_io) | left | right; exists k; exact (conj Rk t3_us) | left ];
+      (apply t3_ld; [ intros E; exfalso; exact (Npb (eq_sym E)) | intros _; cbn [size_chunk]; lia ]).
 Qed.
 Lemma t3_atb : forall x y z, gl G m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm 136 -> CollSlots.used_slot bm m -> atb x y z m -> atb x y z m3.
 Proof using All.
