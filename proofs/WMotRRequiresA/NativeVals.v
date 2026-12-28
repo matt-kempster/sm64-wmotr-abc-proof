@@ -426,12 +426,12 @@ Section NV.
 End NV.
 
 (* ---------------------------------------------------------------------- *)
-(* THE 28 OPEN native_res SITES, CLASSED (computed: reference closures of  *)
+(* THE 27 OPEN native_res SITES, CLASSED (computed: reference closures of  *)
 (* the generated ASTs, and nat_tab).                                       *)
-(*  A 20 reach allocate_object (bhv_yellow_coin_init only names its       *)
+(*  A 19 reach allocate_object (bhv_yellow_coin_init only names its       *)
 (*    script, whose loop spawns). NativeSpawn.spawn_step_f does the spawn *)
 (*    itself; what is left is each body's other stores. Their stored      *)
-(*    values are done for 6 (tab_vals), not for the other 14              *)
+(*    values are done for 5 (tab_vals), not for the other 14              *)
 (*    (obj_set_hitbox copies words from a table not known SafeB; the      *)
 (*    exclamation box calls through a table).                             *)
 (*  B 3 spawn nothing, values done; what is left is the footprint:         *)
@@ -447,5 +447,5 @@ Lemma open_classes :
   (let vt := NvTab.vt_of NvTab.vt0 nat_tab in
    let c := map (fun x => (NativeSweep.reach "allocate_object"%string (snd x), val_in vt (snd x))) NativeSweep.open_sites in
    let n := fun a b => List.length (filter (fun p => Bool.eqb (fst p) a && Bool.eqb (snd p) b) c) in
-   (n true true, n true false, n false true, n false false)) = (6, 14, 3, 5)%nat.
+   (n true true, n true false, n false true, n false false)) = (5, 14, 3, 5)%nat.
 Proof. vm_compute. reflexivity. Qed.
