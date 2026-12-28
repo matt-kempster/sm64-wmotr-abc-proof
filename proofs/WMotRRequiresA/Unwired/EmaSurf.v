@@ -16,7 +16,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs
 From SM64.Generated Require surface_load mario memory behavior_data save_file.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld SurfLists SurfLeaves FloorTop MarioFoot.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld SurfLists SurfObj SurfLeaves FloorTop MarioFoot.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame.
 From SM64.Proofs.WMotRRequiresA Require SurfSame SurfMore BuddyEnv EnvUnl EnvStage SavePin.
 From SM64.Proofs.WMotRRequiresA.Unwired Require SurfSo.
@@ -178,9 +178,9 @@ Proof.
   intros PB no bnp m0 m Snp Ln (_ & Kg & KP) (P & no1 & so & Np & (b1 & S1 & L1) & (b2 & S2 & L2) & LY & W).
   change (Genv.find_symbol G SL._sSurfaceNodePool = Some b2) in S2. rewrite Snp in S2. injection S2 as <-. rewrite Ln in L2. injection L2 as <- <-.
   exists PB, no, so. split; [ exact Np | ].
-  split; [ exists b1; split; [ exact S1 | rewrite (Kg _ b1 Mint32 0 ltac:(inl) S1); exact L1 ] | ].
-  split; [ exists bnp; split; [ exact Snp | rewrite (Kg _ bnp Mint32 0 ltac:(inl) Snp); exact Ln ] | split; [ exact LY | ] ].
-  intros id bp z hd I S L. rewrite (Kg id bp Mint32 z (SurfSame.ldr_part id I) S) in L. destruct (W id bp z hd I S L) as (l & Wl & Fl).
+  split; [ exists b1; split; [ exact S1 | rewrite (Kg SL._sSurfacePool b1 Mint32 0 ltac:(inl) S1); exact L1 ] | ].
+  split; [ exists bnp; split; [ exact Snp | rewrite (Kg SL._sSurfaceNodePool bnp Mint32 0 ltac:(inl) Snp); exact Ln ] | split; [ exact LY | ] ].
+  intros id bp z hd I S L. rewrite (Kg id bp Mint32 z (SurfObj.ldr_part id I) S) in L. destruct (W id bp z hd I S L) as (l & Wl & Fl).
   exists l. split; [ exact (sw_ext PB no m0 m (KP Mint32) _ hd l Wl) | exact Fl ].
 Qed.
 Theorem surf_end : forall PB no bnp m0 m m', OW.obj_w G bm m0 -> Genv.find_symbol G SL._sSurfaceNodePool = Some bnp -> Mem.load Mint32 m0 bnp 0 = Some (Vptr PB no) ->

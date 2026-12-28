@@ -405,14 +405,14 @@ Proof.
     + apply (Stl _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 140 <= d < 144)); intros; lia | exact R ].
     + apply HIt. apply (Own _ _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 504 <= d < 512)); intros; lia | exact R ]. }
   nxt MC. { intros s1 w a b Is1 Es1 W1 Io R S. apply (Aow _ a b Oini); [ intros q; apply Off; unfold DA; intros; lia | exact S | | intros b0 z (E & X); right; split; [ exact E | cbv beta in X |- *; lia ] | exact R
-      | intros (s0 & I0 & Es0 & X); exists s0; split; [ exact I0 | split; [ exact Es0 | exact (EmaCall.gh_ini lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym pool bcc k Hp Hcc Hk s0 m0 I0 Es0 s1 w a b Is1 Es1 W1 Io X) ] ] ].
+      | intros (s0 & I0 & Es0 & X); exists s0; split; [ exact I0 | split; [ exact Es0 | exact (EmaCall.gh_ini lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym pool bcc k Hp Hcc Hk s0 m0 Es0 I0 s1 w a b Is1 Es1 W1 Io X) ] ] ].
     apply HIt. apply (Own _ _ a b Oini); [ intros q; apply (Off (fun d => 504 <= d < 512)); intros; lia | exact R ]. }
   nxt MC. { intros a a1 a2 S1 S2. set (HB := SlotUpd.Rgs pool k (fun d => 504 <= d < 512)).
     assert (R : fr HB a a2).
     { apply (SurfXf.fr_trans _ a a1 a2); [ apply (SurfXf.fr_store _ _ _ _ _ _ _ S1) | apply (SurfXf.fr_store _ _ _ _ _ _ _ S2) ]; cbn [size_chunk]; intros q Hq; (split; [ reflexivity | lia ]). }
     assert (O : CH.ownr lp pool k HB) by (apply own_own; intros; lia).
     apply (Aow HB a a2 O); [ intros q; apply Off; unfold DA; intros; lia | apply (Stl HB a a2 O); [ intros q; apply (Off (fun d => 140 <= d < 144)); intros; lia | exact R ] | | intros b0 z (E & X); right; split; [ exact E | cbv beta in X |- *; lia ] | exact R
-      | intros (s0 & I0 & Es0 & X); exists s0; split; [ exact I0 | split; [ exact Es0 | exact (EmaCall.gh_hb lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym pool bcc k Hp Hk s0 m0 I0 Es0 a a1 a2 S1 S2 X) ] ] ].
+      | intros (s0 & I0 & Es0 & X); exists s0; split; [ exact I0 | split; [ exact Es0 | exact (EmaCall.gh_hb lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym pool bcc k Hp Hk s0 m0 Es0 I0 a a1 a2 S1 S2 X) ] ] ].
     intros _. right. split; [ rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia); exact (Mem.load_store_same _ _ _ _ _ _ S1) | exact (Mem.load_store_same _ _ _ _ _ _ S2) ]. }
   nxt MC. { intros a (A & _). exact (proj2 A). }
   nxt MC. { intros a b R. apply (Bow _ a b (own_cu k)); [ intros q; apply Ocu; unfold ME.DL; intros; lia | exact R ]. }
@@ -431,7 +431,7 @@ Proof.
   nxt MC. { intros a R _ Pm. split.
     + apply (Aow _ m0 a Oprg); [ intros q; apply Off; unfold DA; intros; lia | apply (Stl _ m0 a Oprg); [ intros q; apply (Off (fun d => 140 <= d < 144)); intros; lia | exact R ]
         | apply HIt; apply (Own _ _ m0 a Oprg); [ intros q; apply (Off (fun d => 504 <= d < 512)); intros; lia | exact R ] | intros b0 z (E & X); right; split; [ exact E | cbv beta in X |- *; lia ] | exact R
-        | intros _; exists st; split; [ exact Hst | split; [ exact Es | exact (EmaCall.gh_pre lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym pool bcc k Hp Hk st m0 Hst Es a HA HV Xk Pm) ] ] | ].
+        | intros _; exists st; split; [ exact Hst | split; [ exact Es | exact (EmaCall.gh_pre lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym pool bcc k Hp Hk st m0 Es Hst a HA HV Xk Pm) ] ] | ].
       split; [ exact (ME.ls_0 lp pool la bco PB no so k rs m0 Vr DA Gx D Bx) | split; [ exact Sx | split; [ left; intros ch d v _ L; exact L | split; [ apply SurfXf.fr_refl | ] ] ] ].
       exists st. split; [ exact Hst | split; [ exact Es | exact (EmaCall.gh_0 lp bm bc oc0 SafeB pool bcc k st m0 HA HV Xk) ] ].
     + apply (Bow _ m0 a Oprg); [ intros q; apply Off; unfold ME.DL; intros; lia | exact R | ].
