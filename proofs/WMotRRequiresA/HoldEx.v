@@ -394,10 +394,16 @@ Proof.
     assert (Ln : (L < OW.NLIST)%nat) by (unfold ObjLists.nt_rings in HL; cbn [In] in HL; unfold OW.NLIST; lia).
     rewrite (u_slot Mint32 k OW.O_CMD (ObjLoop.ring_k _ _ _ _ _ _ R0 Ln Hk0)) by lek. exact (conj A (conj B (conj C D))).
 Qed.
+Lemma u_mf : MarioStill.mflg G m0 -> MarioStill.mflg G m.
+Proof.
+  apply MarioStill.mf_same.
+  - intros g S. pose proof (HoldUnl.fk_gl lp pool m0 m (proj1 (proj2 HI)) Mint32 OLP._gMarioObject 0 ltac:(inl)) as X. unfold gl in X. rewrite S, !CM.load_eq in X. exact X.
+  - intros p1 g k f E1 _ Hk _ Lf. rewrite Hp in E1. injection E1 as <-. rewrite (u_slot Mint32 k 140 Hk) by lek. exact Lf.
+Qed.
 End UNLOAD.
 Theorem ex_unload : step5 Sn1 OLP._unload_deactivated_objects.
 Proof.
-  intros bf fd m0 vargs t m vr Sf Ff (HA & (Hh & (B & C & D & E))) Ev. cbn [HF.AA] in HA.
+  intros bf fd m0 vargs t m vr Sf Ff (HA & (Hh & (B & C & D & E & Mf))) Ev. cbn [HF.AA] in HA.
   pose proof (HF.an_pc lp bm bc oc0 SafeB m0 HA) as HP. pose proof (HF.an_ow lp bm bc oc0 SafeB m0 HA) as O. destruct (hh_v Sn1 m0 Hh) as (v & V).
   assert (R : exists rs0, OW.rings m0 pool la = Some rs0).
   { pose proof O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & S1' & S2 & _ & _ & _ & _ & _ & W). rewrite Hp in S1'. injection S1' as <-. rewrite Hl in S2. injection S2 as <-.
@@ -412,7 +418,7 @@ Proof.
   - apply (EnvStage.env_mk lp).
     + eapply EnvStage.e_unload; [ eassumption .. | exact (conj HA (EnvStage.env_of3 lp m0 D)) | exact Ev ].
     + destruct (BE.be_file _ _ D) as (f & L & Bf). exists f. split; [ rewrite (HoldUnl.fk_gl lp pool m0 m (proj1 (proj2 HI))) by inl; exact L | exact Bf ].
-  - exact (u_lists m0 m rs0 rs R0 HI _ (LidUnl.pc_ow lp bm bc oc0 SafeB m (proj1 (proj1 HI))) E).
+  - exact (conj (u_lists m0 m rs0 rs R0 HI _ (LidUnl.pc_ow lp bm bc oc0 SafeB m (proj1 (proj1 HI))) E) (u_mf m0 m rs0 rs HI Mf)).
 Qed.
 
 (* ---- 7. HoldFrame's pieces, all but the two object walks ---- *)
