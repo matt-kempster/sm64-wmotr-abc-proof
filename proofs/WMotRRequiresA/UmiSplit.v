@@ -81,6 +81,9 @@ Ltac in_lit := solve [repeat (first [left; reflexivity | right])].
 (* 5. On the link.                                                          *)
 (* ---------------------------------------------------------------------- *)
 
+(* ... and in its last piece the flags are written by `t = flags; flags = t & e` only *)
+Lemma spc_fw12 : match ge12 with Some ge => FlagBit.fw ge M._m suf_cells (mcall [M._stub_mario_step_1]) (spc 1) | None => false end = true.
+Proof. vm_compute. reflexivity. Qed.
 Section LP.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -632,9 +635,9 @@ Qed.
 (* The whole call: everything outside update_mario_geometry_inputs is
    footprinted, and INPUT_SQUISHED (0x40) at the end can only have come from
    the geometry call (the prefix zeroes input, the suffix never ORs 0x40). *)
-(* bit 11 of the flags stays off: they are written by `t = flags; flags = t & e` only *)
 Lemma spc_fw : FlagBit.fw G M._m suf_cells (mcall [M._stub_mario_step_1]) (spc 1) = true.
-Proof. vm_compute. reflexivity. Qed.
+Proof. pose proof spc_fw12 as W. rewrite (ge12_ok lp H12) in W. exact W. Qed.
+(* bit 11 of the flags is not turned on *)
 Theorem umi_suf_flg : forall le m2 t le' m' out, Ple (Genv.genv_next G) (Mem.nextblock m2) ->
   le ! M._m = Some (Vptr bm Ptrofs.zero) -> dbg_off m2 ->
   exec_stmt function_entry2 G empty_env le m2 (upc 7) t le' m' out -> MarioFoot.flg_ok G m2 m'.

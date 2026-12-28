@@ -558,7 +558,7 @@ Section MK.
       { apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hbm)). intros i Hi.
         apply (IF.nfp_bm lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn). unfold IF.bm_prot, MARIOOBJ_OFF in *. cbn [size_chunk] in Hi. lia. }
       split; [| intros b S; apply (GL MarioFoot.TSS b);
-                 [ unfold IF.mpi_kept; rewrite !in_app_iff; do 3 right; left; reflexivity | exact S | |];
+                 [ unfold IF.mpi_kept; rewrite !in_app_iff; do 3 right; left; left; reflexivity | exact S | |];
                  intros ->; [pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as X | pose proof (Genv.genv_vars_inj _ _ _ S Hpb) as X];
                  vm_compute in X; discriminate X].
       apply (MarioFoot.mf_dyn ge bm m m' pb oo0 Hf HL (Mem.unchanged_on_nextblock _ _ _ U) Hmo).
