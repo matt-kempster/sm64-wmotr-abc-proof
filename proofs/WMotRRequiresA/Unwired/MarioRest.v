@@ -160,7 +160,7 @@ Lemma kgmo : Mem.load Mint32 m' gmo 0 = Mem.load Mint32 m gmo 0.
 Proof. apply (Kw OLP._gMarioObject gmo); [ unfold PollKeep.ow_ids; cbn [In]; auto 20 | discriminate | exact Hgm ]. Qed.
 Lemma inw : forall id, existsb (Pos.eqb id) PollKeep.ow_ids = true -> In id PollKeep.ow_ids.
 Proof. intros id E. apply existsb_exists in E as (x & I & Ex). apply Pos.eqb_eq in Ex. subst x. exact I. Qed.
-Ltac kw S := rewrite (Kw _ _ _ _ (inw _ ltac:(vm_compute; reflexivity)) ltac:(discriminate) S).
+Ltac kw S := match type of S with Genv.find_symbol _ ?i = Some ?b => rewrite (Kw i b _ _ (inw i ltac:(vm_compute; reflexivity)) ltac:(discriminate) S) end.
 
 (* the partition: a slot that is not free is listed *)
 Lemma listed : forall j, 0 <= j < OW.NSLOT -> ~ OW.off0 pool m j -> In j (concat rs).

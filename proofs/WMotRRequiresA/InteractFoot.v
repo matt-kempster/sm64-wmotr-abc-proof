@@ -3287,7 +3287,7 @@ Section IF.
     Mem.load Mint32 m' bm 12 = Some (Vint a) ->
     Mem.load Mint32 m0 bm 12 = Some (Vint a) \/ In (Int.unsigned a) R_noA_list.
   Proof.
-    intros t m' vr a H L. destruct (proj1 (proj2 (mpi_foot _ _ _ H)) a L) as [E | E]; [ left; exact E | ].
+    intros t m' vr a H L. destruct (proj1 (proj1 (proj2 (mpi_foot _ _ _ H))) a L) as [E | E]; [ left; exact E | ].
     right. exact (mpi_acts_noA _ E).
   Qed.
 
