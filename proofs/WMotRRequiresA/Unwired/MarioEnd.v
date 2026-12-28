@@ -183,8 +183,10 @@ Record EMB PB no so (k0 : Z) (rs : list (list Z)) (m0 m m' : mem) : Prop := {
   eb_ev : MR.EV lp m';
   eb_d : ME.DBG lp m';
   eb_vm : VMK k0 m m' }.
+(* what the turn's start says beside the invariant (EmaRow: part_cells, and his object's x and z are no huge numbers) *)
+Variable Xt : mem -> Prop.
 (* a memory execute_mario_action is called in *)
-Definition CALL PB no so k0 rs m0 m : Prop := An m0 /\ H5 HF.Sn0 m0 /\ (forall id b, Genv.find_symbol G id = Some b -> b <> PB) /\ GS PB no so k0 rs m0 /\ ENTRY PB no so k0 rs m0 m.
+Definition CALL PB no so k0 rs m0 m : Prop := An m0 /\ H5 HF.Sn0 m0 /\ (forall id b, Genv.find_symbol G id = Some b -> b <> PB) /\ GS PB no so k0 rs m0 /\ ENTRY PB no so k0 rs m0 m /\ Xt m0.
 
 Hypothesis Hema : forall PB no so k0 rs m0, OP.call_rel G (CALL PB no so k0 rs m0) (fun m' => LidPlace.holdp G m' /\ HoldMore.more G m') OLP._execute_mario_action.
 Hypothesis Hemb : forall PB no so k0 rs m0 m, CALL PB no so k0 rs m0 m -> OP.call_rel G (fun x => x = m) (fun m' => exists rs', EMB PB no so k0 rs' m0 m m') OLP._execute_mario_action.
@@ -254,6 +256,7 @@ Hypothesis Hk0 : 0 <= k0 < OW.NSLOT.
 Hypothesis HA0 : An m0.
 Hypothesis H50 : H5 HF.Sn0 m0.
 Hypothesis Q0 : GS PB no so k0 rs0 m0.
+Hypothesis X0 : Xt m0.
 Hypothesis D0 : ME.DBG lp m0.
 Notation oo := (k0 * OW.OSZ).
 Notation GSk := (GS PB no so k0).
@@ -287,7 +290,7 @@ Proof.
 Qed.
 Lemma ema_p1 : OP.call_rel G (fun x => x = mU) P1 OLP._execute_mario_action.
 Proof.
-  intros bf fd m vs t m' vr S F -> Ev. assert (C : CALL PB no so k0 rs0 m0 mU) by exact (conj HA0 (conj H50 (conj Gl (conj Q0 QU)))).
+  intros bf fd m vs t m' vr S F -> Ev. assert (C : CALL PB no so k0 rs0 m0 mU) by exact (conj HA0 (conj H50 (conj Gl (conj Q0 (conj QU X0))))).
   destruct (Hema PB no so k0 rs0 m0 bf fd mU vs t m' vr S F C Ev) as (HH1 & HM1). destruct (Hemb PB no so k0 rs0 m0 mU C bf fd mU vs t m' vr S F eq_refl Ev) as (rs & B).
   destruct B as [B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 B13 B14 B15 B16 B17 B18 B19 B20 B21 B22 B23].
   split; [ split; [ exists rs; constructor; try assumption | exact B21 ] | split; [ exact B22 | split; [ exact B19 | split; [ | exact B23 ] ] ] ].
@@ -370,9 +373,9 @@ Proof.
   apply Pos.eqb_eq in R. subst b0. exists b, o0. auto.
 Qed.
 Ltac nxt MC := match type of MC with ?A -> _ => let h := fresh in assert (h : A); [ | specialize (MC h); clear h ] end.
-Theorem mario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la HF.Sn0 m -> An m' -> NW.at_turn lp pool la m 0 k bhvM -> NW.cou lp m m' -> H5 HF.Sn1 m'.
+Theorem mario_turn : forall k m m', Xt m -> NW.FS lp bm bc oc0 SafeB pool la HF.Sn0 m -> An m' -> NW.at_turn lp pool la m 0 k bhvM -> NW.cou lp m m' -> H5 HF.Sn1 m'.
 Proof.
-  intros k m0 m' (HA & H) HA' T (t & vr & Ev). destruct (gs_start k m0 HA H T) as (PB & no & so & rs & Gl & Hk & Q & D & Vm).
+  intros k m0 m' XT0 (HA & H) HA' T (t & vr & Ev). destruct (gs_start k m0 HA H T) as (PB & no & so & rs & Gl & Hk & Q & D & Vm).
   destruct (gs_clos _ _ _ _ rs m0 Q) as (Vr & N0 & PBv). pose proof Q as [_ _ _ _ Rx _ Gx _ _ _ Bx _ Sx].
   destruct (BhvStep.vm_ok_Vo lp pool (k * OW.OSZ) m0 k eq_refl Vm) as (st & Hst & HV). destruct (mario_word m0 k Rx) as (bM & o0 & SM & L0).
   assert (Es : BhvVM.v_s st = MARIOS).
@@ -422,7 +425,7 @@ Proof.
   nxt MC. { intros a (rs1 & g & Q1 & _ & _ & L1) id b Sb. destruct (gs_clos _ _ _ _ rs1 g Q1) as (_ & N01 & _).
     exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sb) (Ple_trans _ _ _ N01 (ME.l_n _ _ _ _ _ _ _ _ _ _ _ (proj1 L1)))). }
   nxt MC. { intros a [(A & _) | (rs1 & g & _ & _ & _ & A)]; exact (ME.l_p _ _ _ _ _ _ _ _ _ _ _ (proj1 A)). }
-  nxt MC. { intros a t1 a1 v1 A E1. exact (match upd_stage PB no so k rs m0 Gl Hk HA H Q a A t1 a1 v1 E1 with conj X (conj Y1 Y2) => conj X (fun s Is V => vm_32 k a a1 s Is (conj Y1 Y2) V) end). }
+  nxt MC. { intros a t1 a1 v1 A E1. exact (match upd_stage PB no so k rs m0 Gl Hk HA H Q XT0 a A t1 a1 v1 E1 with conj X (conj Y1 Y2) => conj X (fun s Is V => vm_32 k a a1 s Is (conj Y1 Y2) V) end). }
   specialize (MC m0 t m' vr st Ev Hst Es HV (SlotUpd.bw_o _ _ _ _ _ Bx)).
   nxt MC. { intros id b Sb. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sb) N0). }
   assert (Xk : EmaCall.XK lp Vundef pool k m0).
