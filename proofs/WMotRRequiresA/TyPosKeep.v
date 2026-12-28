@@ -557,12 +557,13 @@ Section TPB.
       apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
       split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P) | apply Kd; sd ] ].
     - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
-      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | | exact Cfix ].
       + intros k id _. apply runs_d.
       + intros k _ a Ha. rewrite <- !Z.add_assoc. apply Kd; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sd.
       + intros k. apply Kd; sd.
       + intros k. apply Kd; sd.
       + intros k _. unfold OW.O_SCALEY. apply Kd; sd.
+      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s _ _; split; [ | split ]; apply Kd; sd ].
   Qed.
 End TPB.
 (* ---------------------------------------------------------------------- *)

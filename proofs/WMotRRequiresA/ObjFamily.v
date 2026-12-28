@@ -49,7 +49,8 @@ Definition clsw (sp l12 lv pbc : list ident) (s : ident) : list bool :=
   (* 2026-11-13: the slot table's scripts (ObjWorld.slot_tab); the mist
      spawner too: one of the two scripts with a SPAWN_CHILD (ObjStep.NX) *)
   (* 2026-12-28: the coin formation's coins (ObjWorld.fix_ok) *)
-  ++ map (Pos.eqb s) (MISTS :: OW.tab_scripts ++ [OW.COINFS]).
+  (* and the scripts whose height it pins (sink_ids) *)
+  ++ map (Pos.eqb s) (MISTS :: OW.tab_scripts ++ OW.COINFS :: OW.sink_ids).
 
 Definition cls (s : ident) : list bool :=
   clsw OW.sp_scripts ObjCensus.live12 OW.live_bhvs OW.pbc_ids s.
@@ -178,6 +179,13 @@ Proof.
   intros s s' E. unfold clsw in E. apply (f_equal (skipn 10)) in E. cbn [app skipn] in E.
   apply (map_eqb_id _ s s' OW.COINFS E). right. apply in_or_app. right. left. reflexivity.
 Qed.
+
+Lemma g_sink : forall s s' x, In x OW.sink_ids ->
+  clsw sp l12 lv pbc s = clsw sp l12 lv pbc s' -> (s = x <-> s' = x).
+Proof.
+  intros s s' x Hx E. unfold clsw in E. apply (f_equal (skipn 10)) in E. cbn [app skipn] in E.
+  apply (map_eqb_id _ s s' x E). right. apply in_or_app. right. right. exact Hx.
+Qed.
 End Generic.
 
 Notation CL s := (clsw OW.sp_scripts ObjCensus.live12 OW.live_bhvs OW.pbc_ids s).
@@ -275,6 +283,16 @@ Proof. intros s0 st (E & _). exact (g_mist _ _ _ _ _ _ E). Qed.
 
 Lemma Qfam_cfs : forall s0 st, Qfam s0 st -> (v_s st = OW.COINFS <-> s0 = OW.COINFS).
 Proof. intros s0 st (E & _). exact (g_cfs _ _ _ _ _ _ E). Qed.
+
+Lemma Qfam_sink : forall s0 st x, In x OW.sink_ids -> Qfam s0 st -> (v_s st = x <-> s0 = x).
+Proof. intros s0 st x Hx (E & _). exact (g_sink _ _ _ _ _ _ _ Hx E). Qed.
+
+Lemma Qfam_nsink : forall s0 st, Qfam s0 st -> (In (v_s st) OW.sink_ids <-> In s0 OW.sink_ids).
+Proof.
+  intros s0 st HQ. split; intros H.
+  - rewrite (proj1 (Qfam_sink s0 st _ H HQ) eq_refl). exact H.
+  - rewrite (proj2 (Qfam_sink s0 st _ H HQ) eq_refl). exact H.
+Qed.
 
 Lemma Qfam_start : forall s0 st, v_s st = s0 -> In s0 OW.live_bhvs -> Qfam s0 st.
 Proof. intros s0 st <- H. split; [ reflexivity | split; [ exact H | intros E; exact E ] ]. Qed.
