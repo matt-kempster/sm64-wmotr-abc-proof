@@ -51,8 +51,8 @@ Most important first.
 4. **"Star not collected" does not follow from the height bound.** The star theorem takes it from
    open rows that themselves say coin #2 stays uncollected. Nothing on the spine derives it from
    "y ≤ 2796". See [0.3](#row-03-from-the-height-bound-to-the-star).
-5. **Part of each frame is a specification, not code.** The render walk over everything except
-   Mario's own node is assumed to leave the state alone. It is built into the definition of a frame,
+5. **Part of each frame is a specification, not code.** The whole render walk, the advance of Mario's
+   animation included, is assumed to leave the state alone. It is built into the definition of a frame,
    so it does not appear in the theorem's list of premises. See [0.5](#row-05-what-one-step-is).
 6. **Undefined behavior.** If real C code does something the C standard leaves undefined, the model
    has no run for it, and the theorem says nothing about that frame. See
@@ -231,9 +231,16 @@ those marked †.
   2. the real `play_mode_normal` code before the object update;
   3. one real call of `area_update_objects`, with Mario's update inside it;
   4. the real `play_mode_normal` code after it, including the camera;
-  5. the render walk: a **specification** (`seg_rest_spec`), the real call that advances Mario's
-     animation, and the same specification again.
-- **ASSUMED inside the step:** the render walk outside Mario's node keeps his y, his action, the platform
+  5. the render walk: a **specification** (`seg_rest_spec`), then either nothing or the real call that
+     advances Mario's animation (`seg_render_spec`), then the same specification again.
+- **For a frame that draws Mario, all of 5 is specified and none of it proved** (found 2026-12-28, by reading).
+  - `geo_process_object` points Mario's `throwMatrix` at its matrix stack before that animation call, and
+    clears it only after his model is drawn. The specification lets `throwMatrix` only stay or become NULL,
+    so a real frame has no cut at the call.
+  - Such a frame is still a step: one `seg_rest_spec` covers the whole walk, at whose end the pointer is NULL
+    again. So it also assumes that the animation advance keeps the invariant.
+  - `RenderKeep.render_keeps_phiw` proves that for the call by itself, but no real drawn frame uses it.
+- **ASSUMED inside the step:** the render walk keeps his y, his action, the platform
   fact, and the whole invariant. This is `geo_process_root` and display-list code, mostly not linked.
   Being part of the definition of a step, it is not a visible premise. It would go away by linking and
   walking that code.

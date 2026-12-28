@@ -207,8 +207,9 @@ Section HeightFrame.
      rendering_graph_node.c linked as TU 35).  geo_process_object calls the
      real geo_set_animation_globals on &marioObj->header.gfx.animInfo
      (RenderFlank.render_call), which advances Mario's animFrame through
-     graph_node.c's geo_update_animation_frame.  The left disjunct is a frame
-     where Mario's node is not drawn.  GOAL 1's mem_ok carry through it is
+     graph_node.c's geo_update_animation_frame.  Real frames use
+     the left disjunct, drawn or not: at the call Mario's throwMatrix points
+     into gMatStack, which seg_rest_spec forbids (TRUST 0.5).  GOAL 1's mem_ok carry through it is
      PROVED from its walked footprint (RenderFlank.render_mem_ok,
      discharging Hrender_ok below), and so is the Phi carry (2026-10-23,
      RenderKeep.render_keeps_phiw, discharging Hrender_phi below).  It is no
