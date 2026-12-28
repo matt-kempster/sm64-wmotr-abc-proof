@@ -218,7 +218,7 @@ Qed.
 Lemma en_ct : forall v, rd_view G m0 = Some v ->
   TalkStart.contact_near G m v /\ TalkStart.bud_rad v /\ TalkStart.bud_y G m.
 Proof.
-  intros v Rv. destruct H50 as (((Hd & _ & (_ & _ & _ & Sy)) & _) & Mr & Pl & _ & Li & _ & Cb).
+  intros v Rv. destruct H50 as (((Hd & _ & (_ & _ & _ & Sy)) & _) & Mr & Pl & _ & Li & _ & Cb & _).
   destruct (TalkNear.contact_ex lp bm m0 v H12 SV Hbm Rv (HoldKeep.hold_v G m0 v (proj1 Hd) Rv) gm0 Ow Mr Pl Li Sy Cb) as (CN & RA & BY).
   split; [ | split; [ exact RA | ] ].
   - intros p mo k B C. destruct (ab_0 p mo k B) as (B0 & -> & Em & _). destruct (CN pool mo k B0 (co_0 mo k Em C)) as (I & X & Z & b & y & Sb & Ly & By).
@@ -230,7 +230,7 @@ Qed.
 Lemma en_text : EmaQuiet.text_bud G m.
 Proof.
   assert (CL : CollWalk.coll_live G bm m0).
-  { destruct H50 as (_ & _ & _ & _ & _ & _ & Cb). intros p l r mo n i S1 S2 R M N I. destruct (Cb p l r mo n i S1 S2 R M N I) as (j & Rj & Oj & Lj & _). exists j. exact (conj Rj (conj (CollWalk.on_coll_c r j Oj) Lj)). }
+  { destruct H50 as (_ & _ & _ & _ & _ & _ & Cb & _). intros p l r mo n i S1 S2 R M N I. destruct (Cb p l r mo n i S1 S2 R M N I) as (j & Rj & Oj & Lj & _). exists j. exact (conj Rj (conj (CollWalk.on_coll_c r j Oj) Lj)). }
   assert (T0 : EmaQuiet.text_bud G m0) by (eapply EmaQuiet.text_live with (km := k0); try eassumption; [ exact gm0 | intros p mo M; exact (proj2 (ms_eq m0 p mo Mo0 M)) ]).
   intros p mo k M Rk C L. destruct (ms_eq m p mo en_mo M) as (-> & Em). rewrite (en_run k _ Rk). apply (T0 pool mo k (ms_0 _ _ M) Rk (co_0 mo k Em C)).
   rewrite <- L. symmetry. apply (en_ld k O_INTERACT_TYPE Mint32 Rk); [ vm_compute; discriminate | vm_compute; discriminate | ].

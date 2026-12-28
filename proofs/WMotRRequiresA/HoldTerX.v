@@ -43,7 +43,8 @@ Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
 Notation A := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_on).
 Notation PW := (HoldTer.PW lp pool la).
 Notation CL := (HoldTer.CL lp pool).
-Notation EX := (NW.EX lp).
+(* the stages of this walk, Sc and St, ask the same: the red coins are active *)
+Notation EX := (NW.EX lp Sc).
 Notation SF := (HoldSame.SF lp).
 
 (* the static floors, and no wall of the two cells pushes him or the buddy *)
@@ -183,8 +184,16 @@ Proof.
   - exists f. split; [ | exact Z0 ].
     exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' km Mint32 140 _ K I1 (ne_k0 0%nat km ltac:(lia) I1) ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(left; cbn [size_chunk]; lia) Lf).
 Qed.
+Lemma t_red : ListRel.red_live G m -> ListRel.red_live G m'.
+Proof.
+  intros H. destruct (proj1 (proj2 X) pool la rs Hp Hl Vr) as (rs' & R' & Kr).
+  destruct O' as (p1 & l1 & fl1 & gol1 & gmo1 & sdp1 & gdi1 & rs2 & fs1 & E1 & E2 & _ & _ & _ & _ & _ & C). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+  pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R2. rewrite R' in R2. injection R2 as <-. pose proof (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C) as (Nd & _).
+  apply (ListRel.red_out G k0 pool la Hp Hl m' rs' R'); [ | exact (proj1 (proj2 (proj2 X)) (ListRel.red_in G k0 m H)) ].
+  exact (CollWalk.nodup_disj rs' L0 6 k0 (NoDup_app_remove_r _ _ Nd) ltac:(lia) (Kr L0 k0 ltac:(lia) Ik)).
+Qed.
 Theorem keep_ex : EX m -> EX m'.
-Proof. intros (B & C & D & E & Ef). exact (conj (t_more B) (conj (t_place C) (conj (t_env D) (conj (t_lists E) (t_mf Ef))))). Qed.
+Proof. intros (B & C & D & E & Ef & Rl). exact (conj (t_more B) (conj (t_place C) (conj (t_env D) (conj (t_lists E) (conj (t_mf Ef) (t_red Rl)))))). Qed.
 End KEEP.
 
 (* ---- 2. the holes: one real cur_obj_update_behavior ---- *)
@@ -207,7 +216,7 @@ Proof.
   intros m m' HA T. destruct (a_ow lp bm bc oc0 SafeB m HA) as (O & _). destruct (np_of lp bm m O) as (bnp & PB & no & Snp & L & _).
   pose proof (SurfSame.lk_sf lp PB no bnp Snp bm m O L m' (tw_k _ _ _ _ _ _ _ _ _ T PB no bnp Snp L)) as F.
   destruct (tw_x _ _ _ _ _ _ _ _ _ T) as (X1 & X2).
-  exact (NW.k_ex lp bm SafeB pool la Hp Hl m m' O (tw_s _ _ _ _ _ _ _ _ _ T) F X2 X1).
+  exact (NW.k_ex lp bm SafeB pool la Hp Hl m m' O (tw_s _ _ _ _ _ _ _ _ _ T) F X2 X1 Sc).
 Qed.
 Lemma xr_w : forall (Q Q' : block -> ptrofs -> mem -> Prop) rs k m m', (forall PB no m2, Q PB no m2 -> Q' PB no m2) -> XR Q rs k m m' -> XR Q' rs k m m'.
 Proof.
@@ -332,7 +341,7 @@ Proof.
 Qed.
 
 (* HoldAll's Hex_ter *)
-Theorem ter_ex : ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m) EX OLP._update_terrain_objects.
+Theorem ter_ex : ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la (NW.EX lp) Sc m) (NW.EX lp St) OLP._update_terrain_objects.
 Proof.
   intros bf fd m vargs t m' vr S F H Ev.
   assert (Pin : forall m0, EX m0 -> SpawnWalk.PIN lp m0) by (intros m0 (_ & _ & D & _); exact (BE.be_pin _ _ D)).

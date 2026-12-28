@@ -80,11 +80,11 @@ Proof.
     destruct (HoldSteps.h_srd lp H12 bm Hbm_sym bc oc0 SafeB pool la Hp Hl Hfloor m i0 Fm (or_introl (proj1 H)) S) as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
   assert (H2 : HBX i).
   { destruct H1 as [H1 | H1]; [ | right; eapply HoldExF.end_mid with (m := i0); eassumption ]. pose proof (proj2 H1) as E0.
-    assert (E : EX i) by (eapply HoldExF.ex_mid with (m := i0); eassumption). pose proof (or_introl (proj1 H1) : HF.HB lp bm bc oc0 SafeB pool la i0) as B0.
+    assert (E : EX Sb i) by (eapply HoldExF.ex_mid with (m := i0); eassumption). pose proof (or_introl (proj1 H1) : HF.HB lp bm bc oc0 SafeB pool la i0) as B0.
     assert (B : HF.HB lp bm bc oc0 SafeB pool la i) by (eapply HoldSteps.h_mid with (m := i0); eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
   assert (H3 : HBX m0).
   { destruct H2 as [H2 | H2]; [ | right; eapply HoldExF.end_rci with (m := i); eassumption ]. pose proof (proj2 H2) as E0.
-    assert (E : EX m0) by (eapply HoldExF.ex_rci with (m := i); eassumption). pose proof (or_introl (proj1 H2) : HF.HB lp bm bc oc0 SafeB pool la i) as B0.
+    assert (E : EX Sb m0) by (eapply HoldExF.ex_rci with (m := i); eassumption). pose proof (or_introl (proj1 H2) : HF.HB lp bm bc oc0 SafeB pool la i) as B0.
     assert (B : HF.HB lp bm bc oc0 SafeB pool la m0) by (eapply HoldSteps.h_rci with (m := i); eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
   exact H3.
 Qed.
@@ -95,7 +95,7 @@ Proof.
   (* a level that plays is not ending *)
   assert (B0 : HF.HB lp bm bc oc0 SafeB pool la m0) by (destruct H3 as [H3 | H3]; [ left; exact (proj1 H3) | right; exact H3 ]).
   pose proof (HF.pre_live lp bm bc oc0 SafeB pool la m0 ma B0 Pr) as Hb0.
-  assert (E0 : EX m0).
+  assert (E0 : EX Sb m0).
   { destruct H3 as [H3 | (b & Sy & L)]; [ exact (proj2 H3) | exfalso ]. destruct Pr as (N & _). pose proof (N b Sy) as L0. cbn [Mem.loadv] in L0.
     change (Ptrofs.unsigned Ptrofs.zero) with 0 in L0. rewrite L in L0. vm_compute in L0. discriminate L0. }
   assert (Ha : X5 Sb ma) by (split; [ eapply HoldSteps.h_pre with (m := m0); eassumption | eapply HoldExF.ex_pre with (m := m0); eassumption ]).
@@ -111,7 +111,7 @@ Proof.
   (* the camera's slice *)
   destruct H4 as (Hh3 & E3).
   assert (H5 : HBX m4).
-  { assert (E : EX m4 \/ HF.endg lp m4) by (eapply HoldExF.ex_post with (m := m3); eassumption). destruct E as [E | E]; [ | right; exact E ].
+  { assert (E : EX Sb m4 \/ HF.endg lp m4) by (eapply HoldExF.ex_post with (m := m3); eassumption). destruct E as [E | E]; [ | right; exact E ].
     assert (B : HF.HB lp bm bc oc0 SafeB pool la m4) by (eapply CamEnd.post_HB with (m := m3); eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
   exact H5.
 Qed.
@@ -121,7 +121,7 @@ Proof.
   intros m5 m6 Fm5 H6 Rn.
   assert (H7 : HBX m6).
   { destruct Rn as [-> | Rn]; [ exact H6 | ]. destruct H6 as [H6 | H6]; [ | right; eapply HoldExF.end_rnd with (m := m5); eassumption ]. pose proof (proj2 H6) as E5.
-    assert (E : EX m6) by (eapply HoldExF.ex_rnd with (m := m5); eassumption). pose proof (or_introl (proj1 H6) : HF.HB lp bm bc oc0 SafeB pool la m5) as B5.
+    assert (E : EX Sb m6) by (eapply HoldExF.ex_rnd with (m := m5); eassumption). pose proof (or_introl (proj1 H6) : HF.HB lp bm bc oc0 SafeB pool la m5) as B5.
     assert (B : HF.HB lp bm bc oc0 SafeB pool la m6) by (eapply HoldRend.h_render with (m := m5); eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
   exact H7.
 Qed.

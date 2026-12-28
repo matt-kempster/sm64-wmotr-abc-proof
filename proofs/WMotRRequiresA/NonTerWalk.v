@@ -3,7 +3,7 @@
 (* Hnonterrain), object by object.                                         *)
 (*   H5 i     what is carried: HoldFrame.HH at stage i, HoldMore.more,      *)
 (*            BuddyPlace.bplace, BuddyEnv.buddy_env, ObjLists.lists_ok,     *)
-(*            MarioStill.mflg (his oFlags)                                  *)
+(*            MarioStill.mflg (his oFlags); at Sn0 cbs: coll_bud, red_live   *)
 (*   scripts L   the scripts a slot of ring L can run: calm, of that list,  *)
 (*            with a VM state, and in ring 12 a dry one                    *)
 (*   body     the two loops' body: two stores, then his update or (time     *)
@@ -60,7 +60,7 @@ From SM64.Proofs.Generic Require ClosedFrame.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight FpuValue.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree ObjStep ObjCensus BhvVM BhvStep RenderAnim RenderKeep ClearKeep FfWorld CollWalk.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame HoldBody.
-From SM64.Proofs.WMotRRequiresA Require LidPlace SavePin HoldMore HoldTer SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl NtWalk ObjLists CollBud MarioStill.
+From SM64.Proofs.WMotRRequiresA Require LidPlace SavePin HoldMore HoldTer SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl NtWalk ObjLists CollBud MarioStill ListRel.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -106,8 +106,11 @@ Notation fblk := (HF.fblk lp SafeB).
 Notation SV := (HoldSame.SV lp pool).
 Notation SF := (HoldSame.SF lp).
 
-(* before Mario's update: what the detection left for him (CollBud) *)
-Definition cbs (i : HF.stg) (m : mem) : Prop := match i with HF.Sn0 => CollBud.coll_bud G bm m | _ => True end.
+(* every red coin of ring 6 is active (ListRel.red_live), at every stage but Sn1: a collected coin clears its own activeFlags in its own turn
+   (ring 6, after Mario's) and stays in the ring until the unload *)
+Definition rls (i : HF.stg) (m : mem) : Prop := match i with HF.Sn1 => True | _ => ListRel.red_live G m end.
+(* before Mario's update: what the detection left for him (CollBud), and no finished coin among the slots he touches *)
+Definition cbs (i : HF.stg) (m : mem) : Prop := match i with HF.Sn0 => CollBud.coll_bud G bm m /\ ListRel.red_live G m | _ => True end.
 Definition H5 (i : HF.stg) (m : mem) : Prop := HH i m /\ HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m /\ cbs i m.
 Definition FS (i : HF.stg) (m : mem) : Prop := An m /\ H5 i m.
 Lemma hh_late : forall m, HH HF.Sn0 m -> HH HF.Sn1 m.
@@ -263,13 +266,22 @@ Proof.
   apply k_more_v. intros v V. exists v. split; [ exact (k_view v V) | ]. do 3 (split; [ reflexivity | ]). split; [ intros T; exact (conj T (fun b Sb => Km b _ _ Sb)) | ].
   split; [ reflexivity | intros _ _; exact (conj eq_refl (fun b Sb => Km b _ _ Sb)) ].
 Qed.
+Lemma k_red : ListRel.red_live G m -> ListRel.red_live G m'.
+Proof.
+  intros (p1 & l1 & rs & E1 & E2 & R & Q). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+  exists pool, la, rs. split; [ exact Hp | split; [ exact Hl | split; [ rewrite k_rg; exact R | ] ] ]. intros k I T. destruct (Q k I T) as (b & o & L & A).
+  exists b, o. split; [ rewrite K2 by kd; exact L | ]. intros Sr p1 E1. pose proof E1 as E2. rewrite Hp in E2. injection E2 as <-. destruct (A Sr pool E1) as (g & Lg & T1).
+  exists g. split; [ rewrite K2 by kd; exact Lg | exact T1 ].
+Qed.
+Lemma k_rls : forall i, rls i m -> rls i m'.
+Proof. intros i. destruct i; first [ exact k_red | exact (fun x => x) ]. Qed.
 (* the detection's words, beyond SV *)
 Hypothesis Kc : forall ch k d, 4 <= d -> d + size_chunk ch <= 608 -> Mem.load ch m' pool (k * OW.OSZ + d) = Mem.load ch m pool (k * OW.OSZ + d).
 Lemma k_cbs : forall i, cbs i m -> cbs i m'.
 Proof.
   intros i Cb. assert (X : CollBud.coll_bud G bm m -> CollBud.coll_bud G bm m').
   { apply (CollBud.bud_same G bm m m' pool la Hp Hl O k_rg); [ exact (Km bm Mint32 MARIOOBJ_OFF Hbm_sym) | ]. exact Kc. }
-  destruct i; first [ exact (X Cb) | exact I ].
+  destruct i; first [ exact (conj (X (proj1 Cb)) (k_red (proj2 Cb))) | exact I ].
 Qed.
 Theorem k_h5a : forall i, i = HF.Sn0 \/ i = HF.Sn1 -> H5 i m -> H5 i m'.
 Proof.
@@ -292,13 +304,15 @@ Proof.
 Qed.
 
 (* H5 beside HH (HoldFrame's EX): a step that leaves alone what they read *)
-Definition EX (m : mem) : Prop := HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m.
+Definition EX (i : HF.stg) (m : mem) : Prop := HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m /\ rls i m.
+Lemma rls_live : forall i m, i <> HF.Sn1 -> rls i m = ListRel.red_live G m.
+Proof. intros i m N. destruct i; try reflexivity. destruct (N eq_refl). Qed.
 Theorem k_ex : forall m m', OW.obj_w G bm m -> SV m m' -> SF m m' ->
   (forall id b ch z, In id kids -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) ->
   (forall k, 0 <= k < OW.NSLOT -> CollWalk.w66 m m' pool k) ->
-  EX m -> EX m'.
+  forall i, EX i m -> EX i m'.
 Proof.
-  intros m m' O S F K1 Kb (B & C & D & E & Ef).
+  intros m m' O S F K1 Kb i (B & C & D & E & Ef & Rl).
   assert (Kn : forall id b ch z, In id kidn -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros id b ch z I; exact (K1 id b ch z (kidn_s id I))).
   assert (Km : forall b ch z, Genv.find_symbol G HoldSame.MS = Some b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros b ch z; apply (K1 HoldSame.MS b ch z); unfold kids; cbn; tauto).
   assert (Kt : forall b ch z, Genv.find_symbol G HoldSame.TS = Some b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros b ch z; apply (K1 HoldSame.TS b ch z); unfold kids; cbn; tauto).
@@ -306,7 +320,7 @@ Proof.
   - exact (k_more m m' O S F Kb (fun b ch z => Kn OLP._gMarioObject b ch z (or_introl eq_refl)) Kt Km S B).
   - exact (k_place m m' O S C).
   - eapply k_env; [ exact F | exact Kn | exact D | exact (HoldSame.sv_sav0 lp pool m m' (HoldSame.sv_sv0 lp pool m m' S) (BE.be_file _ _ D)) ].
-  - split; [ exact (k_lists m m' S (fun b ch z => Kn OLP._gMarioObject b ch z (or_introl eq_refl)) E) | exact (k_mf m m' S (fun b ch z => Kn OLP._gMarioObject b ch z (or_introl eq_refl)) Ef) ].
+  - split; [ exact (k_lists m m' S (fun b ch z => Kn OLP._gMarioObject b ch z (or_introl eq_refl)) E) | split; [ exact (k_mf m m' S (fun b ch z => Kn OLP._gMarioObject b ch z (or_introl eq_refl)) Ef) | exact (k_rls m m' S i Rl) ] ].
 Qed.
 
 (* ---- 3. a store to a global nobody reads; the frame block; the flags ---- *)

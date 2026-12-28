@@ -292,20 +292,29 @@ Proof.
     + intros z x Z E. refine (OtherKeep.hk9 lp pool la PB no so rs k0 m m' 4%nat j K (or_introl eq_refl) I (ne_k0 4%nat j ltac:(lia) I) Mfloat32 z x _ E).
       intros y Hy. unfold LidUpd.Dk. unfold CollBud.tcell in Z. cbn [size_chunk] in Hy. lia.
 Qed.
-Theorem keep_h5 : Y4 -> forall i, i = HF.Sn0 \/ i = HF.Sn1 -> (i = HF.Sn0 -> OW.obj_w G bm m /\ L0 <> 0%nat) -> LidPlace.holdp G m' -> H5 i m -> H5 i m'.
+(* a turn of another ring leaves the red coins active *)
+Lemma t_red : L0 <> 6%nat /\ L0 <> 12%nat -> ListRel.red_live G m -> ListRel.red_live G m'.
+Proof.
+  intros (N6 & N12) H. destruct (proj1 (proj2 X) pool la rs Hp Hl Vr) as (rs' & R' & Kr).
+  destruct O' as (p1 & l1 & fl1 & gol1 & gmo1 & sdp1 & gdi1 & rs2 & fs1 & E1 & E2 & _ & _ & _ & _ & _ & C). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+  pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R2. rewrite R' in R2. injection R2 as <-. pose proof (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C) as (Nd & _).
+  apply (ListRel.red_out G k0 pool la Hp Hl m' rs' R'); [ | exact (proj1 (proj2 (proj2 X)) (ListRel.red_in G k0 m H)) ].
+  exact (CollWalk.nodup_disj rs' L0 6 k0 (NoDup_app_remove_r _ _ Nd) N6 (Kr L0 k0 N12 Ik)).
+Qed.
+Theorem keep_h5 : Y4 -> forall i, i = HF.Sn0 \/ i = HF.Sn1 -> (i = HF.Sn0 -> OW.obj_w G bm m /\ L0 = 10%nat) -> LidPlace.holdp G m' -> H5 i m -> H5 i m'.
 Proof.
   intros Y i Hi O0 H' (((_ & St & Sv) & Hs) & B & C & D & E & Ef & Cb).
   assert (Rn : OL.runs_in G pool m L0 k0).
   { destruct E as (p1 & l1 & g1 & rs1 & E1 & E2 & _ & R1 & _ & Q). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. rewrite Vr in R1. injection R1 as <-. exact (Q L0 k0 Ln Ik). }
   split; [ split; [ split; [ exact H' | split; [ exact (HoldSame.sf_stat lp m m' F St) | refine (t_pins Y _ _ Sv); destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & _) & _); exists v; exact Rv ] ] | ]
     | split; [ exact (t_more B) | split; [ exact (t_place C) | split; [ exact (t_env D) | split; [ exact (t_lists E Rn) | split; [ exact (t_mf Ef) | ] ] ] ] ] ].
-  2: { destruct Hi as [-> | ->]; [ exact (t_coll (O0 eq_refl) (t_lists E Rn) Cb) | exact I ]. }
+  2: { destruct Hi as [-> | ->]; [ destruct (O0 eq_refl) as (Ow & Lx); exact (conj (t_coll (conj Ow ltac:(lia)) (t_lists E Rn) (proj1 Cb)) (t_red ltac:(lia) (proj2 Cb))) | exact I ]. }
   destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & Q) & S0); (split; [ exists v; split; [ exact (Vw v Rv) | exact Q ] | exact (t_S1 S0) ]).
 Qed.
 End KEEP.
 
 (* ---- 2. one whole update ---- *)
-Theorem other_turn : forall i L k id m m', i = HF.Sn0 \/ i = HF.Sn1 -> (L = 6 \/ L = 8 \/ L = 12)%nat -> In id (ScriptEntry.served L) ->
+Theorem other_turn : forall i L k id m m', i = HF.Sn1 -> (L = 6 \/ L = 8 \/ L = 12)%nat -> In id (ScriptEntry.served L) ->
   FS i m -> An m' -> NW.at_turn lp pool la m L k id -> NW.cou lp m m' -> H5 i m'.
 Proof.
   intros i L k id m m' Hi HL Sv (HA & H) HA' ((rs & R & Ik) & Rn & _ & Cu) (t & vr & Ev).
@@ -326,7 +335,7 @@ Proof.
   assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).
   { intros id0 b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)). }
   assert (Nz : L <> 0%nat) by lia.
-  refine (keep_h5 m m' k gmo PB no so rs L (kb_of _ _ _ _ _ _ _ _ W) Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') (or_introl Nz) i Hi (fun _ => conj O Nz) H' (conj H1 H2)).
+  refine (keep_h5 m m' k gmo PB no so rs L (kb_of _ _ _ _ _ _ _ _ W) Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') (or_introl Nz) i (or_intror Hi) (fun E => ltac:(rewrite Hi in E; discriminate E)) H' (conj H1 H2)).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
@@ -487,7 +496,7 @@ Proof.
   destruct (ScriptHold.hold_end lp pool la gmo PB no so Hp Hl Smo Gl OW.POLES (proj2 PoleHold.chk_pole) k rs g R Rn bnp bm Snp L2 O Vc
     (ex_intro _ kn (conj I2 (conj (fun E => CollWalk.nodup_disj rs 0 10 k Nr ltac:(lia) (eq_ind kn (fun j => In j (nth 0 rs [])) I2 k E) Ik) Ln))) Vk m' Cg (proj1 (proj1 (proj1 H)))) as (H' & K & LK & _ & Vw & S & X & Gx).
   assert (Nz : 10%nat <> 0%nat) by lia.
-  refine (keep_h5 g m' k gmo PB no so rs 10%nat (kb_of _ _ _ _ _ _ _ _ W) Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') (or_introl Nz) HF.Sn0 (or_introl eq_refl) (fun _ => conj O Nz) H' H).
+  refine (keep_h5 g m' k gmo PB no so rs 10%nat (kb_of _ _ _ _ _ _ _ _ W) Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') (or_introl Nz) HF.Sn0 (or_introl eq_refl) (fun _ => conj O eq_refl) H' H).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
@@ -501,7 +510,7 @@ Proof.
   intros i L k id m m' HL H HA' T X. pose proof T as (_ & _ & Is & _). destruct (rest_or L id Is) as [Sv | Rs].
   - apply in_app_or in Sv as [Sv | Sv].
     + destruct HL as [(-> & ->) | (-> & HL)]; [ destruct ScriptEntry.served_value as (V & _); rewrite V in Sv; destruct Sv | ].
-      exact (other_turn HF.Sn1 L k id m m' (or_intror eq_refl) HL Sv H HA' T X).
+      exact (other_turn HF.Sn1 L k id m m' eq_refl HL Sv H HA' T X).
     + destruct HL as [(-> & ->) | (-> & HL)]; [ | destruct HL as [-> | [-> | ->]]; destruct Sv ].
       destruct Sv as [<- | []]. exact (pole_turn k m m' H HA' T X).
   - exfalso. destruct rest_value as (R10 & R6 & R8 & R12).
