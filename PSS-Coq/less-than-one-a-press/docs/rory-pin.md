@@ -1,5 +1,7 @@
 # Rory Coughlan’s guardrail pin on Princess’s Secret Slide
 
+**[A faster controller hit](../instrumentation/pin-access/README.md)** Mario reaches the 894/1050 pair in braking at +118.177994 with either A history. The contact lasts one update. Trying every B stick right after the push gives grounded butt slide. The separate +305.221619 flight still starts from the prepared approach.
+
 **[How long can the corner hold?](charge-maxima.md)** Rocq confirms that with the movie’s +295.8 start and the ordinary 50-then-24 contact pattern, +401.168793 at the original yaw and +418.456848 allowing any final yaw are the last qualifying readings. The next braking update in each case is too fast. Controller entry and the fastest usable exit remain open.
 
 **[Skipping the pin can put Mario straight onto the top of 1033](../instrumentation/fast-reset/approach1494.md).** Change the stick after the +118.478 crossing. He rides the inner rail from 1040 through 1023 and reaches 1033 on sample 553 at +92.819 with either A history. He still travels the wrong way along Z. A separate flight turns in time to reach 1482, well short of the finish. No tested join to the pickup worked.

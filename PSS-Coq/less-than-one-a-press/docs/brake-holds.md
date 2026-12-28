@@ -1,5 +1,7 @@
 # Charging against two walls at a bend
 
+**[Controller access and the upper-road crossing](../instrumentation/bend-access/README.md)** The closest new braking pass comes within 53.695 of the 840/852 vertex, moving west. The calculator excludes the ordinary fixed-direction brake into both upper holds under the documented assumptions. From 982, none of 6,051 fast braking entries had the needed heading or reached the lower supports.
+
 **[New upper bounds](charge-maxima.md)** Under the consecutive paired lower-contact assumptions, Rocq puts the 1155/1195 hold below +383 on 1466 and below +395 on 1458 or 1467. The corresponding bounds are below +386 for 828/829 and below +399.6 for 840/852. The gap between these ceilings and the calculator runs remains open.
 
 **A speed source on paper, with a difficult entry.** The two faces at 1155 and 1195 can push Mario back toward the road together. In the local movement calculator, 254 consecutive braking updates raised speed from +190.458420 to +378.825409. We do not have controller inputs that put Mario there in braking. We also have no pickup from the exit.

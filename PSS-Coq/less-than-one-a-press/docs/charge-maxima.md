@@ -1,5 +1,7 @@
 # How fast can each PSS charge get?
 
+**[Controller follow-up](turn1187.md)** The [new pin entry](../instrumentation/pin-access/README.md) gets both pushes at +118.177994 for one update. The [mixed-contact test](../instrumentation/pillar-alternatives/README.md) finds at most five consecutive quarters in the +273–274 band on either post under its assumptions. We still have no controller entry into the [other three holds](../instrumentation/bend-access/README.md). The maxima below retain their original scope.
+
 **The usual pillar hold runs out at +272.877533.** Spending more time there cannot supply the +303 needed for the [specific 30-update flight to T11](timer-routes.md). Rory Coughlan’s corner can hold considerably more. The problem there is getting in and leaving in the right direction. The lower rails already have controller departures above 400 in magnitude, moving backward.
 
 There are three different questions here. How fast can the wall still hold Mario? Which speeds does he actually reach from a given start? How much of that speed survives when he lets go? A local maximum answers only the question and conditions in its row. **The fastest possible speed across all PSS controller histories is open.** Speeds below are displayed to six decimal places. The certificates use the underlying single-precision values.

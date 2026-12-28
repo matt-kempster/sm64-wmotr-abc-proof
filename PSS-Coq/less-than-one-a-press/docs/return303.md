@@ -1,5 +1,7 @@
 # Can floor 982 feed an airborne butt slide above +303?
 
+**[Follow-up at 1187 and 1188](turn1187.md)** Going via 1198 changes the facing enough for the downhill selector, but the request persists and the first slide would still be on the road. On the faster 1193 path, 985 controller approaches cover the full 60-yaw window for the stated target. Every one turns on 1063 instead of 1008/1009.
+
 **No controller example yet.** The floor 982 charge supplies speed. The problem on this return is getting the first slide to coincide with an edge while Mario faces the right way. The fastest departures we replayed started ordinary freefall. Even if we grant an airborne butt slide at those edges, the best headings in the high-altitude grid leave too much turning for the speed available.
 
 The reference is [nim’s T11 and the two-reset pickup](timer-routes.md), with Kieran’s opening inputs. The castle setup precedes the PSS window warp. From the warp onward the new JP tests use controller inputs alone, inheriting A and never pressing it again. The reference landing on 1510 at **+307.640472 and yaw −14216** leads to the demonstrated assisted pickup. Other pickups could have different requirements.

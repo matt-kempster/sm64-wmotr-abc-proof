@@ -23,24 +23,7 @@ struct Scan {
     map<tuple<int,int,bool>,Count> by;
     vector<Launch> found;
 };
-// Positive deceleration reconstructs the uncapped horizontal vector.
-// Direction is relative to stored slide yaw and magnitude is normalized.
-Motion slide303(const M& m,int d,float mag){
-    float vx=m.s*sn(m.a),vz=m.s*cs(m.a),f=cs(d);
-    float n=sqrtf(vx*vx+vz*vz);
-    if(f<0)f*=.5f+.5f*m.s/100.f;
-    float loss=(m.f>=1782?.96f:.98f)+mag*f*.02f;
-    vx+=vz*mag*sn(d)*.05f;
-    vz-=vx*mag*sn(d)*.05f;
-    float b=sqrtf(vx*vx+vz*vz);
-    const auto& t=ts[m.f];
-    float a=(m.f>=1782?8.f:10.f)*sqrtf(t.x*t.x+t.z*t.z);
-    vx=(vx*n/b+a*sn(t.ang))*loss;
-    vz=(vz*n/b+a*cs(t.ang))*loss;
-    int yaw=angle(vz,vx),diff=s16(yaw-m.a);
-    assert(abs(diff)<16384);
-    return {vx,vz,sqrtf(vx*vx+vz*vz),s16(m.a+clamp(diff,-512,512))};
-}
+#include "first_slide.h"
 void scan(Scan &out,int id,const Record& row,int count,int levels,int mode,int threshold){
     M m=row.m;
     int w=0;
