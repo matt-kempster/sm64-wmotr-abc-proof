@@ -366,6 +366,13 @@ Proof.
   intros b o t1 t a m w H. unfold sem_cast in H.
   destruct t1 as [ | [ | | | ] [ | ] ? | [ | ] ? | [ | ] ? | | | | | ]; cbn in H; congruence.
 Qed.
+Lemma un_np : forall op v t m w, sem_unary_operation op v t m = Some w -> forall b o, w <> Vptr b o.
+Proof.
+  intros op v t m w H b o ->. destruct op; cbn [sem_unary_operation] in H; unfold sem_notbool, sem_notint, sem_neg, sem_absfloat in H;
+    repeat match type of H with
+      | option_map _ ?x = _ => destruct x as [ [ | ] | ]; cbn in H
+      | match ?x with _ => _ end = _ => destruct x; try discriminate H end; try discriminate H.
+Qed.
 Lemma load_np : forall ch m b z v, npch ch = true -> Mem.load ch m b z = Some v -> forall b' o', v <> Vptr b' o'.
 Proof.
   intros ch m b z v N L b' o' ->. pose proof (Mem.load_type _ _ _ _ _ L) as Ty. pose proof (Mem.load_cast _ _ _ _ _ L) as C.
@@ -446,9 +453,9 @@ Section SOUND.
   Hypothesis HTI : TI m le.
   Notation ev := (eval_expr G empty_env le m).
 
-  Lemma lv_np : forall a b o bf v, valch (typeof a) = true -> deref_loc (typeof a) m b o bf v -> kval KI m v.
+  Lemma lv_np : forall ty b o bf v, valch ty = true -> deref_loc ty m b o bf v -> kval KI m v.
   Proof using Type.
-    intros a b o bf v V D b' o'. unfold valch in V. inv D.
+    intros ty b o bf v V D b' o'. unfold valch in V. inv D.
     - rewrite H in V. exact (load_np _ _ _ _ _ V H0 b' o').
     - rewrite H in V. discriminate V.
     - rewrite H in V. discriminate V.
@@ -457,14 +464,16 @@ Section SOUND.
   Lemma intv_ok : forall a v, ev a v -> intv si a = true -> kval KI m v.
   Proof using HTI.
     induction a; intros v E H; cbn [intv] in H; try discriminate H; inv E;
-      try (match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => try solve [ inv L ] end);
-      try (intros b o; discriminate).
-    - match goal with D : deref_loc _ _ _ _ _ _ |- _ => exact (lv_np _ _ _ _ _ H D) end.
-    - match goal with L : _ ! _ = Some _ |- _ => exact (proj1 (proj2 (HTI _ _ L)) H) end.
-    - match goal with D : deref_loc _ _ _ _ _ _ |- _ => exact (lv_np _ _ _ _ _ H D) end.
-    - intros b' o' ->. match goal with S : sem_binary_operation _ _ _ _ _ _ _ = _ |- _ => exact (CameraModeBody.never_ptr_binop_sound _ _ _ _ _ _ _ _ _ H S) end.
-    - match goal with K : sem_cast _ _ _ _ = Some _, V : eval_expr _ _ _ _ a _ |- _ => exact (np_cast _ _ _ _ _ K (IHa _ V H)) end.
-    - match goal with D : deref_loc _ _ _ _ _ _ |- _ => exact (lv_np _ _ _ _ _ H D) end.
+      try (match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => solve [ inv L ] end);
+      try (intros b o; discriminate);
+      first
+        [ match goal with D : deref_loc _ _ _ _ _ _ |- _ => exact (lv_np _ _ _ _ _ H D) end
+        | match goal with L : _ ! _ = Some _ |- _ => exact (proj1 (proj2 (HTI _ _ L)) H) end
+        | match goal with S : sem_unary_operation _ _ _ _ = _ |- _ => exact (un_np _ _ _ _ _ S) end
+        | match goal with S : sem_binary_operation _ _ _ _ _ _ _ = _ |- _ =>
+            intros b' o' ->; exact (CameraModeBody.never_ptr_binop_sound _ _ _ _ _ _ _ _ _ H S) end
+        | match goal with IH : forall _, eval_expr _ _ _ _ ?x _ -> _, K : sem_cast _ _ _ _ = Some _, V : eval_expr _ _ _ _ ?x _ |- _ => exact (np_cast _ _ _ _ _ K (IH _ V H)) end
+        | match goal with |- ?g => idtac "LEFT" g; fail 1 end ].
   Qed.
   Lemma objv_ok : forall a v, ev a v -> objv so si a = true -> kval KO m v.
   Proof using HTI HJ Jcur Hgo Hkc.
@@ -472,7 +481,7 @@ Section SOUND.
     - apply andb_prop in H as [H1 H2]. apply Pos.eqb_eq in H1. subst i. intros b o ->.
       inv E. match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
       { match goal with K : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in K; discriminate K end. }
-      assert (Eg : l = go) by (match goal with K : Genv.find_symbol _ _ = Some _ |- _ => change (Genv.find_symbol G BS._gCurrentObject = Some l) in K; congruence end). subst l.
+      match goal with K : Genv.find_symbol _ ObjSelf.GCO = Some ?x |- _ => assert (Eg : x = go) by (change (Genv.find_symbol G BS._gCurrentObject = Some x) in K; congruence); subst x end.
       unfold ObjSelf.is_m32 in H2.
       match goal with D : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in D; inv D end;
         match goal with A : access_mode _ = _ |- _ => rewrite A in H2 | _ => idtac end; try discriminate H2.
@@ -492,7 +501,7 @@ Section SOUND.
       { match goal with K : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in K; discriminate K end. }
       unfold is_ref in H1. match goal with D : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in D; inv D end;
         match goal with A : access_mode _ = _ |- _ => rewrite A in H1 | _ => idtac end; try discriminate H1.
-      exists i, l. split; [ exact H2 | split; [ assumption | reflexivity ] ].
+      exists i. eexists. split; [ exact H2 | split; [ eassumption | reflexivity ] ].
     - inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
       match goal with L : _ ! _ = Some _ |- _ => exact (proj2 (proj2 (HTI _ _ L)) H) end.
   Qed.
