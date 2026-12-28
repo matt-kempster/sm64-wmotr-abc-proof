@@ -1793,7 +1793,7 @@ Section IF.
   Lemma act_now : forall m a, Inv m -> Mem.load Mint32 m bm 12 = Some (Vint a) ->
     In (Int.unsigned a) R_noA_list.
   Proof.
-    intros m a (_ & A & _) L. destruct (A a L) as [L0 | I]; [ exact (Hact0 a L0) | exact (mpi_acts_noA _ I) ].
+    intros m a (_ & A & _) L. destruct (proj1 A a L) as [L0 | I]; [ exact (Hact0 a L0) | exact (mpi_acts_noA _ I) ].
   Qed.
 
   Lemma null_now : forall m d, Inv m -> (d = 124 \/ d = 132) ->
