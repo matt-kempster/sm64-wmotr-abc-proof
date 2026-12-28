@@ -1,0 +1,63 @@
+# Mario's own turn: what is left of `TurnRow.turn_nt` at `bhvMario`
+
+The row: from the walk's invariant at his stage (`NonTerWalk.FS Sn0`), one real `cur_obj_update` of his
+slot k0 gives `An m'` (MWF, no-A, Phi, plat, `obj_w`), and k0 is still in ring 0.
+
+False on real states: none found while reading. Nothing below is proved unless a theorem is named.
+
+## The stages of the turn
+
+| Stage | What runs | Footprint already proved | `obj_w` step |
+|---|---|---|---|
+| 1 script | `bhvMario`'s words up to the native call | `MarioEnd.ENTRY` (`fr (EN k0)`: k0's script words, delay, oFlags, hitbox) | own cells only; `EmaCall.gh_call` gives MWF / Phi / no-A at the call |
+| 2 action | `execute_mario_action` | `MarioFoot.MFw` (`FrameRun.frame_FS` gives MWF, Phi) | table below; `Unwired/MarioOwn.v` |
+| 3 copy | `copy_mario_state_to_object` | `MarioCopy.copy_fr` (k0's raw words only) | every group (a) clause again, same lemmas |
+| 4 sparks | particle spawns, evictions if the pool is full | `MarioRel.LS`: `OtherKeep.Hk`, `ListRel.LSR` | not a "kept" step: rings and free list change. Use `SpawnPc.spawn_pobjc` / `evict_pobjc` per spawn |
+| 5 tail | timers, distance, freed local | `SlotMore.tail_cells` | own cells only |
+
+`Hk` and `LSR` name only the tracked rings (0, 4, 9; 6 for scripts), so they cannot give stage 4's `obj_w`.
+
+## The clauses at stage 2, start of the turn to the action's end
+
+(a) Kept, no store there. Footprint: `EmaEmb.c_g` (globals), `c_o` (other slots, all but
+oInteractStatus @308), `c_h` + `MFw.mf_num / mf_coll / mf_his` (his cells).
+
+| Clauses | Note |
+|---|---|
+| gol rings free part free_off mario script act red dry12 cmdtab coll ctr scr resp gfx par ncoll mcoll dp bhv pca fix | whole clause |
+| debug (sDebugPage half), ter (all but the two meshes), tie (oBehavior half), coin2 (rc_tie, hsl_ok) | the named part |
+| vm cls pin flg n24 | every slot but k0 |
+
+(b) Already concluded, or follows from proved facts, with no new store fact
+
+| Clause | From |
+|---|---|
+| vm at k0, mvm, mact | the script machine: `MarioEnd.mario_turn` (HV'), `MarioEnd.VMK` |
+| flg at k0 | `MarioEnd.EMB.eb_f` (`bstill`: oFlags clear of the moving bits); compare its mask with `msk MARIOS` |
+| surf_obj | `EmaSurf.so_mf` (the lists) + angles: the object of a listed surface is not k0 (`cls_surf_at`, `sp_scripts` has no `bhvMario`) |
+| cls (surface half) | `EmaSurf.surf_end` gives the list walk; same argument |
+| msurf (m->floor) | `PoolData.floor_slot` inside `ffw`, from Phi at m' |
+| coin2 (coin #2 itself) | only a touched slot gets @308 written (`mf_ist`): not collided (`ow_mc2`), and not a cannon (pin: type decides the script) |
+| coin2 (rcount) | a marked red coin is active (`ListRel.red_live`, held at Sn0), so `rc_done` is false before and after |
+
+(c) Needs a value fact
+
+| Clause | Store and value |
+|---|---|
+| stale | MarioState @120 interactObj, @124 heldObj, @128 usedObj, @132 riddenObj: null or a pool slot. @124 and @132 are unchanged on the walk (`FfKeepCheck.fk_same`), not exported by `MFw`. @120 and @128 are stored from the collided list (`ow_mcoll`: slots) |
+| tie (usedObj half) | entering a pole / cannon action stores usedObj: the collided pole or cannon, listed and running its script (`ow_pin`, `ow_cls`, `ow_pca`) |
+
+(d) The frame record says nothing
+
+| Clause | Missing |
+|---|---|
+| cls pin mc2 at k0 | his own oInteractType @304 |
+| n24 at k0 | his own node type @0 |
+| order spool anim, ter (meshes), debug (gDebugInfoFlags) | globals of `PollKeep.ow_ids` not in `MarioFoot.mf_ids` (`MarioOwn.ow_miss`) |
+
+## What to add to the walk (not done: it rebuilds MarioFoot's dependents)
+
+One field, `mf_ow` in `MarioFoot.MFzg`: every global of `PollKeep.ow_ids` but the pool is unchanged,
+and his own cells @0 and @304 are unchanged. It closes all of (d). The same edit should also export @124 / @132.
+Whether the walk's checks accept @0 and @304 is not tested; try them in `FfKeepCheck.own_cells` first.
+Then (c), then stage 4. Stages 3 and 5 reuse `MarioOwn.own_mf`'s lemmas with a smaller footprint.

@@ -193,7 +193,7 @@ Proof.
     Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
   pose proof (fun k I N d ch O => Ko k d ch (rk k I) N O) as SK.
   assert (Rf : forall k, In k fs -> 0 <= k < OW.NSLOT /\ k <> k0).
-  { intros k I. split; [ exact (ObjRing.free_range _ _ _ _ Cf k I) | intros ->; exact (ObjRing.nodup_app_disj _ _ k0 (proj1 Cp) I0 I) ]. }
+  { intros k I. split; [ exact (ObjRing.fchain_range pool m fs (proj1 (proj2 (proj1 (ObjRing.free_list_iff pool m fl fs) Cf))) k I) | intros ->; exact (ObjRing.nodup_app_disj _ _ k0 (proj1 Cp) I0 I) ]. }
   constructor.
   - rewrite (Kg _ gol Mint32 0 ltac:(vm_compute; reflexivity) Hgl). exact Cg.
   - refine (eq_trans _ Cr). eapply EP.k_rings; eassumption.
