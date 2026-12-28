@@ -300,9 +300,10 @@ Proof.
 Qed.
 Lemma copy_ne : bm <> bco /\ bm <> gmo /\ bm <> pool /\ bco <> pool /\ gmo <> pool.
 Proof.
-  assert (I : forall i j b, Genv.find_symbol G i = Some b -> Genv.find_symbol G j = Some b -> i = j) by (intros i j b A B; exact (Genv.genv_vars_inj G _ _ A B)).
-  repeat split; intros E; subst;
-    match goal with A : Genv.find_symbol G ?i = Some ?b, B : Genv.find_symbol G ?j = Some ?b |- _ => pose proof (I i j b A B) as X; vm_compute in X; discriminate X end.
+  assert (I : forall i j a b, Pos.eqb i j = false -> Genv.find_symbol G i = Some a -> Genv.find_symbol G j = Some b -> a <> b).
+  { intros i j a b Nij A B E. subst b. rewrite (Genv.genv_vars_inj G _ _ A B), Pos.eqb_refl in Nij. discriminate Nij. }
+  split; [ refine (I _ _ _ _ _ Hbm_sym Hco); reflexivity | split; [ refine (I _ _ _ _ _ Hbm_sym Hmo); reflexivity | split; [ refine (I _ _ _ _ _ Hbm_sym Hp); reflexivity |
+    split; [ refine (I _ _ _ _ _ Hco Hp); reflexivity | refine (I _ _ _ _ _ Hmo Hp); reflexivity ] ] ] ].
 Qed.
 Lemma raw_p1n : forall le m t le' m' out, P1n m -> exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> P1n m'.
 Proof.
