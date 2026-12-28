@@ -80,7 +80,7 @@ Proof.
   intros x y z (A1 & A2 & A3) (B1 & B2 & B3). split; [ auto | split; [ | exact (SurfMore.sm_t _ _ _ _ _ A3 B3) ] ]. intros k Hk N O. exact (B2 k Hk N (A2 k Hk N O)).
 Qed.
 Lemma sdk_r : forall x, SDk x x.
-Proof. intros x. split; [ auto | split; [ auto | constructor; auto ] ]. Qed.
+Proof. intros x. split; [ auto | split; [ auto | apply SurfMore.sm_r ] ]. Qed.
 Lemma pq_0 : SPW m0 -> GFP lp m0 -> LST m0 n a -> PQ m0.
 Proof.
   intros A B C. constructor; [ exact A | exact (OtherKeep.hk_refl lp pool la PB no so rs km m0 Vr) | intros ch d x _ L; exact L | exact (ListRel.lsr_refl _ _ m0) | exact B | exact C | exact (sdk_r m0) ].
