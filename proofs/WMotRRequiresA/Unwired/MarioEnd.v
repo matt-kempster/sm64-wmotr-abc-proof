@@ -210,7 +210,7 @@ Proof.
   exists PB, no, so, rs. split; [ | split; [ exact Hk | split; [ | split ] ] ].
   - intros id b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)).
   - constructor.
-    + split; [ split; [ exact (conj Hh (conj Hst Hsv)) | split; [ exists v; split; [ exact V | ] | exact Hs1 ] ] | exact (conj Hmr (conj Hpl (conj Hev (conj Hli (conj Hfl I))))) ].
+    + split; [ split; [ exact (conj Hh (conj Hst (SavePin.pins_weak G m Hsv))) | split; [ exists v; split; [ exact V | ] | exact Hs1 ] ] | exact (conj Hmr (conj Hpl (conj Hev (conj Hli (conj Hfl I))))) ].
       apply andb_prop in Qv as (Qv & Q3). apply andb_prop in Qv as (Qv & Q2). apply andb_prop in Qv as (Q1 & _). rewrite Q1, Q2, Q3. reflexivity.
     + exact (NT.kb_of lp bm pool la _ _ _ _ _ _ _ _ W).
     + exact Ik.
@@ -405,14 +405,14 @@ Proof.
     + apply (Stl _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 140 <= d < 144)); intros; lia | exact R ].
     + apply HIt. apply (Own _ _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 504 <= d < 512)); intros; lia | exact R ]. }
   nxt MC. { intros s1 w a b Is1 Es1 W1 Io R S. apply (Aow _ a b Oini); [ intros q; apply Off; unfold DA; intros; lia | exact S | | intros b0 z (E & X); right; split; [ exact E | cbv beta in X |- *; lia ] | exact R
-      | intros (s0 & I0 & Es0 & X); exists s0; split; [ exact I0 | split; [ exact Es0 | exact (EmaCall.gh_ini lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym pool bcc k Hp Hcc Hk s0 m0 Es0 I0 s1 w a b Is1 Es1 W1 Io X) ] ] ].
+      | intros (s0 & I0 & Es0 & X); exists s0; split; [ exact I0 | split; [ exact Es0 | exact (EmaCall.gh_ini lp bm bc oc0 SafeB Hbm_sym Hbc_sym pool bcc k Hp Hcc Hk s0 m0 Es0 I0 s1 w a b Is1 Es1 W1 Io X) ] ] ].
     apply HIt. apply (Own _ _ a b Oini); [ intros q; apply (Off (fun d => 504 <= d < 512)); intros; lia | exact R ]. }
   nxt MC. { intros a a1 a2 S1 S2. set (HB := SlotUpd.Rgs pool k (fun d => 504 <= d < 512)).
     assert (R : fr HB a a2).
     { apply (SurfXf.fr_trans _ a a1 a2); [ apply (SurfXf.fr_store _ _ _ _ _ _ _ S1) | apply (SurfXf.fr_store _ _ _ _ _ _ _ S2) ]; cbn [size_chunk]; intros q Hq; (split; [ reflexivity | lia ]). }
     assert (O : CH.ownr lp pool k HB) by (apply own_own; intros; lia).
     apply (Aow HB a a2 O); [ intros q; apply Off; unfold DA; intros; lia | apply (Stl HB a a2 O); [ intros q; apply (Off (fun d => 140 <= d < 144)); intros; lia | exact R ] | | intros b0 z (E & X); right; split; [ exact E | cbv beta in X |- *; lia ] | exact R
-      | intros (s0 & I0 & Es0 & X); exists s0; split; [ exact I0 | split; [ exact Es0 | exact (EmaCall.gh_hb lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym pool bcc k Hp Hk s0 m0 Es0 I0 a a1 a2 S1 S2 X) ] ] ].
+      | intros (s0 & I0 & Es0 & X); exists s0; split; [ exact I0 | split; [ exact Es0 | exact (EmaCall.gh_hb lp bm bc oc0 SafeB Hbm_sym Hbc_sym pool bcc k Hp Hk s0 m0 Es0 I0 a a1 a2 S1 S2 X) ] ] ].
     intros _. right. split; [ rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia); exact (Mem.load_store_same _ _ _ _ _ _ S1) | exact (Mem.load_store_same _ _ _ _ _ _ S2) ]. }
   nxt MC. { intros a (A & _). exact (proj2 A). }
   nxt MC. { intros a b R. apply (Bow _ a b (own_cu k)); [ intros q; apply Ocu; unfold ME.DL; intros; lia | exact R ]. }

@@ -122,3 +122,40 @@ Proof.
     rewrite <- Wl. apply OW.swalk_ext. intros. apply KP. lia.
 Qed.
 End SO.
+(* SurfSame.lk_rel from SO alone *)
+Module SL := surface_load.
+From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfAdd SurfXf SurfRead SurfObj.
+Section REL.
+Variable lp : Clight.program.
+Notation G := (lp_ge lp).
+Variables (P : block) (no : ptrofs) (bnp : block) (m0 : mem).
+Hypothesis Snp : Genv.find_symbol G SL._sSurfaceNodePool = Some bnp.
+Hypothesis O : SO lp m0.
+Hypothesis Lnp : Mem.load Mint32 m0 bnp 0 = Some (Vptr P no).
+Lemma lay_o : exists so1, OW.pool_lay no so1.
+Proof.
+  destruct O as (P1 & no1 & so1 & _ & _ & (b1 & S1 & L1) & LY1 & _).
+  change (Genv.find_symbol G SL._sSurfaceNodePool = Some b1) in S1. rewrite Snp in S1. injection S1 as <-. rewrite Lnp in L1. injection L1 as <- <-. exists so1. exact LY1.
+Qed.
+Lemma so_nl : forall m, (SurfSame.LK lp P no) m0 m -> forall hd ns ss, nl P no m hd ns ss -> nl P no m0 hd ns ss.
+Proof.
+  intros m (_ & _ & KP) hd ns ss K. destruct lay_o as (so1 & LY1). apply (nl_ext P no m m0 hd ns ss K). intros y Iy.
+  destruct (proj1 (in_np_iff no (SurfLeaves.lay0 no so1 LY1) y) (nl_np P no m hd ns ss K y Iy)) as (k & Hk & ->). split; symmetry; apply KP; lia.
+Qed.
+Lemma so_rel : forall m, (SurfSame.LK lp P no) m0 m -> SurfRel.SEP G m0 -> SurfRel.SEP G m /\ SurfRel.WR G m0 m.
+Proof.
+  intros m K S. pose proof (so_nl m K) as Kn. destruct K as (_ & Kg & KP).
+  assert (Kh : forall id bp z hd, phead G id bp -> Mem.load Mint32 m bp z = Some hd -> Mem.load Mint32 m0 bp z = Some hd)
+    by (intros id bp z hd (I & Sb) L; rewrite <- (Kg id bp Mint32 z (SurfObj.ldr_part id I) Sb); exact L).
+  assert (Kp : Mem.load Mint32 m bnp 0 = Some (Vptr P no)) by (rewrite (Kg SL._sSurfaceNodePool bnp _ _ ltac:(unfold SurfObj.ldr; cbn [app In]; tauto) Snp); exact Lnp).
+  split.
+  - intros b1 b2 P1 no1 S1 S2 L1. rewrite Snp in S1. injection S1 as <-. rewrite Kp in L1. injection L1 as <- <-.
+    intros id bp z hd ns ss id' bp' z' hd' ns' ss' y Hp L N Hp' E L' N' I I'.
+    exact (S bnp b2 P no Snp S2 Lnp id bp z hd ns ss id' bp' z' hd' ns' ss' y Hp (Kh _ _ _ _ Hp L) (Kn _ _ _ N) Hp' E (Kh _ _ _ _ Hp' L') (Kn _ _ _ N') I I').
+  - intros b1 b3 b2 P1 no1 so1 LY1 S1 S3 S2 L1 L3. rewrite Snp in S1. injection S1 as <-. rewrite Lnp in L1. injection L1 as <- <-.
+    split; [ exact Kp | split; [ rewrite (Kg SL._sSurfacePool b3 _ _ ltac:(unfold SurfObj.ldr; cbn [app In]; tauto) S3); exact L3 | ] ].
+    intros id bp z s Hp (hd & ns & ss & L & N & I). left. split; [ exists hd, ns, ss; exact (conj (Kh _ _ _ _ Hp L) (conj (Kn _ _ _ N) I)) | ].
+    intros i Hi _ ch d D0 D1. pose proof (SurfLeaves.lay no so1 LY1) as Hl. pose proof (size_chunk_pos ch) as Hc. cbn [Mem.loadv]. apply KP. rewrite Ptrofs.add_unsigned.
+    rewrite !(Ptrofs.unsigned_repr) by (change Ptrofs.max_unsigned with 4294967295; rewrite ?Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia); lia). lia.
+Qed.
+End REL.

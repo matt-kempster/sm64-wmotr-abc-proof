@@ -103,13 +103,13 @@ Hypothesis Hsq : FpuFloor.sqrtf_spec.
 Hypothesis Hsqf : ExtInert.sqrtf_float.
 Theorem ema_HM : forall c m m' km v, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
   hold ge m -> more ge m -> rd_view ge m = Some v -> apart ge m ->
-  HF.gent v = true -> HF.nod0 v = true -> HF.weq v = true -> SavePin.low_y ge m -> BuddyGeo.etop ge m ->
+  HF.gent v = true -> HF.nod0 v = true -> HF.weq v = true -> SavePin.low_y SavePin.Y_ENT ge m -> BuddyGeo.etop ge m ->
   contact_near ge m v -> bud_rad v -> bud_y ge m -> text_bud ge m ->
   0 <= km < OW.NSLOT -> gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, mslot ge m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> MF.MFw ge bm m m' -> ffw ge bm m' ->
   (exists a st sx sz ox oz tm, his ge m' a st sx sz ox oz tm) ->
   forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr ->
-  (hold ge m' /\ more ge m') /\ SavePin.low_y ge m'.
+  (hold ge m' /\ more ge m') /\ SavePin.low_y SavePin.Y_FL ge m'.
 Proof using All.
   intros c m m' km v Hb HF0 Hsl H M R A Gt N0 Wq LY ET CN RA BY TB Rk Gm Mo F W (a & st & sx & sz & ox & oz & tm & S) vargs t vr Hev.
   pose proof (proj2 Hsl) as U.

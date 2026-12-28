@@ -152,7 +152,7 @@ Proof.
   unfold SavePin.hgt, gl in Ly. change level_update._gMarioStates with OLP._gMarioStates in Ly. rewrite Sb, CM.load_eq in Ly.
   exact (CopyHold.copy_run_y G (ClearKeep.cenv_G lp H12) Hcm b bco gmo pool oo Sb Hco Hmo ltac:(unfold OW.NSLOT, OW.OSZ in *; lia) NN m t m' vr _ _ _ Cur Mo Lx Ly Lz X).
 Qed.
-Lemma cp_pins : SavePin.pins G m'.
+Lemma cp_pins : SavePin.pins SavePin.Y_FL G m'.
 Proof.
   destruct V0 as (v & V & _). pose proof (proj2 (cp_view v V)) as V'. pose proof (proj2 (proj2 (proj1 (proj1 (MR.gs_h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q))))) as P.
   destruct P as (P1 & ((f & Lf & F1) & P2)). destruct E as (_ & (y & Ly & EY)).
@@ -213,7 +213,7 @@ Proof.
 Qed.
 Theorem copy_gs : GS rs m'.
 Proof.
-  refine (MR.os_gs lp bm bc oc0 SafeB pool la fl bpg gol gmo bco bcc PB bnp no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Gl k0 Hk0 rs m Q m' R (SavePin.pins G) cp_hold cp_pins cp_vw cp_s1 cp_more).
+  refine (MR.os_gs lp bm bc oc0 SafeB pool la fl bpg gol gmo bco bcc PB bnp no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Gl k0 Hk0 rs m Q m' R (SavePin.pins SavePin.Y_FL G) cp_hold cp_pins cp_vw cp_s1 cp_more).
 Qed.
 End CP.
 

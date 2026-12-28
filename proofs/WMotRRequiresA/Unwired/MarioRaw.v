@@ -114,11 +114,11 @@ Record GSp {Pn : mem -> Prop} (rs : list (list Z)) (m : mem) : Prop := {
   gs_b : BW m;
   gs_c : LidView.cam_ok lp PB no so m;
   gs_s : still m }.
-Definition GS (rs : list (list Z)) (m : mem) : Prop := @GSp (SavePin.pins G) rs m.
+Definition GS (rs : list (list Z)) (m : mem) : Prop := @GSp (SavePin.pins SavePin.Y_FL G) rs m.
 Definition GS0 (rs : list (list Z)) (m : mem) : Prop := @GSp pin0 rs m.
 (* at the view after the copy: his y, and no wall pushes him at the entry *)
 Definition e_more (m : mem) (v : view) : Prop := HM.his_y G m (MarioStage.cop v)
-  /\ (v_unl v = true -> v_lids v <> [] -> entry (MarioStage.cop v) = true -> HM.off_at G m HM.C_ENTRY HM.at_entry).
+  /\ (v_unl v = true -> v_lids v <> [] -> entry (MarioStage.cop v) = true -> HM.off_at G m HM.C_ENTRY HM.at_gate).
 (* his state's y is a number; and at the entry, by his state's x and z, it is 1669 or more: the copy gives his object both *)
 Definition e_y (m : mem) : Prop := exists y, SavePin.hgt G m = Some (Vsingle y)
   /\ forall v, rd_view G m = Some v -> SavePin.low_at (MarioStage.cop v) = true -> Float32.cmp Cle (fi 1669) y = true.
@@ -161,14 +161,15 @@ Qed.
 (* ---- 3. from the surface clause ---- *)
 Lemma so_sd : forall a b, SO a -> Mem.load Mint32 a bnp 0 = Some (Vptr PB no) -> LK a b -> OtherKeep.SDk lp pool k0 a b.
 Proof.
-  intros a b O L K. pose proof (SurfSo.so_sf lp PB no bnp Snp a b O L K) as F. destruct K as (_ & Kg & _).
+  intros a b O L K. pose proof (SurfSo.so_sf lp PB no bnp Snp a b O L K) as F. pose proof (SurfSo.so_rel lp PB no bnp a Snp O L b K) as Rl. destruct K as (_ & Kg & _).
   assert (Inl : forall g, existsb (Pos.eqb g) SurfObj.ldr = true -> In g SurfObj.ldr) by (intros g E; exact (ObjPhase.existsb_in _ _ E)).
   split; [ exact (HoldSame.sf_dsall lp a b F) | split; [ intros k _ _; exact (HoldSame.sf_off lp pool a b k F) | constructor ] ].
   - intros Q _ H s x Os E. destruct (HoldSame.sf_sobj lp a b s F Os) as (O0 & So). rewrite So in E. exact (H s x O0 E).
   - exact (HoldSame.sf_stat lp a b F).
   - intros H b1 b2 n q S1 S2 R1 R2 L1 L2.
     rewrite (Kg surface_load._gSurfaceNodesAllocated _ _ _ (Inl surface_load._gSurfaceNodesAllocated ltac:(vm_compute; reflexivity)) S1) in L1. rewrite (Kg surface_load._gSurfacesAllocated _ _ _ (Inl surface_load._gSurfacesAllocated ltac:(vm_compute; reflexivity)) S2) in L2.
-    exact (H b1 b2 n q S1 S2 R1 R2 L1 L2).
+    exact (H b1 b2 n q S1 S2 R1 R2 L1 L2).  - exact Rl.
+  - intros _. exact (HoldSame.sf_c lp a b F).
 Qed.
 (* a partition list is in the pools' block, its nodes and its surfaces *)
 Lemma sw_step : forall m f b w l, OW.swalk PB no m (S f) (Vptr b w) = Some l ->
