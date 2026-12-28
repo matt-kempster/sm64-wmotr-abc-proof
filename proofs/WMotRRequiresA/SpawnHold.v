@@ -556,7 +556,7 @@ Section KEEP.
       apply existsb_exists in E1 as (x & Hx & E1). apply Pos.eqb_eq in E1. subst x.
       destruct (BhvVM.words s) as [| d l] eqn:X; [ discriminate E2 | ]. destruct d; try discriminate E2. apply Int.same_if_eq in E2. subst i.
       destruct (Sc s b 0%nat (Init_int32 (Int.repr 393216)) Sb Hx ltac:(rewrite X; reflexivity)) as (v & Lv & V). cbn [OW.init_val] in V. subst v. exact Lv.
-    - exists pool, la, rs. do 3 (split; [ assumption | ]). intros j I N. destruct (V6 j I) as (b & o & L). exists b, o. split; [ exact L | ]. intros _. split; [ exact N | auto ].
+    - exists pool, la, rs. do 3 (split; [ assumption | ]). intros j I Nj. destruct (V6 j I) as (b & o & L). exists b, o. split; [ exact L | ]. intros _. split; [ exact Nj | auto ].
   Qed.
 
   (* OPT from obj_w: ObjWorld.par_ok's FIRST half, true of every slot whatever its script, and ow_mario.
