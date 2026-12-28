@@ -208,11 +208,11 @@ Qed.
 Definition lt_tgt (nb t : block) : bool := if plt t nb then true else false.
 
 (* a pointer target the SafeB witness accepts: the pool block, or a symbol
-   outside non_safeb_syms; and a valid block *)
+   outside nonsafe_all; and a valid block *)
 Definition safe_tgt (ge : genv) (bp nb t : block) : bool :=
   lt_tgt nb t &&
   (Pos.eqb t bp || match Genv.invert_symbol ge t with
-                   | Some i => negb (mem_id i non_safeb_syms)
+                   | Some i => negb (mem_id i nonsafe_all)
                    | None => false
                    end).
 
@@ -2147,7 +2147,7 @@ End TR_PTR64.
 Definition mwf_row_ids : list ident :=
   [ level_update._gMarioStates; mario._gControllers; mario._gMarioState;
     interaction._gGlobalTimer; interaction._sInteractionHandlers; mario._gMarioAnimsBuf ]
-  ++ MWFReal.knockback_table_ids.
+  ++ MWFReal.knockback_table_ids ++ MWFReal.maud_ids.
 
 Lemma nonsafe_F : forallb (fun i => negb (mem_id i mwf_row_ids)) f_ids = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -2162,7 +2162,7 @@ Qed.
 
 (* a pointer target the check accepted is the pool block or a SafeB symbol *)
 Lemma safe_tgt_sym : forall (ge : genv) bp nb t, safe_tgt ge bp nb t = true ->
-    t = bp \/ exists i, mem_id i non_safeb_syms = false /\ Genv.find_symbol ge i = Some t.
+    t = bp \/ exists i, mem_id i nonsafe_all = false /\ Genv.find_symbol ge i = Some t.
 Proof.
   intros ge bp nb t H. unfold safe_tgt in H. apply andb_prop in H as [_ H].
   apply orb_prop in H as [H | H]; [ left; apply Pos.eqb_eq; exact H | right ].

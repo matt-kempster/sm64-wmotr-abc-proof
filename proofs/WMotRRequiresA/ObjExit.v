@@ -339,7 +339,7 @@ Section EX.
     destruct Hg as ((Hv & Hnt & M) & _).
     split; [ exact Hv | split ].
     - intros v L. rewrite LObm in L. exact (Hnt v L).
-    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm g m2 (fun b H => H)); [ | | | exact M ].
+    - apply (MWF_real_transfer lp bm bc oc0 SafeB Hbc_bm g m2 (fun b H => H)); [ | | | | exact M ].
       + intros v L. rewrite LObm in L. exact (mwf_real_inp lp bm bc oc0 SafeB g M v L).
       + intros ch x ofs v Hx L.
         destruct Hx as [ (-> & _) | [ -> | [ H | [ H | [ H | [ (gid & Hk & H) | H ] ] ] ] ] ].
@@ -355,6 +355,8 @@ Section EX.
       + apply (BhvStep.closed_nvB SafeB scr g m2 NV2 HSafeB_scr).
         * intros b Hb. exact (mwf_real_safe_valid lp bm bc oc0 SafeB g M b Hb).
         * intros b ofs b' o' Hb L. exact (mwf_real_chase_step lp bm bc oc0 SafeB g b ofs b' o' M Hb L).
+      + apply maud_w_syms. intros ch0 id x z Hin H.
+        exact (LOs _ _ _ _ H (maud_ids_ne _ _ Hin eq_refl) (maud_ids_ne _ _ Hin eq_refl)).
   Qed.
 
   (* ---- 3b. the A gate ---- *)

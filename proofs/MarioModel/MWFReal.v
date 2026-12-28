@@ -221,6 +221,22 @@ Lemma maud_w_sub : forall (G : genv) m m',
     maud_w G m -> maud_w G m'.
 Proof. intros G m m' U A b ch z b' o Hb Hl. exact (A b ch z b' o Hb (U _ _ _ _ _ Hb Hl)). Qed.
 
+Lemma maud_ids_ne : forall g id, In g maud_ids -> mem_id id maud_ids = false -> g <> id.
+Proof.
+  intros g id Hg H ->. unfold mem_id in H. apply not_true_iff_false in H. apply H.
+  apply existsb_exists. exists id. split; [ exact Hg | apply Pos.eqb_refl ].
+Qed.
+
+(* every audio symbol's block reads the same *)
+Lemma maud_w_syms : forall (G : genv) m m',
+    (forall ch g b z, In g maud_ids -> Genv.find_symbol G g = Some b ->
+       Mem.load ch m' b z = Mem.load ch m b z) ->
+    maud_w G m -> maud_w G m'.
+Proof.
+  intros G m m' U. apply maud_w_sub. intros ch b z b' o (g & Hin & Hg) Hl.
+  rewrite <- (U ch g b z Hin Hg). exact Hl.
+Qed.
+
 Lemma maud_w_store_other : forall (G : genv) ch m b z v m',
     Mem.store ch m b z v = Some m' -> ~ maud_blk G maud_ids b -> maud_w G m -> maud_w G m'.
 Proof.

@@ -227,14 +227,15 @@ Lemma mwf_real_widen : forall lp bm bc oc0 (S S' N : block -> Prop) m,
     (forall b, N b -> Mem.valid_block m b) ->
     (forall b ofs b' o', N b -> Mem.loadv Mptr m (Vptr b ofs) = Some (Vptr b' o') -> False) ->
     (forall ab, Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some ab -> ~ S' ab) ->
+    (forall b, maud_blk (lp_ge lp) maud_ids b -> ~ S' b) ->
     MWF_real lp bm bc oc0 S' m.
 Proof.
-  intros lp bm bc oc0 S S' N m M Hsplit Hin Hval Hnp Hab.
+  intros lp bm bc oc0 S S' N m M Hsplit Hin Hval Hnp Hab Haud.
   destruct M as ((Vbm & Vbc & Vgms & Vsafe & Vgt & Vtb & Vkt & Hnb)
-                 & R1 & R2 & R3 & R4 & R5 & R6 & R7 & R8 & R9 & R10 & R11 & R12 & R13 & R14).
+                 & R1 & R2 & R3 & R4 & R5 & R6 & R7 & R8 & R9 & R10 & R11 & R12 & R13 & R14 & (R15 & Raud)).
   refine (conj (conj Vbm (conj Vbc (conj Vgms (conj _ (conj Vgt (conj Vtb (conj Vkt Hnb)))))))
           (conj R1 (conj R2 (conj R3 (conj R4 (conj R5 (conj _ (conj _
-            (conj R8 (conj R9 (conj R10 (conj R11 (conj _ (conj R13 _)))))))))))))).
+            (conj R8 (conj R9 (conj R10 (conj R11 (conj _ (conj R13 (conj _ (conj _ Raud)))))))))))))))).
   - intros b Hb. destruct (Hsplit b Hb) as [H | H]; [ exact (Vsafe _ H) | exact (Hval _ H) ].
   - intros fld delta b' o' H1 H2 H3. exact (Hin _ (R6 _ _ _ _ H1 H2 H3)).
   - intros b ofs b' o' Hb Hld. destruct (Hsplit b Hb) as [H | H].
@@ -243,6 +244,7 @@ Proof.
   - intros ab ofs b' o' Hfs Hld. exact (Hin _ (R12 _ _ _ _ Hfs Hld)).
   - intros ab Hfs. destruct (R14 ab Hfs) as (A1 & A2 & _ & A4).
     exact (conj A1 (conj A2 (conj (Hab _ Hfs) A4))).
+  - intros b Hb. destruct (R15 b Hb) as (B1 & B2 & _). exact (conj B1 (conj B2 (Haud b Hb))).
 Qed.
 
 (* the anim list's dmaTable store, at (ab, 0), of a SafeB-if-pointer value
@@ -254,7 +256,7 @@ Lemma mwf_anim_tab_store : forall lp bm bc oc0 SafeB, bc <> bm -> forall mm mm' 
     Mem.store Mptr mm ab 0 vv = Some mm' -> MWF_real lp bm bc oc0 SafeB mm'.
 Proof.
   intros lp bm bc oc0 SafeB Hbc mm mm' ab vv M Hfs Hvv Hst.
-  pose proof M as (_ & _ & _ & _ & _ & _ & _ & R7 & _ & _ & _ & _ & R12 & R13 & R14).
+  pose proof M as (_ & _ & _ & _ & _ & _ & _ & R7 & _ & _ & _ & _ & R12 & R13 & R14 & _).
   destruct (R14 ab Hfs) as (Abm & Abc & Asafe & Aval).
   assert (DS : forall id gb, Genv.find_symbol (lp_ge lp) id = Some gb ->
               Pos.eqb mario._gMarioAnimsBuf id = false -> ab <> gb).
@@ -306,6 +308,8 @@ Proof.
       eapply Mem.load_store_other; [ exact Hst | right; right; change (size_chunk Mptr) with 4; lia ].
     + rewrite <- H2. symmetry.
       eapply Mem.load_store_other; [ exact Hst | left; congruence ].
+  - apply (maud_w_store_other _ _ _ _ _ _ _ Hst).
+    exact (maud_sym _ mario._gMarioAnimsBuf ab eq_refl Hfs).
 Qed.
 
 (* MWF_real across a step that WRITES gMarioStates (the real entry,
@@ -340,16 +344,17 @@ Lemma mwf_real_rebuild : forall lp bm bc oc0 (S : block -> Prop) m m',
     (forall ab bt ot mb mo, Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some ab ->
         Mem.load Mptr m' ab 8 = Some (Vptr bt ot) -> Mem.load Mptr m' bm 136 = Some (Vptr mb mo) ->
         bt <> mb) ->
+    maud_w (lp_ge lp) m' ->
     MWF_real lp bm bc oc0 S m'.
 Proof.
-  intros lp bm bc oc0 S m m' M Hnb' Hinp Htr R2' R4' R6' R11' R7' R12' R13'.
+  intros lp bm bc oc0 S m m' M Hnb' Hinp Htr R2' R4' R6' R11' R7' R12' R13' Raud'.
   destruct M as ((Vbm & Vbc & Vgms & Vsafe & Vgt & Vtb & Vkt & Hnb)
-                 & _ & _ & R3 & _ & R5 & _ & _ & R8 & R9 & R10 & _ & _ & _ & R14).
+                 & _ & _ & R3 & _ & R5 & _ & _ & R8 & R9 & R10 & _ & _ & _ & R14 & (R15 & _)).
   assert (Hval : forall b, Mem.valid_block m b -> Mem.valid_block m' b).
   { intros b Hb. unfold Mem.valid_block in *. exact (Plt_Ple_trans _ _ _ Hb Hnb'). }
   refine (conj (conj (Hval _ Vbm) (conj (Hval _ Vbc) (conj _ (conj _ (conj _ (conj _ (conj _ _)))))))
           (conj Hinp (conj R2' (conj _ (conj R4' (conj _ (conj R6' (conj R7'
-            (conj _ (conj _ (conj _ (conj R11' (conj R12' (conj R13' _)))))))))))))).
+            (conj _ (conj _ (conj _ (conj R11' (conj R12' (conj R13' (conj _ (conj R15 Raud')))))))))))))))).
   - intros gb Hfs. exact (Hval _ (Vgms _ Hfs)).
   - intros b Hb. exact (Hval _ (Vsafe _ Hb)).
   - intros gb Hfs. exact (Hval _ (Vgt _ Hfs)).
@@ -1003,23 +1008,23 @@ Section Witness.
        surfaces and Camera live there and the pool globals point into it),
        the anim buffer and the DMA table *)
     Definition SB1 : block -> Prop :=
-      SafeB_wit lp (fun b => b = bpl) (fun id => mem_id id non_safeb_syms = false).
+      SafeB_wit lp (fun b => b = bpl) (fun id => mem_id id nonsafe_all = false).
     Definition SBw : block -> Prop :=
       SafeB_wit lp (fun b => b = bpl \/ b = bt \/ b = bd)
-        (fun id => mem_id id non_safeb_syms = false).
+        (fun id => mem_id id nonsafe_all = false).
 
     Lemma Sy_1 : SafeB_syms_ok lp SB1.
     Proof.
       apply safeb_wit_sat_le;
         [ intros b ->; rewrite genv_next_eq; exact bpl_ge
-        | intros id H; exact H | exact gobj_not_nonsafe | exact bhv_not_nonsafe ].
+        | exact nonsafe_all_ns | exact gobj_not_nonsafe_all | exact bhv_not_nonsafe_all ].
     Qed.
     Lemma Sy_w : SafeB_syms_ok lp SBw.
     Proof.
       apply safeb_wit_sat_le;
         [ intros b [-> | [-> | ->]]; rewrite genv_next_eq;
           [ exact bpl_ge | exact (fresh_ge _ (or_introl eq_refl)) | exact bd_ge ]
-        | intros id H; exact H | exact gobj_not_nonsafe | exact bhv_not_nonsafe ].
+        | exact nonsafe_all_ns | exact gobj_not_nonsafe_all | exact bhv_not_nonsafe_all ].
     Qed.
 
     Lemma Hsp : spawn_ok lp m0 bm bc Ptrofs.zero.
@@ -1073,6 +1078,7 @@ Section Witness.
       - intros b ofs b' o' -> Hld. cbn [Mem.loadv] in Hld.
         pose proof (Mem.load_alloc_same _ _ _ _ _ AP _ _ _ Hld). discriminate.
       - intros ab' Hab'. exact (safeb_of_nonfam_sym lp SB1 Sy_1 _ _ Hab' eq_refl).
+      - apply safeb_wit_aud. intros b ->. rewrite genv_next_eq. exact bpl_ge.
     Qed.
 
     Lemma sym_nf : forall id b, Genv.find_symbol (lp_ge lp) id = Some b ->
@@ -1115,9 +1121,9 @@ Section Witness.
         destruct (safe_tgt_sym _ _ _ _ T) as [-> | (i & Hi & Hs)]; [ left; reflexivity | ].
         right. exists i. split; [ left; exact Hi | exact Hs ]. }
       assert (SYf : forall id b, Genv.find_symbol (lp_ge lp) id = Some b ->
-                mem_id id non_safeb_syms = false -> SB1 b)
+                mem_id id nonsafe_all = false -> SB1 b)
         by (intros id b Hs Hn; right; exists id; split; [ left; exact Hn | exact Hs ]).
-      assert (SYs : forall s b, sym (lp_ge lp) s = Some b -> mem_id (id s) non_safeb_syms = false -> SB1 b)
+      assert (SYs : forall s b, sym (lp_ge lp) s = Some b -> mem_id (id s) nonsafe_all = false -> SB1 b)
         by (intros s b Hs Hn; right; exists (id s); split; [ left; exact Hn | exact Hs ]).
       assert (Ab : Plt ab (Mem.nextblock e6) /\ inFb (lp_ge lp) ab = false)
         by (apply (sym_nf _ _ Hab); vm_compute; reflexivity).
@@ -1134,7 +1140,7 @@ Section Witness.
           - exact (conj (sym_nf _ _ Hs ltac:(vm_compute; reflexivity)) (proj1 (D4 _ Hs))).
           - exact (conj (sym_nf _ _ Hs ltac:(vm_compute; reflexivity)) (proj1 (D5 _ Hs))).
           - refine (conj (sym_nf _ _ Hs _) (proj1 (D6 _ _ Hg Hs))).
-            unfold mwf_row_ids. apply mem_id_app_r. exact Hg. }
+            unfold mwf_row_ids. apply mem_id_app_r, mem_id_app_l. exact Hg. }
         destruct Hnf as ((H1 & H2) & H3).
         rewrite <- (ld_LP _ _ _ H1 H2 H3). exact Hl.
       - (* R2: m->controller = &gControllers[0] *)
@@ -1189,6 +1195,16 @@ Section Witness.
         rewrite (ld_e _ _ _ (symne lp _ _ _ _ Hab Hbw eq_refl) (symne lp _ _ _ _ Hab HbL eq_refl)) in Hl.
         eapply boot_bss_noptr with (id := mario._gMarioAnimsBuf) (b := ab) (chunk := Mint32) (ofs := 8);
           first [ exact H12 | exact Hinit | reflexivity | exact Hab | exact Hl ].
+      - (* R15: no audio block is in the entry's footprint *)
+        apply (maud_w_sub _ P0); [ | exact (mwf_real_aud lp bm bc Ptrofs.zero SB1 P0 M) ].
+        intros ch b z b' o' Hb Hl.
+        assert (Nbm : b <> bm) by (intros ->; exact (mwf_real_aud_bm lp bm bc Ptrofs.zero SB1 P0 M Hb)).
+        destruct Hb as (g & Hg & Hs).
+        assert (Hr : mem_id g mwf_row_ids = true).
+        { unfold mwf_row_ids. apply mem_id_app_r, mem_id_app_r.
+          unfold mem_id. apply existsb_exists. exists g. split; [ exact Hg | apply Pos.eqb_refl ]. }
+        destruct (sym_nf _ _ Hs Hr) as (H1 & H2).
+        rewrite <- (ld_LP _ _ _ H1 H2 Nbm). exact Hl.
     Qed.
 
     Lemma mwf_m3 : MWF_real lp bm bc Ptrofs.zero SB1 m3.
@@ -1222,6 +1238,8 @@ Section Witness.
       - intros b [-> | ->]; [ exact bt_valid3 | exact bd_valid3 ].
       - intros b ofs b' o' [-> | ->] Hld; [ exact (bt_noptr3 _ _ _ Hld) | exact (bd_noptr3 _ _ _ Hld) ].
       - intros ab' Hab'. exact (safeb_of_nonfam_sym lp SBw Sy_w _ _ Hab' eq_refl).
+      - apply safeb_wit_aud. intros b [-> | [-> | ->]]; rewrite genv_next_eq;
+          [ exact bpl_ge | exact (fresh_ge _ (or_introl eq_refl)) | exact bd_ge ].
     Qed.
 
     (* block disequalities among symbols and the fresh blocks *)
