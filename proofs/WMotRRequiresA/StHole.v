@@ -454,7 +454,7 @@ Section CALLS.
         match goal with H : exec_stmt _ _ _ _ _ (Sassign _ _) _ _ _ _ |- _ => do 7 eexists; split; [ | split; [ | exact H ] ] end; auto. }
     destruct X as (op & c & le & m1 & t1 & le1 & out & Op & Tc & H).
     apply BootMWF.sassign_inv in H as (b1 & o1 & bf1 & v1 & w1 & L1 & E1 & C1 & A1).
-    apply ev_glob in L1 as (Hb1 & -> & ->). rewrite S0 in Hb1. injection Hb1 as <-.
+    apply ev_glob in L1 as (Hb1 & -> & ->). pose proof (eq_trans (eq_sym S0) Hb1) as X0. injection X0 as <-.
     apply RenderAnim.ev_binop in E1 as (x & y & _ & _ & S). rewrite Tc in S. cbn [typeof] in S.
     assert (X : exists n, v1 = Vint n) by (destruct Op as [-> | ->]; destruct x, y; cbn in S; try discriminate S; injection S as <-; eexists; reflexivity).
     destruct X as (n & ->). cbn in C1. injection C1 as <-.
