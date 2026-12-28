@@ -108,7 +108,7 @@ Theorem star_out_of_ow : forall ge bm m, OW.obj_w ge bm m -> star_out ge bm m.
 Proof.
   intros ge bm m (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & _ & _ & _ & _ & _ & C).
   exists pool, la, rs. split; [ exact S1 | split; [ exact S2 | split; [ exact (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) | ] ] ].
-  destruct (OW.ow_coin2 _ _ _ _ _ _ _ _ _ _ _ _ C) as ((k & Hk & (R & B & P & F & I & _)) & _ & _ & ((j & Hj & (Rj & _)) & _)).
+  destruct (OW.ow_coin2 _ _ _ _ _ _ _ _ _ _ _ _ C) as ((k & Hk & (R & B & P & F & I)) & _ & _ & ((j & Hj & (Rj & _)) & _)).
   split; [ exists k; exact (conj Hk (conj R (conj B (conj P (conj F I))))) | ].
   split; [ exists j; split; [ apply in_concat; exists (nth OW.HS_LIST rs []); split; [ | exact Hj ] | exact Rj ] | ].
   { destruct (Nat.lt_ge_cases OW.HS_LIST (List.length rs)) as [L | L]; [ exact (nth_In _ _ L) | ].
