@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[The backward approach to Rory’s corner](../instrumentation/fast-reset/pin_backward_inputs.md)** The −284.689056 arrival on 1541 is real in both A histories. The proposed turn would reverse travel by about 166°. The tested late inputs still fall. Even an arbitrary sequence of nearby ordinary reflections needs at least 23 updates to reach that heading range in the larger search square. The early brake can reverse speed at 1212 but leaves only +89.160.
+
 **[Can the +281.884 return turn into a brake?](pin-return-tests.md)** Mario is already moving uphill when he reaches the corner. Rocq excludes an immediate repeat of the pair at yaw −8901 for forward speeds through +512 on the ordinary road step. The exact geometric repeat thresholds over all headings are +135.286621 after a lower pair and +281.848022 after an upper pair. A slower approach can still miss contacts. The global minimum remains open.
 
 **[Minimum speed for one entry into Rory’s pin](pin-entry.md)** A supplied diagonal brake at +281.507233 on 1541 gives +281.633423 on first contact, then +282.642944 when the repeated wall pushes settle in. Mario can charge to +315.200012, but Rory’s follow-up inputs missed in 58 release tests. For controller searches, the wider interval from +282.390564 through +283 at yaw −24544 is a more forgiving calculator target. Reaching this approach and finding a working exit remain open.
