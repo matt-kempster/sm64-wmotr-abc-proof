@@ -34,7 +34,8 @@ Most important first.
    are proved *from* the same list of open rows,
    and one part of those rows is **known to be false as stated**: it covers states the game never
    reaches, and fails on them. A theorem with a false premise is empty. The known false part is
-   `sc_rest`, inside `Hobj_cou_nt`: what a script's spawn asks of the free slot it takes.
+   Mario's own update (`bhvMario`@9), inside the object rows: nothing says that a pole or cannon in
+   Mario's collided list is a live object.
    Until it is restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
@@ -84,7 +85,7 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | DMA delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **`Hobj_cou_nt` is known false in part** | 0.7, 0.3 |
+| `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **Known false in part (`bhvMario`@9)** | 0.7, 0.3 |
 | `Hmario_turn` | One update of Mario keeps the lid rule | 0.7 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
@@ -324,13 +325,14 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
-- **`sc_rest`** (was `sc_free`, which was false): when a script spawns a child into a free object slot, that
-  slot is not the object Mario holds on to in a pole or cannon action, nor coin #2's parent, and no
-  partition word lies past 2^32. **Still false as stated:** true in the game, but the invariant carries
-  none of the three. A freed slot keeps its old script cursor, so it can still pass for a pole or the star.
-  The repair: poles, cannons and the star are active and in the object lists; the third part is
-  removed by reading the partitions only inside their arrays. That no surface and not `gMarioPlatform` names the slot is now PROVED,
-  from the lid rule. A full pool is
+- **`bhvMario`@9 is false as stated** (found 2026-12-27 by reading; older than the change below). The
+  invariant says only that Mario's collided objects are pool slots. On a state the game never reaches, one is
+  a free slot with a pole's fields: Mario grabs it, and the invariant's "the pole or cannon Mario uses is
+  a listed one that runs its script" fails. The repair: a collided pole or cannon is in the object lists.
+- **A script's spawn into a free slot** (was the row `sc_rest`, false as stated) is now PROVED: no surface
+  and not `gMarioPlatform` names the slot (lid rule), and it is not the pole or cannon Mario uses. For that the
+  invariant says two things more: that object is in the lists, and a listed pole or cannon is active
+  (`ObjWorld.tie_ok`, `pca_ok`; checked at the start). The open native calls must keep both. A full pool is
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
 

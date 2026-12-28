@@ -351,15 +351,12 @@ Section TPB.
   (* coin #2: a bhvRedCoin slot's position *)
   Lemma coin2_at_d : forall k, OW.coin2_at ge pool m k -> OW.coin2_at ge pool m' k.
   Proof.
-    intros k (R & (b & Hb & B) & (Px & Py & Pz) & F & S & P). destruct pos3 as (I1 & I2 & I3).
+    intros k (R & (b & Hb & B) & (Px & Py & Pz) & F & S). destruct pos3 as (I1 & I2 & I3).
     split; [ rewrite runs_d; exact R | split; [ exists b; rewrite Kd by sd; exact (conj Hb B) | ] ].
     split.
     { unfold OW.can_pos. pose proof (fun off => HPOS k OW.REDS Mfloat32 off ps_red R eq_refl) as K.
       rewrite (K _ I1), (K _ I2), (K _ I3). exact (conj Px (conj Py Pz)). }
-    split; [ rewrite Kd by sd; exact F | split; [ rewrite Kd by sd; exact S | ] ].
-    unfold OW.coin2_par in *. rewrite (Kd Mint32 k OW.O_PARENT) by sd.
-    destruct P as [P | (j & c & Hj & Lj & Rj & Cj & Hc)]; [ left; exact P | right ].
-    exists j, c. rewrite runs_d, (hsc_d j). exact (conj Hj (conj Lj (conj Rj (conj Cj Hc)))).
+    split; [ rewrite Kd by sd; exact F | rewrite Kd by sd; exact S ].
   Qed.
 
   (* the count: read at hidden-star slots only *)
@@ -400,7 +397,7 @@ Section TPB.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -509,9 +506,10 @@ Section TPB.
     - destruct Ctie as (T1 & T3). split.
       + intros k bh Hk Hb Hi. exact (sp_vm_d k (T1 k bh Hk Hb (is_bhv_d' k bh Hi))).
       + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
-        destruct (T3 a La Ha) as (k & Rk & Lu & Sk). exists k. split; [ exact Rk | split ].
+        destruct (T3 a La Ha) as (k & Rk & Lu & Sk & Ik & Pk). exists k. split; [ exact Rk | split; [ | split; [ | split; [ exact Ik | ] ] ] ].
         * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
         * exact (sp_vm_d k Sk).
+        * exact (OW.pc_run_ext ge pool m m' k (fun id _ => runs_d k id) Pk).
     - intros k Hk. exact (pin_d k (Cpin k Hk)).
     - (* coin #2 (its parent's counter: a hidden-star slot), the count (hidden-star
          slots), the tie, the hidden star (off the hole) *)
@@ -541,6 +539,9 @@ Section TPB.
       intros s _ R. rewrite (runs_d k s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
+    - (* PCA (2026-12-27): the scripts and the activeFlags cell *)
+      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
+      split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P) | apply Kd; sd ] ].
   Qed.
 End TPB.
 (* ---------------------------------------------------------------------- *)
@@ -775,7 +776,7 @@ Section TP.
     destruct How as (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
     destruct (OW.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ C) as (_ & T3).
-    destruct (T3 a La Ha) as (j & Hj & Lu' & (st' & _ & Hsp & ((b & Hb & Lc) & _))).
+    destruct (T3 a La Ha) as (j & Hj & Lu' & (st' & _ & Hsp & ((b & Hb & Lc) & _)) & _).
     rewrite Lu in Lu'. unfold OW.slot_v in Lu'. injection Lu' as Eo.
     rewrite Eo, (Uj j Hj) in Eu. assert (Ej : j = k0) by (unfold OW.OSZ in Eu; lia). subst j.
     assert (R : OW.runs G pool g k0 (v_s st') = true).

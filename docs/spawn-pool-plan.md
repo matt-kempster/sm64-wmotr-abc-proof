@@ -53,7 +53,7 @@ several times needs it only at its entry.
 
 | Part of `fresh` | True in the game? | Proposal |
 |---|---|---|
-| Coin #2's parent | Yes: the parent is the hidden star, never freed before 8 coins | **Delete it.** `coin2_par` is only carried; no proof uses it. `bhv_red_coin_loop` reads the parent only once the coin is touched. A weakening: rows ask less |
+| Coin #2's parent | Yes: the parent is the hidden star, never freed before 8 coins | **Deleted (2026-12-27).** `coin2_par` was only carried; no proof used it. `bhv_red_coin_loop` reads the parent only once the coin is touched. A weakening: rows ask less |
 | `usedObj` on a pole or in a cannon | Yes: poles and cannon bases never deactivate | Clause U1: in `used_acts`, `usedObj` is in a ring and active (strengthens `tie_ok`'s second half) |
 | Surfaces | Yes during object updates. **No between frames** | Fact S1 of the object stage, not a clause of `obj_w` |
 
@@ -201,7 +201,7 @@ platform fact, need H.
 
 ## 6. Order
 
-1. Section 2 (THREADED; `coin2_par` not deleted yet). No row asks more. `sc_free` shrinks from "nonempty and
+1. Section 2 (THREADED; `coin2_par` is deleted, 2026-12-27). No row asks more. `sc_free` shrinks from "nonempty and
    fresh" to "if nonempty, then fresh". Worth landing alone.
 2. The footprint lemma for U1 and S1, then U1. Needs `ObjWorld.v`, so after the branch changing it.
 3. H, by file:
@@ -247,5 +247,5 @@ A coin whose parent is still itself would add to its own cell, which no clause r
 | Star init / loop (@2, @5) | not deactivated while coin #2 is pending | open, in `native_res_on` |
 | Other natives | do not write a star's or a coin's cells | footprint, open |
 
-**Next step:** delete `coin2_par`, prove the site `bhvRedCoin`@7, and drop the phantom from TRUST in that commit.
+**Next step:** `coin2_par` is deleted; prove the site `bhvRedCoin`@7, and drop the phantom from TRUST in that commit.
 The parent fact is a new clause and should wait for the loop's proof.

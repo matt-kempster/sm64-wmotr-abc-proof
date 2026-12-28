@@ -58,7 +58,8 @@ Qed.
 
 Lemma l12_sp : forallb (fun s => negb (memi s OW.sp_scripts)) ObjCensus.live12 = true.
 Proof. vm_compute. reflexivity. Qed.
-Definition key3 : list ident := [OW.HSTARS; OW.REDS; OW.MARIOS].
+(* the scripts UnloadOw.not_key names *)
+Definition key3 : list ident := [OW.HSTARS; OW.REDS; OW.MARIOS; OW.POLES; OW.CANS].
 Lemma l12_key : forallb (fun s => negb (memi s key3)) ObjCensus.live12 = true.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -108,31 +109,21 @@ Section VICTIM.
   Theorem victim_surf : SpawnOw.no_surf_at ge pool m k.
   Proof.
     intros P no so id bp z hd l0 o HP G1 G2 Hin Hs L W Hl Ho E.
-    exact (v_nsp (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C) P no so id bp z hd l0 o k HP G1 G2 Hin Hs L W Hl Ho Hk E)).
+    exact (v_nsp (proj2 (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C)) P no so id bp z hd l0 o k HP G1 G2 Hin Hs L W Hl Ho Hk E)).
   Qed.
 
   (* it is not the pole / cannon Mario is on *)
   Theorem victim_used : forall a, Mem.load Mint32 m bm 12 = Some (Vint a) ->
     In (Int.unsigned a) WMotRWorld.used_acts -> Mem.load Mint32 m bm WMotRWorld.USED_OFF <> Some (OW.slot_v pool k).
   Proof.
-    intros a La Ha E. destruct (proj2 (OW.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ C) a La Ha) as (j & Hj & Lj & Sj).
+    intros a La Ha E. destruct (proj2 (OW.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ C) a La Ha) as (j & Hj & Lj & Sj & _).
     rewrite E in Lj. pose proof (OW.slot_v_inj pool k j Hk Hj (SpawnOw.some_inj _ _ Lj)) as Ej.
     subst j. exact (v_nsp Sj).
   Qed.
 
-  (* it is neither coin #2 nor coin #2's parent *)
-  Theorem victim_coin : forall c, 0 <= c < NSLOT -> OW.coin2_at ge pool m c ->
-    c <> k /\ Mem.load Mint32 m pool (c * OW.OSZ + OW.O_PARENT) <> Some (OW.slot_v pool k).
-  Proof.
-    intros c Hc (R & _ & _ & _ & _ & P).
-    assert (N : c <> k).
-    { intros ->. rewrite (v_runs OW.REDS ltac:(right; left; reflexivity)) in R. discriminate R. }
-    split; [ exact N | intros E ].
-    destruct P as [P | (j & x & Hj & P & Rj & _)]; rewrite E in P.
-    - exact (N (eq_sym (OW.slot_v_inj pool k c Hk Hc (SpawnOw.some_inj _ _ P)))).
-    - pose proof (OW.slot_v_inj pool k j Hk Hj (SpawnOw.some_inj _ _ P)) as Ej.
-      subst j. rewrite (v_runs OW.HSTARS ltac:(left; reflexivity)) in Rj. discriminate Rj.
-  Qed.
+  (* it is not coin #2 *)
+  Theorem victim_coin : ~ OW.coin2_at ge pool m k.
+  Proof. intros (R & _). rewrite (v_runs OW.REDS ltac:(right; left; reflexivity)) in R. discriminate R. Qed.
 
   (* it is neither Mario nor a hidden star *)
   Theorem victim_mario : Mem.load Mint32 m gmo 0 <> Some (OW.slot_v pool k).
@@ -147,13 +138,9 @@ Section VICTIM.
   Proof. intros (R & _). rewrite (v_runs OW.HSTARS ltac:(left; reflexivity)) in R. discriminate R. Qed.
   Theorem victim_not_key : UnloadOw.not_key ge pool gmo m k.
   Proof.
-    split; [ exact victim_mario | split; [ exact victim_hstar | ] ].
-    intros H. exact (proj1 (victim_coin k Hk H) eq_refl).
-  Qed.
-  Theorem victim_fresh : (forall c, In c (concat rs) -> 0 <= c < NSLOT) -> SpawnOw.fresh_at ge pool bm m rs k.
-  Proof.
-    intros Rc. split; [ exact victim_surf | split; [ exact victim_used | ] ].
-    intros c Hc Cc. exact (proj2 (victim_coin c (Rc c Hc) Cc)).
+    split; [ exact victim_mario | split; [ exact victim_hstar | split; [ exact victim_coin | ] ] ].
+    intros [P | P]; [ rewrite (v_runs OW.POLES ltac:(do 3 right; left; reflexivity)) in P
+                    | rewrite (v_runs OW.CANS ltac:(do 4 right; left; reflexivity)) in P ]; discriminate P.
   Qed.
 End VICTIM.
 

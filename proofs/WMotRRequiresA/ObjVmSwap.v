@@ -94,7 +94,7 @@ Lemma cls_surf_mv : forall (ge : genv) pool mw mv mv',
   (forall k, OW.sp_vm ge pool mv k -> OW.sp_vm ge pool mv' k) ->
   OW.cls_surf_at ge pool mw mv -> OW.cls_surf_at ge pool mw mv'.
 Proof.
-  intros ge pool mw mv mv' K C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
+  intros ge pool mw mv mv' K (B & C). split; [ exact B | ]. intros P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
   exact (K k (C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo)).
 Qed.
 
@@ -430,6 +430,12 @@ Section VS.
     destruct Hs as (st & Hin & Hsp & V). exists st. exact (conj Hin (conj Hsp (vm_at_ne k Ne st Hin V))).
   Qed.
 
+  Lemma runs_pc : forall k id, In id [OW.POLES; OW.CANS] -> OW.runs ge pool m' k id = OW.runs ge pool m k id.
+  Proof.
+    intros k id Hid. destruct (Z.eq_dec k k0) as [-> | Ne]; [ apply runs_k0' | exact (runs_ne k Ne id) ].
+    destruct Hid as [<- | [<- | []]]; [ left | right; left ]; reflexivity.
+  Qed.
+
   Lemma runs_all : forall k id, In id [OW.BOXS; OW.LIDS; OW.COINF] ->
     OW.runs ge pool m' k id = OW.runs ge pool m k id.
   Proof.
@@ -516,7 +522,7 @@ Section VS.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca].
     assert (HMy1 := fun R => HMy (or_introl R)).
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
@@ -644,9 +650,11 @@ Section VS.
       destruct Ctie as (T1 & T3). split.
       + intros k bh Hk Hb Hi. exact (sp_all k (T1 k bh Hk Hb (is_bhv_v' k bh Hi))).
       + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
-        destruct (T3 a La Ha) as (k & Rk & Lu & Sk). exists k. split; [ exact Rk | split ].
+        destruct (T3 a La Ha) as (k & Rk & Lu & Sk & Ik & Pk).
+        exists k. split; [ exact Rk | split; [ | split; [ | split; [ exact Ik | ] ] ] ].
         * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
         * exact (sp_all k Sk).
+        * exact (OW.pc_run_ext ge pool m m' k (fun id Hid => runs_pc k id Hid) Pk).
     - (* PINS (2026-11-09): slot fields off the VM cells; the pole /
          cannon-base identity of k0 by its class *)
       intros k Hk.
@@ -717,17 +725,14 @@ Section VS.
            - intros j _. apply Kv; sv.
            - intros j _. unfold OW.O_INTSTAT. apply Kv; sv. }
       intros c Hc Cc. split; [ exact Hc | ].
-      apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | | | | exact Cc ].
+      apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | exact Cc ].
       + apply Rt. unfold OW.tab_scripts. right; right; right; left; reflexivity.
-      + intros j. apply Rt. unfold OW.tab_scripts. left; reflexivity.
       + apply Kv; sv.
       + apply Kv; sv.
       + destruct (Z.eq_dec c k0) as [-> | Ne]; [ apply HMy; right; left; exact (proj1 Cc) | apply Kv; sv ].
       + apply Kv; sv.
       + apply Kv; sv.
       + unfold OW.O_INTSTAT. apply Kv; sv.
-      + apply Kv; sv.
-      + intros j. apply Kv; sv.
     - (* BHV (2026-12-24): oBehavior, field 524 *)
       apply (OW.bhv_w_ext ge pool m m' rs rs); [ | | exact Cbh ].
       + intros j Hj. split; [ exact Hj | apply Kv; sv ].
@@ -748,5 +753,8 @@ Section VS.
         intros s _ R. rewrite (runs_ne k Ne s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kv; sv.
+    - (* PCA (2026-12-27): the scripts and the activeFlags cell *)
+      apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
+      split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id Hid => eq_sym (runs_pc k id Hid)) P) | apply Kv; sv ] ].
   Qed.
 End VS.
