@@ -52,9 +52,17 @@ oInteractStatus @308), `c_h` + `MFw.mf_num / mf_coll / mf_his` (his cells).
 | n24, act at k0 | his own node type @0; oAction @332 (or a clause: his oBehavior is `bhvMario`) |
 | order spool anim dp, ter (meshes), debug (gDebugInfoFlags) | globals of `PollKeep.ow_ids` not in `MarioFoot.mf_ids` (`MarioOwn.ow_miss`) |
 
-## What to add to the walk (not done: it rebuilds MarioFoot's dependents)
+## State of the proof (all in `Unwired/`)
 
-One field, `mf_ow` in `MarioFoot.MFzg`: every global of `PollKeep.ow_ids` but the pool is unchanged,
-and his own cells @0, @304 and @332 are unchanged. It closes all of (d). The same edit should also export @124 / @132.
-Whether the walk's checks accept them is not tested; try them in `FfKeepCheck.own_cells` first.
-Then (c), then stage 4. Stages 3 and 5 reuse `MarioOwn.own_mf`'s lemmas with a smaller footprint.
+- The walk's new fields are in: `MarioFoot.mf_ist / mf_st / mf_use` and the longer `own_cells`. They close (c) and (d).
+- `MarioRest.rest_ow`: `ow_core` after, from `ow_core` before and the frame facts, on two memories.
+- `MarioSurf`: the surface lists, `m->floor`, his slot-table row. `MarioOwn.ema_ow`: the clauses together.
+- `MarioCopyOw.ema_x` (stage 2) and `turn_x` (stages 2 and 3), at the real calls.
+
+False on real states, so stated on a ghost: in the first frame of his script `obj_w` does not hold at the memory
+`execute_mario_action` leaves. His command pointer (@460) still names word 0 (only `cur_obj_update` writes it, after the loop) but
+`BEGIN_LOOP` has pushed the stack, and no reachable state has both (`MarioOwn.his_start`). The ghost `x` is the real memory
+but for his script's cells @460 .. @501, which it has from `EmaCall.GH`'s ghost (`MarioSplice.splice`).
+
+Next: stage 4 from the ghost (each particle spawn run on the real memory, followed on `x`), then stage 5, where the script machine
+gives the real cells one state again and the ghost goes away.
