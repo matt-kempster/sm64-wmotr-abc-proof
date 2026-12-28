@@ -1,5 +1,7 @@
 # Can the first ground movement take Mario through nim’s T11?
 
+**[Follow-up on earlier launches from floor 982](return303.md)** The calculator now checks the combined cost of steering and retaining speed during ordinary flight. The new comparison includes 1190 → 1037 → 1190 and two verified limits on the slide transitions.
+
 **The best fresh controller landing on floor 1510 in this search was +120.584633. The fast floor 982 return reached the same triangle at +313.283905 in deceleration. Neither approach delivered the first grounded butt-slide movement that the pickup needs.** The complete controller-only route remains open. Credit goes to nim for the spot and Kieran for the reference work and opening inputs.
 
 ## How to use the updated calculator
