@@ -8,15 +8,10 @@
 (*   CH           slot k is listed, not the running one, and waits at word 0 *)
 (*   spawn_step   JS is kept by one call of spawn_object (free slot or       *)
 (*                eviction); the result is a CH slot; older CH slots stay    *)
-(* UNWIRED until Fr can be given.  Fr: the free list's head is fresh          *)
-(*   (SpawnOw.fresh_ok).  FOUND 2026-12-27 (by reading): the open sites do   *)
-(*   not know it.  ObjStep.NX gives its surface part only at bhvMistParticle- *)
-(*   Spawner, the box and the cannon's words 0..6.  At any other spawner INV *)
-(*   allows a surface that names the free slot, and the child put there      *)
-(*   breaks obj_w's ow_surf_obj: native_res_on asks too much at them.        *)
-(*   Way: ObjStep.nxc holds for these scripts too.  The step has nxq at its  *)
-(*   start already; a store or spawn done here gives it back (sfr, xsp).     *)
-(*   The other two parts of fresh_ok are sc_rest's.                          *)
+(*   fresh_of     the free list's head is named by no surface: from        *)
+(*                StepFree.nr9, which ObjStep.nxq carries for every script   *)
+(* FOUND 2026-12-27: without nxq native_res_on was FALSE at every site that  *)
+(*   spawns (a surface naming the free slot breaks obj_w's ow_surf_obj).     *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
@@ -26,7 +21,7 @@ From SM64.Generated Require surface_load object_list_processor level_update mari
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjOrigin ObjCopy PollKeep ClearKeep BhvStep
-  ObjFamily ObjInv ObjRows ObjCensus ObjChild ObjDroplet SpawnOw SpawnNv SpawnPc FullPool UnloadObj AudioInv LsContract FfWorld UnloadRows SpawnRow.
+  ObjFamily ObjInv ObjRows ObjCensus ObjChild ObjDroplet SpawnOw SpawnNv SpawnPc FullPool UnloadObj AudioInv LsContract FfWorld UnloadRows SpawnRow StepFree FloorList.
 From SM64.Proofs Require SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves LidReal.
 Import ListNotations.
@@ -109,6 +104,73 @@ Section FULL.
   Qed.
 End FULL.
 
+Section FRESH.
+  Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
+  Notation G := (lp_ge lp).
+  (* a list walk's surface is on the list *)
+  Lemma walk_on : forall P no m f hd l s, OW.swalk P no m f hd = Some l -> In s l -> FloorList.on_list m hd s.
+  Proof.
+    intros P no m. induction f as [| f IH]; intros hd l s W I; [ discriminate W | ]. cbn [OW.swalk] in W.
+    destruct hd as [| i | | | | b o]; try discriminate W.
+    { destruct (Int.eq i Int.zero); [ injection W as <-; destruct I | discriminate W ]. }
+    destruct (Pos.eqb b P && OW.in_np no (Ptrofs.unsigned o)); [ | discriminate W ]. rewrite !OW.CM.load_eq in W.
+    destruct (Mem.load Mint32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr FloorList.SN_SURF)))) as [s0 |] eqn:L1; [ | discriminate W ].
+    destruct (Mem.load Mint32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr FloorList.SN_NEXT)))) as [nx |] eqn:L2; [ | discriminate W ].
+    destruct (OW.swalk P no m f nx) as [l' |] eqn:W'; [ | discriminate W ]. cbn [option_map] in W. injection W as <-.
+    destruct I as [<- | I]; [ exact (FloorList.ol_here m b o s0 L1) | exact (FloorList.ol_next m b o nx s L2 (IH nx l' s W' I)) ].
+  Qed.
+
+  Lemma no_surf_names : forall pool m k, OW.part_bd G m -> ~ StepFree.names G m pool k -> SpawnOw.no_surf_at G pool m k.
+  Proof.
+    intros pool m k Bd N P no so id bp z hd l o _ _ _ Hi Hs L W Hl Ho E. apply N. exists hd, P, o.
+    split; [ | split; [ exact (walk_on P no m _ hd l _ W Hl) | ] ].
+    - exists id, bp, (Ptrofs.repr z). split; [ exact Hi | split; [ exact Hs | ] ]. cbn [Mem.loadv].
+      rewrite Ptrofs.unsigned_repr; [ exact L | apply (Bd id bp z Hi Hs); rewrite L; discriminate ].
+    - cbn [Mem.loadv]. rewrite OW.uadd_small; [ exact E | unfold OW.S_OBJ; lia | ].
+      pose proof (OW.in_sp_lim so _ Ho). unfold OW.S_OBJ, OW.SURF_SZ in *. lia.
+  Qed.
+
+
+  Variables (bm bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+  Notation Pobjc := (ClearKeep.Pobjc lp bm bc0 oc0 SafeB).
+  Variables (pool bcc : block) (k : Z).
+  Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
+  Hypothesis Hbcc : Genv.find_symbol G BS._gCurBhvCommand = Some bcc.
+  (* the free list's head is named by no surface *)
+  Lemma fresh_of : forall g m la fl rs j fs', Pobjc g -> StepFree.nr9 G g ->
+    Mem.unchanged_on (BhvStep.Pfr pool (k * OW.OSZ) bcc) g m ->
+    Genv.find_symbol G OLP._gObjectListArray = Some la -> Genv.find_symbol G OLP._gFreeObjectList = Some fl ->
+    OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some (j :: fs') -> SpawnOw.fresh G pool m rs j.
+  Proof.
+    intros g m la fl rs j fs' HPg Nr U Sl Sf R Hfr. unfold SpawnOw.fresh.
+    assert (F : StepFree.sfr G g m).
+    { apply (StepFree.sfr_unch lp bm g m _ (proj1 (proj2 HPg)) U). intros b z _ Kb.
+      split; [ exact (StepFree.kb_ne G _ bcc Hbcc eq_refl b Kb) | ].
+      intros (E & _). exact (StepFree.kb_ne G _ pool Hp eq_refl b Kb E). }
+    assert (VS : forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block g x)
+      by (intros id x Hx; exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g id x HPg Hx)).
+    rewrite (SR.t_rings lp pool bcc la k Hp Hbcc Sl g m U VS) in R.
+    rewrite (SR.t_free lp pool bcc fl k Hp Hbcc Sf g m U VS) in Hfr.
+    assert (Rj : 0 <= j < OW.NSLOT).
+    { pose proof (proj1 (ObjRing.free_list_iff pool g fl (j :: fs')) Hfr) as (_ & Hch & _). exact (proj1 Hch). }
+    pose proof HPg as (_ & _ & _ & _ & _ & (pool' & la' & fl' & gol & gmo & sdp & gdi & rs' & fs & S1 & S2 & S3 & _ & _ & _ & _ & C)).
+    rewrite Hp in S1. injection S1 as <-. rewrite Sl in S2. injection S2 as <-. rewrite Sf in S3. injection S3 as <-.
+    pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R'. rewrite R in R'. injection R' as <-.
+    pose proof (OW.ow_free _ _ _ _ _ _ _ _ _ _ _ _ C) as F'. rewrite Hfr in F'. injection F' as <-.
+    assert (Bd : OW.part_bd G m).
+    { intros id bp z Hin Hs L. apply (proj1 (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C)) id bp z Hin Hs).
+      rewrite <- (Mem.load_unchanged_on_1 _ _ _ Mint32 bp z U (VS _ _ Hs)); [ exact L | ].
+      intros i _. split; intros E;
+        [ pose proof (Genv.genv_vars_inj G _ _ Hs ltac:(rewrite E; exact Hbcc)) as Q
+        | destruct E as (E & _); pose proof (Genv.genv_vars_inj G _ _ Hs ltac:(rewrite E; exact Hp)) as Q ];
+        rewrite Q in Hin; revert Hin; apply PollKeep.not_in_of_existsb; vm_compute; reflexivity. }
+    apply (no_surf_names pool m j Bd).
+    intros Nm. exact (StepFree.nr9_free G g pool la rs (j :: fs') j Nr Hp Sl R
+      (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C)) (or_introl eq_refl) Rj (proj1 F pool j Nm)).
+  Qed.
+End FRESH.
+
 Section STEP.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.
@@ -148,10 +210,15 @@ Section STEP.
          /\ Mem.load Mint32 m pool (k * OW.OSZ + OW.O_SIDX) = Some (Vint Int.zero))
     /\ forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m pool la = Some rs -> In k (concat rs).
 
-  (* the free list's head may be handed out *)
-  Hypothesis Fr : forall m la fl rs k fs', JS m -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
+  (* no surface names a free slot (ObjStep.nxq, carried for every script) *)
+  Hypothesis HXn : forall g, X g -> StepFree.nr9 G g.
+  Lemma Fr : forall m la fl rs k fs', JS m -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
     Genv.find_symbol G OLP._gFreeObjectList = Some fl -> OW.rings m pool la = Some rs ->
-    OW.free_list m pool fl = Some (k :: fs') -> SpawnOw.fresh_ok G pool bm m rs k.
+    OW.free_list m pool fl = Some (k :: fs') -> SpawnOw.fresh G pool m rs k.
+  Proof using HXn Hp Hbcc.
+    intros m la fl rs k fs' (_ & _ & _ & g & (HP & _ & HX) & _ & U & _) Sl Sf R F.
+    exact (fresh_of lp bm bc0 oc0 SafeB pool bcc kc Hp Hbcc g m la fl rs k fs' HP (HXn g HX) U Sl Sf R F).
+  Qed.
 
   Lemma Hst : In st vm_tab.
   Proof using Hst'. destruct Hst' as (s & <- & H). exact H. Qed.

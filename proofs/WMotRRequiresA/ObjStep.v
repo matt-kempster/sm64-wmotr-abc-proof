@@ -42,7 +42,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvS
   UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
-From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep NativeBulk.
+From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep NativeBulk NativeSpawn.
 From SM64.Proofs.WMotRRequiresA Require CtrLoop CtrCall NoAActions.
 From SM64.Proofs Require Generic.ClosedMem WMotRWorld.
 Import ListNotations.
@@ -491,7 +491,7 @@ Section STEP.
       BhvStep.Vo lp pool (k * OW.OSZ) m s0 -> BhvStep.Vo lp pool (k * OW.OSZ) m1 s1 ->
       (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m1 pool la = OW.rings m pool la) ->
       (forall j, j <> k -> OW.ld32 m1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (j * OW.OSZ + OW.O_CMD)) ->
-      OW.tsa G m1 = OW.tsa G m -> v_s s1 = OW.CANS /\ (7 <= v_i s1 <= 8)%nat -> XF hd pool k m -> XF hd pool k m1.
+      OW.tsa G m1 = OW.tsa G m -> StepFree.sfr G m m1 -> v_s s1 = OW.CANS /\ (7 <= v_i s1 <= 8)%nat -> XF hd pool k m -> XF hd pool k m1.
 
   (* the ghost fact carries across a spawn (SpawnRow): one slot at a ring's
      tail, off the free list or evicted from ring 12 (SpawnRow.popped), running a script of no box and no lid *)
@@ -549,7 +549,7 @@ Section STEP.
   Proof. intros ls pool hd k m m1 Hp _ HP1 R _ _ _ HX. exact (xr_tr ls hd pool k m m1 HX HP1 R Hp). Qed.
 
   Lemma xr_mix : forall ls, xf_mix (XR ls).
-  Proof. intros ls pool hd k s0 s1 m m1 Hp _ _ _ HP1 _ _ R _ _ _ HX. exact (xr_tr ls hd pool k m m1 HX HP1 R Hp). Qed.
+  Proof. intros ls pool hd k s0 s1 m m1 Hp _ _ _ HP1 _ _ R _ _ _ _ HX. exact (xr_tr ls hd pool k m m1 HX HP1 R Hp). Qed.
 
   (* ---- the terrain ghost fact: the ring, and the bookkeeping from m0 ---- *)
   Definition XT (ls : list nat) (m0 : mem) (hd : val) (pool : block) (k : Z) : mem -> Prop :=
@@ -569,8 +569,8 @@ Section STEP.
 
   Lemma xt_mix : forall ls m0, xf_mix (XT ls m0).
   Proof.
-    intros ls m0 pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T Ps (HX & A).
-    split; [ exact (xr_mix ls pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T Ps HX) | ].
+    intros ls m0 pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T F Ps (HX & A).
+    split; [ exact (xr_mix ls pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T F Ps HX) | ].
     apply (ter_abd_tr G m0 m m1 A); [ | intros pool2 la Sp2 Sl; exact (rings_some m pool2 la HP Sp2 Sl) ].
     apply ter_abd_same; [ exact T | | ].
     - intros pool2 la Sp2 Sl. rewrite Hp in Sp2. injection Sp2 as <-. exact (R la Sl).
@@ -707,22 +707,18 @@ Section STEP.
   Qed.
 
   (* ---- THE SURFACE FACT INSIDE THE STEP (2026-12-27) ----
-     NX: while slot k's own command word (in the ghost: the update's start,
-     or the cannon's re-anchors) is one a spawn can still follow -- the mist
-     spawner, the box, the cannon's words 0..6 -- no surface names a slot
-     outside ring 9, and in the terrain stage gMarioPlatform is NULL or in
-     ring 9.  Every other script owes nothing.  It is a premise of the step
-     (nxq, from the lid clause), kept by every proved store (StepFree.sfr),
-     and of the open natives only bhvExclamationBox@8 has to give it back.
-     FOUND 2026-12-27: without it sc_free and native_res_on at the box were
-     FALSE (a freed lid's surfaces, a stale gMarioPlatform). *)
-  Definition nxc (pool : block) (k : Z) (g : mem) : Prop := exists s b o,
-    Genv.find_symbol G s = Some b /\ Mem.load Mint32 g pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr b o)
-    /\ (s = ObjFamily.MISTS \/ s = OW.BOXS \/ (s = OW.CANS /\ Ptrofs.unsigned o <= 24)).
+     nxq: no surface names a slot outside ring 9, and in the terrain stage
+     gMarioPlatform is NULL or in ring 9.  A premise of the step (from the
+     lid clause), carried in the ghost for EVERY script, kept by every
+     proved store (StepFree.sfr) and spawn, given back by every open native:
+     true of the real game, since during the object stage surfaces are only
+     added, and each names the running object of ring 9 (the box's and the
+     lid's loads).
+     FOUND 2026-12-27: without it sc_free and native_res_on at every site
+     that spawns were FALSE (a freed lid's surfaces, a stale gMarioPlatform). *)
   Definition nxq (m : mem) : Prop := StepFree.nr9 G m /\ (ClearKeep.pflag = true -> StepFree.pl9 G m).
-  Definition NX (pool : block) (k : Z) (g : mem) : Prop := nxc pool k g -> nxq g.
   Definition XN (XF : val -> block -> Z -> mem -> Prop) (hd : val) (pool : block) (k : Z) (g : mem) : Prop :=
-    XF hd pool k g /\ NX pool k g.
+    XF hd pool k g /\ nxq g.
 
   Lemma rings_ex : forall m, Pobjl m -> forall pool la, Genv.find_symbol G OLP._gObjectPool = Some pool ->
     Genv.find_symbol G OLP._gObjectListArray = Some la -> exists rs, OW.rings m pool la = Some rs.
@@ -744,13 +740,6 @@ Section STEP.
     exists rs1. split; [ rewrite <- (R la Sl); exact R1 | intros k H; exact H ].
   Qed.
 
-  Lemma nxc_cmd : forall pool k m m1,
-    OW.ld32 m1 pool (k * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (k * OW.OSZ + OW.O_CMD) -> nxc pool k m1 -> nxc pool k m.
-  Proof.
-    intros pool k m m1 C (s & b & o & Hs & L & D). exists s, b, o. rewrite !ld32_load in C. rewrite C in L.
-    exact (conj Hs (conj L D)).
-  Qed.
-
   Lemma xn_cou : forall XF XO, xf_cou XF XO -> xf_cou (XN XF) XO.
   Proof.
     intros XF XO H pool bcc hd k st0 st' g m' Hp Hb Hk HQ Hg V0 U HP' V1 (HX & _).
@@ -759,7 +748,7 @@ Section STEP.
   Lemma xn_st : forall XF, xf_st XF -> xf_st (XN XF).
   Proof.
     intros XF H pool hd k m m1 Hp HP HP1 R C T F (HX & N). split; [ exact (H pool hd k m m1 Hp HP HP1 R C T F HX) | ].
-    intros Nc. exact (nxq_tr m m1 HP1 F (r9_same pool m m1 Hp R) (N (nxc_cmd pool k m m1 (C k) Nc))).
+    exact (nxq_tr m m1 HP1 F (r9_same pool m m1 Hp R) N).
   Qed.
   Lemma xn_ring : forall XF, xf_ring XF -> xf_ring (XN XF).
   Proof. intros XF H pool hd k g Hp Hk (HX & _). exact (H pool hd k g Hp Hk HX). Qed.
@@ -767,24 +756,15 @@ Section STEP.
   Proof. intros XF H Pf pool hd k g Hp Hk (HX & _). exact (H Pf pool hd k g Hp Hk HX). Qed.
   Lemma xn_mix : forall XF, xf_mix XF -> xf_mix (XN XF).
   Proof.
-    intros XF H pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T Ps (HX & _).
-    split; [ exact (H pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T Ps HX) | ].
-    intros (s & b & o & Hs & L & D). exfalso. destruct Ps as (Ec & I7 & I8). destruct V1 as ((b1 & Hb1 & L1) & _).
-    rewrite L in L1. injection L1 as Eb Eo. rewrite <- Eb in Hb1. pose proof (Genv.genv_vars_inj _ _ _ Hs Hb1) as E. rewrite Ec in E.
-    destruct D as [D | [D | (_ & D)]].
-    - rewrite D in E. vm_compute in E. discriminate E.
-    - rewrite D in E. vm_compute in E. discriminate E.
-    - assert (B : 28 <= 4 * Z.of_nat (v_i s1) <= 32) by (clear - I7 I8; lia).
-      assert (B' : 0 <= 4 * Z.of_nat (v_i s1) <= Ptrofs.max_unsigned)
-        by (change Ptrofs.max_unsigned with 4294967295; clear - B; lia).
-      rewrite Eo in D. change (Ptrofs.unsigned (Ptrofs.repr (4 * Z.of_nat (v_i s1))) <= 24) in D.
-      rewrite (Ptrofs.unsigned_repr _ B') in D. clear - B D. lia.
+    intros XF H pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T F Ps (HX & N).
+    split; [ exact (H pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T F Ps HX) | ].
+    exact (nxq_tr m m1 HP1 F (r9_same pool m m1 Hp R) N).
   Qed.
   Lemma xn_spawn : forall XF, xf_spawn XF -> xf_spawn (XN XF).
   Proof.
     intros XF H pool hd k Hp Hk g g1 kn i HP HP1 T Hi Nkn HR Sd F Hj (HX & N).
     split; [ exact (H pool hd k Hp Hk g g1 kn i HP HP1 T Hi Nkn HR Sd F Hj HX) | ].
-    intros Nc. refine (nxq_tr g g1 HP1 F _ (N (nxc_cmd pool k g g1 (Hj k Hk (fun E => Nkn (eq_sym E))) Nc))).
+    refine (nxq_tr g g1 HP1 F _ N).
     intros pool' la rs1 Sp Sl R1. rewrite Hp in Sp. injection Sp as <-.
     destruct (HR la Sl) as (rs & rs0 & R0 & Pop & _ & R2). rewrite R2 in R1. injection R1 as <-.
     exists rs. split; [ exact R0 | ]. intros x Hx.
@@ -798,7 +778,7 @@ Section STEP.
 
   (* PROVED (2026-12-27), so no longer asked: what a script's SPAWN_CHILD needs
      of the free slot k (it was the row sc_rest, FALSE on phantom states).  No
-     listed surface names k: NX below, with the partitions' bound from obj_w
+     listed surface names k: nxq, with the partitions' bound from obj_w
      (OW.part_bd).  k is not the pole / cannon Mario is on: obj_w says that one
      is listed (SpawnOw.free_used).  Red coin #2's parent: no clause reads it. *)
 
@@ -817,29 +797,6 @@ Section STEP.
     unfold opc, w0 in B. rewrite Hw, Ho, T in B. cbn [negb orb Z.eqb Pos.eqb] in B.
     apply orb_prop in B as [B | B]; [ left; exact (proj1 (Pos.eqb_eq _ _) B) | right ].
     apply andb_prop in B as [B1 B2]. exact (conj (proj1 (Pos.eqb_eq _ _) B1) (proj1 (Nat.leb_le _ _) B2)).
-  Qed.
-
-  (* a list walk's surface is on the list *)
-  Lemma walk_on : forall P no m f hd l s, OW.swalk P no m f hd = Some l -> In s l -> FloorList.on_list m hd s.
-  Proof.
-    intros P no m. induction f as [| f IH]; intros hd l s W I; [ discriminate W | ]. cbn [OW.swalk] in W.
-    destruct hd as [| i | | | | b o]; try discriminate W.
-    { destruct (Int.eq i Int.zero); [ injection W as <-; destruct I | discriminate W ]. }
-    destruct (Pos.eqb b P && OW.in_np no (Ptrofs.unsigned o)); [ | discriminate W ]. rewrite !OW.CM.load_eq in W.
-    destruct (Mem.load Mint32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr FloorList.SN_SURF)))) as [s0 |] eqn:L1; [ | discriminate W ].
-    destruct (Mem.load Mint32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr FloorList.SN_NEXT)))) as [nx |] eqn:L2; [ | discriminate W ].
-    destruct (OW.swalk P no m f nx) as [l' |] eqn:W'; [ | discriminate W ]. cbn [option_map] in W. injection W as <-.
-    destruct I as [<- | I]; [ exact (FloorList.ol_here m b o s0 L1) | exact (FloorList.ol_next m b o nx s L2 (IH nx l' s W' I)) ].
-  Qed.
-
-  Lemma no_surf_names : forall pool m k, OW.part_bd G m -> ~ StepFree.names G m pool k -> SpawnOw.no_surf_at G pool m k.
-  Proof.
-    intros pool m k Bd N P no so id bp z hd l o _ _ _ Hi Hs L W Hl Ho E. apply N. exists hd, P, o.
-    split; [ | split; [ exact (walk_on P no m _ hd l _ W Hl) | ] ].
-    - exists id, bp, (Ptrofs.repr z). split; [ exact Hi | split; [ exact Hs | ] ]. cbn [Mem.loadv].
-      rewrite Ptrofs.unsigned_repr; [ exact L | apply (Bd id bp z Hi Hs); rewrite L; discriminate ].
-    - cbn [Mem.loadv]. rewrite OW.uadd_small; [ exact E | unfold OW.S_OBJ; lia | ].
-      pose proof (OW.in_sp_lim so _ Ho). unfold OW.S_OBJ, OW.SURF_SZ in *. lia.
   Qed.
 
   (* THE ROW of slot k's update: the open natives keep INV_k *)
@@ -867,45 +824,8 @@ Section STEP.
       - destruct Kd as [D | (_ & D)]; [ rewrite D in E; vm_compute in E; discriminate E | lia ].
       - destruct Kd as [D | (_ & D)]; [ rewrite D in E; vm_compute in E; discriminate E | lia ]. }
     destruct HGo as (HPg & HVg & (_ & Nx)).
-    assert (Nc : nxc pool k g).
-    { destruct HVg as ((b & Hb & L) & _). exists (v_s st0), b, (Ptrofs.repr (4 * Z.of_nat (v_i st0))).
-      split; [ exact Hb | split; [ exact L | ] ].
-      destruct Kd as [D | D]; [ left; exact (proj1 (ObjFamily.Qfam_mist _ _ HQ) D) | right; right ].
-      destruct (HP0 D) as (E0 & I0). split; [ exact E0 | ].
-      rewrite Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia). lia. }
-    destruct (Nx Nc) as (Nr & _).
-    assert (F : StepFree.sfr G g m).
-    { apply (StepFree.sfr_unch lp bm g m _ (proj1 (proj2 HPg)) U). intros b z _ Kb.
-      split; [ exact (StepFree.kb_ne G _ bcc Hbcc eq_refl b Kb) | ].
-      intros (E & _). exact (StepFree.kb_ne G _ pool Hp eq_refl b Kb E). }
-    assert (Va : forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block g x)
-      by (intros id x Hx; exact (sym_valid_P g id x HPg Hx)).
-    rewrite (rings_unch pool bcc k g m la Hp Hbcc Sl HPg U) in R.
-    assert (FQ : OW.free_list m pool fl = OW.free_list g pool fl).
-    { apply SpawnRow.free_eq'; intros z; rewrite !ld32_load.
-      - apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (Va _ _ Hp)). intros i Hi. cbn [size_chunk] in Hi.
-        split; [ exact (SNE _ _ _ _ Hp Hbcc ltac:(idne)) | ]. intros (_ & Hz).
-        unfold OW.O_NEXT, OW.O_CMD, OW.O_STK, OW.OSZ in *. lia.
-      - apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (Va _ _ Sf)). intros i _.
-        split; [ exact (SNE _ _ _ _ Sf Hbcc ltac:(idne)) | ].
-        intros (E & _). exact (SNE _ _ _ _ Sf Hp ltac:(idne) E). }
-    rewrite FQ in Hfr. clear FQ.
-    assert (Rj : 0 <= j < OW.NSLOT).
-    { pose proof (proj1 (ObjRing.free_list_iff pool g fl (j :: fs')) Hfr) as (_ & Hch & _). exact (proj1 Hch). }
-    pose proof HPg as (_ & _ & _ & _ & _ & (pool' & la' & fl' & gol & gmo & sdp & gdi & rs' & fs & S1 & S2 & S3 & _ & _ & _ & _ & C)).
-    rewrite Hp in S1. injection S1 as <-. rewrite Sl in S2. injection S2 as <-. rewrite Sf in S3. injection S3 as <-.
-    pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R'. rewrite R in R'. injection R' as <-.
-    pose proof (OW.ow_free _ _ _ _ _ _ _ _ _ _ _ _ C) as F'. rewrite Hfr in F'. injection F' as <-.
-    assert (Bd : OW.part_bd G m).
-    { intros id bp z Hin Hs L. apply (proj1 (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C)) id bp z Hin Hs).
-      rewrite <- (Mem.load_unchanged_on_1 _ _ _ Mint32 bp z U (Va _ _ Hs)); [ exact L | ].
-      intros i _. split; intros E;
-        [ pose proof (Genv.genv_vars_inj G _ _ Hs ltac:(rewrite E; exact Hbcc)) as Q
-        | destruct E as (E & _); pose proof (Genv.genv_vars_inj G _ _ Hs ltac:(rewrite E; exact Hp)) as Q ];
-        rewrite Q in Hin; revert Hin; apply PollKeep.not_in_of_existsb; vm_compute; reflexivity. }
-    apply (no_surf_names pool m j Bd).
-    intros Nm. refine (StepFree.nr9_free G g pool la rs (j :: fs') j Nr Hp Sl R
-      (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C)) (or_introl eq_refl) Rj (proj1 F pool j Nm)).
+    destruct Nx as (Nr & _).
+    exact (NativeSpawn.fresh_of lp bm bc oc0 SafeB pool bcc k Hp Hbcc g m la fl rs j fs' (pc_of_P _ HPg) Nr U Sl Sf R Hfr).
   Qed.
 
   (* ---- the ghost keeps PROVED here: an s16 store into slot k's
@@ -2490,11 +2410,11 @@ Section STEP.
        and at its SET_HOME (to s8) *)
     pose proof (ObjAnchor.anchor lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool bcc k Hp HSafeB_scr Hk st0 (Mem.nextblock m)
                   (XF hd pool k) Hst0
-                  (fun s0 s1 m0 m1 HQ HP0 HP1 V0 V1 R C T Ps HX0 => Hxm pool hd k s0 s1 m0 m1 Hp Hk HQ HP0 HP1 V0 V1 R C T Ps HX0)
+                  (fun s0 s1 m0 m1 HQ HP0 HP1 V0 V1 R C T F Ps HX0 => Hxm pool hd k s0 s1 m0 m1 Hp Hk HQ HP0 HP1 V0 V1 R C T F Ps HX0)
                   (fun g HXg => Hxr pool hd k g Hp Hk HXg)) as ANC.
     pose proof (ObjAnchor.home8 lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool bcc k Hp Hbcc HSafeB_scr (Mem.nextblock m)
                   (XF hd pool k)
-                  (fun s0 s1 m0 m1 HQ HP0 HP1 V0 V1 R C T Ps HX0 => Hxm pool hd k s0 s1 m0 m1 Hp Hk HQ HP0 HP1 V0 V1 R C T Ps HX0)
+                  (fun s0 s1 m0 m1 HQ HP0 HP1 V0 V1 R C T F Ps HX0 => Hxm pool hd k s0 s1 m0 m1 Hp Hk HQ HP0 HP1 V0 V1 R C T F Ps HX0)
                   (fun g HXg => Hxr pool hd k g Hp Hk HXg)) as HOME.
     (* a cannon's update never starts at word 14: obj_w's trajectory pin
        has no class for it (ObjWorld.ccls 56) *)
@@ -2781,9 +2701,9 @@ Section STEP.
     pose proof (row_g (XR ls) K) as K'.
     destruct Tf as [-> | ->].
     - exact (rest_saX (XN (XR ls)) (XR ls) (xn_cou _ _ (xr_cou ls)) (xn_st _ (xr_st ls)) (xn_ring _ (xr_ring ls)) (xn_ter _ (xr_ter ls T))
-        (xn_mix _ (xr_mix ls)) (xn_spawn _ (xr_spawn ls)) K' ls hd pool k le m t le' m' out Hp Hk HP Hin (conj Hin (fun _ => HN)) Hv Hx).
+        (xn_mix _ (xr_mix ls)) (xn_spawn _ (xr_spawn ls)) K' ls hd pool k le m t le' m' out Hp Hk HP Hin (conj Hin HN) Hv Hx).
     - exact (rest_tsX (XN (XR ls)) (XR ls) (xn_cou _ _ (xr_cou ls)) (xn_st _ (xr_st ls)) (xn_ring _ (xr_ring ls)) (xn_ter _ (xr_ter ls T))
-        (xn_mix _ (xr_mix ls)) (xn_spawn _ (xr_spawn ls)) K' (fun _ _ _ _ H => proj1 H) ls hd pool k le m t le' m' out Hp Hk HP Hin (conj Hin (fun _ => HN)) Hv Hx).
+        (xn_mix _ (xr_mix ls)) (xn_spawn _ (xr_spawn ls)) K' (fun _ _ _ _ H => proj1 H) ls hd pool k le m t le' m' out Hp Hk HP Hin (conj Hin HN) Hv Hx).
   Qed.
 
   (* the terrain rows (XF := XT, from the step's start m): ter_post's (a),
@@ -2800,10 +2720,10 @@ Section STEP.
     { destruct Tf as [-> | ->].
       - exact (rest_saX (XN XT0) XT0 (xn_cou _ _ (xt_cou _ m)) (xn_st _ (xt_st _ m)) (xn_ring _ (xt_ring _ m)) (xn_ter _ (xt_ter _ m T))
           (xn_mix _ (xt_mix _ m)) (xn_spawn _ (xt_spawn _ m)) K' ObjLoop.ter_ls hd pool k le m t le' m' out Hp Hk HP Hin
-          (conj (conj Hin (ter_abd_refl G m)) (fun _ => HN)) Hv Hx).
+          (conj (conj Hin (ter_abd_refl G m)) HN) Hv Hx).
       - exact (rest_tsX (XN XT0) XT0 (xn_cou _ _ (xt_cou _ m)) (xn_st _ (xt_st _ m)) (xn_ring _ (xt_ring _ m)) (xn_ter _ (xt_ter _ m T))
           (xn_mix _ (xt_mix _ m)) (xn_spawn _ (xt_spawn _ m)) K' (fun _ _ _ _ H => proj1 H) ObjLoop.ter_ls hd pool k le m t le' m' out Hp Hk HP Hin
-          (conj (conj Hin (ter_abd_refl G m)) (fun _ => HN)) Hv Hx). }
+          (conj (conj Hin (ter_abd_refl G m)) HN) Hv Hx). }
     destruct H as (HP' & HX' & A).
     exact (conj HP' (conj HX' (ter_post_of G m m' _ A (Hc (pobj_act m' HP'))))).
   Qed.
