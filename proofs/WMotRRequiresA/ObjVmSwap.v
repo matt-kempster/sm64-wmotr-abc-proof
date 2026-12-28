@@ -442,7 +442,7 @@ Section VS.
   Lemma runs_fix : forall k id, In id OW.fix_ids -> OW.runs ge pool m' k id = OW.runs ge pool m k id.
   Proof.
     intros k id Hid. destruct (Z.eq_dec k k0) as [-> | Ne]; [ | exact (runs_ne k Ne id) ].
-    unfold OW.fix_ids in Hid. cbn [In] in Hid. destruct Hid as [<- | [<- | [<- | [<- | [<- | Hs]]]]].
+    unfold OW.fix_ids in Hid. cbn [In] in Hid. destruct Hid as [<- | [<- | [<- | [<- | [<- | [<- | Hs]]]]]].
     - apply runs_k0. left. reflexivity.
     - apply runs_k0. right. left. reflexivity.
     - apply runs_k0t. unfold OW.tab_scripts. left. reflexivity.
@@ -453,6 +453,7 @@ Section VS.
       + exfalso. apply N2. symmetry. apply E. symmetry. exact E1.
       + exfalso. apply N1. symmetry. apply E. symmetry. exact E2.
     - apply runs_k0t. unfold OW.tab_scripts. right. right. right. left. reflexivity.
+    - apply runs_k0'. right. left. reflexivity.
     - (* the scripts of pinned height: none of them, before and after *)
       rewrite (runs_vm_at ge pool m' k0 st' id V1), (runs_vm_at ge pool m k0 st0 id V0).
       destruct (Pos.eqb_spec id (v_s st')) as [E1 | N1]; [ destruct (OF.Qfam_ns _ _ HQ); rewrite <- E1; exact Hs | ].

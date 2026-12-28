@@ -241,12 +241,13 @@ Qed.
 (* so are FIX's (by position: tauto compares the names) *)
 Lemma fix_pinned : forall s, In s OW.fix_ids -> In s pinned_scripts.
 Proof.
-  intros s [<- | [<- | [<- | [<- | [<- | H]]]]].
+  intros s [<- | [<- | [<- | [<- | [<- | [<- | H]]]]]].
   - do 2 right. left. reflexivity.
   - do 3 right. left. reflexivity.
   - do 1 right. left. reflexivity.
   - do 9 right. left. reflexivity.
   - do 5 right. left. reflexivity.
+  - do 6 right. left. reflexivity.
   - exact (sink_pinned s H).
 Qed.
 
