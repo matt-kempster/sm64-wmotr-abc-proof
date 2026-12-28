@@ -172,7 +172,7 @@ Proof.
   - exact Qi.
   - exact X4.
   - exact X5.
-  - apply (EmaRest.spw_mf lp pool la fl gol bco k0 m0 m' Hl Hf Hgl Hco Rk0 Cg Co Ch) with (fs := fs).
+  - apply (EmaRest.spw_mf lp pool la fl gol bco k0 m0 m' Hp Hl Hf Hgl Hco Rk0 Cg Co Ch) with (fs := fs).
     + exact (own_c 502 Mint16signed ltac:(unfold FfKeepCheck.own_cells; cbn [In]; tauto) ltac:(lia) ltac:(left; cbn [size_chunk]; lia) ltac:(cbn [size_chunk]; lia)).
     + exact (own_c 604 Mint32 ltac:(unfold FfKeepCheck.own_cells; cbn [In]; tauto) ltac:(lia) ltac:(right; lia) ltac:(cbn [size_chunk]; lia)).
     + exact (Ple_trans _ _ _ N0 (EE.c_n lp bm pool bcc k0 m0 m m' Ren F)).
