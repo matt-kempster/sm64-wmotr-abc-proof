@@ -8,9 +8,15 @@
 (*   CH           slot k is listed, not the running one, and waits at word 0 *)
 (*   spawn_step   JS is kept by one call of spawn_object (free slot or       *)
 (*                eviction); the result is a CH slot; older CH slots stay    *)
-(* Fr: the free list's head is fresh (SpawnOw.fresh_ok).  It is NOT known at *)
-(* these sites today: ObjStep.NX gives the surface part only at bhvMist-     *)
-(* ParticleSpawner, the box and the cannon's words 0..6.                     *)
+(* UNWIRED until Fr can be given.  Fr: the free list's head is fresh          *)
+(*   (SpawnOw.fresh_ok).  FOUND 2026-12-27 (by reading): the open sites do   *)
+(*   not know it.  ObjStep.NX gives its surface part only at bhvMistParticle- *)
+(*   Spawner, the box and the cannon's words 0..6.  At any other spawner INV *)
+(*   allows a surface that names the free slot, and the child put there      *)
+(*   breaks obj_w's ow_surf_obj: native_res_on asks too much at them.        *)
+(*   Way: ObjStep.nxc holds for these scripts too.  The step has nxq at its  *)
+(*   start already; a store or spawn done here gives it back (sfr, xsp).     *)
+(*   The other two parts of fresh_ok are sc_rest's.                          *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
@@ -20,7 +26,7 @@ From SM64.Generated Require surface_load object_list_processor level_update mari
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjOrigin ObjCopy PollKeep ClearKeep BhvStep
-  ObjFamily ObjInv ObjRows ObjCensus ObjChild ObjDroplet SpawnOw SpawnNv SpawnPc FullPool UnloadObj AudioInv LsContract FfWorld SpawnRow.
+  ObjFamily ObjInv ObjRows ObjCensus ObjChild ObjDroplet SpawnOw SpawnNv SpawnPc FullPool UnloadObj AudioInv LsContract FfWorld UnloadRows SpawnRow.
 From SM64.Proofs Require SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves LidReal.
 Import ListNotations.
@@ -78,18 +84,18 @@ Section FULL.
     intros m rs fs pb po mdl bs o w t m' vr Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 HA H.
     assert (Npl : pool <> la) by (ne Hp Hl). assert (Npf : pool <> fl) by (ne Hp Hf). assert (Nlf : la <> fl) by (ne Hl Hf).
     assert (Npb : pool <> bpg) by (ne Hp Hb). assert (Nlb : la <> bpg) by (ne Hl Hb). assert (Nfb : fl <> bpg) by (ne Hf Hb).
-    pose proof (LidReal.is_fn_of lp H12 _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_soo) as F1.
-    pose proof (LidReal.is_fn_of lp H12 _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_cpa) as F2.
+    pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_soo) as F1.
+    pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_cpa) as F2.
     pose proof (LidReal.Hcs lp H12) as Hcenv. fstart OH.f_spawn_object. stp. stp. stp. evs. callee F1 m1 E1. evs.
     destruct (ObjOrigin.origin_real lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs _ _ _ bs o w _ _ _
                 Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 HA E1)
       as (mu & rsu & k & fs' & E & Hk & Ev & R & Fl & Gx & U & HF).
     subst. unfold OW.slot_v. stp. stp. stp. evs. callee F2 m2 E2.
-    destruct ObjOrigin.dm_gco as (gd & Hdm).
+    destruct ObjCreate.dm_gco as (gd & Hdm).
     destruct (linkorder_resolves_symbol lp SO.prog _ gd (linked12_LO_spawn_object lp H12) Hdm) as (gB & HgB).
-    destruct (ObjCopy.cpa_ok G pool gB Hp HgB k Hk (cenv_of lp _ (linked12_LO_object_helpers lp H12))
-                (fun b fd => ObjOrigin.fun_res lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_cp b fd)
-                (fun b fd => ObjOrigin.fun_res lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_ca b fd)
+    destruct (ObjCopy.cpa_ok G pool gB Hp HgB k Hk (ObjAlloc.cenv_of lp _ (linked12_LO_object_helpers lp H12))
+                (fun b fd => ObjAlloc.fun_res lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_cp b fd)
+                (fun b fd => ObjAlloc.fun_res lp _ _ _ (linked12_LO_object_helpers lp H12) ObjChild.dm_ca b fd)
                 _ _ _ _ _ _ E2 HF) as (U7 & F7).
     stp. evs. unfold Post; evs. exists mu, rsu, k, fs'.
     pose proof (ObjCreate.KP_rcell pool la fl bpg Npl Npf Nlf Npb Nlb Nfb k Hk) as KR.
@@ -168,7 +174,7 @@ Section STEP.
     pose proof HP as ((_ & _ & HM) & (_ & _ & _ & _ & _ & _ & Hlvl) & _ & _ & _ &
       (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & Hl & Hf & Hgl & _ & _ & _ & C)).
     rewrite Hp in S1. injection S1 as <-.
-    destruct ObjRows.UR.dm_bpg as (gd & Hdm).
+    destruct UnloadRows.dm_bpg as (gd & Hdm).
     destruct (linkorder_resolves_symbol lp SO.prog _ gd (linked12_LO_spawn_object lp H12) Hdm) as (bpg & Hb).
     pose proof (SR.child_ok_cls c _ Hch) as Hcls.
     assert (VS : forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block g x)
@@ -205,9 +211,9 @@ Section STEP.
     { intros b ch z b' o Hb' L. apply (proj1 (AudioInv.aud_w_eq G g) (FfWorld.lvl_w_aud G g Hlvl) b ch z b' o Hb'). rewrite <- L. symmetry.
       destruct Hb' as (id & Hid & Hs). apply (Mem.load_unchanged_on_1 _ _ _ ch b z Ug (VS id b Hs)).
       intros j _. split.
-      + intros ->. assert (E : id = BS._gCurBhvCommand) by (eapply Genv.genv_vars_inj; eassumption). subst id.
+      + intros ->. assert (E : id = BS._gCurBhvCommand) by exact (Genv.genv_vars_inj _ _ _ Hs Hbcc). subst id.
         vm_compute in Hid. repeat (destruct Hid as [E | Hid]; [ discriminate E | ]). exact Hid.
-      + intros (-> & _). assert (E : id = OLP._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst id.
+      + intros (-> & _). assert (E : id = OLP._gObjectPool) by exact (Genv.genv_vars_inj _ _ _ Hs Hp). subst id.
         vm_compute in Hid. repeat (destruct Hid as [E | Hid]; [ discriminate E | ]). exact Hid. }
     pose proof (Ple_trans _ _ _ (mwf_real_nextbound lp bm bc0 oc0 SafeB g HM) (Ple_trans _ _ _ Hgn Hn)) as Hge.
     destruct (spawn_full lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs _ _ mdl bsc Ptrofs.zero w t m' vr
@@ -218,14 +224,14 @@ Section STEP.
     assert (R12 : ~ In kc (nth 12%nat rs [])).
     { intros H. destruct (OW.ow_dry12 _ _ _ _ _ _ _ _ _ _ _ _ C kc H) as (id & b & o & Hid & Hs & L).
       destruct HVg as ((b' & Hb' & L') & _). rewrite L' in L. injection L as Eb _. subst b'.
-      assert (E : v_s st0 = id) by (eapply Genv.genv_vars_inj; eassumption). rewrite E in N12. exact (N12 Hid). }
+      assert (E : v_s st0 = id) by exact (Genv.genv_vars_inj _ _ _ Hb' Hs). rewrite E in N12. exact (N12 Hid). }
     assert (Nk : k <> kc).
     { intros ->. destruct Tk as [(E & _) | (_ & _ & (l & t0 & r0 & E & _))].
       - subst fs. exact (SpawnOw.old_ne rs fs1 kc Nd kc Hin eq_refl).
       - apply R12. rewrite E. left. reflexivity. }
     destruct (SR.cells_spawned m' pool k kp bsc _ Hkp (SR.sc_cells _ _ _) HF) as (Hsp & Hav).
-    assert (Hws2 : SR.ws_ok2 SpawnPc.ws2 = true) by (vm_compute; reflexivity).
-    assert (U' : Mem.unchanged_on (SR.KW lp pool la fl bpg SpawnPc.ws2 k) m1 m').
+    assert (Hws2 : SR.ws_ok2 SR.ws2 = true) by (vm_compute; reflexivity).
+    assert (U' : Mem.unchanged_on (SR.KW lp pool la fl bpg SR.ws2 k) m1 m').
     { apply (Mem.unchanged_on_implies _ _ _ _ U). intros b z (A1 & A2 & _) _. exact (conj A1 A2). }
     assert (Hsc : exists b o, BhvStep.scr_b lp b /\ Mem.load Mint32 m bcc 0 = Some (Vptr b o)).
     { destruct HV as ((bs & Hbs & Lcur) & _). exists bs, (Ptrofs.repr (4 * Z.of_nat (v_i st))).
@@ -237,10 +243,10 @@ Section STEP.
       refine (proj1 (SpawnNv.s2_spawn lp H12 S HS bf _ Sf Ff m m _ t m' vr Hev _ HRC (SpawnNv.NI_refl S m))).
       constructor; [ | constructor; [ | constructor; [ | constructor ] ] ]; intros b o E; try discriminate E; injection E as <- _.
       - apply (proj2 (proj1 HRC) go Ptrofs.zero pool (Ptrofs.repr oc)); [ | exact Hcu ].
-        exact (HS _ go ltac:(vm_compute; reflexivity) Hgo).
+        exact (HS BS._gCurrentObject go ltac:(vm_compute; reflexivity) Hgo).
       - apply HSs. exists c. exact (conj Hcv Hbsc). }
     destruct (SR.took_ghost lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gs pool bcc la fl bpg kc
-                Hp Hbcc Hl Hf Hb Hkc SpawnPc.ws2 SpawnPc.ws2_ok Hws2 (or_introl eq_refl) ltac:(vm_compute; reflexivity)
+                Hp Hbcc Hl Hf Hb Hkc SR.ws2 SpawnPc.ws2_ok Hws2 (or_introl eq_refl) ltac:(vm_compute; reflexivity)
                 g m m1 m' HP (Ple_trans _ _ _ Hgn Hn) Ug NV Hsc HN
                 rs fs rs1 k fs1 (Z.to_nat (ObjMake.bhv_list w)) c bsc Tk U' Rm Fm Nk Hk ltac:(change OW.NLIST with 13%nat; lia) Hcls Hbsc
                 (fun E => Fr m la fl rs k fs1 HJ Hl Hf Rm (eq_trans Fm (f_equal Some E))) R1 F1 G1 Hsp Hav)
@@ -251,15 +257,20 @@ Section STEP.
     { refine (Mem.unchanged_on_trans _ _ _ _ (Mem.unchanged_on_implies _ _ _ _ U0 _) (Mem.unchanged_on_implies _ _ _ _ U _));
         intros b z (A1 & A2 & A4) _; [ exact (conj A1 (conj A2 A4)) | exact (conj A1 A2) ]. }
     (* cells of another slot *)
-    assert (LS : forall ch j d v, 0 <= j < OW.NSLOT -> j <> k -> 460 <= d -> d + size_chunk ch <= 524 ->
-              Mem.load ch m pool (j * OW.OSZ + d) = Some v -> Mem.load ch m' pool (j * OW.OSZ + d) = Some v).
-    { intros ch j d v Hj Njk D1 D2 L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ Uc); [ | exact L ]. intros i Hi.
+    assert (LE : forall ch j d, 0 <= j < OW.NSLOT -> j <> k -> 460 <= d -> d + size_chunk ch <= 524 ->
+              Mem.load ch m' pool (j * OW.OSZ + d) = Mem.load ch m pool (j * OW.OSZ + d)).
+    { intros ch j d Hj Njk D1 D2.
+      assert (Vp : Mem.valid_block m pool) by exact (Plt_Ple_trans _ _ _ (VS _ _ Hp) (Ple_trans _ _ _ Hgn Hn)).
+      apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ Uc Vp). intros i Hi.
       split; [ split | split ].
       - intros [(_ & j' & Hj' & K) | (K & _)]; [ | exact (NE _ _ _ _ Hp Hb eq_refl K) ]. unfold OW.G_PREV, OW.G_CHILD, OW.OSZ in *. lia.
       - intros [(_ & j' & Hj' & K) | [K | K]]; [ | exact (NE _ _ _ _ Hp Hl eq_refl K) | exact (NE _ _ _ _ Hp Hf eq_refl K) ].
         unfold OW.O_NEXT, OW.O_PREV, OW.OSZ in *. lia.
       - unfold ObjCreate.KP. unfold OW.OSZ in *. right. lia.
       - exact (UnloadObj.gblk_not G UnloadObj.ws_u _ pool Hp ltac:(vm_compute; reflexivity)). }
+    assert (LS : forall ch j d v, 0 <= j < OW.NSLOT -> j <> k -> 460 <= d -> d + size_chunk ch <= 524 ->
+              Mem.load ch m pool (j * OW.OSZ + d) = Some v -> Mem.load ch m' pool (j * OW.OSZ + d) = Some v)
+      by (intros ch j d v Hj Njk D1 D2 L; rewrite (LE ch j d Hj Njk D1 D2); exact L).
     assert (LG : forall id x ch z v, Genv.find_symbol G id = Some x -> x <> pool -> x <> la -> x <> fl -> x <> bpg ->
               ~ LsContract.gblk G UnloadObj.ws_u x -> Mem.load ch m x z = Some v -> Mem.load ch m' x z = Some v).
     { intros id x ch z v Hs N1 N2 N3 N4 N5 L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ Uc); [ | exact L ]. intros i _.
@@ -283,11 +294,10 @@ Section STEP.
         * apply (LS Mint32 kc OW.O_SIDX _ Hkc (fun E => Nk (eq_sym E))); [ .. | exact L2 ]; unfold OW.O_SIDX; cbn [size_chunk]; lia.
         * intros n f Hfn. specialize (K n f Hfn).
           pose proof (PollKeep.vm_depth st Hst) as D. pose proof (proj1 (nth_error_Some (v_k st) n) ltac:(rewrite Hfn; discriminate)) as D1.
-          match goal with |- OW.frame_ok _ _ (Mem.load _ _ _ ?z) => destruct (Mem.load Mint32 m pool z) as [v |] eqn:L end;
-            [ | destruct f; cbn [OW.frame_ok] in K; try contradiction; destruct K as (? & ? & K); discriminate K ].
-          rewrite <- Z.add_assoc in L |- *.
-          rewrite (LS Mint32 kc _ v Hkc (fun E => Nk (eq_sym E)) ltac:(unfold OW.O_STK; lia) ltac:(unfold OW.O_STK; cbn [size_chunk]; lia) L).
-          exact K.
+          assert (Ez : Mem.load Mint32 m' pool (oc + OW.O_STK + 4 * (Z.of_nat (List.length (v_k st)) - 1 - Z.of_nat n))
+                       = Mem.load Mint32 m pool (oc + OW.O_STK + 4 * (Z.of_nat (List.length (v_k st)) - 1 - Z.of_nat n))).
+          { rewrite <- !Z.add_assoc. apply (LE Mint32 kc _ Hkc (fun E => Nk (eq_sym E))); unfold OW.O_STK; cbn [size_chunk]; lia. }
+          rewrite Ez. exact K.
       + exists g1. split; [ | split; [ rewrite En; exact Hgn | exact (conj U1 NV1) ] ].
         split; [ exact HP1 | split; [ | exact (KX X HXs HX) ] ].
         apply (HVo g g1); [ | exact HVg ].
