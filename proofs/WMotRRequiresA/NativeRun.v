@@ -239,3 +239,413 @@ Section PUT.
         intros id x Hs. exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g1 id x HP1 Hs).
   Qed.
 End PUT.
+
+(* ---- 3. the checker ---- *)
+(* a value's sort: an object of ours (or no pointer), no pointer, a 32-bit
+   int, a harmless child's script, anything *)
+Inductive kd := KO | KI | KM | KS | KA.
+Definition ctab := list (ident * (list kd * kd)).
+Fixpoint cfind (f : ident) (T : ctab) : option (list kd * kd) :=
+  match T with [] => None | (g, c) :: T' => if Pos.eqb g f then Some c else cfind f T' end.
+Definition intk (k : kd) : bool := match k with KI | KM => true | _ => false end.
+Definition objk (k : kd) : bool := match k with KO | KI | KM => true | _ => false end.
+Definition npch (ch : memory_chunk) : bool :=
+  match ch with Mint8signed | Mint8unsigned | Mint16signed | Mint16unsigned | Mfloat32 | Mfloat64 => true | _ => false end.
+Definition is_i32 (ty : type) : bool := match ty with Tint I32 _ _ => true | _ => false end.
+Definition is_ptr (ty : type) : bool := match ty with Tpointer _ _ => true | _ => false end.
+Definition is_ref (ty : type) : bool := match access_mode ty with By_reference => true | _ => false end.
+
+Section CHECK.
+  Variable ce : composite_env.
+  Variable T : ctab.
+  Variables so si ss : list ident.
+  Variable rk : kd.
+  Definition valch (ty : type) : bool := match access_mode ty with By_value ch => npch ch | _ => false end.
+  Fixpoint intv (a : expr) : bool :=
+    match a with
+    | Econst_int _ _ | Econst_float _ _ | Econst_single _ _ | Econst_long _ _ => true
+    | Etempvar t _ => mem_i t si
+    | Ebinop op a1 a2 _ => CameraModeBody.never_ptr_binop op (typeof a1) (typeof a2)
+    | Ecast a1 _ => intv a1
+    | Evar _ ty | Ederef _ ty | Efield _ _ ty => valch ty
+    | _ => false
+    end.
+  Fixpoint objv (a : expr) : bool :=
+    intv a || match a with
+    | Etempvar t _ => mem_i t so
+    | Ecast a1 _ => objv a1
+    | Evar x ty => Pos.eqb x ObjSelf.GCO && ObjSelf.is_m32 ty
+    | _ => false
+    end.
+  Definition scrv (a : expr) : bool :=
+    match a with Evar c ty => is_ref ty && NS.kidc c | Etempvar t _ => mem_i t ss | _ => false end.
+  Definition ck (k : kd) (ty : type) (a : expr) : bool :=
+    match k with KO => objv a | KI => intv a | KM => intv a && is_i32 ty | KS => scrv a && is_ptr ty | KA => true end.
+  Fixpoint argsk (ks : list kd) (tys : list type) (al : list expr) : bool :=
+    match ks, tys, al with
+    | [], [], [] => true
+    | k :: ks', ty :: tys', a :: al' => ck k ty a && argsk ks' tys' al'
+    | _, _, _ => false
+    end.
+  Definition imp (a b : bool) : bool := negb a || b.
+  Definition setk (id : ident) (o i : bool) : bool := imp (mem_i id so) o && imp (mem_i id si) i && negb (mem_i id ss).
+  Fixpoint chk (s : statement) : bool :=
+    match s with
+    | Sskip | Sbreak | Scontinue | Sreturn None => true
+    | Sreturn (Some a) => match rk with KO => objv a | KI => intv a | KA => true | _ => false end
+    | Sset id a => setk id (objv a) (intv a)
+    | Sassign l r =>
+        match access_mode (typeof l) with
+        | By_value ch => (npch ch || intv r)
+            && match ObjSelf.lad ce so l with
+               | Some d => okd d (size_chunk ch)
+               | None => match l with Evar x _ => Pos.eqb x SEED | _ => false end
+               end
+        | _ => false
+        end
+    | Scall oid (Evar f (Tfunction tys _ _)) al =>
+        match cfind f T with
+        | Some (ks, r) => argsk ks tys al && match oid with None => true | Some id => setk id (objk r) (intk r) end
+        | None => false
+        end
+    | Ssequence s1 s2 | Sifthenelse _ s1 s2 | Sloop s1 s2 => chk s1 && chk s2
+    | _ => false
+    end.
+End CHECK.
+
+(* the sorts of a body's temps: start from all, drop what a definition breaks *)
+Fixpoint defs (T : ctab) (s : statement) : list (ident * (expr + kd)) :=
+  match s with
+  | Sset id a => [(id, inl a)]
+  | Scall (Some id) (Evar f _) _ => [(id, inr (match cfind f T with Some (_, r) => r | None => KA end))]
+  | Ssequence s1 s2 | Sifthenelse _ s1 s2 | Sloop s1 s2 => defs T s1 ++ defs T s2
+  | _ => []
+  end.
+Definition fits (ob : bool) (so si : list ident) (t : ident) (d : ident * (expr + kd)) : bool :=
+  negb (Pos.eqb (fst d) t) || match snd d with
+    | inl a => if ob then objv so si a else intv si a
+    | inr r => if ob then objk r else intk r end.
+Fixpoint sorts (n : nat) (ds : list (ident * (expr + kd))) (so si : list ident) : list ident * list ident :=
+  match n with
+  | O => (so, si)
+  | S n' => sorts n' ds (filter (fun t => forallb (fits true so si t) ds) so) (filter (fun t => forallb (fits false so si t) ds) si)
+  end.
+Definition pick (P : kd -> bool) (ps : list ident) (ks : list kd) : list ident :=
+  map fst (filter (fun x => P (snd x)) (combine ps ks)).
+Definition isS (k : kd) : bool := match k with KS => true | _ => false end.
+Definition all_sorts (T : ctab) (f : function) (ks : list kd) : list ident * list ident :=
+  let ps := map fst (fn_params f) in let ts := map fst (fn_temps f) in
+  sorts 12 (defs T (fn_body f)) (pick objk ps ks ++ ts) (pick intk ps ks ++ ts).
+Fixpoint parsk (so si ss ps : list ident) (ks : list kd) : bool :=
+  match ps, ks with
+  | [], [] => true
+  | p :: ps', k :: ks' => imp (mem_i p so) (objk k) && imp (mem_i p si) (intk k) && imp (mem_i p ss) (isS k) && parsk so si ss ps' ks'
+  | _, _ => false
+  end.
+Definition chk_fun (ce : composite_env) (T : ctab) (f : function) (ks : list kd) (rk : kd) : bool :=
+  let '(so, si) := all_sorts T f ks in
+  let ss := pick isS (map fst (fn_params f)) ks in
+  match rk with KO | KI | KA => true | _ => false end && match fn_vars f with [] => true | _ => false end
+  && parsk so si ss (map fst (fn_params f)) ks
+  && forallb (fun t => negb (mem_i (fst t) ss)) (fn_temps f)
+  && chk ce T so si ss rk (fn_body f).
+
+(* ---- values ---- *)
+Lemma np_cast : forall v t1 t2 m w, sem_cast v t1 t2 m = Some w -> (forall b o, v <> Vptr b o) -> forall b o, w <> Vptr b o.
+Proof. intros v t1 t2 m w H N b o ->. exact (N b o (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ H)). Qed.
+Lemma i32_cast : forall v t1 s a m w, sem_cast v t1 (Tint I32 s a) m = Some w -> (forall b o, v <> Vptr b o) -> exists i, w = Vint i.
+Proof.
+  intros v t1 s a m w H N. unfold sem_cast in H.
+  destruct (classify_cast t1 (Tint I32 s a)) eqn:C; destruct v; try discriminate H; try (destruct (N _ _ eq_refl));
+    repeat match type of H with context [match ?x with _ => _ end] => destruct x; try discriminate H end;
+    first [ injection H as <-; eexists; reflexivity
+          | destruct t1 as [ | [ | | | ] [ | ] ? | [ | ] ? | [ | ] ? | | | | | ]; cbn in C; destruct s; discriminate C ].
+Qed.
+Lemma ptr_cast : forall b o t1 t a m w, sem_cast (Vptr b o) t1 (Tpointer t a) m = Some w -> w = Vptr b o.
+Proof.
+  intros b o t1 t a m w H. unfold sem_cast in H.
+  destruct t1 as [ | [ | | | ] [ | ] ? | [ | ] ? | [ | ] ? | | | | | ]; cbn in H; congruence.
+Qed.
+Lemma load_np : forall ch m b z v, npch ch = true -> Mem.load ch m b z = Some v -> forall b' o', v <> Vptr b' o'.
+Proof.
+  intros ch m b z v N L b' o' ->. pose proof (Mem.load_type _ _ _ _ _ L) as Ty. pose proof (Mem.load_cast _ _ _ _ _ L) as C.
+  destruct ch; try discriminate N; cbn in Ty, C; first [ discriminate C | exact Ty | destruct Ty ].
+Qed.
+
+Section SOUND.
+  Variable lp : Clight.program.
+  Notation G := (lp_ge lp).
+  Variables (go pool : block) (kc : Z).
+  Hypothesis Hgo : Genv.find_symbol G BS._gCurrentObject = Some go.
+  Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
+  Hypothesis Hkc : 0 <= kc < OW.NSLOT.
+  Notation OBJ := (OBJ lp pool kc).
+  Notation mono := (mono lp pool kc).
+  Variable J : mem -> Prop.
+  Hypothesis Jcur : forall m, J m -> BhvStep.cur go pool (kc * OW.OSZ) m.
+  Hypothesis Jput : forall m ch b z v m1, J m -> where_ok lp pool kc m ch b z -> NativeBulk.nptr ch v ->
+    Mem.store ch m b z v = Some m1 -> J m1 /\ mono m m1.
+  Variable ce : composite_env.
+  Hypothesis Hce : forall id co, ce ! id = Some co -> (genv_cenv G) ! id = Some co.
+
+  Definition kval (k : kd) (m : mem) (v : val) : Prop :=
+    match k with
+    | KO => forall b o, v = Vptr b o -> b = pool /\ exists j, OBJ m j /\ o = Ptrofs.repr (j * OW.OSZ)
+    | KI => forall b o, v <> Vptr b o
+    | KM => exists i, v = Vint i
+    | KS => exists c b, NS.kidc c = true /\ Genv.find_symbol G c = Some b /\ v = Vptr b Ptrofs.zero
+    | KA => True
+    end.
+  Definition Good (f : ident) (ks : list kd) (rk : kd) : Prop := forall b fd m args t m' vr,
+    Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> J m ->
+    Forall2 (fun k v => kval k m v) ks args -> eval_funcall function_entry2 G m fd args t m' vr ->
+    J m' /\ mono m m' /\ kval rk m' vr.
+  Definition TG (T : ctab) : Prop := forall f ks rk, cfind f T = Some (ks, rk) -> Good f ks rk.
+
+  Lemma kval_mono : forall k m m1 v, mono m m1 -> kval k m v -> kval k m1 v.
+  Proof using Type.
+    intros k m m1 v M H. destruct k; try exact H. intros b o E. destruct (H b o E) as (Eb & j & Hj & Eo).
+    split; [ exact Eb | exists j; split; [ | exact Eo ] ]. destruct Hj as [-> | Hj]; [ left; reflexivity | right; exact (M j Hj) ].
+  Qed.
+  Lemma ki_ko : forall m v, kval KI m v -> kval KO m v.
+  Proof using Type. intros m v H b o E. destruct (H b o E). Qed.
+  Lemma objk_ko : forall k m v, objk k = true -> kval k m v -> kval KO m v.
+  Proof using Type.
+    intros k m v Hk H. destruct k; try discriminate Hk; [ exact H | exact (ki_ko m v H) | ].
+    destruct H as (i & ->). intros b o E. discriminate E.
+  Qed.
+  Lemma intk_ki : forall k m v, intk k = true -> kval k m v -> kval KI m v.
+  Proof using Type. intros k m v Hk H. destruct k; try discriminate Hk; [ exact H | ]. destruct H as (i & ->). intros b o E. discriminate E. Qed.
+
+  Section BODY.
+  Variable T : ctab.
+  Hypothesis HT : TG T.
+  Variables so si ss : list ident.
+  Variable rk : kd.
+  Definition TI (m : mem) (le : temp_env) : Prop := forall t v, le ! t = Some v ->
+    (mem_i t so = true -> kval KO m v) /\ (mem_i t si = true -> kval KI m v) /\ (mem_i t ss = true -> kval KS m v).
+  Lemma ti_mono : forall m m1 le, mono m m1 -> TI m le -> TI m1 le.
+  Proof using Type.
+    intros m m1 le M H t v L. destruct (H t v L) as (H1 & H2 & H3).
+    split; [ exact (fun E => kval_mono KO m m1 v M (H1 E)) | exact (conj H2 H3) ].
+  Qed.
+  Lemma imp_ok : forall a b, imp a b = true -> a = true -> b = true.
+  Proof using Type. intros a b H ->. exact H. Qed.
+  Lemma ti_set : forall m le id v o i, TI m le -> setk so si ss id o i = true ->
+    (o = true -> kval KO m v) -> (i = true -> kval KI m v) -> TI m (PTree.set id v le).
+  Proof using Type.
+    intros m le id v o i H S Ho Hi t w L. rewrite PTree.gsspec in L. destruct (peq t id) as [-> | N]; [ | exact (H t w L) ].
+    injection L as <-. unfold setk in S. apply andb_prop in S as [S S3]. apply andb_prop in S as [S1 S2].
+    split; [ exact (fun E => Ho (imp_ok _ _ S1 E)) | split; [ exact (fun E => Hi (imp_ok _ _ S2 E)) | ] ].
+    intros E. rewrite E in S3. discriminate S3.
+  Qed.
+
+  Section EV.
+  Variables (le : temp_env) (m : mem).
+  Hypothesis HJ : J m.
+  Hypothesis HTI : TI m le.
+  Notation ev := (eval_expr G empty_env le m).
+
+  Lemma lv_np : forall a b o bf v, valch (typeof a) = true -> deref_loc (typeof a) m b o bf v -> kval KI m v.
+  Proof using Type.
+    intros a b o bf v V D b' o'. unfold valch in V. inv D.
+    - rewrite H in V. exact (load_np _ _ _ _ _ V H0 b' o').
+    - rewrite H in V. discriminate V.
+    - rewrite H in V. discriminate V.
+    - match goal with L : load_bitfield _ _ _ _ _ _ _ _ |- _ => inv L end. discriminate.
+  Qed.
+  Lemma intv_ok : forall a v, ev a v -> intv si a = true -> kval KI m v.
+  Proof using HTI.
+    induction a; intros v E H; cbn [intv] in H; try discriminate H; inv E;
+      try (match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => try solve [ inv L ] end);
+      try (intros b o; discriminate).
+    - match goal with D : deref_loc _ _ _ _ _ _ |- _ => exact (lv_np _ _ _ _ _ H D) end.
+    - match goal with L : _ ! _ = Some _ |- _ => exact (proj1 (proj2 (HTI _ _ L)) H) end.
+    - match goal with D : deref_loc _ _ _ _ _ _ |- _ => exact (lv_np _ _ _ _ _ H D) end.
+    - intros b' o' ->. match goal with S : sem_binary_operation _ _ _ _ _ _ _ = _ |- _ => exact (CameraModeBody.never_ptr_binop_sound _ _ _ _ _ _ _ _ _ H S) end.
+    - match goal with K : sem_cast _ _ _ _ = Some _, V : eval_expr _ _ _ _ a _ |- _ => exact (np_cast _ _ _ _ _ K (IHa _ V H)) end.
+    - match goal with D : deref_loc _ _ _ _ _ _ |- _ => exact (lv_np _ _ _ _ _ H D) end.
+  Qed.
+  Lemma objv_ok : forall a v, ev a v -> objv so si a = true -> kval KO m v.
+  Proof using HTI HJ Jcur Hgo Hkc.
+    induction a; intros v E H; cbn [objv] in H; apply orb_prop in H as [H | H]; try (exact (ki_ko m v (intv_ok _ v E H))); try discriminate H.
+    - apply andb_prop in H as [H1 H2]. apply Pos.eqb_eq in H1. subst i. intros b o ->.
+      inv E. match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
+      { match goal with K : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in K; discriminate K end. }
+      assert (Eg : l = go) by (match goal with K : Genv.find_symbol _ _ = Some _ |- _ => change (Genv.find_symbol G BS._gCurrentObject = Some l) in K; congruence end). subst l.
+      unfold ObjSelf.is_m32 in H2.
+      match goal with D : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in D; inv D end;
+        match goal with A : access_mode _ = _ |- _ => rewrite A in H2 | _ => idtac end; try discriminate H2.
+      destruct chunk; try discriminate H2.
+      match goal with L : Mem.loadv _ _ _ = Some _ |- _ => cbn [Mem.loadv] in L; rewrite Ptrofs.unsigned_zero in L; pose proof (Jcur m HJ) as C; unfold BhvStep.cur in C; rewrite C in L; injection L as <- <- end.
+      split; [ reflexivity | exists kc; split; [ left; reflexivity | reflexivity ] ].
+    - inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
+      match goal with L : _ ! _ = Some _ |- _ => exact (proj1 (HTI _ _ L) H) end.
+    - inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
+      match goal with K : sem_cast _ _ _ _ = Some _, V : eval_expr _ _ _ _ a _ |- _ =>
+        intros b o ->; pose proof (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ K) as E1; exact (IHa _ V H b o E1) end.
+  Qed.
+  Lemma scrv_ok : forall a v, ev a v -> scrv ss a = true -> kval KS m v.
+  Proof using HTI.
+    intros a v E H. destruct a; try discriminate H; cbn [scrv] in H.
+    - apply andb_prop in H as [H1 H2]. inv E. match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
+      { match goal with K : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in K; discriminate K end. }
+      unfold is_ref in H1. match goal with D : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in D; inv D end;
+        match goal with A : access_mode _ = _ |- _ => rewrite A in H1 | _ => idtac end; try discriminate H1.
+      exists i, l. split; [ exact H2 | split; [ assumption | reflexivity ] ].
+    - inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
+      match goal with L : _ ! _ = Some _ |- _ => exact (proj2 (proj2 (HTI _ _ L)) H) end.
+  Qed.
+  Lemma ck_ok : forall k ty a v w, ck so si ss k ty a = true -> ev a v -> sem_cast v (typeof a) ty m = Some w -> kval k m w.
+  Proof using HTI HJ Jcur Hgo Hkc.
+    intros k ty a v w H E C. destruct k; cbn [ck] in H.
+    - intros b o ->. exact (objv_ok a v E H b o (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ C)).
+    - exact (np_cast _ _ _ _ _ C (intv_ok a v E H)).
+    - apply andb_prop in H as [H1 H2]. destruct ty as [ | [ | | | ] sg at0 | | | | | | | ]; try discriminate H2.
+      exact (i32_cast _ _ _ _ _ _ C (intv_ok a v E H1)).
+    - apply andb_prop in H as [H1 H2]. destruct ty; try discriminate H2.
+      destruct (scrv_ok a v E H1) as (c & b & K & S & ->). apply ptr_cast in C. subst w. exists c, b. exact (conj K (conj S eq_refl)).
+    - exact I.
+  Qed.
+  Lemma argsk_ok : forall al ks tys vs, argsk so si ss ks tys al = true -> eval_exprlist G empty_env le m al tys vs ->
+    Forall2 (fun k v => kval k m v) ks vs.
+  Proof using HTI HJ Jcur Hgo Hkc.
+    induction al as [| a al IH]; intros [| k ks] [| ty tys] vs H E; try discriminate H; inv E; [ constructor | ].
+    cbn [argsk] in H. apply andb_prop in H as [H1 H2]. constructor; [ | exact (IH _ _ _ H2 ltac:(eassumption)) ].
+    eapply ck_ok; eassumption.
+  Qed.
+  Lemma lad_ok : forall l b o bf d, eval_lvalue G empty_env le m l b o bf -> ObjSelf.lad ce so l = Some d ->
+    b = pool /\ bf = Full /\ exists j, OBJ m j /\ o = Ptrofs.add (Ptrofs.repr (j * OW.OSZ)) (Ptrofs.repr d).
+  Proof using HTI Hp Hgo Hce.
+    intros l b o bf d Hl Hd.
+    assert (T0 : ObjSelf.TI None G pool pool go Ptrofs.zero [] [] le).
+    { intros t v _. split; intros E; discriminate E. }
+    assert (E0 : ObjSelf.EI None G pool pool go [] empty_env).
+    { split; [ intros y b' ty E; rewrite PTree.gempty in E; discriminate E | intros y E; discriminate E ]. }
+    destruct (proj2 (ObjSelf.pad_gen None G pool pool go Ptrofs.zero Hp Hgo ce Hce [] [] empty_env le m T0
+                       [] E0 so (fun o' => exists j, OBJ m j /\ o' = Ptrofs.repr (j * OW.OSZ))
+                       (fun t v L Ht b' o' E => proj1 (HTI t v L) Ht b' o' E)) l b o bf Hl d Hd)
+      as (-> & (o0 & (j & Hj & ->) & ->) & ->).
+    split; [ reflexivity | split; [ reflexivity | exists j; exact (conj Hj eq_refl) ] ].
+  Qed.
+  End EV.
+
+  Definition OutOk (m : mem) (out : outcome) : Prop :=
+    match out with Out_return (Some (v, _)) => kval rk m v | _ => True end.
+
+  Theorem chk_ok : forall e le m s t le' m' out, exec_stmt function_entry2 G e le m s t le' m' out ->
+    e = empty_env -> chk ce T so si ss rk s = true -> J m -> TI m le ->
+    J m' /\ mono m m' /\ TI m' le' /\ OutOk m' out.
+  Proof.
+    induction 1; intros Ee C HJ HTI; subst; cbn [chk] in C; try discriminate C.
+    - (* skip *) exact (conj HJ (conj (mono_refl _ _ _ _) (conj HTI I))).
+    - (* assign *)
+      destruct (access_mode (typeof a1)) as [ch | | |] eqn:Am; try discriminate C. apply andb_prop in C as [C1 C2].
+      assert (Bf : bf = Full /\ where_ok lp pool kc m ch loc (Ptrofs.unsigned ofs)).
+      { destruct (ObjSelf.lad ce so a1) as [d |] eqn:Ld.
+        - destruct (lad_ok le m HTI _ _ _ _ _ H Ld) as (-> & -> & (j & Hj & ->)). split; [ reflexivity | left ].
+          exists j, d. split; [ exact Hj | split; [ reflexivity | split; [ | exact C2 ] ] ].
+          pose proof (obj_rng lp pool kc Hkc m j Hj) as Rj. destruct (okd_ok _ _ C2) as (D1 & D2 & _). pose proof (size_chunk_pos ch).
+          assert (Mx : Ptrofs.max_unsigned = 4294967295) by reflexivity. unfold OW.OSZ, OW.NSLOT in *.
+          rewrite Ptrofs.add_unsigned, !Ptrofs.unsigned_repr; try reflexivity; rewrite ?Ptrofs.unsigned_repr; lia.
+        - destruct a1; try discriminate C2. apply Pos.eqb_eq in C2. subst i. inv H.
+          { match goal with K : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in K; discriminate K end. }
+          split; [ reflexivity | right; assumption ]. }
+      destruct Bf as (-> & W).
+      match goal with A : assign_loc _ _ _ _ _ _ _ _ |- _ => inv A end;
+        match goal with A : access_mode _ = _ |- _ => rewrite Am in A; inv A | _ => idtac end.
+      assert (Nv : NativeBulk.nptr chunk v).
+      { intros P. apply orb_prop in C1 as [C1 | C1]; [ destruct chunk; try discriminate C1; exact I | ].
+        pose proof (np_cast _ _ _ _ _ H1 (intv_ok le m HTI _ _ H0 C1)) as N. unfold BhvStep.cvok, BhvStep.pvok.
+        destruct chunk; try exact I; destruct v; try exact I; destruct (N _ _ eq_refl). }
+      match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in S; destruct (Jput _ _ _ _ _ _ HJ W Nv S) as (J1 & M1) end.
+      exact (conj J1 (conj M1 (conj (ti_mono _ _ _ M1 HTI) I))).
+    - (* set *)
+      split; [ exact HJ | split; [ exact (mono_refl _ _ _ _) | split; [ | exact I ] ] ].
+      exact (ti_set _ _ _ _ _ _ HTI C (objv_ok le m HJ HTI _ _ H) (intv_ok le m HTI _ _ H)).
+    - (* call *)
+      destruct a; try discriminate C. destruct t0; try discriminate C.
+      destruct (cfind i T) as [[ks r] |] eqn:F; [ | discriminate C ]. apply andb_prop in C as [C1 C2].
+      cbn [typeof classify_fun] in H. injection H as <- <- <-.
+      match goal with E : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv E end.
+      match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
+      { match goal with K : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in K; discriminate K end. }
+      match goal with D : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in D; inv D end;
+        match goal with A : access_mode _ = _ |- _ => try discriminate A | _ => idtac end.
+      assert (Fa : Forall2 (fun k v => kval k m v) ks vargs) by (eapply (argsk_ok le m HJ HTI); eassumption).
+      destruct (HT _ _ _ F _ _ _ _ _ _ _ ltac:(eassumption) ltac:(eassumption) HJ Fa ltac:(eassumption)) as (J1 & M1 & Kr).
+      split; [ exact J1 | split; [ exact M1 | split; [ | exact I ] ] ]. pose proof (ti_mono _ _ _ M1 HTI) as HTI1.
+      destruct optid as [id |]; cbn [set_opttemp]; [ | exact HTI1 ].
+      exact (ti_set _ _ _ _ _ _ HTI1 C2 (fun E => objk_ko r _ _ E Kr) (fun E => intk_ki r _ _ E Kr)).
+    - (* seq *)
+      apply andb_prop in C as [C1 C2]. destruct (IHexec_stmt1 eq_refl C1 HJ HTI) as (J1 & M1 & T1 & _).
+      destruct (IHexec_stmt2 eq_refl C2 J1 T1) as (J2 & M2 & T2 & O2). exact (conj J2 (conj (mono_tr _ _ _ _ _ _ M1 M2) (conj T2 O2))).
+    - apply andb_prop in C as [C1 C2]. exact (IHexec_stmt eq_refl C1 HJ HTI).
+    - (* if *) apply andb_prop in C as [C1 C2]. apply (IHexec_stmt eq_refl); [ destruct b; assumption | exact HJ | exact HTI ].
+    - exact (conj HJ (conj (mono_refl _ _ _ _) (conj HTI I))).
+    - (* return *) split; [ exact HJ | split; [ exact (mono_refl _ _ _ _) | split; [ exact HTI | ] ] ]. cbn [OutOk].
+      destruct rk; try discriminate C; [ exact (objv_ok le m HJ HTI _ _ H C) | exact (intv_ok le m HTI _ _ H C) | exact I ].
+    - exact (conj HJ (conj (mono_refl _ _ _ _) (conj HTI I))).
+    - exact (conj HJ (conj (mono_refl _ _ _ _) (conj HTI I))).
+    - (* loop, stop 1 *) pose proof C as C0. apply andb_prop in C as [C1 C2]. destruct (IHexec_stmt eq_refl C1 HJ HTI) as (J1 & M1 & T1 & O1).
+      split; [ exact J1 | split; [ exact M1 | split; [ exact T1 | ] ] ]. match goal with B : out_break_or_return _ _ |- _ => inv B end; [ exact I | exact O1 ].
+    - (* loop, stop 2 *) apply andb_prop in C as [C1 C2]. destruct (IHexec_stmt1 eq_refl C1 HJ HTI) as (J1 & M1 & T1 & _).
+      destruct (IHexec_stmt2 eq_refl C2 J1 T1) as (J2 & M2 & T2 & O2).
+      split; [ exact J2 | split; [ exact (mono_tr _ _ _ _ _ _ M1 M2) | split; [ exact T2 | ] ] ].
+      match goal with B : out_break_or_return _ _ |- _ => inv B end; [ exact I | exact O2 ].
+    - (* loop, again *) pose proof C as C0. apply andb_prop in C as [C1 C2]. destruct (IHexec_stmt1 eq_refl C1 HJ HTI) as (J1 & M1 & T1 & _).
+      destruct (IHexec_stmt2 eq_refl C2 J1 T1) as (J2 & M2 & T2 & _).
+      destruct (IHexec_stmt3 eq_refl C0 J2 T2) as (J3 & M3 & T3 & O3).
+      exact (conj J3 (conj (mono_tr _ _ _ _ _ _ M1 (mono_tr _ _ _ _ _ _ M2 M3)) (conj T3 O3))).
+  Qed.
+  End BODY.
+
+  Lemma undef_in : forall ts t v, (create_undef_temps ts) ! t = Some v -> v = Vundef /\ In t (map fst ts).
+  Proof using Type.
+    induction ts as [| [x ty] ts IH]; intros t v H; cbn [create_undef_temps] in H; [ rewrite PTree.gempty in H; discriminate H | ].
+    rewrite PTree.gsspec in H. destruct (peq t x) as [-> | N].
+    - injection H as <-. split; [ reflexivity | left; reflexivity ].
+    - destruct (IH t v H) as (E & I). exact (conj E (or_intror I)).
+  Qed.
+  Lemma bind_ok : forall so si ss m ps ks vs le le', TI so si ss m le -> parsk so si ss (map fst ps) ks = true ->
+    Forall2 (fun k v => kval k m v) ks vs -> bind_parameter_temps ps vs le = Some le' -> TI so si ss m le'.
+  Proof using Type.
+    intros so si ss m. induction ps as [| [p ty] ps IH]; intros [| k ks] vs le le' H P F B; try discriminate P; inv F.
+    - injection B as <-. exact H.
+    - cbn [bind_parameter_temps] in B. cbn [parsk map fst] in P. apply andb_prop in P as [P P4]. apply andb_prop in P as [P P3]. apply andb_prop in P as [P1 P2].
+      refine (IH ks _ _ le' _ P4 ltac:(eassumption) B). intros t w L. rewrite PTree.gsspec in L. destruct (peq t p) as [-> | N]; [ | exact (H t w L) ].
+      injection L as <-. split; [ | split ]; intros E.
+      + eapply objk_ko; [ exact (imp_ok _ _ P1 E) | eassumption ].
+      + eapply intk_ki; [ exact (imp_ok _ _ P2 E) | eassumption ].
+      + pose proof (imp_ok _ _ P3 E) as Ek. destruct k; try discriminate Ek. assumption.
+  Qed.
+
+  Theorem fun_ok : forall T f fn ks rk, TG T -> is_fn G f fn -> chk_fun ce T fn ks rk = true -> Good f ks rk.
+  Proof.
+    intros T f fn ks rk HT Hfn C b fd m args t m' vr Sb Ff HJ Fa Hev.
+    rewrite (Hfn b fd Sb Ff) in Hev. unfold chk_fun in C. destruct (all_sorts T fn ks) as [so si].
+    set (ss := pick isS (map fst (fn_params fn)) ks) in *.
+    apply andb_prop in C as [C C4]. apply andb_prop in C as [C C3]. apply andb_prop in C as [C C2]. apply andb_prop in C as [C0 C1].
+    destruct (fn_vars fn) eqn:Fv; [ | discriminate C1 ].
+    inv Hev. match goal with E : function_entry2 _ _ _ _ _ _ _ |- _ => inv E end.
+    match goal with A : alloc_variables _ _ _ _ _ _ |- _ => rewrite Fv in A; inv A end.
+    match goal with R : Mem.free_list _ _ = Some _ |- _ => cbn in R; injection R as <- end.
+    match goal with B : bind_parameter_temps _ _ _ = Some _ |- _ =>
+      assert (T0 : TI so si ss m le) by (refine (bind_ok so si ss m _ ks _ _ _ _ C2 Fa B); intros x v L;
+        destruct (undef_in _ _ _ L) as (-> & Ix); split; [ intros _ b0 o0 E0; discriminate E0 | split; [ intros _ b0 o0 E0; discriminate E0 | ] ];
+        intros E; exfalso; apply in_map_iff in Ix as (y & Ey & Iy); pose proof (proj1 (forallb_forall _ _) C3 y Iy) as K; cbv beta in K;
+        rewrite Ey, E in K; discriminate K) end.
+    match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => destruct (chk_ok T HT so si ss rk _ _ _ _ _ _ _ _ X eq_refl C4 HJ T0) as (J1 & M1 & _ & O1) end.
+    split; [ exact J1 | split; [ exact M1 | ] ].
+    assert (Ku : kval rk m' Vundef)
+      by (destruct rk; try discriminate C0; [ intros b0 o0 E; discriminate E | intros b0 o0 E; discriminate E | exact I ]).
+    match goal with O : outcome_result_value _ _ _ _ |- _ => rename O into Or end.
+    destruct out as [ | | | [[v ty] |] ]; cbn [outcome_result_value] in Or; try contradiction.
+    1, 3: destruct (fn_return fn); try contradiction; subst vr; exact Ku.
+    assert (Cs : exists ty', sem_cast v ty ty' m' = Some vr) by (destruct (fn_return fn); destruct Or as (_ & E); eexists; exact E).
+    destruct Cs as (ty' & Cs). cbn [OutOk] in O1. destruct rk; try discriminate C0.
+    - intros b0 o0 ->. exact (O1 b0 o0 (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ Cs)).
+    - exact (np_cast _ _ _ _ _ Cs O1).
+    - exact I.
+  Qed.
+End SOUND.
