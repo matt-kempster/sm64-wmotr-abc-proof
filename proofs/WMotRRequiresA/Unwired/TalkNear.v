@@ -15,9 +15,6 @@
 (*                is on ring 4: ow_bud4, from obj_w and ObjLists.lists_ok    *)
 (*   same_y       beside the buddy his state's y is his object's: SavePin's  *)
 (*                clause of the pins                                         *)
-(*   big          Mario's object's x and z are finite and at most 2^40:      *)
-(*                sqrtf_value says nothing of an infinite or NaN argument.   *)
-(*                AN ARGUMENT STILL                                          *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -27,7 +24,7 @@ From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FpuValue.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop ObjCensus CollWalk.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldMore HoldKeep BuddyPlace.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import TalkStart TalkStage TouchNear.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import TalkStart TalkStage SqrtIeee TouchNear.
 From SM64.Proofs.WMotRRequiresA Require Import SurfSqrt CollBud.
 From SM64.Proofs.WMotRRequiresA.Unwired Require EmaTalk.
 From SM64.Proofs.WMotRRequiresA Require ObjLists SavePin.
@@ -57,7 +54,7 @@ Qed.
 Section NEAR.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
-Hypothesis SV : sqrtf_value.
+Hypothesis SV : sqrtf_ieee.
 Notation G := (lp_ge lp).
 Variables (bm : block) (m : mem) (v : view).
 Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
@@ -70,13 +67,10 @@ Hypothesis CT : coll_bud G bm m.
 Hypothesis RA : bud_rad v.
 Hypothesis AY : at_yr G m.
 Hypothesis DN : bud_dn G m.
-Hypothesis Bx : big (v_ox v).
-Hypothesis Bz : big (v_oz v).
 
 Lemma call_root : forall x d, CollWalk.sq_call G x d -> root_of x d.
 Proof using H12 SV.
-  intros x d (b & fd & t & m1 & m2 & Hs & Hf & Hev) I.
-  pose proof (sqrtf_val lp H12 SV b fd x m1 t _ m2 I Hs Hf Hev) as E. injection E as E. exact E.
+  exact (sqrt_call lp H12 SV).
 Qed.
 Lemma his_ptr : forall pool mo, mslot G m pool mo -> Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo).
 Proof using Gm. intros pool mo (_ & g & Sg & Lg). rewrite <- Gm. unfold gl. rewrite Sg, CM.load_eq. exact Lg. Qed.
@@ -135,10 +129,10 @@ Proof using All.
   { destruct T as [T | T]; destruct T as (x1 & z1 & r1 & x2 & z2 & r2 & d & (A1 & A2 & A3) & (B1 & B2 & B3) & Sq & Cd); apply call_root in Sq.
     - rewrite X' in A1. rewrite Z' in A2. rewrite R' in A3. rewrite X in B1. rewrite Z in B2. rewrite Rr in B3.
       injection A1 as <-. injection A2 as <-. injection A3 as <-. injection B1 as <-. injection B2 as <-. injection B3 as <-.
-      apply (touch_box _ _ r bx bz br d Bx Bz Br Px Pz Pr). left. split; assumption.
+      apply (touch_box _ _ r bx bz br d Br Px Pz Pr). left. split; assumption.
     - rewrite X in A1. rewrite Z in A2. rewrite Rr in A3. rewrite X' in B1. rewrite Z' in B2. rewrite R' in B3.
       injection A1 as <-. injection A2 as <-. injection A3 as <-. injection B1 as <-. injection B2 as <-. injection B3 as <-.
-      apply (touch_box _ _ r bx bz br d Bx Bz Br Px Pz Pr). right. split; assumption. }
+      apply (touch_box _ _ r bx bz br d Br Px Pz Pr). right. split; assumption. }
   split; [ exact (proj1 N) | split; [ exact (proj2 N) | ] ].
   destruct (CollWalk.obj_w_mario_hb G bm m pool mo Ow (his_ptr pool mo M)) as (y & h & L1 & F1 & Q1 & L2 & L3 & F3 & Q3).
   rewrite Y1 in L1. injection L1 as <-. rewrite D1 in L2. injection L2 as ->. rewrite H1 in L3. injection L3 as <-.
@@ -157,14 +151,14 @@ Proof using All.
   change O_POSY with 164 in Ly. rewrite L1 in Ly. injection Ly as <-. exact H1.
 Qed.
 End NEAR.
-(* contact_near from what the frame carries: HH's pins and EX's more, bplace and lists_ok.  Left: coll_bud at his update and big *)
-Theorem contact_ex : forall lp bm m v, linked12 lp -> sqrtf_value -> Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
+(* contact_near from what the frame carries: HH's pins and EX's more, bplace and lists_ok.  Left: coll_bud at his update *)
+Theorem contact_ex : forall lp bm m v, linked12 lp -> sqrtf_ieee -> Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
   rd_view (lp_ge lp) m = Some v -> holdv v = true -> gl (lp_ge lp) m Mint32 object_list_processor._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   OW.obj_w (lp_ge lp) bm m -> more (lp_ge lp) m -> bplace (lp_ge lp) m -> ObjLists.lists_ok (lp_ge lp) m -> SavePin.same_y (lp_ge lp) m ->
-  coll_bud (lp_ge lp) bm m -> big (v_ox v) -> big (v_oz v) -> contact_near (lp_ge lp) m v /\ bud_rad v /\ bud_y (lp_ge lp) m.
+  coll_bud (lp_ge lp) bm m -> contact_near (lp_ge lp) m v /\ bud_rad v /\ bud_y (lp_ge lp) m.
 Proof.
-  intros lp bm m v H12 SV Hbm R HV Gm Ow M BP LO SY CT Bx Bz. pose proof (at_yr_ok _ _ BP) as AY. pose proof (rad_place _ _ _ AY R) as RA.
+  intros lp bm m v H12 SV Hbm R HV Gm Ow M BP LO SY CT. pose proof (at_yr_ok _ _ BP) as AY. pose proof (rad_place _ _ _ AY R) as RA.
   split; [ | exact (conj RA (bud_y_ok _ _ AY)) ].
   assert (HB : his_box (lp_ge lp) m) by (destruct M as (v0 & p0 & l0 & b0 & _ & _ & _ & _ & _ & _ & _ & HB & _); exact HB).
-  exact (contact_ok lp H12 SV bm m v Hbm R HV HB Gm Ow CT RA AY (more_dn _ _ M) Bx Bz (ow_bud4 _ _ _ Ow LO) SY).
+  exact (contact_ok lp H12 SV bm m v Hbm R HV HB Gm Ow CT RA AY (more_dn _ _ M) (ow_bud4 _ _ _ Ow LO) SY).
 Qed.

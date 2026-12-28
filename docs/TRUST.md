@@ -593,6 +593,7 @@ Classes:
 | `bcopy` | Copies n bytes and changes nothing else |
 | `sqrtf` | Changes no memory (`FpuFloor.sqrtf_spec`) and does not return a pointer (`ExtInert.sqrtf_float`) |
 | `sqrtf`, value | On zero or a positive normal number it *can* return the correctly rounded root (`FpuValue.sqrtf_value`; it is one machine instruction). Used by the example runs (0.4, 5.2), and by the capstones for the lid rule (`Hsqrtf_val`) |
+| `sqrtf` of +infinity or NaN | +infinity, or some NaN (`SqrtIeee.sqrtf_ieee`, approved 2026-12-27). **No capstone asks it yet**; it is to replace the value clause in `Hsqrtf_val`. On a NaN the console traps instead of returning |
 
 `osPiStartDma` on Mario's animation data also copies the ROM's bytes exactly: 0.8(f). The first six
 rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or freed.

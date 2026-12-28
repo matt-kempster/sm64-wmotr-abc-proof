@@ -3,7 +3,7 @@
 (* the turn's start m0, ENTRY m0 m, and MarioFoot.MFw m m' with the frame   *)
 (* world lvl_w m'.  emb_of asks two fields that are no frame facts, eb_vw   *)
 (* (the view after, with the lids of before) and eb_ev (EV): EmaAfter; and  *)
-(* part_cells at m0.                                                        *)
+(* part_bd at m0.                                                           *)
 (*   s1_of     eb_s1, surfaces' objects                                     *)
 (*   lo_en     gMarioState->marioObj is his slot at the entry m             *)
 (*   pin_en    the save / camera pins at the entry m                        *)
@@ -36,6 +36,10 @@ Proof.
   apply in_app_or in I as [I | I]; cbn [nth] in I; exact (ObjRing.nth_in_concat _ _ _ I).
 Qed.
 
+(* a partition word is read below 2^32 (the array has 6144 bytes).  The same text as ObjWorld.part_bd on branch native-bulk, where
+   obj_w carries it: after that merge this one goes away *)
+Definition part_bd (ge : genv) (m : mem) : Prop :=
+  forall id bp z, In id FloorList.part_ids -> Genv.find_symbol ge id = Some bp -> Mem.load Mint32 m bp z <> None -> 0 <= z <= Ptrofs.max_unsigned.
 Section TURN.
 Variable lp : Clight.program.
 Notation G := (lp_ge lp).
@@ -122,14 +126,13 @@ Proof.
 Qed.
 
 (* no block grows: a partition word read at the entry was there at the start *)
-Lemma pc_en : OW.part_cells G m0 -> OW.part_cells G m.
+Lemma pc_en : part_bd G m0 -> part_bd G m.
 Proof.
-  intros P id b z hd I S L. destruct (Mem.load_valid_access _ _ _ _ _ L) as (RP & _).
+  intros P id b z I S L.
   assert (Vb : Mem.valid_block m0 b) by exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) N0).
   assert (Nb : b <> bcc /\ b <> pool).
   { split; intros ->; [ pose proof (Genv.genv_vars_inj G _ _ S Hcc) as -> | pose proof (Genv.genv_vars_inj G _ _ S Hp) as -> ]; destruct I as [X | [X | []]]; discriminate X. }
-  assert (L0 : Mem.load Mint32 m0 b z = Some hd) by (rewrite <- L; symmetry; exact (en_g b Mint32 z (proj1 Nb) (proj2 Nb) Vb)).
-  exact (P id b z hd I S L0).
+  apply (P id b z I S). intros L0. apply L. rewrite <- L0. exact (en_g b Mint32 z (proj1 Nb) (proj2 Nb) Vb).
 Qed.
 (* eb_s1, as MarioCopy.cp_s1: ring 9 and its slots are not his; a removed lid is in the view after *)
 Lemma s1_of : (forall v, rd_view G m0 = Some v -> exists w, rd_view G m' = Some w /\ v_lids w = v_lids v) -> HoldSame.SF lp m0 m' -> OW.rings m0 pool la = Some rs -> OW.rings m' pool la = Some rs ->
@@ -144,10 +147,10 @@ Proof.
   - destruct (Vl v Rv) as (w & Rw & Ew). exists w, l. rewrite Ew. exact (conj Rw (conj I P)).
 Qed.
 
-(* what is asked beside the frame: the view after (EmaAfter) and part_cells, a partition word is read inside the partition, at
+(* what is asked beside the frame: the view after (EmaAfter) and part_bd, a partition word is read inside the partition, at
    the turn's start.  FOUND: nothing the frame carries says it, and HoldFrame.stat0, SO and SF speak of words at any offset *)
 Theorem emb_of : HoldFrame.VW lp m' (fun v => MarioRaw.wfree v && HoldFrame.nod0 v && HoldFrame.lead v) ->
-  (forall v, rd_view G m0 = Some v -> exists w, rd_view G m' = Some w /\ v_lids w = v_lids v) -> MarioRaw.EV lp m' -> OW.part_cells G m0 ->
+  (forall v, rd_view G m0 = Some v -> exists w, rd_view G m' = Some w /\ v_lids w = v_lids v) -> MarioRaw.EV lp m' -> part_bd G m0 ->
   MN.EMB lp pool la fl gol gmo bco bcc bnp PB no so k0 rs m0 m m'.
 Proof.
   intros Vw Vl Ev' Pt0. pose proof (pc_en Pt0) as Pt. destruct ew as (sdp & gdi & fs & W). pose proof E as (Ls & St & _ & _ & _). pose proof Q as [Qh Qk Qi Qm Qx Qw Qg Qo Qn Qp Qb Qc Qs].
@@ -156,7 +159,7 @@ Proof.
     as (X1 & X2 & X3 & X4 & X5 & X6 & X7 & X8 & X9 & X10 & X11 & X12 & X13).
   assert (Kg : forall id b ch z, In id (save_file._gCurrSaveFileNum :: EnvUnl.two) -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m0 b z).
   { intros id b ch z I S. apply (Cg id b ch z); [ | exact S ]. unfold EnvUnl.two in I. cbn [In] in I. repeat (destruct I as [<- | I]; [ vm_compute; reflexivity | ]). destruct I. }
-  assert (Zb : forall id b z v, In id FloorList.part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Some v -> 0 <= z <= Ptrofs.max_unsigned) by (intros id b z v I S L; pose proof (Pt id b z v I S L) as X; change (4 * Z.of_nat OW.PCELLS) with 6144 in X; change Ptrofs.max_unsigned with 4294967295; lia).
+  assert (Zb : forall id b z v, In id FloorList.part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Some v -> 0 <= z <= Ptrofs.max_unsigned) by (intros id b z v I S L; apply (Pt id b z I S); rewrite L; discriminate).
   destruct (EmaSurf.surf_end lp bm PB no bnp m0 m m' Ow Snp Qn (MarioRel.l_l _ _ _ _ _ _ _ _ _ _ _ (proj1 Ls)) F Zb Kg) as (Y0 & Y1 & Y2 & Y3).
   assert (Ic : In k0 (concat rs)) by exact (ObjRing.nth_in_concat _ _ _ Qi).
   constructor.

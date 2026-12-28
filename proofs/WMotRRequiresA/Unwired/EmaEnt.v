@@ -6,7 +6,6 @@
 (*   en_view en_hold en_more en_low en_etop en_apart                         *)
 (*   en_ct     contact_near, bud_rad, bud_y, from TalkNear.contact_ex at m0  *)
 (*   en_text   text_bud, from EmaQuiet.text_live at m0                       *)
-(* Asked: his object's x and z are not astronomically large at m0 (TouchNear.big) *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -17,7 +16,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList.
 From SM64.Proofs.WMotRRequiresA Require FpuValue FloorList ObjWorld ObjRing ObjLoop SurfXf BhvVM ClearKeep FfWorld CollSlots CollWalk CollBud MarioFoot FfKeepCheck.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame.
 From SM64.Proofs.WMotRRequiresA Require LidPlace LidView SavePin BuddyPlace BuddyGeo BuddyEnv BuddyFit ObjLists HoldMore HoldKeep OtherKeep NonTerWalk NonTerTurn SpawnWalk SpawnHold SlotUpd SurfSame EnvUnl.
-From SM64.Proofs.WMotRRequiresA.Unwired Require SurfSo MarioCou MarioKeep MarioRaw MarioRel MarioEnd EmaKeep EmaPost EmaEmb EmaTurn TalkStart TouchNear TalkNear EmaQuiet.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SurfSo MarioCou MarioKeep MarioRaw MarioRel MarioEnd EmaKeep EmaPost EmaEmb EmaTurn TalkStart SqrtIeee TalkNear EmaQuiet.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -36,7 +35,7 @@ Set Default Timeout 120.
 Section ENT.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
-Hypothesis SV : FpuValue.sqrtf_value.
+Hypothesis SV : SqrtIeee.sqrtf_ieee.
 Notation G := (lp_ge lp).
 Variables (bm bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
 Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
@@ -216,11 +215,11 @@ Proof.
   - rewrite en_rr in Rb by (unfold OW.NLIST; lia). exact Rb.
   - rewrite en_rr by (unfold OW.NLIST; lia). exact Rb.
 Qed.
-Lemma en_ct : forall v, rd_view G m0 = Some v -> TouchNear.big (v_ox v) -> TouchNear.big (v_oz v) ->
+Lemma en_ct : forall v, rd_view G m0 = Some v ->
   TalkStart.contact_near G m v /\ TalkStart.bud_rad v /\ TalkStart.bud_y G m.
 Proof.
-  intros v Rv Bx Bz. destruct H50 as (((Hd & _ & (_ & _ & _ & Sy)) & _) & Mr & Pl & _ & Li & _ & Cb).
-  destruct (TalkNear.contact_ex lp bm m0 v H12 SV Hbm Rv (HoldKeep.hold_v G m0 v (proj1 Hd) Rv) gm0 Ow Mr Pl Li Sy Cb Bx Bz) as (CN & RA & BY).
+  intros v Rv. destruct H50 as (((Hd & _ & (_ & _ & _ & Sy)) & _) & Mr & Pl & _ & Li & _ & Cb).
+  destruct (TalkNear.contact_ex lp bm m0 v H12 SV Hbm Rv (HoldKeep.hold_v G m0 v (proj1 Hd) Rv) gm0 Ow Mr Pl Li Sy Cb) as (CN & RA & BY).
   split; [ | split; [ exact RA | ] ].
   - intros p mo k B C. destruct (ab_0 p mo k B) as (B0 & -> & Em & _). destruct (CN pool mo k B0 (co_0 mo k Em C)) as (I & X & Z & b & y & Sb & Ly & By).
     split; [ exact (proj2 (ir_0 k) I) | split; [ exact X | split; [ exact Z | ] ] ]. exists b, y. split; [ exact Sb | split; [ | exact By ] ].

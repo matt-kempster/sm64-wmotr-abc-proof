@@ -11,10 +11,10 @@
 (*              speeds are numbers at m.  Closing: MF fields (his object's    *)
 (*              160 and 168 and the time word kept or a number, x and z       *)
 (*              numbers)                                                     *)
-(*   part_cells at the turn's start: a partition word is read inside the     *)
-(*              partition (true from boot, Generic.MaxPerm; nothing carries it)*)
-(*   big_at     at the turn's start his object's x and z are under 2^40      *)
-(*              (TouchNear.big; not needed if sqrtf_value covers infinity)   *)
+(*   part_bd    at the turn's start: a partition word is read below 2^32     *)
+(*              (true; branch native-bulk carries it: ObjWorld.cls_surf_at)  *)
+(* What sqrtf returns is SqrtIeee.sqrtf_ieee, which is to replace            *)
+(* sqrtf_value in the capstone's Hsqrtf_val (TRUST 3.5).                     *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -27,7 +27,7 @@ From SM64.Proofs.WMotRRequiresA Require FpuValue ObjWorld ObjRing ObjLoop ObjPha
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame.
 From SM64.Proofs.WMotRRequiresA Require LidPlace LidUpd LidView SavePin HoldMore HoldKeep OtherKeep NonTerWalk NonTerTurn HoldReal BuddyFit UnloadRows ProRows.
 From SM64.Proofs Require OsDmaFloor.
-From SM64.Proofs.WMotRRequiresA.Unwired Require MarioCopy MarioRaw MarioRel MarioEnd EmaPost EmaEmb EmaTurn EmaCall EmaAll EmaAfter EmaEnt FrameRun TouchNear.
+From SM64.Proofs.WMotRRequiresA.Unwired Require MarioCopy MarioRaw MarioRel MarioEnd EmaPost EmaEmb EmaTurn EmaCall EmaAll EmaAfter EmaEnt FrameRun SqrtIeee.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -93,14 +93,13 @@ Hypothesis Hdma : OsDmaFloor.os_dma_floor.
 Hypothesis Hdma_anim : OsDmaFloor.pi_dma_anim_spec.
 Hypothesis Hsq : sqrtf_spec.
 Hypothesis Hsqf : sqrtf_float.
-Hypothesis SV : FpuValue.sqrtf_value.
+Hypothesis SV : SqrtIeee.sqrtf_ieee.
 
 Definition nums : Prop := forall m m', mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
   (exists v, rd_view G m = Some v) -> forall vs t vr, eval_funcall function_entry2 G m (Internal mario.f_execute_mario_action) vs t m' vr ->
   exists a st sx sz ox oz tm, HoldKeep.his G m' a st sx sz ox oz tm.
 Hypothesis NUM : nums.
-Definition big_at (m : mem) : Prop := forall v, rd_view G m = Some v -> TouchNear.big (v_ox v) /\ TouchNear.big (v_oz v).
-Definition Xt (m : mem) : Prop := OW.part_cells G m /\ big_at m.
+Definition Xt (m : mem) : Prop := EmaTurn.part_bd G m.
 
 Lemma scr : forall b, BhvStep.scr_b lp b -> SafeB b.
 Proof. exact (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)). Qed.
@@ -125,7 +124,7 @@ Theorem ema_call : forall PB no so k0 rs m0 m m' vs t vr, CALL PB no so k0 rs m0
   eval_funcall function_entry2 G m (Internal mario.f_execute_mario_action) vs t m' vr ->
   (LP.holdp G m' /\ HoldMore.more G m') /\ EMB PB no so k0 rs m0 m m'.
 Proof using All.
-  intros PB no so k0 rs m0 m m' vs t vr (HA & H50 & Gl & Q & E & Pt & Bg) Ev.
+  intros PB no so k0 rs m0 m m' vs t vr (HA & H50 & Gl & Q & E & Pt) Ev.
   pose proof (MarioRaw.gs_k _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q) as Kb. pose proof (NonTerTurn.kb_r _ _ _ _ _ _ Kb) as Vr.
   pose proof (MarioRaw.gs_i _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q) as Ki.
   pose proof (MarioRaw.gs_x _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q) as RUN0.
@@ -157,8 +156,8 @@ Proof using All.
   (* the stage's facts at m *)
   assert (V0 : exists v, rd_view G m0 = Some v /\ rd_view G m = Some v /\ HoldFrame.weq v = true /\ HoldFrame.gent v = true /\ HoldFrame.nod0 v = true /\ HoldFrame.lead v = true)
     by exact (EmaEnt.en_v0 lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp Hp Hl Hmo Hcc PB no so k0 rs m0 m HA H50 Gl Q Rk0 E).
-  destruct V0 as (v & Rv0 & Rv & Wq & Gt & N1 & Ld). destruct (Bg v Rv0) as (Bx & Bz).
-  assert (Ct : TalkStart.contact_near G m v /\ TalkStart.bud_rad v /\ TalkStart.bud_y G m) by exact (EmaEnt.en_ct lp H12 SV bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m HA H50 Q Rk0 E v Rv0 Bx Bz). destruct Ct as (CN & RA & BY).
+  destruct V0 as (v & Rv0 & Rv & Wq & Gt & N1 & Ld).
+  assert (Ct : TalkStart.contact_near G m v /\ TalkStart.bud_rad v /\ TalkStart.bud_y G m) by exact (EmaEnt.en_ct lp H12 SV bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m HA H50 Q Rk0 E v Rv0). destruct Ct as (CN & RA & BY).
   assert (TB : EmaQuiet.text_bud G m) by exact (EmaEnt.en_text lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m HA H50 Q Rk0 E).
   assert (Hh : hold G m) by exact (EmaEnt.en_hold lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp Hp Hl Hmo Hcc Snp PB no so k0 rs m0 m HA H50 Gl Q Rk0 E).
   assert (Mr : HoldMore.more G m) by exact (EmaEnt.en_more lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc Snp PB no so k0 rs m0 m HA H50 Gl Q Rk0 E).

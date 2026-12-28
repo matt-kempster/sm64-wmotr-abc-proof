@@ -612,6 +612,7 @@ proofs/WMotRRequiresA/Unwired/TalkRun.v
 proofs/WMotRRequiresA/Unwired/TalkText.v
 proofs/WMotRRequiresA/Unwired/TalkStart.v
 proofs/WMotRRequiresA/Unwired/TalkStage.v
+proofs/WMotRRequiresA/Unwired/SqrtIeee.v
 proofs/WMotRRequiresA/Unwired/TouchNear.v
 proofs/WMotRRequiresA/Unwired/TalkNear.v
 proofs/WMotRRequiresA/Unwired/TalkTouch.v
