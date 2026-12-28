@@ -80,7 +80,7 @@ From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld Platfor
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
 From SM64.Proofs.WMotRRequiresA Require FpuValue ObjStores.
-From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow.
+From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow TurnRow.
 From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
@@ -1559,27 +1559,37 @@ Section HeightLinked12.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
     Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
-  (* THE STEP ROWS, PROVED (ObjStep.step_f / ter_f): one object's update keeps
-     Pobj, given the lid rule's two facts at its start (StepFree: nr9, and pl9
-     in the terrain stage) *)
-  Lemma obj_step_terrain :
-    StepFree.ter_row_f (lp_ge lp) bm (StepFree.Qt (lp_ge lp)) Pobjl object_list_processor.f_update_objects_starting_at
-    /\ StepFree.ter_row_f (lp_ge lp) bm (StepFree.Qt (lp_ge lp)) Pobjl object_list_processor.f_update_objects_during_time_stop.
+  (* THE TURNS (2026-12-28).  For 7 scripts (TurnTab.turn_scripts: the
+     exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole,
+     the wing cap, the bob-omb buddy, Mario) the WHOLE update is assumed, not
+     one native call: from the memory where cur_obj_update starts for a slot
+     running one of them, with the invariant AND the walk's own facts there
+     (the lid rule: box and lid at home, gGfxPoolEnd in gGfxPools, the rings'
+     scripts, the surface counters), its end has the invariant, the slot is
+     still in its ring, and (box, lid) ObjStep.ter_abd's bookkeeping holds.
+     WHY: at a native call those facts are not known, and without them the
+     native rows at these scripts' sites were FALSE (phantoms P1, P3, P4).
+     So Hobj_cou_t / Hobj_cou_nt ask nothing at a slot that starts in one of
+     them (ObjStep.cou_row, TurnTab.row_sites), nor in the 3 scripts no
+     listed slot runs (TurnTab.never_scripts, P10); counts: TurnRow.turn_counts.
+     STILL A PHANTOM: Mario's turn with a finished red coin in his collided
+     list (P7; next). *)
+  Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
+    /\ (mario_hole lp bm MWF Phi -> TurnRow.turns_nt lp bm bc oc0 SafeB).
+  (* THE STEP ROWS, PROVED (ObjStep.step_f / ter_f) for every other script;
+     TurnRow.ter_row / nt_row add the turns (objects_linked12 below) *)
+  Lemma obj_step_terrain : forall f, ObjStep.two f ->
+    @ObjStep.ter_row_nt lp ClearKeep.pf_on bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_on) f.
   Proof.
-    destruct Hobj_ter_ctr as (C1 & C2).
-    split; intros hd v le m t le' m' out HP HQ.
-    - exact (ObjStep.ter_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ (or_introl eq_refl)
-               Hobj_cou_t C1 hd v le m t le' m' out HP (ObjStep.nxq_on lp m HQ)).
-    - exact (ObjStep.ter_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ (or_intror eq_refl)
-               Hobj_cou_t C2 hd v le m t le' m' out HP (ObjStep.nxq_on lp m HQ)).
+    intros f Tf.
+    exact (ObjStep.ter_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv f Tf Hobj_cou_t).
   Qed.
   Lemma obj_step_nonterrain : mario_hole lp bm MWF Phi -> forall f, ObjStep.two f ->
-    StepFree.step_row_f (lp_ge lp) (StepFree.nr9 (lp_ge lp)) Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls) f.
+    @ObjStep.step_row_nt lp ClearKeep.pf_off bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_off) ObjLoop.nt_ls f.
   Proof.
-    intros Hh f Tf hd v le m t le' m' out HP HQ.
+    intros Hh f Tf.
     exact (ObjStep.step_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ f Tf
-             (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) (Hobj_cou_nt Hh)
-             hd v le m t le' m' out HP (ObjStep.nxq_off lp m HQ)).
+             (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) (Hobj_cou_nt Hh)).
   Qed.
   (* the walks' own store: gObjectCounter = <an int>.  PROVED (2026-11-03,
      was the row Hobj_ctr): a global no invariant reads
@@ -1971,8 +1981,18 @@ Section HeightLinked12.
               Genv.find_symbol (lp_ge lp) object_list_processor._gObjectListArray = Some la ->
               Pobjl m' /\ HoldFrame.X5 lp bm bc oc0 SafeB pool la (NonTerWalk.EX lp) HoldFrame.Se m').
     { intros pool la Sp Sl.
+      pose proof (SqrtIeee.sqrtf_ieee_value Hsqrtf_val) as SV.
+      destruct Hobj_ter_ctr as (C1 & C2). destruct Hobj_turns as (Tt & Tn).
+      assert (T1 : HoldTer.ter_sp lp bm bc oc0 SafeB pool la false object_list_processor.f_update_objects_starting_at)
+        by (refine (TurnRow.ter_row lp H12 SV Hsqrtf bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Sp Sl false _ C1 (Tt pool la Sp Sl)); exact (obj_step_terrain _ (or_introl eq_refl))).
+      assert (T2 : HoldTer.ter_sp lp bm bc oc0 SafeB pool la true object_list_processor.f_update_objects_during_time_stop)
+        by (refine (TurnRow.ter_row lp H12 SV Hsqrtf bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Sp Sl true _ C2 (Tt pool la Sp Sl)); exact (obj_step_terrain _ (or_intror eq_refl))).
+      assert (N1 : NonTerWalk.step_sp lp bm bc oc0 SafeB pool la object_list_processor.f_update_objects_starting_at)
+        by (refine (TurnRow.nt_row lp H12 SV Hsqrtf bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Sp Sl _ (or_introl eq_refl) _ (Tn Hh pool la Sp Sl)); exact (obj_step_nonterrain Hh _ (or_introl eq_refl))).
+      assert (N2 : NonTerWalk.step_sp lp bm bc oc0 SafeB pool la object_list_processor.f_update_objects_during_time_stop)
+        by (refine (TurnRow.nt_row lp H12 SV Hsqrtf bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Sp Sl _ (or_intror (or_introl eq_refl)) _ (Tn Hh pool la Sp Sl)); exact (obj_step_nonterrain Hh _ (or_intror eq_refl))).
       exact (HoldReal.objects_real lp H12 (SqrtIeee.sqrtf_ieee_value Hsqrtf_val) Hsqrtf bm bc oc0 SafeB Hbm_sym HSafeB_syms Hbc_sym Hoc0 pool la Sp Sl
-               obj_step_terrain (obj_step_nonterrain Hh _ (or_introl eq_refl)) (obj_step_nonterrain Hh _ (or_intror eq_refl))
+               (conj T1 T2) N1 N2
                (HoldSpine.spine lp H12 bm bc oc0 SafeB obj_clock_linked12 (fun f => @obj_stores_linked12 f) obj_debug_linked12
                   obj_surfaces_linked12 obj_platform_linked12 obj_collisions_linked12 obj_unload_linked12 obj_mplat_linked12)
                (Hmario_turn pool la Sp Sl) m m' HP (HL pool la Sp Sl) Hc). }

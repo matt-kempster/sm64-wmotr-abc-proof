@@ -119,7 +119,7 @@ From SM64.Proofs Require Import ReachableRun RealFrameLinked LinkedTwelve SpawnI
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
-  ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue.
+  ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue TurnRow.
 From SM64.Proofs.WMotRRequiresA Require HoldReal SqrtIeee DmaContent.
 
 Section NoAImpliesNoFlyFrame.
@@ -164,6 +164,12 @@ Section NoAImpliesNoFlyFrame.
      swapped the one row for the narrower one. *)
   Hypothesis Hobj_cou_nt : HeightFrame.mario_hole lp bm MWF Phi ->
     @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
+  (* 2026-12-28 (HeightFrame.Hobj_turns has the commentary): for the 7 scripts
+     of TurnTab.turn_scripts, Mario's among them, one WHOLE update is assumed,
+     from its start, where the lid rule holds; the two rows above ask nothing
+     at those scripts any more *)
+  Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
+    /\ (HeightFrame.mario_hole lp bm MWF Phi -> TurnRow.turns_nt lp bm bc oc0 SafeB).
 
   (* the camera statement's object-world footprint, its residual part
      (HeightFrame.Hcam_ow_res: Mario's object-pointer cells and, since
@@ -196,7 +202,7 @@ Section NoAImpliesNoFlyFrame.
     exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hcam_phi
-                    Hobj_cou_t Hobj_cou_nt
+                    Hobj_cou_t Hobj_cou_nt Hobj_turns
                     Hcam_ow_res Hsqrtf_val
                     init is m Hok Hphi Hst How Hh HA Hr)).
   Qed.
