@@ -44,7 +44,8 @@ Lemma at_ring : forall L m rs k pre post, (L = 11 \/ L = 9)%nat -> A m -> OW.rin
   0 <= k < OW.NSLOT /\ In k (nth L rs []) /\ nxt k (TerWalk.todo L rs (k :: post)) (TerWalk.todo L rs post)
   /\ (OW.runs G pool m k OW.COINF = true \/ L = 9%nat /\ (OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true)).
 Proof.
-  intros L m rs k pre post HL HA Rg E. destruct (a_ow lp bm bc oc0 SafeB m HA) as (O & _).
+  (* not from the row: TurnRow proves the row with this *)
+  clear Hterow. intros L m rs k pre post HL HA Rg E. destruct (a_ow lp bm bc oc0 SafeB m HA) as (O & _).
   assert (I : In k (nth L rs [])) by (rewrite E; apply in_or_app; right; left; reflexivity).
   destruct O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs1 & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & C).
   rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.

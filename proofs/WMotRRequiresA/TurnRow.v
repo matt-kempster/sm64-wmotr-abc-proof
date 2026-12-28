@@ -204,7 +204,7 @@ Proof using All.
     - assert (HL2 : (L = 11 \/ L = 9)%nat) by (unfold ObjLoop.ter_ls in IL; cbn [In] in IL; lia).
       destruct (in_split _ _ Ik) as (pre & post & Es).
       assert (Q : OW.runs G pool m k OW.COINF = true \/ L = 9%nat /\ (OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true))
-        by (eapply HoldWalk.at_ring; eassumption).
+        by (do 3 eapply proj2; eapply HoldWalk.at_ring; eassumption).
       destruct Q as [Q | (-> & Q)]; [ exfalso; apply coin_out; rewrite <- (runs_one m k _ _ Ri Q); exact Ii | ].
       destruct (ter_turn Tn b k rs le m t le' m' out HA HP Ts R Ik Q (fun E => Kb k E Hk eq_refl) Hv Hx) as (HA' & Ab).
       split; [ exact HA' | split; [ | exact Ab ] ]. destruct (ow_ring m' (a_ow m' HA')) as (rs' & R'). rewrite Eh.
