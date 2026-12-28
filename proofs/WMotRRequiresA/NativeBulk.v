@@ -20,7 +20,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors Linking.
 From SM64.Generated Require surface_load object_list_processor level_update mario behavior_script object_helpers
   behavior_actions behavior_data.
-From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal HeightInvariant.
+From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab GsfrKeep
   SlotHole ObjInv ObjRows PreKeep StepFree TailRun ObjPhase NativeSweep PostKeep.
@@ -160,7 +160,7 @@ Section BULK.
     { apply (PR.traj_tr G pool g g1 k2); [ | exact (Cmd k2) | left ].
       - intros ch off Hin Hch. apply Ld. assert (Sz : size_chunk ch = 4) by (destruct Hch as [-> | ->]; reflexivity). rewrite Sz.
         unfold O_POSX, O_POSY, O_POSZ, OW.O_HOMEX, OW.O_HOMEY, OW.O_HOMEZ, RAW_OFF in Hin. cbn [In] in Hin. lia.
-      - intros off Hin. apply Ld. cbn [size_chunk]. unfold OW.O_ACTION, OW.O_PREVACT, OW.O_TIMER in Hin. cbn [In] in Hin. lia. }
+      - intros off Hin. apply Ld. cbn [size_chunk]. unfold OW.O_ACTION, OW.O_PREVACT, OW.O_TIMER, RAW_OFF in Hin. cbn [In] in Hin. lia. }
     assert (HF : OW.flg_at G pool g k2 -> OW.flg_at G pool g1 k2).
     { apply (PR.h_flg lp pool k2 FlagR _ B1 B3 g g1 C). unfold FlagR. intros; lia. }
     assert (KF : SlotHole.fb0 g1 pool (k2 * OW.OSZ) = SlotHole.fb0 g pool (k2 * OW.OSZ)).
@@ -184,7 +184,7 @@ Section BULK.
 
   Lemma w_off : forall ch b z v, W ch b z v -> forall i, z <= i < z + size_chunk ch -> ~ oc + 460 <= i < oc + 504.
   Proof using Hk0 Hk2.
-    intros ch b z v (_ & _ & [(_ & _ & _ & _ & R) | (-> & ->)]) i Hi; [ lia | ]. cbn [size_chunk] in Hi. unfold OW.OSZ. lia.
+    intros ch b z v (_ & _ & [(_ & _ & _ & _ & R) | (-> & ->)]) i Hi; [ lia | ]. cbn [size_chunk] in Hi. unfold OW.OSZ in *. lia.
   Qed.
 
   Lemma one_store : forall m ch b z v m1, W ch b z v -> JM m -> Mem.store ch m b z v = Some m1 -> JM m1.
