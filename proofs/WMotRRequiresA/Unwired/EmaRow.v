@@ -4,14 +4,17 @@
 (* MarioEnd are EmaAll.ema_HM, EmaAfter.ema_after and EmaTurn.emb_of at      *)
 (* EmaEnt's facts; the frame rows of the code are FrameRun's.               *)
 (* STILL ASKED, named arguments, none of them a labeled premise:             *)
-(*   nums       after execute_mario_action the cells the view reads of him    *)
-(*              (his x and z, his object's, gTimeStopState) hold numbers.     *)
-(*              MarioFoot.MF names none of them.  Closing: MF fields (his     *)
-(*              object's 160 and 168 kept, the other three numbers kept)      *)
-(*   part_cells at the turn's start: a partition word is read inside the      *)
-(*              partition (true from boot by Generic.MaxPerm; nothing carries it) *)
-(*   big_at     at the turn's start his object's x and z are under 2^40       *)
-(*              (TouchNear.big; not needed if sqrtf_value covers infinity)    *)
+(*   nums       after execute_mario_action the cells the view reads of him   *)
+(*              (his x and z, his object's, gTimeStopState) hold numbers.    *)
+(*              MarioFoot.MF names none of them.  Not proved, and not checked *)
+(*              to hold for every m it speaks of: nothing says yet that his   *)
+(*              speeds are numbers at m.  Closing: MF fields (his object's    *)
+(*              160 and 168 and the time word kept or a number, x and z       *)
+(*              numbers)                                                     *)
+(*   part_cells at the turn's start: a partition word is read inside the     *)
+(*              partition (true from boot, Generic.MaxPerm; nothing carries it)*)
+(*   big_at     at the turn's start his object's x and z are under 2^40      *)
+(*              (TouchNear.big; not needed if sqrtf_value covers infinity)   *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -220,8 +223,4 @@ Proof using All.
   destruct (BuddyFit.sym_ex lp UnloadRows.SO.prog area._gObjParentGraphNode (linked12_LO_spawn_object lp H12) ltac:(vm_compute; reflexivity)) as (bpg & Hb).
   exact (turn_syms pool la fl bpg gol gmo bco bcc bnp bsp Hp Hl S3 Hb S4 S5 Hco Hcc Snp Ssp k m m' X FS0 A T C).
 Qed.
-(* the row itself, once the two facts are carried to the turn's start *)
-Corollary mario_turn_row_of : (forall pool la, Genv.find_symbol G OLP._gObjectPool = Some pool -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
-  forall m, NW.FS lp bm bc oc0 SafeB pool la HoldFrame.Sn0 m -> Xt m) -> HoldReal.mario_turn_row lp bm bc oc0 SafeB.
-Proof using All. intros X pool la Hp Hl k m m' F. exact (mario_turn_real pool la Hp Hl k m m' (X pool la Hp Hl m F) F). Qed.
 End ROW.
