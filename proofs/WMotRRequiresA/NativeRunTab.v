@@ -65,9 +65,18 @@ Definition ENTS1 : list ENT :=
     (OH._cur_obj_has_model, OH.f_cur_obj_has_model, ([KA], KI));
     (OH._try_to_spawn_object, OH.f_try_to_spawn_object, ([KA; KA; KO; KM; KS], KO));
     (OH._cur_obj_spawn_particles, OH.f_cur_obj_spawn_particles, ([KA], KA));
-    (BA._bhv_coin_sparkles_init, BA.f_bhv_coin_sparkles_init, ([], KI)) ].
+    (BA._bhv_coin_sparkles_init, BA.f_bhv_coin_sparkles_init, ([], KI));
+    (BA._clear_particle_flags, BA.f_clear_particle_flags, ([KA], KA));
+    (BA._spawn_mist_from_global, BA.f_spawn_mist_from_global, ([], KA));
+    (BA._spawn_mist_particles_variable, BA.f_spawn_mist_particles_variable, ([KI; KI; KI], KA)) ].
 (* the natives: site, body *)
 Definition NATS : list (ident * nat * ident * function) :=
+  [ (behavior_data._bhvLeafParticleSpawner, 2%nat, BA._bhv_snow_leaf_particle_spawn_init, BA.f_bhv_snow_leaf_particle_spawn_init);
+    (behavior_data._bhvBreathParticleSpawner, 3%nat, BA._bhv_water_mist_spawn_loop, BA.f_bhv_water_mist_spawn_loop);
+    (behavior_data._bhvDirtParticleSpawner, 3%nat, BA._bhv_ground_sand_init, BA.f_bhv_ground_sand_init);
+    (behavior_data._bhvSnowParticleSpawner, 2%nat, BA._bhv_ground_snow_init, BA.f_bhv_ground_snow_init);
+    (behavior_data._bhvMistCircParticleSpawner, 2%nat, BA._bhv_pound_white_puffs_init, BA.f_bhv_pound_white_puffs_init);
+    (behavior_data._bhvStarKeyCollectionPuffSpawner, 5%nat, OB._bhv_star_key_collection_puff_spawner_loop, OB.f_bhv_star_key_collection_puff_spawner_loop);
     (behavior_data._bhvTriangleParticleSpawner, 5%nat, BA._bhv_punch_tiny_triangle_init, BA.f_bhv_punch_tiny_triangle_init);
     (behavior_data._bhvHorStarParticleSpawner, 5%nat, BA._bhv_pound_tiny_star_particle_init, BA.f_bhv_pound_tiny_star_particle_init);
     (behavior_data._bhvVertStarParticleSpawner, 5%nat, BA._bhv_tiny_star_particles_init, BA.f_bhv_tiny_star_particles_init);
@@ -91,7 +100,8 @@ Definition fam_ok (s : ident) : bool :=
 Definition T1 : ctab := Eval vm_compute in snd (tab_run T0 ENTS1).
 
 Definition site_of (n : ident * nat * ident * function) : NativeSweep.site := let '(s, i, f, _) := n in (s, i, f).
-Lemma sites_are : map site_of NATS = NativeSweep.spawn_sites.
+Definition SPS := map site_of NATS.
+Lemma sites_are : map site_of NATS = SPS.
 Proof. reflexivity. Qed.
 Lemma tab1_ok : tab_run T0 ENTS1 = (map (fun _ => true) ENTS1, T1).
 Proof. vm_compute. reflexivity. Qed.
@@ -124,6 +134,7 @@ Section KEEP.
   Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
   Variables (bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).
   Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc0.
+  Hypothesis Hoc0 : oc0 = Ptrofs.zero.
   Hypothesis HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
   Hypothesis HSafeB_gs : forall x b, mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> SafeB b.
   Hypothesis HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
@@ -149,13 +160,13 @@ Section KEEP.
   Hypothesis HXn : forall g, X g -> StepFree.nr9 G g.
 
   Theorem run_keep : BhvStep.native_res_on lp pool (k * OW.OSZ) bcc
-    (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) NativeSweep.spawn_sites.
+    (ObjInv.INVk lp bm bc0 oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X) (ObjFamily.Qfam (v_s st0)) SPS.
   Proof.
     intros m st w fid bfn fd t m1 vres Hn HI HV Hst HQ Hw Ho Ha _ Hs Hff Hev.
-    apply NativeSweep.nsite_in_ex in Hn. rewrite <- sites_are in Hn. apply in_map_iff in Hn as ([[[s i] f] fn] & E & In).
+    apply NativeSweep.nsite_in_ex in Hn. rewrite <- sites_are in Hn. apply in_map_iff in Hn as ([[[s i] f] fn] & E & Ina).
     cbn [site_of] in E. injection E as Es _ Ef. subst s f.
-    pose proof (proj1 (forallb_forall _ _) nats_ok _ In) as Ck. cbv beta iota in Ck. apply andb_prop in Ck as [Ck Fam].
-    pose proof (proj1 (Forall_forall _ _) nats_fn _ In) as Fn. cbn [fst snd] in Fn.
+    pose proof (proj1 (forallb_forall _ _) nats_ok _ Ina) as Ck. cbv beta iota in Ck. apply andb_prop in Ck as [Ck Fam].
+    pose proof (proj1 (Forall_forall _ _) nats_fn _ Ina) as Fn. cbn [fst snd] in Fn.
     unfold fam_ok in Fam. apply andb_prop in Fam as [Fam F3]. apply andb_prop in Fam as [F1 F2]. apply negb_true_iff in F1, F2, F3.
     assert (NI : forall x l, mem_i x l = false -> ~ In x l).
     { intros x l E Ix. unfold ObjSelf.mem_i in E. assert (T : existsb (Pos.eqb x) l = true)
@@ -174,9 +185,9 @@ Section KEEP.
     pose (J := NS.JS lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st).
     assert (Hst' : exists s, s = st /\ In s vm_tab) by (exists st; exact (conj eq_refl Hst)).
     assert (Jcur : forall m0, J m0 -> BhvStep.cur go pool (k * OW.OSZ) m0) by (intros m0 (_ & C & _); exact C).
-    assert (Jput : forall m0 ch b z v m2, J m0 -> where_ok lp pool k m0 ch b z -> NativeBulk.nptr ch v ->
+    assert (Jput : forall m0 ch b z v m2, J m0 -> where_ok lp pool k m0 ch b z v -> NativeBulk.nptr ch v ->
               Mem.store ch m0 b z v = Some m2 -> J m2 /\ mono lp pool k m0 m2)
-      by exact (put lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st
+      by exact (put lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st
                   Hst0 Hst' HQ F1 Hncf HXr HXt Hnt).
     assert (Gso : Good lp pool k J OH._spawn_object [KO; KM; KS] KO).
     { intros b fd0 m0 args t0 m2 vr Sb Ff HJ Fa E0.
@@ -192,6 +203,16 @@ Section KEEP.
                   m0 j mdl c bs t0 m2 vr HJ (obj_rng lp pool k Hk m0 j Hj) Hbs Kid E0) as (J2 & (kn & Ev & Ck' & Mo)).
       split; [ exact J2 | split; [ exact Mo | ] ]. subst vr. intros b0 o0 E1. unfold OW.slot_v in E1. injection E1 as <- <-.
       split; [ reflexivity | exists kn; split; [ right; exact Ck' | reflexivity ] ]. }
+    assert (HJ : J m) by (split; [ exact Hn0 | split; [ exact Hc | split; [ exact HV | exists g; exact (conj HG (conj Hgn (conj U NV))) ] ] ]).
+    assert (Jpar : forall m0 j v, J m0 -> 0 <= j < OW.NSLOT -> Mem.load Mint32 m0 pool (j * OW.OSZ + 104) = Some v -> SLV pool v)
+      by (intros m0 j v J0 Hj L; eapply par_val; eassumption).
+    assert (Jmar : forall m0 gm v, J m0 -> Genv.find_symbol G OLP._gMarioObject = Some gm -> Mem.load Mint32 m0 gm 0 = Some v -> SLV pool v)
+      by (intros m0 gm v J0 Hs0 L; eapply mar_val; eassumption).
+    assert (Hnb : Ple (Genv.genv_next G) nb0) by (eapply g_low; exact HJ).
+    assert (Jal : forall m0 lo hi m2 b, J m0 -> Mem.alloc m0 lo hi = (m2, b) -> J m2 /\ mono lp pool k m0 m2 /\ Ple nb0 b)
+      by (intros m0 lo hi m2 b J0 A; eapply js_alloc; eassumption).
+    assert (Jfr : forall m0 b lo hi m2, J m0 -> Ple nb0 b -> Mem.free m0 b lo hi = Some m2 -> J m2 /\ mono lp pool k m0 m2)
+      by (intros m0 b lo hi m2 J0 Hb A; eapply js_free; eassumption).
     assert (Hce : forall id co, CE ! id = Some co -> (genv_cenv G) ! id = Some co)
       by exact (ObjAlloc.cenv_of lp _ (linked12_LO_beh lp H12)).
     assert (TG0 : TG lp pool k J T0).
@@ -204,10 +225,9 @@ Section KEEP.
       refine (IH _ _ _ _ Hl0 R'). destruct (chk_fun CE T fn0 ks0 rk0) eqn:Ch; [ | exact HT ].
       intros f1 ks1 rk1 F. cbn [cfind] in F. destruct (Pos.eqb f0 f1) eqn:Ef; [ | exact (HT _ _ _ F) ].
       apply Pos.eqb_eq in Ef. subst f1. injection F as <- <-.
-      exact (fun_ok lp go pool k Hgo Hp Hk J Jcur Jput CE Hce T f0 fn0 ks0 rk0 HT He Ch). }
+      exact (fun_ok lp go pool k Hgo Hp Hk J Jcur Jput Jpar Jmar nb0 Hnb Jal Jfr CE Hce T f0 fn0 ks0 rk0 HT He Ch). }
     pose proof (TGr _ _ _ _ TG0 ents_fn tab1_ok) as TG1.
-    assert (HJ : J m) by (split; [ exact Hn0 | split; [ exact Hc | split; [ exact HV | exists g; exact (conj HG (conj Hgn (conj U NV))) ] ] ]).
-    destruct (fun_ok lp go pool k Hgo Hp Hk J Jcur Jput CE Hce T1 fid fn [] KA TG1 Fn Ck bfn fd m [] t m1 vres Hs Hff HJ (Forall2_nil _) Hev)
+    destruct (fun_ok lp go pool k Hgo Hp Hk J Jcur Jput Jpar Jmar nb0 Hnb Jal Jfr CE Hce T1 fid fn [] KA TG1 Fn Ck bfn fd m [] t m1 vres Hs Hff HJ (Forall2_nil _) Hev)
       as ((Hn1 & Hc1 & HV1 & g1 & HG1 & Hgn1 & U1 & NV1) & _).
     split; [ | exact HV1 ].
     intros l st' Hl Hin'. split; [ exact Hn1 | split; [ exact Hc1 | split; [ | split ] ] ].

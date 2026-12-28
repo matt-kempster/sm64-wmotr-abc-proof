@@ -470,7 +470,7 @@ Qed.
 (* a value's sort: an object of ours (or no pointer), no pointer, a 32-bit
    int, a harmless child's script, anything *)
 (* the only names a checked body's own locals may have (never read) *)
-Definition LV : list ident := [BA._filler1; BA._filler2].
+Definition LV : list ident := [BA._filler; BA._filler1; BA._filler2].
 Inductive kd := KO | KI | KM | KS | KA.
 Definition ctab := list (ident * (list kd * kd)).
 Fixpoint cfind (f : ident) (T : ctab) : option (list kd * kd) :=
