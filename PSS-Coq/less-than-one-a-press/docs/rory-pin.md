@@ -1,5 +1,7 @@
 # Rory Coughlan’s guardrail pin on Princess’s Secret Slide
 
+**[A slower entry that charges past +315](pin-entry.md)** At X 1652, Z −2614 and yaw −24544, a prepared brake at +281.507232666015625 reaches both walls at +281.6334228515625. It takes until update 9 to settle into four pairs per update. All 73 Float32 speeds in the first working interval reached +315.1 in JP. Rory’s original follow-up inputs missed the box on this line. The +288 prepared approach below remains a separate pickup.
+
 **[A faster controller hit](../instrumentation/pin-access/README.md)** Mario reaches the 894/1050 pair in braking at +118.177994 with either A history. The contact lasts one update. Trying every B stick right after the push gives grounded butt slide. The separate +305.221619 flight still starts from the prepared approach.
 
 **[How long can the corner hold?](charge-maxima.md)** Rocq confirms that with the movie’s +295.8 start and the ordinary 50-then-24 contact pattern, +401.168793 at the original yaw and +418.456848 allowing any final yaw are the last qualifying readings. The next braking update in each case is too fast. Controller entry and the fastest usable exit remain open.

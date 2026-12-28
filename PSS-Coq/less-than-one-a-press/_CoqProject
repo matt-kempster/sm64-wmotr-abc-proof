@@ -139,4 +139,5 @@ proofs/ChargeMax.v
 proofs/BendSpeed.v
 proofs/LowerPeaks.v
 proofs/Turn1187.v
+proofs/PinEntry.v
 proofs/MainTheorem.v
