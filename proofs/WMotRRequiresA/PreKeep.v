@@ -272,6 +272,7 @@ Section HOLE.
       assert (Ha' : 35 <= a <= 37)
         by (unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; lia).
       apply h_k; unfold SlotHole.SPW, OW.OSZ; cbn [size_chunk]; lia. }
+    pose proof P1 as (_ & _ & _ & _ & _ & _ & Hlvl1). pose proof (lvl_w_aud _ g1 Hlvl1) as Hau1.
     split; [ eapply SpawnPc.ok1; eassumption | split; [ exact P1 | split; [ eapply SpawnPc.ad1; eassumption | split ] ] ].
     - eapply SpawnPc.ps1; try eassumption. intros _. right. right. exact Av.
     - split; [ exact (phiw_surf_apart lp bm _ g1 P1) | exact How1 ].

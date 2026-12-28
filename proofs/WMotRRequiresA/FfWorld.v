@@ -1649,7 +1649,9 @@ Definition ablk (G : genv) (ids : list ident) (b : block) : Prop :=
   exists g, In g ids /\ Genv.find_symbol G g = Some b.
 
 Definition aud_w (G : genv) (m : mem) : Prop :=
-  forall b ch z b' o, ablk G aud_ls_ids b -> Mem.load ch m b z = Some (Vptr b' o) -> ablk G aud_all_ids b'.
+  forall b ch z b' o, ablk G aud_ls_ids b -> Mem.load ch m b z = Some (Vptr b' o) ->
+    ablk G aud_all_ids b'
+    /\ (Genv.find_symbol G audio_external._gSequenceChannelNone = Some b' -> o = Ptrofs.zero).
 
 Lemma aud_w_unch : forall (G : genv) m m',
   (forall b ch z, ablk G aud_ls_ids b -> Mem.load ch m' b z = Mem.load ch m b z) ->

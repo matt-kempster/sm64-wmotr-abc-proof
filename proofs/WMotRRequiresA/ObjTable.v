@@ -20,29 +20,29 @@ Import ListNotations.
 Definition lprogs : list Clight.program := mario.prog :: tu_rest.
 
 (* the SafeB-classified globals: every variable of a linked TU outside
-   non_safeb_syms (any SafeB_wit-shaped SafeB contains their blocks; the
+   nonsafe_all (any SafeB_wit-shaped SafeB contains their blocks; the
    walk's premise Hgs) *)
 Definition gs_of (l : list Clight.program) : list ident :=
   flat_map (fun p => flat_map (fun '(id, g) =>
     match g with
-    | Gvar _ => if mem_id id non_safeb_syms then nil else [id]
+    | Gvar _ => if mem_id id nonsafe_all then nil else [id]
     | _ => nil
     end) (prog_defs p)) l.
 
 Definition obj_gs : list ident := gs_of lprogs.
 
 (* over an ABSTRACT TU list (never unfold the linked programs) *)
-Lemma gs_of_not_nonsafe : forall l x, mem_id x (gs_of l) = true -> mem_id x non_safeb_syms = false.
+Lemma gs_of_not_nonsafe : forall l x, mem_id x (gs_of l) = true -> mem_id x nonsafe_all = false.
 Proof.
   intros l x H. unfold mem_id in H. apply existsb_exists in H as (y & Hy & E).
   apply Pos.eqb_eq in E. subst y. unfold gs_of in Hy.
   apply in_flat_map in Hy as (p & _ & Hy). apply in_flat_map in Hy as ([id g] & _ & Hy).
   destruct g as [fd | v]; [ destruct Hy | ].
-  destruct (mem_id id non_safeb_syms) eqn:E; [ destruct Hy | ].
+  destruct (mem_id id nonsafe_all) eqn:E; [ destruct Hy | ].
   destruct Hy as [<- | []]. exact E.
 Qed.
 
-Lemma obj_gs_not_nonsafe : forall x, mem_id x obj_gs = true -> mem_id x non_safeb_syms = false.
+Lemma obj_gs_not_nonsafe : forall x, mem_id x obj_gs = true -> mem_id x nonsafe_all = false.
 Proof. exact (gs_of_not_nonsafe lprogs). Qed.
 
 (* the walked bodies: (function, index of its TU in lprogs, signature) *)

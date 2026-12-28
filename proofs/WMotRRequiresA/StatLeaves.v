@@ -21,6 +21,7 @@ From SM64.Proofs Require Import AirborneSurface DispatchKit CutsceneSurface Stat
   MarioStepSurface StationarySurface StationaryLeafSurface LinkedTwelve.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require CutsceneLeafSurface NoAImpliesNoFlyTwelve.
+From SM64.Proofs.WMotRRequiresA Require AudioInv.
 Module N2 := NoAImpliesNoFlyLinked.
 Module N12 := NoAImpliesNoFlyTwelve.
 
@@ -39,8 +40,7 @@ Section StatLeaves.
   Hypothesis Hbc : Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc.
   Hypothesis Ho : oc0 = Ptrofs.zero.
   Hypothesis Hsq : sqrtf_spec.
-  Hypothesis Hls : call_pres_ext lp bm (NoA_real bm) (MWF_real lp bm bc oc0 SafeB)
-    audio_external._load_sequence.
+  Hypothesis Hls : AudioInv.ls_frame_ai lp.
   Hypothesis Hdma : os_dma_floor.
 
   Ltac leaves_ctx :=

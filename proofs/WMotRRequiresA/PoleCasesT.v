@@ -10,7 +10,7 @@
 (* case list names no other handler, so nothing is left assumed.           *)
 (*                                                                        *)
 (* Premises beyond the link: the DMA floor, the PI DMA copying the ROM     *)
-(* bytes (OsDmaFloor.pi_dma_anim_spec, TRUST 0.8(f)).  No audio premise:  *)
+(* bytes (DmaContent.pi_dma_anim_read_spec, TRUST 0.8(f)).  No audio premise:  *)
 (* play_sound is its real body (SndXc).                                   *)
 (* ====================================================================== *)
 
@@ -22,6 +22,7 @@ From SM64.Proofs Require Import RealFrameLinked AirborneSurface.
 From SM64.Proofs.WMotRRequiresA Require Import ExtInert FrameSplit AutoSplit PoleRunT PoleStartT
   PoleSlowT PoleFastT PoleHoldT PoleClimbT PoleTrT1 PoleTrT2 PoleTrT3 PoleTopT1 PoleTopT2 PoleRow PoleRowT.
 From SM64.Proofs.WMotRRequiresA Require KbRow LedgeRow CannonRow.
+From SM64.Proofs.WMotRRequiresA Require DmaContent.
 Import ListNotations.
 
 Module AUT := mario_actions_automatic.
@@ -72,7 +73,7 @@ Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
 Local Notation G := (globalenv lp).
 Hypothesis Hdma : os_dma_floor.
-Hypothesis Hanim : pi_dma_anim_spec.          (* TRUST 0.8(f): the PI DMA copies the ROM bytes *)
+Hypothesis Hanim : DmaContent.pi_dma_anim_read_spec.          (* TRUST 0.8(f): the PI DMA copies the ROM bytes *)
 Variable bm : block.
 Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 Variable MWF : mem -> Prop.

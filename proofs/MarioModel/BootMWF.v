@@ -17,7 +17,7 @@
 From Coq Require Import ZArith List Bool Lia.
 From compcert Require Import Coqlib Maps AST Integers Values Memdata Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Errors.
-From SM64.Generated Require mario level_update interaction mario_actions_moving.
+From SM64.Generated Require mario level_update interaction mario_actions_moving audio_external.
 From SM64.Proofs Require Import SymbolicLinking Taint AGates ActionValueFrame RealFrameLinked
   RealFrameValue CensusV2 MWFReal LinkedTwelve SpawnInit InitMemSat
   EngineV2Consumer RestSurface FloorsSurface ActWriterSurface LptBody.
@@ -237,7 +237,7 @@ Qed.
 (*                                                                        *)
 (* One decidable per-gvar check over the generated initializers, by       *)
 (* identifier class, vm-certified over the fifteen TUs of the link:        *)
-(*  - a gvar outside non_safeb_syms points only outside non_safeb_syms     *)
+(*  - a gvar outside nonsafe_all points only outside nonsafe_all           *)
 (*    (R7 for the boot SafeB: nothing points at Mario's block, the         *)
 (*    controllers, the anim list, the stored globals, ...);               *)
 (*  - gMarioState points only at gMarioStates[0] (R5);                    *)
@@ -360,8 +360,8 @@ Definition boot_ge : Genv.t Clight.fundef type := Genv.empty_genv _ _ nil.
 
 Definition boot_gvar_ok (id : ident) (v : globvar type) : bool :=
   let il := gvar_init v in
-  (mem_id id non_safeb_syms
-   || addrof_all (fun i _ => negb (mem_id i non_safeb_syms)) il)
+  (mem_id id nonsafe_all
+   || addrof_all (fun i _ => negb (mem_id i nonsafe_all)) il)
   && (negb (Pos.eqb id mario._gMarioState)
       || addrof_all (fun i o => Pos.eqb i level_update._gMarioStates
                                 && Ptrofs.eq o Ptrofs.zero) il)
@@ -372,7 +372,11 @@ Definition boot_gvar_ok (id : ident) (v : globvar type) : bool :=
   && (negb (mem_id id [level_update._gMarioStates; mario._gControllers])
       || all_space il)
   && (negb (mem_id id [interaction._gGlobalTimer; mario._gMarioAnimsBuf])
-      || addrof_free il).
+      || addrof_free il)
+  && (negb (mem_id id maud_ids)
+      || addrof_all (fun i o => mem_id i maud_all
+                      && (negb (Pos.eqb i audio_external._gSequenceChannelNone)
+                          || Ptrofs.eq o Ptrofs.zero)) il).
 
 Definition tu_boot_ok (q : Clight.program) : bool :=
   PTree_Properties.for_all (prog_defmap q)
@@ -491,22 +495,22 @@ Qed.
 (* The boot memory and the boot SafeB.                                     *)
 (* ---------------------------------------------------------------------- *)
 
-(* the boot chase set: every symbol block outside non_safeb_syms (the
+(* the boot chase set: every symbol block outside nonsafe_all (the
    SpawnInit witness shape, with no runtime object blocks yet) *)
 Definition SafeB_boot (lp : Clight.program) : block -> Prop :=
-  SafeB_wit lp (fun _ => False) (fun id => mem_id id non_safeb_syms = false).
+  SafeB_wit lp (fun _ => False) (fun id => mem_id id nonsafe_all = false).
 
 Lemma SafeB_boot_syms_ok : forall lp, SafeB_syms_ok lp (SafeB_boot lp).
 Proof.
-  intros lp. apply safeb_wit_sat; [ intros b [] | intros id H; exact H | exact gobj_not_nonsafe | exact bhv_not_nonsafe ].
+  intros lp. apply safeb_wit_sat; [ intros b [] | exact nonsafe_all_ns | exact gobj_not_nonsafe_all | exact bhv_not_nonsafe_all ].
 Qed.
 
 Lemma sfam_not_nonsafe :
-  mem_id mario_actions_moving._sFloorAlignMatrix non_safeb_syms = false.
+  mem_id mario_actions_moving._sFloorAlignMatrix nonsafe_all = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma SafeB_boot_sym : forall lp b, SafeB_boot lp b ->
-    exists id, mem_id id non_safeb_syms = false
+    exists id, mem_id id nonsafe_all = false
           /\ Genv.find_symbol (lp_ge lp) id = Some b.
 Proof.
   intros lp b [[] | (id & [Hok | ->] & Hfs)].
@@ -571,6 +575,7 @@ Section Boot.
   (* class projections of boot_gvar_ok *)
   Ltac boot_split H :=
     unfold boot_gvar_ok in H; cbv zeta in H;
+    apply andb_prop in H as [H H7];
     apply andb_prop in H as [H H6];
     apply andb_prop in H as [H H5];
     apply andb_prop in H as [H H4];
@@ -641,7 +646,7 @@ Section Boot.
   Theorem boot_mwf : MWF_real lp bm bc Ptrofs.zero SafeB m0.
   Proof.
     unfold MWF_real.
-    split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split ] ] ] ] ] ] ] ] ] ] ] ] ].
+    split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split ] ] ] ] ] ] ] ] ] ] ] ] ] ].
     - (* R0 *)
       split; [ exact (boot_valid _ _ Hbm) | ].
       split; [ exact (boot_valid _ _ Hbc) | ].
@@ -736,6 +741,21 @@ Section Boot.
       assert (E : id = mario._gMarioAnimsBuf)
         by (eapply Genv.genv_vars_inj; [ exact Hfs | exact Hab ]).
       subst id. vm_compute in Hns. discriminate Hns.
+    - (* R15 *)
+      split.
+      + intros b Hb. split; [ | split ].
+        * intros ->. exact (maud_sym _ level_update._gMarioStates bm eq_refl Hbm Hb).
+        * intros ->. exact (maud_sym _ mario._gControllers bc eq_refl Hbc Hb).
+        * exact (safeb_wit_aud lp (fun _ => False) (fun b F => False_ind _ F) b Hb).
+      + intros b ch z b' o' (g & Hg & Hfs) Hld.
+        destruct (boot_load_ptr _ _ _ _ _ _ Hfs Hld) as (v & i & Hok & Hin & Hfi).
+        boot_split Hok.
+        pose proof (addrof_all_in _ _ _ _ (impl_b _ _ H7 (mem_id_lit _ _ Hg)) Hin) as Hio.
+        apply andb_prop in Hio as [Hi Ho]. split.
+        * exists i. split; [ exact (mem_id_true_in _ _ Hi) | exact Hfi ].
+        * intros Hn. assert (E : i = audio_external._gSequenceChannelNone)
+            by (eapply Genv.genv_vars_inj; [ exact Hfi | exact Hn ]).
+          subst i. rewrite Pos.eqb_refl in Ho. exact (Ptrofs.same_if_eq _ _ Ho).
   Qed.
 
   Theorem boot_nontainted : action_sat not_tainted m0 bm.
@@ -904,7 +924,7 @@ Qed.
 
 Definition is_safe_rhs (a : expr) : bool :=
   match arr_add_glob a with
-  | Some (g, _) => negb (mem_id g non_safeb_syms)
+  | Some (g, _) => negb (mem_id g nonsafe_all)
   | None => false
   end.
 
@@ -1138,7 +1158,7 @@ Section InitWalk.
         cbn in Hld. injection Hld as <-.
         cbn [is_act_rhs] in Hrhs. unfold not_tainted.
         destruct (is_tainted i); [ discriminate Hrhs | reflexivity ].
-      + (* chase root := &g[i], g outside non_safeb_syms *)
+      + (* chase root := &g[i], g outside nonsafe_all *)
         apply andb_prop in Hroot as [Hroot Hrhs]. apply andb_prop in Hroot as [Hroot Ech].
         apply andb_prop in Hroot as [Hmem Hnmo].
         apply proj_sumbool_true in Ech. subst ch.

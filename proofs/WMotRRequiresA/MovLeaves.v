@@ -17,6 +17,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2 RestSur
 From SM64.Proofs Require Import MovingSurface MovingLeafSurface LinkedTwelve.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require NoAImpliesNoFlyTwelve FloorsSurface.
+From SM64.Proofs.WMotRRequiresA Require AudioInv.
 Module N2 := NoAImpliesNoFlyLinked.
 Module N12 := NoAImpliesNoFlyTwelve.
 
@@ -26,8 +27,7 @@ Lemma mov_leaves_linked12 : forall lp (H12 : linked12 lp) bm bc oc0 SafeB,
   Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc ->
   oc0 = Ptrofs.zero ->
   sqrtf_spec ->
-  FloorsSurface.call_pres_ext lp bm (NoA_real bm) (MWF_real lp bm bc oc0 SafeB)
-    audio_external._load_sequence ->
+  AudioInv.ls_frame_ai lp ->
   os_dma_floor ->
   forall fid f, mem_id fid moving_callee_ids = true ->
     (prog_defmap mario_actions_moving.prog) ! fid = Some (Gfun (Internal f)) ->

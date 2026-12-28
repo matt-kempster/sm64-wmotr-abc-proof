@@ -766,7 +766,7 @@ Section SB.
     - eapply action_sat_unchanged_on; [ | exact Vb | exact AS ].
       eapply Mem.unchanged_on_implies; [ exact UO | ].
       intros b z _ Hv. exact Hv.
-    - apply (MWF_real_transfer lp bm bc oc0 SafeB sb_Hbc_bm m m'); [ | | | | exact M ].
+    - apply (MWF_real_transfer lp bm bc oc0 SafeB sb_Hbc_bm m m'); [ | | | | | exact M ].
       + intros b Hv. eapply Mem.valid_block_unchanged_on; eauto.
       + intros v Hld. pose proof M as (_ & R1 & _). apply R1.
         rewrite <- Hld. symmetry. exact (Lsame _ _ _ Vbm).
@@ -783,6 +783,8 @@ Section SB.
         pose proof M as (_ & _ & _ & _ & _ & _ & _ & R7 & _).
         apply (R7 b ofs b' o' Hs). cbn in Hld |- *.
         rewrite <- Hld. symmetry. exact (Lsame _ _ _ (Vsafe _ Hs)).
+      + apply (mwf_real_aud_keep lp bm bc oc0 SafeB m m' M). intros ch b z _ (_ & _ & _ & V).
+        exact (Lsame _ _ _ V).
   Qed.
 
   Lemma sb_R7 : forall m, MWF m -> forall b ofs b' o', SafeB b ->

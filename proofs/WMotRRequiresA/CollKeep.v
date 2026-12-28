@@ -235,7 +235,8 @@ Section CS.
     (* ---- mem_ok ---- *)
     assert (SBp : SafeB pool) by exact (UnloadRows.pool_safe lp bm bc oc0 SafeB m pool Ok How Sp).
     assert (Ok' : mem_ok_lp bm MWF m2).
-    { eapply ClearKeep.safe_store_g with (g := OLP._gObjectPool); try eassumption; try (vm_compute; reflexivity).
+    { eapply ClearKeep.safe_store_g with (g := OLP._gObjectPool); try eassumption; try (vm_compute; reflexivity);
+        [ exact (maud_sym _ OLP._gObjectPool _ eq_refl Sp) | ].
       intros _ bb oo Ev. rewrite (VP bb oo Ev). exact SBp. }
     (* ---- PhiW ---- *)
     assert (Phi' : phiw lp bm m2).

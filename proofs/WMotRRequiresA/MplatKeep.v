@@ -521,7 +521,7 @@ Section MK.
       unfold OW.slot_v in Ek. injection Ek as -> _. exact SBp. }
     assert (Ok2a : mem_ok_lp bm MWF m2a)
       by exact (ObjExtBodies.safe_store_pres lp bm bc oc0 SafeB Hsp PD._gMarioPlatform bgp Mint32 0 X1 m2 m2a
-                  ltac:(vm_compute; reflexivity) Hgp SV1 St1 Ok2).
+                  ltac:(vm_compute; reflexivity) Hgp (maud_sym _ PD._gMarioPlatform _ eq_refl Hgp) SV1 St1 Ok2).
     assert (Ok3 : mem_ok_lp bm MWF m3)
       by exact (SpawnBodies.sb_safe_store lp bm bc oc0 SafeB HSafeB_syms Hsp pool Mint32 _ X1 m2a m3 SBp SV1 St2 Ok2a).
     split; [ exact (of_free _ _ _ FLs Ok3) | split; [ exact PKm | ] ].
