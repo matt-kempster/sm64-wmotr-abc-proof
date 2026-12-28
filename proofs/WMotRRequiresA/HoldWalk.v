@@ -152,7 +152,7 @@ Proof.
 Qed.
 
 (* the entry of the walk *)
-Lemma ter_entry : forall EX : mem -> Prop, (forall m, EX m -> SpawnWalk.PIN lp m) -> forall m,
+Lemma ter_entry : forall EX : HF.stg -> mem -> Prop, (forall m, EX Sc m -> SpawnWalk.PIN lp m) -> forall m,
   HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m -> (PP m /\ OW.post_clear G m) /\ TerWalk.Cu9 lp CL m.
 Proof.
   intros EX Pin m ((HA & Pc) & (HH & Hx)). apply Pin in Hx. cbn [HF.HH] in HH. destruct HH as (Co & (( v & V & W) & P) & (v1 & V1 & To) & Hs & Ls).
@@ -171,7 +171,7 @@ Proof.
     + intros E k _ _ (s & Os & X). pose proof (SurfMore.LST_nil G m (Ls E) (proj1 (proj1 (proj2 Co))) s _ Os X) as Q. discriminate Q.
 Qed.
 (* Hterrain *)
-Theorem terrain_both : forall EX : mem -> Prop, (forall m, EX m -> SpawnWalk.PIN lp m) ->
+Theorem terrain_both : forall EX : HF.stg -> mem -> Prop, (forall m, EX Sc m -> SpawnWalk.PIN lp m) ->
   ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m) (fun m => HF.AA lp bm bc oc0 SafeB St m /\ HF.HH lp bm bc oc0 SafeB pool la St m) OLP._update_terrain_objects.
 Proof.
   intros EX Pin bf fd m vargs t m' vr S F H Ev. pose proof (ter_entry EX Pin m H) as H0. clear H.
@@ -186,7 +186,7 @@ Proof.
     { intros x I. apply orb_false_iff. change (late w x = false). destruct (late w x) eqn:D; [ destruct (N eq_refl x I D) | reflexivity ]. }
     apply andb_true_intro. split; apply forallb_forall; intros x I; destruct (L x I) as (L1 & L2); [ rewrite L1 | rewrite L2 ]; reflexivity.
 Qed.
-Theorem terrain_hold : forall EX : mem -> Prop, (forall m, EX m -> SpawnWalk.PIN lp m) ->
+Theorem terrain_hold : forall EX : HF.stg -> mem -> Prop, (forall m, EX Sc m -> SpawnWalk.PIN lp m) ->
   ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m) (HF.HH lp bm bc oc0 SafeB pool la St) OLP._update_terrain_objects.
 Proof. intros EX Pin bf fd m vargs t m' vr S F H Ev. exact (proj2 (terrain_both EX Pin bf fd m vargs t m' vr S F H Ev)). Qed.
 End WALK.

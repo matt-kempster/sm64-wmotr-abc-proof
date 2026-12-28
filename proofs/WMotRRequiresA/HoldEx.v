@@ -433,7 +433,7 @@ Proof.
   - apply (EnvStage.env_mk lp).
     + eapply EnvStage.e_unload; [ eassumption .. | exact (conj HA (EnvStage.env_of3 lp m0 D)) | exact Ev ].
     + destruct (BE.be_file _ _ D) as (f & L & Bf). exists f. split; [ rewrite (HoldUnl.fk_gl lp pool m0 m (proj1 (proj2 HI))) by inl; exact L | exact Bf ].
-  - exact (conj (u_lists m0 m rs0 rs R0 HI _ (LidUnl.pc_ow lp bm bc oc0 SafeB m (proj1 (proj1 HI))) E) (conj (u_mf m0 m rs0 rs HI Mf) (u_red m0 m rs0 rs R0 HI (LidUnl.pc_ow lp bm bc oc0 SafeB m (proj1 (proj1 HI)))))).
+  - exact (conj (u_lists m0 m rs0 rs R0 HI _ (LidUnl.pc_ow lp bm bc oc0 SafeB m (proj1 (proj1 HI))) E) (conj (u_mf m0 m rs0 rs HI Mf) (u_red m0 m rs0 rs HI (LidUnl.pc_ow lp bm bc oc0 SafeB m (proj1 (proj1 HI)))))).
 Qed.
 
 (* the body's own stores change no stage but from one with rls to another *)
