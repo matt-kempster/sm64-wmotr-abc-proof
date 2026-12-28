@@ -18,7 +18,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjChild ObjDroplet PollKeep ClearKeep BhvStep ObjFamily ObjSelf NvTab
   ObjInv ObjCensus SpawnRow StepFree PreKeep SlotHole PostKeep NativeSweep NativeSpawn NativeBulk NativeRun NativeOwn.
 From SM64.Proofs Require SpawnBodies.
-From SM64.Proofs.WMotRRequiresA Require Import WpKit LidReal.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves LidReal.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -99,8 +99,6 @@ Section KEEP2.
   Lemma sr2 : forall m args t m' vr, NS.noev lp pool st0 m -> J m -> Forall2 (fun k0 v => kval lp pool k k0 m v) [KO; KM; KS] args ->
       eval_funcall function_entry2 G m (Internal OH.f_spawn_object) args t m' vr -> J m' /\ mono m m' /\ kval lp pool k KO m' vr.
   Proof. eapply NativeOwn.so_run; eassumption. Qed.
-  Lemma fn_oh : forall f fn, (prog_defmap OH.prog) ! f = Some (Gfun (Internal fn)) -> is_fn G f fn.
-  Proof. intros f fn D. exact (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) D). Qed.
 
   Lemma tts3 : TG TE -> Good OH._try_to_spawn_object [KA; KA; KO; KM; KS] KO.
   Proof. eapply NativeOwn.tts_good; eassumption. Qed.
