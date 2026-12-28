@@ -540,7 +540,7 @@ Section SR.
       refine (SpawnPc.spawn_pobjc lp bm Hbm_sym bc0 oc0 SafeB Hbc_sym pool la fl bpg Hp Hl Hf Hb ws
                 g g1 rs k fs i c bsc HP eq_refl pg1 u_gg1 cl_g1 r7_g1 rings_g Hk Hi Hc Hbsc
                 (t_gfx g1 m' u_g1m vsym1 Hg1) spawned_g1 (or_introl angv_g1) Hwsp free_g
-                (t_fresh g m Ug vsym rs k Hfresh) R1 _).
+                (t_fresh g m Ug vsym k Hfresh) R1 _).
       rewrite <- (t_free g1 m' u_g1m vsym1). exact Hf1.
     Qed.
   End POP.
@@ -1167,7 +1167,7 @@ Section ROWS.
     destruct (took_ghost lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gs pool bcc la fl bpg kc
                 Hp Hbcc Hl Hf Hb Hkc ws2 Hws Hws2 (or_introl eq_refl) ltac:(vm_compute; reflexivity)
                 g m m1 m' HP (Ple_trans _ _ _ Hgn Hn) Ug NV Hsc HN
-                rs fs rs1 k fs' i c bsc Htk U' Hr Hfl Nk Hk Hi (child_ok_cls c i Hch) Hbsc (fun E => Hfr E bm Hbm_sym) Hr1 Hf1 Hg1 Hsp Hav)
+                rs fs rs1 k fs' i c bsc Htk U' Hr Hfl Nk Hk Hi (child_ok_cls c i Hch) Hbsc Hfr Hr1 Hf1 Hg1 Hsp Hav)
       as (g1 & HP1 & En & U1 & NV1 & Uw & KX).
     pose proof (FullPool.took_unch lp pool la fl bpg m rs fs m1 rs1 k fs' Htk) as U0.
     assert (Uc : Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (k * OW.OSZ) b z

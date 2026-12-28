@@ -546,7 +546,7 @@ Proof.
   exists o. split; [ reflexivity | split; [ exact N | ] ]. rewrite (KP P HP).
   destruct H as [H | (k & Hk & Lk & A)]; [ left; exact H | right ].
   exists k. split; [ exact Hk | split; [ exact Lk | ] ]. intros j Hj.
-  rewrite (KA k j Hk (CL P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Hsl N Hk Lk) Hj). exact (A j Hj).
+  rewrite (KA k j Hk (proj2 CL P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Hsl N Hk Lk) Hj). exact (A j Hj).
 Qed.
 
 (* the special scripts of obj_w are the dispatch's *)
