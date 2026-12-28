@@ -2487,7 +2487,7 @@ Section STEP.
                         (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                            (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
                         (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1))
-                       (NativeRunTab.run_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gs HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
+                       (NativeRunTab.run_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gs HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
                         st0 (Mem.nextblock m) (XF hd pool k) (ex_intro _ st0 (conj eq_refl Hst0)) (Hxp pool hd k Hp Hk)
                         (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                            (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))

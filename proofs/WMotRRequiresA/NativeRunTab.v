@@ -189,13 +189,15 @@ Section KEEP.
               Mem.store ch m0 b z v = Some m2 -> J m2 /\ mono lp pool k m0 m2)
       by exact (put lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st
                   Hst0 Hst' HQ F1 Hncf HXr HXt Hnt).
+    clear Hoc0. (* a later [subst] would replace oc0 *)
     assert (Gso : Good lp pool k J OH._spawn_object [KO; KM; KS] KO).
     { intros b fd0 m0 args t0 m2 vr Sb Ff HJ Fa E0.
       rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) ObjDroplet.dm_so b fd0 Sb Ff) in E0.
       inversion Fa as [ | k1 vp ks1 r1 K1 R1 ]; subst. inversion R1 as [ | k2 vm ks2 r2 K2 R2 ]; subst.
       inversion R2 as [ | k3 vs ks3 r3 K3 R3 ]; subst. inversion R3; subst. clear Fa R1 R2 R3.
       destruct K2 as (mdl & ->). destruct K3 as (c & bs & Kid & Hbs & ->).
-      destruct vp as [ | | | | | bp op ]; try (exfalso; exact (so_np lp H12 _ _ _ _ _ _ _ E0 ltac:(intros ? ? ?; discriminate))).
+      destruct vp as [ | i0 | i0 | f0 | f0 | bp op ];
+        [ exfalso; refine (so_np lp H12 _ _ _ _ _ _ _ E0 _); intros b1 o1 E1; discriminate E1 .. | ].
       destruct (K1 bp op eq_refl) as (-> & (j & Hj & ->)).
       destruct (NS.spawn_step lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gs go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st Hst' HXs
                   (fun g0 la rs Hx Sl R => proj1 (HXr g0 la rs Hx Sl R))
@@ -205,14 +207,14 @@ Section KEEP.
       split; [ reflexivity | exists kn; split; [ right; exact Ck' | reflexivity ] ]. }
     assert (HJ : J m) by (split; [ exact Hn0 | split; [ exact Hc | split; [ exact HV | exists g; exact (conj HG (conj Hgn (conj U NV))) ] ] ]).
     assert (Jpar : forall m0 j v, J m0 -> 0 <= j < OW.NSLOT -> Mem.load Mint32 m0 pool (j * OW.OSZ + 104) = Some v -> SLV pool v)
-      by (intros m0 j v J0 Hj L; eapply par_val; eassumption).
+      by (intros m0 j v J0 Hj L; exact (par_val lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st m0 j v J0 Hj L)).
     assert (Jmar : forall m0 gm v, J m0 -> Genv.find_symbol G OLP._gMarioObject = Some gm -> Mem.load Mint32 m0 gm 0 = Some v -> SLV pool v)
-      by (intros m0 gm v J0 Hs0 L; eapply mar_val; eassumption).
-    assert (Hnb : Ple (Genv.genv_next G) nb0) by (eapply g_low; exact HJ).
+      by (intros m0 gm v J0 Hs0 L; exact (mar_val lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st m0 gm v J0 Hs0 L)).
+    assert (Hnb : Ple (Genv.genv_next G) nb0) by exact (proj1 (g_low lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m HJ)).
     assert (Jal : forall m0 lo hi m2 b, J m0 -> Mem.alloc m0 lo hi = (m2, b) -> J m2 /\ mono lp pool k m0 m2 /\ Ple nb0 b)
-      by (intros m0 lo hi m2 b J0 A; eapply js_alloc; eassumption).
+      by (intros m0 lo hi m2 b J0 A; exact (js_alloc lp bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc st0 nb0 X st m0 lo hi m2 b J0 A)).
     assert (Jfr : forall m0 b lo hi m2, J m0 -> Ple nb0 b -> Mem.free m0 b lo hi = Some m2 -> J m2 /\ mono lp pool k m0 m2)
-      by (intros m0 b lo hi m2 J0 Hb A; eapply js_free; eassumption).
+      by (intros m0 b lo hi m2 J0 Hb A; exact (js_free lp bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc st0 nb0 X st m0 b lo hi m2 J0 Hb A)).
     assert (Hce : forall id co, CE ! id = Some co -> (genv_cenv G) ! id = Some co)
       by exact (ObjAlloc.cenv_of lp _ (linked12_LO_beh lp H12)).
     assert (TG0 : TG lp pool k J T0).
