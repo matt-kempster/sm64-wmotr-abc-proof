@@ -752,6 +752,7 @@ proofs/WMotRRequiresA/CamStatTab.v
 proofs/WMotRRequiresA/CamStat.v
 proofs/WMotRRequiresA/Unwired/CamLive.v
 proofs/WMotRRequiresA/Unwired/MarioRest.v
+proofs/WMotRRequiresA/Unwired/MarioSurf.v
 proofs/WMotRRequiresA/Unwired/MarioOwn.v
 proofs/WMotRRequiresA/CamStep.v
 proofs/WMotRRequiresA/CamPlayTab.v
