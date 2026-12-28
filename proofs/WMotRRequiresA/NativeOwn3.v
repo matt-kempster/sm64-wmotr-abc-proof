@@ -149,6 +149,7 @@ Proof. vm_compute. reflexivity. Qed.
 Definition swd_s := Eval vm_compute in srt (SOe :: TE3) SplashNat.sd_rw [KO; KA].
 Definition spl_s := Eval vm_compute in srt (SOe :: TE3) BA.f_bhv_water_splash_spawn_droplets [].
 
+Set Default Timeout 40.
 Section KEEP3.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.
@@ -211,6 +212,10 @@ Section KEEP3.
   Proof. eapply NativeOwn.te_good; eassumption. Qed.
   Lemma chk3 : forall so si ss sp rk T s, TG T -> chk CE T so si ss sp rk s = true -> SOK lp pool k J nb0 so si ss sp rk s.
   Proof. eapply NativeOwn.chk_s; eassumption. Qed.
+  Lemma so3 : ~ In (v_s st0) ObjCensus.live12 -> Good OH._spawn_object [KO; KM; KS] KO.
+  Proof. eapply NativeOwn.so_good; eassumption. Qed.
+  Lemma tts3 : TG TE -> Good OH._try_to_spawn_object [KA; KA; KO; KM; KS] KO.
+  Proof. eapply NativeOwn.tts_good; eassumption. Qed.
   Lemma fn_oh : forall f fn, (prog_defmap OH.prog) ! f = Some (Gfun (Internal fn)) -> is_fn G f fn.
   Proof. intros f fn D. exact (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) D). Qed.
 
@@ -237,7 +242,8 @@ Section KEEP3.
   Lemma swd_ok : ~ In (v_s st0) ObjCensus.live12 -> TabF lp pool k J OH._spawn_water_droplet SplashNat.DPT.
   Proof.
     intros N12. destruct ops3 as (O1 & O2 & O3 & O4 & O5 & O6). pose proof js_tabs as JT.
-    assert (HT : TG (SOe :: TE3)) by (refine (tgc TE3 _ (snd SOe) te3x _); eapply NativeOwn.so_good; eassumption).
+    pose proof (so3 N12) as G0.
+    pose proof (tgc TE3 _ (snd SOe) te3x G0) as HT. change (TG (SOe :: TE3)) in HT.
     assert (R : Run lp pool k J SplashNat.sd_rw [KO; KA] KO).
     { refine (fun_run lp pool k J nb0 O5 O6 (fst (fst swd_s)) (snd (fst swd_s)) (snd swd_s) _ _ _ _ _); [ vm_compute; reflexivity | ].
       refine (chk3 _ _ _ _ _ (SOe :: TE3) _ HT _). vm_compute. reflexivity. }
@@ -263,7 +269,8 @@ Section KEEP3.
   Lemma par_good : Good BA._bhv_particle_loop [] KA.
   Proof.
     destruct ops3 as (O1 & O2 & O3 & O4 & O5 & O6).
-    assert (HT : TG (TSe :: TE3)) by (refine (tgc TE3 _ (snd TSe) te3x _); eapply NativeOwn.tts_good; try eassumption; exact te3).
+    pose proof (tts3 te3) as G0.
+    pose proof (tgc TE3 _ (snd TSe) te3x G0) as HT. change (TG (TSe :: TE3)) in HT.
     assert (Fn : is_fn G BA._bhv_particle_loop BA.f_bhv_particle_loop)
       by (apply (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12)); vm_compute; reflexivity).
     exact (fun_ok lp go pool k Hgo Hp Hk J O1 O2 O3 O4 nb0 Hnb O5 O6 CE Hce (TSe :: TE3) _ _ _ _ HT Fn ltac:(vm_compute; reflexivity)).
