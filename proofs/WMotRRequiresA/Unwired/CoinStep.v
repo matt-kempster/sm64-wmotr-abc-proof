@@ -87,7 +87,7 @@ Section STEP.
   Hypothesis Hk : 0 <= k < OW.NSLOT.
   Variables (st0 : vst) (nb0 : block) (X : mem -> Prop) (st : vst).
   Hypothesis Hst0 : exists s, s = st0 /\ In s vm_tab.
-  Hypothesis Hst : In st vm_tab.
+  Hypothesis Hst : exists s, s = st /\ In s vm_tab.
   Hypothesis HXt : forall g g1, Pobjc g -> Pobjc g1 ->
     (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
     (forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
@@ -187,7 +187,7 @@ Section STEP.
       + destruct HV as ((bb & Hbb & L) & L2 & K). split; [ | split ].
         * exists bb. split; [ exact Hbb | ]. rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact L | left; exact Nbc ].
         * rewrite LP; [ exact L2 | exact Hk | unfold OW.O_SIDX; lia .. ].
-        * intros n f Hf. pose proof (PollKeep.vm_depth st Hst) as D.
+        * intros n f Hf. assert (D : (List.length (v_k st) <= 8)%nat) by (destruct Hst as (s & <- & I); exact (PollKeep.vm_depth s I)).
           pose proof (proj1 (nth_error_Some (v_k st) n) ltac:(rewrite Hf; discriminate)) as D1.
           rewrite <- !Z.add_assoc. rewrite LP; [ | exact Hk | unfold OW.O_STK; lia .. ]. rewrite !Z.add_assoc. exact (K n f Hf).
       + split; [ | split; [ rewrite NB; exact Hgn | exact (conj U1 NV1) ] ].

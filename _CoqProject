@@ -698,6 +698,8 @@ proofs/WMotRRequiresA/Unwired/CoinDelay.v
 proofs/WMotRRequiresA/Unwired/CoinMid.v
 proofs/WMotRRequiresA/Unwired/CoinRun.v
 proofs/WMotRRequiresA/Unwired/CoinStep.v
+proofs/WMotRRequiresA/Unwired/CoinOwn.v
+proofs/WMotRRequiresA/Unwired/CoinKeep.v
 proofs/WMotRRequiresA/SparkNat.v
 proofs/WMotRRequiresA/CanNat.v
 proofs/WMotRRequiresA/SplashNat.v
