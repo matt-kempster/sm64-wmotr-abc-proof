@@ -199,6 +199,7 @@ void gentle(Target t){
     printf("previous gentle");p.show();printf(" below at least %.8f\n",minGap);
     assert(minGap>0);
 }
+#ifndef PIN_TURN_GEOMETRY_LIBRARY
 int main(){
     setup();
     Target cases[]={
@@ -230,3 +231,4 @@ int main(){
     }
     printf("capped rebound excluded %d of 20\n",capped);
 }
+#endif

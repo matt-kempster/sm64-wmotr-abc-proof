@@ -302,6 +302,7 @@ void sensitivity(){
             kind,count[0],count[1],count[2],count[3],count[4],count[5],m,n,groups,a,b);
     }
 }
+#ifndef PIN_SHIFT_FLIGHT_LIBRARY
 int main(int argc,char**argv){
     init();indexCeilings();
     if(argc>1&&string(argv[1])=="vary"){sensitivity();return 0;}
@@ -327,3 +328,4 @@ int main(int argc,char**argv){
     }
     for(int i=0;i<n;i++)data[i].dump(40+i*25);
 }
+#endif
