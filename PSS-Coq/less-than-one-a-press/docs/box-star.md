@@ -14,6 +14,8 @@ This is an **inner cuboid**. In this model every point in it passes both the att
 
 ## Why the third rise matters
 
+The [height and action study](near-finish.md) tests this target against the 8.097-unit controller pass. All 3,037,375 static floor queries over a box enclosing the low target selected the platform. Reaching freefall through the slide timer would have to happen earlier.
+
 The box is centered at X −6385, Z 5770. Its bottom interaction plane is at Y −4210. Mario’s normal hitbox reaches 160 above his feet. To break the box, his feet must reach at least −4370. The first three ground-pound rises give him 20, then 18, then 16, for 54 total. Although he moves up, his stored vertical velocity is already −50, which lets the game classify the contact as an attack.
 
 The star waits until after its appearance cutscene before it can be grabbed. Mario needs to remain high enough for it. Count only updates where Mario runs, starting at 1 on the first Z input. Let *k* be the first rise after which the hitboxes overlap.

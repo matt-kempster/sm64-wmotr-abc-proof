@@ -123,6 +123,8 @@ void checkTrace(){
     int top=INT_MIN,road=INT_MIN,flat=INT_MIN,last=0,count=0;
     float v=0;
     map<int,float> rates;
+    struct Sample {int s,id; double y,z,v;};
+    vector<Sample> samples;
     int maxY=INT_MIN,firstZ=INT_MIN;
     while(getline(f,line)){
         vector<string> row;istringstream in(line);string token;
@@ -133,6 +135,7 @@ void checkTrace(){
         v=max(v,abs(stof(row.at(8))));
         if(stof(row.at(6))>=-4169)last=s;
         count++;
+        samples.push_back({s,id,stod(row.at(6)),stod(row.at(7)),abs(stod(row.at(8)))});
         if(finalRoad.count(id)){
             second.insert(id);
             road=max(road,score(t,10,false));
@@ -197,6 +200,27 @@ void checkTrace(){
         if(shortfall<least){least=shortfall;witness=id;}
     }
     assert(least>277&&witness==1446);
+    // Separate the measured height from the highest vertex on a
+    // triangle. Which sampled departure has the smallest speed gap?
+    double missing=1e9;
+    int cutoff=0,eligible=0,near=0;
+    for(auto a:samples){
+        if(a.y> -3834)cutoff=a.s;
+        if(a.s>=3822&&a.s<=3897){
+            assert(a.y<=-3135&&a.z<=low);
+            eligible++;
+        }
+        int n=0;
+        for(int k=30;k<=200;k++)if(law[k]+2*a.y+4>=-4424*2)n=k;
+        if(n==0)continue;
+        double z=min(double(farZ),max(double(low),a.z))-clamp(a.z-entry,0.,double(exitZ-entry));
+        double needed=(project(5653)-z-34)/n-2-.153*(n+1)*.5;
+        double gap=needed-max(40.,a.v+11);
+        if(gap<missing){missing=gap;near=a.s;}
+        if(a.s==3831)printf("sample %d on %d Y %.6f n %d need %.6f short %.6f\n",a.s,a.id,a.y,n,needed,gap);
+    }
+    printf("live cutoff %d, capped region %d samples, smallest deficit %.6f on %d\n",cutoff,eligible,missing,near);
+    assert(cutoff==3878&&eligible==76&&near==3831&&missing>10.88);
     printf("all earlier supports Y <= %d Z <= %d min margin %.4f on %d\n",maxY,firstZ,least,witness);
 }
 }

@@ -40,6 +40,8 @@ These figures give Mario 120 units of positive Z movement per update, in additio
 
 ## From 1033 through the earlier bend
 
+The [joint study](../../docs/near-finish.md) distinguishes the best vertex from Mario’s actual height. On sample 3831 the flight allowance falls to 48 updates and the speed requirement rises to more than +123.814. The calculator prints the 44 integer pairs in the Rocq check. It rounds the initial allowance up to a whole unit, uses a generous duration of floor((2Y + 13919) / 150) at the highest vertex, then rounds the mean allowance up again after adding 2 + 0.08 × (duration + 1).
+
 There are 44 more grounded supports in the recorded branch. The start on each can be as high as its highest vertex and every one lies before Z −1300. Even granting vertical launch speed +28, without a rebound the flight can last at most 47 updates at the target height. At 120 Z per update that leaves a deficit of more than 579. A jump kick at +20 lasts at most 44, leaving more than 939.
 
 For the longer flights with a possible bounce, I used the fastest recorded speed magnitude on each triangle plus an allowance of 11 for the departure. The air envelope starts at least at 40 and grows by 0.153 per update, with another two units of displacement per update for ten units of perpendicular steering and rounding. These speed assumptions matter. A fresh charge or larger stored velocity on the same floor can escape this test. Even with the timer ignored the smallest gap is **277.35** on 1446, allowing 50 airborne updates. The recorded speed there is +101.931473 and the generous departure allowance gives +112.931473. The calculated requirement on that floor is above +118.4785 within this model.

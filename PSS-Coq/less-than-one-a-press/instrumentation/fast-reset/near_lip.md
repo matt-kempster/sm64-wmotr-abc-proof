@@ -48,6 +48,12 @@ There is a stronger directional restriction when Mario leaves over a side facing
 
 The bounds increase with the number of available movements because all weights are nonnegative. The first 17 still cannot cover 203. At update 18, reaching +60 requires at least **+37⅓ initial vertical speed**. This is only a necessary condition. This longer comparison assumes uninterrupted ordinary motion, a fixed facing, no corrections, no wind, no further action before Z, and the same arithmetic allowances. It does not exclude entering from farther up the course, carrying a different heading through a collision, or a later grab after breaking the box another way.
 
+## Can the slide timer see the death plane under the box?
+
+The game requires a floor gap over 500 as well as a timer above 30. I checked integer X from −6502 to −6268, Y from −4424 to −4370 and Z from 5653 to 5887, including the boundaries. All **3,037,375** static queries selected 1805 or 1808 at −4484. At these heights the largest gap is 114. Mario would have to switch earlier, carry an unusual floor reading or use a different transition.
+
+The slide kick resets its timer on the rebound. Even granting a 79-unit landing correction, by the next eligible check it has lost at least 479 units from launch. See the [joint study](../../docs/near-finish.md) for the Rocq bounds and their scope.
+
 ## Reproduce
 
 From the PSS proof directory in Ubuntu-24.04 with the existing local surface table, run

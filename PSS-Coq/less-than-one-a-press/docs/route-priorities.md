@@ -129,7 +129,7 @@ The longer supported approach to the +315.642700 exit narrows to 1041 or 1045 un
 
 A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.
 
-**Next test**  Try a walking punch off the platform lip. Measure height and movement back toward the box together, then try Z only once freefall begins. Track the box’s own star through pickup.
+**Next test**  Look upstream for an action change that puts Mario in freefall while he is still moving toward the box. The [edge and timer checks](near-finish.md) rule out the ordinary +26 punch release under the modeled steering limits. A closer release, a new collision or a different source of lift would reopen this approach.
 
 [The finish platform](https://pss-route-wiki.tra38.chatgpt.site/#spot/rollout) · [The platform lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/stored) · [One ground pound beside the box](https://pss-route-wiki.tra38.chatgpt.site/#spot/onez) · [A second pound from the box top](https://pss-route-wiki.tra38.chatgpt.site/#spot/twoz) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [A slide kick after the break](https://pss-route-wiki.tra38.chatgpt.site/#spot/rebound) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 

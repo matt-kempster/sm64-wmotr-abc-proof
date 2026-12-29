@@ -141,9 +141,41 @@ void outward(){
         if(n<=17)assert(best<187);
     }
 }
+// A death-plane reading could clear the slide timer with a small
+// physical drop. Check every truncated query in a closed outer box
+// covering the entire low ground-pound target, including its corners.
+void timerFloor(){
+    long long count=0;
+    set<int> surfaces;
+    for(int x=-6502;x<=-6268;x++)for(int z=5653;z<=5887;z++)
+    for(int y=-4424;y<=-4370;y++){
+        float h;
+        int t=floorAt(x,y,z,h);
+        assert(live(t)&&h==deck&&y-h<=114);
+        surfaces.insert(t);
+        count++;
+    }
+    printf("target %lld queries, static floor %.0f, supports",count,deck);
+    for(int t:surfaces)printf(" %d",t);
+    puts("");
+    // Count the fresh 30 updates after the first slide-kick bounce.
+    // Ignore descent on the impact quarter and permit a +79 snap.
+    int y=0,vy=12,high=INT_MIN;
+    for(int i=1;i<=100;i++){
+        int next=max(-75,vy-2);
+        if(next<0){
+            int twice=2*(y+79),v=-next;
+            for(int j=1;j<=30;j++){twice+=v;v=max(-150,v-4);}
+            assert(v<0);high=max(high,twice);
+        }
+        y+=vy;vy=next;
+    }
+    assert(high== -958);
+    printf("best slide kick at timer check %.1f\n",high*.5);
+}
 int main(){
     init();indexCeilings();
     Region r;r.check();
     bounce(r,"slide",0,4);bounce(r,"slide-kick",12,2);
-    punch(r);outward();
+    punch(r);outward();timerFloor();
 }

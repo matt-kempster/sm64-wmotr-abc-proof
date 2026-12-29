@@ -149,4 +149,5 @@ proofs/PinLate.v
 proofs/PinShift.v
 proofs/PinFeed.v
 proofs/BoxStar.v
+proofs/NearFinish.v
 proofs/MainTheorem.v

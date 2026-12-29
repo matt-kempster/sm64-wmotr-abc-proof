@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Why the 8.097 pass stays too low](near-finish.md)** The closest early departure in this screen is sample 3831. Even at the best heading, its 48-update allowance calls for more than +123.814 launch speed under the calculator assumptions. The recorded slide has +101.931.
+
 **[BBMaths’ ground-pound target](box-star.md)** Judge the position just before pressing Z. The low, stationary finish needs Y −4424 to below −4370 and a rounded horizontal distance below 117 under the ordinary pickup clock. The controller pass on floor 1805 is 60 short vertically. The [floor 982 return to Rory’s corner](pin-feed.md) remains open, with a new direct-flight exclusion and separate speed requirements for the elevated approaches.
 
 **[Rory’s corner with the smaller wall check](pin-shift.md)** The calculator found a +291.016 flight to the box’s hit area after a 1585 rebound. Landing position has some room, but facing and sideways velocity are tight. The arch approach can catch both walls on the first quarter and still fail to get off the road. The faster landing is supplied.
