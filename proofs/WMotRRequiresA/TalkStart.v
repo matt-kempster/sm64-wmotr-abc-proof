@@ -120,7 +120,7 @@ Proof using All.
   pose proof (hold_v ge m v H R) as HV. pose proof (near_unl v HV T N) as NU. destruct RS as [St Q | -> N1 -> -> -> NS St Y].
   - assert (K : HK ge m m') by (apply (mf_hk ge bm m m' km F U Rk G Mo); intros p2 m2 k X1 X2 X3 X4; exact (St p2 m2 k (conj X1 (conj X2 (conj X3 X4))))).
     exact (ema_quietK ge bm m m' km v H M R A U Rk G Mo F W a st sx sz ox oz tm S K T NU Q).
-  - pose proof (mf_hk0 ge bm m m' km F U Rk G Mo) as K. destruct B as (Ms & _).
+  - pose proof (mf_hk0 ge bm m m' km (MarioFoot.mf_b _ _ _ _ (MarioFoot.mf_z _ _ _ _ F)) U Rk G Mo) as K. destruct B as (Ms & _).
     refine (start_more ge m m' K A TALKED v st sx sz (v_ox v) (v_oz v) _ H M R S T NU NS N1 N Y _).
     + intros p2 m2 k (P2 & _) _ _ _ I2. assert (p2 = pool) as -> by (destruct Ms as (P1 & _); congruence).
       rewrite (one_bud ge m v R HV pool k0 k P2 IR I2). exact St.
