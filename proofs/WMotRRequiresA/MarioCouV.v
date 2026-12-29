@@ -122,7 +122,7 @@ Proof.
     { intros L. apply LA in L. assert (L1 : Mem.load Mint32 g1 pool (oo + 340) = Some (Vint Int.zero)).
       { destruct T as [T | (a & p & _ & _ & _ & (_ & _ & T))]; [ | exact T ].
         change (forall off0, In off0 [332; 396; 340] -> Mem.load Mint32 g1 pool (oo + off0) = Mem.load Mint32 mA pool (oo + off0)) in T.
-        rewrite (T 340 ltac:(cbn [In]; auto)). exact L. }
+        rewrite (T 340 (or_intror (or_intror (or_introl eq_refl)))). exact L. }
       apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U1); [ | exact L1 ].
       intros i Hi. cbn [size_chunk] in Hi. split; [ exact (not_eq_sym Nbp) | intros (_ & Q); unfold OW.O_CMD in Q; lia ]. }
     apply (I0 _ R0); [ | exact PG | exact T0 ]. destruct T as [T | (a & p & Nap & L1 & L2 & _)].
