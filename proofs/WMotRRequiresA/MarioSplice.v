@@ -13,9 +13,8 @@ From SM64.Proofs Require Import HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld SurfXf BhvStep.
 Import ListNotations.
 Local Open Scope Z_scope.
-Module OW := ObjWorld.
 Set Default Timeout 120.
-Definition Yok (f : float32) : Prop := is_finite 24 128 f = true /\ Float32.cmp Cle f OW.MY_HI = true /\ Float32.cmp Cle OW.MY_LO f = true.
+Definition Yok (f : float32) : Prop := is_finite 24 128 f = true /\ Float32.cmp Cle f ObjWorld.MY_HI = true /\ Float32.cmp Cle ObjWorld.MY_LO f = true.
 
 (* ---- 1. his state's y is in the slot table's bounds ---- *)
 Local Transparent Float32.cmp Float32.compare.
@@ -27,7 +26,7 @@ Qed.
 Lemma y_ok : forall c, budget_ok c -> Yok (c_posy c).
 Proof.
   intros c Hc. pose proof (budget_ok_y c Hc) as Hi. destruct Hc as ((F & _ & _ & Lo & _) & _). unfold PHI_YMAX, PHI_K, PHI_A in Hi.
-  destruct OW.my_bounds_real as (Hh & Fh & Hl & Fl). split; [ exact F | split; apply real_cle; try assumption ].
+  destruct ObjWorld.my_bounds_real as (Hh & Fh & Hl & Fl). split; [ exact F | split; apply real_cle; try assumption ].
   - rewrite Hh. lra.
   - rewrite Hl. exact Lo.
 Qed.

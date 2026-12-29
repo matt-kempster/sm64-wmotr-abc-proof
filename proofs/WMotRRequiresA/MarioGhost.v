@@ -13,11 +13,6 @@ From SM64.Proofs.WMotRRequiresA Require MarioPhi MarioCopyOw.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
-Module OW := ObjWorld.
-Module OLP := object_list_processor.
-Module MR := MarioRaw.
-Module MC := MarioCopyOw.
-Module MN := MarioEnd.
 Set Default Timeout 120.
 
 (* ---- 1. a body whose stores are of temps read from halfwords and floats: no pointer stored, nothing allocated or freed ---- *)
@@ -71,19 +66,19 @@ Proof.
   rewrite PTree.gsspec in H. destruct (peq x y); [ injection H as <-; reflexivity | exact (IH x v H) ].
 Qed.
 Definition half (t : type) : bool := match t with Tint I16 _ _ | Tfloat Ctypes.F32 _ => true | _ => false end.
-Lemma copy_nv : forall P G m t m' vr, eval_funcall function_entry2 G m (Internal OLP.f_copy_mario_state_to_object) [] t m' vr -> SM P m m'.
+Lemma copy_nv : forall P G m t m' vr, eval_funcall function_entry2 G m (Internal object_list_processor.f_copy_mario_state_to_object) [] t m' vr -> SM P m m'.
 Proof.
   intros P G m t m' vr H. inv H. match goal with K : function_entry2 _ _ _ _ _ _ _ |- _ => inv K end.
-  match goal with K : alloc_variables _ _ _ _ _ _ |- _ => cbn [fn_vars OLP.f_copy_mario_state_to_object] in K; inv K end.
+  match goal with K : alloc_variables _ _ _ _ _ _ |- _ => cbn [fn_vars object_list_processor.f_copy_mario_state_to_object] in K; inv K end.
   match goal with K : Mem.free_list _ _ = Some _ |- _ => cbn in K; injection K as <- end.
   match goal with K : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ =>
-    refine (proj1 (flat_run P (map fst (filter (fun p => half (snd p)) (fn_temps OLP.f_copy_mario_state_to_object))) _ _ _ _ _ _ _ _ _ K _ _)) end; [ vm_compute; reflexivity | ].
-  intros x v _ L b o ->. match goal with K : bind_parameter_temps _ _ _ = Some _ |- _ => change (Some (create_undef_temps (fn_temps OLP.f_copy_mario_state_to_object)) = Some le1) in K; injection K as <- end.
-  discriminate (undef_np (fn_temps OLP.f_copy_mario_state_to_object) _ _ L).
+    refine (proj1 (flat_run P (map fst (filter (fun p => half (snd p)) (fn_temps object_list_processor.f_copy_mario_state_to_object))) _ _ _ _ _ _ _ _ _ K _ _)) end; [ vm_compute; reflexivity | ].
+  intros x v _ L b o ->. match goal with K : bind_parameter_temps _ _ _ = Some _ |- _ => change (Some (create_undef_temps (fn_temps object_list_processor.f_copy_mario_state_to_object)) = Some le1) in K; injection K as <- end.
+  discriminate (undef_np (fn_temps object_list_processor.f_copy_mario_state_to_object) _ _ L).
 Qed.
-Lemma raw_nv : forall P G le m t le' m' out p, exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> le ! OLP._particleFlags = Some (Vint p) -> SM P m m'.
+Lemma raw_nv : forall P G le m t le' m' out p, exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> le ! object_list_processor._particleFlags = Some (Vint p) -> SM P m m'.
 Proof.
-  intros P G le m t le' m' out p H L. refine (proj1 (flat_run P [OLP._particleFlags] _ _ _ _ _ _ _ _ _ H _ _)); [ vm_compute; reflexivity | ].
+  intros P G le m t le' m' out p H L. refine (proj1 (flat_run P [object_list_processor._particleFlags] _ _ _ _ _ _ _ _ _ H _ _)); [ vm_compute; reflexivity | ].
   intros x v X Lx b o ->. cbn [existsb] in X. rewrite orb_false_r in X. apply Pos.eqb_eq in X. subst x. rewrite L in Lx. discriminate Lx.
 Qed.
 
@@ -116,31 +111,31 @@ Hypothesis Hsq : sqrtf_spec.
 Hypothesis Hsqf : sqrtf_float.
 Hypothesis SV : SqrtIeee.sqrtf_ieee.
 
-Notation Xt := (MC.Xt lp).
+Notation Xt := (MarioCopyOw.Xt lp).
 Notation scr := (BhvStep.scr_b lp).
 Notation Pobjc := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off).
 Lemma scrs : forall b, scr b -> SafeB b.
 Proof. exact (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)). Qed.
 Section SYMS.
 Variables pool la fl bpg gol gmo bco bcc bnp bsp : block.
-Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
-Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
-Hypothesis Hf : Genv.find_symbol G OLP._gFreeObjectList = Some fl.
+Hypothesis Hp : Genv.find_symbol G object_list_processor._gObjectPool = Some pool.
+Hypothesis Hl : Genv.find_symbol G object_list_processor._gObjectListArray = Some la.
+Hypothesis Hf : Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl.
 Hypothesis Hb : Genv.find_symbol G area._gObjParentGraphNode = Some bpg.
-Hypothesis Hgl : Genv.find_symbol G OLP._gObjectLists = Some gol.
-Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
-Hypothesis Hco : Genv.find_symbol G OLP._gCurrentObject = Some bco.
+Hypothesis Hgl : Genv.find_symbol G object_list_processor._gObjectLists = Some gol.
+Hypothesis Hmo : Genv.find_symbol G object_list_processor._gMarioObject = Some gmo.
+Hypothesis Hco : Genv.find_symbol G object_list_processor._gCurrentObject = Some bco.
 Hypothesis Hcc : Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc.
 Hypothesis Snp : Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp.
 Hypothesis Ssp : Genv.find_symbol G surface_load._sSurfacePool = Some bsp.
-Notation CALL := (MN.CALL lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp Xt).
+Notation CALL := (MarioEnd.CALL lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp Xt).
 
 Variables (PB : block) (no so : ptrofs) (k0 : Z) (rs : list (list Z)) (m0 m m' : mem) (vs : list val) (t : trace) (vr : val).
 Hypothesis C : CALL PB no so k0 rs m0 m.
 Hypothesis Ev : eval_funcall function_entry2 G m (Internal mario.f_execute_mario_action) vs t m' vr.
-Notation oo := (k0 * OW.OSZ).
+Notation oo := (k0 * ObjWorld.OSZ).
 
-Hypothesis RV : MC.RVK lp bm bc oc0 SafeB pool bcc k0 m0 m.
+Hypothesis RV : MarioCopyOw.RVK lp bm bc oc0 SafeB pool bcc k0 m0 m.
 
 Lemma act_phi : mem_ok_lp bm MWF m' /\ RenderKeep.phiw lp bm m' /\ a_down_real bm m' = false.
 Proof using All.
@@ -155,16 +150,16 @@ Proof using All.
   exact (conj A2 (conj A3 (conj A5 (conj A6 (conj A7 A8))))).
 Qed.
 
-Theorem turn_ghost : forall le t1 le' m2 out t2 m3 vr3 p, MR.MID lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k0 m' ->
-  le ! OLP._particleFlags = Some (Vint p) ->
+Theorem turn_ghost : forall le t1 le' m2 out t2 m3 vr3 p, MarioRaw.MID lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k0 m' ->
+  le ! object_list_processor._particleFlags = Some (Vint p) ->
   exec_stmt function_entry2 G empty_env le m' MarioTurn.RAW t1 le' m2 out ->
-  eval_funcall function_entry2 G m2 (Internal OLP.f_copy_mario_state_to_object) [] t2 m3 vr3 ->
+  eval_funcall function_entry2 G m2 (Internal object_list_processor.f_copy_mario_state_to_object) [] t2 m3 vr3 ->
   exists x, Pobjc x /\ Mem.nextblock x = Mem.nextblock m3 /\ Mem.unchanged_on (BhvStep.Pfr pool oo bcc) x m3 /\ BhvStep.nvB scr x m3
-    /\ exists st0, In st0 BhvVM.vm_tab /\ BhvVM.v_s st0 = OW.MARIOS /\ BhvStep.Vo lp pool oo x st0.
+    /\ exists st0, In st0 BhvVM.vm_tab /\ BhvVM.v_s st0 = ObjWorld.MARIOS /\ BhvStep.Vo lp pool oo x st0.
 Proof using All.
   intros le t1 le' m2 out t2 m3 vr3 p Mi Lp X1 X2.
-  assert (Rk0 : 0 <= k0 < OW.NSLOT) by (eapply MC.rk0; exact C).
-  destruct (MC.turn_x lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hls Hdma Hdma_anim Hsq Hsqf SV pool la fl bpg gol gmo bco bcc bnp bsp Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Ssp PB no so k0 rs m0 m m' vs t vr C Ev RV
+  assert (Rk0 : 0 <= k0 < ObjWorld.NSLOT) by (eapply MarioCopyOw.rk0; exact C).
+  destruct (MarioCopyOw.turn_x lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hls Hdma Hdma_anim Hsq Hsqf SV pool la fl bpg gol gmo bco bcc bnp bsp Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Ssp PB no so k0 rs m0 m m' vs t vr C Ev RV
     le t1 le' m2 out t2 m3 vr3 Mi X1 X2) as (R3 & x & Rx & W & (Nx & N1 & N2 & Vx)).
   exists x. destruct act_phi as (Ok & Ph & Ad).
   assert (T3 : forall P, SM P m' m3) by (intros P; exact (sm_t P _ _ _ (raw_nv P G _ _ _ _ _ _ p X1 Lp) (copy_nv P G _ _ _ _ X2))).
@@ -177,14 +172,14 @@ Proof using All.
     + intros gp Cg Sg. refine (proj1 (Tx _ _)). intros b (s & _ & Sb). exact (Sg s b Sb).
     + pose proof Mi as ((rs1 & Q1) & _). pose proof Q1 as [_ _ _ Qm _ _ _ _ _ _ _ _ _].
       assert (Gn : Ple (Genv.genv_next G) (Mem.nextblock m')) by (destruct Ph as (_ & _ & _ & (Z0 & _) & _); exact Z0).
-      assert (Ne : forall i b, Genv.find_symbol G i = Some b -> i <> OLP._gObjectPool -> b <> pool) by (intros i b S N ->; exact (N (Genv.genv_vars_inj G _ _ S Hp))).
-      assert (Kp : forall i b ch z, Genv.find_symbol G i = Some b -> i <> OLP._gObjectPool -> Mem.load ch x b z = Mem.load ch m' b z).
+      assert (Ne : forall i b, Genv.find_symbol G i = Some b -> i <> object_list_processor._gObjectPool -> b <> pool) by (intros i b S N ->; exact (N (Genv.genv_vars_inj G _ _ S Hp))).
+      assert (Kp : forall i b ch z, Genv.find_symbol G i = Some b -> i <> object_list_processor._gObjectPool -> Mem.load ch x b z = Mem.load ch m' b z).
       { intros i b ch z S N. apply (SurfXf.fr_load _ _ _ _ _ _ Rt (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) Gn)). intros j _ (Eb & _). exact (Ne i b S N Eb). }
       destruct W as (p1 & l1 & f1 & gol1 & gmo1 & sdp & gdi & rs2 & fs & Z1 & _ & _ & _ & Z5 & _ & _ & W). rewrite Hp in Z1. injection Z1 as <-. rewrite Hmo in Z5. injection Z5 as <-.
-      destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & _ & Lg & Lb & _).
+      destruct (ObjWorld.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & _ & Lg & Lb & _).
       rewrite (Kp _ _ _ _ Hmo ltac:(vm_compute; discriminate)) in Lg. rewrite (Kp _ _ _ _ Hbm ltac:(vm_compute; discriminate)) in Lb.
       exact (eq_trans Lb (eq_trans (eq_sym Lg) Qm)).
-  - apply (unch_back (MC.HOLE pool k0) scr _ m3 x Rx (conj N2 (eq_sym Nx))). intros b z (_ & H) (Eb & D). apply H. split; [ exact Eb | unfold OW.O_CMD, OW.O_STK; lia ].
+  - apply (unch_back (MarioCopyOw.HOLE pool k0) scr _ m3 x Rx (conj N2 (eq_sym Nx))). intros b z (_ & H) (Eb & D). apply H. split; [ exact Eb | unfold ObjWorld.O_CMD, ObjWorld.O_STK; lia ].
   - exact (conj N2 Vx).
 Qed.
 End SYMS.

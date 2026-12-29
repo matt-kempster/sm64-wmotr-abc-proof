@@ -578,7 +578,7 @@ Section DB.
     - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
       + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
-      + intros j _ R. rewrite (runs_d j OW.REDS) in R. split; [ exact R | apply Kd; sd ].
+      + intros j s0 _ _ R. rewrite (runs_d j s0) in R. split; [ exact R | apply Kd; sd ].
       + apply OW.pty_same; intros j; apply Kd; sd.
     - (* FLG (2026-12-25): oFlags, field 1 *)
       intros k Hk. apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
@@ -589,12 +589,13 @@ Section DB.
       apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
       split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P) | apply Kd; sd ] ].
     - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
-      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | | exact Cfix ].
       + intros k id _. apply runs_d.
       + intros k _ a Ha. rewrite <- !Z.add_assoc. apply Kd; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sd.
       + intros k. apply Kd; sd.
       + intros k. apply Kd; sd.
       + intros k _. unfold OW.O_SCALEY. apply Kd; sd.
+      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s _ _; split; [ | split ]; apply Kd; sd ].
   Qed.
 End DB.
 

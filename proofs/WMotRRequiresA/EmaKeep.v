@@ -74,7 +74,7 @@ Qed.
 Lemma bh3_k : OW.bh3_ok ge m -> OW.bh3_ok ge m'.
 Proof.
   assert (C : forallb (fun s => existsb (Pos.eqb s) MF.mf_ids) OW.BH3 = true) by (vm_compute; reflexivity).
-  intros H id I. destruct (H id I) as (b & v & S & L). exists b, v. split; [ exact S | ].
+  intros H id I. destruct (H id I) as (b & v & S & L & V). exists b, v. split; [ exact S | split; [ | exact V ] ].
   rewrite (gk id b Mint32 0 (proj1 (forallb_forall _ _) C id I) S). exact L.
 Qed.
 Lemma at_k : forall k, 0 <= k < OW.NSLOT -> OW.bhv_at ge pool m k -> OW.bhv_at ge pool m' k.

@@ -771,7 +771,7 @@ Section OWK.
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24) *)
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS pool gmo S1 S5)); [ | | exact Cmc ].
-      + intros j _ R. rewrite (runs_eq ge pool Kp j OW.REDS) in R. split; [ exact R | apply Kp; sk_side ].
+      + intros j s0 _ _ R. rewrite (runs_eq ge pool Kp j s0) in R. split; [ exact R | apply Kp; sk_side ].
       + apply OW.pty_same; intros j; apply Kp; sk_side.
     - (* FLG (2026-12-25) *)
       intros k Hk. exact (KFl pool k S1 (Cfl k Hk)).
@@ -781,12 +781,13 @@ Section OWK.
       apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
       split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_eq ge pool Kp k id)) P) | apply Kp; sk_side ] ].
     - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
-      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | | exact Cfix ].
       + intros k id _. exact (runs_eq ge pool Kp k id).
       + intros k _ a Ha. rewrite <- !Z.add_assoc. apply Kp; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sk_side.
       + intros k. unfold OW.O_PARENT, OW.O_BHV. apply Kp; sk_side.
       + intros k. unfold OW.O_PARENT, OW.O_BHV. apply Kp; sk_side.
       + exact (KRs pool S1).
+      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; exact (runs_eq ge pool Kp k s) | intros s _ _; split; [ | split ]; apply Kp; sk_side ].
   Qed.
 
   Theorem obj_w_slots_c : forall (ge : genv) bm,

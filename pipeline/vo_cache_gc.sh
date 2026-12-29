@@ -58,6 +58,15 @@ for used, size, e in entries:
         removed += 1; freed += size
     except OSError:
         pass
+ali = os.path.join(root, "alias")       # aliases of entries that are gone
+for n in os.listdir(ali) if os.path.isdir(ali) else ():
+    p = os.path.join(ali, n)
+    try:
+        k = open(p).read().strip()
+        if not os.path.isdir(os.path.join(objs, k[:2], k)):
+            os.unlink(p)
+    except OSError:
+        pass
 print("vo_cache_gc: %s: kept %d entries (%.2f GB), removed %d (%.2f GB)"
       % (root, kept, total / 1e9, removed, freed / 1e9))
 EOF

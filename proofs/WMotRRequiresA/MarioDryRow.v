@@ -9,9 +9,6 @@ From SM64.Proofs Require Import RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ClearKeep NonTerWalk ObjLists TurnTab TurnRow EmaTurn MarioEnd.
 Import ListNotations.
 Local Open Scope Z_scope.
-Module OLP := object_list_processor.
-Module NW := NonTerWalk.
-Module OW := ObjWorld.
 
 Definition WAT : Z := 32 + 256 + 4096.
 Section S.
@@ -23,11 +20,11 @@ Definition PFB (pool la fl gol gmo bco bcc bnp : block) : Prop := forall PB no s
   eval_funcall function_entry2 G m (Internal mario.f_execute_mario_action) vs t m' vr ->
   exists p, vr = Vint p /\ Int.and p (Int.repr WAT) = Int.zero.
 Definition mario_dry : Prop := forall pool la fl gol gmo bco bcc bnp,
-  Genv.find_symbol G OLP._gObjectPool = Some pool -> Genv.find_symbol G OLP._gObjectListArray = Some la -> Genv.find_symbol G OLP._gFreeObjectList = Some fl ->
-  Genv.find_symbol G OLP._gObjectLists = Some gol -> Genv.find_symbol G OLP._gMarioObject = Some gmo -> Genv.find_symbol G OLP._gCurrentObject = Some bco ->
+  Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G object_list_processor._gObjectListArray = Some la -> Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
+  Genv.find_symbol G object_list_processor._gObjectLists = Some gol -> Genv.find_symbol G object_list_processor._gMarioObject = Some gmo -> Genv.find_symbol G object_list_processor._gCurrentObject = Some bco ->
   Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp ->
   PFB pool la fl gol gmo bco bcc bnp.
 Definition turns_other : Prop := TurnRow.at_syms lp (fun pool la => forall L k id m m', In L ObjLists.nt_rings -> In id TurnTab.turn_scripts -> id <> behavior_data._bhvMario ->
-  NW.FS lp bm bc oc0 SafeB pool la (NW.si L) m -> NW.at_turn lp pool la m L k id -> NW.cou lp m m' ->
-  @ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off m' /\ exists rs, OW.rings m' pool la = Some rs /\ In k (nth L rs [])).
+  NonTerWalk.FS lp bm bc oc0 SafeB pool la (NonTerWalk.si L) m -> NonTerWalk.at_turn lp pool la m L k id -> NonTerWalk.cou lp m m' ->
+  @ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off m' /\ exists rs, ObjWorld.rings m' pool la = Some rs /\ In k (nth L rs [])).
 End S.

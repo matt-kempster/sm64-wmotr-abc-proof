@@ -298,8 +298,8 @@ Section PUT.
       - exists st0, st. split; [ exact HVg | split; [ exact HQ | split; [ exact Hgen | split; [ exact Hncf | ] ] ] ].
         intros la' rs' Sl R. exact (proj1 (HXr g la' rs' HX Sl R)).
       - destruct (NS.kidc_ok c Kid) as (w & _ & _ & _ & _ & _ & Hch & Hs1 & Hs2).
-        destruct (SR.child_ok_cls c _ Hch) as (Hlive & _ & (s & Is & Es & Ei & Ek) & _).
-        exists s, s. rewrite Es. split; [ | split; [ exact (ObjFamily.Qfam_start c s Es Hlive) | split; [ exact Hs1 | split; [ exact Hs2 | ] ] ] ].
+        destruct (SR.child_ok_cls c _ Hch) as (Hlive & _ & (s & Is & Es & Ei & Ek) & Npin & _).
+        exists s, s. rewrite Es. split; [ | split; [ exact (ObjFamily.Qfam_start c s Es Hlive (fun H => Npin (SpawnOw.sink_pinned c H))) | split; [ exact Hs1 | split; [ exact Hs2 | ] ] ] ].
         + assert (Lg : forall d, d = OW.O_CMD \/ d = OW.O_SIDX -> Mem.load Mint32 g pool (j * OW.OSZ + d) = Mem.load Mint32 m pool (j * OW.OSZ + d)).
           { intros d Hd. symmetry. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ Ug (VS _ _ Hp)). intros i Hi. cbn [size_chunk] in Hi.
             split; [ exact (NE _ _ _ _ Hp Hbcc ltac:(vm_compute; reflexivity)) | ]. intros (_ & Hz).

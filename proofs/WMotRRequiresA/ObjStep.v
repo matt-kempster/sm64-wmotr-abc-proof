@@ -42,7 +42,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvS
   UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
-From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep NativeBulk NativeSpawn NativeRunTab NativeOwn TurnTab.
+From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep NativeBulk NativeSpawn NativeRunTab NativeOwn NativeOwn2 NativeObj TurnTab.
 From SM64.Proofs.WMotRRequiresA Require CtrLoop CtrCall NoAActions.
 From SM64.Proofs Require Generic.ClosedMem WMotRWorld.
 Import ListNotations.
@@ -339,6 +339,8 @@ Section STEP.
   (* the globals the spawn tree reads are SafeB (SpawnRow.gs_safe, from
      SafeB_syms_ok, like HSafeB_scr) *)
   Hypothesis HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
+  (* the sound queue is not (SafeB_syms_ok's first clause) *)
+  Hypothesis HSafeB_snd : forall b, Genv.find_symbol G SM64.Generated.audio_external._sSoundRequests = Some b -> ~ SafeB b.
   Lemma HSafeB_gs : forall x b, CensusV2.mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> SafeB b.
   Proof. intros x b Hx Hs. exact (HSafeB_gsv x b (NvTab.gsv_ptr x (SpawnBodies.sb_gs_sub x Hx)) Hs). Qed.
   Notation MWF := (MWF_real lp bm bc oc0 SafeB).
@@ -503,10 +505,16 @@ Section STEP.
   Definition xf_nr9 (XF : val -> block -> Z -> mem -> Prop) : Prop :=
     forall pool hd k g, XF hd pool k g -> StepFree.nr9 G g.
   Lemma bulk_split : forall s i f, BhvStep.nsite_in NativeSweep.bulk_sites s i f = true ->
-    BhvStep.nsite_in NativeSweep.idle_sites s i f = true \/ BhvStep.nsite_in (NativeSweep.spawn_sites ++ NativeSweep.own_sites) s i f = true.
+    BhvStep.nsite_in NativeSweep.idle_sites s i f = true \/ BhvStep.nsite_in (NativeSweep.spawn_sites ++ NativeSweep.own_sites ++ NativeSweep.own2_sites ++ NativeSweep.obj_sites) s i f = true.
   Proof using Type. intros s i f H. unfold NativeSweep.bulk_sites in H. rewrite NativeSweep.nsite_in_app in H. apply orb_prop in H. exact H. Qed.
-  Lemma run_split : forall s i f, BhvStep.nsite_in (NativeSweep.spawn_sites ++ NativeSweep.own_sites) s i f = true ->
-    BhvStep.nsite_in NativeSweep.spawn_sites s i f = true \/ BhvStep.nsite_in NativeSweep.own_sites s i f = true.
+  Lemma run_split : forall s i f, BhvStep.nsite_in (NativeSweep.spawn_sites ++ NativeSweep.own_sites ++ NativeSweep.own2_sites ++ NativeSweep.obj_sites) s i f = true ->
+    BhvStep.nsite_in NativeSweep.spawn_sites s i f = true \/ BhvStep.nsite_in (NativeSweep.own_sites ++ NativeSweep.own2_sites ++ NativeSweep.obj_sites) s i f = true.
+  Proof using Type. intros s i f H. rewrite NativeSweep.nsite_in_app in H. apply orb_prop in H. exact H. Qed.
+  Lemma own_split : forall s i f, BhvStep.nsite_in (NativeSweep.own_sites ++ NativeSweep.own2_sites ++ NativeSweep.obj_sites) s i f = true ->
+    BhvStep.nsite_in NativeSweep.own_sites s i f = true \/ BhvStep.nsite_in (NativeSweep.own2_sites ++ NativeSweep.obj_sites) s i f = true.
+  Proof using Type. intros s i f H. rewrite NativeSweep.nsite_in_app in H. apply orb_prop in H. exact H. Qed.
+  Lemma own2_split : forall s i f, BhvStep.nsite_in (NativeSweep.own2_sites ++ NativeSweep.obj_sites) s i f = true ->
+    BhvStep.nsite_in NativeSweep.own2_sites s i f = true \/ BhvStep.nsite_in NativeSweep.obj_sites s i f = true.
   Proof using Type. intros s i f H. rewrite NativeSweep.nsite_in_app in H. apply orb_prop in H. exact H. Qed.
 
   Lemma rings_unch : forall pool bcc k g m' la, Genv.find_symbol G OLP._gObjectPool = Some pool ->
@@ -1586,7 +1594,7 @@ Section STEP.
   (* 2026-12-24: BEGIN's reads (BhvStep.begin_ok).  Slot k is listed (xf_ring),
      so obj_w's bhv_w (ow_bhv) makes its oBehavior a live script's block at
      offset 0: that block's word 0 loads (scr_ok), so the pointer is valid;
-     the three scripts BEGIN compares it with load their word 0 (bh3_ok) and
+     the BH3 scripts BEGIN compares it with load their word 0 (bh3_ok) and
      are no live script (bhv_ids_n3), so none is that block *)
   Notation ld_vp := CtrLoop.ld_vp.
 
@@ -1605,7 +1613,7 @@ Section STEP.
     destruct (OW.bhv_ids_ok id Hid) as (Hs & n & Hn).
     destruct (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ C id b 0%nat _ Hb Hs Hn) as (v & Lv & _).
     exists b, Ptrofs.zero. split; [ exact L | split; [ exact (ld_vp m b v Lv) | ] ].
-    intros id3 H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3).
+    intros id3 H3. apply OW.bh3_three in H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3 & _).
     exists b3. split; [ exact Hb3 | split; [ | exact (ld_vp m b3 v3 L3) ] ].
     exact (SNE _ _ _ _ Hb3 Hb (OW.bhv_ids_n3 id id3 Hid H3)).
   Qed.
@@ -1757,7 +1765,7 @@ Section STEP.
      ghost ---- *)
   Lemma tp_gp : forall XF, xf_st XF -> xf_ring XF -> forall pool hd k st0 m m1 ch v z0,
     Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> In st0 vm_tab ->
-    v_s st0 <> OW.MARIOS -> size_chunk ch = 4 -> BhvStep.cvok (fun _ => False) ch v ->
+    v_s st0 <> OW.MARIOS -> ~ In (v_s st0) OW.sink_ids -> size_chunk ch = 4 -> BhvStep.cvok (fun _ => False) ch v ->
     (exists tv, z0 = k * OW.OSZ + 304 /\ ch = Mint32 /\ v = Vint tv
        /\ In (Int.unsigned tv) WMotRWorld.wmotr_interact_types /\ Int.unsigned tv <> WMotRWorld.INTERACT_POLE
        /\ (Int.unsigned tv = WMotRWorld.INTERACT_CANNON_BASE <-> v_s st0 = OW.CANS)
@@ -1768,7 +1776,7 @@ Section STEP.
     Mem.store ch m pool z0 v = Some m1 ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof.
-    intros XF Hxs Hxr pool hd k st0 m m1 ch v z0 Hp Hk H0 Nm Hch Hv Hc (HP & HV & HX) S.
+    intros XF Hxs Hxr pool hd k st0 m m1 ch v z0 Hp Hk H0 Nm Nsk Hch Hv Hc (HP & HV & HX) S.
     assert (Rf : forall x, x <> v_s st0 -> OW.runs G pool m k x = false).
     { intros x N. destruct (OW.runs G pool m k x) eqn:E; [ | reflexivity ].
       exfalso. apply N. symmetry. exact (proj1 (runs_Vo lp pool k m st0 x HV) E). }
@@ -1780,7 +1788,8 @@ Section STEP.
     assert (HP1 : Pobjl m1).
     { apply P_of_pc.
       apply (TyPosKeep.tp_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool k Hp Hk m m1 ch v Hch Hv z0 Hz S
-               (pc_of_P _ HP) (Rf OW.MARIOS (fun E => Nm (eq_sym E))) Hring).
+               (pc_of_P _ HP) (Rf OW.MARIOS (fun E => Nm (eq_sym E))) Hring
+               (fun s Hs => Rf s (fun E => Nsk (eq_ind s (fun x => In x OW.sink_ids) Hs _ E)))).
       destruct Hc as [(tv & E1 & E2 & E3 & Hin & Np & Ec & Tx) | (E & Ns & Nr)]; [ left | right ].
       - exists tv. split; [ exact E1 | split; [ exact E2 | split; [ exact E3 | split; [ exact Hin | split; [ exact Np | ] ] ] ] ].
         split; [ rewrite Ec; symmetry; exact (runs_Vo lp pool k m st0 OW.CANS HV) | ].
@@ -1816,7 +1825,7 @@ Section STEP.
     intros XF Hxs Hxr pool hd k st0 st m m1 i Hp Hk H0 HQ Hty HG S.
     destruct (TyPosKeep.ty_ok _ _ Hty) as (Nm & Hin & Np & Ec & Tx).
     apply (tp_gp XF Hxs Hxr pool hd k st0 m m1 Mint32 (Vint i) (k * OW.OSZ + 136 + 4 * 42) Hp Hk H0);
-      [ | reflexivity | exact I | left | exact HG | exact S ].
+      [ | exact (ObjFamily.Qfam_ns0 _ _ HQ) | reflexivity | exact I | left | exact HG | exact S ].
     - intros E. apply Nm. apply (ObjFamily.Qfam_tab (v_s st0) st OW.MARIOS); [ right; right; left; reflexivity | exact HQ | exact E ].
     - exists i. split; [ lia | split; [ reflexivity | split; [ reflexivity | split; [ exact Hin | split; [ exact Np | ] ] ] ] ].
       split; [ rewrite Ec; exact (ObjFamily.Qfam_id2 (v_s st0) st OW.CANS ltac:(right; left; reflexivity) HQ) | ].
@@ -1855,7 +1864,7 @@ Section STEP.
     assert (Ns0 : ~ In (v_s st0) OW.sp_scripts)
       by (intros Hin; exact (Ns (proj2 (ObjFamily.Qfam_sp (v_s st0) st HQ) Hin))).
     apply (tp_gp XF Hxs Hxr pool hd k st0 m m1 Mfloat32 (Vsingle f) (k * OW.OSZ + 136 + 4 * byte2 w) Hp Hk H0);
-      [ | reflexivity | exact I | right | exact HG | exact S ].
+      [ | exact (ObjFamily.Qfam_ns0 _ _ HQ) | reflexivity | exact I | right | exact HG | exact S ].
     - intros E. apply Ns0. rewrite E. exact TyPosKeep.mario_sp.
     - split; [ | split; [ exact Ns0 | ] ].
       + left. cbn [In] in Hf. lia.
@@ -2271,9 +2280,9 @@ Section STEP.
     pose proof (ss_gp XF Hxs pool hd k st0 g g1 Hp H0 HG Hss) as HG1.
     assert (Z1 : k * OW.OSZ + 160 <= k * OW.OSZ + 136 + 4 * 7 /\ k * OW.OSZ + 136 + 4 * 7 + 4 <= k * OW.OSZ + 172) by lia.
     assert (Z2 : k * OW.OSZ + 136 + 4 * 25 = k * OW.OSZ + 236) by lia.
-    assert (HG2 := tp_gp XF Hxs Hxr pool hd k st0 g1 g2 Mfloat32 (Vsingle h) (k * OW.OSZ + 136 + 4 * 7) Hp Hk H0 Nm eq_refl I
+    assert (HG2 := tp_gp XF Hxs Hxr pool hd k st0 g1 g2 Mfloat32 (Vsingle h) (k * OW.OSZ + 136 + 4 * 7) Hp Hk H0 Nm (ObjFamily.Qfam_ns0 _ _ HQ) eq_refl I
                      (or_intror (conj (or_introl Z1) (conj Ns0 Nr0))) HG1 S1).
-    exact (tp_gp XF Hxs Hxr pool hd k st0 g2 g3 Mint32 (Vint i) (k * OW.OSZ + 136 + 4 * 25) Hp Hk H0 Nm eq_refl I
+    exact (tp_gp XF Hxs Hxr pool hd k st0 g2 g3 Mint32 (Vint i) (k * OW.OSZ + 136 + 4 * 25) Hp Hk H0 Nm (ObjFamily.Qfam_ns0 _ _ HQ) eq_refl I
              (or_intror (conj (or_intror Z2) (conj Ns0 Nr0))) HG2 S2).
   Qed.
 
@@ -2408,23 +2417,23 @@ Section STEP.
       apply (UnloadRows.in_nth_concat rs i k); [ rewrite Hlen; exact Hi | exact Hk' ]. }
     destruct (BhvStep.vm_ok_Vo lp pool (k * OW.OSZ) m k eq_refl (OW.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ C k Hkc))
       as (st0 & Hst0 & HV0).
+    pose proof (nt_at_tn pool k m st0 Hnt HV0) as Ntn.
     assert (HQ0 : ObjFamily.Qfam (v_s st0) st0).
-    { apply (ObjFamily.Qfam_start (v_s st0) st0 eq_refl).
+    { apply (ObjFamily.Qfam_start (v_s st0) st0 eq_refl); [ | exact (TurnTab.tn_nsink _ Ntn) ].
       destruct (OW.ow_script _ _ _ _ _ _ _ _ _ _ _ _ C k Hkc) as (id & b & o & Hid & Hb & Lb).
       pose proof HV0 as ((b0 & Hb0 & L0) & _).
       rewrite Lb in L0. injection L0 as Eb _. subst b0.
       assert (Ei : v_s st0 = id) by (eapply Genv.genv_vars_inj; [ exact Hb0 | exact Hb ]). rewrite Ei. exact Hid. }
-    pose proof (nt_at_tn pool k m st0 Hnt HV0) as Ntn.
     pose proof (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0 Ntn) as RK.
     (* the code after it (PostKeep, PROVED 2026-12-25 from obj_w's FLG) *)
     pose proof (PostKeep.post_keep_flg lp H12 Hsq bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gsv go pool bcc k
-                  Hgo Hp Hbcc Hk st0 (Mem.nextblock m) (XF hd pool k) Hst0
+                  Hgo Hp Hbcc Hk st0 (Mem.nextblock m) (XF hd pool k) Hst0 (ObjFamily.Qfam_ns0 _ _ HQ0)
                   (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                      (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
                   (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1)) as KPOST.
     (* the code before the script loop (PreKeep, PROVED 2026-12-25) *)
     pose proof (PreKeep.pre_keep_pf lp H12 Hsq bm Hbm_sym bc oc0 SafeB Hbc_sym go pool bcc k Hgo Hp Hk Hpg Hbp st0 (Mem.nextblock m)
-                  (XF hd pool k) Hst0
+                  (XF hd pool k) Hst0 (ObjFamily.Qfam_ns0 _ _ HQ0)
                   (fun g la rs HXg => Hxr pool hd k g Hp Hk HXg la rs)
                   (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1)) as KPRE.
     pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb st0 (XF hd pool k)
@@ -2502,23 +2511,35 @@ Section STEP.
                   (rest_g XF Hxs Hxr Hxp go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hpg Hbp Hk Hst0)
                   (NativeDone.done_keep lp H12 bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m)
                      (XF hd pool k) Hsq Hbm_sym Hbc_sym Hoc0 Hgo (xf_bm XF Hxs pool hd k Hp)
-                     (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ NativeSweep.bulk_sites NativeSweep.idle_sites (NativeSweep.spawn_sites ++ NativeSweep.own_sites)
+                     (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ NativeSweep.bulk_sites NativeSweep.idle_sites (NativeSweep.spawn_sites ++ NativeSweep.own_sites ++ NativeSweep.own2_sites ++ NativeSweep.obj_sites)
                        bulk_split (NativeBulk.bulk_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
                         st0 (Mem.nextblock m) (XF hd pool k) Hst0
                         (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                            (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
                         (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1))
-                       (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ (NativeSweep.spawn_sites ++ NativeSweep.own_sites) NativeSweep.spawn_sites NativeSweep.own_sites run_split
+                       (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ (NativeSweep.spawn_sites ++ NativeSweep.own_sites ++ NativeSweep.own2_sites ++ NativeSweep.obj_sites) NativeSweep.spawn_sites (NativeSweep.own_sites ++ NativeSweep.own2_sites ++ NativeSweep.obj_sites) run_split
                        (NativeRunTab.run_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gs HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
                         st0 (Mem.nextblock m) (XF hd pool k) (ex_intro _ st0 (conj eq_refl Hst0)) (Hxp pool hd k Hp Hk)
                         (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                            (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
                         (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1) (Hxn pool hd k))
+                       (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ (NativeSweep.own_sites ++ NativeSweep.own2_sites ++ NativeSweep.obj_sites) NativeSweep.own_sites (NativeSweep.own2_sites ++ NativeSweep.obj_sites) own_split
                        (NativeOwn.own_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gs HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
                         st0 (Mem.nextblock m) (XF hd pool k) (ex_intro _ st0 (conj eq_refl Hst0)) (Hxp pool hd k Hp Hk)
                         (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                            (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
-                        (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1) (Hxn pool hd k)))))) as KR.
+                        (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1) (Hxn pool hd k))
+                       (BhvStep.native_res_on_split lp pool (k * OW.OSZ) bcc _ _ (NativeSweep.own2_sites ++ NativeSweep.obj_sites) NativeSweep.own2_sites NativeSweep.obj_sites own2_split
+                       (NativeOwn2.own2_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gs HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk
+                        st0 (Mem.nextblock m) (XF hd pool k) (ex_intro _ st0 (conj eq_refl Hst0)) (Hxp pool hd k Hp Hk)
+                        (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
+                           (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
+                        (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1) (Hxn pool hd k))
+                       (NativeObj.obj_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsq HSafeB_scr HSafeB_gs HSafeB_gsv HSafeB_snd go pool bcc k Hgo Hp Hbcc Hk
+                        st0 (Mem.nextblock m) (XF hd pool k) (ex_intro _ st0 (conj eq_refl Hst0)) (Hxp pool hd k Hp Hk)
+                        (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
+                           (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
+                        (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1) (Hxn pool hd k)))))))) as KR.
     destruct (BhvStep.cou_real lp H12 go pool (k * OW.OSZ) Hgo Hoc Hpg bcc Hbcc Hbp Hbg Hps sb Hsb
                 (fun E => Hsp (eq_sym E))
                 (INV go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))

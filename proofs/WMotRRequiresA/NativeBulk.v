@@ -297,11 +297,14 @@ Section BULK.
       - intros off Hin. apply Ld. cbn [size_chunk]. unfold OW.O_ACTION, OW.O_PREVACT, OW.O_TIMER, RAW_OFF in Hin. cbn [In] in Hin. lia. }
     assert (HF : OW.flg_at G pool g k2 -> OW.flg_at G pool g1 k2).
     { apply (PR.h_flg lp pool k2 FlagR _ B1 B3 g g1 C). unfold FlagR. intros; lia. }
+    assert (HTm : OW.runs G pool g k2 OW.WSPL = true ->
+        Mem.load Mint32 g1 pool (k2 * OW.OSZ + OW.O_TIMER) = Mem.load Mint32 g pool (k2 * OW.OSZ + OW.O_TIMER))
+        by (intros _; apply Ld; unfold OW.O_TIMER, RAW_OFF; cbn [size_chunk]; lia).
     assert (KF : SlotHole.fb0 g1 pool (k2 * OW.OSZ) = SlotHole.fb0 g pool (k2 * OW.OSZ)).
     { unfold SlotHole.fb0. rewrite Ld; [ reflexivity | unfold OW.O_FLAGS; cbn [size_chunk]; lia ]. }
     assert (HP1 : Pobjc g1).
     { refine (PR.hole_pc lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool k2 Hpool Hk2 FlagR (fun _ => False) B1 B2 B3 g g1 C HP
-        H2 KT HF KF _ (fun b (Hb : False) => False_ind _ Hb) (fun _ _ _ b (Hb : False) => False_ind _ Hb)).
+        H2 KT HF HTm KF _ (fun b (Hb : False) => False_ind _ Hb) (fun _ _ _ b (Hb : False) => False_ind _ Hb)).
       unfold FlagR. intros; lia. }
     split; [ exact HP1 | split; [ | split ] ].
     - apply (PostKeep.vo_un lp pool oc g g1 st0 (PK.vm_depth st0 Hst0)); [ | exact HV ].

@@ -207,8 +207,9 @@ Section HeightFrame.
      rendering_graph_node.c linked as TU 35).  geo_process_object calls the
      real geo_set_animation_globals on &marioObj->header.gfx.animInfo
      (RenderFlank.render_call), which advances Mario's animFrame through
-     graph_node.c's geo_update_animation_frame.  The left disjunct is a frame
-     where Mario's node is not drawn.  GOAL 1's mem_ok carry through it is
+     graph_node.c's geo_update_animation_frame.  Real frames use
+     the left disjunct, drawn or not: at the call Mario's throwMatrix points
+     into gMatStack, which seg_rest_spec forbids (TRUST 0.5).  GOAL 1's mem_ok carry through it is
      PROVED from its walked footprint (RenderFlank.render_mem_ok,
      discharging Hrender_ok below), and so is the Phi carry (2026-10-23,
      RenderKeep.render_keeps_phiw, discharging Hrender_phi below).  It is no
@@ -1559,9 +1560,11 @@ Section HeightLinked12.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
     Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
+  Lemma HSafeB_snd : forall b, Genv.find_symbol G SM64.Generated.audio_external._sSoundRequests = Some b -> ~ SafeB b.
+  Proof. intros b Hs Hb. pose proof (proj1 HSafeB_syms _ b Hs Hb) as E. vm_compute in E. discriminate E. Qed.
   (* THE TURNS.  For the scripts of TurnTab.turn_scripts but Mario's (the
-     exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole,
-     the wing cap, the bob-omb buddy) the WHOLE update is assumed, not one
+     exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole
+     and its spawner, the wing cap, the water splash, the bob-omb buddy) the WHOLE update is assumed, not one
      native call: from the memory where cur_obj_update starts for a slot
      running one of them, with the invariant AND the walk's own facts there
      (the lid rule: box and lid at home, gGfxPoolEnd in gGfxPools, the rings'
@@ -1572,6 +1575,13 @@ Section HeightLinked12.
      So Hobj_cou_t / Hobj_cou_nt ask nothing at a slot that starts in one of
      them (ObjStep.cou_row, TurnTab.row_sites), nor in the script (the normal cap) no
      listed slot runs (TurnTab.never_scripts, P10); counts: TurnRow.turn_counts.
+     NativeObj.obj_keep proves the calls of the red coin, the hidden star, the
+     cannon and the object bubble, and the yellow coin's init.  P19, P20: a red
+     coin's init reads a script word obj_w did not pin, and its count goes to
+     its parent, so obj_w has bh3_ok's word and star_par.
+     P14, P15: the splash, the spawner, the two 1-Ups and the cap are there
+     because obj_w pins their HEIGHT (ObjWorld.sink_at), so none of them makes
+     a droplet or a bubble; the walked updates never meet one of the five.
      MARIO's turn is proved (MarioTurnW.mario_turn_nt) from MarioDryRow.mario_dry:
      the particle bits his action code returns to his own update have none of
      the three water bits, whose children obj_w does not hold for. *)
@@ -1583,13 +1593,13 @@ Section HeightLinked12.
     @ObjStep.ter_row_nt lp ClearKeep.pf_on bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_on) f.
   Proof.
     intros f Tf.
-    exact (ObjStep.ter_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv f Tf Hobj_cou_t).
+    exact (ObjStep.ter_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv HSafeB_snd f Tf Hobj_cou_t).
   Qed.
   Lemma obj_step_nonterrain : mario_hole lp bm MWF Phi -> forall f, ObjStep.two f ->
     @ObjStep.step_row_nt lp ClearKeep.pf_off bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_off) ObjLoop.nt_ls f.
   Proof.
     intros Hh f Tf.
-    exact (ObjStep.step_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ f Tf
+    exact (ObjStep.step_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv HSafeB_snd _ f Tf
              (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) (Hobj_cou_nt Hh)).
   Qed.
   (* the walks' own store: gObjectCounter = <an int>.  PROVED (2026-11-03,

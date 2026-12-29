@@ -127,7 +127,7 @@ Proof.
   - exists id. split; [ exact I | exists b ]. split; [ exact Sb | ]. rewrite <- L. apply (fr_load WB m0 m _ _ _ F (gvu _ _ Hp)). intros i Hi.
     apply (wb_slot lp pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E k0 (i - oo)); [ exact Hk0 | unfold O_BHV in Hi; cbn [size_chunk] in Hi; lia | lia | right ].
     unfold ownw, ownb. unfold O_BHV in Hi. cbn [size_chunk] in Hi. lia.
-  - intros id3 I3. destruct (B5 id3 I3) as (b3 & v3 & S3 & L3). exists b3, v3. split; [ exact S3 | ].
+  - intros id3 I3. destruct (B5 id3 I3) as (b3 & v3 & S3 & L3 & V3). exists b3, v3. split; [ exact S3 | split; [ | exact V3 ] ].
     rewrite (kg m _ id3 _ _ F S3 (proj1 (forallb_forall _ _) off_bh3 id3 I3)). exact L3.
 Qed.
 

@@ -613,9 +613,12 @@ Section OWH.
        OW.rings m pool la = Some rs -> In k0 (concat rs)) ->
     (* FLG (2026-12-25): oFlags is not in SPW *)
     (OW.flg_at ge pool m k0 -> OW.flg_at ge pool m' k0) ->
+    (* 2026-12-28 (P14): nor oTimer, which obj_w reads of a water splash *)
+    (OW.runs ge pool m k0 OW.WSPL = true ->
+       Mem.load Mint32 m' pool (k0 * OW.OSZ + OW.O_TIMER) = Mem.load Mint32 m pool (k0 * OW.OSZ + OW.O_TIMER)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros bm K KS KS2 KC Kbm KSc Hin0 HFl
+    intros bm K KS KS2 KC Kbm KSc Hin0 HFl HTm
       (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
     assert (Kl := K object_list_processor._gObjectListArray la ltac:(iow) ltac:(vm_compute; reflexivity) S2).
@@ -781,7 +784,7 @@ Section OWH.
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
       + intros k i j Hk Lg Hi _ L. pose proof (Mne k Hk Lg) as Nk. left.
         rewrite <- !Z.add_assoc in L |- *. rewrite Kd in L by sd. exact L.
-      + intros j _ R. rewrite (runs_d j OW.REDS) in R. pose proof (ne_of_runs j _ R ltac:(k6)) as Nk.
+      + intros j s0 _ Es R. rewrite (runs_d j s0) in R.
         split; [ exact R | apply Kd; sd ].
       + (* bit 0 of activeFlags (fb_d) *)
         intros j _ T (f & Lf & Ef). split; [ exact (OW.pty_eq pool m m' j ltac:(apply Kd; sd) T) | ].
@@ -799,11 +802,17 @@ Section OWH.
       intros k Hk P. apply (act_f k _). apply (Cpca k Hk).
       exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P).
     - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
-      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | | exact Cfix ].
       + intros k id _. apply runs_d.
       + intros k _ a Ha. rewrite <- !Z.add_assoc. apply Kd; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sd.
       + intros k. apply Kd; sd.
       + intros k. apply Kd; sd.
       + intros k _. unfold OW.O_SCALEY. apply Kd; sd.
+      + intros k _ (F1 & F2). split.
+        * intros s Hs Ns R. rewrite runs_d in R. destruct (F1 s Hs Ns R) as (f & Lf & E). exists f. split; [ | exact E ].
+          rewrite <- Lf. apply Kd; sd.
+        * intros R. rewrite runs_d in R. destruct (F2 R) as [L | (L & b & Lc)]; [ left; rewrite <- L; apply Kd; sd | right ].
+          split; [ | exists b; rewrite <- Lc; apply Kd; sd ]. rewrite <- L.
+          destruct (Z.eq_dec k k0) as [-> | Nk]; [ exact (HTm R) | apply Kd; sd ].
   Qed.
 End OWH.

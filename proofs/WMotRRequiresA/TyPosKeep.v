@@ -96,6 +96,8 @@ Section TPB.
   Hypothesis HPOS : forall k x ch off, In x pos_scripts -> OW.runs ge pool m k x = true ->
     size_chunk ch = 4 -> In off [O_POSX; O_POSY; O_POSZ] ->
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
+  (* k0 runs none of the scripts whose height is pinned (2026-12-28) *)
+  Hypothesis Hns : forall s, In s OW.sink_ids -> OW.runs ge pool m k0 s = false.
   (* the type: kept, or k0's new one is a WMotR type tied to its script *)
   Hypothesis HTY : forall k,
     Mem.load Mint32 m' pool (k * OW.OSZ + O_INTERACT_TYPE) = Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE)
@@ -536,7 +538,8 @@ Section TPB.
     - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
       + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
-      + intros j _ R. rewrite (runs_d j OW.REDS) in R. split; [ exact R | exact (HPOS j OW.REDS Mfloat32 _ ps_red R eq_refl (proj1 (proj2 pos3))) ].
+      + intros j s0 _ Es R. rewrite (runs_d j s0) in R.
+        split; [ exact R | exact (HPOS j s0 Mfloat32 _ ltac:(destruct Es as [-> | ->]; [ exact ps_red | exact ps_pole ]) R eq_refl (proj1 (proj2 pos3))) ].
       + (* a slot whose type is new is listed and not a pole; if the new type is the
            cannon's it runs bhvCannonBarrel's script, so PCA has it active *)
         intros j Hj T F.
@@ -557,12 +560,14 @@ Section TPB.
       apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P.
       split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P) | apply Kd; sd ] ].
     - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
-      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | | exact Cfix ].
       + intros k id _. apply runs_d.
       + intros k _ a Ha. rewrite <- !Z.add_assoc. apply Kd; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sd.
       + intros k. apply Kd; sd.
       + intros k. apply Kd; sd.
       + intros k _. unfold OW.O_SCALEY. apply Kd; sd.
+      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s Hs R ].
+        assert (Nk : k <> k0) by (intros ->; rewrite (Hns s Hs) in R; discriminate R). split; [ | split ]; apply Kd; sd.
   Qed.
 End TPB.
 (* ---------------------------------------------------------------------- *)
@@ -728,6 +733,8 @@ Section TP.
     Hypothesis Rm : OW.runs G pool g k0 OW.MARIOS = false.
     Hypothesis Hring : forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la ->
       OW.rings g pool la = Some rs -> In k0 (concat rs).
+    (* 2026-12-28 (P14, P15): nor a script whose height obj_w pins *)
+    Hypothesis Hnsk : forall s, In s OW.sink_ids -> OW.runs G pool g k0 s = false.
     Hypothesis Hcase :
       (exists tv, z0 = k0 * OW.OSZ + 304 /\ ch = Mint32 /\ v = Vint tv
          /\ In (Int.unsigned tv) wmotr_interact_types /\ Int.unsigned tv <> INTERACT_POLE
@@ -1030,7 +1037,7 @@ Section TP.
     assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
     { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
-    exact (obj_w_tp g m1 G pool k0 LPs HPOS HTY Hpool bm K KS KC Kbm KSc How).
+    exact (obj_w_tp g m1 G pool k0 LPs HPOS Hnsk HTY Hpool bm K KS KC Kbm KSc How).
   Qed.
 
   Theorem tp_pc : Pc m1.

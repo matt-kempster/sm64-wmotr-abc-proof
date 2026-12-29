@@ -108,7 +108,7 @@ Proof using Hbm.
   assert (U0 : Ptrofs.unsigned (Ptrofs.repr (k0 * OW.OSZ)) = k0 * OW.OSZ) by (apply Ptrofs.unsigned_repr; unfold OW.NSLOT, OW.OSZ in *; change Ptrofs.max_unsigned with 4294967295; lia).
   assert (Kg : forall id b, existsb (Pos.eqb id) MF.mf_ids = true -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0).
   { intros id b I S. apply existsb_exists in I as (x & Ix & E). apply Pos.eqb_eq in E. subst x. exact (MF.mf_gl _ _ _ _ Fz id b Mint32 0 Ix S). }
-  pose proof (Kg OLP._gMarioObject _ ltac:(vm_compute; reflexivity) Sg) as Kgm. pose proof (Kg OLP._gCurrentObject _ ltac:(vm_compute; reflexivity) Sc) as Kcm.
+  pose proof (Kg OLP._gMarioObject gmo ltac:(vm_compute; reflexivity) Sg) as Kgm. pose proof (Kg OLP._gCurrentObject bco ltac:(vm_compute; reflexivity) Sc) as Kcm.
   destruct (Nu (eq_trans Kcm Lc) (eq_trans Kgm Lg)) as (sx & sz & Lx & Lz).
   assert (Kh : forall d, In (d, Mfloat32) FfKeepCheck.own_cells -> Mem.load Mfloat32 m' pool (k0 * OW.OSZ + d) = Mem.load Mfloat32 m pool (k0 * OW.OSZ + d))
     by (intros d I; pose proof (MF.mf_his _ _ _ _ Fz pool _ d Mfloat32 Lo I) as E; unfold MF.same in E; rewrite U0 in E; exact E).

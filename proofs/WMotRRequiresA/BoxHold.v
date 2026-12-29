@@ -216,7 +216,7 @@ Proof.
   - exists bt. split; [ exact St | ]. intros j id1 Hj. destruct (B2 j id1 Hj) as (hb & Sh & Lh). exists hb. split; [ exact Sh | ].
     exact (Kg _ _ _ _ _ St ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Lh).
   - exact Bh.
-  - intros id3 I3. destruct (B5 id3 I3) as (b3 & v3 & S3 & L3). exists b3, v3. split; [ exact S3 | ].
+  - intros id3 I3. destruct (B5 id3 I3) as (b3 & v3 & S3 & L3 & V3). exists b3, v3. split; [ exact S3 | split; [ | exact V3 ] ].
     apply (Kg _ _ _ _ _ S3); [ | exact (proj1 (forallb_forall _ _) bh3_nxi id3 I3) | exact L3 ]. apply negb_true_iff. exact (proj1 (forallb_forall _ _) LU.bh3_nbl id3 I3).
 Qed.
 Lemma bw_ow : forall m m', HK m m' -> cur m' -> KD (fun d => 524 <= d < 528) m m' -> BW lp pool bco k0 m -> BW lp pool bco k0 m'.

@@ -6,7 +6,7 @@
   python3 pipeline/lsp.py check FILE [LINE]         errors up to LINE (default: the whole file)
   python3 pipeline/lsp.py mem | stop
 
-One daemon per worktree, started on demand; it quits after 30 idle minutes, or
+One daemon per worktree (and per SM64_LSP_ID, if set), started on demand; it quits after 30 idle minutes, or
 after a request that leaves it above SM64_LSP_MAX_GB (default 6).  FILE is read
 from disk each time: after an edit only the text from the edit on is rechecked.
 The .vo files of what FILE imports must be built.  This proves nothing: only a
@@ -20,7 +20,7 @@ import glob, hashlib, json, os, re, signal, socket, subprocess, sys, threading, 
 
 ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 OPAM = os.path.expanduser(os.environ.get("OPAMROOT", "~/.opam"))
-SOCK = "/tmp/sm64-lsp-%s.sock" % hashlib.sha1(ROOT.encode()).hexdigest()[:10]
+SOCK = "/tmp/sm64-lsp-%s.sock" % hashlib.sha1((ROOT + os.environ.get("SM64_LSP_ID", "")).encode()).hexdigest()[:10]
 IDLE = 1800
 MAXGB = float(os.environ.get("SM64_LSP_MAX_GB", "6"))
 WAIT = float(os.environ.get("SM64_LSP_TIMEOUT", "540"))

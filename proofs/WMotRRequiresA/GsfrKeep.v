@@ -60,7 +60,7 @@ Lemma key6_b : In OW.BOXS key6. Proof. do 5 right. left. reflexivity. Qed.
 Lemma key6_l : In OW.LIDS key6. Proof. do 6 right. left. reflexivity. Qed.
 
 (* FLG's scripts are special (ObjVmSwap.flg_sp0) *)
-Lemma flg_key : forall s, In s OW.flg_ids -> s = OW.REDS \/ In s OW.sp_scripts.
+Lemma flg_key : forall s, In s OW.flg_ids -> s = OW.REDS \/ In s OW.sp_scripts \/ In s OW.sink_ids.
 Proof. exact ObjVmSwap.flg_sp0. Qed.
 
 Section GK.
@@ -78,6 +78,8 @@ Section GK.
   (* k0 runs no script whose slots' own fields obj_w reads *)
   Hypothesis Rr : OW.runs ge pool m k0 OW.REDS = false.
   Hypothesis Rx : forall s, In s OW.sp_scripts -> OW.runs ge pool m k0 s = false.
+  (* 2026-12-28 (P14, P15): nor of the scripts whose height obj_w pins *)
+  Hypothesis Rs : forall s, In s OW.sink_ids -> OW.runs ge pool m k0 s = false.
 
   Ltac sd := unfold win, OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
     OW.O_FLAGS, OW.O_NEXT, OW.O_PREV, OW.OSZ, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF,
@@ -509,7 +511,7 @@ Section GK.
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
       + intros k i j Hk Lg Hi _ L. pose proof (Mne k Hk Lg) as Nk. left.
         rewrite <- !Z.add_assoc in L |- *. rewrite Kd in L by sd. exact L.
-      + intros j _ R. rewrite (runs_d j OW.REDS) in R. pose proof (ne_of_runs j _ R ltac:(k6)) as Nk.
+      + intros j s0 _ Es R. rewrite (runs_d j s0) in R. pose proof (ne_of_runs j _ R ltac:(destruct Es as [-> | ->]; k6)) as Nk.
         split; [ exact R | apply Kd; sd ].
       + (* k0 is no pole or cannon *)
         intros j Hj T (f & Lf & Ef). apply (OW.pty_eq pool m m' j) in T; [ | apply Kd; sd ]. split; [ exact T | ].
@@ -520,7 +522,7 @@ Section GK.
     - (* FLG (2026-12-25): k0 runs none of the scripts *)
       intros k Hk. destruct (Z.eq_dec k k0) as [-> | Nk].
       + apply OW.flg_other. intros s Hs. rewrite (runs_d k0 s).
-        destruct (flg_key s Hs) as [-> | H]; [ exact Rr | exact (Rx s H) ].
+        destruct (flg_key s Hs) as [-> | [H | H]]; [ exact Rr | exact (Rx s H) | exact (Rs s H) ].
       + apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
         intros s _ R. rewrite (runs_d k s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
@@ -529,13 +531,15 @@ Section GK.
       apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P. assert (Nk : k <> k0) by (destruct P as [P | P]; rewrite runs_d in P; [ exact (ne_of_runs k _ P ltac:(k6)) | exact (ne_of_runs k _ P ltac:(k6)) ]). 
       split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P) | apply Kd; sd ] ].
     - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
-      apply (OW.fix_ext ge pool m m' rs); [ | | | | | exact Cfix ].
+      apply (OW.fix_ext ge pool m m' rs); [ | | | | | | exact Cfix ].
       + intros k id _. apply runs_d.
       + intros k P a Ha. assert (Nk : k <> k0) by (destruct P as [P | P]; exact (ne_of_runs k _ P ltac:(k6))).
         rewrite <- !Z.add_assoc. apply Kd; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sd.
       + intros k. apply Kd; sd.
       + intros k. apply Kd; sd.
       + intros k P. pose proof (ne_of_runs k _ P ltac:(k6)) as Nk. unfold OW.O_SCALEY. apply Kd; sd.
+      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s Hs R ].
+        assert (Nk : k <> k0) by (intros ->; rewrite (Rs s Hs) in R; discriminate R). split; [ | split ]; apply Kd; sd.
   Qed.
 End GK.
 
@@ -697,6 +701,11 @@ Section GSFR.
     pose proof (proj2 (ObjFamily.Qfam_sp (v_s st0) st HQ) Hs) as Hs'.
     pose proof (proj1 (forallb_forall _ _) sp_sub (v_s st) Hs') as K. cbv beta in K. rewrite Hgen in K. discriminate K.
   Qed.
+  Lemma Rs0 : forall s, In s OW.sink_ids -> OW.runs G pool g k0 s = false.
+  Proof.
+    intros s Hs. destruct (OW.runs G pool g k0 s) eqn:R; [ exfalso | reflexivity ].
+    pose proof (runs_st0 s R) as E. rewrite <- E in Hs. exact (ObjFamily.Qfam_ns0 _ _ HQ Hs).
+  Qed.
   Lemma Rk0 : forall s, In s key6 -> OW.runs G pool g k0 s = false.
   Proof. exact (R0 g G pool k0 Rr0 Rx0). Qed.
   Lemma coinf_st : OW.runs G pool g k0 OW.COINF = true -> v_s st = OW.COINF.
@@ -710,7 +719,7 @@ Section GSFR.
   Lemma how1 : OW.obj_w G bm g1.
   Proof.
     pose proof HP as (_ & _ & _ & _ & _ & How).
-    refine (obj_w_gen g g1 G pool k0 LK Rr0 Rx0 Hpool bm _ _ _ _ _ _ (fun la rs S R => proj1 (Hring la rs S R)) How).
+    refine (obj_w_gen g g1 G pool k0 LK Rr0 Rx0 Rs0 Hpool bm _ _ _ _ _ _ (fun la rs S R => proj1 (Hring la rs S R)) How).
     - intros id b Hin Hn Hs. apply (LXs id b Hs).
       + intros ->. vm_compute in Hn. discriminate Hn.
       + apply aw_n. apply in_or_app. right. apply in_or_app. left. exact Hin.

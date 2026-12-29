@@ -241,12 +241,15 @@ Section KEEP.
         - intros off Hin. apply Ld. unfold OW.O_ACTION, OW.O_PREVACT, OW.O_TIMER, RAW_OFF in Hin. cbn [In] in Hin. lia. }
       assert (HF : OW.flg_at G pool g km -> OW.flg_at G pool g1 km).
       { apply (PR.h_flg lp pool km PrevR _ B1 B3 g g1 CH1). unfold PrevR. intros; lia. }
+      assert (HTm : OW.runs G pool g km OW.WSPL = true ->
+        Mem.load Mint32 g1 pool (km * OW.OSZ + OW.O_TIMER) = Mem.load Mint32 g pool (km * OW.OSZ + OW.O_TIMER))
+        by (intros _; apply Ld; unfold OW.O_TIMER, RAW_OFF; cbn [size_chunk]; lia).
       assert (KF : SlotHole.fb0 g1 pool (km * OW.OSZ) = SlotHole.fb0 g pool (km * OW.OSZ)).
       { unfold SlotHole.fb0. rewrite Ld; [ reflexivity | unfold OW.O_FLAGS; cbn [size_chunk]; lia ]. }
       split; [ | split; [ exact Rng | split; [ exact Cmd | split;
         [ exact (PR.h_tsa lp pool km Hp PrevR _ g g1 CH1) | exact (PR.h_sfr lp bm pool km Hp PrevR _ g g1 CH1 Hphi) ] ] ] ].
       refine (PR.hole_pc lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym pool km Hp Rkm PrevR PV B1 B2 B3 g g1 CH1 HP
-        Hr KT HF KF _ _ _).
+        Hr KT HF HTm KF _ _ _).
       - unfold PrevR. intros; lia.
       - intros b ->. pose proof HP as ((_ & _ & HM) & _).
         assert (Lc : Mem.load Mint32 g go 0 = Some (Vptr pool (Ptrofs.repr (k * OW.OSZ)))).

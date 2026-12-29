@@ -87,7 +87,7 @@ Proof.
   exact (proj1 (Hall k Hk)).
 Qed.
 
-(* no native's allow list names the three scripts *)
+(* no native's allow list names a script of BH3 *)
 Lemma bh3_nallow : forallb (fun s => negb (existsb (Pos.eqb s) ObjFrame.allow_n)) OW.BH3 = true.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -144,7 +144,7 @@ Section BW.
     (forall s b, In s OW.BH3 -> Genv.find_symbol G s = Some b -> forall z, P b z) ->
     OW.bh3_ok G m -> OW.bh3_ok G m'.
   Proof.
-    intros P m m' U H3 H id Hin. destruct (H id Hin) as (b & v & Hs & L). exists b, v. split; [ exact Hs | ].
+    intros P m m' U H3 H id Hin. destruct (H id Hin) as (b & v & Hs & L & V). exists b, v. split; [ exact Hs | split; [ | exact V ] ].
     exact (Mem.load_unchanged_on _ _ _ _ _ _ _ U (fun i _ => H3 id b Hin Hs i) L).
   Qed.
 
@@ -157,7 +157,7 @@ Section BW.
     unfold OW.O_BHV. cbn [size_chunk]. intros i Hi. apply HP. lia.
   Qed.
 
-  (* any change off the links, the list heads, @524 and the three scripts *)
+  (* any change off the links, the list heads, @524 and the scripts of BH3 *)
   Theorem bw_unch : forall (P : block -> Z -> Prop) m m', Mem.unchanged_on P m m' ->
     Mem.valid_block m pool -> Mem.valid_block m la ->
     (forall j z, 0 <= j < OW.NSLOT ->
@@ -195,7 +195,7 @@ Section BW.
         by (apply existsb_exists; exists id; split; [ exact Hx | apply Pos.eqb_refl ]).
       rewrite T in Na. discriminate Na. }
     assert (V3 : forall s b, In s OW.BH3 -> Genv.find_symbol G s = Some b -> OW.bh3_ok G m -> Mem.valid_block m b).
-    { intros s b Hin Hs H3. destruct (H3 s Hin) as (b' & v & Hs' & L). rewrite Hs in Hs'. injection Hs' as <-.
+    { intros s b Hin Hs H3. destruct (H3 s Hin) as (b' & v & Hs' & L & _). rewrite Hs in Hs'. injection Hs' as <-.
       apply (Mem.valid_access_valid_block m Mint32 b 0).
       apply (Mem.valid_access_implies m Mint32 b 0 Readable Nonempty); [ exact (Mem.load_valid_access _ _ _ _ _ L) | constructor ]. }
     intros pool' la' rs S1 S2 R.

@@ -157,6 +157,7 @@ Section POST.
   Hypothesis Hst0' : exists s, s = st0 /\ In s vm_tab.
   Lemma Hst0 : In st0 vm_tab.
   Proof using Hst0'. destruct Hst0' as (s & <- & H). exact H. Qed.
+  Hypothesis Hnsk : ~ In (v_s st0) OW.sink_ids.
   Hypothesis Xr : forall g la rs, X g -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
     OW.rings g pool la = Some rs -> In k0 (concat rs)
     /\ (ClearKeep.pflag = true -> exists i, (i = 9 \/ i = 11)%nat /\ In k0 (nth i rs [])).
@@ -422,6 +423,9 @@ Section POST.
     assert (HF0 : OW.flg_at G pool g0 k0 -> OW.flg_at G pool gn k0).
     { apply (PR.h_flg lp pool k0 H (NvTab.PVr lp g0) B1 B3 g0 gn CHg). intros i Hi Hh. apply HP1 in Hh.
       unfold PH, PO.TH, PO.LH in Hh. lia. }
+    assert (HTm0 : OW.runs G pool g0 k0 OW.WSPL = true ->
+      Mem.load Mint32 gn pool (k0 * OW.OSZ + OW.O_TIMER) = Mem.load Mint32 g0 pool (k0 * OW.OSZ + OW.O_TIMER)).
+    { intros R. exfalso. apply Hnsk. rewrite <- Es, (proj1 (OF.runs_vo lp pool k0 g0 sg OW.WSPL HV) R). exact OW.wspl_sink. }
     assert (KF0 : SlotHole.fb0 gn pool oc = SlotHole.fb0 g0 pool oc).
     { rewrite <- (st_fb mC gn Hgr2 V2), KF, (st_fb m g Hgr Vg). unfold SlotHole.fb0.
       rewrite (TR.un_ld pool oc PO.TH g0 g Mint16signed OW.O_FLAGS (proj1 C0) V0) by (unfold OW.O_FLAGS, PO.TH; cbn [size_chunk]; intros; lia).
@@ -436,7 +440,7 @@ Section POST.
       unfold OW.sym_is, OW.MARIOS. rewrite <- Em, Sb. apply Pos.eqb_refl. }
     assert (HP2 : Pobjc gn).
     { refine (PR.hole_pc lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool k0 Hpool Hk0 H (NvTab.PVr lp g0) B1 B2 B3 g0 gn CHg Hp
-        (fun la rs Sl R => proj1 (Xr g0 la rs HX0 Sl R)) KT HF0 KF0 HG0 (fun b Hb => Hb SafeB (lcs g0 Hp)) _).
+        (fun la rs Sl R => proj1 (Xr g0 la rs HX0 Sl R)) KT HF0 HTm0 KF0 HG0 (fun b Hb => Hb SafeB (lcs g0 Hp)) _).
       intros gp Hcl Hsy b Hb. apply (Hb (fun b0 : block => gp b0 <> None)).
       split; [ intros x b0 _ Hs; exact (Hsy x b0 Hs) | split; [ intros b0 (id & _ & Hs); exact (Hsy id b0 Hs) | split ] ].
       - intros b0 Hb'. destruct (gp b0) as [[b1 d] |] eqn:E; [ | contradiction ]. exact (closed_valid_mapped _ _ _ _ _ Hcl E).
@@ -630,7 +634,7 @@ Theorem post_keep_flg : forall lp {pf : ClearKeep.PFlag}, linked12 lp -> FpuFloo
   forall go pool bcc k,
   Genv.find_symbol (lp_ge lp) BS._gCurrentObject = Some go -> Genv.find_symbol (lp_ge lp) OLP._gObjectPool = Some pool ->
   Genv.find_symbol (lp_ge lp) BS._gCurBhvCommand = Some bcc -> 0 <= k < OW.NSLOT ->
-  forall st0 nb0 (X0 : mem -> Prop), In st0 vm_tab ->
+  forall st0 nb0 (X0 : mem -> Prop), In st0 vm_tab -> ~ In (v_s st0) OW.sink_ids ->
   (forall g la rs, X0 g -> Genv.find_symbol (lp_ge lp) OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs ->
      In k (concat rs) /\ (ClearKeep.pflag = true -> exists i, (i = 9 \/ i = 11)%nat /\ In k (nth i rs []))) ->
   (forall g g1, ClearKeep.Pobjc lp bm bc oc0 SafeB g -> ClearKeep.Pobjc lp bm bc oc0 SafeB g1 ->
@@ -642,13 +646,13 @@ Theorem post_keep_flg : forall lp {pf : ClearKeep.PFlag}, linked12 lp -> FpuFloo
     (ObjInv.INVok lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X0)
     (ObjFamily.Qfam (v_s st0)).
 Proof.
-  intros lp pf H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 HS1 HS2 go pool bcc k Hgo Hpool Hbcc Hk st0 nb0 X0 Hst0 Xr Xs.
+  intros lp pf H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 HS1 HS2 go pool bcc k Hgo Hpool Hbcc Hk st0 nb0 X0 Hst0 Hnsk Xr Xs.
   assert (NE : forall id1 id2 b1 b2, Genv.find_symbol (lp_ge lp) id1 = Some b1 -> Genv.find_symbol (lp_ge lp) id2 = Some b2 ->
             Pos.eqb id1 id2 = false -> b1 <> b2)
     by (intros id1 id2 b1 b2 H1 H2 N ->; rewrite (Genv.genv_vars_inj _ _ _ H1 H2), Pos.eqb_refl in N; discriminate N).
   apply (post_keep_pf lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 HS1 HS2 go pool bcc k Hgo Hpool Hbcc Hk
            (NE _ _ _ _ Hpool Hgo ltac:(vm_compute; reflexivity)) (NE _ _ _ _ Hbcc Hpool ltac:(vm_compute; reflexivity))
-           (NE _ _ _ _ Hbcc Hgo ltac:(vm_compute; reflexivity)) st0 nb0 X0 (ex_intro _ st0 (conj eq_refl Hst0))).
+           (NE _ _ _ _ Hbcc Hgo ltac:(vm_compute; reflexivity)) st0 nb0 X0 (ex_intro _ st0 (conj eq_refl Hst0)) Hnsk).
   - exact Xr.
   - exact Xs.
 Qed.

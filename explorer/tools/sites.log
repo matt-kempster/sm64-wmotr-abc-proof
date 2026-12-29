@@ -1,104 +1,35 @@
-Chars 0 - 36 [From~Coq~Require~Import~List~S...] 0.234 secs (0.202u,0.031s)
-Chars 37 - 96 [From~SM64.Proofs.WMotRRequires...] 3.721 secs (3.196u,0.524s)
-Chars 97 - 121 [Set~Printing~Depth~2000.] 0. secs (0.u,0.s)
-     = ("bhvLeafParticleSpawner"%string, 2,
-        "bhv_snow_leaf_particle_spawn_init"%string)
-       :: ("bhvTriangleParticleSpawner"%string, 5,
-           "bhv_punch_tiny_triangle_init"%string)
-          :: ("bhvDirtParticleSpawner"%string, 3,
-              "bhv_ground_sand_init"%string)
-             :: ("bhvHiddenRedCoinStar"%string, 5,
-                 "bhv_hidden_red_coin_star_loop"%string)
-                :: ("bhvHiddenRedCoinStar"%string, 2,
-                    "bhv_hidden_red_coin_star_init"%string)
-                   :: ("bhvHidden1UpInPoleTrigger"%string, 6,
-                       "bhv_1up_hidden_in_pole_trigger_loop"%string)
-                      :: ("bhvHidden1UpInPole"%string, 11,
-                          "bhv_1up_hidden_in_pole_loop"%string)
-                         :: ("bhvHidden1UpInPoleSpawner"%string, 3,
-                             "bhv_1up_hidden_in_pole_spawner_loop"%string)
-                            :: ("bhvHorStarParticleSpawner"%string, 5,
-                                "bhv_pound_tiny_star_particle_init"%string)
-                               :: ("bhvPlungeBubble"%string, 4,
-                                   "bhv_water_waves_init"%string)
-                                  :: ("bhvPoleGrabbing"%string, 5,
-                                      "bhv_pole_init"%string)
-                                     :: ("bhvRedCoin"%string, 10,
-                                         "bhv_red_coin_loop"%string)
-                                        :: ("bhvRedCoin"%string, 7,
-                                            "bhv_red_coin_init"%string)
-                                           :: ("bhvRedCoin"%string, 5,
-                                               "bhv_init_room"%string)
+Chars 0 - 36 [From~Coq~Require~Import~List~S...] 0.255 secs (0.201u,0.053s)
+Chars 37 - 73 [From~Coq~Require~Import~Bool~P...] 0.036 secs (0.033u,0.002s)
+Chars 74 - 133 [From~SM64.Proofs.WMotRRequires...] 3.384 secs (2.911u,0.472s)
+Chars 134 - 182 [From~SM64.Proofs.WMotRRequires...] 0.021 secs (0.017u,0.004s)
+Chars 183 - 207 [Set~Printing~Depth~2000.] 0.001 secs (0.001u,0.s)
+     = ("bhvHiddenRedCoinStar"%string, 5,
+        "bhv_hidden_red_coin_star_loop"%string)
+       :: ("bhvHiddenRedCoinStar"%string, 2,
+           "bhv_hidden_red_coin_star_init"%string)
+          :: ("bhvHidden1UpInPoleTrigger"%string, 6,
+              "bhv_1up_hidden_in_pole_trigger_loop"%string)
+             :: ("bhvHidden1UpInPole"%string, 11,
+                 "bhv_1up_hidden_in_pole_loop"%string)
+                :: ("bhvHidden1UpInPoleSpawner"%string, 3,
+                    "bhv_1up_hidden_in_pole_spawner_loop"%string)
+                   :: ("bhvPoleGrabbing"%string, 5, "bhv_pole_init"%string)
+                      :: ("bhvRedCoin"%string, 10, "bhv_red_coin_loop"%string)
+                         :: ("bhvRedCoin"%string, 7,
+                             "bhv_red_coin_init"%string)
+                            :: ("bhvRedCoin"%string, 5,
+                                "bhv_init_room"%string)
+                               :: ("bhvBobombBuddyOpensCannon"%string, 16,
+                                   "bhv_bobomb_buddy_loop"%string)
+                                  :: ("bhv1Up"%string, 11,
+                                      "bhv_1up_loop"%string)
+                                     :: ("bhv1UpWalking"%string, 10,
+                                         "bhv_1up_walking_loop"%string)
+                                        :: ("bhvCannon"%string, 12,
+                                            "bhv_cannon_base_loop"%string)
+                                           :: ("bhvCannonClosed"%string, 10,
+                                               "load_object_collision_model"%string)
                                               :: (
-                                                 "bhvBreathParticleSpawner"%string,
-                                                 3,
-                                                 "bhv_water_mist_spawn_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvBobombBuddyOpensCannon"%string,
-                                                 16,
-                                                 "bhv_bobomb_buddy_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvVertStarParticleSpawner"%string,
-                                                 5,
-                                                 "bhv_tiny_star_particles_init"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvFireParticleSpawner"%string,
-                                                 7,
-                                                 "bhv_flame_mario_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvNormalCap"%string, 6,
-                                                 "bhv_normal_cap_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvNormalCap"%string, 2,
-                                                 "bhv_normal_cap_init"%string)
-                                                 :: 
-                                                 (
-                                                 "bhv1Up"%string, 11,
-                                                 "bhv_1up_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhv1UpWalking"%string, 10,
-                                                 "bhv_1up_walking_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvSnowParticleSpawner"%string,
-                                                 2,
-                                                 "bhv_ground_snow_init"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvStarKeyCollectionPuffSpawner"%string,
-                                                 5,
-                                                 "bhv_star_key_collection_puff_spawner_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvSparkleSpawn"%string, 3,
-                                                 "bhv_sparkle_spawn_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvSmallParticle"%string,
-                                                 6,
-                                                 "bhv_particle_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvSmallWaterWave"%string,
-                                                 20,
-                                                 "bhv_small_water_wave_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvCannon"%string, 12,
-                                                 "bhv_cannon_base_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvCannonClosed"%string,
-                                                 10,
-                                                 "load_object_collision_model"%string)
-                                                 :: 
-                                                 (
                                                  "bhvCannonClosed"%string, 8,
                                                  "bhv_cannon_closed_loop"%string)
                                                  :: 
@@ -117,10 +48,6 @@ Chars 97 - 121 [Set~Printing~Depth~2000.] 0. secs (0.u,0.s)
                                                  "bhv_coin_formation_spawn_loop"%string)
                                                  :: 
                                                  (
-                                                 "bhvWaterDroplet"%string, 4,
-                                                 "bhv_water_droplet_loop"%string)
-                                                 :: 
-                                                 (
                                                  "bhvWaterSplash"%string, 9,
                                                  "bhv_water_splash_spawn_droplets"%string)
                                                  :: 
@@ -133,41 +60,13 @@ Chars 97 - 121 [Set~Printing~Depth~2000.] 0. secs (0.u,0.s)
                                                  "bhv_wing_vanish_cap_loop"%string)
                                                  :: 
                                                  (
-                                                 "bhvGoldenCoinSparkles"%string,
-                                                 4,
-                                                 "bhv_golden_coin_sparkles_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvOrangeNumber"%string, 7,
-                                                 "bhv_orange_number_loop"%string)
-                                                 :: 
-                                                 (
                                                  "bhvObjectBubble"%string,
                                                  13,
                                                  "bhv_object_bubble_loop"%string)
                                                  :: 
                                                  (
-                                                 "bhvYellowCoin"%string, 6,
-                                                 "bhv_yellow_coin_loop"%string)
-                                                 :: 
-                                                 (
                                                  "bhvYellowCoin"%string, 3,
                                                  "bhv_yellow_coin_init"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvIdleWaterWave"%string,
-                                                 15,
-                                                 "bhv_idle_water_wave_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvIdleWaterWave"%string,
-                                                 12,
-                                                 "bhv_idle_water_wave_loop"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvIdleWaterWave"%string,
-                                                 8,
-                                                 "bhv_idle_water_wave_loop"%string)
                                                  :: 
                                                  (
                                                  "bhvExclamationBox"%string,
@@ -177,17 +76,81 @@ Chars 97 - 121 [Set~Printing~Depth~2000.] 0. secs (0.u,0.s)
                                                  (
                                                  "bhvMario"%string, 9,
                                                  "bhv_mario_update"%string)
-                                                 :: 
-                                                 (
-                                                 "bhvMistCircParticleSpawner"%string,
-                                                 2,
-                                                 "bhv_pound_white_puffs_init"%string)
                                                  :: nil
      : list (string * nat * string)
-Chars 122 - 164 [Eval~vm_compute~in~map~sname~o...] 95.741 secs (95.043u,0.663s)
+Chars 208 - 331 [Eval~vm_compute~in~~~map~sname...] 95.932 secs (94.922u,0.999s)
      = ("bhvMario"%string, 7, "try_print_debug_mario_level_info"%string)
        :: ("bhvMario"%string, 11, "try_do_mario_debug_object_spawn"%string)
           :: ("bhvPoleGrabbing"%string, 9, "bhv_pole_base_loop"%string)
-             :: nil
+             :: ("bhvIdleWaterWave"%string, 8,
+                 "bhv_idle_water_wave_loop"%string)
+                :: ("bhvIdleWaterWave"%string, 12,
+                    "bhv_idle_water_wave_loop"%string)
+                   :: ("bhvIdleWaterWave"%string, 15,
+                       "bhv_idle_water_wave_loop"%string)
+                      :: ("bhvLeafParticleSpawner"%string, 2,
+                          "bhv_snow_leaf_particle_spawn_init"%string)
+                         :: ("bhvBreathParticleSpawner"%string, 3,
+                             "bhv_water_mist_spawn_loop"%string)
+                            :: ("bhvDirtParticleSpawner"%string, 3,
+                                "bhv_ground_sand_init"%string)
+                               :: ("bhvSnowParticleSpawner"%string, 2,
+                                   "bhv_ground_snow_init"%string)
+                                  :: ("bhvMistCircParticleSpawner"%string, 2,
+                                      "bhv_pound_white_puffs_init"%string)
+                                     :: ("bhvStarKeyCollectionPuffSpawner"%string,
+                                         5,
+                                         "bhv_star_key_collection_puff_spawner_loop"%string)
+                                        :: ("bhvTriangleParticleSpawner"%string,
+                                            5,
+                                            "bhv_punch_tiny_triangle_init"%string)
+                                           :: ("bhvHorStarParticleSpawner"%string,
+                                               5,
+                                               "bhv_pound_tiny_star_particle_init"%string)
+                                              :: (
+                                                 "bhvVertStarParticleSpawner"%string,
+                                                 5,
+                                                 "bhv_tiny_star_particles_init"%string)
+                                                 :: 
+                                                 (
+                                                 "bhvPlungeBubble"%string, 4,
+                                                 "bhv_water_waves_init"%string)
+                                                 :: 
+                                                 (
+                                                 "bhvSmallWaterWave"%string,
+                                                 20,
+                                                 "bhv_small_water_wave_loop"%string)
+                                                 :: 
+                                                 (
+                                                 "bhvGoldenCoinSparkles"%string,
+                                                 4,
+                                                 "bhv_golden_coin_sparkles_loop"%string)
+                                                 :: 
+                                                 (
+                                                 "bhvOrangeNumber"%string, 7,
+                                                 "bhv_orange_number_loop"%string)
+                                                 :: 
+                                                 (
+                                                 "bhvYellowCoin"%string, 6,
+                                                 "bhv_yellow_coin_loop"%string)
+                                                 :: 
+                                                 (
+                                                 "bhvWaterDroplet"%string, 4,
+                                                 "bhv_water_droplet_loop"%string)
+                                                 :: 
+                                                 (
+                                                 "bhvSparkleSpawn"%string, 3,
+                                                 "bhv_sparkle_spawn_loop"%string)
+                                                 :: 
+                                                 (
+                                                 "bhvFireParticleSpawner"%string,
+                                                 7,
+                                                 "bhv_flame_mario_loop"%string)
+                                                 :: 
+                                                 (
+                                                 "bhvSmallParticle"%string,
+                                                 6,
+                                                 "bhv_particle_loop"%string)
+                                                 :: nil
      : list (string * nat * string)
-Chars 165 - 207 [Eval~vm_compute~in~map~sname~d...] 0.004 secs (0.004u,0.s)
+Chars 332 - 374 [Eval~vm_compute~in~map~sname~d...] 0.031 secs (0.027u,0.003s)

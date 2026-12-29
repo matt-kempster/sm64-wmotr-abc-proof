@@ -14,13 +14,10 @@ From SM64.Proofs.WMotRRequiresA Require AnimKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep PlatformKeep ClearKeep BhvStep.
 From SM64.Proofs.WMotRRequiresA Require ObjExit FieldWin ObjVmSwap ObjInv.
 From SM64.Proofs Require Interp.CMem.
-Module CM := SM64.Proofs.Interp.CMem.
 From SM64.Proofs.WMotRRequiresA Require SurfXf SpawnNv.
 From SM64.Proofs Require SpawnBodies.
 Import ListNotations.
 Local Open Scope Z_scope.
-Module OW := ObjWorld.
-Module OLP := object_list_processor.
 Set Default Timeout 120.
 
 Section MK.
@@ -284,9 +281,9 @@ Notation MWF := (MWF_real lp bm bc oc0 SafeB).
 Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 Hypothesis Hbc : Genv.find_symbol G mario._gControllers = Some bc.
 Variables (pool : block) (k0 : Z) (a b : mem).
-Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
-Hypothesis Rk : 0 <= k0 < OW.NSLOT.
-Notation oo := (k0 * OW.OSZ).
+Hypothesis Hp : Genv.find_symbol G object_list_processor._gObjectPool = Some pool.
+Hypothesis Rk : 0 <= k0 < ObjWorld.NSLOT.
+Notation oo := (k0 * ObjWorld.OSZ).
 Definition TRW : SurfXf.reg := fun x z => x = pool /\ (160 <= z - oo < 184 \/ 196 <= z - oo < 220 \/ 244 <= z - oo < 248 \/ 276 <= z - oo < 288 \/ 460 <= z - oo < 502).
 Definition symsG (gp : meminj) : Prop := forall id x, Genv.find_symbol G id = Some x -> gp x <> None.
 Hypothesis Ok : mem_ok_lp bm MWF a.
@@ -305,7 +302,7 @@ Proof using Ph. destruct Ph as (_ & _ & _ & (H & _) & _). exact H. Qed.
 Lemma tr_vp : Mem.valid_block a pool.
 Proof using Ph Hp. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) tr_gn). Qed.
 Lemma tr_uo : u (Ptrofs.repr oo) = oo.
-Proof using Rk. clear - Rk. apply Ptrofs.unsigned_repr. unfold OW.OSZ, OW.NSLOT in *. change Ptrofs.max_unsigned with 4294967295. lia. Qed.
+Proof using Rk. clear - Rk. apply Ptrofs.unsigned_repr. unfold ObjWorld.OSZ, ObjWorld.NSLOT in *. change Ptrofs.max_unsigned with 4294967295. lia. Qed.
 Lemma tr_ld : forall ch x z, x <> pool \/ NW (Ptrofs.repr oo) z (z + size_chunk ch) -> Mem.load ch b x z = Mem.load ch a x z.
 Proof using All.
   intros ch x z H. destruct (plt x (Mem.nextblock a)) as [V | V].
@@ -313,7 +310,7 @@ Proof using All.
   - assert (N1 : Mem.load ch b x z = None) by (apply ObjExit.load_invalid; unfold Mem.valid_block; rewrite En; exact V).
     rewrite N1. symmetry. apply ObjExit.load_invalid. exact V.
 Qed.
-Lemma tr_s : forall id x ch z, Genv.find_symbol G id = Some x -> id <> OLP._gObjectPool -> Mem.load ch b x z = Mem.load ch a x z.
+Lemma tr_s : forall id x ch z, Genv.find_symbol G id = Some x -> id <> object_list_processor._gObjectPool -> Mem.load ch b x z = Mem.load ch a x z.
 Proof using All. intros id x ch z S N. apply tr_ld. left. exact (tr_sne _ _ _ _ S Hp N). Qed.
 Lemma tr_bm : forall ch z, Mem.load ch b bm z = Mem.load ch a bm z.
 Proof using All. intros ch z. apply (tr_s _ _ ch z Hbm). vm_compute. discriminate. Qed.
@@ -336,7 +333,7 @@ Proof using All.
       * rewrite (tr_s _ _ _ _ H) in L by (vm_compute; discriminate). exact L.
       * rewrite (tr_s _ _ _ _ H) in L by (vm_compute; discriminate). exact L.
       * rewrite (tr_s _ _ _ _ H) in L by (vm_compute; discriminate). exact L.
-      * assert (A2 : gid <> OLP._gObjectPool) by (intros ->; vm_compute in Hk; discriminate Hk).
+      * assert (A2 : gid <> object_list_processor._gObjectPool) by (intros ->; vm_compute in Hk; discriminate Hk).
         rewrite (tr_s _ _ _ _ H A2) in L. exact L.
       * rewrite (tr_s _ _ _ _ H) in L by (vm_compute; discriminate). exact L.
     + apply (BhvStep.closed_nvB SafeB SafeB a b Ns (fun x H => H)).
@@ -359,7 +356,7 @@ Lemma tr_hh : ffw_hh b pool (Ptrofs.repr oo).
 Proof using All.
   pose proof Lo as L1. destruct Ph as (_ & _ & _ & (_ & EX & _) & _). ffw_unpack EX.
   match goal with K : Mem.load Mint32 a _ _ = Some (Vptr bo _) |- _ => pose proof (eq_trans (eq_sym L1) K) as Q end.
-  assert (E1 : bo = pool /\ oo = Ptrofs.repr (k0 * OW.OSZ)) by (injection Q; intros; split; congruence).
+  assert (E1 : bo = pool /\ oo = Ptrofs.repr (k0 * ObjWorld.OSZ)) by (injection Q; intros; split; congruence).
   destruct E1 as (E1 & E2). cbn [fw_bo fw_oo] in HHt. rewrite E1, E2 in HHt. destruct HHt as (h & Lh & Eh). exists h. split; [ | exact Eh ].
   rewrite tr_ld by (right; clear; unfold NW, FFW_HH; cbn [size_chunk]; lia). exact Lh.
 Qed.
@@ -373,7 +370,7 @@ Proof using All.
   - exact tr_hh.
 Qed.
 
-Theorem tr_pobjc : OW.obj_w G bm b -> @ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off b.
+Theorem tr_pobjc : ObjWorld.obj_w G bm b -> @ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off b.
 Proof using All.
   intros W. exact (conj tr_ok (conj tr_phi (conj tr_ad (conj I (conj (phiw_surf_apart lp bm _ b tr_phi) W))))).
 Qed.

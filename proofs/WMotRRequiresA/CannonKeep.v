@@ -615,8 +615,9 @@ Section CK.
     assert (KFl : forall k, Mem.load Mint32 m1 pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 g pool (k * OW.OSZ + OW.O_OFLAGS)).
     { intros k. unfold OW.O_OFLAGS. apply LPs; unfold OW.OSZ; cbn [size_chunk]; lia. }
     assert (HQ : ObjFamily.Qfam (v_s st) st').
-    { apply (ObjFamily.Qfam_start (v_s st) st' (eq_trans Ecs' (eq_sym Ecs))). rewrite Ecs.
-      apply (proj1 (ObjFamily.memi_in _ _)). vm_compute. reflexivity. }
+    { apply (ObjFamily.Qfam_start (v_s st) st' (eq_trans Ecs' (eq_sym Ecs))); rewrite Ecs.
+      - apply (proj1 (ObjFamily.memi_in _ _)). vm_compute. reflexivity.
+      - apply ObjFamily.nsink_b. vm_compute. reflexivity. }
     assert (HCn : v_s st' = OW.CANS -> (7 <= v_i st' /\ v_i st' < 1000)%nat) by (intros _; exact Hvi).
     (* obj_w's lid row: slot k0 runs bhvCannon, not the lid *)
     assert (HLt : OW.lid_at G pool g k0 -> OW.lid_at G pool m1 k0).
@@ -628,11 +629,11 @@ Section CK.
     (* and ow_coin2 (C3): k0 runs bhvCannon, not bhvRedCoin *)
     (* and ow_coin2's hidden star (C6): k0 runs bhvCannon, not bhvHiddenRedCoinStar *)
     assert (HMy : OW.runs G pool g k0 OW.MARIOS = true \/ OW.runs G pool g k0 OW.REDS = true
-                  \/ OW.runs G pool g k0 OW.HSTARS = true ->
+                  \/ OW.runs G pool g k0 OW.HSTARS = true \/ OW.runs G pool g k0 OW.POLES = true ->
               Mem.load Mfloat32 m1 pool (k0 * OW.OSZ + O_POSY) = Mem.load Mfloat32 g pool (k0 * OW.OSZ + O_POSY)).
     { rewrite (ObjVmSwap.runs_vm_at G pool g k0 st OW.MARIOS V0), (ObjVmSwap.runs_vm_at G pool g k0 st OW.REDS V0),
-        (ObjVmSwap.runs_vm_at G pool g k0 st OW.HSTARS V0), Ecs.
-      intros [F | [F | F]]; vm_compute in F; discriminate F. }
+        (ObjVmSwap.runs_vm_at G pool g k0 st OW.HSTARS V0), (ObjVmSwap.runs_vm_at G pool g k0 st OW.POLES V0), Ecs.
+      intros [F | [F | [F | F]]]; vm_compute in F; discriminate F. }
     (* nor the box or the lid: ObjWorld.coll_set asks nothing *)
     assert (HCo : OW.coll_set G pool m1 k0)
       by (apply OW.coll_set_other; rewrite (ObjVmSwap.runs_vm_at G pool m1 k0 st' _ V1), Ecs'; vm_compute; reflexivity).

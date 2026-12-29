@@ -291,8 +291,8 @@ Section AN.
       - rewrite pk_load by (right; right; unfold OW.O_SIDX, OW.O_CMD; lia). rewrite Ek in Hsi. exact Hsi.
       - intros n f Hn. destruct n; discriminate Hn. }
     assert (HQL : ObjFamily.Qfam (v_s st0) ObjInv.sL).
-    { rewrite Ec. apply (ObjFamily.Qfam_start OW.CANS ObjInv.sL eq_refl).
-      apply (proj1 (ObjFamily.memi_in _ _)). vm_compute. reflexivity. }
+    { rewrite Ec. apply (ObjFamily.Qfam_start OW.CANS ObjInv.sL eq_refl);
+        [ apply (proj1 (ObjFamily.memi_in _ _)) | apply ObjFamily.nsink_b ]; vm_compute; reflexivity. }
     (* the drop, on the poke: the ghost g1 *)
     pose proof (pkm_unch g bC 28 m U) as UL.
     pose proof (pkm_nv g bC 28 m NV bC _ ScrC Lc) as NVL.
@@ -535,8 +535,8 @@ Section AN.
         rewrite Lgc by (unfold OW.O_SIDX; cbn [size_chunk]; lia). exact Hsi.
       - intros n f Hn. destruct n; discriminate Hn. }
     assert (HQ8 : ObjFamily.Qfam (v_s ObjInv.sL) ObjInv.s8).
-    { apply (ObjFamily.Qfam_start OW.CANS ObjInv.s8 eq_refl).
-      apply (proj1 (ObjFamily.memi_in _ _)). vm_compute. reflexivity. }
+    { apply (ObjFamily.Qfam_start OW.CANS ObjInv.s8 eq_refl);
+        [ apply (proj1 (ObjFamily.memi_in _ _)) | apply ObjFamily.nsink_b ]; vm_compute; reflexivity. }
     (* the word-8 pin at the trajectory's start *)
     assert (HCt : OW.can_traj G pool gc k -> OW.can_traj G pool g8 k).
     { intros _ b o' Hb8 L'. unfold OW.ld32 in L'. rewrite CM.load_eq in L'. unfold g8 in L'. rewrite Lc8 in L'. injection L' as <- <-.
