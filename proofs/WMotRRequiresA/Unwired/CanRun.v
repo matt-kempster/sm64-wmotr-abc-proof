@@ -172,7 +172,7 @@ Proof.
     cbn [Mem.free_list] in Fl. destruct (Mem.free m2 b1 0 4) as [mz |] eqn:Fz; [ | discriminate Fl ]. injection Fl as <-.
     exists m2. split; [ exact Pm | split; [ exact (Mem.nextblock_free _ _ _ _ _ Fz) | ] ].
     apply (Mem.free_unchanged_on _ _ _ _ _ _ Fz). intros i _ Vb. exact (Mem.fresh_block_alloc _ _ _ _ _ Al Vb). }
-  intros o L2 m2 R. unfold retQ in *. destruct o as [ | | | [(v0, ty)|] ]; first [ exact (K m2 R) | exact R | exact (fun w C => K m2 (R w C)) ].
+  intros o L2 m2 R. unfold retQ in *. destruct o as [ | | | [(v0, ty)|] ]; first [ exact (K m2 R) | exact R | destruct v0; intros w C; exact (K m2 (R w C)) ].
 Qed.
 (* act 1 and act 3 have such an array *)
 Lemma fill_out : forall f m m' (P : mem -> Prop), fn_vars f = [(BA._filler, tarray tuchar 4)] -> fn_params f = [] -> fn_return f = tvoid -> run f m m' ->
@@ -201,6 +201,7 @@ Ltac ltk := unfold Int.lt in *; repeat match goal with
 Ltac ltg := repeat match goal with |- context [Int.lt ?a ?k] =>
   first [ replace (Int.lt a k) with true by ltk | replace (Int.lt a k) with false by ltk ] end; cbv iota.
 
+Ltac unf := try match goal with P := retQ _ _ : post |- _ => unfold P end; unfold PosIs, ActIs; evs.
 Lemma act0 : forall m m' (t : int) px py pz hx hy hz, cur m -> Mem.load Mint32 m Ob (oo + 340) = Some (Vint t) ->
   PosIs m px py pz -> HomeIs m hx hy hz -> ActIs m (Int.repr 0) -> run BA.f_opened_cannon_act_0 m m' -> fr CR m m' /\
   (ActIs m' (Int.repr 0) \/ ActIs m' (Int.repr 4)) /\
@@ -254,7 +255,7 @@ Proof.
   intros o L ms (-> & Fq).
   apply (fun Q' => q_keep Ob bco Q HQ _ _ _ _ _ _ Fq Q') in Lc, Lt, Lx, Ly, Lz, La; try (first [ left; reflexivity | right; reflexivity ]).
   assert (F : fr CR m ms) by (eapply fr_impl; [ | exact Fq ]; intros b z _ I; right; exact I).
-  forget. gc. destruct (Int.lt t (Int.repr 4)) eqn:E4; evs; [ | gc; destruct (Int.lt t (Int.repr 20)) eqn:E20; evs; gc; [ gu | destruct (Int.lt t (Int.repr 25)) eqn:E25; evs; gc ] ]; ltg; fin.
+  forget. gc. destruct (Int.lt t (Int.repr 4)) eqn:E4; evs; [ | gc; destruct (Int.lt t (Int.repr 20)) eqn:E20; evs; gc; [ gu | destruct (Int.lt t (Int.repr 25)) eqn:E25; evs; gc ] ]; gc; unf; ltg; fin.
 Qed.
 Lemma act6 : forall m m' (t : int) px py pz, cur m -> Mem.load Mint32 m Ob (oo + 340) = Some (Vint t) -> PosIs m px py pz ->
   ActIs m (Int.repr 6) -> run BA.f_opened_cannon_act_6 m m' -> fr CR m m' /\
@@ -271,6 +272,6 @@ Proof.
   apply (fun Q' => q_keep Ob bco Q HQ _ _ _ _ _ _ Fq Q') in Lc, Lt, Lx, Ly, Lz, La; try (first [ left; reflexivity | right; reflexivity ]).
   assert (F : fr CR m ms) by (eapply fr_impl; [ | exact Fq ]; intros b z _ I; right; exact I).
   forget. gc. destruct (Int.lt t (Int.repr 4)) eqn:E4; evs;
-    [ gc | gc; destruct (Int.lt t (Int.repr 6)) eqn:E6; evs; gc; [ | destruct (Int.lt t (Int.repr 22)) eqn:E22; evs; gc; [ gu | destruct (Int.lt t (Int.repr 26)) eqn:E26; evs; gc ] ] ]; ltg; fin.
+    [ gc | gc; destruct (Int.lt t (Int.repr 6)) eqn:E6; evs; gc; [ | destruct (Int.lt t (Int.repr 22)) eqn:E22; evs; gc; [ gu | destruct (Int.lt t (Int.repr 26)) eqn:E26; evs; gc ] ] ]; gc; unf; ltg; fin.
 Qed.
 End ACT.
