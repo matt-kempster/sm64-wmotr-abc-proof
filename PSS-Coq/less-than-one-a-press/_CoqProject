@@ -144,4 +144,5 @@ proofs/PinGap.v
 proofs/PinSustain.v
 proofs/Before1050.v
 proofs/PinLastWall.v
+proofs/PinLanding.v
 proofs/MainTheorem.v
