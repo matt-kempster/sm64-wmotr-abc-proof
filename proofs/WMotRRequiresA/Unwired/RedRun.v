@@ -10,6 +10,13 @@ Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation R2 := (Binary.B2R 24 128).
 
+(* the bytes obj_set_hitbox writes: off oInteractStatus (308), which HitHole.SPW keeps *)
+Definition Pr (d : Z) : Prop := 140 <= d < 160 \/ 304 <= d < 308 \/ 380 <= d < 392 \/ 400 <= d < 412 \/ 504 <= d < 524.
+Ltac stk2 := let m1 := fresh "mm" in let S := fresh "S" in intros m1 S; ofs S; carry S;
+  match type of S with Mem.store ?ch ?mc ?b ?z ?v = Some ?m1' =>
+    let K := fresh "K" in pose proof (Mem.load_store_same _ _ _ _ _ _ S) as K; cbn [Val.load_result] in K;
+    match goal with F : fr ?R ?m0 mc |- _ =>
+    let F' := fresh "F" in assert (F' : fr R m0 m1') by (eapply fr_trans; [ exact F | eapply fr_store; [ exact S | cbn [size_chunk]; unfold Rg, Pr, Ptg, Ptg; intros; split; [ reflexivity | num ] ] ]); clear F end end; clear S; evs.
 Section HIT.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
@@ -55,20 +62,20 @@ Theorem hit_red : forall m bh t m' vr i0 f t0, cur m -> bh <> Ob -> Mem.load Min
   Mem.load Mint32 m Ob (oo + 140) = Some (Vint f) -> Mem.load Mint32 m Ob (oo + 304) = Some (Vint t0) ->
   Mem.load Mfloat32 m Ob (oo + 48) = Some (Vsingle F1) ->
   eval_funcall function_entry2 ge m (Internal OH.f_obj_set_hitbox) [Vptr Ob (Ptrofs.repr oo); Vptr bh (Ptrofs.repr 0)] t m' vr ->
-  fr (RG Ph) m m' /\ (Mem.load Mint32 m' Ob (oo + 304) = Some (Vint t0) \/ Mem.load Mint32 m' Ob (oo + 304) = Some (Vint i0))
+  fr (RG Pr) m m' /\ (Mem.load Mint32 m' Ob (oo + 304) = Some (Vint t0) \/ Mem.load Mint32 m' Ob (oo + 304) = Some (Vint i0))
   /\ Mem.load Mfloat32 m' Ob (oo + 520) = Some (Vsingle Float32.zero)
   /\ (Mem.load Mint32 m' Ob (oo + 140) = Some (Vint f) \/ Mem.load Mint32 m' Ob (oo + 140) = Some (Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 30))))).
 Proof.
-  intros m bh t m' vr i0 f t0 Lc Nbh Li Ld Lf Lt Ls H. pose proof (fr_refl (RG Ph) m) as F. fstart OH.f_obj_set_hitbox. g2h.
+  intros m bh t m' vr i0 f t0 Lc Nbh Li Ld Lf Lt Ls H. pose proof (fr_refl (RG Pr) m) as F. fstart OH.f_obj_set_hitbox. g2h.
   1: callee Ftan m1 EV1.
   1: match type of EV1 with eval_funcall _ _ ?mz _ _ _ _ _ => set (mz' := mz) in *;
-    assert (Lm : cur mz') by assumption; assert (Fz : fr (RG Ph) m mz') by assumption;
+    assert (Lm : cur mz') by assumption; assert (Fz : fr (RG Pr) m mz') by assumption;
     assert (Ldz : Mem.load Mint8unsigned mz' bh 4 = Some (Vint Int.zero)) by assumption;
     assert (Lsz : Mem.load Mfloat32 mz' Ob (oo + 48) = Some (Vsingle F1)) by kept;
     assert (Lfz : Mem.load Mint32 mz' Ob (oo + 140) = Some (Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 30))))) by kept; assert (Lz : Mem.load Mint32 mz' Ob (oo + 304) = Some (Vint i0)) by kept end.
   1: pose proof (tan_run ge Hcenv Ob bco oo Sco Hoo Nco _ _ _ _ Lm EV1) as Fg; pose proof (cur_fr _ _ _ Nco _ _ _ Fg Lm) as Lcg.
   1: assert (Ldg : Mem.load Mint8unsigned m1 bh 4 = Some (Vint Int.zero)) by (apply (fr_keep _ _ _ _ _ _ _ Fg Ldz); intros i _ (E & _); exact (Nbh E)).
-  1: assert (Fm : fr (RG Ph) m m1) by (eapply fr_trans; [ exact Fz | refine (fr_impl _ _ _ _ _ Fg); intros b' i' _ (E & K'); split; [ exact E | unfold Ph, Ptg in *; lia ] ]).
+  1: assert (Fm : fr (RG Pr) m m1) by (eapply fr_trans; [ exact Fz | refine (fr_impl _ _ _ _ _ Fg); intros b' i' _ (E & K'); split; [ exact E | unfold Pr, Ptg in *; lia ] ]).
   1: assert (Lfg : Mem.load Mint32 m1 Ob (oo + 140) = Some (Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 30)))))
       by (apply (ld_fr Ob oo Ptg _ mz' m1 _ _ Fg); [ cbn [size_chunk]; unfold Ptg; intros; lia | exact Lfz ]).
   1: assert (Lsg : Mem.load Mfloat32 m1 Ob (oo + 48) = Some (Vsingle F1)) by (apply (ld_fr Ob oo Ptg _ mz' m1 _ _ Fg); [ cbn [size_chunk]; unfold Ptg; intros; lia | exact Lsz ]).
