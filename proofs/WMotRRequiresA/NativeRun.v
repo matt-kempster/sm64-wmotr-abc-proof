@@ -298,7 +298,7 @@ Section PUT.
       - exists st0, st. split; [ exact HVg | split; [ exact HQ | split; [ exact Hgen | split; [ exact Hncf | ] ] ] ].
         intros la' rs' Sl R. exact (proj1 (HXr g la' rs' HX Sl R)).
       - destruct (NS.kidf_ok c Kid) as (w & _ & _ & _ & _ & _ & Hch & Hs1 & Hs2).
-        destruct (SR.child_okt_cls _ _ _ _ _ _ _ Hch) as (Hlive & _ & (s & Is & Es & Ei & Ek) & Npin & _).
+        destruct (SR.child_okf_cls _ _ Hch) as (Hlive & _ & (s & Is & Es & Ei & Ek) & Npin & _).
         exists s, s. rewrite Es. split; [ | split; [ exact (ObjFamily.Qfam_start c s Es Hlive (fun H => Npin (SpawnOw.sink_pinned c H))) | split; [ exact Hs1 | split; [ exact Hs2 | ] ] ] ].
         + assert (Lg : forall d, d = OW.O_CMD \/ d = OW.O_SIDX -> Mem.load Mint32 g pool (j * OW.OSZ + d) = Mem.load Mint32 m pool (j * OW.OSZ + d)).
           { intros d Hd. symmetry. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ Ug (VS _ _ Hp)). intros i Hi. cbn [size_chunk] in Hi.

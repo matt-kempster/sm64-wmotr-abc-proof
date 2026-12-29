@@ -297,7 +297,7 @@ Section MID.
   Proof using All.
     intros go g g1 j d ch v c bs Hgo Rj Pf Kid Hbs L1 L2 Ri Od Nv Sg HP.
     destruct (NS.kidf_ok c Kid) as (w & _ & _ & _ & _ & _ & Hch & Hs1 & Hs2).
-    destruct (SR.child_okt_cls _ _ _ _ _ _ _ Hch) as (Hlive & _ & (s & Is & Es & Ei & Ek) & Npin & _).
+    destruct (SR.child_okf_cls _ _ Hch) as (Hlive & _ & (s & Is & Es & Ei & Ek) & Npin & _).
     assert (Npg : pool <> go) by (intros <-; pose proof (Genv.genv_vars_inj _ _ _ Hp Hgo) as Q; vm_compute in Q; discriminate Q).
     assert (V0 : BhvStep.Vo lp pool (j * OW.OSZ) g s).
     { split; [ exists bs | split ].

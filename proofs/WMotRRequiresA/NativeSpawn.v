@@ -322,7 +322,7 @@ Section STEP.
       by (apply (LB _ _ _ _ _ Hgl eq_refl eq_refl); exact (OW.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ C)).
     (* the child script's first word *)
     assert (Hcv : In c (map BhvVM.v_s vm_tab)).
-    { destruct (SR.child_okt_cls _ _ _ _ _ _ _ Hch) as (_ & _ & (s & Is & Es & _) & _). rewrite <- Es. exact (in_map _ _ _ Is). }
+    { destruct (SR.child_okf_cls _ _ Hch) as (_ & _ & (s & Is & Es & _) & _). rewrite <- Es. exact (in_map _ _ _ Is). }
     assert (Hcb : Pos.eqb c BS._gCurBhvCommand = false /\ Pos.eqb c OLP._gObjectPool = false).
     { assert (T : forallb (fun s => negb (Pos.eqb s BS._gCurBhvCommand) && negb (Pos.eqb s OLP._gObjectPool)) (map BhvVM.v_s vm_tab) = true)
         by (vm_compute; reflexivity).
@@ -361,7 +361,7 @@ Section STEP.
       pose proof (OW.slot_v_inj pool kp j Hkp Hj (SpawnOw.some_inj _ _ L)) as <-.
       destruct (Hfp Ec) as (-> & N1 & N2). destruct HVg as ((b' & Hb' & L') & _).
       split; unfold OW.runs, OW.ld32; rewrite OW.CM.load_eq, L'; unfold OW.sym_is;
-        (destruct (Genv.find_symbol G _) as [x |] eqn:Ex; [ | reflexivity ]);
+        (match goal with |- context [Genv.find_symbol _ ?y] => destruct (Genv.find_symbol G y) as [x |] eqn:Ex end; [ | reflexivity ]);
         (destruct (Pos.eqb b' x) eqn:Eb; [ | reflexivity ]); apply Pos.eqb_eq in Eb; subst x; exfalso;
         [ exact (N1 (Genv.genv_vars_inj _ _ _ Hb' Ex)) | exact (N2 (Genv.genv_vars_inj _ _ _ Hb' Ex)) ]. }
     assert (Hws2 : SR.ws_ok2 SR.ws2 = true) by (vm_compute; reflexivity).
