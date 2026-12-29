@@ -757,6 +757,7 @@ proofs/WMotRRequiresA/Unwired/MarioPhi.v
 proofs/WMotRRequiresA/Unwired/MarioSurf.v
 proofs/WMotRRequiresA/Unwired/MarioOwn.v
 proofs/WMotRRequiresA/Unwired/MarioCopyOw.v
+proofs/WMotRRequiresA/Unwired/MarioGhost.v
 proofs/WMotRRequiresA/CamStep.v
 proofs/WMotRRequiresA/CamPlayTab.v
 proofs/WMotRRequiresA/CamPlay.v

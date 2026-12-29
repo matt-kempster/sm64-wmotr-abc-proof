@@ -172,10 +172,11 @@ Proof using All.
 Qed.
 
 (* stage 3: MID at m' is MarioEnd.ema_p1's *)
+Definition RCW : SurfXf.reg := fun b z => b = pool /\ (160 <= z - oo < 184 \/ 196 <= z - oo < 220 \/ 244 <= z - oo < 248 \/ 276 <= z - oo < 288).
 Theorem turn_x : forall le t1 le' m2 out t2 m3 vr3, MR.MID lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k0 m' ->
   exec_stmt function_entry2 G empty_env le m' MarioTurn.RAW t1 le' m2 out ->
   eval_funcall function_entry2 G m2 (Internal OLP.f_copy_mario_state_to_object) [] t2 m3 vr3 ->
-  exists x, SurfXf.fr HOLE m3 x /\ OW.obj_w G bm x /\ NVx m3 x.
+  SurfXf.fr RCW m' m3 /\ exists x, SurfXf.fr HOLE m3 x /\ OW.obj_w G bm x /\ NVx m3 x.
 Proof using All.
   intros le t1 le' m2 out t2 m3 vr3 Mi X1 X2. pose proof rk0 as Rk0. pose proof C as (HA & _ & Gl & _).
   pose proof (MN.Hcm lp H12) as Hcm0. pose proof (LidReal.Hcs lp H12) as Hcs0.
@@ -194,6 +195,7 @@ Proof using All.
   assert (Ly2 : Mem.load Mfloat32 m2 bm 64 = Some (Vsingle y)).
   { rewrite <- Ly. apply (SurfXf.fr_load _ _ _ _ _ _ R1 (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) (proj1 Qw1))). intros i _ (Eb & _). exact (proj1 (proj2 (proj2 NN)) Eb). }
   destruct (CopyHold.copy_run G (ClearKeep.cenv_G lp H12) Hcm0 bm bco gmo pool oo Hbm Hco Hmo ltac:(unfold OW.NSLOT, OW.OSZ in *; lia) NN m2 t2 m3 vr3 _ _ Cur Qm Lx Lz X2) as (F & _).
+  split; [ apply (SurfXf.fr_trans _ _ m2); [ refine (SurfXf.fr_impl _ _ _ _ _ R1) | refine (SurfXf.fr_impl _ _ _ _ _ F) ]; intros b1 z _ (E1 & D); (split; [ exact E1 | lia ]) | ].
   apply (ghost_x m3).
   - apply (SurfXf.fr_trans _ _ m2); [ refine (SurfXf.fr_impl _ _ _ _ _ R1) | refine (SurfXf.fr_impl _ _ _ _ _ F) ]; intros b1 z _ (E1 & D); (split; [ exact E1 | lia ]).
   - exists y. split; [ | exact Yy ]. exact (CopyHold.copy_run_y G (ClearKeep.cenv_G lp H12) Hcm0 bm bco gmo pool oo Hbm Hco Hmo ltac:(unfold OW.NSLOT, OW.OSZ in *; lia) NN m2 t2 m3 vr3 _ _ _ Cur Qm Lx Ly2 Lz X2).
