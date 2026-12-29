@@ -55,6 +55,12 @@ The [second fixed replay](../instrumentation/fast-reset/pin_launch_close.csv) st
 
 That touchdown is **3.701 horizontal units from Approach B**. The calculator’s ideal final air angle +5056 needed a small adjustment to the supplied starting position and speed for the available pad. The original +15488 steering target on updates 1–28 missed. Aiming at +15472 instead led to the same box, child and pickup events at +70, +79 and +182. This is a separate JP result. The local two-quarter Rocq witness and the band below use the (1464, −2786) line.
 
+### Normal-speed footage
+
+The workspace recording `build/pss-tyler/pin-landing-film/PSS-Rory-Airborne-Box-Star.mp4` shows the closer landing at 30 fps. Mupen64Plus starts the segment from the supplied +305.702454 freefall. The camera is still catching up during the first few frames. The first rendered update shows +304.352448. The overlay marks the launch at 0.13 s, the 1585 rebound at 1.47 s, the ground pound at 2.33 s and the star pickup at 6.20 s.
+
+All 301 consecutive recorded updates from −4 through +296 matched the JP reference for action, forward speed, X, Y, Z, floor height and facing. The stick and button display follows the [saved inputs](../instrumentation/fast-reset/pin_launch_close.csv) through pickup. Mario then finishes the star dance with the stick centered and A held. Access to the supplied start remains open.
+
 ## What the calculator and proof establish
 
 The [touchdown calculator](../instrumentation/fast-reset/pin_touchdown.md) works backward through freefall and checks forward. The [flight calculator](../instrumentation/fast-reset/pin_air_tail.md) screens trajectories for clearance and geometric overlap. Only the JP replay checks the objects. Moving the supplied start over integer offsets from Approach B in X −2…+10 and Z −10…+2 gave 21 pickups in 169 trials with the saved controls. A second grid in sixteenths, X offsets 48…64 divided by 16 and Z offsets −64…−60 divided by 16, gave 20 in 85. The closest success in these grids was (1463.4375, −2785.9375). Trials screened out lines missing the scheduled launch, freefall or box break. The calculator’s closer (1463.125, −2785.8828125) missed in a full fixed-input replay. These are finite comparisons.
