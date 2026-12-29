@@ -513,17 +513,17 @@ Section COIN.
     destruct Hit as [C2 | N2].
     - destruct (entry st Hst' E0 m g pv i0 HJ C1 C2 Dpv) as (dl & j0 & c0 & c1 & mR & Hj0 & Njk & Hd & JN & JP).
       destruct (jj_low3 st Hst' E0 dl j0 c0 c1 mR pv i0 Hj0 Njk) as (Lo & Al & Fr).
-      destruct (CoinRun.loop_run lp H12 go pool oc Hgo Hoc (JJ st dl j0 c0 c1 mR pv i0) (KK dl j0 c0 c1 mR) (fun b => Ple nb0 b)
+      destruct (CoinRun.loop_run lp H12 go pool oc Hgo Hoc (fun c => NS.kidc c = true) (fun _ H => H) (JJ st dl j0 c0 c1 mR pv i0) (KK dl j0 c0 c1 mR) (fun b => Ple nb0 b)
                   (jj_go st Hst' E0 dl j0 c0 c1 mR pv i0 Hj0 Njk)
                   (fun m2 mdl c b t1 m2' vr => jj_spawn st Hst' E0 dl j0 c0 c1 mR pv i0 Hj0 Njk m2 mdl c b t1 m2' vr)
-                  (fun m2 i d ch v m3 => jj_kid st Hst' E0 dl j0 c0 c1 mR pv i0 Hj0 Njk m2 i d ch v m3)
+                  (fun m2 i d ch v m3 J2 K2 Od => jj_kid st Hst' E0 dl j0 c0 c1 mR pv i0 Hj0 Njk m2 i d ch v m3 J2 K2 (CoinRun.okf_okd _ _ Od))
                   (fun m2 ch b z v m3 => jj_snd st Hst' E0 dl j0 c0 c1 mR pv i0 Hj0 Njk m2 ch b z v m3)
                   Lo Al Fr m pv t m1 vres (not_eq_sym (Npg)) Hc C1 (jj_pv st Hst' E0 dl j0 c0 c1 mR pv i0 Hj0 Njk) Dpv (fun _ => JN) (fun _ => JP) Hev)
         as [-> | ((i & Li & Ni) & mB & mC & JB & S1 & S2)]; [ exists g; exact HJ | ].
       rewrite (I0 i Li) in Ni. exact (jj_fin st Hst' E0 dl j0 c0 c1 mR pv i0 Hj0 Njk mB mC m1 JB Ni Hd S1 S2).
     - assert (Nh : (exists i, Mem.load Mint32 m pool (oc + 308) = Some (Vint i) /\ Int.and i (Int.repr 32768) <> Int.zero) -> False)
         by (intros (i & Li & _); exact (N2 i Li)).
-      destruct (CoinRun.loop_run lp H12 go pool oc Hgo Hoc (fun _ => False) (fun _ _ => False) (fun _ => False)
+      destruct (CoinRun.loop_run lp H12 go pool oc Hgo Hoc (fun c => NS.kidc c = true) (fun _ H => H) (fun _ => False) (fun _ _ => False) (fun _ => False)
                   (fun m2 F => match F with end) (fun m2 mdl c b t1 m2' vr F => match F with end)
                   (fun m2 i d ch v m3 F => match F with end) (fun m2 ch b z v m3 F => match F with end)
                   (fun i m2 ch b z v m3 F => match F with end) (fun i m2 lo hi m3 b F => match F with end) (fun i m2 b lo hi m3 F => match F with end)

@@ -290,7 +290,8 @@ Section STEP.
     (c = OW.COINFS -> kp = kc /\ v_s st0 <> OW.HSTARS /\ v_s st0 <> OW.MARIOS) ->
     eval_funcall function_entry2 G m (Internal OH.f_spawn_object)
       [Vptr pool (Ptrofs.repr (kp * OW.OSZ)); Vint mdl; Vptr bsc Ptrofs.zero] t m' vr ->
-    JS m' /\ exists k, vr = OW.slot_v pool k /\ CH k m' /\ forall j, CH j m -> CH j m'.
+    JS m' /\ exists k, vr = OW.slot_v pool k /\ CH k m' /\ (forall j, CH j m -> CH j m')
+      /\ Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr bsc Ptrofs.zero).
   Proof.
     clear N12. intros m kp mdl c bsc t m' vr Hne HJ Hkp Hbsc Kid Hfp Hev.
     destruct (kidf_ok c Kid) as (w & Hw & W13 & W4 & W5 & W10 & Hch & _).
@@ -435,7 +436,7 @@ Section STEP.
         split; [ exact HP1 | split; [ | exact (KX X HXs HX) ] ].
         apply (HVo g g1); [ | exact HVg ].
         apply (Mem.unchanged_on_implies _ _ _ _ Uw). intros b o (E & R) _. split; [ exact E | ]. unfold OW.O_CMD in R. lia.
-    - exists k. split; [ exact Ev | split ].
+    - exists k. split; [ exact Ev | split; [ | split; [ | exact (proj1 Hsp) ] ] ].
       + split; [ exact Hk | split; [ exact Nk | split ] ].
         * exists c, bsc. destruct Hsp as (L1 & L2 & _). exact (conj Kid (conj Hbsc (conj L1 L2))).
         * intros la' rs' Sl R. rewrite Hl in Sl. injection Sl as <-. rewrite R1 in R. injection R as <-.
@@ -462,7 +463,8 @@ Section STEP.
     JS m' /\ exists k, vr = OW.slot_v pool k /\ CH k m' /\ forall j, CH j m -> CH j m'.
   Proof.
     clear N12. intros m kp mdl c bsc t m' vr Hne HJ Hkp Hbsc Kid. destruct (kidc_kidf c Kid) as (Kf & Nf).
-    exact (spawn_step_g m kp mdl c bsc t m' vr Hne HJ Hkp Hbsc Kf (fun E => False_ind _ (Nf E))).
+    intros Hev. destruct (spawn_step_g m kp mdl c bsc t m' vr Hne HJ Hkp Hbsc Kf (fun E => False_ind _ (Nf E)) Hev) as (J' & kn & E & C & M & _).
+    exact (conj J' (ex_intro _ kn (conj E (conj C M)))).
   Qed.
   Theorem spawn_step : forall m kp mdl c bsc t m' vr, JS m -> 0 <= kp < OW.NSLOT ->
     Genv.find_symbol G c = Some bsc -> kidc c = true ->

@@ -59,6 +59,13 @@ Proof.
   destruct v1, v2; try exact N.
 Qed.
 
+(* a spawned slot's cells the runs store into: off its angle velocity too (the terrain stage reads that) *)
+Definition okf (d n : Z) : bool := NativeRun.okd d n && ((d + n <=? 276) || (288 <=? d)).
+Lemma okf_okd : forall d n, okf d n = true -> NativeRun.okd d n = true.
+Proof. intros d n H. apply andb_prop in H as [H _]. exact H. Qed.
+Lemma xr_okf : forall d, XF.XR d -> okf d 4 = true.
+Proof. intros d H. unfold okf. rewrite (XF.xr_okd d H). apply orb_true_iff. rewrite !Z.leb_le. unfold XF.XR in H. lia. Qed.
+
 Section RUN.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
@@ -67,12 +74,15 @@ Section RUN.
   Variables (go pool : block) (oc : Z).
   Hypothesis Hgo : Genv.find_symbol G BS._gCurrentObject = Some go.
   Hypothesis Hoc : 0 <= oc /\ oc + 608 <= 4294967295.
+  (* KC: the children the caller may spawn *)
+  Variable KC : ident -> Prop.
+  Hypothesis KCk : forall c, NativeSpawn.kidc c = true -> KC c.
   Variables (J : mem -> Prop) (K : Z -> mem -> Prop) (NEW : block -> Prop).
   Hypothesis Jcu : forall m, J m -> Mem.load Mint32 m go 0 = Some (Vptr pool (Ptrofs.repr oc)).
-  Hypothesis Jsp : forall m mdl c b t m' vr, J m -> NativeSpawn.kidc c = true -> Genv.find_symbol G c = Some b ->
+  Hypothesis Jsp : forall m mdl c b t m' vr, J m -> KC c -> Genv.find_symbol G c = Some b ->
     eval_funcall function_entry2 G m (Internal OH.f_spawn_object) [Vptr pool (Ptrofs.repr oc); Vint mdl; Vptr b Ptrofs.zero] t m' vr ->
     J m' /\ exists k, vr = OW.slot_v pool k /\ 0 <= k < OW.NSLOT /\ K k m'.
-  Hypothesis Jst : forall m k d ch v m1, J m -> K k m -> NativeRun.okd d (size_chunk ch) = true -> NativeBulk.nptr ch v ->
+  Hypothesis Jst : forall m k d ch v m1, J m -> K k m -> okf d (size_chunk ch) = true -> NativeBulk.nptr ch v ->
     Mem.store ch m pool (k * OW.OSZ + d) v = Some m1 -> J m1 /\ K k m1.
   Hypothesis Jsn : forall m ch b z v m1, J m -> CoinMid.snd_ok lp SndXc.ps_globals AX._sSoundRequests ch b v -> Mem.store ch m b z v = Some m1 -> J m1.
   Hypothesis Jlo : forall k m ch b z v m1, J m -> K k m -> NEW b -> Mem.store ch m b z v = Some m1 -> J m1 /\ K k m1.
@@ -130,7 +140,7 @@ Section RUN.
   Notation JK k := (fun m => J m /\ K k m).
   (* the first two calls of spawn_object_relative are one spawn_object *)
   Lemma wp_rel : forall (Q : post) L m mdl c b, fnd L OH._parent = Some (Vptr pool (Ptrofs.repr oc)) -> fnd L OH._model = Some (Vint mdl) ->
-    fnd L OH._behavior = Some (Vptr b Ptrofs.zero) -> J m -> NativeSpawn.kidc c = true -> Genv.find_symbol G c = Some b ->
+    fnd L OH._behavior = Some (Vptr b Ptrofs.zero) -> J m -> KC c -> Genv.find_symbol G c = Some b ->
     (forall k m1 w, 0 <= k < OW.NSLOT -> J m1 -> K k m1 -> wp G empty_env XF.REL_REST Q (up OH._obj (OW.slot_v pool k) (up OH._t'1 w L)) m1) ->
     wp G empty_env (fn_body OH.f_spawn_object_relative) Q L m.
   Proof using Hcenv Jsp Fso.
@@ -179,13 +189,13 @@ Section RUN.
     stp. split; [ reflexivity | ]. evs. intros ? _. kst k 320.
     unfold Post; evs. split; assumption.
   Qed.
-  Lemma rel_run : forall m p b t m' vr, J m -> Genv.find_symbol G OB._bhvOrangeNumber = Some b ->
-    eval_funcall function_entry2 G m (Internal OH.f_spawn_object_relative) [Vint p; Vint (Int.repr 0); Vint (Int.repr 0); Vint (Int.repr 0);
-      Vptr pool (Ptrofs.repr oc); Vint (Int.repr 219); Vptr b Ptrofs.zero] t m' vr -> exists k, vr = OW.slot_v pool k /\ 0 <= k < OW.NSLOT /\ J m' /\ K k m'.
-  Proof using All.
-    intros m p b t m' vr HJ Sb H. fstart OH.f_spawn_object_relative.
-    refine (wp_rel _ [(OH._behaviorParam, Vint p); (OH._relativePosX, Vint (Int.repr 0)); (OH._relativePosY, Vint (Int.repr 0)); (OH._relativePosZ, Vint (Int.repr 0));
-      (OH._parent, Vptr pool (Ptrofs.repr oc)); (OH._model, Vint (Int.repr 219)); (OH._behavior, Vptr b Ptrofs.zero)] _ (Int.repr 219) OB._bhvOrangeNumber b eq_refl eq_refl eq_refl HJ kid_o Sb _).
+  Lemma rel_gen : forall m p px py pz mdl c b t m' vr, J m -> KC c -> Genv.find_symbol G c = Some b ->
+    eval_funcall function_entry2 G m (Internal OH.f_spawn_object_relative) [Vint p; Vint px; Vint py; Vint pz;
+      Vptr pool (Ptrofs.repr oc); Vint mdl; Vptr b Ptrofs.zero] t m' vr -> exists k, vr = OW.slot_v pool k /\ 0 <= k < OW.NSLOT /\ J m' /\ K k m'.
+  Proof using Hcenv Hgo Hoc Jcu Jsp Jst Jlo Jal Jfr Fso Fspr Fbrt Fbld Ftrl Frot.
+    intros m p px py pz mdl c b t m' vr HJ Hkc Sb H. fstart OH.f_spawn_object_relative.
+    refine (wp_rel _ [(OH._behaviorParam, Vint p); (OH._relativePosX, Vint px); (OH._relativePosY, Vint py); (OH._relativePosZ, Vint pz);
+      (OH._parent, Vptr pool (Ptrofs.repr oc)); (OH._model, Vint mdl); (OH._behavior, Vptr b Ptrofs.zero)] _ mdl c b eq_refl eq_refl eq_refl HJ Hkc Sb _).
     intros k m1 w Kr J1 K1. unfold XF.REL_REST. cbn [fn_body OH.f_spawn_object_relative].
     assert (Kb : 0 <= k * OW.OSZ /\ k * OW.OSZ + 608 <= 4294967295) by (unfold OW.OSZ, OW.NSLOT in *; lia).
     unfold OW.slot_v. stp. stp. repeat pcast.
@@ -193,7 +203,7 @@ Section RUN.
     stp. stp. repeat pcast. callee Fbrt m3 E3.
     assert (P1 : forall mx z vx my, J mx /\ K k mx -> XF.XR (z - k * OW.OSZ) -> Mem.store Mfloat32 mx pool z vx = Some my -> J my /\ K k my).
     { intros mx z vx my (A1 & A2) Hx S. replace z with (k * OW.OSZ + (z - k * OW.OSZ)) in S by lia.
-      exact (Jst mx k (z - k * OW.OSZ) Mfloat32 vx my A1 A2 (XF.xr_okd _ Hx) (fun P => I) S). }
+      exact (Jst mx k (z - k * OW.OSZ) Mfloat32 vx my A1 A2 (xr_okf _ Hx) (fun P => I) S). }
     assert (P2 : forall mx ch bx z vx my, J mx /\ K k mx -> NEW bx -> Mem.store ch mx bx z vx = Some my -> J my /\ K k my)
       by (intros mx ch bx z vx my (A1 & A2); exact (Jlo k mx ch bx z vx my A1 A2)).
     assert (P3 : forall mx lo hi my bx, J mx /\ K k mx -> Mem.alloc mx lo hi = (my, bx) -> (J my /\ K k my) /\ NEW bx)
@@ -207,6 +217,11 @@ Section RUN.
     stp. unfold Post; evs.
     exists k. split; [ reflexivity | split; [ exact Kr | split; assumption ] ].
   Qed.
+
+  Lemma rel_run : forall m p b t m' vr, J m -> Genv.find_symbol G OB._bhvOrangeNumber = Some b ->
+    eval_funcall function_entry2 G m (Internal OH.f_spawn_object_relative) [Vint p; Vint (Int.repr 0); Vint (Int.repr 0); Vint (Int.repr 0);
+      Vptr pool (Ptrofs.repr oc); Vint (Int.repr 219); Vptr b Ptrofs.zero] t m' vr -> exists k, vr = OW.slot_v pool k /\ 0 <= k < OW.NSLOT /\ J m' /\ K k m'.
+  Proof using All. intros m p b t m' vr HJ Sb. exact (rel_gen m p _ _ _ _ OB._bhvOrangeNumber b t m' vr HJ (KCk _ kid_o) Sb). Qed.
 
   Lemma orange_run : forall m p t m' vr, J m ->
     eval_funcall function_entry2 G m (Internal OB.f_spawn_orange_number) [Vint p; Vint (Int.repr 0); Vint (Int.repr 0); Vint (Int.repr 0)] t m' vr -> J m'.
@@ -227,7 +242,7 @@ Section RUN.
   Proof using All.
     intros m t m' vr HJ H. fstart OB.f_coin_collected.
     stp. stp. stp. cur (Jcu _ HJ). stp. repeat pcast. intros b Sb. repeat pcast.
-    callee Fso m1 EV. destruct (Jsp _ _ OB._bhvGoldenCoinSparkles _ _ _ _ HJ kid_g Sb EV) as (J1 & _). clear EV.
+    callee Fso m1 EV. destruct (Jsp _ _ OB._bhvGoldenCoinSparkles _ _ _ _ HJ (KCk _ kid_g) Sb EV) as (J1 & _). clear EV.
     stp. stp. cur (Jcu _ J1). stp. split; [ reflexivity | ]. evs. intros m2 S. unfold Post; evs. exists m1. split; [ exact J1 | ].
     ofs S. atz S (oc + 116). exact S.
   Qed.
