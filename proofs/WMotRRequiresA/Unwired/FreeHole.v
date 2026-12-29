@@ -770,7 +770,7 @@ Section EXIT.
     clear HS0 HSf Hk. intros g m ch off (_ & Ug & _) V Ho. apply (Mem.load_unchanged_on_1 _ g m ch pool _ Ug V).
     intros i Hi. split; [ exact (SK.Npb lp pool bcc Hp Hbcc) | intros (_ & H); unfold OW.O_CMD, OW.O_STK in H; lia ].
   Qed.
-  Theorem free_exit : forall st m m1, v_s st = S -> In st vm_tab -> INV st m -> BhvStep.vmc G bcc pool oc m st ->
+  Theorem free_exit : forall st m m1, SK.plain (v_s st) = true -> In st vm_tab -> INV st m -> BhvStep.vmc G bcc pool oc m st ->
     Mem.unchanged_on (SK.KA lp WS pool (Hz k)) m m1 -> BhvStep.nvB (NvTab.PVr lp m) m m1 ->
     (Mem.load Mint32 m1 pool (oc + O_INTERACT_TYPE) = Mem.load Mint32 m pool (oc + O_INTERACT_TYPE)
      \/ exists t, Mem.load Mint32 m1 pool (oc + O_INTERACT_TYPE) = Some (Vint t) /\ ty_new t) ->
@@ -778,7 +778,7 @@ Section EXIT.
     (forall l st', succs st = Some l -> In st' l -> INV st' m1) /\ BhvStep.vmc G bcc pool oc m1 st.
   Proof using All.
     intros st m m1 Es Hst HI HV U1 NV1 Ty Bh.
-    refine (SK.gen_exit lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv WS HWS go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X Hst0 HXr HXt S HS0 s_plain
+    refine (SK.gen_exit_p lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv WS HWS go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X Hst0 HXr HXt S HS0 s_plain
               (Hz k) _ st m m1 Es Hst HI HV U1 NV1 _).
     - intros z Hzr. unfold Hz, FH. lia.
     - intros g g1 (HP & HVg & HX) Hgr Ug NVg NBg Hgr1.
@@ -793,3 +793,16 @@ Section EXIT.
         rewrite <- (gr_ld g1 m1 Mint32 _ Hgr1 Vp1); [ exact L | right; vm_compute; discriminate ].
   Qed.
 End EXIT.
+
+(* the update's start script is as free as the script it runs *)
+Lemma free_fam : forall s0 st, ObjFamily.Qfam s0 st -> free_s (v_s st) = true -> free_s s0 = true.
+Proof.
+  intros s0 st HQ F. unfold free_s in *. apply andb_prop in F as [F _]. apply andb_prop in F as [F1 F2]. apply negb_true_iff in F1, F2.
+  assert (T : forall s l, In s l -> existsb (Pos.eqb s) l = true) by (intros s l H; apply existsb_exists; exists s; exact (conj H (Pos.eqb_refl s))).
+  apply andb_true_intro. split; [ apply andb_true_intro; split | ]; apply negb_true_iff.
+  - destruct (Pos.eqb s0 OW.REDS) eqn:E; [ exfalso | reflexivity ]. apply Pos.eqb_eq in E.
+    rewrite (proj2 (ObjFamily.Qfam_tab s0 st OW.REDS ltac:(unfold OW.tab_scripts; cbn [In]; tauto) HQ) E), Pos.eqb_refl in F1. discriminate F1.
+  - destruct (existsb (Pos.eqb s0) OW.sp_scripts) eqn:E; [ exfalso | reflexivity ].
+    rewrite (T _ _ (proj2 (ObjFamily.Qfam_sp s0 st HQ) (GsfrKeep.ex_in _ _ E))) in F2. discriminate F2.
+  - destruct (existsb (Pos.eqb s0) OW.sink_ids) eqn:E; [ exfalso | reflexivity ]. exact (ObjFamily.Qfam_ns0 _ _ HQ (GsfrKeep.ex_in _ _ E)).
+Qed.

@@ -281,14 +281,21 @@ Section EXIT.
     assert (E : existsb (Pos.eqb x) WS = true) by (apply existsb_exists; exists x; exact (conj Hx (Pos.eqb_refl x))). congruence.
   Qed.
 
+  Lemma pl_ne : forall s, plain s = true -> s <> OW.CANS /\ s <> OW.LIDS /\ s <> OW.POLES.
+  Proof using Type.
+    intros s H. unfold plain in H. apply negb_true_iff in H. repeat split; intros ->; vm_compute in H; discriminate H.
+  Qed.
+  Lemma s_open_p : forall st m, plain (v_s st) = true -> INV st m ->
+    Ple nb0 (Mem.nextblock m) /\ BhvStep.cur go pool oc m /\ exists g, GPo g /\ GR g m.
+  Proof using Type.
+    intros st m Es (Hn & Hc & _ & _ & g & HGs & Hgr). split; [ exact Hn | split; [ exact Hc | exists g; split; [ | exact Hgr ] ] ].
+    destruct (pl_ne _ Es) as (N1 & N2 & N3).
+    destruct HGs as [(_ & HG) | [((E & _) & _) | [(_ & E & _) | [(_ & (E & _) & _) | (_ & E & _)]]]];
+      [ exact HG | exfalso; first [ exact (N1 E) | exact (N3 E) | rewrite E in N1; exact (N1 eq_refl) ] .. ].
+  Qed.
   Lemma s_open : forall st m, v_s st = S -> INV st m ->
     Ple nb0 (Mem.nextblock m) /\ BhvStep.cur go pool oc m /\ exists g, GPo g /\ GR g m.
-  Proof using HS0 HSp.
-    intros st m Es (Hn & Hc & _ & _ & g & HGs & Hgr). split; [ exact Hn | split; [ exact Hc | exists g; split; [ | exact Hgr ] ] ].
-    destruct S_ne as (N1 & N2 & N3).
-    destruct HGs as [(_ & HG) | [((E & _) & _) | [(E & _) | [(E & _) | (E & _)]]]];
-      [ exact HG | exfalso; congruence .. ].
-  Qed.
+  Proof using HS0 HSp. intros st m Es. apply s_open_p. rewrite Es. exact HSp. Qed.
   Lemma s_close : forall st m g, ~ ObjInv.inP st -> Ple nb0 (Mem.nextblock m) -> BhvStep.cur go pool oc m -> GPo g -> GR g m -> INV st m.
   Proof using HS0 HSp.
     intros st m g Nc Hn Hc HG Hgr. destruct S_ne as (N1 & N2 & N3). split; [ exact Hn | split; [ exact Hc | split; [ | split ] ] ].
@@ -349,13 +356,13 @@ Section EXIT.
       + destruct F as (c & L0). exists c. exact (ka_ld m m1 _ _ _ _ U1 W L0).
   Qed.
 
-  Theorem gen_exit : forall st m m1, v_s st = S -> In st vm_tab -> INV st m -> BhvStep.vmc G bcc pool oc m st ->
+  Theorem gen_exit_p : forall st m m1, plain (v_s st) = true -> In st vm_tab -> INV st m -> BhvStep.vmc G bcc pool oc m st ->
     Mem.unchanged_on KA m m1 -> BhvStep.nvB (NvTab.PVr lp m) m m1 ->
     (forall g g1, GPo g -> GR g m -> Mem.unchanged_on KA g g1 -> BhvStep.nvB (NvTab.PVr lp g) g g1 ->
        Mem.nextblock g1 = Mem.nextblock g -> GR g1 m1 -> mid_ok lp bm bc0 oc0 SafeB pool g g1) ->
     (forall l st', succs st = Some l -> In st' l -> INV st' m1) /\ BhvStep.vmc G bcc pool oc m1 st.
   Proof using All.
-    intros st m m1 Es Hst HI HV U1 NV1 Mid. destruct (s_open st m Es HI) as (Hn & Hc & g & (HP & HVg & HX) & Hgr).
+    intros st m m1 Es Hst HI HV U1 NV1 Mid. destruct (s_open_p st m Es HI) as (Hn & Hc & g & (HP & HVg & HX) & Hgr).
     pose proof (Mem.unchanged_on_nextblock _ _ _ U1) as L1.
     assert (Vp : Mem.valid_block g pool) by exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hp).
     split; [ | exact (vmc_ka m m1 st Hst U1 HV) ].
@@ -383,8 +390,14 @@ Section EXIT.
     assert (Hc1 : BhvStep.cur go pool oc m1).
     { unfold BhvStep.cur in *. apply (ka_ld m m1 _ _ _ _ U1); [ | exact Hc ]. intros i _. apply ka_go. }
     intros l st' Hl Hin. apply (s_close st' m1 g1); [ | exact (Ple_trans _ _ _ Hn L1) | exact Hc1 | exact HG1 | exact Hgr1 ].
-    intros Ip. destruct (ObjInv.P_back st l st' Hst Hl Hin Ip) as (E & _). destruct S_ne as (N1 & _). exact (N1 (eq_trans (eq_sym Es) E)).
+    intros Ip. destruct (ObjInv.P_back st l st' Hst Hl Hin Ip) as (E & _). exact (proj1 (pl_ne _ Es) E).
   Qed.
+  Theorem gen_exit : forall st m m1, v_s st = S -> In st vm_tab -> INV st m -> BhvStep.vmc G bcc pool oc m st ->
+    Mem.unchanged_on KA m m1 -> BhvStep.nvB (NvTab.PVr lp m) m m1 ->
+    (forall g g1, GPo g -> GR g m -> Mem.unchanged_on KA g g1 -> BhvStep.nvB (NvTab.PVr lp g) g g1 ->
+       Mem.nextblock g1 = Mem.nextblock g -> GR g1 m1 -> mid_ok lp bm bc0 oc0 SafeB pool g g1) ->
+    (forall l st', succs st = Some l -> In st' l -> INV st' m1) /\ BhvStep.vmc G bcc pool oc m1 st.
+  Proof using All. intros st m m1 Es. apply gen_exit_p. rewrite Es. exact HSp. Qed.
   End RUN.
 
   (* what the running slot is, at the frame's start *)
