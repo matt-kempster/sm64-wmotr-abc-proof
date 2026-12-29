@@ -29,6 +29,7 @@ Module MF := MarioFoot.
 Module EP := EmaPost.
 Module EE := EmaEmb.
 Notation bhvM := behavior_data._bhvMario.
+Local Existing Instance ClearKeep.pf_off.
 Set Default Timeout 120.
 
 (* the frame record names every global obj_w reads but the pool *)
@@ -410,7 +411,7 @@ Proof.
   intros n f Hn. pose proof (Fr n f Hn) as Fn. assert (Hlt : (n < List.length (BhvVM.v_k st))%nat) by (apply nth_error_Some; rewrite Hn; discriminate).
   unfold OW.stk_cell in *. rewrite <- Z.add_assoc in *. change OW.O_STK with 468 in *.
   assert (Y : exists w, Mem.load Mint32 g pool (k0 * OW.OSZ + (468 + 4 * (Z.of_nat (List.length (BhvVM.v_k st)) - 1 - Z.of_nat n))) = Some w) by (destruct f; [ destruct Fn as (b1 & _ & Y) | destruct Fn as (c & Y) ]; eexists; exact Y).
-  destruct Y as (w & Y). rewrite (Vx _ w (stk_in _ ltac:(lia)) Y). rewrite Y in Fn. exact Fn.
+  destruct Y as (w & Y). assert (B : 0 <= Z.of_nat (List.length (BhvVM.v_k st)) - 1 - Z.of_nat n < 8) by lia. rewrite (Vx _ w (stk_in _ B) Y). rewrite Y in Fn. exact Fn.
 Qed.
 Lemma g_gmo : Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0).
 Proof.
@@ -482,7 +483,7 @@ Proof.
   destruct (MarioSurf.surf_rest lp pool la k0 m0 x Y2 Y3 (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ W)) Qs1 N9) as (SOH & CSH).
   { intros id b ch z I S. rewrite (xg id b ch z) by (first [ exact S | cbn [In] in I; repeat (destruct I as [<- | I]; [ discriminate | ]); destruct I ]). apply (Cg id b ch z); [ | exact S ]. cbn [In] in I. repeat (destruct I as [<- | I]; [ vm_compute; reflexivity | ]). destruct I. }
   { exact Ko. }
-  assert (Xb : forall ch z, Mem.load ch x bm z = Mem.load ch m' bm z) by (intros ch z; exact (xg _ bm ch z ltac:(discriminate) Hbm)).
+  assert (Xb : forall ch z, Mem.load ch x bm z = Mem.load ch m' bm z) by (intros ch z; exact (xg level_update._gMarioStates bm ch z ltac:(discriminate) Hbm)).
   assert (Lo' : Mem.load Mint32 m' bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ)))) by (rewrite (MF.mf_mo _ _ _ _ Z0); exact Lo).
   assert (Can : forall k, 0 <= k < OW.NSLOT -> k <> k0 -> cannon_obj_ok m pool (k * 608) -> cannon_obj_ok m0 pool (k * OW.OSZ)).
   { intros k R N (y & Iy & Ly). exists y. split; [ exact Iy | ]. rewrite <- Ly. symmetry. apply (Ep k O_POSY Mfloat32 R); [ discriminate | discriminate | left; exact N ]. }
