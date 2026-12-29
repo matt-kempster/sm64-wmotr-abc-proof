@@ -177,7 +177,7 @@ Proof.
   destruct (bw_s _ B id b 0%nat _ Sb Is Hn) as (x & Lx & _).
   destruct (BX.hd_begin lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg m st w t m' vr b Ptrofs.zero Hst HV (bw_o _ B) Hw Ho L (ld_vp _ _ _ Lx))
     as (l1 & st' & Hs & Hin & HV' & _ & -> & U); [ | exact Hev | ].
-  - intros id3 I3. destruct (bw_3 _ B id3 I3) as (b3 & v3 & S3 & L3). exists b3. split; [ exact S3 | split; [ | exact (ld_vp m b3 v3 L3) ] ].
+  - intros id3 I3. destruct (bw_3 _ B id3 I3) as (b3 & v3 & S3 & L3 & _). exists b3. split; [ exact S3 | split; [ | exact (ld_vp m b3 v3 L3) ] ].
     intros ->. exact (bhv_ids_n3 id id3 Iid I3 (Genv.genv_vars_inj G _ _ S3 Sb)).
   - refine (fin_ _ st w m m m' l1 st' Ho ltac:(discriminate) Hst HQ Hw Hs Hin HV' HI U _). unfold EFF; cbv zeta. left. exact (conj (or_introl Ho) eq_refl).
 Qed.

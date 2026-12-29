@@ -2661,15 +2661,19 @@ Qed.
 (* 3k. BHV (2026-12-24): a listed slot's oBehavior (@524) is the address  *)
 (*     of a live script, and bhvHauntedChair / bhvMadPiano /              *)
 (*     bhvMessagePanel (the three bhv_cmd_begin compares it with) are     *)
-(*     linked blocks whose first word is there.  Boot: ow_chk (bhv_b,     *)
-(*     bh3_b).  create_object stores the pointer; cur_obj_set_behavior    *)
+(*     linked blocks whose first word is there.  BH3 also has             *)
+(*     bhvBowserCourseRedCoinStar, whose first word is BEGIN(OBJ_LIST_    *)
+(*     LEVEL): bhv_red_coin_init reads the list number there when its     *)
+(*     search for the hidden star fails (no game code stores to a         *)
+(*     script).  Boot: ow_chk (bhv_b, bh3_b).  create_object stores the pointer; cur_obj_set_behavior    *)
 (*     only sets bhvYellowCoin here (live).  Read by BhvStep.begin_ok     *)
 (*     (ObjStep.begin_g).  The open rows of the dispatch loop get the     *)
 (*     fact at their end memory as a premise (ObjRows.BW): it is PROVED   *)
 (*     from their footprints, not asked.                                  *)
 (* ---------------------------------------------------------------------- *)
 Definition BH3 : list ident :=
-  [behavior_data._bhvHauntedChair; behavior_data._bhvMadPiano; behavior_data._bhvMessagePanel].
+  [behavior_data._bhvHauntedChair; behavior_data._bhvMadPiano; behavior_data._bhvMessagePanel;
+   behavior_data._bhvBowserCourseRedCoinStar].
 
 Lemma bh3_not_live : forallb (fun x => negb (existsb (Pos.eqb x) live_bhvs)) BH3 = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -2697,7 +2701,7 @@ Proof.
   destruct d; try discriminate H. eexists. reflexivity.
 Qed.
 
-(* the three are not among them *)
+(* BH3 is not among them *)
 Lemma bhv_ids_n3 : forall x y, In x bhv_ids -> In y BH3 -> y <> x.
 Proof.
   intros x y Hx Hy ->. pose proof (proj1 (bhv_ids_in x Hx)) as Hl. clear Hx.
@@ -2715,7 +2719,15 @@ Definition bhv_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   exists id, In id bhv_ids /\ is_bhv ge pool m k id.
 
 Definition bh3_ok (ge : genv) (m : mem) : Prop :=
-  forall id, In id BH3 -> exists b v, Genv.find_symbol ge id = Some b /\ Mem.load Mint32 m b 0 = Some v.
+  forall id, In id BH3 -> exists b v, Genv.find_symbol ge id = Some b /\ Mem.load Mint32 m b 0 = Some v
+    /\ (id = behavior_data._bhvBowserCourseRedCoinStar -> v = Vint (Int.repr 393216)).
+
+Lemma bh3_rcs : forall (ge : genv) m b, bh3_ok ge m ->
+  Genv.find_symbol ge behavior_data._bhvBowserCourseRedCoinStar = Some b -> Mem.load Mint32 m b 0 = Some (Vint (Int.repr 393216)).
+Proof.
+  intros ge m b H Hs. destruct (H _ (or_intror (or_intror (or_intror (or_introl eq_refl))))) as (b' & v & Hs' & L & V).
+  rewrite Hs in Hs'. injection Hs' as <-. rewrite (V eq_refl) in L. exact L.
+Qed.
 
 Definition bhv_w (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
   (forall k, In k (concat rs) -> bhv_at ge pool m k) /\ bh3_ok ge m.
@@ -2732,8 +2744,8 @@ Lemma bh3_ok_ext : forall (ge : genv) m m',
   (forall s b, In s BH3 -> Genv.find_symbol ge s = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0) ->
   bh3_ok ge m -> bh3_ok ge m'.
 Proof.
-  intros ge m m' K H id Hin. destruct (H id Hin) as (b & v & Hs & L). exists b, v.
-  split; [ exact Hs | rewrite (K id b Hin Hs); exact L ].
+  intros ge m m' K H id Hin. destruct (H id Hin) as (b & v & Hs & L & V). exists b, v.
+  split; [ exact Hs | split; [ rewrite (K id b Hin Hs); exact L | exact V ] ].
 Qed.
 
 Lemma bhv_w_ext : forall (ge : genv) pool m m' rs rs',
@@ -4652,7 +4664,9 @@ Qed.
 
 Definition bh3_b (ge : genv) (m : mem) : bool :=
   forallb (fun id => match Genv.find_symbol ge id with
-                     | Some b => match ld32 m b 0 with Some _ => true | None => false end
+                     | Some b => match ld32 m b 0 with
+                                 | Some v => negb (Pos.eqb id behavior_data._bhvBowserCourseRedCoinStar) || veqb v (Vint (Int.repr 393216))
+                                 | None => false end
                      | None => false end) BH3.
 
 Lemma bh3_b_sound : forall ge m, bh3_b ge m = true -> bh3_ok ge m.
@@ -4660,7 +4674,8 @@ Proof.
   intros ge m H id Hin. pose proof (proj1 (forallb_forall _ _) H id Hin) as A. cbv beta in A.
   destruct (Genv.find_symbol ge id) as [b|] eqn:Hs; [ | discriminate A ].
   unfold ld32 in A. rewrite CM.load_eq in A.
-  destruct (Mem.load Mint32 m b 0) as [v|] eqn:L; [ | discriminate A ]. exists b, v. exact (conj eq_refl L).
+  destruct (Mem.load Mint32 m b 0) as [v|] eqn:L; [ | discriminate A ]. exists b, v. split; [ reflexivity | split; [ exact L | ] ].
+  intros ->. rewrite Pos.eqb_refl in A. cbn [negb orb] in A. exact (veqb_eq _ _ A).
 Qed.
 
 Definition pty_b (pool : block) (m : mem) (j : Z) : bool :=

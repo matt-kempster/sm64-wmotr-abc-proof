@@ -1589,7 +1589,7 @@ Section STEP.
   (* 2026-12-24: BEGIN's reads (BhvStep.begin_ok).  Slot k is listed (xf_ring),
      so obj_w's bhv_w (ow_bhv) makes its oBehavior a live script's block at
      offset 0: that block's word 0 loads (scr_ok), so the pointer is valid;
-     the three scripts BEGIN compares it with load their word 0 (bh3_ok) and
+     the BH3 scripts BEGIN compares it with load their word 0 (bh3_ok) and
      are no live script (bhv_ids_n3), so none is that block *)
   Notation ld_vp := CtrLoop.ld_vp.
 
