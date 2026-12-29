@@ -13,8 +13,9 @@ From SM64.Generated Require object_list_processor behavior_script level_update m
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit FrameCalls NoAImpliesNoFlyLinked AGates SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRows ObjStep ObjExit ObjFamily ObjPhase PreKeep PostKeep PostWalk TailRun PollKeep BhvStep ClearKeep StepFree SlotHole ObjAnchor SlotMore FpuFloor NvTab SurfXf EnvSwap ObjFlags.
-From SM64.Proofs.WMotRRequiresA Require SinkSwap.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRows ObjExit ObjFamily ObjPhase PreKeep PostKeep PostWalk TailRun PollKeep BhvStep ClearKeep StepFree SlotHole ObjAnchor SlotMore FpuFloor NvTab SurfXf EnvSwap ObjFlags.
+From SM64.Proofs.WMotRRequiresA Require SpawnRow SinkSwap.
+From SM64.Proofs.WMotRRequiresA Require ObjStep.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
@@ -166,7 +167,7 @@ Proof.
       rewrite !pk_out by exact N. exact (Mem.unchanged_on_contents _ _ _ U b o HP Hr).
   - intros b o kk p Hb. rewrite !pk_perm. exact (PB b o kk p Hb).
   - intros b o Hb Hr Ne. rewrite pk_perm in Hr. destruct (cel_dec b o) as [(-> & Ho) | N]; [ destruct Ne; rewrite !pk_at by exact Ho; reflexivity | ].
-    rewrite !pk_out in Ne |- * by exact N. exact (NC b o Hb Hr Ne).
+    rewrite (pk_out g b o N), (pk_out g' b o N) in Ne. rewrite (pk_out g' b o N). exact (NC b o Hb Hr Ne).
 Qed.
 End PK.
 
@@ -194,6 +195,7 @@ Notation Vo := (BhvStep.Vo lp pool oo).
 Variables S0 Sd : ident.
 Notation sd := {| v_s := Sd; v_i := 0%nat; v_k := [] |}.
 Hypothesis Tsd : exists s, s = sd /\ In s vm_tab.   (* docs/coq-traps.md, vm_tab *)
+Hypothesis Ssd : exists b, Genv.find_symbol G Sd = Some b.
 Hypothesis P0 : SF.plain S0.
 Hypothesis Pd : SF.plain Sd.
 Hypothesis L0 : In S0 ObjWorld.live_bhvs.
@@ -245,9 +247,9 @@ Proof.
   - intros n f E. destruct n; discriminate E.
 Qed.
 Lemma sd_sym : forall g st, Pobjc g -> Vo g st -> exists bC, Genv.find_symbol G Sd = Some bC /\ BhvStep.scr_b lp bC.
-Proof using H12 Tsd.
-  intros g st _ _. destruct (ObjInv.scr_sym lp H12 sd tsd) as (b & Sb). exists b. split; [ exact Sb | ].
-  exists sd. split; [ exact tsd | exact Sb ].
+Proof using Ssd Tsd.
+  intros g st _ _. destruct Ssd as (b & Sb). exists b. split; [ exact Sb | ].
+  exists Sd. split; [ exact (in_map v_s vm_tab sd tsd) | exact Sb ].
 Qed.
 Lemma dis_ok : forall g st bC, Pobjc g -> In st vm_tab -> v_s st = S0 -> Vo g st -> XS g -> Genv.find_symbol G Sd = Some bC -> BhvStep.scr_b lp bC -> GG (pk pool oo bC g).
 Proof using All.
@@ -294,7 +296,7 @@ Proof using All.
     exact (pk_ch pool oo bC PH NoP k0 m0 g1 eq_refl C).
   - destruct (PreKeep.h_vo lp pool k0 PH NoP PreKeep.ph_B PreKeep.ph_S m0 g1 C st (PollKeep.vm_depth st I) V) as ((b0 & S1 & Lc) & Li & _).
     split; [ exact W1 | split; [ exact (pkm_unch pool bcc oo bC g1 m W2) | ] ].
-    exact (pkm_nv lp pool oo bC g1 m W3 b0 _ _ (ex_intro _ st (conj I S1)) Lc Li).
+    exact (pkm_nv lp pool oo bC g1 m W3 b0 _ _ (ex_intro _ (v_s st) (conj (in_map v_s vm_tab st I) S1)) Lc Li).
 Qed.
 
 Lemma dw_pfr : forall m m', BhvStep.PfrN lp pool oo bcc m m' -> DW m -> DW m'.
