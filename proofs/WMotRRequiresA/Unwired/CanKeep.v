@@ -489,7 +489,7 @@ Section CKEEP.
     assert (Vn : Mem.valid_block n0 pool) by (unfold Mem.valid_block in *; rewrite NB0; exact Vp).
     (* the tail's timer step, on the ghost *)
     set (pt := ObjInv.post_apt a' p t0) in *.
-    assert (Ep : exists p1 t1, pt = (p1, t1)) by (destruct pt as (p1 & t1); eauto).
+    assert (Ep : exists p1 t1, pt = (p1, t1)) by (exists (fst pt), (snd pt); apply surjective_pairing).
     destruct Ep as (p1 & t1 & Ept). rewrite Ept in Tr1. cbn [fst snd] in Tr1.
     set (g0 := poke n0 pool (oc + OW.O_PREVACT) (Vint p1)). set (g1 := poke g0 pool (oc + OW.O_TIMER) (Vint t1)).
     assert (NoP : forall ch off, 0 <= off -> off + size_chunk ch <= OW.O_CMD -> (forall i, off <= i < off + size_chunk ch -> ~ CHr i) ->
@@ -557,10 +557,10 @@ Section CKEEP.
     assert (HPg : Pobjc g1).
     { refine (CanMove.can_move_pc lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym pool k Hp Hk (NvTab.PVr lp g) g g1 CHg HP _ Hcmd C0 C1 (fun b K => K SafeB LCS) PVc).
       intros la rs Sl Rr. exact (proj1 (HXr g la rs HX Sl Rr)). }
-    assert (HV1 : Vo g1 s) by exact (CanMove.h_vo lp pool k Hp Hk (NvTab.PVr lp g) g g1 CHg s (proj1 (proj2 (proj2 (BhvStep.st_facts s Hins)))) HVg).
+    assert (HV1 : Vo g1 s) by exact (CanMove.h_vo lp pool k Hp (NvTab.PVr lp g) g g1 CHg s (proj1 (proj2 (proj2 (BhvStep.st_facts s Hins)))) HVg).
     assert (HX1 : X g1).
-    { apply (HXt g g1 HP HPg); [ exact (CanMove.h_rings lp pool k Hp Hk (NvTab.PVr lp g) g g1 CHg) | exact (CanMove.h_cmd lp pool k Hp Hk (NvTab.PVr lp g) g g1 CHg)
-        | exact (CanMove.h_tsa lp pool k Hp Hk (NvTab.PVr lp g) g g1 CHg) | exact (CanMove.h_sfr lp bm pool k Hp Hk (NvTab.PVr lp g) g g1 CHg Hphi) | exact HX ]. }
+    { apply (HXt g g1 HP HPg); [ exact (CanMove.h_rings lp pool k Hp (NvTab.PVr lp g) g g1 CHg) | exact (CanMove.h_cmd lp pool k Hp (NvTab.PVr lp g) g g1 CHg)
+        | exact (CanMove.h_tsa lp pool k Hp (NvTab.PVr lp g) g g1 CHg) | exact (CanMove.h_sfr lp bm pool k Hp (NvTab.PVr lp g) g g1 CHg Hphi) | exact HX ]. }
     pose proof (Back g1 HPg HV1 HX1) as HB.
     assert (HN : ObjInv.GPN lp bm bc0 oc0 SafeB pool oc st0 X n0).
     { exists g1, a', p, t0. split; [ exact HB | split; [ | split; [ reflexivity | split; [ exact An | split; [ | exact N10 ] ] ] ] ].
