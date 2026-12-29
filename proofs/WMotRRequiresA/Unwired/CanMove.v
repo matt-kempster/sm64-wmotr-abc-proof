@@ -617,7 +617,8 @@ Section MV.
   Variables (pool : block) (k0 : Z).
   Hypothesis Hpool : Genv.find_symbol G OLP._gObjectPool = Some pool.
   Hypothesis Hk0 : 0 <= k0 < OW.NSLOT.
-  Notation PV := (fun b : block => b = pool).
+  (* the blocks a stored pointer may name *)
+  Variable PV : block -> Prop.
 
   Definition CH (g g1 : mem) : Prop :=
     Mem.unchanged_on (fun b o => ~ (b = pool /\ CHole (o - k0 * OW.OSZ)) /\ ~ rgb lp GX b) g g1
@@ -738,11 +739,12 @@ Section MV.
       apply (ow_ne (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) ltac:(vm_compute; reflexivity) s Hin).
   Qed.
 
-  Hypothesis PVs : SafeB pool.
+  Hypothesis PVs : forall b, PV b -> SafeB b.
+  Hypothesis PVc : forall gp, closed_by gp g -> (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) ->
+    forall b, PV b -> gp b <> None.
   Lemma CLm : forall gq, closed_by gq g -> (forall id b, Genv.find_symbol G id = Some b -> gq b <> None) -> closed_by gq g1.
   Proof.
-    intros gq Hcl Hsy. destruct HC as (_ & NV & NB). apply (ObjExit.nvB_closed PV gq g g1 Hcl NV NB).
-    intros b ->. exact (Hsy _ _ Hpool).
+    intros gq Hcl Hsy. destruct HC as (_ & NV & NB). exact (ObjExit.nvB_closed PV gq g g1 Hcl NV NB (PVc gq Hcl Hsy)).
   Qed.
   Lemma Uj : forall j, 0 <= j < OW.NSLOT -> u (Ptrofs.repr (j * OW.OSZ)) = j * OW.OSZ.
   Proof.
@@ -894,7 +896,7 @@ Section MV.
       - refine (ch_spc 0 2 (z - k0 * OW.OSZ) _ _ Hh); [ unfold SPC; clear; lia | unfold OW.OSZ; lia ]. }
     assert (R7' : forall b ofs b' o', SafeB b -> Mem.loadv Mptr g1 (Vptr b ofs) = Some (Vptr b' o') -> SafeB b').
     { pose proof Ok as (_ & _ & HM).
-      apply (BhvStep.closed_nvB SafeB SafeB g g1 (BhvStep.nvB_mono _ _ _ _ (fun b (E : b = pool) => eq_ind_r SafeB PVs E) NV) (fun b H => H)).
+      apply (BhvStep.closed_nvB SafeB SafeB g g1 (BhvStep.nvB_mono _ _ _ _ PVs NV) (fun b H => H)).
       - exact (mwf_real_safe_valid lp bm bc oc0 SafeB g HM).
       - intros b ofs b' o' Hb0 L. exact (mwf_real_chase_step lp bm bc oc0 SafeB g b ofs b' o' HM Hb0 L). }
     assert (Av : forall a, In a OW.ANGV ->

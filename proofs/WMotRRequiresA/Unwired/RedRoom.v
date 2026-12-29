@@ -16,7 +16,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Cen
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs.WMotRRequiresA Require Import RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjCreate PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab NativeVals
-  ObjInv ObjRows ObjExit SpawnPc SpawnRow UnloadRows StepFree GsfrKeep PreKeep SlotHole PostKeep NativeSweep.
+  ObjInv ObjRows ObjExit SpawnPc SpawnRow UnloadRows StepFree GsfrKeep PreKeep SlotHole PostKeep NativeSweep TurnTab.
 From SM64.Proofs Require SpawnBodies FpuFloor.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
@@ -321,3 +321,280 @@ Section SLOT.
   Qed.
   End HG.
 End SLOT.
+
+(* ---- 4. the exit of a native whose effect is a hole of its slot and allow_n's globals ---- *)
+Section EXIT.
+  Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
+  Hypothesis H12 : linked12 lp.
+  Notation G := (lp_ge lp).
+  Variable bm : block.
+  Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
+  Variables (bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+  Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc0.
+  Hypothesis HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
+  Hypothesis HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
+  Notation Pobjc := (ClearKeep.Pobjc lp bm bc0 oc0 SafeB).
+  Notation rg := (rgb lp ObjFrame.allow_n).
+  Variables (go pool bcc : block) (k : Z).
+  Hypothesis Hgo : Genv.find_symbol G BS._gCurrentObject = Some go.
+  Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
+  Hypothesis Hbcc : Genv.find_symbol G BS._gCurBhvCommand = Some bcc.
+  Hypothesis Hk : 0 <= k < OW.NSLOT.
+  Variables (st0 : vst) (nb0 : block) (X : mem -> Prop).
+  Hypothesis Hst0 : exists s, s = st0 /\ In s vm_tab.
+  Hypothesis HXr : forall g la rs, X g -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
+    OW.rings g pool la = Some rs -> In k (concat rs)
+    /\ (ClearKeep.pflag = true -> exists i, (i = 9 \/ i = 11)%nat /\ In k (nth i rs [])).
+  Hypothesis HXt : forall g g1, Pobjc g -> Pobjc g1 ->
+    (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
+    (forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
+    OW.tsa G g1 = OW.tsa G g -> StepFree.sfr G g g1 -> X g -> X g1.
+  Notation oc := (k * OW.OSZ).
+  Notation INV := (ObjInv.INVk lp bm bc0 oc0 SafeB go pool oc bcc st0 nb0 X).
+  Notation GPo := (ObjInv.GPo lp bm bc0 oc0 SafeB pool oc st0 X).
+  Notation GR := (ObjInv.GR lp pool oc bcc nb0).
+  Hypothesis Hred : v_s st0 = OW.REDS.
+
+
+  Lemma Hoc : 0 <= oc <= 145312. Proof using Hk. clear Hred. unfold OW.NSLOT, OW.OSZ in *. lia. Qed.
+  Lemma Hpg : pool <> go. Proof using Hgo Hp. exact (ClearKeep.symne_b _ _ _ _ _ Hgo Hp ltac:(vm_compute; reflexivity)). Qed.
+  Lemma Hbp : bcc <> pool. Proof using Hbcc Hp. exact (ClearKeep.symne_b _ _ _ _ _ Hp Hbcc ltac:(vm_compute; reflexivity)). Qed.
+  Lemma Hbg : bcc <> go. Proof using Hbcc Hgo. exact (ClearKeep.symne_b _ _ _ _ _ Hgo Hbcc ltac:(vm_compute; reflexivity)). Qed.
+  Lemma Dst0 : (List.length (v_k st0) <= 8)%nat.
+  Proof using Hst0. clear Hred. destruct Hst0 as (s & <- & H). exact (PK.vm_depth s H). Qed.
+
+  Lemma run_red : forall g x, BhvStep.Vo lp pool oc g st0 -> OW.runs G pool g k x = true -> x = OW.REDS.
+  Proof using Hred.
+    intros g x ((b & Hb & L) & _) R. unfold OW.runs, OW.ld32 in R. rewrite CM.load_eq, L in R.
+    unfold OW.sym_is in R. destruct (Genv.find_symbol G x) as [b' |] eqn:Hs; [ | discriminate R ].
+    apply Pos.eqb_eq in R. subst b'. rewrite <- Hred. exact (Genv.genv_vars_inj _ _ _ Hs Hb).
+  Qed.
+  Lemma red_nsp : existsb (Pos.eqb OW.REDS) OW.sp_scripts = false. Proof using Type. vm_compute. reflexivity. Qed.
+  Lemma red_rx : forall g, BhvStep.Vo lp pool oc g st0 -> forall s, In s OW.sp_scripts -> OW.runs G pool g k s = false.
+  Proof using Hred.
+    intros g HV s Hs. destruct (OW.runs G pool g k s) eqn:R; [ exfalso | reflexivity ].
+    pose proof (run_red g s HV R) as ->. pose proof red_nsp as N.
+    assert (E : existsb (Pos.eqb OW.REDS) OW.sp_scripts = true) by (apply existsb_exists; exists OW.REDS; exact (conj Hs (Pos.eqb_refl _))).
+    rewrite E in N. discriminate N.
+  Qed.
+
+  (* a state of the red coin's update: its ghost is the frame-start one *)
+  Lemma red_open : forall st m, v_s st = OW.REDS -> INV st m ->
+    Ple nb0 (Mem.nextblock m) /\ BhvStep.cur go pool oc m /\ exists g, GPo g /\ GR g m.
+  Proof using Hred.
+    intros st m Es (Hn & Hc & _ & _ & g & HGs & Hgr). split; [ exact Hn | split; [ exact Hc | exists g; split; [ | exact Hgr ] ] ].
+    destruct HGs as [(_ & HG) | [((E & _) & _) | [(E & _) | [(E & _) | (E & _)]]]];
+      [ exact HG | rewrite Es in E | rewrite Hred in E .. ]; vm_compute in E; discriminate E.
+  Qed.
+  (* the invariant again, at any state of no other pin *)
+  Lemma red_close : forall st m g, ~ ObjInv.inP st -> Ple nb0 (Mem.nextblock m) -> BhvStep.cur go pool oc m -> GPo g -> GR g m -> INV st m.
+  Proof using Hred.
+    intros st m g Nc Hn Hc HG Hgr. split; [ exact Hn | split; [ exact Hc | split; [ | split ] ] ].
+    - intros E. destruct (Nc E).
+    - apply ObjInv.hl_vac. rewrite Hred. intros E. vm_compute in E. discriminate E.
+    - exists g. split; [ | exact Hgr ]. left. split; [ | exact HG ]. intros E. exfalso. rewrite Hred in E. vm_compute in E. discriminate E.
+  Qed.
+
+  Section RUN.
+  Variable Hole : Z -> Prop.
+  Hypothesis HB : forall i, Hole i -> 0 <= i < OW.OSZ.
+  Hypothesis HR : forall a b i, SlotHole.RDn a b -> a <= i < b -> ~ Hole i.
+  Hypothesis HS : forall a b i, SlotHole.SPW a b -> a <= i < b -> ~ Hole i.
+  Hypothesis HF : forall i, 116 <= i < 118 \/ 140 <= i < 144 -> ~ Hole i.
+  Notation KHm := (KH lp pool k Hole).
+
+  Lemma hole_sfpn : forall m m1, Mem.unchanged_on (KHm m) m m1 -> Mem.unchanged_on (BhvStep.SFPn lp go pool oc m) m m1.
+  Proof using HB HS Hgo Hp Hk.
+    clear Hred. intros m m1 U. refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z H _. unfold BhvStep.SFPn, ObjSelf.SFP, ObjSelf.PB in H.
+    destruct H as [(-> & H) | [-> | (Np & _ & Nr)]].
+    - left. split; [ reflexivity | ]. intros Hh. pose proof (HB _ Hh) as B. unfold ObjSelf.own, ObjSelf.obad in H.
+      rewrite (PreKeep.Uj k Hk) in H. destruct H as [H | (r & Hr & H)]; [ unfold OW.OSZ, ObjFrame.OSZ in *; lia | ].
+      refine (HS (fst r) (snd r) (z - oc) _ ltac:(lia) Hh).
+      assert (A : forallb (fun r => SlotHole.spw_b (fst r) (snd r)) ObjFrame.XBn = true) by (vm_compute; reflexivity).
+      exact (SlotHole.spw_b_ok _ _ (proj1 (forallb_forall _ _) A r Hr)).
+    - right. split; [ exact (not_eq_sym Hpg) | ]. exact (rg_ne lp _ _ Hgo ltac:(vm_compute; reflexivity)).
+    - right. exact (conj Np Nr).
+  Qed.
+
+  Lemma fol_kh : forall g m m1, GR g m -> Mem.unchanged_on (KHm m) m m1 -> BhvStep.pback m m1 ->
+    Mem.unchanged_on (KHm g) g (ObjRows.fol g m1 pool bcc (oc + OW.O_CMD) 42).
+  Proof using Hbcc Hp.
+    clear Hred Hk. intros g m m1 (_ & U & PB & _) P PB1. pose proof (Mem.unchanged_on_nextblock _ _ _ U) as Lg.
+    pose proof (not_eq_sym Hbp) as Npb. assert (E42 : Z.of_nat 42 = 42) by reflexivity.
+    constructor.
+    - rewrite ObjRows.fol_nb. apply Ple_refl.
+    - intros b o w p _ Hv'. rewrite ObjRows.fol_perm. unfold Mem.valid_block in Hv'.
+      rewrite (PB1 b o w p (Plt_Ple_trans _ _ _ Hv' Lg)), (PB b o w p Hv'). tauto.
+    - intros b o Hs Hr. pose proof (Mem.perm_valid_block _ _ _ _ _ Hr) as Vg.
+      destruct (peq b bcc) as [-> | Hnb]; [ exact (ObjRows.fol_bc g m1 pool bcc (oc + OW.O_CMD) 42 Npb o) | ].
+      assert (Hr' : Mem.perm m b o Cur Readable) by exact (proj2 (PB b o Cur Readable Vg) Hr).
+      assert (Cm : ~ (b = pool /\ oc + OW.O_CMD <= o < oc + OW.O_CMD + 42) ->
+                ZMap.get o ((Mem.mem_contents m1) !! b) = ZMap.get o ((Mem.mem_contents g) !! b)).
+      { intros Nw. rewrite (Mem.unchanged_on_contents _ _ _ P _ _ Hs Hr'). apply (Mem.unchanged_on_contents _ _ _ U); [ | exact Hr ].
+        split; [ exact Hnb | ]. intros (E & H). apply Nw. split; [ exact E | unfold OW.O_CMD, OW.O_STK in *; lia ]. }
+      destruct (peq b pool) as [-> | Hnp].
+      + destruct (zle (oc + OW.O_CMD) o) as [L1 | L1]; [ destruct (zlt o (oc + OW.O_CMD + 42)) as [L2 | L2] | ].
+        * apply (ObjRows.fol_pool_in g m1 pool bcc (oc + OW.O_CMD) 42 o). rewrite E42. lia.
+        * rewrite (ObjRows.fol_pool_out g m1 pool bcc (oc + OW.O_CMD) 42) by (rewrite E42; lia). apply Cm. lia.
+        * rewrite (ObjRows.fol_pool_out g m1 pool bcc (oc + OW.O_CMD) 42) by (rewrite E42; lia). apply Cm. lia.
+      + rewrite (ObjRows.fol_other g m1 pool bcc (oc + OW.O_CMD) 42 b o Hnp Hnb). apply Cm. intros (E & _). exact (Hnp E).
+  Qed.
+
+  Lemma fol_nv : forall g m m1, GR g m -> BhvStep.nvB (NvTab.PVr lp m) m m1 ->
+    BhvStep.nvB (NvTab.PVr lp g) g (ObjRows.fol g m1 pool bcc (oc + OW.O_CMD) 42).
+  Proof using Hbcc Hp Hgo Hk Hst0 bm SafeB X.
+    clear Hred. intros g m m1 Hgr NV.
+    destruct (ObjRows.sfr_nv lp bm SafeB go pool oc bcc bcc Hpg Hbp st0 nb0 X Hbg Hoc Dst0 g m m1 Hgr NV) as (PB & NC).
+    pose proof (not_eq_sym Hbp) as Npb. assert (E42 : Z.of_nat 42 = 42) by reflexivity. assert (E40 : Z.of_nat 40 = 40) by reflexivity.
+    split; [ intros b o w p Hb; rewrite <- (PB b o w p Hb), !ObjRows.fol_perm; tauto | ].
+    intros b o Hb Hr Hne.
+    assert (E : ZMap.get o ((Mem.mem_contents (ObjRows.fol g m1 pool bcc (oc + OW.O_CMD) 42)) !! b)
+              = ZMap.get o ((Mem.mem_contents (ObjRows.fol g m1 pool bcc (oc + OW.O_CMD) 40)) !! b)).
+    { destruct (peq b bcc) as [-> | Hnb]; [ exact (eq_trans (ObjRows.fol_bc _ _ _ _ _ _ Npb o) (eq_sym (ObjRows.fol_bc _ _ _ _ _ _ Npb o))) | ].
+      destruct (peq b pool) as [-> | Hnp].
+      - destruct (zle (oc + OW.O_CMD) o) as [L1 | L1]; [ destruct (zlt o (oc + OW.O_CMD + 42)) as [L2 | L2] | ].
+        + exfalso. apply Hne. apply ObjRows.fol_pool_in. rewrite E42. lia.
+        + rewrite !ObjRows.fol_pool_out by (rewrite ?E42, ?E40; lia). reflexivity.
+        + rewrite !ObjRows.fol_pool_out by (rewrite ?E42, ?E40; lia). reflexivity.
+      - rewrite !ObjRows.fol_other by assumption. reflexivity. }
+    rewrite E in Hne |- *. apply NC; [ exact Hb | | exact Hne ].
+    apply ObjRows.fol_perm in Hr. apply ObjRows.fol_perm. exact Hr.
+  Qed.
+
+  Theorem hole_exit : forall st m m1, v_s st = OW.REDS -> In st vm_tab -> INV st m -> BhvStep.vmc G bcc pool oc m st ->
+    Mem.unchanged_on (KHm m) m m1 -> BhvStep.nvB (NvTab.PVr lp m) m m1 ->
+    (forall l st', succs st = Some l -> In st' l -> INV st' m1) /\ BhvStep.vmc G bcc pool oc m1 st.
+  Proof using All.
+    intros st m m1 Es Hst HI HV U1 NV1. destruct (red_open st m Es HI) as (Hn & Hc & g & (HP & HVg & HX) & Hgr).
+    pose proof (hole_sfpn m m1 U1) as U2. pose proof (Mem.unchanged_on_nextblock _ _ _ U1) as L1.
+    assert (Vp : Mem.valid_block g pool) by exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hp).
+    assert (Vb : Mem.valid_block g bcc) by exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hbcc).
+    split; [ | exact (BhvStep.V_sfr lp go pool oc Hoc Hpg bcc Hbcc Hbp Hbg bcc (not_eq_sym Hbp) m m1 st Hst HV U2) ].
+    set (g1 := ObjRows.fol g m1 pool bcc (oc + OW.O_CMD) 42).
+    pose proof (fol_kh g m m1 Hgr U1 (proj1 NV1)) as Ug.
+    assert (NVg : BhvStep.nvB (NvTab.PVr lp g) g g1)
+      by exact (fol_nv g m m1 Hgr NV1).
+    assert (NBg : Mem.nextblock g1 = Mem.nextblock g) by exact (ObjRows.fol_nb _ _ _ _ _ _).
+    assert (Rw : OW.runs G pool g k OW.WSPL = false).
+    { destruct (OW.runs G pool g k OW.WSPL) eqn:R; [ | reflexivity ]. pose proof (run_red g _ HVg R) as E. vm_compute in E. discriminate E. }
+    destruct (hg_pc lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv pool k Hp Hk Hole HB HR HS g g1 Ug (proj1 NVg) NBg bcc Hbcc HP NVg
+                (fun la rs Sl R => proj1 (HXr g la rs HX Sl R)) (red_rx g HVg) Rw HF) as (HP1 & Rng & Cmd & Tsa & Sfr).
+    assert (HG1 : GPo g1).
+    { split; [ exact HP1 | split ].
+      - apply (PostKeep.vo_un lp pool oc g g1 st0 Dst0); [ | exact HVg ]. refine (Mem.unchanged_on_implies _ _ _ _ Ug _).
+        intros b o (-> & Ho) _. left. split; [ reflexivity | ]. apply (HS 460 500); [ unfold SlotHole.SPW; clear; lia | unfold OW.O_CMD in Ho; lia ].
+      - exact (HXt g g1 HP HP1 Rng Cmd Tsa Sfr HX). }
+    assert (Hgr1 : GR g1 m1).
+    { apply (ObjRows.fol_gr_n lp bm SafeB go pool oc bcc bcc Hpg Hbp nb0 X Hbg 42 g m m1 ltac:(cbn; lia) Hgr L1).
+      intros b o Hb Hr.
+      assert (Vm : Mem.valid_block m b)
+        by (destruct Hgr as (_ & Ugm & _); destruct Hb as [-> | (-> & _)]; eapply Mem.valid_block_unchanged_on; eassumption).
+      assert (Hs : KHm m b o).
+      { destruct Hb as [-> | (-> & Ho)]; [ right; exact (conj Hbp (rg_ne lp _ _ Hbcc BhvStep.bc_not_allow)) | left ].
+        split; [ reflexivity | ]. assert (E42 : Z.of_nat 42 = 42) by reflexivity. rewrite E42 in Ho.
+        apply (HS 460 528); [ unfold SlotHole.SPW; clear; lia | unfold OW.O_CMD in Ho; lia ]. }
+      pose proof (proj2 (Mem.unchanged_on_perm _ _ _ U1 b o Cur Readable Hs Vm) Hr) as Hr0.
+      exact (conj Hr0 (Mem.unchanged_on_contents _ _ _ U1 b o Hs Hr0)). }
+    intros l st' Hl Hin. apply (red_close st' m1 g1); [ | exact (Ple_trans _ _ _ Hn L1) | exact (ObjRows.cur_sfr lp go pool oc m m1 Hc U2) | exact HG1 | exact Hgr1 ].
+    intros Ip. destruct (ObjInv.P_back st l st' Hst Hl Hin Ip) as (E & _). rewrite Es in E. vm_compute in E. discriminate E.
+  Qed.
+  End RUN.
+End EXIT.
+
+Definition RoomH (i : Z) : Prop := 416 <= i < 420.
+Definition room_sites : list NativeSweep.site := [(OW.REDS, 5%nat, OH._bhv_init_room)].
+Definition vt_has (f : ident) : bool :=
+  existsb (fun en => let '(f', _, p) := en in Pos.eqb f' f && p) (NvTab.vt_of NvTab.vt0 NativeVals.nat_tab).
+Lemma vt_in : forall f, vt_has f = true -> exists r, In (f, r, true) (NvTab.vt_of NvTab.vt0 NativeVals.nat_tab).
+Proof.
+  intros f H. unfold vt_has in H. apply existsb_exists in H as ([[f' r] p] & Hin & E). apply andb_prop in E as [E1 E2].
+  apply Pos.eqb_eq in E1. subst f'. destruct p; [ exists r; exact Hin | discriminate E2 ].
+Qed.
+(* any state outside the special scripts: NativeVals' value table asks one *)
+Definition gst : vst := {| v_s := behavior_data._bhvSparkle; v_i := 0; v_k := [] |}.
+Lemma gst_ok : existsb (Pos.eqb (v_s gst)) BhvStep.sp_scripts = false. Proof. vm_compute. reflexivity. Qed.
+
+Section ROOM.
+  Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
+  Hypothesis H12 : linked12 lp.
+  Notation G := (lp_ge lp).
+  Variable bm : block.
+  Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
+  Variables (bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+  Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc0.
+  Hypothesis HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
+  Hypothesis HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
+  Notation Pobjc := (ClearKeep.Pobjc lp bm bc0 oc0 SafeB).
+  Notation rg := (rgb lp ObjFrame.allow_n).
+  Variables (go pool bcc : block) (k : Z).
+  Hypothesis Hgo : Genv.find_symbol G BS._gCurrentObject = Some go.
+  Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
+  Hypothesis Hbcc : Genv.find_symbol G BS._gCurBhvCommand = Some bcc.
+  Hypothesis Hk : 0 <= k < OW.NSLOT.
+  Variables (st0 : vst) (nb0 : block) (X : mem -> Prop).
+  Hypothesis Hst0 : exists s, s = st0 /\ In s vm_tab.
+  Hypothesis HXr : forall g la rs, X g -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
+    OW.rings g pool la = Some rs -> In k (concat rs)
+    /\ (ClearKeep.pflag = true -> exists i, (i = 9 \/ i = 11)%nat /\ In k (nth i rs [])).
+  Hypothesis HXt : forall g g1, Pobjc g -> Pobjc g1 ->
+    (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
+    (forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
+    OW.tsa G g1 = OW.tsa G g -> StepFree.sfr G g g1 -> X g -> X g1.
+  Hypothesis Hsq : FpuFloor.sqrtf_spec.
+  Notation oc := (k * OW.OSZ).
+  Notation INV := (ObjInv.INVk lp bm bc0 oc0 SafeB go pool oc bcc st0 nb0 X).
+
+  (* the values a native of the footprint table stores, at a red coin *)
+  Lemma red_vals : v_s st0 = OW.REDS -> forall m st fid bfn fd t m1 vres, v_s st = OW.REDS -> INV st m ->
+    vt_has fid = true ->
+    Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
+    eval_funcall function_entry2 G m fd [] t m1 vres -> BhvStep.nvB (NvTab.PVr lp m) m m1.
+  Proof using All.
+    intros Hred m st fid bfn fd t m1 vres Es HI Hn Hs Hff Hev.
+    destruct (red_open lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X Hred st m Es HI) as (Hnb & Hc & g & HG & Hgr).
+    assert (HI' : INV gst m) by (apply (red_close lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X Hred gst m g); try assumption; intros (E & _); vm_compute in E; discriminate E).
+    destruct (vt_in fid Hn) as (r & Hin).
+    apply (NvTab.nvB_all lp m m1 SafeB
+             (proj1 (NativeVals.inv_lc lp bm bc0 oc0 SafeB HSafeB_scr HSafeB_gsv go pool oc bcc st0 nb0 X Hgo Hp Hbcc m gst HI' gst_ok))).
+    intros S HS.
+    exact (NativeVals.tab_vals lp H12 Hsq bm bc0 oc0 SafeB HSafeB_scr HSafeB_gsv go pool oc bcc st0 nb0 X Hgo Hp Hbcc m gst fid r bfn fd t m1 vres
+             HI' gst_ok S HS Hin Hs Hff Hev).
+  Qed.
+
+  Theorem room_keep : BhvStep.native_res_on lp pool oc bcc INV (ObjFamily.Qfam (v_s st0)) room_sites.
+  Proof using All.
+    intros m st w fid bfn fd t m1 vres Hn HI HV Hst HQ _ _ _ _ Hs Hff Hev.
+    apply NativeSweep.nsite_in_ex in Hn. destruct Hn as [E | []]. injection E as Es Ei Ef. symmetry in Es. subst fid.
+    assert (Hred : v_s st0 = OW.REDS).
+    { exact (proj1 (ObjFamily.Qfam_tab (v_s st0) st OW.REDS ltac:(do 3 right; left; reflexivity) HQ) Es). }
+    pose proof (red_vals Hred m st _ bfn fd t m1 vres Es HI ltac:(vm_compute; reflexivity) Hs Hff Hev) as NV1.
+    destruct (red_open lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X Hred st m Es HI) as (Hnb & Hc & g & HG & Hgr).
+    destruct (BhvStep.has_null_in _ _ room_null) as (i & Hin).
+    pose proof HV as (_ & Hsi & _).
+    assert (U : ObjSelf.SFR (Some ObjFrame.allow_n) XR G (Mem.nextblock m) pool go (Ptrofs.repr oc) ObjFrame.OSZ m m1).
+    { refine (ObjFrame.obj_body_frame_x lp H12 Hsq pool go (Ptrofs.repr oc) Hp Hgo _
+                (Some ObjFrame.allow_n) XR (Mem.nextblock m) room_tab room_tab_ok
+                _ i [] bfn fd m [] t m1 vres Hin Hs Hff Hev (Forall2_nil _) Hc _).
+      - rewrite (PreKeep.Uj k Hk). unfold ObjFrame.OSZ, OW.NSLOT, OW.OSZ in *. change Ptrofs.max_unsigned with 4294967295. lia.
+      - split; [ exact (BhvStep.valid_of_load _ _ _ _ _ Hsi) | ].
+        intros b [-> | (_ & Hlt & _)]; [ exact (BhvStep.valid_of_load _ _ _ _ _ Hc) | exact Hlt ]. }
+    refine (hole_exit lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X Hst0 HXr HXt Hred
+              RoomH _ _ _ _ st m m1 Es Hst HI HV _ NV1).
+    - unfold RoomH, OW.OSZ. intros; lia.
+    - unfold RoomH, SlotHole.RDn. intros; lia.
+    - unfold RoomH, SlotHole.SPW. intros; lia.
+    - unfold RoomH. intros; lia.
+    - refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z [(-> & H) | (Np & Nr)] V.
+      + left. split; [ reflexivity | ]. unfold ObjSelf.own, ObjSelf.obad. rewrite (PreKeep.Uj k Hk). unfold RoomH in H.
+        destruct (zle oc z) as [L1 | L1]; [ destruct (zlt z (oc + 608)) as [L2 | L2] | ]; [ right | left; unfold ObjFrame.OSZ; lia .. ].
+        destruct (zlt z (oc + 416)) as [L3 | L3].
+        * exists (0, 416). split; [ left; reflexivity | cbn [fst snd]; lia ].
+        * exists (420, 608). split; [ right; left; reflexivity | cbn [fst snd]; lia ].
+      + right. right. exact (conj Np (conj V Nr)).
+  Qed.
+End ROOM.
+
+Lemma room_open : forallb (fun x => existsb (NativeSweep.site_eqb x) TurnTab.row_sites) room_sites = true.
+Proof. vm_compute. reflexivity. Qed.
