@@ -40,7 +40,8 @@ Section DH.
     (k <> j0 \/ off + size_chunk ch <= OW.O_HSCOUNT \/ OW.O_HSCOUNT + 4 <= off) ->
     (k <> k0 \/ ((off + size_chunk ch <= OW.O_FLAGS \/ OW.O_FLAGS + 2 <= off) /\ (off + size_chunk ch <= OW.O_INTSTAT \/ OW.O_INTSTAT + 4 <= off))) ->
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
-  Hypothesis Nc : exists c, Mem.load Mint32 m' pool (j0 * OW.OSZ + OW.O_HSCOUNT) = Some (Vint c) /\ Int.signed c < 8.
+  Hypothesis Nc : Mem.load Mint32 m' pool (j0 * OW.OSZ + OW.O_HSCOUNT) = Mem.load Mint32 m pool (j0 * OW.OSZ + OW.O_HSCOUNT)
+    \/ exists c, Mem.load Mint32 m' pool (j0 * OW.OSZ + OW.O_HSCOUNT) = Some (Vint c) /\ Int.signed c < 8.
   Hypothesis F0 : Mem.load Mint16signed m' pool (k0 * OW.OSZ + OW.O_FLAGS) = Some (Vint Int.zero).
   Hypothesis S0 : exists s, Mem.load Mint32 m pool (k0 * OW.OSZ + OW.O_INTSTAT) = Some (Vint s) /\ Int.and s OW.INTERACTED <> Int.zero.
   Hypothesis RD0 : OW.runs ge pool m k0 OW.REDS = true.
@@ -62,7 +63,7 @@ Section DH.
 
   Lemma hsc_d : forall j, Mem.load Mint32 m' pool (j * OW.OSZ + OW.O_HSCOUNT) = Mem.load Mint32 m pool (j * OW.OSZ + OW.O_HSCOUNT)
     \/ exists c, Mem.load Mint32 m' pool (j * OW.OSZ + OW.O_HSCOUNT) = Some (Vint c) /\ Int.signed c < 8.
-  Proof. intros j. destruct (Z.eq_dec j j0) as [-> | N]; [ right; exact Nc | left; apply Kd; sd ]. Qed.
+  Proof. intros j. destruct (Z.eq_dec j j0) as [-> | N]; [ exact Nc | left; apply Kd; sd ]. Qed.
 
   Lemma ring_from_d : forall hb, (forall z, OW.ld32 m' hb z = OW.ld32 m hb z) ->
     forall n ho prev cur, OW.ring_from m' pool hb ho prev cur n = OW.ring_from m pool hb ho prev cur n.
