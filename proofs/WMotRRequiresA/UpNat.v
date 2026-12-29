@@ -10,7 +10,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfVerts SurfRead LidReal.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep ClearKeep BhvStep ObjFamily ObjFrame NvTab NativeBulk NativeSpawn NativeRun ObjAlloc
   ObjInv ObjCensus SpawnRow StepFree NativeSweep SndXc LivesKeep.
-From SM64.Proofs.WMotRRequiresA Require StarKeep FreeHole CoinMid CoinStep CoinRun CoinKeep TrigNat FormNat.
+From SM64.Proofs.WMotRRequiresA Require BuddyCalls StarKeep FreeHole CoinMid CoinStep CoinRun CoinKeep TrigNat FormNat.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -36,15 +36,9 @@ Proof.
   rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) dm_rad _ _ S F) in H.
   apply ObjAlloc.fcall_inv0 in H as (le & le' & out & _ & Hx & _); [ exact (TrigNat.quiet_ok _ _ _ _ _ _ _ _ _ Hx eq_refl) | reflexivity ].
 Qed.
-Lemma wp_stuck : forall ge e x tx sx f tf rhs (Q : post) L m v, fnd L x = Some v -> (forall b o, v <> Vptr b o) ->
-  wp ge e (Sassign (Efield (Ederef (Etempvar x tx) sx) f tf) rhs) Q L m.
+Lemma bop_or_i : forall ge m v w (K : val -> Prop), (forall i, K (Vint i)) -> bop ge m Oor tuint tint v w K.
 Proof.
-  intros ge e x tx sx f tf rhs Q L m v Fx N le t le' m' out A X. exfalso. inv X.
-  match goal with K : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv K end;
-    (match goal with K : eval_expr _ _ _ _ (Ederef _ _) _ |- _ => inv K end;
-     match goal with K : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv K end;
-     match goal with K : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv K; [ | match goal with K2 : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv K2 end ] end;
-     match goal with K : le ! x = Some _ |- _ => rewrite (A _ _ Fx) in K; injection K as -> end; exact (N _ _ eq_refl)).
+  intros ge m v w K H. destruct v, w; intros x E; cbn in E; try discriminate E; injection E as <-; exact (H _).
 Qed.
 
 Section RUN.
@@ -71,12 +65,31 @@ Section RUN.
     let Q := fresh "Q" in pose proof (eq_trans (eq_sym Hb) Hgo) as Q; injection Q as ->; clear Hb;
     pose proof (eq_trans (eq_sym Lv) H) as Q; injection Q as ->; clear Lv; evs.
 
+  Lemma wp_lives : forall e x rhs (Q : post) L m, typeof rhs = tint -> fnd L x = Some (Vptr bm Ptrofs.zero) ->
+    (forall i m1, Mem.store Mint8signed m bm 173 (Vint i) = Some m1 -> Q Out_normal L m1) ->
+    wp G e (Sassign (Efield (Ederef (Etempvar x (tptr (Tstruct OB._MarioState noattr))) (Tstruct OB._MarioState noattr)) OB._numLives tschar) rhs) Q L m.
+  Proof using All.
+    intros e x rhs Q L m Ty Fx HQ le t le' m' out A X. inv X. exists L. split; [ exact A | ].
+    match goal with K : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv K end;
+      (match goal with K : eval_expr _ _ _ _ (Ederef _ _) _ |- _ => inv K end;
+       match goal with K : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv K end;
+       match goal with K : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv K; [ | match goal with K2 : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv K2 end ] end;
+       match goal with K : PTree.get x _ = Some _ |- _ => rewrite (A _ _ Fx) in K; injection K as <- <- end).
+    all: match goal with K : typeof (Ederef _ _) = _ |- _ => cbn [typeof] in K; try discriminate K; injection K as <- <- end.
+    match goal with K : _ ! OB._MarioState = Some _, F : field_offset _ _ _ = _ |- _ =>
+      pose proof (eq_trans (eq_sym F) (LevelWalk.fo_lives lp H12 _ K)) as E; injection E as -> -> end.
+    match goal with K : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in K; inv K; try match goal with B : access_mode _ = _ |- _ => discriminate B end end.
+    match goal with C : sem_cast _ _ _ _ = Some _ |- _ => rewrite Ty in C; cbn [typeof] in C; destruct v2; cbn in C; try discriminate C; injection C as <- end.
+    match goal with K : assign_loc _ _ _ _ _ _ _ _ |- _ => cbn [typeof] in K; inv K; try match goal with B : access_mode _ = _ |- _ => discriminate B end end.
+    match goal with B : access_mode _ = By_value _ |- _ => injection B as <- end.
+    match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => exact (HQ _ _ S) end.
+  Qed.
   Lemma vis_run : forall m d t m' vr, J m -> eval_funcall function_entry2 G m (Internal OB.f_set_object_visibility) [Vptr pool (Ptrofs.repr oc); d] t m' vr -> J m'.
   Proof using All.
     intros m d t m' vr HJ H. fstart OB.f_set_object_visibility.
-    Ltac ua := repeat first [ lazymatch goal with |- wp _ _ (Sset _ _) _ _ _ => sany | |- wp _ _ (Sifthenelse _ _ _) _ _ _ => apply wp_if_any; evs end | stp | progress anyv | (split; [ reflexivity | ]) ]; evs.
+    Ltac ua := repeat first [ lazymatch goal with |- wp _ _ (Sset _ _) _ _ _ => sany | |- wp _ _ (Sifthenelse _ _ _) _ _ _ => apply BuddyCalls.wp_if_any; evs end | stp | progress anyv | (split; [ reflexivity | ]) ]; evs.
     ua. intros vr0 m1 C. apply (rad_same lp H12) in C. subst m1. ua.
-    all: intros m1 S; ofs S; unfold Post; evs; exact (Jow _ 2 _ _ HJ (or_introl eq_refl) S).
+    all: intros m1 S; ofs S; unfold Post; evs; refine (Jow _ 2 _ _ HJ (or_introl eq_refl) _); rewrite <- S; f_equal; lia.
   Qed.
   Lemma int_run : forall m t m' vr, J m -> eval_funcall function_entry2 G m (Internal OB.f_bhv_1up_interact) [] t m' vr -> J m'.
   Proof using All.
@@ -91,15 +104,23 @@ Section RUN.
       destruct o as [ | | | [ [ro rt] | ] ]; try exact I; [ | apply cst_any; intros _ | ]; intros mf F; change (blocks_of_env G (PTree.set OB._filler (bp, tarray tuchar 4) empty_env)) with [(bp, 0, 4)] in F; cbn [Mem.free_list] in F;
         (destruct (Mem.free m2 bp 0 4) as [m3 |] eqn:Fr; [ injection F as <-; exact (Jfr _ _ _ _ _ J2 N1 Fr) | discriminate F ]). }
     clearbody Post. unfold OB.f_bhv_1up_interact. cbn [fn_body fn_params].
-    evs. stp. stp. stp. cur (Jcu _ J1). stp. intros ? _ vo _. evs. stp. intros vr1 m2 C. apply (TrigNat.col_same lp H12) in C. subst m2. evs.
-    apply wp_if_any; evs; [ | stp; exact (PJ _ _ _ J1) ].
-    stp. stp. intros bg Sg. evs.
+    evs. repeat stp. cur (Jcu _ J1). stp. stp. intros ? _ vo _. evs. stp. apply cst_any. intros vo1. evs. intros vr1 m2 C. apply (TrigNat.col_same lp H12) in C. subst m2. evs.
+    apply BuddyCalls.wp_if_any; evs; [ | stp; exact (PJ _ _ _ J1) ].
+    stp. stp. do 2 (intros ? _). apply bop_any; intros ?. intros ? _. do 2 (apply bop_any; intros ?). apply bop_or_i. intros cb. evs.
+    intros v' Ec. assert (v' = Vint cb) as -> by (cbn in Ec; injection Ec as <-; reflexivity). clear Ec. evs. intros bg Sg. evs.
+    intros vg Eg. assert (exists og, vg = Vptr bg og) as (og & ->) by (cbn in Eg; injection Eg as <-; eexists; reflexivity).
     callee Fps m2 EV.
-    pose proof (CoinRun.snd_run lp H12 J Jsn _ _ _ _ _ _ _ J1 (fun P => Logic.I) (ex_intro _ _ Sg) EV) as J2. clear EV.
-    stp. stp. stp. intros gb Hs v3 L3. evs. stp. intros gb' Hs' v4 L4.
-    rewrite Hs in Hs'. injection Hs' as <-. rewrite L3 in L4. injection L4 as <-. evs. stp.
-    idtac.
-  Admitted.
+    pose proof (CoinRun.snd_run lp H12 J Jsn _ (Vint cb) _ _ _ _ _ J1 (fun P => Logic.I) (ex_intro _ _ Sg) EV) as J2. clear EV.
+    evs. repeat stp. intros gb Hs w3 L3. evs. stp. stp. intros gb' Hs' w4 L4.
+    pose proof (eq_trans (eq_sym Hs) Hs') as Q0. injection Q0 as <-. evs.
+    pose proof (eq_trans (eq_sym L3) L4) as Q0. injection Q0 as <-. evs.
+    destruct w3 as [ | i3 | | | | b3 o3 ]; try (stp; stp; exact Logic.I).
+    destruct (Jms _ _ _ _ J2 Hs L3) as (-> & ->).
+    stp. stp. intros o5 b5. destruct b5; cbn [drf access_mode tschar]; intros v5; [ intros _ | ]; evs;
+      (eapply wp_lives; [ reflexivity | reflexivity | ]; intros i5 m3 S3; evs; pose proof (Jlv _ _ _ J2 S3) as J3;
+       repeat stp; cur (Jcu _ J3); stp; split; [ reflexivity | ]; intros m4 S4; ofs S4; apply PJ;
+       refine (Jow _ 116 _ _ J3 (or_intror eq_refl) _); rewrite <- S4; f_equal; lia).
+  Qed.
   Theorem up_run : forall m t m' vr, J m -> eval_funcall function_entry2 G m (Internal OB.f_bhv_1up_loop) [] t m' vr -> J m'.
   Proof using All.
     intros m t m' vr HJ H. fstart OB.f_bhv_1up_loop.
