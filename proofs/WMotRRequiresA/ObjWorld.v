@@ -2867,6 +2867,8 @@ Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in
 (*       else the 1up pole trigger counts in the star's counter word.     *)
 (*   P17 likewise bhvCannon: its native sets oAction 6, and act_ok's      *)
 (*       bound goes by oBehavior (7 for the cannon, 6 for the box).       *)
+(*       Likewise bhvMario: a native that looks an object up by oBehavior *)
+(*       (the pole's 1-Up trigger) must not find Mario's slot.            *)
 (*   P6  the parent of a bhvCoinFormationSpawn slot does not run the star *)
 (*       (its parent is its coin formation): bhv_coin_formation_spawn     *)
 (*       ORs into the parent's word 27, the star's counter.  Nor is that  *)
@@ -2941,7 +2943,7 @@ Proof. do 6 right. exact (in_or_app sink_ids [MARIOS] MARIOS (or_intror (or_intr
 Definition fix_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   (runs ge pool m k BOXS = true \/ runs ge pool m k LIDS = true ->
      forall a, In a ANGV -> Mem.load Mint32 m pool (k * OSZ + RAW_OFF + 4 * a) = Some (Vint Int.zero))
-  /\ (forall s, s = HSTARS \/ s = CANS -> runs ge pool m k s = true -> is_bhv ge pool m k s)
+  /\ (forall s, s = HSTARS \/ s = CANS \/ s = MARIOS -> runs ge pool m k s = true -> is_bhv ge pool m k s)
   /\ (runs ge pool m k COINFS = true -> forall j, 0 <= j < NSLOT ->
         Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool j) -> runs ge pool m j HSTARS = false /\ runs ge pool m j MARIOS = false)
   /\ (runs ge pool m k REDS = true -> Mem.load Mfloat32 m pool (k * OSZ + O_SCALEY) = Some (Vsingle F32_1))
@@ -2980,11 +2982,12 @@ Proof.
   intros ge pool m k N.
   assert (N' : forall id, In id fix_ids -> runs ge pool m k id = true -> False)
     by (intros id Hin R; rewrite (N id Hin) in R; discriminate R).
-  split; [ intros [R | R] | split; [ intros s [-> | ->] R | split; [ intros R | split; [ intros R | exact (sink_other ge pool m k (fun s Hs => N s (sink_fix s Hs))) ] ] ] ]; exfalso.
+  split; [ intros [R | R] | split; [ intros s [-> | [-> | ->]] R | split; [ intros R | split; [ intros R | exact (sink_other ge pool m k (fun s Hs => N s (sink_fix s Hs))) ] ] ] ]; exfalso.
   - exact (N' BOXS (or_introl eq_refl) R).
   - exact (N' LIDS (or_intror (or_introl eq_refl)) R).
   - exact (N' HSTARS (or_intror (or_intror (or_introl eq_refl))) R).
   - exact (N' CANS (or_intror (or_intror (or_intror (or_intror (or_intror (or_introl eq_refl)))))) R).
+  - exact (N' MARIOS fix_marios R).
   - exact (N' COINFS (or_intror (or_intror (or_intror (or_introl eq_refl)))) R).
   - exact (N' REDS (or_intror (or_intror (or_intror (or_intror (or_introl eq_refl))))) R).
 Qed.
@@ -3008,7 +3011,9 @@ Proof.
     by (intros id H; apply R; unfold fix_ids; cbn [In]; destruct H as [-> | [-> | [-> | [-> | [-> | ->]]]]]; auto 7).
   unfold fix_at. rewrite (R5 BOXS), (R5 LIDS), (R5 COINFS), (R5 REDS) by auto 7. split; [ | split; [ | split; [ | split; [ | exact (KH F5) ] ] ] ].
   - intros H a Ha. rewrite (KA H a Ha). exact (F1 H a Ha).
-  - intros s Es H. rewrite (R5 s) in H by (destruct Es as [-> | ->]; auto 7).
+  - intros s Es H.
+    assert (Rs : runs ge pool m' k s = runs ge pool m k s) by (destruct Es as [-> | [-> | ->]]; [ apply R5; auto 7 | apply R5; auto 7 | exact (R MARIOS fix_marios) ]).
+    rewrite Rs in H.
     destruct (F2 s Es H) as (b & Hs & L). exists b. rewrite KB. exact (conj Hs L).
   - intros H j Hj L. rewrite KP in L. destruct (F3 H j Hj L) as (E & Em). split.
     + destruct (runs ge pool m' j HSTARS) eqn:E'; [ | reflexivity ]. rewrite (RJ j E') in E. discriminate E.
@@ -4823,7 +4828,7 @@ Section ChkFix.
     star_par_b rs && forallb (fun k =>
       (negb (runs ge pool m k BOXS || runs ge pool m k LIDS)
          || forallb (fun a => vint_eqb (CM.load Mint32 m pool (k * OSZ + RAW_OFF + 4 * a)) 0) ANGV)
-      && forallb (fun s => negb (runs ge pool m k s) || is_bhv_b ge pool m s k) [HSTARS; CANS]
+      && forallb (fun s => negb (runs ge pool m k s) || is_bhv_b ge pool m s k) [HSTARS; CANS; MARIOS]
       && (negb (runs ge pool m k COINFS)
          || forallb (fun j => (negb (runs ge pool m j HSTARS) && negb (runs ge pool m j MARIOS))
               || negb (veqb (match ld32 m pool (k * OSZ + O_PARENT) with Some v => v | None => Vundef end) (slot_v pool j)))
@@ -4841,7 +4846,7 @@ Section ChkFix.
     - intros R a Ha. rewrite (proj2 (orb_true_iff _ _) R) in E1. cbn [negb orb] in E1.
       pose proof (proj1 (forallb_forall _ _) E1 a Ha) as X. cbv beta in X. rewrite CM.load_eq in X.
       exact (vint_eqb_sound _ _ X).
-    - intros s Es R. assert (Hin : In s [HSTARS; CANS]) by (destruct Es as [-> | ->]; [ left | right; left ]; reflexivity).
+    - intros s Es R. assert (Hin : In s [HSTARS; CANS; MARIOS]) by (destruct Es as [-> | [-> | ->]]; [ left | right; left | do 2 right; left ]; reflexivity).
       pose proof (proj1 (forallb_forall _ _) E2 s Hin) as X. cbv beta in X. rewrite R in X.
       exact (is_bhv_b_sound' ge pool m s k X).
     - intros R j Hj L. rewrite R in E3. cbn [negb orb] in E3.
