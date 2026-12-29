@@ -1,16 +1,22 @@
-(* PfDry.v -- towards MarioLoopJ.PFB: the pieces of the walk that carries Mario's words particleFlags (bm, 8) and terrainSoundAddend (bm, 20). *)
-(*   wk / wk_run    a walk of any statement with one invariant P on temporaries and memory: one obligation per Sset / Sassign / Scall *)
-(*   tsa_dry        the real mario_get_terrain_sound_addend, with waterLevel -11000, floorHeight >= -11000 and sTerrainSounds at its initializer, *)
-(*                  returns a number that is not SOUND_TERRAIN_WATER << 16 *)
-(*   spawn_dry      the real play_sound_and_spawn_particles keeps `dry' (no water bit in (bm, 8), no water sound in (bm, 20)) if play_sound does *)
-(*   wat_census     who else can set one of the three bits; term_census / lvl_census: who stores terrainSoundAddend / waterLevel *)
+(* PfDry.v -- towards MarioLoopJ.PFB: pieces of a walk that carries Mario's words particleFlags (bm, 8) and terrainSoundAddend (bm, 20). *)
+(*   wk_run        a walk of a statement with one invariant on temporaries and memory; one obligation per Sset / Sassign / Scall *)
+(*   tsa_dry       mario_get_terrain_sound_addend does not return the water sound, if waterLevel is -11000, floorHeight >= -11000, and TABS *)
+(*   spawn_dry     play_sound_and_spawn_particles keeps `dry' *)
+(*   wat_census    only four functions can set the three bits: play_sound_and_spawn_particles; set_submerged_cam_preset_... (NaSplit.ssc_mem: no store *)
+(*                 on R_noA); set_swimming_at_surface_particles and act_credits_cutscene (submerged group; cred_arm: outside R_noA) *)
+(*   term_census   terrainSoundAddend is stored by update_mario_geometry_inputs and the two step functions, each time tsa's result *)
+(* LEFT: `dry' through execute_mario_action.  Known at the call and at each stage of the chain (fworld): TABS (lvl_w), R_noA, waterLevel (fresh, after *)
+(* the inputs).  Not known INSIDE a handler: that no other store hits (bm, 8), (bm, 20) or sTerrainSounds, and floorHeight >= -11000 at the steps. *)
+(* The reached Mario code is 405 functions, 1164 stores (345 not to a plain MarioState field), 73 callees outside it: too much to walk again. *)
+(* The symbolic walks (AirXc, MvXc, FfKeepCheck.fk_ok) already have the separation, and answer tsa by a fresh number.  So the way is: the contract *)
+(* `fresh and not WSND' (tsa_dry) there, two cells more in fk_ok, and a field [dry m -> dry m'] in MarioFoot.MFzb. *)
 From Coq Require Import ZArith Lia List Bool Reals Lra.
 From Flocq Require Import Binary.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctypes Cop Clight ClightBigstep Memory Globalenvs.
-From SM64.Generated Require mario mario_step mario_actions_submerged mario_actions_cutscene mario_actions_moving.
+From SM64.Generated Require audio_external level_update mario mario_step mario_actions_submerged mario_actions_cutscene mario_actions_moving.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require Import FloorBound PoleFloat.
-From SM64.Proofs.WMotRRequiresA Require TabDef Tabs TerrainSound ProRows FrameSplit ParticleBits NoAActions.
+From SM64.Proofs.WMotRRequiresA Require TabDef Tabs TerrainSound ProRows FrameSplit ParticleBits NoAActions SurfXf FrFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation R2 := (Binary.B2R 24 128).
@@ -32,6 +38,16 @@ Proof. vm_compute. reflexivity. Qed.
 (* the other two: the level load and the camera's warp, neither called by his action code *)
 Lemma lvl_census : PB.names (sets mario._waterLevel) = [mario._update_mario_geometry_inputs; mario._init_mario; Ctypesdefs.ident_of_string "warp_camera"].
 Proof. vm_compute. reflexivity. Qed.
+
+(* act_credits_cutscene runs only from the dispatcher's arm of an action outside R_noA *)
+Definition CRED : ident := PB.CUT._act_credits_cutscene.
+Definition useC (s : statement) : bool := existsb (PB.uses CRED) (PB.st_es s).
+Fixpoint armsC (pend : list (option Z)) (l : labeled_statements) : list (option Z) :=
+  match l with LSnil => [] | LScons z s r => let p := z :: pend in (if existsb useC (PB.subs s) then p else []) ++ armsC (if PB.leaves s then [] else p) r end.
+Lemma cred_arm : PB.names useC = [PB.CUT._mario_execute_cutscene_action]
+  /\ (let l := flat_map (fun s => match s with Sswitch _ l => armsC [] l | _ => [] end) (PB.subs (fn_body PB.CUT.f_mario_execute_cutscene_action)) in forallb PB.not_noA l = true /\ length l = 1%nat)
+  /\ length (filter useC (PB.subs (fn_body PB.CUT.f_mario_execute_cutscene_action))) = 1%nat.
+Proof. vm_compute. repeat split; reflexivity. Qed.
 
 (* ---- 2. the walk ---- *)
 Section WK.
@@ -316,12 +332,24 @@ Proof using H12.
   - exists (Int.or p c). split; [ exact (Mem.load_store_same _ _ _ _ _ _ S) | rewrite Int.and_commut, Int.and_or_distrib, !(Int.and_commut (Int.repr WAT)), W, Wc; reflexivity ].
   - exists i. split; [ rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; right; cbn; lia); exact Li | exact Ni ].
 Qed.
-Section SPN.
-Definition keep2 (fd : Clight.fundef) : Prop := forall m vs t m' vr, dry m -> eval_funcall function_entry2 G m fd vs t m' vr -> dry m'.
-Hypothesis Hps : forall b fd, Genv.find_symbol G mario._play_sound = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> keep2 fd.
+Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
+Lemma Hps : forall b fd, Genv.find_symbol G mario._play_sound = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+  forall m vs t m' vr, dry m -> eval_funcall function_entry2 G m fd vs t m' vr -> dry m'.
+Proof using H12 Hbm.
+  intros b fd S F m vs t m' vr D Ev.
+  destruct (linkorder_resolves_funct lp audio_external.prog mario._play_sound audio_external.f_play_sound (linked12_LO_audio_external lp H12) ltac:(vm_compute; reflexivity)) as (b' & S' & F').
+  unfold lp_ge in S, F. rewrite S in S'. injection S' as <-. rewrite F in F'. injection F' as ->.
+  pose proof (FrFoot.ps_real lp _ _ _ _ _ Ev) as (_ & U). refine (dry_same m m' _ D). intros z Hz.
+  assert (V : Mem.valid_block m bm) by (destruct D as ((p & L & _) & _); apply Mem.load_valid_access in L; destruct L as (L & _); exact (Mem.perm_valid_block _ _ _ _ _ (L 8 ltac:(cbn; lia)))).
+  apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U V). intros i _. split; [ exact V | ].
+  intros (id & Ii & Sy). pose proof (Genv.genv_vars_inj _ _ _ Sy Hbm) as E. subst id.
+  assert (N : existsb (Pos.eqb level_update._gMarioStates) SndXc.ps_globals = false) by (vm_compute; reflexivity).
+  assert (Y : existsb (Pos.eqb level_update._gMarioStates) SndXc.ps_globals = true) by (apply existsb_exists; exists level_update._gMarioStates; split; [ exact Ii | apply Pos.eqb_refl ]).
+  rewrite Y in N. discriminate N.
+Qed.
 Ltac pset := intros le m v Hp Ev; apply ps_set; [ exact Hp | intros Y; vm_compute in Y; discriminate Y | intros Y | intros Y ].
 Lemma snd_stk : forall ty al, stk G empty_env PS (Scall None (Evar mario._play_sound (Tfunction ty Ctypesdefs.tvoid cc_default)) al).
-Proof using Hps.
+Proof using H12 Hbm.
   intros ty al le m t le' m' out Hp X. inv X. cbn [set_opttemp]. destruct Hp as (D & R0). split; [ | exact R0 ].
   match goal with H : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv H end.
   match goal with H : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv H; [ match goal with K : empty_env ! _ = _ |- _ => rewrite PTree.gempty in K; discriminate K end | ] end.
@@ -360,5 +388,4 @@ Proof using All.
     split; [ | split ]; apply Z0; intros Y; vm_compute in Y; discriminate Y. }
   exact (proj1 (proj1 (wk_run _ _ _ _ _ _ _ _ _ _ _ X spawn_wk P1))).
 Qed.
-End SPN.
 End LP.
