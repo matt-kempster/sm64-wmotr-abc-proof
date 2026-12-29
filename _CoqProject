@@ -700,6 +700,7 @@ proofs/WMotRRequiresA/Unwired/CoinRun.v
 proofs/WMotRRequiresA/Unwired/CoinStep.v
 proofs/WMotRRequiresA/Unwired/CoinOwn.v
 proofs/WMotRRequiresA/Unwired/CoinKeep.v
+proofs/WMotRRequiresA/Unwired/FreeHole.v
 proofs/WMotRRequiresA/SparkNat.v
 proofs/WMotRRequiresA/CanNat.v
 proofs/WMotRRequiresA/SplashNat.v
