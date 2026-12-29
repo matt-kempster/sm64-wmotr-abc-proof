@@ -1,8 +1,8 @@
-Chars 0 - 36 [From~Coq~Require~Import~List~S...] 0.537 secs (0.395u,0.114s)
-Chars 37 - 73 [From~Coq~Require~Import~Bool~P...] 0.057 secs (0.057u,0.s)
-Chars 74 - 133 [From~SM64.Proofs.WMotRRequires...] 6.233 secs (4.828u,1.376s)
-Chars 134 - 182 [From~SM64.Proofs.WMotRRequires...] 0.036 secs (0.036u,0.s)
-Chars 183 - 207 [Set~Printing~Depth~2000.] 0.003 secs (0.003u,0.s)
+Chars 0 - 36 [From~Coq~Require~Import~List~S...] 0.255 secs (0.201u,0.053s)
+Chars 37 - 73 [From~Coq~Require~Import~Bool~P...] 0.036 secs (0.033u,0.002s)
+Chars 74 - 133 [From~SM64.Proofs.WMotRRequires...] 3.384 secs (2.911u,0.472s)
+Chars 134 - 182 [From~SM64.Proofs.WMotRRequires...] 0.021 secs (0.017u,0.004s)
+Chars 183 - 207 [Set~Printing~Depth~2000.] 0.001 secs (0.001u,0.s)
      = ("bhvHiddenRedCoinStar"%string, 5,
         "bhv_hidden_red_coin_star_loop"%string)
        :: ("bhvHiddenRedCoinStar"%string, 2,
@@ -25,16 +25,11 @@ Chars 183 - 207 [Set~Printing~Depth~2000.] 0.003 secs (0.003u,0.s)
                                       "bhv_1up_loop"%string)
                                      :: ("bhv1UpWalking"%string, 10,
                                          "bhv_1up_walking_loop"%string)
-                                        :: ("bhvSmallParticle"%string, 6,
-                                            "bhv_particle_loop"%string)
-                                           :: ("bhvCannon"%string, 12,
-                                               "bhv_cannon_base_loop"%string)
+                                        :: ("bhvCannon"%string, 12,
+                                            "bhv_cannon_base_loop"%string)
+                                           :: ("bhvCannonClosed"%string, 10,
+                                               "load_object_collision_model"%string)
                                               :: (
-                                                 "bhvCannonClosed"%string,
-                                                 10,
-                                                 "load_object_collision_model"%string)
-                                                 :: 
-                                                 (
                                                  "bhvCannonClosed"%string, 8,
                                                  "bhv_cannon_closed_loop"%string)
                                                  :: 
@@ -83,7 +78,7 @@ Chars 183 - 207 [Set~Printing~Depth~2000.] 0.003 secs (0.003u,0.s)
                                                  "bhv_mario_update"%string)
                                                  :: nil
      : list (string * nat * string)
-Chars 208 - 331 [Eval~vm_compute~in~~~map~sname...] 115.853 secs (114.387u,1.404s)
+Chars 208 - 331 [Eval~vm_compute~in~~~map~sname...] 95.932 secs (94.922u,0.999s)
      = ("bhvMario"%string, 7, "try_print_debug_mario_level_info"%string)
        :: ("bhvMario"%string, 11, "try_do_mario_debug_object_spawn"%string)
           :: ("bhvPoleGrabbing"%string, 9, "bhv_pole_base_loop"%string)
@@ -151,6 +146,11 @@ Chars 208 - 331 [Eval~vm_compute~in~~~map~sname...] 115.853 secs (114.387u,1.404
                                                  "bhvFireParticleSpawner"%string,
                                                  7,
                                                  "bhv_flame_mario_loop"%string)
+                                                 :: 
+                                                 (
+                                                 "bhvSmallParticle"%string,
+                                                 6,
+                                                 "bhv_particle_loop"%string)
                                                  :: nil
      : list (string * nat * string)
-Chars 332 - 374 [Eval~vm_compute~in~map~sname~d...] 0.035 secs (0.031u,0.003s)
+Chars 332 - 374 [Eval~vm_compute~in~map~sname~d...] 0.031 secs (0.027u,0.003s)
