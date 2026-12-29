@@ -51,6 +51,10 @@ In the remaining transfer cases there are at most 46 air updates including the l
 | Transfer to freefall | −954 | Above +281.35 | +270.529, even allowing Y down to −985 |
 | Stay in airborne slide | −1301 | Above +285.29 | +282.200 |
 
+**What does the 3.09 gap mean?** It compares the rounded numbers for launching toward Rory’s corner. The slide needs at least +290.5 at the landing and has at most 34 air updates to gain speed. Subtracting 34 × 0.153 gives +285.298 at launch. The best estimate with unrestricted facing is +282.200378 on 1244, starting at +277.783844 and granting a favorable slide immediately. Using the unrounded numbers leaves about **3.10** to find. Requiring a suitable slope and downhill facing drops the best estimate to +268.314728, about **16.98** short. Neither estimate establishes a controller launch. The position, rebound and landing direction still have to work together.
+
+For freefall, +288.390625 minus 46 × 0.153 gives +281.352625. The +270.529297 estimate includes positions up to 31 units too low. Even this generous comparison falls short by about 10.82. These are necessary speeds for the timing cases above. A different flight or an extra source of speed could change them.
+
 The forward scan used 15,254,833 saved or projected starting rows plus an overlapping return bank. It granted a fresh slide in a favorable direction, including where camera control is uncertain. Its launch estimate depends on the incoming slide vector matching the speed magnitude and the stated rounding allowance. Only a subset of starts have been checked with the emulator. This does not establish a global speed ceiling.
 
 The [first-drop scan](../instrumentation/fast-reset/pin_feed_982.md) found 1,234,006 retained first drops fast enough by a generous speed test alone. They all go uphill. Even the nearest starts at least 17.972 units uphill in Z. Rocq shows that an uncorrected positive flight with speed 35…480, heading cosine at least 0.72 and up to ten units sideways cannot return from Z ≥ −2748 to Z ≤ −2765. The earlier JP example at +304.384 is already west of the patch.
