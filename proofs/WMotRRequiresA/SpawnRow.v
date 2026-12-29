@@ -196,6 +196,10 @@ Proof. exact (child_okt_cls OW.live_bhvs OW.bhv_ids SpawnOw.pinned_scripts ObjCe
 (* the same with the coin formation's child let in *)
 Definition child_okf : ident -> nat -> bool :=
   child_okt OW.live_bhvs OW.bhv_ids SpawnOw.pins1 ObjCensus.live12 vm_tab.
+Lemma child_okf_cls : forall c i, child_okf c i = true ->
+  In c OW.live_bhvs /\ In c OW.bhv_ids /\ (exists st, In st vm_tab /\ v_s st = c /\ v_i st = 0%nat /\ v_k st = [])
+  /\ ~ In c SpawnOw.pins1 /\ i <> 9%nat /\ i <> 11%nat /\ (i = 12%nat -> In c ObjCensus.live12).
+Proof. exact (child_okt_cls OW.live_bhvs OW.bhv_ids SpawnOw.pins1 ObjCensus.live12 vm_tab). Qed.
 Lemma child_okf_at : forall ge pool m m' k c i, child_okf c i = true ->
   (c = OW.COINFS -> forall j, 0 <= j < OW.NSLOT -> j <> k ->
      Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_PARENT) = Some (OW.slot_v pool j) ->
@@ -203,13 +207,14 @@ Lemma child_okf_at : forall ge pool m m' k c i, child_okf c i = true ->
   SpawnOw.child_at ge pool m m' k c i.
 Proof.
   intros ge pool m m' k c i H P.
-  exact (conj (child_okt_cls OW.live_bhvs OW.bhv_ids SpawnOw.pins1 ObjCensus.live12 vm_tab c i H) P).
+  exact (conj (child_okf_cls c i H) P).
 Qed.
 Lemma child_ok_okf : forall c i, child_ok c i = true -> child_okf c i = true.
 Proof.
   intros c i. unfold child_ok, child_okf.
   generalize OW.live_bhvs OW.bhv_ids ObjCensus.live12 vm_tab. intros l1 l2 l3 l4. unfold child_okt, SpawnOw.pinned_scripts.
   cbn [existsb]. rewrite negb_orb. intros H. repeat (apply andb_prop in H as [H ?]).
+  match goal with K : negb _ && negb _ = true |- _ => apply andb_prop in K as [_ K] end.
   repeat match goal with K : _ = true |- _ => rewrite K; clear K end. reflexivity.
 Qed.
 
