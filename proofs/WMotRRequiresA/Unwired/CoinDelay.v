@@ -267,7 +267,9 @@ Section STEP.
     Genv.find_symbol G c = Some bsc -> NS.kidc c = true ->
     eval_funcall function_entry2 G m (Internal OH.f_spawn_object)
       [Vptr pool (Ptrofs.repr (kp * OW.OSZ)); Vint mdl; Vptr bsc Ptrofs.zero] t m' vr ->
-    exists mh', Dl m' mh' /\ JS mh' /\ Kf mh' /\ Own mh mh' /\ exists k, vr = OW.slot_v pool k /\ CH k mh' /\ k <> j0 /\ forall j, CH j mh -> CH j mh'.
+    exists mh', Dl m' mh' /\ JS mh' /\ Kf mh' /\ Own mh mh'
+    /\ (forall o, L <= o < L + 4 -> ZMap.get o ((Mem.mem_contents m') !! pool) = ZMap.get o ((Mem.mem_contents m) !! pool))
+    /\ exists k, vr = OW.slot_v pool k /\ CH k mh' /\ k <> j0 /\ forall j, CH j mh -> CH j mh'.
   Proof.
     intros m mh kp mdl c bsc t m' vr D HJ (Kr & Ki) Hkp Hbsc Kid Hev.
     destruct (NS.kidc_ok c Kid) as (w & Hw & W13 & W4 & W5 & W10 & Hch & _).
@@ -363,12 +365,16 @@ Section STEP.
         apply Pos.eqb_eq in Kr. subst bh. assert (Eh : OW.HSTARS = id) by exact (Genv.genv_vars_inj _ _ _ Sh Hs). subst id.
         exact (PollKeep.not_in_of_existsb _ _ hs_n12 Hid). }
     pose proof (FullPool.took_unch lp pool la fl bpg m rs fs m1 rs1 k fs1 Tk0) as U0r.
-    assert (Lc1 : Mem.load Mint32 m1 pool L = Some (Vint c1)).
-    { rewrite <- (proj2 D). apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U0r Vpm). intros i Hi. cbn [size_chunk] in Hi.
+    assert (Rcl : forall o, L <= o < L + 4 -> Mem.perm m pool o Cur Readable)
+      by exact (proj1 (Mem.load_valid_access _ _ _ _ _ (proj2 D))).
+    assert (REG : forall i, L <= i < L + 4 -> ObjAlloc.AKEEP pool la fl bpg pool i /\ ObjCreate.KP pool (k * OW.OSZ) pool i /\ ~ LsContract.gblk G UnloadObj.ws_u pool).
+    { intros i Hi.
       unfold ObjAlloc.AKEEP, ObjAlloc.Gkeep, ObjAlloc.GCELL, ObjAlloc.RCELL, ObjCreate.KP.
       split; [ split | split; [ right; clear - Hi Hj0 Hk Nkj; unfold OW.O_NEXT, OW.O_PREV, OW.G_PREV, OW.G_CHILD, OW.OSZ, OW.O_HSCOUNT, RAW_OFF in *; lia | exact (UnloadObj.gblk_not G UnloadObj.ws_u _ pool Hp ltac:(vm_compute; reflexivity)) ] ].
       - intros [(_ & j & Hj & K) | (K & _)]; [ clear - K Hj Hi Hj0; unfold OW.O_NEXT, OW.O_PREV, OW.G_PREV, OW.G_CHILD, OW.OSZ, OW.O_HSCOUNT, RAW_OFF in *; lia | exact (Npb K) ].
       - intros [(_ & j & Hj & K) | [K | K]]; [ clear - K Hj Hi Hj0; unfold OW.O_NEXT, OW.O_PREV, OW.G_PREV, OW.G_CHILD, OW.OSZ, OW.O_HSCOUNT, RAW_OFF in *; lia | exact (Npl K) | exact (Npf K) ]. }
+    assert (Lc1 : Mem.load Mint32 m1 pool L = Some (Vint c1))
+      by (rewrite <- (proj2 D); exact (Mem.load_unchanged_on_1 _ _ _ Mint32 pool L U0r Vpm REG)).
     assert (Pm1 : Ple (Mem.nextblock m) (Mem.nextblock m1) /\ forall b o p q, Plt b (Mem.nextblock m) -> (Mem.perm m b o p q <-> Mem.perm m1 b o p q)).
     { destruct Tk0 as [(_ & -> & _) | (_ & _ & (l & t0 & r0 & _ & _ & Hun & _))]; [ split; [ apply Ple_refl | intros; apply iff_refl ] | ].
       pose proof (UnloadPc.PS_uo lp H12 m _ t0 m1 r0 Hun) as (NB & PP & _). exact (conj NB PP). }
@@ -480,7 +486,7 @@ Section STEP.
       destruct Tk as [(_ & _ & ->) | (_ & _ & (l & E12 & -> & _))]; [ exact Ii | ].
       apply NS.in_upd; [ exact Ii | ]. intros I'. rewrite E12 in I'. destruct I' as [E | I']; [ exfalso; exact (Nik (eq_sym E)) | exact I' ]. }
     exists mh'. split; [ exact D' | ].
-    split; [ | split; [ | split ] ].
+    split; [ | split; [ | split; [ | split ] ] ].
     - split; [ exact (Ple_trans _ _ _ Hn (Mem.unchanged_on_nextblock _ _ _ Uc)) | split; [ | split ] ].
       + unfold BhvStep.cur in *.
         apply (LG _ go _ _ _ Hgo (NE _ _ _ _ Hgo Hp eq_refl) (NE _ _ _ _ Hgo Hl eq_refl) (NE _ _ _ _ Hgo Hf eq_refl) (NE _ _ _ _ Hgo Hb eq_refl)
@@ -504,6 +510,9 @@ Section STEP.
       + unfold OW.runs, OW.ld32 in *. rewrite !OW.CM.load_eq in *. rewrite (LE Mint32 j0 OW.O_CMD Hj0 Nkj ltac:(right; unfold OW.O_CMD; cbn [size_chunk]; lia)). exact Kr.
       + intros la' rs' Sl R. rewrite Hl in Sl. injection Sl as <-. rewrite R1 in R. injection R as <-. exact (Ink j0 Rj Nkj).
     - intros i ch d [-> | ->] Hd; [ exact (LE ch kc d Hkc (fun E => Nk (eq_sym E)) Hd) | exact (LE ch j0 d Hj0 Nkj Hd) ].
+    - intros o Ho. rewrite (Mem.unchanged_on_contents _ _ _ Ur pool o (RGN o Ho)).
+      + exact (Mem.unchanged_on_contents _ _ _ U0r pool o (REG o Ho) (Rcl o Ho)).
+      + exact (proj1 (proj2 Pm1 pool o Cur Readable Vpm) (Rcl o Ho)).
     - exists k. split; [ exact Ev | split; [ | split; [ exact (not_eq_sym Nkj) | ] ] ].
       + split; [ exact Hk | split; [ exact Nk | split ] ].
         * exists c, bsc. destruct Hsp as (L1 & L2 & _). exact (conj Kid (conj Hbsc (conj L1 L2))).
