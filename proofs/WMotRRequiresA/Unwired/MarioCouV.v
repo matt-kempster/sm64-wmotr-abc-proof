@@ -6,6 +6,7 @@ From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight ClightBigstep Clightdefs Memory Maps Globalenvs Events.
 From SM64.Generated Require debug behavior_data object_list_processor.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
+From SM64.Proofs Require Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjLoop ObjCensus BhvStep PreKeep PostWalk EnvSwap FpuFloor ObjPhase ObjFloorH MarioCou.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts SurfTov SurfRead SurfObj SurfLocm CtrCell CtrObj CtrLocm.
@@ -19,6 +20,25 @@ Module LU := LidUpd.
 Module SM := SlotMore.
 Module MC := MarioCou.
 Set Default Timeout 120.
+
+(* the update's local filler[4] stays private: no closed set of blocks need hold it, up to the free *)
+Lemma undef_all : forall l x v, (create_undef_temps l) ! x = Some v -> v = Vundef.
+Proof.
+  induction l as [| (y, ty) l IH]; intros x v H; cbn [create_undef_temps] in H; [ rewrite PTree.gempty in H; discriminate H | ].
+  rewrite PTree.gsspec in H. destruct (peq x y); [ injection H as <-; reflexivity | exact (IH x v H) ].
+Qed.
+Lemma cou_priv : forall (ge : genv) m0 mA bF le m6 g t le' out, (forall x v, le ! x = Some v -> v = Vundef) -> Mem.alloc m0 0 4 = (mA, bF) ->
+  Generic.ClosedMem.closed_by g m0 -> Generic.ClightClosed.syms_mapped ge g ->
+  exec_stmt function_entry2 ge (PTree.set BS._filler (bF, tarray tuchar 4) empty_env) le mA (fn_body BS.f_cur_obj_update) t le' m6 out -> ObjPhase.noref ge bF m6.
+Proof.
+  intros ge m0 mA bF le m6 g t le' out U A C S X. destruct (Generic.ClosedMem.alloc_private _ _ _ _ _ _ C A) as (C1 & N1).
+  assert (Nf : EnvSwap.s_nofv BS._filler (fn_body BS.f_cur_obj_update) = true) by (vm_compute; reflexivity).
+  apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := Nf) in X.
+  destruct (proj1 (Generic.ClightClosed.exec_closed ge) _ _ _ _ _ _ _ _ X g C1 S) as (g' & I & C6 & _ & _ & Sp).
+  - intros id b ty E. rewrite PTree.gempty in E. discriminate E.
+  - intros x v L. rewrite (U x v L). constructor.
+  - exists g'. split; [ exact C6 | split; [ exact (Generic.ClightClosed.syms_incr _ _ _ I S) | exact (Sp bF (Mem.valid_new_block _ _ _ _ _ A) N1) ] ].
+Qed.
 
 Section SLOTN.
 Variable lp : Clight.program.
@@ -69,7 +89,8 @@ Theorem slot_run_n : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (In
   In st vm_tab -> v_s st = S0 -> BX.Vo lp pool oo m0 st -> cur m0 -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) ->
   (forall m, fr PRg m0 m -> act_kept m0 m -> PRE m0 m -> IST (v_i st) m) ->
   exists st' bF le m3 t3 le3 m6 out, In st' vm_tab /\ v_s st' = S0 /\ ISTx (v_i st') m3 /\ BX.Vo lp pool oo m3 st'
-    /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m' /\ BX.ext st'.
+    /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m' /\ BX.ext st'
+    /\ (forall g, Generic.ClosedMem.closed_by g m0 -> Generic.ClightClosed.syms_mapped G g -> ObjPhase.noref G bF m6).
 Proof.
   intros m0 t m' vr st H Hst HQ HV Lc gv I0. destruct BX.cou_nofv as (N1 & N2 & N3).
   apply (f_equal (@Some _)) in HQ.   (* inv would substitute S0 away *)
@@ -83,6 +104,9 @@ Proof.
   assert (VPA : Mem.valid_block mA pool) by (unfold Mem.valid_block; eapply Plt_Ple_trans; [ exact (gv _ _ Hp) | exact (proj1 FA) ]).
   match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ => rename Hx into X end.
   injection HQ as HQ.
+  match type of X with exec_stmt _ _ _ ?LE _ _ _ _ ?MZ _ => assert (PV : forall g, Generic.ClosedMem.closed_by g m0 -> Generic.ClightClosed.syms_mapped G g -> ObjPhase.noref G bF MZ);
+    [ intros g C S; eapply (cou_priv G m0 mA bF LE); [ | exact HA | exact C | exact S | exact X ] | ] end.
+  { match goal with K : bind_parameter_temps _ _ _ = Some _ |- _ => cbn [bind_parameter_temps BS.f_cur_obj_update fn_params] in K; injection K as K1; rewrite <- K1 end. exact (undef_all (fn_temps BS.f_cur_obj_update)). }
   rewrite BX.cou_split in X.
   apply ObjLoop.app_seq_inv in X as [(q1 & qe1 & qm1 & q2 & XP & XR) | ((q1 & XP) & Xn)];
     [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ XP BX.cou_plain)) ].
@@ -127,7 +151,7 @@ Proof.
   match goal with Hf : Mem.free_list ?M _ = Some ?R |- _ => rename Hf into HF; rename M into m6 end.
   apply fr_frees in HF.
   assert (FF : fr (fun b _ => b = bF) m6 m') by (eapply fr_impl; [ | exact HF ]; intros b z _ [E | []]; symmetry; exact E).
-  do 8 eexists. split; [ exact Hst' | split; [ exact HQ' | split; [ exact (Xpf _ _ _ U3 X2) | split; [ exact V3 | split; [ exact Y6 | split; [ exact HnF | exact (conj FF Xe) ] ] ] ] ] ].
+  do 8 eexists. split; [ exact Hst' | split; [ exact HQ' | split; [ exact (Xpf _ _ _ U3 X2) | split; [ exact V3 | split; [ exact Y6 | split; [ exact HnF | exact (conj FF (conj Xe PV)) ] ] ] ] ] ].
 Qed.
 End RUN.
 End SLOTN.
@@ -246,7 +270,8 @@ Theorem mario_couv : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (In
   In st vm_tab -> v_s st = MARIOS -> BX.Vo lp pool oo m0 st -> cur m0 -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) ->
   (forall m, fr (PRg pool k0) m0 m -> act_kept pool k0 m0 m -> SM.PRE lp pool bcc k0 m0 m -> QA m /\ QB m) ->
   exists st' bF le m3 t3 le3 m6 out, In st' vm_tab /\ v_s st' = MARIOS /\ QB m3 /\ BX.Vo lp pool oo m3 st'
-    /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m' /\ BX.ext st'.
+    /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m' /\ BX.ext st'
+    /\ (forall g, Generic.ClosedMem.closed_by g m0 -> Generic.ClightClosed.syms_mapped G g -> ObjPhase.noref G bF m6).
 Proof.
   intros m0 t m' vr st Ev I E V C Gv I0.
   refine (slot_run_n lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 MARIOS IS ISx is_cu (fun _ => Bpf) (fun _ m H => bw_o _ _ _ _ _ (Wbw m (Bqw m H))) is_bw MC.tab_sm rows m0 t m' vr st Ev I E V C Gv _).
