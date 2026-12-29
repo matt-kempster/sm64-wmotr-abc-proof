@@ -36,6 +36,18 @@ Proof.
   rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) dm_bsl _ _ S F) in H.
   apply ObjAlloc.fcall_inv0 in H as (le & le' & out & _ & Hx & _); [ exact (TrigNat.quiet_ok _ _ _ _ _ _ _ _ _ Hx eq_refl) | reflexivity ].
 Qed.
+Lemma bop_int_add : forall ge m v1 v2 (K : val -> Prop), (forall c i, v1 = Vint c -> K (Vint i)) -> bop ge m Oadd tint tint v1 v2 K.
+Proof.
+  intros ge m v1 v2 K H. destruct v1, v2; unfold bop; cbn [classify_add typeconv tint remove_attributes change_attributes];
+    try (intros v E; cbn in E; discriminate E); try exact (H _ _ eq_refl).
+  all: try (intros v E; cbn in E; injection E as <-; exact (H _ _ eq_refl)).
+Qed.
+Lemma bop_int_or : forall ge m v1 v2 (K : val -> Prop), (forall c i, v1 = Vint c -> K (Vint i)) -> bop ge m Oor tint tint v1 v2 K.
+Proof.
+  intros ge m v1 v2 K H. destruct v1, v2; unfold bop;
+    try (intros v E; cbn in E; discriminate E); try exact (H _ _ eq_refl).
+  all: try (intros v E; cbn in E; injection E as <-; exact (H _ _ eq_refl)).
+Qed.
 Lemma cf_free : FR.free_s OW.COINFS = true. Proof. vm_compute. reflexivity. Qed.
 Lemma cf_plain : SK.plain OW.COINFS = true. Proof. vm_compute. reflexivity. Qed.
 Lemma cf_n12 : existsb (Pos.eqb OW.COINFS) ObjCensus.live12 = false. Proof. vm_compute. reflexivity. Qed.
@@ -287,23 +299,80 @@ Section COIN.
         assert (H1 : RR m1) by (first [ exact (r_room _ _ _ H C) | exact (r_flh _ _ _ H C) | exact (r_model _ _ _ _ H C) | exact (r_mark _ _ _ H C)
           | exact (r_hit _ _ _ H C) | exact (r_abs _ _ _ _ H C) | eapply (r_sbh _ _ _ _ H); [ | exact C ]; eassumption ]);
         pose proof (rr_cur _ H1); clear C; clear H end.
-  Ltac gn := repeat (first [ cal | stp | progress (unfold vK at 1; evs) | gl | ldk | ldu | (split; [ reflexivity | ]) | gls | cas | ost | progress anyv | apply cond_any ]; rewrite ?add_repr; cbn [Z.add]; evs).
+  Lemma gpar : forall x y (Q : post) L m pv, fnd L y = Some (Vptr pool (Ptrofs.repr oc)) -> Mem.load Mint32 m pool (oc + 104) = Some pv ->
+    Q Out_normal (up x pv L) m ->
+    wp G empty_env (Sset x (Efield (Ederef (Etempvar y (tptr (Tstruct BA._Object noattr))) (Tstruct BA._Object noattr)) BA._parentObj (tptr (Tstruct BA._Object noattr)))) Q L m.
+  Proof using H12 Hk. exact (CoinRun.wp_gpar lp H12 pool oc ro). Qed.
+  Ltac par := match goal with L : Mem.load Mint32 ?mx pool (oc + 104) = Some _ |- wp _ _ (Sset _ (Efield _ BA._parentObj _)) _ _ ?mx => eapply gpar; [ reflexivity | exact L | evs ] end.
+  Ltac bint := lazymatch goal with |- bop _ _ _ tint tint _ _ _ => first [ apply bop_int_add | apply bop_int_or ]; intros ? ? ? end.
+  Ltac ldh := lazymatch goal with |- forall v, Mem.load _ _ _ _ = Some v -> _ => intros ? ? end.
+  Ltac gn := repeat (first [ exact I | ost | bint | par | cal | stp | progress (unfold vK at 1; evs) | gl | ldk | ldh | (split; [ reflexivity | ]) | gls | cas | progress anyv | apply cond_any ]; rewrite ?add_repr; cbn [Z.add Pos.add Pos.succ]; evs).
   Lemma dm_mrk : (prog_defmap OH.prog) ! OH._obj_mark_for_deletion = Some (Gfun (Internal OH.f_obj_mark_for_deletion)).
   Proof using Type. vm_compute. reflexivity. Qed.
   Lemma mark_rs : forall mx v m', RS mx -> calls G OH._obj_mark_for_deletion [Vptr pool (Ptrofs.repr oc)] mx v m' -> RS m'.
   Proof using All.
-    intros mx v m' H (bf0 & fd & t & S & Ff & Hev). pose proof ro as Ro.
+    intros mx v m' H (bf0 & fd & t & S & Ff & Hev). pose proof ro as Ro. pose proof (LidReal.Hcs lp H12) as Hcenv.
     rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) dm_mrk _ _ S Ff) in Hev. clear S Ff.
     fstart OH.f_obj_mark_for_deletion. gn. all: unfold Post; evs; assumption.
   Qed.
   Lemma spk_run : forall g m t m' vr, JSg g m -> eval_funcall function_entry2 G m (Internal BA.f_bhv_coin_sparkles_init) [] t m' vr -> RS m'.
   Proof using All.
-    intros g m t m' vr HJ Hev. pose proof (rs_0 g m HJ) as H. pose proof (rr_cur _ (rs_rr _ H)) as Lc. pose proof ro as Ro.
+    intros g m t m' vr HJ Hev. pose proof (rs_0 g m HJ) as H. pose proof (rr_cur _ (rs_rr _ H)) as Lc. pose proof ro as Ro. pose proof (LidReal.Hcs lp H12) as Hcenv.
     pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) LidReal.dm_so) as Fso.
     assert (Sco : Genv.find_symbol G BA._gCurrentObject = Some go) by exact Hgo.
     fstart BA.f_bhv_coin_sparkles_init. gn.
     all: try (unfold Post; evs; assumption).
-    all: idtac.
-  Admitted.
+    match goal with S0 : Genv.find_symbol _ BA._bhvGoldenCoinSparkles = Some _ |- _ => rename S0 into Sg end.
+    callee Fso m1 EV. destruct (r_spawn g m _ _ _ _ _ HJ Sg EV) as (g1 & J1). clear EV HJ H.
+    pose proof (rs_0 g1 m1 J1) as H. pose proof (rr_cur _ (rs_rr _ H)) as Lc1. gn.
+    intros vm m2 C2. pose proof (mark_rs _ _ _ H C2) as H2. gn. all: unfold Post; evs; assumption.
+  Qed.
+  Theorem form_run : forall g m t m' vr, JSg g m -> eval_funcall function_entry2 G m (Internal BA.f_bhv_coin_formation_spawn_loop) [] t m' vr -> RR m'.
+  Proof using All.
+    intros g m t m' vr HJ Hev. pose proof (rs_rr _ (rs_0 g m HJ)) as H. pose proof (rr_cur _ H) as Lc. pose proof ro as Ro. pose proof (LidReal.Hcs lp H12) as Hcenv.
+    pose proof (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12) dm_spk) as Fsp.
+    assert (Sco : Genv.find_symbol G BA._gCurrentObject = Some go) by exact Hgo.
+    fstart BA.f_bhv_coin_formation_spawn_loop.
+    refine (wp_mid _ _ _ _ (fun (o : outcome) (_ : lenv) (m1 : mem) => o = Out_normal /\ RR m1) _ _ _ _ _).
+    2: { intros o L1 m1 (-> & J1). apply (wp_weak _ _ _ _ _ [] _ (CoinRun.lsub_nil _)). clear H Lc HJ. pose proof (rr_cur _ J1) as Lc.
+      destruct (r_pv _ J1) as (pv & Lpv & Dpv).
+      destruct Dpv as [-> | (j & Hj & ->)]; unfold OW.slot_v in Lpv; gn.
+      all: unfold Post; evs; assumption. }
+    gn. all: try assumption.
+    callee Fsp m1 EV. pose proof (spk_run g m _ m1 _ HJ EV) as HS. clear HJ H Lc EV. pose proof (rr_cur _ (rs_rr _ HS)) as Lc.
+    destruct (r_pv _ (rs_rr _ HS)) as (pv & Lpv & Dpv).
+    assert (Fin : RR m1) by exact (rs_rr _ HS).
+    destruct Dpv as [-> | (j & Hj & ->)]; [ | unfold OW.slot_v in Lpv ]; gn; try solve [ assumption | apply rs_rr; assumption ].
+    all: intros vb mb Cb; apply (bsl_same lp H12) in Cb; subst mb; gn.
+    intros my S3. subst.
+    assert (Rj' : 0 <= j * OW.OSZ /\ j * OW.OSZ + 608 <= 4294967295) by (clear - Hj; unfold OW.NSLOT, OW.OSZ in *; lia).
+    assert (E3 : Ptrofs.unsigned (padd (padd (padd (Ptrofs.repr (j * OW.OSZ)) 136) 0) (4 * Int.signed (Int.repr 27))) = j * OW.OSZ + 244).
+    { change (4 * Int.signed (Int.repr 27)) with 108. unfold padd. clear - Rj'. set (z := j * OW.OSZ) in *. clearbody z.
+      rewrite (Ptrofs.unsigned_repr z) by num. rewrite (Ptrofs.unsigned_repr (z + 136)) by num. rewrite (Ptrofs.unsigned_repr (z + 136 + 0)) by num.
+      rewrite Ptrofs.unsigned_repr by num. lia. }
+    rewrite E3 in S3. match goal with L : Mem.load Mint32 m1 pool (Ptrofs.unsigned (padd _ (4 * Int.signed (Int.repr 27)))) = Some (Vint _) |- _ => rewrite E3 in L; rename L into Lw end.
+    pose proof (r_par m1 j _ _ my HS Hj Lpv Lw S3) as J2. clear HS Fin Lc Lpv Lw S3 E3. pose proof (rr_cur _ J2) as Lc. gn. all: assumption.
+  Qed.
   End CORE.
+  Definition form_sites : list NativeSweep.site := [(OW.COINFS, 4%nat, BA._bhv_coin_formation_spawn_loop)].
+  Theorem form_keep : BhvStep.native_res_on lp pool oc bcc INV (ObjFamily.Qfam (v_s st0)) form_sites.
+  Proof using All.
+    intros m st w fid bfn fd t m1 vres Hn HI HV Hst HQ _ _ _ _ Hs Hff Hev.
+    apply NativeSweep.nsite_in_ex in Hn. destruct Hn as [E | []]. injection E as Es Ei Ef. symmetry in Es. subst fid.
+    assert (E0 : v_s st0 = OW.COINFS) by exact (proj1 (ObjFamily.Qfam_cfs (v_s st0) st HQ) Es).
+    assert (Fs : FR.free_s (v_s st0) = true) by (rewrite E0; exact cf_free).
+    assert (P0 : SK.plain (v_s st0) = true) by (rewrite E0; exact cf_plain).
+    assert (Pl : SK.plain (v_s st) = true) by (rewrite Es; exact cf_plain).
+    pose proof (ex_intro (fun s => s = st /\ In s vm_tab) st (conj eq_refl Hst)) as Hst'.
+    destruct (TrigNat.inv_jsg lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m Pl HI HV) as (g & HJ).
+    rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12) dm_frm _ _ Hs Hff) in Hev.
+    destruct (SymbolicLinking.linkorder_resolves_symbol lp BA.prog BA._sYellowCoinHitbox (Gvar BA.v_sYellowCoinHitbox) (linked12_LO_beh lp H12) ltac:(vm_compute; reflexivity)) as (bh & Sbh).
+    destruct (form_run st Hst' Es E0 bh Sbh g m t m1 vres HJ Hev) as (g0 & m0 & ty & J0 & (_ & _ & _ & _ & Lt & LC0) & [Ka Nv Ty Bh]).
+    refine (FR.free_exit lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv ObjFrame.allow_n FR.aw_good go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X Hst0 HXr HXt
+              (v_s st0) eq_refl Fs st m0 m1 Pl Hst (TrigNat.jsg_inv lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m0 g0 P0 Pl J0) (proj1 (proj2 (proj2 J0))) Ka _ _ Bh).
+    - apply (NvTab.nvB_all lp m0 m1 SafeB LC0). intros S HS. exact (SpawnNv.NI_nvB _ _ _ (Nv S HS)).
+    - destruct Ty as [E | E]; [ left; exact (eq_trans E (eq_sym Lt)) | right; exists (Int.repr 16); split; [ exact E | exact CoinYellow.ty16 ] ].
+  Qed.
 End COIN.
+Lemma form_open : forallb (fun x => existsb (NativeSweep.site_eqb x) TurnTab.row_sites) form_sites = true.
+Proof. vm_compute. reflexivity. Qed.
