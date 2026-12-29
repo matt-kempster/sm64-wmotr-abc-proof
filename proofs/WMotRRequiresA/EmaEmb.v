@@ -49,7 +49,7 @@ Proof. intros id b S. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) N0
 Lemma pne : pool <> bcc.
 Proof. intros ->. pose proof (Genv.genv_vars_inj G _ _ Hp Hcc) as E. discriminate E. Qed.
 Lemma c_n : Ple (Mem.nextblock m0) (Mem.nextblock m').
-Proof. exact (Ple_trans _ _ _ (proj1 R) (MF.mf_nb _ _ _ _ (MF.mf_z _ _ _ _ F))). Qed.
+Proof. exact (Ple_trans _ _ _ (proj1 R) (MF.mf_nb _ _ _ _ (MF.mf_b _ _ _ _ (MF.mf_z _ _ _ _ F)))). Qed.
 Lemma pool_out : EP.gk_ok OLP._gObjectPool = false.
 Proof. vm_compute. reflexivity. Qed.
 Lemma c_g : forall id b ch z, EP.gk_ok id = true -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m0 b z.

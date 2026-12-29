@@ -30,7 +30,7 @@ Hypothesis Hl : Genv.find_symbol ge OLP._gObjectListArray = Some la.
 Hypothesis Rk0 : 0 <= k0 < OW.NSLOT.
 Hypothesis Lo : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))).
 
-Let Fz : MF.MFzg ge bm m m' := MF.mf_z _ _ _ _ F.
+Let Fz := MF.mf_b _ _ _ _ (MF.mf_z ge bm m m' F).
 Lemma in_ids : forall id, existsb (Pos.eqb id) MF.mf_ids = true -> In id MF.mf_ids.
 Proof. intros id H. apply existsb_exists in H as (x & I & E). apply Pos.eqb_eq in E. subst x. exact I. Qed.
 Lemma gk : forall id b ch z, existsb (Pos.eqb id) MF.mf_ids = true -> Genv.find_symbol ge id = Some b -> Mem.load ch m' b z = Mem.load ch m b z.

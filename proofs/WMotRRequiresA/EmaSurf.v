@@ -43,7 +43,7 @@ Proof. intros id I. unfold MF.mf_ids. apply in_or_app. right. apply in_or_app. l
 Lemma ids_b : forall id, existsb (Pos.eqb id) MF.mf_ids = true -> In id MF.mf_ids.
 Proof. intros id H. apply existsb_exists in H as (x & I & E). apply Pos.eqb_eq in E. subst x. exact I. Qed.
 Lemma gsm : forall id b ch z, In id MF.mf_ids -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z.
-Proof. intros id b ch z I S. exact (MF.mf_gl _ _ _ _ (MF.mf_z _ _ _ _ F) id b ch z I S). Qed.
+Proof. intros id b ch z I S. exact (MF.mf_gl _ _ _ _ (MF.mf_b _ _ _ _ (MF.mf_z _ _ _ _ F)) id b ch z I S). Qed.
 Lemma ph : forall id b z hd, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Some hd -> part_head G m hd.
 Proof.
   intros id b z hd I S L. exists id, b, (Ptrofs.repr z). split; [ exact I | split; [ exact S | ] ]. cbn [Mem.loadv].
@@ -67,7 +67,7 @@ Hypothesis P : part_head G m h.
 Notation at_ v := (forall b o, v = Vptr b o -> MF.node m h b o).
 Lemma nk : forall b o d, MF.node m h b o -> d = SN_NEXT \/ d = SN_SURF ->
   Mem.load Mint32 m' b (u (Ptrofs.add o (Ptrofs.repr d))) = Mem.load Mint32 m b (u (Ptrofs.add o (Ptrofs.repr d))).
-Proof. intros b o d N D. exact (MF.mf_node _ _ _ _ (MF.mf_z _ _ _ _ F) h b o d P N D). Qed.
+Proof. intros b o d N D. exact (MF.mf_node _ _ _ _ (MF.mf_b _ _ _ _ (MF.mf_z _ _ _ _ F)) h b o d P N D). Qed.
 Lemma ol_bk : forall v s, on_list m' v s -> at_ v -> on_list m v s.
 Proof.
   intros v s O. induction O as [ bn on s L | bn on nx s L O IH ]; intros A; pose proof (A _ _ eq_refl) as N; cbn [Mem.loadv] in L.
@@ -98,7 +98,7 @@ Proof.
   intros X Z0 f Ys P0 V.
   assert (Sm : forall b o s, MF.node m h b o -> Mem.loadv Mint32 m (Vptr b (Ptrofs.add o (Ptrofs.repr SN_SURF))) = Some s -> FloorTop.same_s P0 m m' s).
   { intros b o s N L. pose proof (ol_node h b o s N L) as O. destruct (V s O) as (os & ->). exists os. split; [ reflexivity | ].
-    intros ch d D0 D1. exact (MF.mf_surf _ _ _ _ (MF.mf_z _ _ _ _ F) h P0 os ch d P O D0 D1). }
+    intros ch d D0 D1. exact (MF.mf_surf _ _ _ _ (MF.mf_b _ _ _ _ (MF.mf_z _ _ _ _ F)) h P0 os ch d P O D0 D1). }
   intros v T. induction T as [ bn on s L Q A | bn on s nx L Ln Q T IH ]; intros B; pose proof (B _ _ eq_refl) as N; pose proof (Sm bn on s N L) as SS.
   - apply (FloorTop.tl_here X Z0 f Ys m' bn on s); [ cbn [Mem.loadv] in *; rewrite (nk bn on SN_SURF N (or_intror eq_refl)); exact L | exact (FloorTop.only_keep P0 X Z0 f m m' s SS Q) | ].
     intros Y I. exact (FloorTop.pass_keep P0 X Y Z0 m m' s SS (A Y I)).
@@ -137,7 +137,7 @@ Proof.
   split.
   - intros s (hd & (id & b & o & I & S & L) & On). destruct (B id b (u o) hd s I S L On) as (L0 & O0). destruct (V id b (u o) hd s I S L0 O0) as (os & ->).
     split; [ exists hd; split; [ exists id, b, o; exact (conj I (conj S L0)) | exact O0 ] | ]. exists P, os. split; [ reflexivity | ].
-    intros ch d D0 D1. exact (MF.mf_surf _ _ _ _ (MF.mf_z _ _ _ _ F) hd P os ch d (ph id b (u o) hd I S L0) O0 D0 D1).
+    intros ch d D0 D1. exact (MF.mf_surf _ _ _ _ (MF.mf_b _ _ _ _ (MF.mf_z _ _ _ _ F)) hd P os ch d (ph id b (u o) hd I S L0) O0 D0 D1).
   - exact B.
   - intros Sn bst bnp bsp P1 no1 so1 z hd ns ss Sst Snp Ssp Lnp Lsp Lz K.
     rewrite (kpps _ _ _ (or_introl eq_refl) Snp) in Lnp. rewrite (kpps _ _ _ (or_intror (or_introl eq_refl)) Ssp) in Lsp.

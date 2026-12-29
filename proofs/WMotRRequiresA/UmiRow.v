@@ -657,6 +657,7 @@ Proof.
         * apply (Q2_load _ _ _ Q2w). intros i _. split; [exact Nlt | intros (E & _); exact (Nbm E)].
         * exact (H2 Mint16signed b 0 (symv lp m Hgn _ b S) Nst (fun E => False_ind _ (Nbm E))).
       + apply Ffl. rewrite <- N2. exact (Ple_trans _ _ _ Hgn NB).
+    - intros o [-> | [-> | ->]]; apply KMm; vm_compute; reflexivity.
     - intros o [-> | [-> | ->]]; apply KMm; vm_compute; reflexivity. }
   split; [exact (ux_fworld lp bm Hbm m m' d Hgn F FD NB PM LD CLK FLn SLn CLn INn HAU HWW HCT Hw) |].
   split.

@@ -120,7 +120,7 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
   ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue TurnRow.
-From SM64.Proofs.WMotRRequiresA Require HoldReal SqrtIeee DmaContent.
+From SM64.Proofs.WMotRRequiresA Require HoldReal SqrtIeee DmaContent MarioDryRow.
 
 Section NoAImpliesNoFlyFrame.
   Variable lp : Clight.program.
@@ -164,12 +164,12 @@ Section NoAImpliesNoFlyFrame.
      swapped the one row for the narrower one. *)
   Hypothesis Hobj_cou_nt : HeightFrame.mario_hole lp bm MWF Phi ->
     @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
-  (* 2026-12-28 (HeightFrame.Hobj_turns has the commentary): for the 9 scripts
-     of TurnTab.turn_scripts, Mario's among them, one WHOLE update is assumed,
-     from its start, where the lid rule holds; the two rows above ask nothing
-     at those scripts any more *)
+  (* HeightFrame.Hobj_turns has the commentary: for the scripts of
+     TurnTab.turn_scripts but Mario's one WHOLE update is assumed, from its
+     start, where the lid rule holds, and for Mario's only MarioDryRow.mario_dry;
+     the two rows above ask nothing at those scripts *)
   Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
-    /\ (HeightFrame.mario_hole lp bm MWF Phi -> TurnRow.turns_nt lp bm bc oc0 SafeB).
+    /\ (HeightFrame.mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB /\ MarioDryRow.turns_other lp bm bc oc0 SafeB).
 
   (* the camera statement's object-world footprint, its residual part
      (HeightFrame.Hcam_ow_res: Mario's object-pointer cells and, since

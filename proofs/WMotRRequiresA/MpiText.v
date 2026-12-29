@@ -150,8 +150,10 @@ Section MT.
         split; [exact Hs' |]. unfold IF.mpi_kept_a in Nk. split; intros X; apply Nk; apply in_or_app; [left | right]; exact X.
       + intros -> d s Hd Hr. apply N. left. split; [reflexivity |]. unfold PWS in Hd. cbn [In] in Hd.
         destruct Hd as [E | [E | []]]; injection E as <- <-; unfold IF.bm_prot; lia.
-    - intros a L. apply A. rewrite <- L. symmetry.
-      exact (GC.stp_bm ge bm (nst _ _ (or_introl eq_refl) Hbm) PWS _ _ Mint32 12 S Vb1 eq_refl).
+    - destruct A as (A & O).
+      pose proof (fun d => GC.stp_bm ge bm (nst _ _ (or_introl eq_refl) Hbm) PWS _ _ Mint32 d S Vb1) as T. split.
+      + intros a L. apply A. rewrite <- L. symmetry. exact (T 12 eq_refl).
+      + intros z Hz. rewrite (T z) by (destruct Hz as [-> | ->]; reflexivity). exact (O z Hz).
     - intros b o k p Hp. pose proof (P1 _ _ _ _ Hp) as Hp1. exact (proj1 (P b o k p (Mem.perm_valid_block _ _ _ _ _ Hp1)) Hp1).
   Qed.
 

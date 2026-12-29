@@ -656,7 +656,7 @@ Definition bud_free (m : mem) : Prop := forall pool mo k, mslot m pool mo -> 0 <
   OW.runs ge pool m k BUDS = true -> ~ MarioFoot.in_coll m pool mo k /\ (in_ring m pool k -> ~ MarioFoot.touched m pool mo k).
 Lemma node_mf : forall m hd b o, node m hd b o -> MarioFoot.node m hd b o.
 Proof. intros m hd b o N. induction N; [ constructor | econstructor; eassumption ]. Qed.
-Theorem mf_hk0 : forall bm m m' km, MarioFoot.MFw ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
+Theorem mf_hk0 : forall bm m m' km, @MarioFoot.MFzb True True ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
   gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, mslot m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> HK0 m m'.
 Proof.

@@ -384,8 +384,8 @@ Section MW.
     - eapply Mem.unchanged_on_implies; [exact U |]. intros b z N _. split; [| intros _ d s []].
       intros Hs. apply N. right. right. left. destruct (stc_nk _ Hs) as (id & Hs' & Nk). exists id.
       split; [exact Hs' |]. unfold IF.mpi_kept_a in Nk. split; intros X; apply Nk; apply in_or_app; [left | right]; exact X.
-    - intros a L. left. rewrite <- L. symmetry.
-      exact (GC.stp_bm ge bm Nbm [] m m' Mint32 12 (conj U P) Vbm eq_refl).
+    - split; [ intros a L; left; rewrite <- L; symmetry | intros z _; left ];
+        exact (GC.stp_bm ge bm Nbm [] m m' Mint32 _ (conj U P) Vbm eq_refl).
     - intros b o k p Hp. exact (proj1 (P b o k p (Mem.perm_valid_block _ _ _ _ _ Hp)) Hp).
   Qed.
 
@@ -398,7 +398,9 @@ Section MW.
     split; [| split].
     - refine (Mem.unchanged_on_trans _ _ _ _ U _). eapply Mem.free_unchanged_on; [exact F |].
       intros i _ X. apply X. right. right. right. exact N.
-    - intros a L. apply A. rewrite <- L. symmetry. exact (Mem.load_free _ _ _ _ _ F _ _ _ (or_introl Nb)).
+    - destruct A as (A & O). split.
+      + intros a L. apply A. rewrite <- L. symmetry. exact (Mem.load_free _ _ _ _ _ F _ _ _ (or_introl Nb)).
+      + intros z Hz. rewrite (Mem.load_free _ _ _ _ _ F _ _ _ (or_introl Nb)). exact (O z Hz).
     - intros b1 o k p Hp. apply (Mem.perm_free_1 _ _ _ _ _ F); [| exact (P _ _ _ _ Hp)].
       left. intros ->. exact (N (Mem.perm_valid_block _ _ _ _ _ Hp)).
   Qed.
