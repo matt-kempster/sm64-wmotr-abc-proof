@@ -692,6 +692,7 @@ proofs/WMotRRequiresA/Unwired/RedRun.v
 proofs/WMotRRequiresA/Unwired/RedVals.v
 proofs/WMotRRequiresA/Unwired/RedCall.v
 proofs/WMotRRequiresA/Unwired/RedNat.v
+proofs/WMotRRequiresA/Unwired/CoinOw.v
 proofs/WMotRRequiresA/SparkNat.v
 proofs/WMotRRequiresA/CanNat.v
 proofs/WMotRRequiresA/SplashNat.v
