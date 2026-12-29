@@ -499,7 +499,7 @@ Proof.
   - intros i Ri. change OW.O_COLLS with 120. rewrite <- (Z.add_assoc (k0 * OW.OSZ) 120 (4 * i)), xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). rewrite Z.add_assoc.
     pose proof (MF.mf_coll _ _ _ _ Z0 pool _ i Lo Ri) as X. unfold MF.same in X. rewrite U0 in X. change (k0 * OW.OSZ + 120) with (k0 * 608 + COLL_OFF). rewrite X.
     change (k0 * 608 + COLL_OFF) with (k0 * OW.OSZ + 120). rewrite <- Z.add_assoc. apply en_c; cbn [size_chunk]; lia.
-  - intros k R N. rewrite (xs k OW.O_INTSTAT Mint32 R) by (first [ left; exact N | ks ]). destruct (MF.mf_ist _ _ _ _ Z0 U pool _ k Lo R (EmaKeep.apart k0 Rk0 k R N)) as [X | ([X | X] & _)].
+  - intros k R N. change MarioRest.OW.O_INTSTAT with 308. rewrite (xs k 308 Mint32 R ltac:(lia) ltac:(cbn [size_chunk]; lia) (or_introl N)). destruct (MF.mf_ist _ _ _ _ Z0 U pool _ k Lo R (EmaKeep.apart k0 Rk0 k R N)) as [X | ([X | X] & _)].
     + left. unfold MF.same in X. refine (eq_trans X _). apply (Ep k MF.MF_IST Mint32 R); [ discriminate | discriminate | left; exact N ].
     + right. left. exact (coll_en k R X).
     + right. right. exact (Can k R N X).
@@ -511,7 +511,7 @@ Proof.
   - intros k I R. destruct (proj1 (proj2 (proj2 (OW.ow_coin2 _ _ _ _ _ _ _ _ _ _ _ _ W))) k I R) as (_ & I6).
     destruct RL as (p1 & l1 & rs1 & S1 & S2 & V1 & K). rewrite Hp in S1. injection S1 as <-. rewrite Hl in S2. injection S2 as <-. rewrite Vr in V1. injection V1 as <-.
     destruct (K k I6 Logic.I) as (b & o & Lb & T). apply runs_true in R as (b1 & o1 & Sb & L1). unfold OW.ld32 in L1. rewrite OW.CM.load_eq, Lb in L1. injection L1 as -> ->.
-    destruct (T Sb pool Hp) as (g & Lg & Bg). right. exists g. exact (conj Lg (bit0 g Bg)).
+    destruct (T Sb pool Hp) as (w & Lw & Bw). right. exists w. exact (conj Lw (bit0 w Bw)).
   - exact x_vm.
   - apply x_mact. rewrite (Kw OLP._gMarioObject gmo Mint32 0 ltac:(unfold PollKeep.ow_ids; inl) ltac:(discriminate) Hmo). exact Qm.
   - apply (MarioSurf.mario_row lp pool k0 bm m' x Fw Rk0 Lo'); [ .. | exact Yx ].
