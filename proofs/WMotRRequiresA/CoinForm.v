@@ -251,7 +251,7 @@ Section COIN.
     assert (Lg : Mem.load Mint32 g pool (oc + OW.O_PARENT) = Some (OW.slot_v pool j)).
     { rewrite <- Lw. symmetry. apply (CS.gl_pool lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st g m0 Mint32 k 104 HJ); cbn [size_chunk]; lia. }
     pose proof (HPM g la rs k j HP Sl Rg0 Hin Rk Hj Lg) as NM.
-    pose proof (proj1 (proj2 (proj2 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C k Hin))) Rk j Hj Lg) as NH.
+    pose proof (proj1 (proj1 (proj2 (proj2 (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) k Hin))) Rk j Hj Lg)) as NH.
     destruct (CS.jsg_put lp H12 bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st Hst0 Hst HXt g m0 Mint32 pool (j * OW.OSZ + 244) (Vint i) m3 HJ)
       as (g3 & _ & J3 & _); [ | | exact S3 | ].
     - left. split; [ reflexivity | exists j, 244 ]. cbn [size_chunk]. repeat split; lia.
