@@ -288,7 +288,7 @@ Section MID.
 
   (* ---- 3. a store into a spawned slot (NativeRun.own_pc asks the running script outside sp_scripts) ---- *)
   Lemma kid_mid : forall go g g1 j d ch v c bs, Genv.find_symbol G BS._gCurrentObject = Some go -> 0 <= j < OW.NSLOT -> ClearKeep.pflag = false ->
-    NS.kidc c = true -> Genv.find_symbol G c = Some bs ->
+    NS.kidf c = true -> Genv.find_symbol G c = Some bs ->
     Mem.load Mint32 g pool (j * OW.OSZ + OW.O_CMD) = Some (Vptr bs Ptrofs.zero) ->
     Mem.load Mint32 g pool (j * OW.OSZ + OW.O_SIDX) = Some (Vint Int.zero) ->
     (forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs -> In j (concat rs)) ->
@@ -296,8 +296,8 @@ Section MID.
     Mem.store ch g pool (j * OW.OSZ + d) v = Some g1 -> Pobjc g -> mid_ok g g1.
   Proof using All.
     intros go g g1 j d ch v c bs Hgo Rj Pf Kid Hbs L1 L2 Ri Od Nv Sg HP.
-    destruct (NS.kidc_ok c Kid) as (w & _ & _ & _ & _ & _ & Hch & Hs1 & Hs2).
-    destruct (SR.child_ok_cls c _ Hch) as (Hlive & _ & (s & Is & Es & Ei & Ek) & Npin & _).
+    destruct (NS.kidf_ok c Kid) as (w & _ & _ & _ & _ & _ & Hch & Hs1 & Hs2).
+    destruct (SR.child_okt_cls _ _ _ _ _ _ _ Hch) as (Hlive & _ & (s & Is & Es & Ei & Ek) & Npin & _).
     assert (Npg : pool <> go) by (intros <-; pose proof (Genv.genv_vars_inj _ _ _ Hp Hgo) as Q; vm_compute in Q; discriminate Q).
     assert (V0 : BhvStep.Vo lp pool (j * OW.OSZ) g s).
     { split; [ exists bs | split ].

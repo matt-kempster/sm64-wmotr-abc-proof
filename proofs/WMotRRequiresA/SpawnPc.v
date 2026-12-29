@@ -11,7 +11,7 @@
 (*     no collisions, parentObj a slot, interactType a WMotR one other    *)
 (*     than POLE / CANNON_BASE;                                           *)
 (*   - angular velocity zero, unless the slot is not gMarioPlatform;      *)
-(*   - SpawnOw.child_cls: the script is live, unpinned, its ring neither  *)
+(*   - SpawnOw.child_at: the script is live, unpinned, its ring neither   *)
 (*     9 nor 11 (child_ok computes it; spawn_children lists them).        *)
 (* Asked of the entry: SpawnOw.no_surf_at, no surface names slot k.       *)
 (* Position, angle, scale, velocity, hitbox, behaviour params are free.   *)
@@ -487,7 +487,7 @@ Section PC.
   Variables (rs : list (list Z)) (i : nat) (c : ident).
   Hypothesis Hr : OW.rings g pool la = Some rs.
   Hypothesis Hi : (i < OW.NLIST)%nat.
-  Hypothesis Hc : SpawnOw.child_cls c i.
+  Hypothesis Hc : SpawnOw.child_at G pool g g1 k c i.
   Hypothesis Hbsc : Genv.find_symbol G c = Some bsc.
   Hypothesis Hg1 : OW.gfx_ok G pool g1.
 
@@ -536,7 +536,7 @@ Section TWO.
     Genv.find_symbol G OLP._gObjectLists = Some gol -> Genv.find_symbol G OLP._gMarioObject = Some gmo ->
     Genv.find_symbol G debug._sDebugPage = Some sdp ->
     OW.ow_core G pool la fl gol gmo sdp gdi bm g rs (k :: fs) ->
-    0 <= k < OW.NSLOT -> (i < OW.NLIST)%nat -> SpawnOw.child_cls c i -> Genv.find_symbol G c = Some bsc ->
+    0 <= k < OW.NSLOT -> (i < OW.NLIST)%nat -> SpawnOw.child_at G pool g g1 k c i -> Genv.find_symbol G c = Some bsc ->
     SpawnOw.no_surf_at G pool g k ->
     OW.rings g1 pool la = Some (ObjRing.upd rs i (nth i rs [] ++ [k])) ->
     OW.free_list g1 pool fl = Some fs -> OW.gfx_ok G pool g1 -> SpawnOw.spawned pool g1 k bsc ->
@@ -566,7 +566,7 @@ Section TWO.
   Hypothesis Hr : OW.rings g pool la = Some rs.
   Hypothesis Hk : 0 <= k < OW.NSLOT.
   Hypothesis Hi : (i < OW.NLIST)%nat.
-  Hypothesis Hc : SpawnOw.child_cls c i.
+  Hypothesis Hc : SpawnOw.child_at G pool g g1 k c i.
   Hypothesis Hbsc : Genv.find_symbol G c = Some bsc.
   Hypothesis Hg1 : OW.gfx_ok G pool g1.
   Hypothesis Hsp : SpawnOw.spawned pool g1 k bsc.
@@ -670,6 +670,9 @@ Section TWO.
       - exact Ku.
       - intros j Hj. eapply L24 with (k := k); eassumption.
       - intros j Nj. unfold OW.O_SCALEY. eapply LP with (k := k); try eassumption; [ lia | unfold OW.OSZ; cbn [size_chunk]; lia | right; left; cbn [size_chunk]; lia ]. }
+    assert (Hcm : SpawnOw.child_at G pool gm g1 k c i).
+    { apply (SpawnOw.child_at_ext G pool g g1); [ | reflexivity | exact Hc ]. intros j Hj Nj.
+      apply (Ku Mint32 j OW.O_CMD); [ | | left; exact Nj ]; unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia. }
     assert (Vm : OW.script12_ok G pool gm k).
     { destruct V as (id & b & o & Hin & Hs & L). exists id, b, o. split; [ exact Hin | split; [ exact Hs | ] ].
       rewrite (Ku Mint32 k OW.O_CMD); [ exact L | | | right; right; right ]; unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia. }
@@ -681,7 +684,7 @@ Section TWO.
     - exact (FullPool.victim_used G bm pool la fl gol gmo sdp gdi g rs [] C k V Hk).
     - exists pool, la, fl, gol, gmo, sdp, gdi, (ObjRing.upd (ObjRing.upd rs 12 l) i (nth i (ObjRing.upd rs 12 l) [] ++ [k])), [].
       do 7 (split; [ assumption | ]).
-      refine (ow_pop Hw1 gm g1 _ k [] i c bsc gol gmo sdp gdi (eq_trans NB (eq_sym NBm)) UB S4 S5 S6 Cm Hk Hi Hc Hbsc
+      refine (ow_pop Hw1 gm g1 _ k [] i c bsc gol gmo sdp gdi (eq_trans NB (eq_sym NBm)) UB S4 S5 S6 Cm Hk Hi Hcm Hbsc
                (FullPool.victim_surf G bm pool la fl gol gmo sdp gdi gm _ [k] Cm k Vm Hk) Hr1 Hf1 Hg1 Hsp).
     - eapply lvl1; eassumption.
   Qed.
