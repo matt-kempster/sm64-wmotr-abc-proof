@@ -91,7 +91,7 @@ Section RED7.
       destruct (Kd0 k Hin (fun E => Mne ltac:(rewrite E; exact Lg))) as (t & Lt & _). exists t. exact Lt. }
     destruct Tp as (t & Lt).
     destruct (OW.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ C k Hin OW.REDS (or_introl eq_refl) HRD) as (f & Lf & _).
-    pose proof (proj1 (proj2 (proj2 (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) k Hin)))) HRD) as Lsc.
+    pose proof (proj1 (proj2 (proj2 (proj2 (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) k Hin)))) HRD) as Lsc.
     exists f, t. split; [ | split; [ intros; exact I | exact Lf ] ].
     destruct Hgr as (_ & Ug & _).
     assert (Vv : forall ch b z v, Mem.load ch g b z = Some v -> Mem.valid_block g b) by (intros ch; exact (SurfXf.load_valid ch g)).
