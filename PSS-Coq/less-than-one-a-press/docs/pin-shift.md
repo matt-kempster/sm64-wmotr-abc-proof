@@ -1,5 +1,7 @@
 # How far downhill should Mario land at Rory’s corner?
 
+**Follow-up.** The [backward and forward searches](pin-feed.md) now include a version with no sideways component. The +288.391 and both +291 examples pass [the early ground-pound check](box-star.md) on the supplied landing grids. The approach from normal entry remains open.
+
 **Moving downhill gets the pair on quarter one at low speed. Getting off the road afterward takes a different velocity.** We can now separate those requirements from the much longer flight to the box. Nothing in this calculation establishes a controller-only pickup.
 
 [Guardrail overview](rory-pin.md) · [Controller approach](pin-late.md) · [Earlier pickup](pin-landing.md) · [Rocq](../proofs/PinShift.v)

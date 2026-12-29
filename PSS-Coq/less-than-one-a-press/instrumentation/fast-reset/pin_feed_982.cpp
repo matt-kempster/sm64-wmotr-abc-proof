@@ -223,7 +223,78 @@ struct Turns{
         }
     }
 };
-void turns(bool flip){
+// Vary a single earlier update, including both new velocity intervals.
+// A turn is supplied for this exclusion test. It need not be obtainable.
+#define PSS_RELAUNCH_MESH_LIBRARY
+#include "relaunch_mesh.cpp"
+// Full ground poll for this extended pass. act_decelerating uses
+// the class at the START of the step. A later contact on the finish
+// platform does not determine whether Mario reflects or stops.
+// Zero is a speed stop, -1 an airborne departure, -2 missing initial
+// support, +1 continued deceleration.
+int coast(M &m){
+    wall(m.x,m.y+60,m.z,50,0);wall(m.x,m.y+30,m.z,24,0);
+    float h;int f=floorAt(m.x,m.y,m.z,h);
+    if(!f)return -2;
+    const bool reflect=f<1782;
+    m.s+=m.s<0?1.f:-1.f;
+    float vx=m.s*sn(m.a),vz=m.s*cs(m.a);
+    int u=0;bool blocked=false;
+    for(int q=1;q<=4;q++){
+        float x=m.x+ts[f].y*(vx*.25f),z=m.z+ts[f].y*(vz*.25f);
+        wall(x,m.y+30,z,24,q);u=wall(x,m.y+60,z,50,q);
+        f=floorAt(x,m.y,z,h);
+        bool fall=f&&m.y>h+100.f;
+        if(!f||(fall?m.y:h)+160.f>=ceiling(x,z,h)){blocked=true;break;}
+        m.x=x;m.z=z;m.f=f;
+        if(fall)return -1;
+        m.y=h;
+    }
+    int d=u?abs(int(s16(ts[u].ang-m.a))):0;
+    if(blocked||(u&&(d<0x2AAA||d>0x5555))){
+        if(!reflect){m.s=0;return 0;}
+        if(u)m.a=s16(2*ts[u].ang-m.a);
+        m.s=-m.s;
+    }
+    return 1;
+}
+struct Earlier{
+    int tries=0,stop=0,ground=0,drops=0,heading=0,west=0,open=0,neg=0;
+    int zeros=0,direct=0;
+    M example{};
+    void run(M m,int t){
+        tries++;
+        for(;t<=3795&&abs(m.s)>=270;t++){
+            int w=coast(m);
+            if(w==0){zeros++;return;}
+            bool lateral=m.a>=-23600&&m.a<=-23505;
+            bool aligned=m.a>=-23248&&m.a<=-23201;
+            if(w>=0){
+                if(((lateral&&m.s>=lower&&m.s<=291.5f)||
+                    (aligned&&m.s>=290.5f&&m.s<=292.f))&&m.x>=1489&&m.x<=1512&&
+                     m.z>=-2788&&m.z<=-2765)ground++;
+                continue;
+            }
+            if(w!=-1){stop++;return;}
+            drops++;
+            if(m.y>=-4424&&m.y< -4370){
+                float dx=m.x+6385,dz=m.z-5770;
+                if(sqrtf(dx*dx+dz*dz)<117)direct++;
+            }
+            if(m.y< -2024||!(lateral||aligned))return;
+            if(m.s<0){neg++;return;}
+            if(upper(m,false)<(lateral?lower:290.5f))return;
+            heading++;
+            if(m.x<1489)west++;
+            if(travelTime(m.y)<=20){
+                Group g;g.add(m);auto r=g.bound(true);
+                if(!r.outcome)return;
+            }
+            open++;example=m;return;
+        }
+    }
+};
+void turns(bool flip,bool early=false){
     // The four fastest JP checks behind pinReturn.pads. Seed IDs are
     // read from the existing walking bank before simulating the suffix.
     int checked=0;
@@ -248,9 +319,11 @@ void turns(bool flip){
             assert(in&&idx==key&&batch==0);
         }
         Turns stats;
+        vector<pair<M,int>> starts;
         for(;t<end;){
             t++;
-            if(t>end-12){
+            if(early)starts.emplace_back(m,t);
+            else if(t>end-12){
                 for(int j=-32768;j<=32767;j++){
                     M test=m;test.a=j;
                     if(flip)test.s=-test.s;
@@ -261,6 +334,34 @@ void turns(bool flip){
             assert((t==end?step==-1:step>=0));
         }
         assert(m.a==expected);
+        if(early){
+            vector<Earlier> res(starts.size());
+            #pragma omp parallel for schedule(dynamic,1) num_threads(4)
+            for(int n=0;n<int(starts.size());n++){
+                auto [initial,t0]=starts[n];
+                if(flip)initial.s=-initial.s;
+                for(int a=-32768;a<=32767;a++){
+                    initial.a=a;
+                    res[n].run(initial,t0);
+                }
+            }
+            Earlier all;
+            for(int n=0;n<int(res.size());n++){
+                auto &r=res[n];
+                all.zeros+=r.zeros;all.direct+=r.direct;
+                all.tries+=r.tries;all.stop+=r.stop;all.ground+=r.ground;
+                all.drops+=r.drops;all.heading+=r.heading;all.west+=r.west;
+                all.open+=r.open;all.neg+=r.neg;
+                if(r.open||r.ground){
+                    printf("inspect %d unresolved %d ground %d",starts[n].second,r.open,r.ground);
+                    r.example.print();puts("");
+                }
+            }
+            printf("prefix %d flip %d t%d..%d tries %d unsupported %d ground %d drops %d heading %d west %d open %d neg %d zeros %d direct %d\n",
+                   id,flip,starts.front().second,end,all.tries,all.stop,all.ground,all.drops,
+                   all.heading,all.west,all.open,all.neg,all.zeros,all.direct);
+            fflush(stdout);checked++;continue;
+        }
         assert(stats.tries==12*65536&&stats.stop==0&&stats.ground==0);
         assert(stats.contact==0&&stats.front==stats.band&&stats.wide==stats.band);
         checked++;
@@ -283,6 +384,7 @@ int main(int argc,char**argv){
     if(argc==2&&string(argv[1])=="turns")turns(false);
     else if(argc==2&&string(argv[1])=="flip")turns(true);
     else if(argc==2&&string(argv[1])=="six")six();
+    else if(argc==2&&string(argv[1])=="earlier"){indexCeilings();turns(false,true);turns(true,true);}
     else if(argc>1)return 1;
     else archive();
 }

@@ -1,5 +1,7 @@
 # Rory Coughlan’s guardrail pin on Princess’s Secret Slide
 
+**[Can floor 982 supply the landing velocity?](pin-feed.md)** The direct flight needs at least 21 quarter-steps to cross the road from above and has room for at most 17 under the stated heading, speed and correction conditions. The longer flights that survive the calculator require an elevated approach. No saved return supplies both height and speed in the tested model. Both +291 lines pass [BBMaths’ pickup target](box-star.md) from supplied landings.
+
 **[Earlier contact by landing farther downhill](pin-shift.md)** The calculator gets both walls on quarter one at +57.394 from a modified arch approach. The second catch keeps Mario on the road. Rocq bounds that approach and verifies local launches down to a supplied +30.57. A separate +291.016 line reaches the box geometrically from 576 integer positions. Controller access and the pickup remain open.
 
 **[Late turn above 1541](pin-late.md)** Eight JP controller sequences reproduce the exact X, Y, Z and landing action of the closest prepared pickup. The fastest of these lands at +54.160 and yaw −28708. Of 65,536 launch sticks, all that touched both walls stayed grounded. A separate arch turn lands on 1541 facing −24368 at +30.747. Rocq bounds the first wall contact and rules out the screened late turns under explicit movement and correction bounds. The box star remains open from normal entry.
