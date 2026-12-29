@@ -148,6 +148,7 @@ bool inspect(Goal t,int i,int n,int phase,int guaranteed=0){
     }
     return live.empty();
 }
+#ifndef PIN_FEED_INVERSE_LIBRARY
 int main(int argc,char**argv){
     setup();road();
     Goal t=primary;
@@ -175,3 +176,4 @@ int main(int argc,char**argv){
     }
     for(int i=0;i<=20;i++)printf("i%d %d excluded of %d\n",i,blocked[i],counts[i]);
 }
+#endif

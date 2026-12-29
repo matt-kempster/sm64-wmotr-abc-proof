@@ -1,5 +1,7 @@
 # Where could the +291 landing come from?
 
+**[Backward search on all fourteen elevated rebound floors](../../docs/rebound14.md)** The first bounce leaves the clock running. A separate follow-up tests which earlier landings could supply a fresh launch.
+
 **The clean drop from the lower slide fails in this calculation.** The [backward calculator](pin_feed_inverse.cpp) worked from the [shifted pair](../../docs/pin-shift.md) back to the last ground step or airborne rebound. Every ordinary unturned drop ran out of room or lacked a supporting floor at the right height. For the airborne slide cases, every remaining possible origin is above Y −906.
 
 The input to this test is a desired ending state. A leftover box means the calculator could not exclude a floor. It gives no controller inputs, and the reader should not take it as a demonstrated route. The interval tests here are separate from Rocq.

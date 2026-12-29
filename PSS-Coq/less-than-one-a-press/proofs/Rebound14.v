@@ -9,7 +9,7 @@ From PSS.Proofs Require Import Mesh Source RailGate GroundSource GroundSpeed
  T11Ground T11Floor T11Facing Rail1177 EarlyGround AirSteering Flight1191
  Brake868 Return1191 Outer975 RoryCosine RorySteering InsideRail
  SkipPinData Plane32 FloorWindow MeshCasts StaticGap Headroom
- BounceClock PinFeed Climb1244.
+ Landing1494 BounceClock PinFeed Climb1244.
 Import ListNotations PSSMesh.
 Module Rebound14.
 Module F := T11Facing.
@@ -327,8 +327,32 @@ Proof.
  pose proof (T _ _ _ _ _ L). apply IZR_le in D,N. lra.
 Qed.
 
+(** Bind the flatness comparison of the first contact to every
+    triangle returned by the aligned inverse scan, on both meshes. *)
+Definition eligible d i :=
+ match PSSMesh.face d i with
+ | Some t => Float32.cmp Cge (P.cy (P.make t)) (word 1065098332)
+ | None => false end.
+Definition fourteen d := forall i, In i Climb1244.targets -> eligible d i=true.
+Lemma normals : fourteen E.jp /\ fourteen E.us.
+Proof.
+ unfold fourteen. split;rewrite <- forallb_forall;vm_compute;reflexivity.
+Qed.
+Definition early := forall i t,
+ (1<=i<=6)%Z -> BounceClock.segment i t 1 -> t=i /\
+ Landing1494.rebound (single_int (-4*i))=single_int (2*i).
+Lemma early_ok : early.
+Proof.
+ intros i t A L. destruct (BounceClock.count _ _ _ L) as [_ [D _]].
+ split;[rewrite D;apply Z.mod_small;lia|].
+ assert (J:(i=1 \/ i=2 \/ i=3 \/ i=4 \/ i=5 \/ i=6)%Z) by lia.
+ assert (Q:forall a b, Float32.to_bits a=Float32.to_bits b -> a=b).
+ { intros a b K. rewrite <- (Float32.of_to_bits a), <- (Float32.of_to_bits b),K. reflexivity. }
+ apply Q. destruct J as [->|[->|[->|[->|[->| ->]]]]];vm_compute;reflexivity.
+Qed.
 Definition boundary :=
- BounceClock.source /\ H.code /\ E.drop_guards=true /\ C.boundary /\
+ BounceClock.boundary /\ fourteen E.jp /\ fourteen E.us /\ early /\
+ H.code /\ E.drop_guards=true /\ C.boundary /\
  mesh E.jp /\ mesh E.us /\ landing F.jp /\ landing F.us /\
  obstacle F.jp /\ obstacle F.us /\ fast F.jp /\ fast F.us /\ east F.jp /\ east F.us.
 Theorem checked : boundary.
@@ -336,7 +360,8 @@ Proof.
  destruct scans as [J U]. destruct windows as [K L]. destruct surfaces as [A B0].
  destruct S.checked as [[D _] [G _]]. destruct PinFeed.band as [I N].
  destruct P.checked as [X Y].
- split;[exact BounceClock.source_ok|]. split;[exact H.code_ok|].
+ destruct normals as [NJ NU]. split;[exact BounceClock.checked|].
+ split;[exact NJ|]. split;[exact NU|]. split;[exact early_ok|]. split;[exact H.code_ok|].
  split;[exact E.drop_guards_ok|]. split;[exact C.checked|].
  split;[exact A|]. split;[exact B0|].
  split;[exact (landing_ok _ (conj I D) (fare_ok _ J D))|].

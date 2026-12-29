@@ -116,7 +116,7 @@
         "f1025"
       ],
       "why": "Skipping Rory’s charge works from a supplied freefall. The controller can bypass the rail and steer. In the measured upper crossing, even 25 optimally accelerated ordinary air updates can only reach +122.228432, far short of the two-reset target.",
-      "test": "For the 1541 landing, work back from the elevated rebound floors. A direct first-slide launch on 1244 starts too low, even if Mario can turn there. Check whether an earlier landing can preserve speed and put him near a rebound. Keep the route to 1510 separate."
+      "test": "Test a first bounce on 1597 at +309.850 and yaw +30208 on the third air update, quarter one or two. The road can catch Mario again on the next quarter and reset the timer on departure. Find the missing flight from 1591 through freefall to 1541 before searching for the full controller route."
     },
     {
       "id": "via-1184",

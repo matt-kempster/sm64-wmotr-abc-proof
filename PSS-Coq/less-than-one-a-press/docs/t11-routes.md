@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Which elevated rebounds could lead to 1541?](rebound14.md)** Supplying a bounce on 1601, 1602 or 1606 gives a flight to the box in the calculator. Working backward rules out ordinary access to the tested bounce states under the stated controls. A separate launch from 1597 into freefall remains open.
+
 **[Why a turn on floor 1244 won’t reach Rory’s landing](climb1244.md)** The JP replay reaches +277.784 on 3711, locked in deceleration. Even allowing any incoming speed and heading, an immediate slide launch with at most one ordinary rebound starts at least 19.92 units too low for either current flight to 1541. An extra landing or another source of lift remains open.
 
 **[Why the 8.097 pass stays too low](near-finish.md)** The closest early departure in this screen is sample 3831. Even at the best heading, its 48-update allowance calls for more than +123.814 launch speed under the calculator assumptions. The recorded slide has +101.931.
