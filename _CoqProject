@@ -677,6 +677,7 @@ proofs/WMotRRequiresA/NativeRunTab.v
 proofs/WMotRRequiresA/NativeOwn.v
 proofs/WMotRRequiresA/NativeXf.v
 proofs/WMotRRequiresA/NativeOwn2.v
+proofs/WMotRRequiresA/Unwired/BubbleNat.v
 proofs/WMotRRequiresA/SparkNat.v
 proofs/WMotRRequiresA/CanNat.v
 proofs/WMotRRequiresA/SplashNat.v
