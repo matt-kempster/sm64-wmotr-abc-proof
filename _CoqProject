@@ -677,6 +677,9 @@ proofs/WMotRRequiresA/NativeRunTab.v
 proofs/WMotRRequiresA/NativeOwn.v
 proofs/WMotRRequiresA/NativeXf.v
 proofs/WMotRRequiresA/NativeOwn2.v
+proofs/WMotRRequiresA/TrigNat.v
+proofs/WMotRRequiresA/CoinForm.v
+proofs/WMotRRequiresA/FormRun.v
 proofs/WMotRRequiresA/NativeObj.v
 proofs/WMotRRequiresA/CanCall.v
 proofs/WMotRRequiresA/CanRun.v
@@ -705,8 +708,6 @@ proofs/WMotRRequiresA/FreeHole.v
 proofs/WMotRRequiresA/CoinInit.v
 proofs/WMotRRequiresA/CoinYellow.v
 proofs/WMotRRequiresA/NearBhv.v
-proofs/WMotRRequiresA/Unwired/TrigNat.v
-proofs/WMotRRequiresA/Unwired/CoinForm.v
 proofs/WMotRRequiresA/SparkNat.v
 proofs/WMotRRequiresA/CanNat.v
 proofs/WMotRRequiresA/SplashNat.v
@@ -964,4 +965,3 @@ proofs/NoAImpliesNoFly/Unwired/AltStatements/NoAFlyingSpine.v
 
 # --- GOAL 1 / action analyses (unwired; ActionGraph.v promoted to MarioModel/) ---
 proofs/NoAImpliesNoFly/Unwired/ActionAnalyses/ActionWriters.v
-

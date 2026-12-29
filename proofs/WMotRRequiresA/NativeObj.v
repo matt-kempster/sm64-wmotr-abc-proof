@@ -10,7 +10,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Cen
 From SM64.Proofs Require SpawnBodies FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ClearKeep BhvStep ObjFamily ObjInv NvTab NativeSweep SpawnRow StepFree.
-From SM64.Proofs.WMotRRequiresA Require BubbleNat CanKeep RedRoom RedNat CoinKeep StarInit StarKeep CoinYellow.
+From SM64.Proofs.WMotRRequiresA Require BubbleNat CanKeep RedRoom RedNat CoinKeep StarInit StarKeep CoinYellow CoinForm TrigNat.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.
@@ -71,12 +71,29 @@ Section OBJ.
     exact (proj2 (proj2 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C))).
   Qed.
 
+  Lemma fix_of : forall g la rs i, Pobjc g -> Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs -> In i (concat rs) ->
+    OW.fix_at G pool g i.
+  Proof using Hp.
+    intros m la rs i (_ & _ & _ & _ & _ & How) S2 R Hin.
+    destruct How as (pool' & la' & fl & gol & gmo & sdp & gdi & rs' & fs & S1 & S2' & _ & _ & _ & _ & _ & C).
+    rewrite Hp in S1. injection S1 as <-. rewrite S2 in S2'. injection S2' as <-.
+    pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R'. rewrite R in R'. injection R' as <-.
+    exact (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) i Hin).
+  Qed.
+  Lemma form_par : forall g la rs i j, Pobjc g -> Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs -> In i (concat rs) ->
+    OW.runs G pool g i OW.COINFS = true -> 0 <= j < OW.NSLOT -> Mem.load Mint32 g pool (i * OW.OSZ + OW.O_PARENT) = Some (OW.slot_v pool j) ->
+    OW.runs G pool g j OW.MARIOS = false.
+  Proof using Hp. intros g la rs i j HP S2 R Hin Ri Hj L. exact (proj2 (proj1 (proj2 (proj2 (fix_of g la rs i HP S2 R Hin))) Ri j Hj L)). Qed.
+  Lemma mario_bhv : forall g la rs j, Pobjc g -> Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs -> In j (concat rs) ->
+    OW.runs G pool g j OW.MARIOS = true -> OW.is_bhv G pool g j OW.MARIOS.
+  Proof using Hp. intros g la rs j HP S2 R Hin Rj. exact (proj1 (proj2 (fix_of g la rs j HP S2 R Hin)) OW.MARIOS (or_intror (or_intror eq_refl)) Rj). Qed.
+
   Theorem obj_keep : keep NativeSweep.obj_sites.
   Proof using All.
     assert (E : NativeSweep.obj_sites = BubbleNat.bub_sites ++ CanKeep.can_sites ++ RedRoom.room_sites
-      ++ [(OW.REDS, 7%nat, SM64.Generated.obj_behaviors._bhv_red_coin_init)] ++ CoinKeep.coin_sites ++ StarInit.init_sites ++ StarKeep.loop_sites ++ CoinYellow.yel_sites)
+      ++ [(OW.REDS, 7%nat, SM64.Generated.obj_behaviors._bhv_red_coin_init)] ++ CoinKeep.coin_sites ++ StarInit.init_sites ++ StarKeep.loop_sites ++ CoinYellow.yel_sites ++ CoinForm.form_sites ++ TrigNat.trig_sites)
       by reflexivity.
-    rewrite E. pose proof red_par as HP20.
+    rewrite E. pose proof red_par as HP20. pose proof form_par as HPM. pose proof mario_bhv as HMB.
     repeat apply keep_app.
     - eapply BubbleNat.bub_keep; eassumption.
     - eapply CanKeep.can_keep; eassumption.
@@ -86,5 +103,7 @@ Section OBJ.
     - eapply StarInit.init_keep; eassumption.
     - eapply StarKeep.loop_keep; eassumption.
     - eapply CoinYellow.yellow_keep; eassumption.
+    - eapply CoinForm.form_keep; eassumption.
+    - eapply TrigNat.trig_keep; eassumption.
   Qed.
 End OBJ.

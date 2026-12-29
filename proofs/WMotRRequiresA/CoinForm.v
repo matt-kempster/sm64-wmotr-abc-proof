@@ -11,7 +11,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf
 From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlace LidStep LidMove BoxUpd BoxAct2.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab NativeVals NativeBulk NativeSpawn ObjAlloc ObjLoop
   ObjInv ObjRows ObjCensus StepFree NativeSweep TurnTab LidReal SpawnNv SpawnRow PreKeep PostKeep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require StarKeep FreeHole CoinStep CoinMid CoinInit CoinYellow CoinRun TrigNat.
+From SM64.Proofs.WMotRRequiresA Require StarKeep FreeHole CoinStep CoinMid CoinInit CoinYellow CoinRun TrigNat.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -374,5 +374,3 @@ Section COIN.
     - destruct Ty as [E | E]; [ left; exact (eq_trans E (eq_sym Lt)) | right; exists (Int.repr 16); split; [ exact E | exact CoinYellow.ty16 ] ].
   Qed.
 End COIN.
-Lemma form_open : forallb (fun x => existsb (NativeSweep.site_eqb x) TurnTab.row_sites) form_sites = true.
-Proof. vm_compute. reflexivity. Qed.

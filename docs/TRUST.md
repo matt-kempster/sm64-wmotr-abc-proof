@@ -90,7 +90,7 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (5 call sites; Mario and 8 other scripts are in the next row) | 0.7, 0.3 |
+| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (3 call sites; Mario and 8 other scripts are in the next row) | 0.7, 0.3 |
 | `Hobj_turns` | The **whole update** of 9 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole and its spawner, the wing cap, the water splash, the bob-omb buddy, and **Mario** | 0.7, 0.3 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
@@ -334,8 +334,8 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   (`ObjWorld.sink_at`), and Mario must spawn a splash only as a fresh object (timer 0, script not started).
   The splash and the spawner moved here from the native sites on 2026-12-28: more of their code is assumed
   than before, in exchange for a row that is not false.
-- **`native_res_on`**: 5 call sites (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`) where a behavior
-  script calls a C function that needs its own proof. Of the 19 open sites (`NativeSweep.open_counts`), 12
+- **`native_res_on`**: 3 call sites (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`) where a behavior
+  script calls a C function that needs its own proof. Of the 17 open sites (`NativeSweep.open_counts`), 12
   belong to the 9 scripts above, and 2 to the normal cap, a script that no listed object runs (`TurnTab.never_scripts`, by
   the lid rule), which needs no row. The hard obligations, here and in `Hobj_turns` (Mario's own update,
   `bhv_mario_update`, is in the latter: the proved part of Mario's frame covers only
