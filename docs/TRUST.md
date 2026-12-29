@@ -32,8 +32,12 @@ Most important first.
 1. **The whole-frame theorems rest on unproved rows, and rows of this kind have been false before.** GOAL 2
    (`wmotr_noA_height_bound_linked12`), its star form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1
    (`noA_never_flying_frame_linked12`) are proved *from* the same list of open rows. A theorem with a false
-   premise is empty. No row is known to be false today. The last four false parts were found by reading on
-   2026-12-28, and each is repaired by a fact the invariant now carries:
+   premise is empty. **One part is known to be false today**, found on 2026-12-28 by trying to prove it: the red coin's
+   init call (`bhvRedCoin`, word 7) searches for the hidden star, then for `bhvBowserCourseRedCoinStar`, and the
+   invariant does not say that second script's first word is unchanged. With that word changed, and the coin 131072 units
+   or more from the hidden star, the second search walks a list that word names. The game never writes the word. The
+   row needs it as a premise at the start (the lid rule already carries it).
+   Four other false parts were found by reading the same day, and each is repaired by a fact the invariant now carries:
    - the water splash (`bhvWaterSplash`) stands at y = -11000 or has not run yet, so it spawns no droplet;
    - an object Mario touches that runs `bhvPoleGrabbing` is not one of the high poles, even before its script
      has marked it as a pole;
