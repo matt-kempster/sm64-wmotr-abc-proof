@@ -6,6 +6,8 @@
 (*   DW       the stage: a ghost with Pobjc whose slot runs Sd                                                                 *)
 (*   dw_pre   holds after cur_obj_update's prologue                                                                            *)
 (*   dw_hole  kept by a store of a non-pointer outside what PhiW and obj_w read                                                *)
+(*   dw_<command>  BhvStep's keep for a command of S0, from ObjStep's keep of the ghost at Sd                                  *)
+(*   sink_run the whole update, from the rows of the script machine at any invariant that gives DW and at the exit YP         *)
 (*   dw_tail  after the tail the REAL memory has Pobjc, given the pins there                                                   *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Clight ClightBigstep Memory Memdata Maps Globalenvs.
@@ -15,7 +17,7 @@ From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit FrameCalls
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRows ObjExit ObjFamily ObjPhase PreKeep PostKeep PostWalk TailRun PollKeep BhvStep ClearKeep StepFree SlotHole ObjAnchor SlotMore FpuFloor NvTab SurfXf EnvSwap ObjFlags.
 From SM64.Proofs.WMotRRequiresA Require SpawnRow SinkSwap.
-From SM64.Proofs.WMotRRequiresA Require ObjStep.
+From SM64.Proofs.WMotRRequiresA Require ObjStep SlotUpd SlotMore MarioCouV MarioTail GeoVals BuddyFit BhvKeep NonTerWalk FieldWinCensus ObjFld LidStep.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
@@ -406,4 +408,175 @@ Proof using All.
     (ObjExit.Vo_vm_at lp pool k0 g3 sd HV3) (ObjExit.Vo_vm_at lp pool k0 m' st' HVm)); [ | exact Sk | exact Fk ].
   rewrite <- E' in P0, L0, C12, Cpb. exact (conj Pd (conj P0 (conj L0 (conj C12 Cpb)))).
 Qed.
+
+(* ---- 3. the commands ---- *)
+Hypothesis Fam : ObjFamily.CL S0 = ObjFamily.CL Sd.
+Notation QS := (fun st : vst => v_s st = S0).
+Notation DWi := (fun _ : vst => DW).
+Notation XF := (ObjStep.XN lp (ObjStep.XR lp bm ls)).
+Lemma fam : forall st, v_s st = S0 -> ObjFamily.Qfam (v_s sd) st.
+Proof using Fam L0 Pd Nsk.
+  intros st E. split; [ rewrite E; exact Fam | split; [ rewrite E; exact L0 | split; [ | exact Nsk ] ] ].
+  intros M. exfalso. apply (proj2 Pd). cbn [v_s] in M. rewrite M. unfold SF.named. apply in_or_app. right. unfold ObjWorld.tab_scripts. cbn [In]. auto.
+Qed.
+Lemma ghk : forall m, DW m -> exists nb g, Ple nb (Mem.nextblock m) /\ cur m /\ GG g /\ GR nb g m /\ (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block g b).
+Proof using. intros m (nb & L & C & g & HG & HR). exists nb, g. split; [ exact L | split; [ exact C | split; [ exact HG | split; [ exact HR | ] ] ] ]. intros id b S. exact (ObjInv.sym_valid lp bm bc oc0 SafeB g id b (proj1 HG) S). Qed.
+Lemma dw_cur : forall m, DW m -> cur m.
+Proof using. intros m (_ & _ & C & _). exact C. Qed.
+(* one store, where the ghost keeps GG and reads what the real memory reads *)
+Lemma dw_st : forall m ch z v m', DW m -> Mem.store ch m pool z v = Some m' ->
+  (forall g g1, GG g -> (forall ch j off, 0 <= off -> off + size_chunk ch <= 608 -> (j <> k0 \/ off + size_chunk ch <= 460 \/ 502 <= off) ->
+       Mem.load ch m pool (j * ObjWorld.OSZ + off) = Mem.load ch g pool (j * ObjWorld.OSZ + off)) -> Mem.store ch g pool z v = Some g1 -> GG g1) -> DW m'.
+Proof using Hco Hp Hcc.
+  intros m ch z v m' D St K. destruct (ghk m D) as (nb & g & L & C & HG & HR & Va).
+  destruct (ObjRows.gr_st lp pool oo bcc nb g m ch z v m' HR (Va _ _ Hp) St) as (g1 & Sg & HR1 & _).
+  exists nb. split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ St); exact L | split ].
+  - unfold BhvStep.cur in *. rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact C | left; exact (ne _ _ _ _ Hco Hp eq_refl) ].
+  - exists g1. split; [ | exact HR1 ]. apply (K g g1 HG); [ | exact Sg ]. intros ch0 j off A B E. exact (SpawnRow.tslot lp pool bcc k0 Hp Hcc g m (proj1 (proj2 HR)) Va ch0 j off A B E).
+Qed.
+Notation xst := (ObjStep.xn_st lp bm bc oc0 SafeB _ (ObjStep.xr_st lp bm bc oc0 SafeB ls)).
+Notation xri := (ObjStep.xn_ring lp _ (ObjStep.xr_ring lp bm ls)).
+Lemma ld_f : forall m g f, (forall ch j off, 0 <= off -> off + size_chunk ch <= 608 -> (j <> k0 \/ off + size_chunk ch <= 460 \/ 502 <= off) ->
+       Mem.load ch m pool (j * ObjWorld.OSZ + off) = Mem.load ch g pool (j * ObjWorld.OSZ + off)) -> 0 <= f < 81 ->
+  Mem.load Mint32 m pool (oo + 136 + 4 * f) = Mem.load Mint32 g pool (oo + 136 + 4 * f).
+Proof. intros m g f K H. rewrite <- !Z.add_assoc. apply K; [ lia | cbn [size_chunk]; lia | right; left; cbn [size_chunk]; lia ]. Qed.
+Lemma win80 : forall f, In f FieldWinCensus.win_fields_ow -> 0 <= f < 81.
+Proof. intros f H. destruct (ObjFld.field_dn f H) as (A & B & _). lia. Qed.
+
+Lemma dw_bb : BhvStep.bb_keep pool oo DWi QS.
+Proof using All.
+  intros m st w old m1 D I E Hw Ho L S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg.
+  eapply (ObjStep.bb_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd Hp Hk0 tsd g st w old g1 HG I (fam st E) Hw Ho); [ | exact Sg ].
+  rewrite <- K; [ exact L | lia | cbn [size_chunk]; lia | right; left; cbn [size_chunk]; lia ].
+Qed.
+Lemma dw_deact : BhvStep.deact_keep pool oo DWi QS.
+Proof using All.
+  intros m st w m1 D I E Hw Ho S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg.
+  exact (ObjStep.deact_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd Hp Hk0 tsd g st w g1 HG I (fam st E) Hw Ho Sg).
+Qed.
+Lemma dw_ori : BhvStep.ori_keep pool oo DWi QS.
+Proof using All.
+  intros m st w old m1 D I E Hw Ho L S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg.
+  refine (ObjStep.ori_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd Hp Hk0 tsd g st w old g1 HG I (fam st E) Hw Ho _ Sg).
+  rewrite <- (ld_f m g _ K (win80 _ (ObjStep.win_op st w I Hw ltac:(rewrite Ho; cbn [In]; auto 10)))). exact L.
+Qed.
+Lemma dw_addi : BhvStep.addi_keep pool oo DWi QS.
+Proof using All.
+  intros m st w old m1 D I E Hw Ho L S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg.
+  refine (ObjStep.addi_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd Hp Hk0 tsd g st w old g1 HG I (fam st E) Hw Ho _ Sg).
+  rewrite <- (ld_f m g _ K (win80 _ (ObjStep.win_op st w I Hw ltac:(rewrite Ho; cbn [In]; auto 10)))). exact L.
+Qed.
+Lemma dw_set : BhvStep.set_keep pool oo DWi QS.
+Proof using All.
+  intros m st w m1 D I E Hw Ho S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg.
+  assert (Nw : ~ ObjInv.Wp st). { intros (P & _). apply (proj2 P0). rewrite <- E, P. unfold SF.named. cbn [In app]. auto 10. }
+  exact (proj2 (ObjStep.set_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd Hp Hk0 tsd (ObjStep.set42_g lp bm Hbm bc oc0 SafeB Hbc XF xst xri pool hd k0 sd Hp Hk0 tsd)
+    g st w g1 (conj Nw HG) I (fam st E) Hw Ho Sg)).
+Qed.
+Lemma dw_pbc : BhvStep.pbc_keep pool oo DWi QS.
+Proof using All.
+  intros m st w po a old m1 D I E Hw Ho Lp Hpo Hd Ha L S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg.
+  pose proof (win80 _ (ObjStep.win_op st w I Hw ltac:(rewrite Ho; cbn [In]; auto 10))) as Fb.
+  rewrite (K Mint32 k0 104 ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(right; left; cbn [size_chunk]; lia)) in Lp.
+  assert (P : exists j, 0 <= j < ObjWorld.NSLOT /\ po = j * ObjWorld.OSZ).
+  { pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj1 HG)))))) as (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
+    rewrite Hp in S1. injection S1 as <-. destruct (proj1 (ObjWorld.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k0 Hk0) as [Lz | (j & Hj & Lj)]; unfold ObjWorld.O_PARENT in *.
+    - rewrite Lp in Lz. discriminate Lz.
+    - exists j. split; [ exact Hj | ]. rewrite Lp in Lj. unfold ObjWorld.slot_v in Lj.
+      apply (f_equal (fun ov => match ov with Some (Vptr _ o) => Ptrofs.unsigned o | _ => 0 end)) in Lj.
+      rewrite !Ptrofs.unsigned_repr in Lj by (change Ptrofs.max_unsigned with 4294967295; unfold ObjWorld.OSZ, ObjWorld.NSLOT in *; lia). exact Lj. }
+  destruct P as (j & Hj & ->). refine (ObjStep.pbc_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd Hp Hk0 tsd g st w _ a old g1 HG I (fam st E) Hw Ho Lp Hpo Hd Ha _ Sg).
+  rewrite <- Z.add_assoc in L |- *. rewrite <- K; [ exact L | lia | cbn [size_chunk]; lia | right; left; cbn [size_chunk]; lia ].
+Qed.
+Lemma dw_par51 : BhvStep.par51_ok pool oo DWi QS.
+Proof using All.
+  intros m st w D I E Hw Ho. destruct (ghk m D) as (nb & g & _ & _ & HG & HR & Va).
+  destruct (ObjStep.par51_g lp bm bc oc0 SafeB XF xri pool hd k0 sd Hp Hk0 g st w HG I (fam st E) Hw Ho) as (po & L & R). exists po. split; [ | exact R ].
+  rewrite <- L. exact (SpawnRow.tslot lp pool bcc k0 Hp Hcc g m (proj1 (proj2 HR)) Va Mint32 k0 104 ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(right; left; cbn [size_chunk]; lia)).
+Qed.
+Lemma vp_m : forall g m nb b z, GR nb g m -> Mem.valid_block g b -> Mem.valid_pointer g b z = true -> Mem.valid_pointer m b z = true.
+Proof. intros g m nb b z (_ & _ & (P & _)) V H. apply Mem.valid_pointer_nonempty_perm in H. apply Mem.valid_pointer_nonempty_perm. exact (proj2 (P b z Cur Nonempty V) H). Qed.
+Lemma dw_begin : BhvStep.begin_ok lp pool oo DWi QS.
+Proof using All.
+  intros m st w D I E Hw Ho. destruct (ghk m D) as (nb & g & _ & _ & HG & HR & Va).
+  destruct (ObjStep.begin_g lp H12 bm bc oc0 SafeB XF xri pool hd k0 sd Hp Hk0 g st w HG I (fam st E) Hw Ho) as (bb & ob & L & Vp & B3).
+  exists bb, ob. split; [ rewrite <- L; exact (SpawnRow.tslot lp pool bcc k0 Hp Hcc g m (proj1 (proj2 HR)) Va Mint32 k0 524 ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(right; right; lia)) | ].
+  split; [ apply (vp_m g m nb _ _ HR); [ | exact Vp ]; apply Mem.valid_pointer_nonempty_perm in Vp; exact (Mem.perm_valid_block _ _ _ _ _ Vp) | ].
+  intros id Hi. destruct (B3 id Hi) as (bs & Sb & N & V). exists bs. split; [ exact Sb | split; [ exact N | exact (vp_m g m nb _ _ HR (Va _ _ Sb) V) ] ].
+Qed.
+(* a height store: the stand-in has no height pin *)
+Lemma dw_y : forall m f m', DW m -> Mem.store Mfloat32 m pool (oo + O_POSY) (Vsingle f) = Some m' -> DW m'.
+Proof using All.
+  intros m f m' D S. apply (dw_st m _ _ _ m' D S). intros g g1 HG K Sg.
+  assert (M : forall x, In x ObjWorld.tab_scripts -> Sd <> x) by (intros x Hx E; apply (proj2 Pd); unfold SF.named; apply in_or_app; right; rewrite E; exact Hx).
+  refine (ObjStep.tp_gp lp bm Hbm bc oc0 SafeB Hbc XF xst xri pool hd k0 sd g g1 Mfloat32 (Vsingle f) _ Hp Hk0 tsd _ Nsk eq_refl I _ HG Sg).
+  - apply M. unfold ObjWorld.tab_scripts. cbn [In]. auto.
+  - right. split; [ left; unfold O_POSY, RAW_OFF; lia | split; [ exact (proj1 Pd) | apply M; unfold ObjWorld.tab_scripts; cbn [In]; auto 10 ] ].
+Qed.
+Lemma ld_gm : forall g m nb id b, GR nb g m -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block g b) -> Genv.find_symbol G id = Some b ->
+  Pos.eqb id object_list_processor._gObjectPool = false -> Pos.eqb id behavior_script._gCurBhvCommand = false -> forall ch z, Mem.load ch m b z = Mem.load ch g b z.
+Proof.
+  intros g m nb id b HR Va S N1 N2 ch z. apply (SpawnRow.tsym lp pool bcc Hp Hcc g m (proj1 (proj2 HR)) Va id b S). unfold SpawnRow.off2.
+  change ObjWorld.OLP._gObjectPool with object_list_processor._gObjectPool. rewrite N1, N2. reflexivity.
+Qed.
+Lemma dw_env : forall m, DW m -> GeoVals.env_null G m.
+Proof using Hp Hcc.
+  intros m D b Sb. destruct (ghk m D) as (nb & g & _ & _ & ((_ & Ph & _) & _) & HR & Va).
+  rewrite (ld_gm g m nb _ b HR Va Sb eq_refl eq_refl). exact (BuddyFit.env_of lp g (BuddyFit.phi_lvl lp bm g Ph) b Sb).
+Qed.
+Lemma dw_bw : forall m, DW m -> SlotUpd.BW lp pool bco k0 m.
+Proof using All.
+  intros m D. destruct (ghk m D) as (nb & g & _ & C & HG & HR & Va). pose proof HG as (HP & V & X).
+  assert (HI : ObjInv.INVk lp bm bc oc0 SafeB bco pool oo bcc sd (Mem.nextblock m) XS sd m).
+  { assert (Nc : Sd <> ObjWorld.CANS) by (intros E; apply (proj2 Pd); rewrite E; unfold SF.named; cbn [In app]; auto 10).
+    assert (Nl : Sd <> ObjWorld.LIDS) by (intros E; apply (proj2 Pd); rewrite E; unfold SF.named; cbn [In app]; auto 10).
+    destruct D as (nb1 & L1 & _ & g1 & HG1 & (R1 & R2)). split; [ apply Ple_refl | split; [ exact C | split; [ exact (fun H => H) | split; [ exact (ObjInv.hl_vac sd pool oo sd m Nl) | ] ] ] ].
+    exists g1. split; [ left; split; [ intros E; exfalso; exact (Nc E) | exact HG1 ] | split; [ exact (Ple_trans _ _ _ R1 L1) | exact R2 ] ]. }
+  destruct (ObjInv.inv_scr lp bm bc oc0 SafeB bco pool oo bcc Hcc Hp sd (Mem.nextblock m) XS (fun s b Hs Sb => SlotUpd.scr_pool lp pool Hp s b Hs Sb) sd m HI) as (S1 & S2).
+  pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & E1 & E2 & _ & _ & _ & _ & _ & W)).
+  rewrite Hp in E1. injection E1 as <-. destruct (ObjWorld.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (B & B3).
+  destruct (B k0 (proj1 (xs_r g la rs X E2 (ObjWorld.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W)))) as (id & Hid & b & Sb & Lb).
+  constructor; [ exact S1 | exact S2 | exact C | | ].
+  - exists id. split; [ exact Hid | exists b; split; [ exact Sb | ] ]. rewrite <- Lb.
+    exact (SpawnRow.tslot lp pool bcc k0 Hp Hcc g m (proj1 (proj2 HR)) Va Mint32 k0 ObjWorld.O_BHV ltac:(unfold ObjWorld.O_BHV; lia) ltac:(unfold ObjWorld.O_BHV; cbn [size_chunk]; lia) ltac:(right; right; unfold ObjWorld.O_BHV; lia)).
+  - intros i Hi. destruct (B3 i Hi) as (b3 & v3 & S3 & L3 & P3). exists b3, v3. split; [ exact S3 | split; [ | exact P3 ] ]. rewrite <- L3.
+    apply (SpawnRow.tl pool bcc k0 g m (proj1 (proj2 HR))); [ exact (Va _ _ S3) | exact (BhvKeep.bh3_ne lp i b3 _ _ Hi S3 Hcc eq_refl) | left; exact (BhvKeep.bh3_ne lp i b3 _ _ Hi S3 Hp eq_refl) ].
+Qed.
+Lemma dw_pfk : forall m m', BhvStep.PfkN lp pool oo bcc m m' -> DW m -> DW m'.
+Proof using Hco Hp Hcc. intros m m' H. apply dw_pfr. eapply BhvStep.pfk_n; [ exact Npg | exact Nbp | exact Nbg | exact H ]. Qed.
+
+(* ---- 4. the whole update ---- *)
+Section RUN.
+Variables IST ISTx : nat -> mem -> Prop.
+Hypothesis Icu : forall i m m', BhvStep.PfkN lp pool oo bcc m m' -> IST i m -> IST i m'.
+Hypothesis Xpf : forall i m m', BhvStep.PfrN lp pool oo bcc m m' -> ISTx i m -> ISTx i m'.
+Hypothesis Idw : forall i m, IST i m -> DW m.
+Hypothesis Xdw : forall i m, ISTx i m -> DW m /\ YP m.
+Hypothesis tab_s : forall st l st', In st vm_tab -> v_s st = S0 -> succs st = Some l -> In st' l -> v_s st' = S0.
+Hypothesis Rows : forall op, BhvStep.cmd_row_op lp pool oo bcc (fun st m => IST (v_i st) m) (fun st m => ISTx (v_i st) m) QS op.
+Theorem sink_run : forall m0 m' st, NonTerWalk.cou lp m0 m' -> Pobjc m0 -> In st vm_tab -> v_s st = S0 -> Vo m0 st -> cur m0 -> XS m0 ->
+  (forall m, SurfXf.fr (SlotUpd.PRg pool k0) m0 m -> MarioCouV.tm0 pool k0 m0 m -> DW m -> IST (v_i st) m) ->
+  Pobjc m' /\ ObjStep.XR lp bm ls hd pool k0 m'.
+Proof using All.
+  intros m0 m' st (t & vr & Ev) HP I E V C X Ini.
+  assert (Va : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) by (intros id b S; exact (ObjInv.sym_valid lp bm bc oc0 SafeB m0 id b HP S)).
+  destruct (MarioCouV.slot_run_t lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 S0 IST ISTx Icu Xpf (fun i m H => dw_cur m (proj1 (Xdw i m H))) (fun i m H => dw_bw m (Idw i m H)) tab_s Rows
+    m0 t m' vr st Ev I E V C Va) as (st' & bF & le & m3 & t3 & le3 & m6 & out & I' & E' & HX & V' & XT & NF & RF & _ & PV).
+  { intros m R _ Pm T0. apply Ini; [ exact R | exact T0 | ]. apply (dw_pre m0 m st HP I E V X); [ exact (proj1 R) | | exact Pm ].
+    apply (SurfXf.fr_keep _ _ _ _ _ _ _ R C). intros i _ (Eb & _). exact (Npg (eq_sym Eb)). }
+  destruct (Xdw _ _ HX) as (D3 & Y3). destruct (dw_tail m3 st' le t3 le3 m6 out D3 I' E' V' Y3 XT) as (P6 & _ & D6).
+  assert (NV : ~ SafeB bF). { pose proof HP as ((_ & _ & HM) & _). intros S. exact (NF (mwf_real_safe_valid lp bm bc oc0 SafeB m0 HM _ S)). }
+  assert (P7 : Pobjc m').
+  { pose proof HP as (_ & Ph & _). pose proof Ph as (_ & _ & _ & (_ & (d & FWF) & _) & _).
+    exact (MarioTail.pobj_free lp bm bc oc0 SafeB Hbm Hbc m6 m' bF P6 (PV _ (FfWorld.ff_HC _ _ _ _ FWF) (FfWorld.ff_HS _ _ _ _ FWF)) NV RF). }
+  split; [ exact P7 | ]. destruct (ghk m6 D6) as (nb & g & _ & _ & (HPg & _ & (Xg & _)) & HR & Vg).
+  apply (ObjStep.xr_tr lp bm bc oc0 SafeB ls hd pool k0 g m' Xg P7); [ | exact Hp ].
+  intros la Sl. rewrite <- (SpawnRow.t_rings lp pool bcc la k0 Hp Hcc Sl g m6 (proj1 (proj2 HR)) Vg).
+  assert (K : forall id b z, Genv.find_symbol G id = Some b -> ObjWorld.ld32 m' b z = ObjWorld.ld32 m6 b z).
+  { intros id b z S. unfold ObjWorld.ld32. rewrite !Interp.CMem.load_eq. destruct RF as (_ & U).
+    assert (V6 : Mem.valid_block m6 b) by exact (ObjInv.sym_valid lp bm bc oc0 SafeB m6 id b P6 S).
+    apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U V6). intros i _. split; [ exact V6 | ]. intros ->. exact (NF (Va _ _ S)). }
+  apply CannonKeep.rings_eq'; [ intros z off _; exact (K _ _ _ Hp) | intros z; exact (K _ _ _ Sl) ].
+Qed.
+End RUN.
 End S.
