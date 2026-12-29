@@ -78,14 +78,33 @@ Stage 4 does not use `took_ghost` directly. `NativeSpawn.JS` (the machine's stat
 `MarioSpawn.part_js`, his own store @224 included. `MarioUpd.upd_p` is `bhv_mario_update` with the value of `particleFlags` kept, and `row_p` says which row
 spawned. `MarioLoopJ.upd_js` puts the stages together: JS after the update, from `MarioEnd.CALL` and the state at the call.
 
-OPEN fact about the game, `MarioLoopJ.PFB`: `execute_mario_action`'s result is a number with none of the bits 32, 256, 4096 (bubbles, shallow water wave and
+OPEN fact about the game, `MarioLoopJ.PFB` (the plan for it: `PfDry`'s header): `execute_mario_action`'s result is a number with none of the bits 32, 256, 4096 (bubbles, shallow water wave and
 splash: `ObjWorld.water_cut`, whose children `obj_w` does not hold for). It needs a walk of his action code that carries the word (bm, 8).
 `ParticleBits` has the census for two other bits (64, 512) only. Bits 256 and 4096 are set when `terrainSoundAddend` says water, so the walk
 must also carry that word, from `waterLevel` far below his floor; bit 32 is set by code for submerged actions. That is from reading the C, not checked.
 
-Stage 5, all parts exist. `QB` for `mario_couv`: `MarioEnd.QB` and JS without the machine's state (cursor, ghost). It must also hold at the start of the
-script loop: `EmaCall.gh_pre` for the ghost, `PreKeep.h_sfr` for `nr9`. After the loop `mario_couv` gives `Vo m3 st'` and `ext st'`; then
-`ObjRows.inv_fin` (JS to `INVk`), `PostKeep.post_keep_flg`, `ObjInv.inv_free`, `ObjExit.inv_exit`, as in `ObjStep` after its `cou_real`. `QA` and its steps
-are those of `MarioEnd.mario_turn`. The ring half of `turn_nt` comes from the lists of `MarioEnd.QB`.
+Stage 5: `MarioTail.JW` is JS without the machine's state. The script engine keeps it (`jw_pfr`), it holds after the prologue (`jw_pre`), and after the tail
+the real memory itself has `Pobjc` (`jw_tail`: the ghost is gone). The update's freed local is not `ObjInv.inv_free`'s case: after his action the ghost is as
+new as the real memory, so the local is one of the ghost's blocks. It is private instead (`MarioCouV.cou_priv`), so the free changes nothing (`pobj_free`).
+
+The whole turn: `MarioTurnW.mario_turn_nt` (`TurnRow.turn_nt` at `bhvMario`), and `turns_nt_of`: `TurnRow.turns_nt` from `mario_dry` (PFB, at the
+symbols) and `turns_other` (the other scripts' turns). Its other hypotheses are all in `HeightFrame` where `Hobj_turns` is used (`Hls`, `Hdma_floor`,
+`Hdma_anim`, `Hsqrtf`, `Hsqrtf_float`, `Hsqrtf_val`, `HSafeB_syms`).
+
+## Wiring
+
+1. Leave `Unwired/`, with nothing else: MarioSplice, MarioPhi, MarioSurf, MarioRest, MarioOwn, MarioCopyOw, MarioGhost, MarioCouV, MarioSpawn, MarioUpd,
+   MarioCall, MarioLoopJ, MarioTail, MarioTurnW. None imports `HeightFrame`. PfDry and BitSat stay until they prove `mario_dry`.
+2. First move the statements `WAT`, `PFB`, `mario_dry` and `turns_other` to a small file (`MarioDryRow`) that needs `MarioEnd` and `TurnRow` only: a reader of the row, PfDry
+   and the capstone's statement then do not load the proofs. Loading MarioTurnW takes over 20 GB in the language server: measure `HeightFrame` with it before landing.
+3. The row, in `HeightFrame` and in `NoAImpliesNoFlyFrame` (which passes it on): the second half of `Hobj_turns`, `mario_hole -> turns_nt`, becomes
+   `mario_hole -> mario_dry /\ turns_other`. `objects_linked12` gets `turns_nt` from `turns_nt_of`. `turns_ter` does not change.
+4. `TurnTab.turn_scripts` keeps `bhvMario`: it is also the list of scripts for which the native rows ask nothing. So `TurnRow.turn_counts` does not change.
+5. `mario_turn_real` stays: it gives the lid rule's `H5`, which this row does not say. `MarioCou.mario_cou` is a special case of `mario_couv` and
+   `MarioEnd.mario_turn` repeats `turn_syms`' script steps: one proof could give both, but MarioEnd is under EmaRow, so only after landing.
+6. TRUST: `Hobj_turns` is six scripts' whole updates (the table row, the text of 0.7, line "Mario's update leaves coin #2 alone"): Mario is no longer among them.
+   New row text: "no particle bit of water": when his action code returns in his own update without an A press, the bits 32, 256 and 4096 (bubbles, shallow
+   water wave, water splash) of the result are clear. Why believed: WMotR has no water box, `PfDry`'s census of who sets them. It is not proved.
+7. SKILL "Open surface": Mario's turn is replaced by `mario_dry`; next step is PfDry's header.
 
 Trap: with `In st vm_tab` in the context, `eassumption` / `eauto` unfold the table and hang; as a Section hypothesis it hangs at once (use `exists s, s = st /\ In s vm_tab`).
