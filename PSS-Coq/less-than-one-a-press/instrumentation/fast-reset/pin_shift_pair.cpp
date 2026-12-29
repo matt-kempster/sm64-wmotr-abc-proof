@@ -144,8 +144,34 @@ void screen(float speed,float side,int yaw){
     }
     puts("");
 }
+// Move the landing alone. Use eighth-unit grid points strictly
+// inside the road. Measure both clearance of the lip and the first
+// full airborne update, keeping the same first stick throughout.
+void patch(Input a){
+    Motion m=a.slide();
+    int loX=INT_MAX,loZ=INT_MAX,hiX=INT_MIN,hiZ=INT_MIN;
+    int pairs=0,launches=0,air=0;
+    for(int i=1;i<=256;i++)for(int j=1;j<=256;j++){
+        float x=1456+i/8.f,z=-2810+j/8.f;
+        Shift b{};
+        if(!test(x,z,a,m,b)||b.r!=24)continue;
+        pairs++;
+        if(!b.e.q)continue;
+        launches++;
+        if(!b.follow.reached)continue;
+        air++;
+        loX=min(loX,i);hiX=max(hiX,i);
+        loZ=min(loZ,j);hiZ=max(hiZ,j);
+    }
+    assert(air>0);
+    printf("grid %.8g yaw %d of 65536 pairs %d launches %d air %d extent %.3f..%.3f %.3f..%.3f rectangle %d\n",
+        a.speed,a.yaw,pairs,launches,air,1456+loX/8.,1456+hiX/8.,-2810+loZ/8.,-2810+hiZ/8.,(hiX-loX+1)*(hiZ-loZ+1));
+}
 int main(){
     init();indexCeilings();
+    patch({30.57f,10,-19712,0});
+    patch({36,10,-24368,0,0});
+    patch({130,10,-24368,8192});
     report(1462.25,-2806,{36,10,-24368,0,0});
     report(1460,-2808,{130,10,-24368,8192});
     report(1462.25,-2809.875,{30.57f,10,-19712,0});

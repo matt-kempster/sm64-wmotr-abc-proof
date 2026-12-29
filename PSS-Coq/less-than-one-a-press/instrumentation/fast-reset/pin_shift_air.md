@@ -36,6 +36,27 @@ The interval screen allows all magnitudes and directions of the slide stick sepa
 
 So three is the minimum number of changed air polls **for this particular five-poll comparison**. This assumes landing on the second quarter of 537 on 1220 or 1541, no intervening position correction, and a paired collision directly from the first proposed position. It does not cover earlier changes, a different camera, a prior wall push, a changed landing phase or a different movement action. This is a calculator result, separate from the Rocq checks.
 
+## Why another wall contact matters
+
+I gave the last air input more sideways speed. In the `alt` search, 701,255 landings passed the initial position filter. Over all the slide directions tried there were 11,528,403 first-quarter lower pairs and no immediate airborne launches. That is a count of combinations, including repeated states. In the `tune` search, I weighted the first four forward accelerations by the remaining travel time and varied the fifth direction separately. Another 42,478 trial landings passed the filter. They gave 2,275,152 pairs and no launch.
+
+The largest westward component found in the first search was 32.373875. The five inputs were (72, 120), (72, 120), (115, 120), (115, 120), (−120, 40), followed by a full slide input at +11776 relative to stored slide yaw. The landing on 1541 was X 1464.007446, Z −2797.989746 at +57.185658.
+
+| Quarter | Proposed X, Z | Result |
+|---:|---|---|
+| 1 | 1455.95398, −2810.00049 | The smaller pair pushes Mario to X 1479.99963. |
+| 2 | 1471.94617, −2798.14893 | Clear. |
+| 3 | 1463.89270, −2810.15967 | Both wall checks catch 1050 and move him to X 1505.99841. |
+| 4 | 1497.94495, −2822.41235 | Another 1050 contact. He stays on 1584. |
+
+### What the interval check contributes
+
+Run `bounds` for the checks used alongside [PinShift](../../proofs/PinShift.v). Over all raw pads at camera +4051, the effective forward and sideways inputs, obtained by dividing the two computed contributions by 1.5 and 10, have squared length below 1.0001. The forward speed stays within 44…60 from the supplied sample 532. The calculator budgets rounding per input for three speed operations and for the two Z products, one sum and up to four position additions. It also includes the errors in replacing the two coefficients with −0.92563 and +0.37843. The resulting allowances are under 0.000023 speed and 0.001071 position. Rocq allows 0.001 and 0.004 respectively.
+
+The interval calculation splits forward speed and sideways velocity into quarter-unit intervals and slide steering into 32 intervals, with arbitrary magnitude. It gets westward speed below 35.676 and downhill speed below 61.977. In the two-wall model, after the lower pair, crossing X 1456 requires at least three more quarters. For a clean approach the fourth proposed X is at least 1450, and Z at least −2837. This follows from a starting X of at least 1479.856 and Z at least −2786.28, with even 38 westward and 66 downhill allowed for three quarters. The Z estimate here assumes no intervening displacement. The [main report](../../docs/pin-shift.md) explains the complementary upper bound on Z.
+
+On the rectangle X 1450…1456, Z −2837…−2810, with the lower wall query at Y −1936…−1900, the calculator checks all three projected edges of 1050 by intervals, checks its presence in each relevant cell and bounds signed plane distance between −6.000 and +0.156. Its radius-24 push alone returns X to at least 1473.844. Both walls in the same lower query use the original point for testing. The correction by 894 has no X component. This covers the specified approach to the edge. A different floor, height, earlier collision, later landing phase or extra movement could change the conclusion.
+
 ## Collision checks and reproduction
 
 The candidate check follows `update_mario_geometry_inputs` (offset 60, radius 50, then offset 30, radius 24), `perform_air_quarter_step` (offsets 150 and 30, both radius 50), and `perform_ground_quarter_step` (offset 30, radius 24, then offset 60, radius 50). It rejects an earlier wall contact or missing floor, checks the Y comparison at each air quarter and checks that the mesh has no ceiling above the tested rectangle. It uses the existing local surface file and the shared [motion calculator](../late-1042/search/motion.h).

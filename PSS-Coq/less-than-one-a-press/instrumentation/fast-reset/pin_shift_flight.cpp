@@ -252,8 +252,59 @@ void robust(){
     }
     printf("landings %d\n",lands);
 }
-int main(int argc,char**){
+// Vary one parameter at a time. For the camera test keep the landing
+// velocity (including its +10 sideways) exact, then take the nearest
+// full stick from the first slide onwards. No camera motion is inferred.
+int stage(Case c,int camera){
+    auto &s=c.start;
+    s.d=aim(s.d,s.a,camera);
+    Exit e; Contacts p;
+    if(s.launch(e,p)<=0)return 0;
+    Air r{e.end};
+    for(int j=1;j<=56;j++){
+        int d=j<=c.cut?c.first:j<=40?c.second:c.third;
+        int out=r.test(aim(d,r.m.a,camera));
+        if(j==40){if(out!=2||r.m.f!=1585)return 1;}
+        else if(out!=1)return j<40?1:2;
+    }
+    if(r.test(c.third)!=3||!live(r.m.f))return 2;
+    if(!freefall(r,c.finish,camera,false))return 3;
+    return overlap(r.m)>0?5:4;
+}
+void sensitivity(){
+    const Case base{{1494,-2786,291.015625f,10,-23572,-3376},18,13344,11760,7904,12240};
+    assert(stage(base,ideal)==5);
+    sticks();
+    for(int kind=0; kind<4; ++kind){
+        int lo[]={270*64,-26000,-640,0},hi[]={312*64,-21000,640,65535};
+        int center[]={18625,-23572,640,0};
+        vector<int> pass(hi[kind]-lo[kind]+1);
+        #pragma omp parallel for num_threads(4)
+        for(int k=lo[kind];k<=hi[kind];k++){
+            Case c=base;
+            if(kind==0)c.start.s=k/64.f;
+            if(kind==1)c.start.a=k;
+            if(kind==2)c.start.side=k/64.f;
+            pass[k-lo[kind]]=stage(c,kind==3?k:ideal);
+        }
+        int count[6]={},m=hi[kind]+1,n=lo[kind]-1,groups=0;
+        for(int k=lo[kind];k<=hi[kind];k++){
+            int j=k-lo[kind],r=pass[j];
+            for(int i=0;i<=r;i++)count[i]++;
+            if(r==5){m=min(m,k);n=max(n,k);groups+=!j||pass[j-1]!=5;}
+        }
+        int a=center[kind],b=a;
+        if(pass[a-lo[kind]]==5){
+            while(a>lo[kind]&&pass[a-lo[kind]-1]==5)a--;
+            while(b<hi[kind]&&pass[b-lo[kind]+1]==5)b++;
+        }else a=1,b=0;
+        printf("vary %d total %d launch %d bounce %d transfer %d fall %d overlap %d range %d..%d groups %d center %d..%d\n",
+            kind,count[0],count[1],count[2],count[3],count[4],count[5],m,n,groups,a,b);
+    }
+}
+int main(int argc,char**argv){
     init();indexCeilings();
+    if(argc>1&&string(argv[1])=="vary"){sensitivity();return 0;}
     assert(line(example,ideal,1464,-2786,approach,10)==5);
     robust();if(argc>1)return 0;
     local();

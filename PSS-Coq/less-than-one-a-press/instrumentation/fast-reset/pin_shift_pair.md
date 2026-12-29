@@ -21,6 +21,18 @@ For the first row I tested speeds from 30.00 in steps of 0.01 with all other par
 
 For each of the six examples I used +15488 relative to facing for 28 airborne butt-slide updates and +11520 thereafter, at full stick. They pass 30 airborne updates without knockback or landing. At the next timer check they are over the void with more than 500 clearance and transfer to freefall. The +130 line has reached only X −1597, Z −2699. For comparison, the supplied +301.62854 landing at X 1464, Z −2786 reaches floor 1585 on air update 40.
 
+## How much landing room is there?
+
+I moved each landing on a grid spaced 1/8 unit apart, using each example’s fixed facing, sideways speed and slide input. All 65,536 points per example lie in X 1456.125…1488 and Z −2809.875…−2778. The table gives every passing grid point. Each rectangle is filled, with no other successes in the sampled square.
+
+| Forward speed | X | Z | Pairs followed by a launch and one airborne update |
+|---:|---|---|---:|
+| +30.57 | 1456.125…1464 | −2809.875…−2809.750 | 128 |
+| +36 | 1456.125…1464 | −2809.875…−2805.500 | 2,304 |
+| +130 | 1457.625…1481.5 | −2809.875…−2790.250 | 30,336 |
+
+Every smaller pair in these three fixed-input grids led to a launch. At +30.57 there are just two rows in Z. The +36 example allows 36 rows. The grid does not bound the exact continuous edges, and a previous air quarter may still prevent the landing.
+
 ## Does changing position alone fix the controller line?
 
 Each row tests 168,960 combinations. X runs from 1456.25 to 1488.25, Z from −2809.875 to −2770.875, both in unit steps. Slide angles run from −32768 through +32256 in steps of 512 at full magnitude. Each position must lie on 1220 or 1541 and pass the static body and air clearance checks. Counts include only pairs within one lower check on quarter one. All listed exits remain airborne through the next full update with the test stick.

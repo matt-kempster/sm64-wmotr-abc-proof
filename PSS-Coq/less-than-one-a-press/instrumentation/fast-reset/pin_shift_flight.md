@@ -36,4 +36,17 @@ g++ -O3 -std=c++17 -ffp-contract=off -fopenmp -I../../../reference-sm64-decomp/i
 (cd ../../../build/pss-tyler/corner-study && "$p/build/pin_shift_flight")
 ```
 
-Pass `local` to the executable for just the +10 search, detailed trace and landing grid.
+Pass `local` to the executable for just the +10 search, detailed trace and landing grid. Use `vary` for the sensitivity test below.
+
+## How tight is this line?
+
+The `vary` run fixes X 1494 and Z −2786. I changed one parameter at a time on the +291.015625 line and kept the timetable above. The counts refer to geometric overlap on a ground pound.
+
+| Varied parameter | Range checked | 1585 on update 40 | Overlap | All passing values on that grid |
+|---|---|---:|---:|---|
+| Forward speed | +270…+312, step 1/64 | 106 | 53 | +290.578125…+291.390625 |
+| Facing and stored yaw together | −26000…−21000, step 1 | 32 | 32 | −23600…−23569 |
+| Sideways speed | −10…+10, step 1/64 | 33 | 33 | +9.5…+10 |
+| Fixed camera after landing | Every 16-bit angle | 65,536 | 65,536 | All |
+
+Those rows are separate tests. They do not license every combination of the passing values. The last row holds the incoming velocity exact, then uses the nearest available full stick at each update starting with the slide. It tests a camera held constant for the whole flight. A changing camera may give a different sequence of rounding errors. No camera motion, incoming controller history or star interaction is certified by this test.

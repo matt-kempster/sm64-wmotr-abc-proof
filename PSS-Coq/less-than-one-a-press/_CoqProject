@@ -146,4 +146,5 @@ proofs/Before1050.v
 proofs/PinLastWall.v
 proofs/PinLanding.v
 proofs/PinLate.v
+proofs/PinShift.v
 proofs/MainTheorem.v

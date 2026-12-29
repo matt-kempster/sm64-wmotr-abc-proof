@@ -214,13 +214,145 @@ void check(const Path &p,int expected){
     printf(" groups %d span %d..%d\n",groups,lo,hi);
     assert(histogram[24]==expected&&histogram[0]==4096-expected);
 }
-int main(){
+// Bias the first four air inputs toward speed and save a large
+// westward sideways component for the touchdown. Count a departure
+// only when it follows the lower pair on the first quarter.
+void alternate(const vector<Pad> &options){
+    vector<Pad> early,late;
+    for(Pad p:options){
+        if(p.j==120&&p.i>=47&&p.i<=116)early.push_back(p);
+        if(p.i==-120&&p.side>8)late.push_back(p);
+    }
+    int n=0,passed=0,launched=0;
+    float west=0;
+    Path best=original;int turn=0;
+    for(auto a:early)for(auto b:early)for(auto c:late){
+        Path path{a,a,b,b,c};
+        Arch r;
+        if(!r.land(path)||r.x>1465||r.z> -2796)continue;
+        n++;
+        for(int d=0;d<=24576;d+=128){
+            Arch q=r;int g=q.slide(false,d,1.f);
+            if(abs(g)!=24)continue;
+            passed++;
+            if(g==-24)launched++;
+            if(-q.vx>west){west=-q.vx;best=path;turn=d;}
+        }
+    }
+    printf("alternate %zu %zu checked %d passed %d launched %d west %.9g\n",early.size(),late.size(),n,passed,launched,west);
+    if(west>0){
+        for(auto p:best)printf(" (%d,%d)",p.i,p.j);
+        printf(" turn %d\n",turn);
+        Arch r;assert(r.land(best,true));
+        printf("land %.10g %.10g %.10g speed %.10g vx %.10g vz %.10g f%d\n",r.x,r.y,r.z,r.v,r.vx,r.vz,r.floor);
+        int outcome=r.slide(true,turn,1.f); assert(abs(outcome)==24);
+        printf("end %.9g %.9g %.9g %.9g\n",r.x,r.z,r.vx,r.vz);
+    }
+}
+// Sweep the tradeoff between west and downhill travel. A unit of
+// forward acceleration lasts 4.5,3.5,2.5,1.5 updates respectively.
+// The last sideways component affects both landing and slide.
+void tuned(const vector<Pad>&options){
+    map<int,Pad> ring;
+    for(auto p:options)if(p.push*p.push/2.25f+p.side*p.side/100.f>.99999f)
+        ring.emplace(angle(p.push/1.5f,p.side/10.f),p);
+    auto pad=[&](double d){
+        double a=d*32768/M_PI;
+        auto it=ring.lower_bound(int(ceil(a)));
+        assert(it!=ring.end()&&it!=ring.begin());
+        auto pr=prev(it);
+        return (it->first-a<a-pr->first?it:pr)->second;
+    };
+    int tries=0,hits=0,pairs=0;
+    double s=-sn(yaw),c=-cs(yaw);
+    for(int i=-1100;i<=-700;i+=2){
+        double k=i/10000.;
+        Path p=original;
+        for(int j=0;j<4;j++)
+            p[j]=pad(atan2(-10*(s+k*c),1.5*(4.5-j)*(c-k*s)));
+        for(int l=11500;l<=14200;l+=10){
+            p[4]=pad(l/10000.);
+            Arch a;if(!a.land(p)||a.x>1464.4f||a.z> -2797.9f)continue;
+            tries++;
+            for(int d=9600;d<=21760;d+=64){
+                Arch q=a;
+                int outcome=q.slide(false,d,1.f);
+                pairs+=abs(outcome)==24;
+                hits+=outcome==-24;
+            }
+        }
+    }
+    printf("tuned tries %d pairs %d launches %d\n",tries,pairs,hits);
+}
+// Connect the five-poll enclosure in PinShift.arch to this calculator.
+// Each normal binary32 rounding for |value| <= 2^k costs at most
+// 2^(k-24); use looser powers of two here for the tiny subnormal range.
+void envelope(const vector<Pad>&options){
+    double c=.92563,t=.37843;
+    Arch start;
+    assert(start.v<=58.745&&start.z>=-2547.882);
+    for(Pad p:options){
+        double f=p.push/1.5,u=p.side/10.;
+        assert(f*f+u*u<1.000099&&fabs(p.push)<=1.5&&fabs(p.side)<=10);
+    }
+    // 44..60 contains all five post-input speeds (rounding allowed).
+    double speedErr=fabs(double(.35f)-.35)+3*0x1p-17;
+    assert(speedErr<.001&&start.v-5*2.851>44&&start.v+5*.151<60);
+    // Two products and a sum for vz, then up to four Z additions.
+    // |Z| stays below 4096 even with 18 * 70/4 more displacement.
+    double zErr=60*fabs(cs(yaw)+c)+10*fabs(cs(yaw+16384)-t)
+                +3*0x1p-17+4*0x1p-12;
+    assert(zErr<.004&&fabs(start.z)+18*18<4096);
+    float west=0,down=0;
+    for(int k=44*4;k<60*4;k++)for(int l=-40;l<40;l++)
+    for(int j=-16;j<16;j++){
+        I v(k/4.f,(k+1)/4.f),side(l/4.f,(l+1)/4.f);
+        I x=v*sn(yaw)+side*sn(yaw+16384);
+        I z=v*cs(yaw)+side*cs(yaw+16384);
+        I mag(0,1),steer(j/16.f,(j+1)/16.f);
+        I a=x+z*mag*steer*.05f,b=z-a*mag*steer*.05f;
+        I old=norm(x,z),now=norm(a,b),loss(.95f,1.f);
+        I u=a*old/now*loss,w=(b*old/now+10.f*ts[1220].z)*loss;
+        assert(u.hi<0&&w.hi<0);
+        west=max(west,-u.lo);down=max(down,-w.lo);
+    }
+    assert(west<38&&down<66);
+    // At a possible fourth-quarter crossing the bounds in PinShift
+    // imply 1450 <= X < 1456 and -2837 <= Z < -2810. Check 1050
+    // in every intersecting cell. The edge tests and the distance
+    // have monotone operands on this box, so bound them separately.
+    auto &w=ts[1050];
+    assert(w.id==1050&&w.proj&&w.pos&&w.y==0&&w.low<=-1936&&w.high>=-1900);
+    for(int x=1450;x<=1456;x++)for(int z=-2837;z<=-2810;z++){
+        auto &walls=grid[box(x,z)].w;
+        assert(find(walls.begin(),walls.end(),&w)!=walls.end());
+    }
+    I x(1450,1456),z(-2837,-2810),h(-1936,-1900);
+    I d=w.x*x+w.z*z+w.o;
+    assert(d.lo>=-24&&d.hi<=24);
+    I out=x+w.x*(I(24)-d);
+    assert(out.lo>1456);
+    for(int i=0;i<3;i++){
+        I e=(I(w.h[i])-h)*w.du[i]-(w.u[i]+z)*w.dh[i];
+        assert(e.hi<=0);
+    }
+    printf("speed error %.8g Z error %.8g west <= %.9g downhill <= %.9g\n",speedErr,zErr,west,down);
+    printf("1050 distance %.9g..%.9g post X >= %.9g\n",d.lo,d.hi,out.lo);
+}
+int main(int argc,char**argv){
     init();checkRegion();
     assert(ts[1220].x==0&&ts[1541].x==0&&ts[1220].y==ts[1541].y&&ts[1220].z==ts[1541].z);
     Arch ref;
     assert(ref.land(original)&&ref.x==goalX&&ref.z==goalZ&&ref.v==54.159671783447266f);
     vector<Pad> options;
     for(int i=-128;i<128;i++)for(int j=-128;j<128;j++)options.emplace_back(i,j);
+    envelope(options);
+    if(argc>1){
+        if(string(argv[1])=="tune")tuned(options);
+        else if(string(argv[1])=="alt")alternate(options);
+        else if(string(argv[1])!="bounds")return 1;
+        return 0;
+    }
     for(int n=0;n<5;n++){
         int landed=0,paired=0;
         float low=0;
