@@ -736,6 +736,17 @@ Proof.
       * exact (OW.pc_run_ext ge pool m' m j (fun id _ => eq_sym (runs_u ge pool m m' j (SK j Nj) id)) P).
       * apply (SK j Nj); ks.
   - (* FIX (2026-12-28): the child runs none of the scripts; the others' cells *)
+    destruct Cfix as (Cfix & Csp). split.
+    2: { apply (OW.star_par_ext ge pool m m' rs rs'); [ | | | intros j Hj _; apply Inw; right; exact Hj | exact Csp ].
+         - intros x R. destruct (Z.eq_dec x k) as [-> | Nx];
+             [ rewrite (NR OW.HSTARS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R; discriminate R | ].
+           rewrite (runs_u ge pool m m' x (SK x Nx)) in R. exact R.
+         - intros x Hx R. apply Inw in Hx as [-> | Hx]; [ | exact Hx ].
+           rewrite (NR OW.HSTARS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R. discriminate R.
+         - intros x Hx R. apply Inw in Hx as [-> | Hx].
+           + rewrite (NR OW.REDS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R. discriminate R.
+           + pose proof (Nn x Hx) as Nx. rewrite (runs_u ge pool m m' x (SK x Nx)) in R.
+             split; [ exact Hx | split; [ exact R | apply (SK x Nx); ks ] ]. }
     intros j Hj. apply Inw in Hj as [-> | Hj].
     + apply OW.fix_other. intros id Hid. exact (NR id (fix_pinned id Hid)).
     + pose proof (Nn j Hj) as Nj. apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | | exact (Cfix j Hj) ].

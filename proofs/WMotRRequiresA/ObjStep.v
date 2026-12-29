@@ -1608,7 +1608,7 @@ Section STEP.
     destruct (OW.bhv_ids_ok id Hid) as (Hs & n & Hn).
     destruct (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ C id b 0%nat _ Hb Hs Hn) as (v & Lv & _).
     exists b, Ptrofs.zero. split; [ exact L | split; [ exact (ld_vp m b v Lv) | ] ].
-    intros id3 H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3).
+    intros id3 H3. apply OW.bh3_three in H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3 & _).
     exists b3. split; [ exact Hb3 | split; [ | exact (ld_vp m b3 v3 L3) ] ].
     exact (SNE _ _ _ _ Hb3 Hb (OW.bhv_ids_n3 id id3 Hid H3)).
   Qed.

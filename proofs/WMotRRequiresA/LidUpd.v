@@ -1104,7 +1104,7 @@ Proof.
   { apply (fr_keep _ _ _ _ _ _ _ (proj1 A) L). intros i Hi [E | (_ & d & E & D)]; [ exact (Nbp (eq_sym E)) | cbn [size_chunk] in Hi; unfold O_BHV in Hi; lia ]. }
   destruct (BX.hd_begin lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg m st w t m' vr b Ptrofs.zero Hst HV (inv_cur _ _ HI) Hw Ho L' (ld_vp _ _ _ Lx))
     as (l1 & st' & Hs & Hin & HV' & _ & -> & U); [ | exact Hev | ].
-  - intros id3 I3. destruct (B3 id3 I3) as (b3 & v3 & S3 & L3 & _). exists b3. split; [ exact S3 | split ].
+  - intros id3 I3. apply bh3_three in I3. destruct (B3 id3 I3) as (b3 & v3 & S3 & L3 & _). exists b3. split; [ exact S3 | split ].
     + intros ->. exact (bhv_ids_n3 id id3 Iid I3 (Genv.genv_vars_inj G _ _ S3 Sb)).
     + apply (ld_vp m b3 v3). apply (rk_gl _ _ _ _ _ _ (ist_rk _ _ (proj1 HI)) S3); [ | exact L3 ]. apply negb_true_iff. exact (proj1 (forallb_forall _ _) bh3_nbl id3 I3).
   - exists l1, st'. split; [ exact Hs | split; [ exact Hin | split; [ exact HV' | split; [ | left; reflexivity ] ] ] ].
