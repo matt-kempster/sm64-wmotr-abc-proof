@@ -483,7 +483,9 @@ Definition obj_sites : list site :=
     (behavior_data._bhvHiddenRedCoinStar, 5%nat, obj_behaviors._bhv_hidden_red_coin_star_loop);
     (behavior_data._bhvYellowCoin, 3%nat, behavior_actions._bhv_yellow_coin_init);
     (behavior_data._bhvCoinFormationSpawn, 4%nat, behavior_actions._bhv_coin_formation_spawn_loop);
-    (behavior_data._bhvHidden1UpInPoleTrigger, 6%nat, obj_behaviors._bhv_1up_hidden_in_pole_trigger_loop) ].
+    (behavior_data._bhvHidden1UpInPoleTrigger, 6%nat, obj_behaviors._bhv_1up_hidden_in_pole_trigger_loop);
+    (behavior_data._bhvCoinFormation, 5%nat, behavior_actions._bhv_coin_formation_loop);
+    (behavior_data._bhv1Up, 11%nat, obj_behaviors._bhv_1up_loop) ].
 Definition bulk_sites : list site := idle_sites ++ spawn_sites ++ own_sites ++ own2_sites ++ obj_sites.
 Definition done_sites : list site := done_mario ++ done_pole ++ bulk_sites.
 

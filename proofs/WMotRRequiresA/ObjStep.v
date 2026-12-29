@@ -339,8 +339,7 @@ Section STEP.
   (* the globals the spawn tree reads are SafeB (SpawnRow.gs_safe, from
      SafeB_syms_ok, like HSafeB_scr) *)
   Hypothesis HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
-  (* the sound queue is not (SafeB_syms_ok's first clause) *)
-  Hypothesis HSafeB_snd : forall b, Genv.find_symbol G SM64.Generated.audio_external._sSoundRequests = Some b -> ~ SafeB b.
+  Hypothesis HSafeB_syms : SpawnInit.SafeB_syms_ok lp SafeB.
   Lemma HSafeB_gs : forall x b, CensusV2.mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> SafeB b.
   Proof. intros x b Hx Hs. exact (HSafeB_gsv x b (NvTab.gsv_ptr x (SpawnBodies.sb_gs_sub x Hx)) Hs). Qed.
   Notation MWF := (MWF_real lp bm bc oc0 SafeB).
@@ -2535,7 +2534,7 @@ Section STEP.
                         (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                            (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
                         (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1) (Hxn pool hd k))
-                       (NativeObj.obj_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsq HSafeB_scr HSafeB_gs HSafeB_gsv HSafeB_snd go pool bcc k Hgo Hp Hbcc Hk
+                       (NativeObj.obj_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsq HSafeB_scr HSafeB_gs HSafeB_gsv HSafeB_syms go pool bcc k Hgo Hp Hbcc Hk
                         st0 (Mem.nextblock m) (XF hd pool k) (ex_intro _ st0 (conj eq_refl Hst0)) (Hxp pool hd k Hp Hk)
                         (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
                            (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
