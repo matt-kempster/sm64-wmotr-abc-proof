@@ -71,20 +71,21 @@ but for his script's cells @460 .. @501, which it has from `EmaCall.GH`'s ghost 
 The ghost takes only the live script words (`MarioOwn.LVC`: @460, @464, the pushed words) from `g`. `g`'s bytes above its stack may hold any old
 pointer, so a ghost with all 42 bytes is not known to be closed.
 
-`turn_ghost` asks two things that the wiring must give (both true of the real game, neither proved yet):
+`turn_ghost` also hands on the state the ghost's script cells hold. Its premises: `RVK` is `MarioCall.rvk_call`, from the script machine's state at the
+call (`MarioCouV.mario_couv`'s `HupdV`).
 
-1. `MarioCopyOw.RVK`: at the call the real live script words are numbers or script pointers. The script machine knows it (`V m st` at CALL_NATIVE, and
-   @460 is untouched since the frame's start), but `MarioCou.Hupd` hands on only `QA m`. Give `Hupd` that state too (MarioCou, MarioEnd).
-2. The temp `_particleFlags` is a number (a pointer would pass the i32 cast into raw word 27). It is `execute_mario_action`'s result,
-   a load of `m->particleFlags` @8 or the constant 0.
+Stage 4 does not use `took_ghost` directly. `NativeSpawn.JS` (the machine's state, and a ghost with `Pobjc`) is kept by a whole `spawn_particle`:
+`MarioSpawn.part_js`, his own store @224 included. `MarioUpd.upd_p` is `bhv_mario_update` with the value of `particleFlags` kept, and `row_p` says which row
+spawned. `MarioLoopJ.upd_js` puts the stages together: JS after the update, from `MarioEnd.CALL` and the state at the call.
 
-Next, stage 4: one `spawn_particle` run on the real memory gives the rest of `took_ghost`'s premises:
+OPEN fact about the game, `MarioLoopJ.PFB`: `execute_mario_action`'s result is a number with none of the bits 32, 256, 4096 (bubbles, shallow water wave and
+splash: `ObjWorld.water_cut`, whose children `obj_w` does not hold for). It needs a walk of his action code that carries the word (bm, 8).
+`ParticleBits` has the census for two other bits (64, 512) only. Bits 256 and 4096 are set when `terrainSoundAddend` says water, so the walk
+must also carry that word, from `waterLevel` far below his floor; bit 32 is set by code for submerged actions. That is from reading the C, not checked.
 
-- `Hcur`: `gCurBhvCommand` holds a script pointer. It comes from the same machine state as 1, and no particle spawn writes the cursor.
-- the value side (`SpawnNv.NI` for every closed set): `SpawnNv.s2_soao` / `s2_ocpa` cover the callees; `spawn_particle` itself needs an `nv_chk`.
-- `FullPool.took`, the rings, `SpawnOw.spawned`, `gfx_ok`, zero angular velocity: `SpawnRow.row_k` does this for SPAWN_CHILD; use it as the model.
+Stage 5, all parts exist. `QB` for `mario_couv`: `MarioEnd.QB` and JS without the machine's state (cursor, ghost). It must also hold at the start of the
+script loop: `EmaCall.gh_pre` for the ghost, `PreKeep.h_sfr` for `nr9`. After the loop `mario_couv` gives `Vo m3 st'` and `ext st'`; then
+`ObjRows.inv_fin` (JS to `INVk`), `PostKeep.post_keep_flg`, `ObjInv.inv_free`, `ObjExit.inv_exit`, as in `ObjStep` after its `cou_real`. `QA` and its steps
+are those of `MarioEnd.mario_turn`. The ring half of `turn_nt` comes from the lists of `MarioEnd.QB`.
 
-`ghost_out` is the next ghost. Before the spawn `spawn_particle` ORs a bit into the parent's raw word 22 (@224), which is not in `took_ghost`'s
-footprint: carry the ghost over that own store first. `FieldWin.UWIN` holds 208..232, so neither `obj_w` nor PhiW reads it.
-After the loop comes stage 5, where the script machine gives the real cells one state again and the
-ghost goes away.
+Trap: with `In st vm_tab` in the context, `eassumption` / `eauto` unfold the table and hang; as a Section hypothesis it hangs at once (use `exists s, s = st /\ In s vm_tab`).

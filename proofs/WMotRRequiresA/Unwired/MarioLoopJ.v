@@ -137,31 +137,32 @@ Lemma hcopy_q : forall p le m t le' m2 out bf fd vs t2 m3 vr, Q1 p m -> le ! OLP
   Genv.find_symbol G OLP._copy_mario_state_to_object = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m2 fd vs t2 m3 vr -> Q3 p m3.
 Proof using All.
   intros p le m t le' m2 out bf fd vs t2 m3 vr (W & (ve & te & re & Ee) & H1) Lp X S F Ev. pose proof C as (HA0 & H50 & Gl & GQ & QU & X0). pose proof rk0 as Rk0.
-  assert (H3 : MP3 m3) by (refine (MN.copy_p3n lp H12 bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp Hbm Hp Hl Hf Hgl Hmo Hco Hcc PB no so k0 m0 Gl Rk0 mU bf fd m2 vs t2 m3 vr S F _ Ev);
+  assert (H3 : MP3 m3) by (refine (MN.copy_p3n lp H12 bm bc oc0 SafeB Hbm pool la fl bpg gol gmo bco bcc bnp Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp PB no so k0 m0 Gl Rk0 mU bf fd m2 vs t2 m3 vr S F _ Ev);
     eapply MN.raw_p1n; first [ exact H1 | exact X | eassumption ]).
   split; [ exact W | split; [ exact H3 | ] ].
   pose proof (MarioCopy.fd_olp lp H12 OLP._copy_mario_state_to_object OLP.f_copy_mario_state_to_object bf fd ltac:(vm_compute; reflexivity) S F) as ->.
   pose proof (MarioCopy.no_args lp OLP.f_copy_mario_state_to_object m2 vs t2 m3 vr eq_refl Ev) as ->.
   assert (Nu : NmU k0 m).
-  { intros Lc Lm. pose proof cm as Hcm0. pose proof (LidReal.Hcs lp H12) as Hcs0. destruct (MN.copy_ne lp bm pool gmo bco Hbm Hp Hmo Hco) as (N0 & N1 & N3 & N4 & N5).
+  { intros Lc Lm. pose proof cm as Hcm0. pose proof (LidReal.Hcs lp H12) as Hcs0. destruct (MN.copy_ne lp bm Hbm pool gmo bco Hp Hmo Hco) as (N0 & N1 & N3 & N4 & N5).
     assert (Sw : exists w, Mem.store Mint32 m pool (oo + 244) w = Some m2) by (eapply MR.raw_run; try eassumption; unfold OW.NSLOT, OW.OSZ in *; lia).
     destruct Sw as (w & Sw). assert (K : forall ch b z, b <> pool -> Mem.load ch m2 b z = Mem.load ch m b z) by (intros ch b z N; apply (Mem.load_store_other _ _ _ _ _ _ Sw); left; exact N).
     pose proof (CopyHold.copy_num G (ClearKeep.cenv_G lp H12) Hcm0 bm bco gmo pool oo Hbm Hco Hmo ltac:(unfold OW.NSLOT, OW.OSZ in *; lia) (conj N0 (conj N1 (conj N3 (conj N4 N5)))) m2 t2 m3 vr Ev) as Nu.
     unfold CopyHold.Nm in Nu. rewrite !K in Nu by assumption. exact (Nu Lc Lm). }
-  destruct (MarioGhost.turn_ghost lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hls Hdma Hdma_anim Hsq Hsqf SV pool la fl bpg gol gmo bco bcc bnp bsp Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Ssp
-    PB no so k0 rs m0 mU m ve te re C Ee RV le t le' m2 out t2 m3 vr p (proj1 (H1 Nu)) Lp X Ev) as (x & HP & Nx & U & NV & st0 & I0 & E0 & Vx).
+  (* before `In _ vm_tab' is in the context: eassumption would unfold it *)
   assert (Q : exists rs3, GS rs3 m3).
   { destruct (H1 Nu) as (Mi & _). assert (Mi2 : MR.MID lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k0 m2) by (pose proof cm as Hcm0; pose proof (LidReal.Hcs lp H12) as Hcs0; eapply MR.mid_raw; eassumption).
     destruct Mi2 as ((r & Q) & E). exists r. pose proof cm as Hcm0. pose proof (LidReal.Hcs lp H12) as Hcs0. eapply MarioCopy.copy_gs; eassumption. }
+  destruct (MarioGhost.turn_ghost lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hls Hdma Hdma_anim Hsq Hsqf SV pool la fl bpg gol gmo bco bcc bnp bsp Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Ssp
+    PB no so k0 rs m0 mU m ve te re C Ee RV le t le' m2 out t2 m3 vr p (proj1 (H1 Nu)) Lp X Ev) as (x & HP & Nx & U & NV & st0 & I0 & E0 & Vx).
   destruct Q as (rs3 & Q). exists st0, (Mem.nextblock m3). split; [ exact (conj I0 E0) | ].
-  refine (js_0 m3 rs3 x st0 Q _ HP Nx U NV (conj I0 E0) Vx). destruct H3 as (_ & _ & _ & _ & _ & _ & _ & Vk). eapply MN.vm_32; first [ exact Ist | eassumption ].
+  refine (js_0 m3 rs3 x st0 Q _ HP Nx U NV (conj I0 E0) Vx). destruct H3 as (_ & _ & _ & _ & _ & _ & _ & Vk). exact (MN.vm_32 lp pool bcc k0 mU m3 st Ist Vk Vst).
 Qed.
 Lemma hpart_q : forall p bf fd m vs t m' vr, Genv.find_symbol G OLP._spawn_particle = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
   Q3 p m -> MU.ROWp G p m vs -> eval_funcall function_entry2 G m fd vs t m' vr -> Q3 p m'.
 Proof using All.
-  intros p bf fd m vs t m' vr S F (W & H & st0 & nb & (I0 & E0) & HJ) R Ev. pose proof C as (HA0 & H50 & Gl & GQ & QU & X0). pose proof rk0 as Rk0.
+  intros p bf fd m vs t m' vr S F (W & H & Hj) R Ev. pose proof C as (HA0 & H50 & Gl & GQ & QU & X0). pose proof rk0 as Rk0.
   assert (T : TabDef.TABS G m) by (eapply MN.tabs_p3; exact H).
-  split; [ exact W | split; [ pose proof (MU.rowp_row _ _ _ _ R); eapply MN.part_p3; eassumption | ] ].
+  split; [ exact W | split; [ pose proof (MU.rowp_row _ _ _ _ R); eapply MN.part_p3; eassumption | ] ]. destruct Hj as (st0 & nb & (I0 & E0) & HJ).
   destruct (MU.row_p G cm p m vs T R) as (a & mdl & f & s & bs & -> & Is & Ss & N). exists st0, nb. split; [ exact (conj I0 E0) | ].
   pose proof (MarioCopy.fd_olp lp H12 OLP._spawn_particle OLP.f_spawn_particle bf fd ltac:(vm_compute; reflexivity) S F) as ->.
   exact (MS.part_js lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc bco pool bcc k0 Hco Hp Hcc Rk0 st0 nb st (ex_intro _ st0 (conj eq_refl I0)) (ex_intro _ st (conj eq_refl Ist)) E0 Est
