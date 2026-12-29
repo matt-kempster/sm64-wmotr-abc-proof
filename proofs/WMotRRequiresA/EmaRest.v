@@ -26,7 +26,7 @@ Variable lp : Clight.program.
 Notation G := (lp_ge lp).
 Variables (bm : block) (m m' : mem).
 Hypothesis F : MF.MFw G bm m m'.
-Let Z0 := MF.mf_z _ _ _ _ F.
+Let Z0 := MF.mf_b _ _ _ _ (MF.mf_z _ _ _ _ F).
 Lemma idb : forall id, existsb (Pos.eqb id) MF.mf_ids = true -> In id MF.mf_ids.
 Proof. intros id H. apply existsb_exists in H as (x & I & E). apply Pos.eqb_eq in E. subst x. exact I. Qed.
 Lemma glk : forall id ch, existsb (Pos.eqb id) MF.mf_ids = true -> gl G m' ch id 0 = gl G m ch id 0.

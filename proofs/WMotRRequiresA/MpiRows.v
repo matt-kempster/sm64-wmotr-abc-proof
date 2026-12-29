@@ -128,7 +128,7 @@ Section MR.
   Proof.
     intros km m m' c (Hkm & Hmo & _) FW (CS & SK) HF Hc HI HK.
     destruct (MK.ms_all1 lp bm pb Hbm Hpb km 1 m m' Hkm Hmo CS FW HI HK eq_refl) as (A & B & C & D & E).
-    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI (proj2 B) (MK.ms_use1 lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI eq_refl True) _ (dlg_c m m' c Hc (C c Hc))) |].
+    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI (proj2 B) (MK.ms_use1 lp bm pb Hbm Hpb km 1 m m' Hkm FW HI eq_refl True) _ (dlg_c m m' c Hc (C c Hc))) |].
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
     exists c. split; [exact (C c Hc) | split; [apply rt_refl | reflexivity]].
   Qed.
