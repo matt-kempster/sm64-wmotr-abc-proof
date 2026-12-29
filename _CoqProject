@@ -683,11 +683,15 @@ proofs/WMotRRequiresA/Unwired/CanMove.v
 proofs/WMotRRequiresA/Unwired/CanKeep.v
 proofs/WMotRRequiresA/Unwired/BubbleNat.v
 proofs/WMotRRequiresA/Unwired/RedRoom.v
+proofs/WMotRRequiresA/Unwired/StarOw.v
+proofs/WMotRRequiresA/Unwired/StarCount.v
+proofs/WMotRRequiresA/Unwired/StarKeep.v
 proofs/WMotRRequiresA/Unwired/HitHole.v
 proofs/WMotRRequiresA/Unwired/RedInit.v
 proofs/WMotRRequiresA/Unwired/RedRun.v
 proofs/WMotRRequiresA/Unwired/RedVals.v
 proofs/WMotRRequiresA/Unwired/RedCall.v
+proofs/WMotRRequiresA/Unwired/RedNat.v
 proofs/WMotRRequiresA/SparkNat.v
 proofs/WMotRRequiresA/CanNat.v
 proofs/WMotRRequiresA/SplashNat.v

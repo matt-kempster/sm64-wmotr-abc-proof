@@ -113,8 +113,7 @@ Hypothesis Hla : Genv.find_symbol G object_list_processor._gObjectListArray = So
 Definition PD (d : Z) : Prop := 104 <= d < 108.
 
 Variables (f t0 : int).
-Record EN (m : mem) : Prop := {
-  e_go : Mem.load Mint32 m go 0 = Some (Vptr pool (Ptrofs.repr oc));
+Record EF (m : mem) : Prop := {
   e_gl : exists b, Genv.find_symbol G OH._gObjectLists = Some b /\ Mem.load Mint32 m b 0 = Some (Vptr la Ptrofs.zero);
   e_r6 : exists R6, OW.ring_i m pool la 6 = Some R6;
   e_w : forall s b, s = BD._bhvHiddenRedCoinStar \/ s = BD._bhvBowserCourseRedCoinStar -> Genv.find_symbol G s = Some b ->
@@ -125,23 +124,19 @@ Record EN (m : mem) : Prop := {
   e_hb : exists b d h l, Genv.find_symbol G OB._sRedCoinHitbox = Some b /\ Mem.load Mint32 m b 0 = Some (Vint (Int.repr 16))
     /\ Mem.load Mint8unsigned m b 4 = Some (Vint Int.zero) /\ Mem.load Mint8signed m b 5 = Some (Vint d)
     /\ Mem.load Mint8signed m b 6 = Some (Vint h) /\ Mem.load Mint8signed m b 7 = Some (Vint l) }.
+Record EN (m : mem) : Prop := { e_go : Mem.load Mint32 m go 0 = Some (Vptr pool (Ptrofs.repr oc)); e_f :> EF m }.
+Definition okid (id : ident) : bool := negb (existsb (Pos.eqb id) ObjFrame.allow_n) && negb (Pos.eqb id object_list_processor._gObjectPool)
+  && negb (Pos.eqb id behavior_script._gCurBhvCommand).
 Section KEEP.
 Variables (m mx : mem).
-Hypothesis S1 : St PD m mx.
-Lemma kg : forall ch id b z v, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) ObjFrame.allow_n = false ->
-  Pos.eqb id object_list_processor._gObjectPool = false -> Mem.load ch m b z = Some v -> Mem.load ch mx b z = Some v.
-Proof.
-  intros ch id b z v S N1 N2 L. refine (fr_keep _ _ _ _ _ _ _ (proj1 S1) L _). intros i _ [(E & _) | R]; [ exact (ne_pool _ _ S N2 E) | exact (rg_ne _ _ S N1 R) ].
-Qed.
-Lemma kp : forall ch z v, (forall i, z <= i < z + size_chunk ch -> ~ PD (i - oc)) -> Mem.load ch m pool z = Some v -> Mem.load ch mx pool z = Some v.
-Proof.
-  intros ch z v N L. refine (fr_keep _ _ _ _ _ _ _ (proj1 S1) L _). intros i Hi [(_ & R) | R]; [ exact (N i Hi R) | exact (rg_ne _ _ Hp ltac:(vm_compute; reflexivity) R) ].
-Qed.
+Hypothesis kg : forall ch id b z v, Genv.find_symbol G id = Some b -> okid id = true -> Mem.load ch m b z = Some v -> Mem.load ch mx b z = Some v.
+Hypothesis kp : forall ch z v, (forall i, z <= i < z + size_chunk ch -> ~ (104 <= i - oc < 108 \/ 460 <= i - oc < 502)) ->
+  Mem.load ch m pool z = Some v -> Mem.load ch mx pool z = Some v.
 Lemma kr : forall R6, Mem.valid_block m pool -> OW.ring_i m pool la 6 = Some R6 -> OW.ring_i mx pool la 6 = Some R6.
 Proof.
   intros R6 Vp. unfold OW.ring_i. unfold OW.ld32. rewrite !Interp.CMem.load_eq. intros Rg.
   assert (Kl : forall z v, Mem.load Mint32 m la z = Some v -> Mem.load Mint32 mx la z = Some v)
-    by (intros z v; exact (kg _ _ _ _ _ Hla ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity))).
+    by (intros z v; exact (kg _ _ _ _ _ Hla ltac:(vm_compute; reflexivity))).
   destruct (Mem.load Mint32 m la _) as [nx|] eqn:Ln; [ | discriminate Rg ]. rewrite (Kl _ _ Ln).
   assert (K : forall n nx l pb po, OW.ring_from m pool la (Z.of_nat 6 * OW.NODESZ) (Vptr pb po) nx n = Some l -> OW.ring_from mx pool la (Z.of_nat 6 * OW.NODESZ) (Vptr pb po) nx n = Some l).
   2:{ exact (K _ _ _ _ _ Rg). }
@@ -152,27 +147,36 @@ Proof.
   - destruct (eq_block b pool) as [-> |]; [ | discriminate Q ]. destruct (OW.slot_of (Ptrofs.unsigned o)) as [j|] eqn:Eo; [ | discriminate Q ].
     destruct (NearAny.slot_split pool la (not_eq_sym (ne_pool _ _ Hla ltac:(vm_compute; reflexivity))) _ _ Eo) as (Eo' & Rj).
     assert (Kj : forall d v, d = OW.O_PREV \/ d = OW.O_NEXT -> Mem.load Mint32 m pool (Ptrofs.unsigned o + d) = Some v -> Mem.load Mint32 mx pool (Ptrofs.unsigned o + d) = Some v).
-    { intros d v Hd. apply kp. intros i Hi. unfold PD. rewrite Eo' in Hi. unfold OW.O_PREV, OW.O_NEXT, OW.OSZ, size_chunk in *. nia. }
+    { intros d v Hd. apply kp. intros i Hi. rewrite Eo' in Hi. unfold OW.O_PREV, OW.O_NEXT, OW.OSZ, size_chunk in *. nia. }
     unfold OW.ld32 in *. rewrite !Interp.CMem.load_eq in *.
     destruct (Mem.load Mint32 m pool (Ptrofs.unsigned o + OW.O_PREV)) as [p|] eqn:Lp; [ | discriminate Q ]. destruct (Mem.load Mint32 m pool (Ptrofs.unsigned o + OW.O_NEXT)) as [nx|] eqn:Lx; [ | discriminate Q ].
     rewrite (Kj _ _ (or_introl eq_refl) Lp), (Kj _ _ (or_intror eq_refl) Lx). destruct (OW.veqb p (Vptr pb po)); [ | discriminate Q ].
     destruct (OW.ring_from m pool la _ (Vptr pool o) nx n) as [l'|] eqn:E; [ | discriminate Q ].
     rewrite (IH _ _ _ _ E). exact Q.
 Qed.
-Lemma en_keep : EN m -> EN mx.
+Lemma ef_keep : EF m -> EF mx.
 Proof.
   intros E. constructor.
-  - exact (kg _ _ _ _ _ Hgo ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) (e_go _ E)).
-  - destruct (e_gl _ E) as (b & S & L). exists b. split; [ exact S | exact (kg _ _ _ _ _ S ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) L) ].
+  - destruct (e_gl _ E) as (b & S & L). exists b. split; [ exact S | exact (kg _ _ _ _ _ S ltac:(vm_compute; reflexivity) L) ].
   - destruct (e_r6 _ E) as (R6 & R). exists R6. exact (kr _ (load_valid _ _ _ _ _ (e_fl _ E)) R).
-  - intros s b Hs S. pose proof (e_w _ E s b Hs S) as L. destruct Hs as [-> | ->]; exact (kg _ _ _ _ _ S ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) L).
-  - apply kp; [ intros i; unfold PD; cbn [size_chunk]; lia | exact (e_fl _ E) ].
-  - apply kp; [ intros i; unfold PD; cbn [size_chunk]; lia | exact (e_ty _ E) ].
-  - apply kp; [ intros i; unfold PD; cbn [size_chunk]; lia | exact (e_sc _ E) ].
+  - intros s b Hs S. pose proof (e_w _ E s b Hs S) as L. destruct Hs as [-> | ->]; exact (kg _ _ _ _ _ S ltac:(vm_compute; reflexivity) L).
+  - apply kp; [ intros i; cbn [size_chunk]; lia | exact (e_fl _ E) ].
+  - apply kp; [ intros i; cbn [size_chunk]; lia | exact (e_ty _ E) ].
+  - apply kp; [ intros i; cbn [size_chunk]; lia | exact (e_sc _ E) ].
   - destruct (e_hb _ E) as (b & d & h & l & S & L1 & L2 & L3 & L4 & L5). exists b, d, h, l. split; [ exact S | ].
-    repeat split; refine (kg _ _ _ _ _ S _ _ _); try eassumption; vm_compute; reflexivity.
+    repeat split; refine (kg _ _ _ _ _ S _ _); try eassumption; vm_compute; reflexivity.
 Qed.
 End KEEP.
+Lemma en_keep : forall m mx, St PD m mx -> EN m -> EN mx.
+Proof.
+  intros m mx S1 [Lg E].
+  assert (kg : forall ch id b z v, Genv.find_symbol G id = Some b -> okid id = true -> Mem.load ch m b z = Some v -> Mem.load ch mx b z = Some v).
+  { intros ch id b z v S N L. unfold okid in N. apply andb_prop in N as (N & _). apply andb_prop in N as (N1 & N2). apply negb_true_iff in N1, N2.
+    refine (fr_keep _ _ _ _ _ _ _ (proj1 S1) L _). intros i _ [(E0 & _) | R]; [ exact (ne_pool _ _ S N2 E0) | exact (rg_ne _ _ S N1 R) ]. }
+  split; [ exact (kg _ _ _ _ _ Hgo ltac:(vm_compute; reflexivity) Lg) | ]. apply (ef_keep m mx kg); [ | exact E ].
+  intros ch z v N L. refine (fr_keep _ _ _ _ _ _ _ (proj1 S1) L _).
+    intros i Hi [(_ & R) | R]; [ exact (N i Hi (or_introl R)) | exact (rg_ne _ _ Hp ltac:(vm_compute; reflexivity) R) ].
+Qed.
 Lemma sq_same : forall va m v m', calls G OH._sqrtf va m v m' -> m' = m.
 Proof.
   intros va m v m' (b & fd & t & S & F & H). rewrite (BuddyCalls.sqrtf_res lp b fd H12 S F) in H. inv H.
