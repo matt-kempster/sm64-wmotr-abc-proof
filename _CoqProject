@@ -762,6 +762,7 @@ proofs/WMotRRequiresA/Unwired/MarioCouV.v
 proofs/WMotRRequiresA/Unwired/MarioSpawn.v
 proofs/WMotRRequiresA/Unwired/MarioUpd.v
 proofs/WMotRRequiresA/Unwired/PfDry.v
+proofs/WMotRRequiresA/Unwired/BitSat.v
 proofs/WMotRRequiresA/Unwired/MarioLoopJ.v
 proofs/WMotRRequiresA/Unwired/MarioCall.v
 proofs/WMotRRequiresA/CamStep.v
