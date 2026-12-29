@@ -27,6 +27,7 @@ Lemma ff_free : FR.free_s OW.COINF = true. Proof. vm_compute. reflexivity. Qed.
 Lemma fs_free : FR.free_s OW.COINFS = true. Proof. vm_compute. reflexivity. Qed.
 Lemma ff_plain : SK.plain OW.COINF = true. Proof. vm_compute. reflexivity. Qed.
 Lemma ff_n12 : existsb (Pos.eqb OW.COINF) ObjCensus.live12 = false. Proof. vm_compute. reflexivity. Qed.
+Lemma ff_no : OW.COINF <> OW.HSTARS /\ OW.COINF <> OW.MARIOS. Proof. split; apply Pos.eqb_neq; vm_compute; reflexivity. Qed.
 Lemma fs_kid : NS.kidf OW.COINFS = true. Proof. vm_compute. reflexivity. Qed.
 
 Lemma okf_FH : forall d n, 0 < n -> CoinRun.okf d n = true -> forall i, d <= i < d + n -> FR.FH i.
@@ -78,7 +79,7 @@ Section SFR.
     destruct (W id bp _ hd Hi Hs Hl) as (l & Sw & Fa). pose proof (Wk _ _ O _ _ Sw) as O0.
     exists hd, P, x. split; [ exists id, bp, z; exact (conj Hi (conj Hs Hl)) | split; [ exact O0 | ] ]. cbn [Mem.loadv]. rewrite <- L; [ exact Hw | right ].
     destruct (proj1 (Forall_forall _ _) Fa _ (OW.swalk_on_list bP no m hd _ O0 _ _ Sw)) as (o' & Eo & N & _). injection Eo as _ <-.
-    exact (UnloadSi.hi_sp _ _ _ _ HLY N ltac:(unfold OW.S_OBJ; lia)).
+    assert (D : 0 <= OW.S_OBJ <= 48) by (vm_compute; split; discriminate). exact (UnloadSi.hi_sp _ _ _ _ HLY N D).
   Qed.
 End SFR.
 
@@ -122,9 +123,9 @@ Section FORM.
     (forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs -> In j (concat rs)) ->
     CoinRun.okf d (size_chunk ch) = true -> NativeBulk.nptr ch v -> Mem.store ch g pool (j * OW.OSZ + d) v = Some g1 -> Pobjc g -> mid_ok g g1.
   Proof using All.
-    intros g g1 j d ch v s bs o Hj Fs Hs Lc Ln Ok Nv S HP. pose proof (okf_FH d (size_chunk ch) (size_chunk_pos ch) Ok) as F. destruct (okf_ty _ _ Ok) as (T1 & T2).
+    intros g g1 j d ch v s bs o Hj Fs Hs Lc Ln Ok Nv S HP. pose proof (okf_FH d (size_chunk ch) (Z.gt_lt _ _ (size_chunk_pos ch)) Ok) as F. destruct (okf_ty _ _ Ok) as (T1 & T2).
     assert (R : forall x, x <> s -> OW.runs G pool g j x = false).
-    { intros x N. refine (NativeSweep.runs_other G pool g j s bs o x Hs _ N). unfold OW.ld32. rewrite OW.CM.load_eq. exact Lc. }
+    { intros x N. refine (NativeSweep.LidSpawn.runs_other G pool g j s bs o x Hs _ N). unfold OW.ld32. rewrite OW.CM.load_eq. exact Lc. }
     pose proof Fs as F0. unfold FR.free_s in F0. apply andb_prop in F0 as [F1 F3]. apply andb_prop in F1 as [F1 F2]. apply negb_true_iff in F1, F2, F3.
     assert (I : forall l x, existsb (Pos.eqb s) l = false -> In x l -> x <> s).
     { intros l x E Hx ->. assert (T : existsb (Pos.eqb s) l = true) by (apply existsb_exists; exists s; exact (conj Hx (Pos.eqb_refl _))). congruence. }
@@ -147,7 +148,7 @@ Section FORM.
   Lemma off_mid : forall g g1 b, (forall ch' b' z, b' <> b -> Mem.load ch' g1 b' z = Mem.load ch' g b' z) -> Pobjc g1 -> StepFree.sfr G g g1 ->
     (forall id x, Genv.find_symbol G id = Some x -> In id [OLP._gObjectPool; OLP._gObjectListArray; surface_load._gTimeStopState] -> x <> b) -> mid_ok g g1.
   Proof using Hp.
-    intros g g1 b LO P1 Sf N. pose proof (N _ _ Hp ltac:(cbn [In]; tauto)) as Np. split; [ exact P1 | split; [ | split; [ | split; [ | exact Sf ] ] ] ].
+    clear Hk. intros g g1 b LO P1 Sf N. pose proof (N _ _ Hp ltac:(cbn [In]; tauto)) as Np. split; [ exact P1 | split; [ | split; [ | split; [ | exact Sf ] ] ] ].
     - intros la' Hl'. refine (UnloadRows.rings_off pool la' g g1 b LO _ _); apply not_eq_sym; [ exact Np | exact (N _ _ Hl' ltac:(cbn [In]; tauto)) ].
     - intros j. unfold OW.ld32. rewrite !OW.CM.load_eq. exact (LO _ _ _ Np).
     - unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [bt |] eqn:Hb; [ | reflexivity ].
@@ -211,9 +212,10 @@ Section FORM.
     assert (HVo : forall g g1, Mem.unchanged_on (fun b o => b = pool /\ oc + OW.O_CMD <= o < oc + OW.O_CMD + 40) g g1 -> BhvStep.Vo lp pool oc g st0 -> BhvStep.Vo lp pool oc g1 st0).
     { intros g' g1' U' V'. refine (PostKeep.vo_un lp pool oc g' g1' st0 _ U' V'). destruct Hst0 as (s & <- & I). exact (PollKeep.vm_depth s I). }
     pose proof (fun g' la' rs' HX' Sl' R' => proj1 (HXr g' la' rs' HX' Sl' R')) as HXr'.
+    assert (Q1 : v_s st0 <> OW.HSTARS) by (rewrite E0; exact (proj1 ff_no)). assert (Q2 : v_s st0 <> OW.MARIOS) by (rewrite E0; exact (proj2 ff_no)).
     destruct (NS.spawn_step_g lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gs go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st Hst HXs HXr' HVo HXn
                 m k mdl OW.COINFS bf t m' vr (or_introl n12) (proj2 (CS.js_g lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m) HJ) Hk Sbf fs_kid
-                (fun _ => conj eq_refl (conj ltac:(rewrite E0; discriminate) ltac:(rewrite E0; discriminate))) Ev) as (J' & i & Ei & Ci & _ & Lc).
+                (fun _ => conj eq_refl (conj Q1 Q2)) Ev) as (J' & i & Ei & Ci & _ & Lc).
     split; [ exact (proj1 (CS.js_g lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m') J') | exists i ].
     exact (conj Ei (conj (proj1 Ci) (conj Ci Lc))).
   Qed.
@@ -245,8 +247,8 @@ Section FORM.
     rewrite (CS.gl_pool lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st g m Mint16signed k OW.O_RTYPE HJ) in Lt by (unfold OW.O_RTYPE; cbn [size_chunk]; lia).
     rewrite (CS.gl_pool lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st g m Mint32 k OW.O_RINFO HJ) in Li by (unfold OW.O_RINFO; cbn [size_chunk]; lia).
     pose proof (UnloadRows.pool_safe lp bm bc0 oc0 SafeB g pool (proj1 HP) (proj2 (proj2 (proj2 (proj2 (proj2 HP))))) Hp) as Sp.
-    pose proof (proj1 (proj2 (proj2 (PostKeep.lcs lp bm bc0 oc0 SafeB HSafeB_scr HSafeB_gsv g HP)))) as Sv.
-    pose proof (proj2 (proj2 (proj2 (PostKeep.lcs lp bm bc0 oc0 SafeB HSafeB_scr HSafeB_gsv g HP)))) as Sc.
+    pose proof (mwf_real_safe_valid lp bm bc0 oc0 SafeB g (proj2 (proj2 (proj1 HP)))) as Sv.
+    pose proof (fun b ofs b' o' Hb L => mwf_real_chase_step lp bm bc0 oc0 SafeB g b ofs b' o' (proj2 (proj2 (proj1 HP))) Hb L) as Sc.
     assert (Vb : Mem.valid_block g b).
     { apply Sv. refine (Sc pool (Ptrofs.repr (oc + OW.O_RINFO)) b o Sp _). cbn [Mem.loadv]. rewrite Ptrofs.unsigned_repr; [ exact Li | ].
       unfold OW.O_RINFO, OW.OSZ, OW.NSLOT in *. change Ptrofs.max_unsigned with 4294967295. lia. }
@@ -276,9 +278,9 @@ Section FORM.
     intros _ _. pose proof HJ as (_ & _ & _ & _ & Hgn & _). exact (Plt_Ple_trans _ _ _ (CS.vsg lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st g m _ _ HJ Hp) Hgn).
   Qed.
   Lemma u_st : forall m ch b z v m1, Ple nb0 b -> Mem.store ch m b z v = Some m1 -> Mem.unchanged_on (fun b _ => Plt b nb0) m m1.
-  Proof using Type. intros m ch b z v m1 Hb S. apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros o _ H. unfold Plt, Ple in *. lia. Qed.
+  Proof using Type. clear E0. intros m ch b z v m1 Hb S. apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros o _ H. unfold Plt, Ple in *. lia. Qed.
   Lemma u_fr : forall m b lo hi m1, Ple nb0 b -> Mem.free m b lo hi = Some m1 -> Mem.unchanged_on (fun b _ => Plt b nb0) m m1.
-  Proof using Type. intros m b lo hi m1 Hb F. apply (Mem.free_unchanged_on _ _ _ _ _ _ F). intros o _ H. unfold Plt, Ple in *. lia. Qed.
+  Proof using Type. clear E0. intros m b lo hi m1 Hb F. apply (Mem.free_unchanged_on _ _ _ _ _ _ F). intros o _ H. unfold Plt, Ple in *. lia. Qed.
   Lemma nb_al : forall m lo hi m1 b, J m -> Mem.alloc m lo hi = (m1, b) -> Ple nb0 b.
   Proof using Type. intros m lo hi m1 b (g & Hn & _) A. rewrite (Mem.alloc_result _ _ _ _ _ A). exact Hn. Qed.
   Lemma rng : 0 <= oc /\ oc + 608 <= 4294967295. Proof using Hk. clear - Hk. unfold OW.NSLOT, OW.OSZ in *. lia. Qed.

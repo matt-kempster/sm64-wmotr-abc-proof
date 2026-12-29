@@ -91,7 +91,13 @@ Section RUN.
       destruct o as [ | | | [ [ro rt] | ] ]; try exact I; [ | apply cst_any; intros _ | ]; intros mf F; change (blocks_of_env G (PTree.set OB._filler (bp, tarray tuchar 4) empty_env)) with [(bp, 0, 4)] in F; cbn [Mem.free_list] in F;
         (destruct (Mem.free m2 bp 0 4) as [m3 |] eqn:Fr; [ injection F as <-; exact (Jfr _ _ _ _ _ J2 N1 Fr) | discriminate F ]). }
     clearbody Post. unfold OB.f_bhv_1up_interact. cbn [fn_body fn_params].
-    evs. stp. stp. stp. cur (Jcu _ J1). stp. gl. ldu.
+    evs. stp. stp. stp. cur (Jcu _ J1). stp. intros ? _ vo _. evs. stp. intros vr1 m2 C. apply (TrigNat.col_same lp H12) in C. subst m2. evs.
+    apply wp_if_any; evs; [ | stp; exact (PJ _ _ _ J1) ].
+    stp. stp. intros bg Sg. evs.
+    callee Fps m2 EV.
+    pose proof (CoinRun.snd_run lp H12 J Jsn _ _ _ _ _ _ _ J1 (fun P => Logic.I) (ex_intro _ _ Sg) EV) as J2. clear EV.
+    stp. stp. stp. intros gb Hs v3 L3. evs. stp. intros gb' Hs' v4 L4.
+    rewrite Hs in Hs'. injection Hs' as <-. rewrite L3 in L4. injection L4 as <-. evs. stp.
     idtac.
   Admitted.
   Theorem up_run : forall m t m' vr, J m -> eval_funcall function_entry2 G m (Internal OB.f_bhv_1up_loop) [] t m' vr -> J m'.
