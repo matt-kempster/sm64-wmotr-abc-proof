@@ -766,6 +766,7 @@ proofs/WMotRRequiresA/Unwired/BitSat.v
 proofs/WMotRRequiresA/Unwired/MarioLoopJ.v
 proofs/WMotRRequiresA/Unwired/MarioCall.v
 proofs/WMotRRequiresA/Unwired/MarioTail.v
+proofs/WMotRRequiresA/Unwired/MarioTurnW.v
 proofs/WMotRRequiresA/CamStep.v
 proofs/WMotRRequiresA/CamPlayTab.v
 proofs/WMotRRequiresA/CamPlay.v
