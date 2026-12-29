@@ -147,4 +147,5 @@ proofs/PinLastWall.v
 proofs/PinLanding.v
 proofs/PinLate.v
 proofs/PinShift.v
+proofs/PinFeed.v
 proofs/MainTheorem.v

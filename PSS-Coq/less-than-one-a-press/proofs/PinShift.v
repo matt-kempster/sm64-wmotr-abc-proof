@@ -144,15 +144,15 @@ Definition leave dx dz (p:option pos) :=
    | _,_ => None end
  | _ => None end.
 Definition dir table a := nth_error (F.dirs table) (RoryCosine.bin a).
-(** The final air input adds +10 sideways. Slide input is either
-    centered or supplied at full strength relative to stored yaw. *)
-Definition line table x z v yaw mag turn (extra:bool) :=
+(** Parameterize the incoming sideways component. Airborne butt slide
+    uses zero. Ordinary freefall may add up to ten. *)
+Definition with_side table x z v side yaw mag turn (extra:bool) :=
  match dir table yaw,dir table (yaw+16384),dir table turn,L.ground true x z with
  | Some (Init_float32 a,Init_float32 c), Some (Init_float32 b,Init_float32 e),
    Some (Init_float32 i,Init_float32 j), Some h =>
    let start:=if L.clear x h z then Some (x,h,z) else None in
-   let u:=AirSteering.component a b v (single_int 10) in
-   let w:=AirSteering.component c e v (single_int 10) in
+   let u:=AirSteering.component a b v side in
+   let w:=AirSteering.component c e v side in
    let r:=O.rot u w mag i in
    let s:=Float32.sub w (Float32.mul (Float32.mul (Float32.mul r mag) i) O.turn) in
    let loss:=O.factor mag j in
@@ -164,6 +164,7 @@ Definition line table x z v yaw mag turn (extra:bool) :=
    let q:=hop dx dz start in
    leave dx dz (if extra then drift false dx dz (drift true dx dz q) else q)
  | _,_,_,_ => None end.
+Definition line table x z v := with_side table x z v (single_int 10).
 Definition examples t :=
  line t (word 1152829440) (word 3308232192) (word 1106546524) (-19712) D.one 0 true =
    Some (1152778200,3304248159,3308027904,1107344031) /\
