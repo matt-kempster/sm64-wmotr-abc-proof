@@ -32,13 +32,14 @@ Most important first.
 1. **The whole-frame theorems rest on unproved rows, and rows of this kind have been false before.** GOAL 2
    (`wmotr_noA_height_bound_linked12`), its star form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1
    (`noA_never_flying_frame_linked12`) are proved *from* the same list of open rows. A theorem with a false
-   premise is empty. No row is known to be false today. The last three false parts were found by reading on
+   premise is empty. No row is known to be false today. The last four false parts were found by reading on
    2026-12-28, and each is repaired by a fact the invariant now carries:
    - the water splash (`bhvWaterSplash`) stands at y = -11000 or has not run yet, so it spawns no droplet;
    - an object Mario touches that runs `bhvPoleGrabbing` is not one of the high poles, even before its script
      has marked it as a pole;
    - the walking 1-Up, the 1-Up in the pole and the wing cap are at y >= -9000, and that 1-Up's spawner at
-     y >= -8191, so none of them falls below the level and spawns a bubble.
+     y >= -8191, so none of them falls below the level and spawns a bubble;
+   - an object that runs `bhvCannon` also has that behavior pointer, so its action 6 is within its own table.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
    update, Mario's included (13 native call sites, and 9 scripts' whole updates), and the camera's effect on Mario's
@@ -347,6 +348,8 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     no hidden star present is not a phantom any more: `ObjWorld.hsl_ok` keeps an active one in the list.
   - Mario's update must keep his object's y within the bound and spawn none of the water-effect
     objects. WMotR has no water, but that step is not proved.
+  - The cannon base must keep its action inside its table. That was false for an object running `bhvCannon`
+    with the exclamation box's behavior pointer (6 actions, not 7); `ObjWorld.fix_at` now excludes it.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
 - **Mario and a free slot that looks like a pole** (found 2026-12-27, by reading; repaired): the invariant now
