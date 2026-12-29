@@ -99,9 +99,10 @@ Section SLOT.
     pose proof (PreKeep.h_sym lp pool k0 Hpool Hole _ g gh C1) as Ls.
     pose proof (PreKeep.h_dyn lp pool k0 Hpool Hole _ g gh C1) as Ld.
     assert (Owh : OW.obj_w G bm gh).
-    { refine (HH.obj_w_hole g gh G pool k0 Kh KTh Kfb HRD TyH _ _ Hpool bm _ _ _ _ _ _ Hring _ _ How).
+    { refine (HH.obj_w_hole g gh G pool k0 Kh KTh Kfb HRD TyH _ _ _ Hpool bm _ _ _ _ _ _ Hring _ _ How).
       - rewrite <- LP. exact HDn.
       - rewrite <- LP. exact HPa.
+      - intros la' rs' j Sl R Hj L. rewrite <- LP in L. exact (HPn la' rs' j Sl R Hj L).
       - intros id b _ Hn Hs. apply (Ls id b Hs). intros ->. vm_compute in Hn. discriminate Hn.
       - intros Cso Cls. apply (GsfrKeep.surf_obj_own G pool g gh); [ | exact Ld | | exact Cls | exact Cso ].
         + intros id b Hid Hs. apply (Ls id b Hs).

@@ -426,20 +426,16 @@ Section NV.
 End NV.
 
 (* ---------------------------------------------------------------------- *)
-(* THE 27 OPEN native_res SITES, CLASSED (computed: reference closures of  *)
+(* THE 19 OPEN native_res SITES, CLASSED (computed: reference closures of  *)
 (* the generated ASTs, and nat_tab).                                       *)
-(*  A 19 reach allocate_object (bhv_yellow_coin_init only names its       *)
-(*    script, whose loop spawns). NativeSpawn.spawn_step_f does the spawn *)
+(*  A 14 reach allocate_object. NativeSpawn.spawn_step_f does the spawn    *)
 (*    itself; what is left is each body's other stores. Their stored      *)
-(*    values are done for 5 (tab_vals), not for the other 14              *)
-(*    (obj_set_hitbox copies words from a table not known SafeB; the      *)
-(*    exclamation box calls through a table).                             *)
-(*  B 3 spawn nothing, values done; what is left is the footprint:         *)
-(*    bhv_init_room and bhv_pole_init (special scripts; both SFR'-clean    *)
-(*    since 2026-12-25), bhv_1up_hidden_in_pole_trigger_loop (stores into  *)
-(*    another slot).  (bhv_idle_water_wave_loop: NativeBulk.)             *)
-(*  C 5 spawn nothing, values open: bhv_red_coin_init, bhv_normal_cap_init,*)
-(*    bhv_1up_loop, bhv_cannon_base_loop, load_object_collision_model.     *)
+(*    values are done for 3 (tab_vals), not for the other 11.             *)
+(*  B 2 spawn nothing, values done; what is left is the footprint:         *)
+(*    bhv_pole_init, bhv_1up_hidden_in_pole_trigger_loop (stores into      *)
+(*    another slot).                                                       *)
+(*  C 3 spawn nothing, values open: bhv_normal_cap_init, bhv_1up_loop,     *)
+(*    load_object_collision_model.                                         *)
 (* ---------------------------------------------------------------------- *)
 Definition val_in (vt : list NvTab.vent) (f : ident) : bool :=
   existsb (fun en => let '(f', _, p) := en in Pos.eqb f' f && p) vt.
@@ -447,5 +443,5 @@ Lemma open_classes :
   (let vt := NvTab.vt_of NvTab.vt0 nat_tab in
    let c := map (fun x => (NativeSweep.reach "allocate_object"%string (snd x), val_in vt (snd x))) NativeSweep.open_sites in
    let n := fun a b => List.length (filter (fun p => Bool.eqb (fst p) a && Bool.eqb (snd p) b) c) in
-   (n true true, n true false, n false true, n false false)) = (5, 14, 3, 5)%nat.
+   (n true true, n true false, n false true, n false false)) = (3, 11, 2, 3)%nat.
 Proof. vm_compute. reflexivity. Qed.
