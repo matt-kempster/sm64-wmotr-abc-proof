@@ -6,7 +6,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors Linking.
 From SM64.Generated Require surface_load object_list_processor behavior_script object_helpers behavior_actions behavior_data.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve.
-From SM64.Proofs Require AudioBodies SaveFileBody.
+From SM64.Proofs Require AudioBodies.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjLoop ObjDroplet NativeSpawn NativeBulk NativeRun NativeXf CoinRun UnloadRows.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfVerts SurfRead LidReal.
 Import ListNotations.
@@ -22,14 +22,8 @@ Module CR := CoinRun.
 Lemma dm_scf : (prog_defmap BA.prog) ! BA._spawn_coin_in_formation = Some (Gfun (Internal BA.f_spawn_coin_in_formation)). Proof. vm_compute. reflexivity. Qed.
 
 (* spawn_coin_in_formation: the position (into the local pos), then the spawn *)
-Definition POS : statement := match fn_body BA.f_spawn_coin_in_formation with
-  | Ssequence a (Ssequence b (Ssequence c (Ssequence d (Ssequence f _)))) => Ssequence a (Ssequence b (Ssequence c (Ssequence d f))) | _ => Sskip end.
-Definition SPAWN : statement := match fn_body BA.f_spawn_coin_in_formation with
-  | Ssequence _ (Ssequence _ (Ssequence _ (Ssequence _ (Ssequence _ s)))) => s | _ => Sskip end.
-Definition pos_st (lv _ : expr) : bool := match SaveFileBody.groot_l lv, access_mode (typeof lv) with
-  | Some g, By_value Mint32 => Pos.eqb g BA._pos | _, _ => false end.
-Lemma pos_chk : AudioBodies.lw_chk (fun _ _ => true) pos_st (fun _ _ _ => false) POS = true.
-Proof. vm_compute. reflexivity. Qed.
+Definition pos_st (lv _ : expr) : bool := match lv with
+  | Ederef (Ebinop Oadd (Evar g (Tarray (Tint I32 Signed _) _ _)) (Econst_int _ (Tint I32 Signed _)) _) (Tint I32 Signed _) => Pos.eqb g BA._pos | _ => false end.
 
 Section RUN.
   Variable lp : Clight.program.
@@ -69,30 +63,57 @@ Section RUN.
   Qed.
 
   (* a statement of the position part keeps J *)
-  Lemma wp_pos : forall e s (Q : post) L m, (forall b ty, e ! BA._pos = Some (b, ty) -> NEW b) -> e ! BA._pos <> None ->
-    AudioBodies.lw_chk (fun _ _ => true) pos_st (fun _ _ _ => false) s = true -> J m ->
-    (forall o m1, J m1 -> Q o [] m1) -> wp G e s Q L m.
+  Definition gset (id : ident) (a : expr) : bool := if Pos.eqb id BA._onGround then match a with Econst_int _ _ => true | _ => false end else true.
+  Lemma wp_pos : forall e s (Q : post) L m gg, (forall b ty, e ! BA._pos = Some (b, ty) -> NEW b) -> e ! BA._pos <> None ->
+    AudioBodies.lw_chk gset pos_st (fun _ _ _ => false) s = true -> J m -> fnd L BA._onGround = Some (Vint gg) ->
+    (forall o m1 g1, J m1 -> Q o [(BA._onGround, Vint g1)] m1) -> wp G e s Q L m.
   Proof using Jlo1.
-    intros e s Q L m HN He C HJ HQ le t le' m' out A X. exists []. split; [ intros x v F; discriminate F | ]. apply HQ.
-    refine (proj1 (AudioBodies.lw_walk G e J (fun _ => True) (fun _ _ => true) pos_st (fun _ _ _ => false) _ _ _ _ _ _ _ _ _ _ _ X eq_refl C I HJ)).
-    - intros; exact I.
-    - intros lv rhs le0 m0 t0 le1 m1 out0 E _ Y HJ0. unfold pos_st in E. destruct (SaveFileBody.groot_l lv) as [g |] eqn:Eg; [ | discriminate E ].
-      inv Y. match goal with L : eval_lvalue _ _ _ _ lv _ _ _ |- _ => rename L into Lv end.
-      assert (Nb : NEW loc).
-      { TODO_groot }
+    intros e s Q L m gg HN He C HJ Lg HQ le t le' m' out A X.
+    unshelve refine (let WALKED := AudioBodies.lw_walk G e J (fun le0 => exists g, le0 ! BA._onGround = Some (Vint g)) gset pos_st (fun _ _ _ => false) _ _ _ _ _ _ _ _ _ _ _ X eq_refl C (ex_intro _ gg (A _ _ Lg)) HJ in _); cycle 3.
+    1: { destruct WALKED as (Jm & g1 & Eg). exists [(BA._onGround, Vint g1)]. split; [ | exact (HQ _ _ g1 Jm) ].
+      intros x v F. cbn [fnd] in F. destruct (Pos.eqb_spec x BA._onGround) as [-> | N]; [ injection F as <-; exact Eg | discriminate F ]. }
+    - intros id a le0 m0 w E (g0 & Eg) _ HE. unfold gset in E. destruct (Pos.eqb_spec id BA._onGround) as [-> | N].
+      + destruct a; try discriminate E. inv HE; [ eexists; apply PTree.gss | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
+      + exists g0. rewrite PTree.gso by congruence. exact Eg.
+    - intros lv rhs le0 m0 t0 le1 m1 out0 E _ Y HJ0. unfold pos_st in E. 
+      destruct lv as [ | | | | | | a ty | | | | | | | ]; try discriminate E. destruct a as [ | | | | | | | | | op a1 a2 tr | | | | ]; try discriminate E.
+      destruct op; try discriminate E. destruct a1 as [ | | | | g ta | | | | | | | | | ]; try discriminate E.
+      destruct ta as [ | | | | | ta n0 aa | | | ]; try discriminate E. destruct ta as [ | i0 s0 a0 | | | | | | | ]; try discriminate E.
+      destruct i0; try discriminate E. destruct s0; try discriminate E.
+      destruct a2 as [ ic ti | | | | | | | | | | | | | ]; try discriminate E. destruct ti as [ | i1 s1 a1 | | | | | | | ]; try discriminate E.
+      destruct i1; try discriminate E. destruct s1; try discriminate E. destruct ty as [ | i2 s2 a2 | | | | | | | ]; try discriminate E.
+      destruct i2; try discriminate E. destruct s2; try discriminate E. apply Pos.eqb_eq in E. subst g.
+      inv Y. cbn [typeof] in *.
+      match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
+      match goal with L : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => inv L; [ | match goal with L2 : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L2 end ] end.
+      match goal with L : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv L end.
+      match goal with L : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv L; [ | congruence ] end.
+      match goal with L : e ! _ = Some _ |- _ => pose proof (HN _ _ L) as Nb end.
+      match goal with D : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in D; inv D; try match goal with Q : access_mode _ = _ |- _ => discriminate Q end end.
+      match goal with S : sem_binary_operation _ _ _ _ _ _ _ = Some (Vptr ?l _) |- _ => cbn [typeof] in S;
+        match type of S with sem_binary_operation _ _ (Vptr ?l0 _) _ ?ix _ _ = _ =>
+          assert (El : l = l0) by (destruct ix; try (cbn in S; discriminate S); cbn in S; congruence); subst l; clear S end end.
       match goal with X : assign_loc _ _ _ _ _ _ _ _ |- _ => inversion X; subst end.
-      + match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => exact (Jlo1 _ _ _ _ _ _ HJ0 Nb S) end.
-      + match goal with C0 : access_mode _ = By_copy |- _ => rewrite C0 in E; discriminate E end.
-      + match goal with X0 : store_bitfield _ _ _ _ _ _ _ _ _ _ |- _ => inversion X0; subst end.
-        match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => exact (Jlo1 _ _ _ _ _ _ HJ0 Nb S) end.
+      all: try match goal with C0 : access_mode _ = By_copy |- _ => discriminate C0 end.
+      match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => exact (Jlo1 _ _ _ _ _ _ HJ0 Nb S) end.
     - intros ? ? ? ? ? ? ? ? ? E. discriminate E.
   Qed.
 
   Ltac cur H := let bc := fresh "bc" in let Hb := fresh "Hb" in let v := fresh "v" in let Lv := fresh "Lv" in intros bc Hb v Lv;
     let Q := fresh "Q" in pose proof (eq_trans (eq_sym Hb) Hgo) as Q; injection Q as ->; clear Hb;
     pose proof (eq_trans (eq_sym Lv) H) as Q; injection Q as ->; clear Lv; evs.
-  Ltac s16 := let v := fresh "v" in let Ec := fresh "Ec" in
-    lazymatch goal with |- cst _ ?v0 tint tshort _ => destruct v0; try (cbn [cst tshort]; intros v Ec; discriminate Ec); evs end.
+  Ltac s16 := lazymatch goal with |- forall _ : val, cst _ _ _ _ _ => intros ? | _ => idtac end;
+    match goal with |- cst _ ?x _ _ _ => destruct x; try (let w := fresh "w" in let Ec := fresh "Ec" in intros w Ec; cbn in Ec; discriminate Ec) end; evs.
+
+  Ltac ug := unfold vK at 1; rewrite PTree.gso, PTree.gempty by discriminate; evs.
+  Ltac lda := intros ? _; evs.
+  Ltac sj H := let mm := fresh "mm" in let S := fresh "S" in intros mm S; ofs S;
+    match type of S with Mem.store _ _ _ ?z _ = _ => replace z with (oc + 332) in S by num end;
+    stp; cbn [outcome_switch]; split; [ reflexivity | exact (Jac _ _ _ H S) ].
+  (* oAction++, then the break *)
+  Ltac inc H := stp; stp; cur (Jcu _ H); stp; stp; cur (Jcu _ H); stp; stp; lda; stp; split; [ reflexivity | ]; evs;
+    match goal with |- context [bop _ _ Oadd _ _ ?x _ _] => destruct x end;
+    try (let r := fresh "r" in let Er := fresh "Er" in intros r Er; cbn in Er; discriminate Er); evs; sj H.
 
   Lemma scf_run : forall m v1 v2 t m' vr, J m -> eval_funcall function_entry2 G m (Internal BA.f_spawn_coin_in_formation) [v1; v2] t m' vr -> J m'.
   Proof using All.
@@ -105,19 +126,44 @@ Section RUN.
     assert (HN : forall b ty, (PTree.set BA._pos (bp, tarray tint 3) empty_env) ! BA._pos = Some (b, ty) -> NEW b)
       by (intros b ty E; rewrite PTree.gss in E; injection E as <- _; exact N1).
     assert (He : (PTree.set BA._pos (bp, tarray tint 3) empty_env) ! BA._pos <> None) by (rewrite PTree.gss; discriminate).
-    assert (PJ : forall o L m2, J m2 -> (o = Out_normal \/ o = Out_break \/ o = Out_continue \/ o = Out_return None) -> Post o L m2).
+    assert (PJ : forall o L m2, J m2 -> True -> Post o L m2).
     { intros o L m2 J2 Ho. unfold Post, retQ. cbn [fn_return BA.f_spawn_coin_in_formation].
-      destruct Ho as [-> | [-> | [-> | ->]]]; try exact I; intros mf F; unfold blocks_of_env in F; cbn in F;
+      destruct o as [ | | | [ [ro rt] | ] ]; try exact I; [ | apply cst_any; intros _ | ]; intros mf F; change (blocks_of_env G (PTree.set BA._pos (bp, tarray tint 3) empty_env)) with [(bp, 0, 12)] in F; cbn [Mem.free_list] in F;
         (destruct (Mem.free m2 bp 0 12) as [m3 |] eqn:Fr; [ injection F as <-; exact (Jfr1 _ _ _ _ _ J2 N1 Fr) | discriminate F ]). }
-    unfold BA.f_spawn_coin_in_formation. cbn [fn_body fn_params].
-    TODO
+    clearbody Post. unfold BA.f_spawn_coin_in_formation. cbn [fn_body fn_params].
+    Ltac prt := apply wp_seq; eapply wp_pos; [ eassumption | eassumption | vm_compute; reflexivity | eassumption | reflexivity | intros o mx ? Jx; cbv beta ].
+    evs. stp. stp. stp. stp.
+    do 3 (prt; destruct o as [ | | | oo ]; [ | | | apply PJ; [ exact Jx | destruct oo as [ [] | ]; tauto ] ]; [ apply PJ; [ exact Jx | tauto ] | apply PJ; [ exact Jx | tauto ] | clear dependent m1; rename mx into m1; rename Jx into J1 ]).
+    stp. intros ?. apply cond_any; [ | stp; apply PJ; [ exact J1 | tauto ] ].
+    stp. stp. stp. stp. lda. stp. stp. lda. stp. stp. lda. stp. stp. ug. cur (Jcu _ J1).
+    stp. ug. s16. s16. s16. s16. repeat pcast. intros b Sb. repeat pcast. callee Frel m2 EV.
+    destruct (rel_cf _ _ _ _ _ _ _ _ _ _ J1 Sb EV) as (k & -> & Kr & J2 & K2). clear EV.
+    assert (Kb : 0 <= k * OW.OSZ /\ k * OW.OSZ + 608 <= 4294967295) by (unfold OW.OSZ, OW.NSLOT in *; lia).
+    unfold OW.slot_v. stp. stp. split; [ reflexivity | ]. evs. intros m3 S.
+    ofs S. match type of S with Mem.store _ _ _ ?z _ = _ => replace z with (k * OW.OSZ + 248) in S by num end.
+    apply PJ; [ exact (proj1 (Jst _ k 248 Mint32 (Vint _) _ J2 K2 eq_refl (fun P => I) S)) | tauto ].
   Qed.
 
   Theorem form5_run : forall m t m' vr, J m -> eval_funcall function_entry2 G m (Internal BA.f_bhv_coin_formation_loop) [] t m' vr -> J m'.
   Proof using All.
     intros m t m' vr HJ H. fstart BA.f_bhv_coin_formation_loop.
     refine (wp_mid _ _ _ _ (fun (o : outcome) (_ : lenv) (m1 : mem) => o = Out_normal /\ J m1) _ _ _ _ _).
-    2: { intros o L1 m1 (-> & J1). apply (wp_weak _ _ _ _ _ [] _ (CR.lsub_nil _)). TODO }
-    TODO
+    2: { intros o L1 m1 (-> & J1). apply (wp_weak _ _ _ _ _ [] _ (CR.lsub_nil _)).
+      stp. stp. cur (Jcu _ J1). stp. stp. cur (Jcu _ J1). stp. stp. lda. stp. apply bop_any; intros ?. s16. intros w Ew; cbn in Ew; injection Ew as <-. callee Frs m2 EV. unfold Post; evs. exact (Jrs _ _ _ _ _ J1 EV). }
+    stp. stp. cur (Jcu _ HJ). stp. stp. intros v5 _. apply wp_switch; [ exact Hcenv | ]; evs. intros n _.
+    unfold select_switch. cbn [select_switch_case select_switch_default].
+    destruct (zeq 0 n); [ | destruct (zeq 1 n); [ | destruct (zeq 2 n) ] ]; cbn [seq_of_labeled_statement].
+    - stp. stp. stp. stp. cur (Jcu _ HJ). stp. stp. lda. stp. apply bop_any; intros ?. apply cond_any; [ | stp; stp; cbn [outcome_switch]; split; [ reflexivity | exact HJ ] ].
+      stp. stp. stp.
+      match goal with |- wp _ _ _ _ ?L _ => refine (wp_loop _ _ (fun _ m0 => J m0) _ _ _ L _ HJ _) end.
+      intros L m1 J1. apply (wp_weak _ _ _ _ _ [] _ (CR.lsub_nil _)).
+      stp. stp. intros ci. apply bop_any; intros ?. apply cond_any; stp; [ | inc J1 ].
+      stp. stp. cur (Jcu _ J1). stp. stp. lda. stp. intros ?. apply bop_any; intros ?. apply bop_any; intros ?. intros ? _.
+      apply cond_any; stp; [ | stp; intros ?; apply bop_any; intros ?; exact J1 ].
+      stp. cur (Jcu _ J1). stp. stp. lda. stp. intros ?. apply cst_any; intros ?. apply cst_any; intros ?. callee Fscf m2 EV. pose proof (scf_run _ _ _ _ _ _ J1 EV) as J2.
+      stp. intros ?. apply bop_any; intros ?. exact J2.
+    - stp. stp. stp. stp. cur (Jcu _ HJ). stp. stp. lda. stp. apply bop_any; intros ?. apply cond_any; [ inc HJ | stp; stp; cbn [outcome_switch]; split; [ reflexivity | exact HJ ] ].
+    - stp. stp. stp. stp. cur (Jcu _ HJ). stp. split; [ reflexivity | ]. evs. sj HJ.
+    - stp. cbn [outcome_switch]. split; [ reflexivity | exact HJ ].
   Qed.
 End RUN.
