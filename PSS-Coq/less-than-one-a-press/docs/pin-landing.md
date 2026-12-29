@@ -81,7 +81,7 @@ The missing part is a fast freefall heading west and downhill above 1541. Among 
 
 For live projected support at Y ≤ −1450 the mesh bound gives X ≤ 2378. At yaw −24368 with forward speed 290…512 and sideways speed from −10 to +10, Rocq bounds each ordinary freefall velocity contribution by −202 in X. All corrections to that sum, including wall pushes and position rounding, must be counted separately. Reaching the first supplied X after five such updates therefore needs at least **810.428** eastward correction. Even allowing yaw −25088…−7680 requires 700.428. The second start after four fixed-heading updates needs at least **629.21484375**. These are conditional displacement bounds. They leave different prior headings, other actions and later changes of direction open.
 
-A useful next check is to find a late turn into westward freefall, then test the landing directly. Matching the charge and all 43 braking updates is unnecessary for this finish.
+The [late turn study](pin-late.md) obtained the correct facing above 1541 and, separately, the exact landing coordinates and action on 1220 through controller inputs. The speed gap remains. The working finish skips all 43 braking updates.
 
 ## Reproduction
 

@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Controller touchdown at Rory’s corner](pin-late.md)** The alternative to T11 now has controller access to the precise landing position and action on 1220. The fastest exact match tested was +54.160, facing −28708. A separate run obtains the desired −24368 above 1541. The known +301.629 finish still needs a supplied approach. The current high-speed drops from 982 move uphill and lack a late turn in the modeled falls.
+
 **[Skipping the charge at Rory’s corner](pin-landing.md)** From three supplied airborne starts, JP controller inputs collect the box star directly via 1220 → 894 and 1050 → airborne butt slide → 1585 → freefall. This alternative skips T11. The closest working landing is 3.701 units from Approach B. The remaining issue is getting into the fast westward and downhill freefall. The ordinary straight approaches covered by the new Rocq bounds need hundreds of units of eastward correction.
 
 **[Rory’s alternative to T11, the final turn](pin-last-wall.md)** The 894 → 1050 pair can reproduce two known releases when Mario is already braking on floor 1220. The lower-speed example begins at X 1460, Z −2782, +301.628540 and yaw −24368. Across 606 static walls per edition, Rocq excludes direct access to both new starts by one upper turn and straight ground travel under explicit heading and displacement limits. None of 8,907,210 sampled wall-exit comparisons matched the six motion fields. A different approach or action remains open. No emulator testing was used in this study.

@@ -3,7 +3,7 @@
 From Coq Require Import List Bool ZArith Lia Reals Lra.
 From compcert Require Import AST Floats Integers.
 From PSS.Proofs Require Import Source Mesh RailGate Brake868 EarlyGround InsideRail
- T11Ground T11Facing AirSteering Flight1191 WallOrders PinLastWall PinLanding.
+ T11Ground T11Facing AirSteering Flight1191 WallOrders PinSpeed PinLastWall PinLanding.
 Import ListNotations PSSMesh.
 Module PinLate.
 Module B := Brake868.
@@ -157,7 +157,29 @@ Proof.
  - destruct (Z_le_gt_dec n 2);[assumption|]. assert (3<=IZR n) by (apply IZR_le;lia). lra.
  - destruct (Z_le_gt_dec n 15);[assumption|]. assert (16<=IZR n) by (apply IZR_le;lia). lra.
 Qed.
+(** At the matching controller touchdown on 1220, how far must the
+    first uncorrected slide quarter travel to reach 1050? The lateral
+    wall projects onto Z and height. Allow 0.01 extra in Z. *)
+Definition corner d := PinLastWall.local_mesh d /\
+ forall z v c, finite32 z -> real32 z= -2851777/1024 ->
+ finite32 v -> 0<=real32 v<=512 -> finite32 c -> -1<=real32 c<=1 ->
+ let q:=real32 (PinSpeed.move z v c) in
+ ((exists x y w, EarlyGround.projected PinLastWall.lateral x y w /\
+                 q<=w+1/100) -> 1007/10 < -(real32 v*real32 c)) /\
+ (q<= -2834+1/100 -> 19717/100 < -(real32 v*real32 c)).
+Lemma first_quarter d : PinLastWall.local_mesh d -> corner d.
+Proof.
+ intro H. split; [exact H|]. intros z v c Z0 A V S C T.
+ destruct (PinSpeed.step z v c Z0 ltac:(lra) V S C T) as [_ U].
+ unfold PinSpeed.grade in U. cbv zeta. split.
+ - intros (x&y&w&(a&b&c0&A1&B1&C1&D&E&F&G)&W).
+   pose proof (B.linear_bounds B.z PinLastWall.lateral _ _ _ A1 B1 C1 D) as R.
+   change (B.value B.z PinLastWall.lateral a b c0=w) in G.
+   rewrite G in R. destruct R as [_ R]. change (w<= -2810) in R. lra.
+ - lra.
+Qed.
 Definition boundary :=
+ corner InsideRail.jp /\ corner InsideRail.us /\
  AirSteering.air_code=true /\ WallOrders.both /\
  PinLanding.exact_direction T11Facing.jp /\ PinLanding.exact_direction T11Facing.us /\
  obstruction InsideRail.jp /\ obstruction InsideRail.us /\
@@ -165,6 +187,8 @@ Definition boundary :=
 Theorem checked : boundary.
 Proof.
  destruct both as [J U].
+ split;[exact (first_quarter _ (proj1 PinLastWall.local_jp))|].
+ split;[exact (first_quarter _ (proj1 PinLastWall.local_us))|].
  split;[exact AirSteering.air_code_ok|]. split;[exact WallOrders.both_checked|].
  split;[split;vm_compute;reflexivity|]. split;[split;vm_compute;reflexivity|].
  split;[exact (no_wall _ J)|]. split;[exact (no_wall _ U)|].
