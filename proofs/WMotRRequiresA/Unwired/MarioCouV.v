@@ -69,7 +69,7 @@ Theorem slot_run_n : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (In
   In st vm_tab -> v_s st = S0 -> BX.Vo lp pool oo m0 st -> cur m0 -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) ->
   (forall m, fr PRg m0 m -> act_kept m0 m -> PRE m0 m -> IST (v_i st) m) ->
   exists st' bF le m3 t3 le3 m6 out, In st' vm_tab /\ v_s st' = S0 /\ ISTx (v_i st') m3 /\ BX.Vo lp pool oo m3 st'
-    /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m'.
+    /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m' /\ BX.ext st'.
 Proof.
   intros m0 t m' vr st H Hst HQ HV Lc gv I0. destruct BX.cou_nofv as (N1 & N2 & N3).
   apply (f_equal (@Some _)) in HQ.   (* inv would substitute S0 away *)
@@ -113,13 +113,13 @@ Proof.
   destruct (BX.copyin lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg _ _ _ _ _ _ st Y1 (bw_o _ _ _ _ _ (Ibw _ _ I1)) V1 Hst) as (_ & HVc & Uc).
   pose proof (Icu _ _ _ Uc I1) as I2.
   assert (Lp : forall le mx tx le' mz out, exec_stmt function_entry2 G (PTree.set BS._filler (bF, tarray tuchar 4) empty_env) le mx BX.DLOOP tx le' mz out ->
-    VM mx st -> IST (v_i st) mx -> out = Out_normal /\ exists st', In st' vm_tab /\ v_s st' = S0 /\ VM mz st' /\ ISTx (v_i st') mz).
+    VM mx st -> IST (v_i st) mx -> out = Out_normal /\ exists st', In st' vm_tab /\ v_s st' = S0 /\ VM mz st' /\ ISTx (v_i st') mz /\ BX.ext st').
   { intros lx mx tx ly mz ox Y V I. apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N2) in Y.
     destruct (BX.dloop lp bco pool oo Npg bcc Hcc Nbp Nbg bco Npg INV INVx QL (fun s l1 s' Is Qs Hs Hin => tab_s s l1 s' Is Qs Hs Hin)
-      (fun s m HI => conj (bw_s _ _ _ _ _ (Ibw _ _ HI)) (bw_c _ _ _ _ _ (Ibw _ _ HI))) Rows _ _ _ _ _ _ Y st Hst HQ V I) as (-> & st' & A & B & C & D & _).
-    split; [ reflexivity | exact (ex_intro _ st' (conj A (conj B (conj C D)))) ]. }
+      (fun s m HI => conj (bw_s _ _ _ _ _ (Ibw _ _ HI)) (bw_c _ _ _ _ _ (Ibw _ _ HI))) Rows _ _ _ _ _ _ Y st Hst HQ V I) as (-> & st' & A & B & C & D & E).
+    split; [ reflexivity | exact (ex_intro _ st' (conj A (conj B (conj C (conj D E))))) ]. }
   apply RA.seq_inv in Y2 as [(r3 & re3 & rm3 & r4 & Y3 & Y4) | (Y3 & Xn)]; [ | exfalso; exact (Xn (proj1 (Lp _ _ _ _ _ _ Y3 HVc I2))) ].
-  destruct (Lp _ _ _ _ _ _ Y3 HVc I2) as (_ & st' & Hst' & HQ' & HV2 & X2). clear Lp.
+  destruct (Lp _ _ _ _ _ _ Y3 HVc I2) as (_ & st' & Hst' & HQ' & HV2 & X2 & Xe). clear Lp.
   apply RA.seq_inv in Y4 as [(r5 & re5 & rm5 & r6 & Y5 & Y6) | (Y5 & Xn)]; [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y5 eq_refl)) ].
   apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N3) in Y5.
   destruct (BX.copyout lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg _ _ _ _ _ _ st' Y5 (Xcur _ _ X2) HV2 Hst') as (_ & V3 & U3).
@@ -127,7 +127,7 @@ Proof.
   match goal with Hf : Mem.free_list ?M _ = Some ?R |- _ => rename Hf into HF; rename M into m6 end.
   apply fr_frees in HF.
   assert (FF : fr (fun b _ => b = bF) m6 m') by (eapply fr_impl; [ | exact HF ]; intros b z _ [E | []]; symmetry; exact E).
-  do 8 eexists. split; [ exact Hst' | split; [ exact HQ' | split; [ exact (Xpf _ _ _ U3 X2) | split; [ exact V3 | split; [ exact Y6 | split; [ exact HnF | exact FF ] ] ] ] ] ].
+  do 8 eexists. split; [ exact Hst' | split; [ exact HQ' | split; [ exact (Xpf _ _ _ U3 X2) | split; [ exact V3 | split; [ exact Y6 | split; [ exact HnF | exact (conj FF Xe) ] ] ] ] ] ].
 Qed.
 End RUN.
 End SLOTN.
@@ -246,7 +246,7 @@ Theorem mario_couv : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (In
   In st vm_tab -> v_s st = MARIOS -> BX.Vo lp pool oo m0 st -> cur m0 -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) ->
   (forall m, fr (PRg pool k0) m0 m -> act_kept pool k0 m0 m -> SM.PRE lp pool bcc k0 m0 m -> QA m /\ QB m) ->
   exists st' bF le m3 t3 le3 m6 out, In st' vm_tab /\ v_s st' = MARIOS /\ QB m3 /\ BX.Vo lp pool oo m3 st'
-    /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m'.
+    /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m' /\ BX.ext st'.
 Proof.
   intros m0 t m' vr st Ev I E V C Gv I0.
   refine (slot_run_n lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 MARIOS IS ISx is_cu (fun _ => Bpf) (fun _ m H => bw_o _ _ _ _ _ (Wbw m (Bqw m H))) is_bw MC.tab_sm rows m0 t m' vr st Ev I E V C Gv _).

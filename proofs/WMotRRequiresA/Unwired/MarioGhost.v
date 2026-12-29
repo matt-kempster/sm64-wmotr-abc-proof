@@ -159,12 +159,13 @@ Theorem turn_ghost : forall le t1 le' m2 out t2 m3 vr3 p, MR.MID lp bm bc oc0 Sa
   le ! OLP._particleFlags = Some (Vint p) ->
   exec_stmt function_entry2 G empty_env le m' MarioTurn.RAW t1 le' m2 out ->
   eval_funcall function_entry2 G m2 (Internal OLP.f_copy_mario_state_to_object) [] t2 m3 vr3 ->
-  exists x, Pobjc x /\ Mem.nextblock x = Mem.nextblock m3 /\ Mem.unchanged_on (BhvStep.Pfr pool oo bcc) x m3 /\ BhvStep.nvB scr x m3.
+  exists x, Pobjc x /\ Mem.nextblock x = Mem.nextblock m3 /\ Mem.unchanged_on (BhvStep.Pfr pool oo bcc) x m3 /\ BhvStep.nvB scr x m3
+    /\ exists st0, In st0 BhvVM.vm_tab /\ BhvVM.v_s st0 = OW.MARIOS /\ BhvStep.Vo lp pool oo x st0.
 Proof using All.
   intros le t1 le' m2 out t2 m3 vr3 p Mi Lp X1 X2.
   assert (Rk0 : 0 <= k0 < OW.NSLOT) by (eapply MC.rk0; exact C).
   destruct (MC.turn_x lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hls Hdma Hdma_anim Hsq Hsqf SV pool la fl bpg gol gmo bco bcc bnp bsp Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Ssp PB no so k0 rs m0 m m' vs t vr C Ev RV
-    le t1 le' m2 out t2 m3 vr3 Mi X1 X2) as (R3 & x & Rx & W & (Nx & N1 & N2)).
+    le t1 le' m2 out t2 m3 vr3 Mi X1 X2) as (R3 & x & Rx & W & (Nx & N1 & N2 & Vx)).
   exists x. destruct act_phi as (Ok & Ph & Ad).
   assert (T3 : forall P, SM P m' m3) by (intros P; exact (sm_t P _ _ _ (raw_nv P G _ _ _ _ _ _ p X1 Lp) (copy_nv P G _ _ _ _ X2))).
   assert (Tx : forall P : block -> Prop, (forall b, scr b -> P b) -> SM P m' x).
@@ -184,7 +185,7 @@ Proof using All.
       rewrite (Kp _ _ _ _ Hmo ltac:(vm_compute; discriminate)) in Lg. rewrite (Kp _ _ _ _ Hbm ltac:(vm_compute; discriminate)) in Lb.
       exact (eq_trans Lb (eq_trans (eq_sym Lg) Qm)).
   - apply (unch_back (MC.HOLE pool k0) scr _ m3 x Rx (conj N2 (eq_sym Nx))). intros b z (_ & H) (Eb & D). apply H. split; [ exact Eb | unfold OW.O_CMD, OW.O_STK; lia ].
-  - exact N2.
+  - exact (conj N2 Vx).
 Qed.
 End SYMS.
 End ROW.

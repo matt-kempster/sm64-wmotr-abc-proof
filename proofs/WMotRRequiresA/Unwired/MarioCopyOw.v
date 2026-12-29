@@ -116,7 +116,8 @@ Proof using.
     + destruct Ff as (b1 & S1 & L). apply Pos.eqb_eq in Qf. subst s1. eexists. split; [ exact L | split; [ discriminate | exact (Sc _ S1) ] ].
     + destruct Ff as (c & L). eexists. split; [ exact L | split; [ discriminate | exact I ] ].
 Qed.
-Definition NVx (m2 x : mem) : Prop := Mem.nextblock x = Mem.nextblock m2 /\ BhvStep.nvB (BhvStep.scr_b lp) m2 x /\ BhvStep.nvB (BhvStep.scr_b lp) x m2.
+Definition NVx (m2 x : mem) : Prop := Mem.nextblock x = Mem.nextblock m2 /\ BhvStep.nvB (BhvStep.scr_b lp) m2 x /\ BhvStep.nvB (BhvStep.scr_b lp) x m2
+  /\ exists st0, In st0 BhvVM.vm_tab /\ BhvVM.v_s st0 = OW.MARIOS /\ BhvStep.Vo lp pool oo x st0.
 Theorem ghost_x : forall m2, SurfXf.fr RAWS m' m2 -> (exists y, Mem.load Mfloat32 m2 pool (oo + 164) = Some (Vsingle y) /\ Yok y) ->
   exists x, SurfXf.fr HOLE m2 x /\ OW.obj_w G bm x /\ NVx m2 x.
 Proof using All.
@@ -139,8 +140,18 @@ Proof using All.
     rewrite (SurfXf.fr_load _ _ _ _ _ _ R2 Vp) by (intros i Hi (_ & D); cbn [size_chunk] in Hi; lia).
     apply (EmaKeep.own G bm pool k0 m m' F Rk0 Lo d Mint32). unfold MN.VMC in Id. cbn [In] in Id. unfold FfKeepCheck.own_cells.
     repeat (destruct Id as [<- | Id]; [ inl | ]). destruct Id. }
+  assert (Lx : forall d v, LVC st0 d -> Mem.load Mint32 g pool (oo + d) = Some v -> Mem.load Mint32 x pool (oo + d) = Some v).
+  { intros d v Hd L. pose proof Hd as Hd1. apply (spl_ld m2 g pool (oo + 460) len Mint32);
+      [ destruct Hd1 as [-> | [-> | (n & Rn & ->)]]; lia | cbn [size_chunk]; unfold len; destruct Hd1 as [-> | [-> | (n & Rn & ->)]]; lia | exact L | ].
+    destruct (RV st0 I0 Es0 (ex_intro _ g (conj Rg Hg)) d Hd) as (w & Lw & _). exists w. rewrite (Lm d Hd). exact Lw. }
+  assert (Vx : BhvStep.Vo lp pool oo x st0).
+  { destruct (proj1 (proj2 Hg)) as ((b & Sb & L1) & L2 & Fr). split; [ exists b; exact (conj Sb (Lx 460 _ (or_introl eq_refl) L1)) | split; [ exact (Lx 464 _ (or_intror (or_introl eq_refl)) L2) | ] ].
+    intros n f Hnf. pose proof (proj1 (nth_error_Some (BhvVM.v_k st0) n) ltac:(rewrite Hnf; discriminate)) as D. pose proof (Fr n f Hnf) as Ff.
+    assert (Hd : LVC st0 (468 + 4 * (Z.of_nat (List.length (BhvVM.v_k st0)) - 1 - Z.of_nat n))) by (right; right; eexists; split; [ | reflexivity ]; lia).
+    replace (oo + OW.O_STK + 4 * (Z.of_nat (List.length (BhvVM.v_k st0)) - 1 - Z.of_nat n)) with (oo + (468 + 4 * (Z.of_nat (List.length (BhvVM.v_k st0)) - 1 - Z.of_nat n))) in Ff |- * by (unfold OW.O_STK; lia).
+    destruct f; cbn [OW.frame_ok] in Ff |- *; [ destruct Ff as (b1 & S1 & L); exists b1; exact (conj S1 (Lx _ _ Hd L)) | destruct Ff as (c & L); exists c; exact (Lx _ _ Hd L) ]. }
   assert (Nx : NVx m2 x).
-  { split; [ reflexivity | split; [ apply spl_nv | apply spl_nv' ]; intros q Hq; destruct (Cv q Hq) as (d & Hd & Bd) ].
+  { split; [ reflexivity | split; [ apply spl_nv | split; [ apply spl_nv' | exact (ex_intro _ st0 (conj I0 (conj Es0 Vx))) ] ]; intros q Hq; destruct (Cv q Hq) as (d & Hd & Bd) ].
     - destruct (vo_words g st0 I0 Es0 (proj1 (proj2 Hg)) d Hd) as (v & L & N & O). exact (word_bytes _ _ _ _ _ L N O q Bd).
     - destruct (RV st0 I0 Es0 (ex_intro _ g (conj Rg Hg)) d Hd) as (v & L & N & O). rewrite <- (Lm d Hd) in L. exact (word_bytes _ _ _ _ _ L N O q Bd). }
   assert (Rh : SurfXf.fr HOLE m2 x) by (refine (SurfXf.fr_impl _ _ _ _ _ (spl_fr m2 g pool (oo + 460) len)); intros b q _ (Eb & D); split; [ exact Eb | unfold len in D; lia ]).
@@ -149,9 +160,7 @@ Proof using All.
   { apply (SurfXf.fr_trans _ _ m2); [ refine (SurfXf.fr_impl _ _ _ _ _ R2) | refine (SurfXf.fr_impl _ _ _ _ _ Rh) ]; intros b q _ (Eb & D); (split; [ exact Eb | lia ]). }
   assert (V2 : Mem.valid_block m2 pool) by exact (SurfXf.fr_valid _ _ _ _ R2 Vp).
   refine (MarioOwn.ema_ow lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m m' HA Q Rk0 E F U g x st0 Es0 Rg Hg Rx Dp _ Gl Snp W (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H50))))))) _).
-  - intros d v Hd L. pose proof Hd as Hd1. apply (spl_ld m2 g pool (oo + 460) len Mint32);
-      [ destruct Hd1 as [-> | [-> | (n & Rn & ->)]]; lia | cbn [size_chunk]; unfold len; destruct Hd1 as [-> | [-> | (n & Rn & ->)]]; lia | exact L | ].
-    destruct (RV st0 I0 Es0 (ex_intro _ g (conj Rg Hg)) d Hd) as (w & Lw & _). exists w. rewrite (Lm d Hd). exact Lw.
+  - exact Lx.
   - exists y. split; [ | exact Yy ]. rewrite <- Ly. apply (SurfXf.fr_load _ _ _ _ _ _ Rh V2). intros i Hi (_ & D). cbn [size_chunk] in Hi. change O_POSY with 164 in Hi. lia.
 Qed.
 
