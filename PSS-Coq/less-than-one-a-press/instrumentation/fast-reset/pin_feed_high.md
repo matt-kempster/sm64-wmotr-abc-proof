@@ -1,5 +1,7 @@
 # Can the fast returns climb high enough?
 
+**[Updated check on 1244](../../docs/climb1244.md)** This is the original generous screen. The first-update takeoff check allows at most three supported quarters before the drop. With one ordinary rebound it tightens the starting heights to −1222.08 and −875.08. The +282.200378 below is an estimate that already includes the favorable slope.
+
 The two things Mario needs happen on different parts of the slide. The highest recorded point while still carrying at least 285 speed magnitude is Y **−1772.410**. The [backward calculation](pin_feed_inverse.md) needs support above Y −906 for the aligned landing, or above −559 for the cheaper freefall landing. Even allowing several upward steps before that support, these starts don't connect in the calculator.
 
 The [scan](pin_feed_high.cpp) uses 15,254,833 saved and projected starts in six files, plus the overlapping 402,571-row [return bank](return_bank.h). These are input variants, with repeats. Only individual examples have a JP replay. Each start continues in first-person deceleration under [motion.h](../late-1042/search/motion.h) to the first fall, unsupported movement, speed cutoff or sample 4100. Quarter positions include the proposals before collision resolution. The speed comparison below uses only update boundaries.

@@ -105,7 +105,7 @@ The left post leads to a real reset at +209.188 on 985 and another launch beyond
 
 Skipping Rory’s charge works from a supplied freefall. The controller can bypass the rail and steer. In the measured upper crossing, even 25 optimally accelerated ordinary air updates can only reach +122.228432, far short of the two-reset target.
 
-**Next test**  Look for an earlier source of speed or a new landing that changes the flight. Keep the direct freefall above 1541 separate from the route to 1510. The speed ceiling belongs to one approach.
+**Next test**  For the 1541 landing, work back from the elevated rebound floors. A direct first-slide launch on 1244 starts too low, even if Mario can turn there. Check whether an earlier landing can preserve speed and put him near a rebound. Keep the route to 1510 separate.
 
 [The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [Past the end of the rail on 544](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1584) · [Back in the air after one landing on 1040](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1040) · [A second bounce before wall 1191](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1502) · [The long flight to 1494](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1494) · [Over 1494 and onto the outer rail](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1173) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033) · [Turning in the air off 1025](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1025) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
@@ -129,7 +129,7 @@ The longer supported approach to the +315.642700 exit narrows to 1041 or 1045 un
 
 A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.
 
-**Next test**  Look upstream for an action change that puts Mario in freefall while he is still moving toward the box. The [edge and timer checks](near-finish.md) rule out the ordinary +26 punch release under the modeled steering limits. A closer release, a new collision or a different source of lift would reopen this approach.
+**Next test**  Look upstream for an action change that puts Mario in freefall while he is still moving toward the box. The edge and timer checks rule out the ordinary +26 punch release under the modeled steering limits. A closer release, a new collision or a different source of lift would reopen this approach.
 
 [The finish platform](https://pss-route-wiki.tra38.chatgpt.site/#spot/rollout) · [The platform lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/stored) · [One ground pound beside the box](https://pss-route-wiki.tra38.chatgpt.site/#spot/onez) · [A second pound from the box top](https://pss-route-wiki.tra38.chatgpt.site/#spot/twoz) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [A slide kick after the break](https://pss-route-wiki.tra38.chatgpt.site/#spot/rebound) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 

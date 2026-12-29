@@ -1,5 +1,7 @@
 # Can floor 982 deliver the shifted landing?
 
+**[Floor 1244 follow-up](climb1244.md)** The +282.200 estimate below already grants the full slope boost. At the recorded velocity the best hypothetical slide gives +273.650. A first-update takeoff anywhere on 1244 with at most one ordinary rebound also falls short of both height requirements. The earlier height screen below allows an extra supported quarter.
+
 **The fast returns from floor 982 have enough speed near the corner. They travel in the wrong direction.** A direct drop that already points at the patch runs into a different problem. Mario cannot descend fast enough before leaving it. An earlier airborne turn or a rebound gives him more time, but the remaining approaches in the calculator need him much higher up the road.
 
 [Guardrail overview](rory-pin.md) · [Quarter-one pair](pin-shift.md) · [Where to press Z](box-star.md) · [Rocq](../proofs/PinFeed.v)

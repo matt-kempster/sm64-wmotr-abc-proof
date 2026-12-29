@@ -150,4 +150,6 @@ proofs/PinShift.v
 proofs/PinFeed.v
 proofs/BoxStar.v
 proofs/NearFinish.v
+proofs/Slide1244.v
+proofs/Climb1244.v
 proofs/MainTheorem.v

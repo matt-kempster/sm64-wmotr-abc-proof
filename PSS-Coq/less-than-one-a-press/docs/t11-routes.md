@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Why a turn on floor 1244 won’t reach Rory’s landing](climb1244.md)** The JP replay reaches +277.784 on 3711, locked in deceleration. Even allowing any incoming speed and heading, an immediate slide launch with at most one ordinary rebound starts at least 19.92 units too low for either current flight to 1541. An extra landing or another source of lift remains open.
+
 **[Why the 8.097 pass stays too low](near-finish.md)** The closest early departure in this screen is sample 3831. Even at the best heading, its 48-update allowance calls for more than +123.814 launch speed under the calculator assumptions. The recorded slide has +101.931.
 
 **[BBMaths’ ground-pound target](box-star.md)** Judge the position just before pressing Z. The low, stationary finish needs Y −4424 to below −4370 and a rounded horizontal distance below 117 under the ordinary pickup clock. The controller pass on floor 1805 is 60 short vertically. The [floor 982 return to Rory’s corner](pin-feed.md) remains open, with a new direct-flight exclusion and separate speed requirements for the elevated approaches.
