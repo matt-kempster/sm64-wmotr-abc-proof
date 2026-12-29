@@ -613,10 +613,10 @@ Proof.
            apply in_or_app; left. apply in_app_or in H as [H | [E | H]]; apply in_or_app;
              [ left; exact H | exfalso; exact (Nx (eq_sym E)) | right; exact H ]. }
     intros j Hj. pose proof (Nn j Hj) as Nj.
-    apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | | exact (Cfix j (Inw j Hj)) ].
+    apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | | | exact (Cfix j (Inw j Hj)) ].
     + intros id _. exact (runs_u ge pool k m m' Ku j Nj id).
-    + intros x R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
-      rewrite (Ku Mint32 x OW.O_CMD) in R by ks. exact R.
+    + intros x R. rewrite RU in R. exact R.
+    + intros x R. rewrite RU in R. exact R.
     + intros _ a Ha. rewrite <- !Z.add_assoc. apply (SK pool k m m' Ku j Nj);
         unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; ks.
     + apply (SK pool k m m' Ku j Nj); ks.

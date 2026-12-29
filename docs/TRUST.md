@@ -352,6 +352,7 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     listed object runs the star's script, a red coin's parent that runs it
     is listed, and that parent is never Mario. Checked at the start,
     kept by the proved code; the red coin's init, which stores that parent, is one of the open calls.
+    Nor is Mario the parent of a coin formation's spawner (`ObjWorld.fix_at`), which writes into its parent.
   - Mario's update must keep his object's y within the bound and spawn none of the water-effect
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must keep its action inside its table. That was false for an object running `bhvCannon`
