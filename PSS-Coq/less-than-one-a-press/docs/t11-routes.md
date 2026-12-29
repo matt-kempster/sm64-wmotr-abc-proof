@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Rory’s corner with the smaller wall check](pin-shift.md)** The calculator found a +291.016 flight to the box’s hit area after a 1585 rebound. Landing position has some room, but facing and sideways velocity are tight. The arch approach can catch both walls on the first quarter and still fail to get off the road. The faster landing is supplied.
+
 **[Controller touchdown at Rory’s corner](pin-late.md)** The alternative to T11 now has controller access to the precise landing position and action on 1220. The fastest exact match tested was +54.160, facing −28708. A separate run obtains the desired −24368 above 1541. The known +301.629 finish still needs a supplied approach. The current high-speed drops from 982 move uphill and lack a late turn in the modeled falls.
 
 **[Skipping the charge at Rory’s corner](pin-landing.md)** From three supplied airborne starts, JP controller inputs collect the box star directly via 1220 → 894 and 1050 → airborne butt slide → 1585 → freefall. This alternative skips T11. The closest working landing is 3.701 units from Approach B. The remaining issue is getting into the fast westward and downhill freefall. The ordinary straight approaches covered by the new Rocq bounds need hundreds of units of eastward correction.

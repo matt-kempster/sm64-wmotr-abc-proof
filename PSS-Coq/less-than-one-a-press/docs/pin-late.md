@@ -1,5 +1,7 @@
 # The late turn over 1541
 
+**[Follow-up on quarter one](pin-shift.md)** Changing three of the last five air inputs in the calculator brings the pair forward to quarter one. The new movement bounds explain why the additional wall contact still matters. The JP results below refer to the original inputs.
+
 **We can make the turn. We can also land at the exact spot where the box-star replay works. Those are still two separate runs.** In both I used JP Wafel, Kieran’s opening and inherited A. The castle approach is prepared outside the level. From the PSS window warp onward the game gets controller inputs only. No new A press occurs.
 
 [Rory’s guardrail](rory-pin.md) · [Working pickup from supplied freefall](pin-landing.md) · [JP replays](../instrumentation/fast-reset/pin_arch_jp.py) · [Rocq](../proofs/PinLate.v)

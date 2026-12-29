@@ -1,5 +1,7 @@
 # Rory Coughlan’s guardrail pin on Princess’s Secret Slide
 
+**[Earlier contact by landing farther downhill](pin-shift.md)** The calculator gets both walls on quarter one at +57.394 from a modified arch approach. The second catch keeps Mario on the road. Rocq bounds that approach and verifies local launches down to a supplied +30.57. A separate +291.016 line reaches the box geometrically from 576 integer positions. Controller access and the pickup remain open.
+
 **[Late turn above 1541](pin-late.md)** Eight JP controller sequences reproduce the exact X, Y, Z and landing action of the closest prepared pickup. The fastest of these lands at +54.160 and yaw −28708. Of 65,536 launch sticks, all that touched both walls stayed grounded. A separate arch turn lands on 1541 facing −24368 at +30.747. Rocq bounds the first wall contact and rules out the screened late turns under explicit movement and correction bounds. The box star remains open from normal entry.
 
 **[Freefall into the corner](pin-landing.md)** A JP replay from a supplied fall lands on 1220 at X 1464, Z −2786, +301.628540 and yaw −24368. Mario uses the automatic slide, catches 894 and 1050 once, takes off on the second quarter and collects the box star with inherited A. This skips all 43 braking updates of Approach B. Rocq checks the local landing and launch, and shows how to aim the launch stick for any stored slide yaw. Finding the incoming flight from normal entry remains open.
