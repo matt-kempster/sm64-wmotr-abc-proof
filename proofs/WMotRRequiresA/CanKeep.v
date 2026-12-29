@@ -591,5 +591,3 @@ Section CKEEP.
         rewrite <- !Z.add_assoc in Kf |- *. rewrite Lq; [ exact Kf | | ]; clear - Lt D8; unfold OW.O_CMD, OW.O_STK; lia.
   Qed.
 End CKEEP.
-Lemma can_open : forallb (fun x => existsb (NativeSweep.site_eqb x) TurnTab.row_sites) can_sites = true.
-Proof. vm_compute. reflexivity. Qed.

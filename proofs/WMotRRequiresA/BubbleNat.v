@@ -274,8 +274,6 @@ Definition SOOe : ident * (list kd * kd) := (OH._spawn_object_at_origin, ([KO; K
 Definition bub_s := Eval vm_compute in srt (SOOe :: NativeOwn2.TE3) OB.f_bhv_object_bubble_loop [].
 Definition BUB : ident := OB._bhv_object_bubble_loop.
 Definition bub_sites : list NativeSweep.site := [(behavior_data._bhvObjectBubble, 13%nat, BUB)].
-Lemma bub_open : forallb (fun x => existsb (NativeSweep.site_eqb x) TurnTab.row_sites) bub_sites = true.
-Proof. vm_compute. reflexivity. Qed.
 
 Section BKEEP.
   Variable lp : Clight.program.

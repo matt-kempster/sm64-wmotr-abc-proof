@@ -62,6 +62,9 @@ Section SLOT.
   Hypothesis HDn : Mem.load Mfloat32 g1 pool (k0 * OW.OSZ + HITBOX_DOWN_OFF) = Some (Vsingle Float32.zero).
   Hypothesis HPa : Mem.load Mint32 g1 pool (k0 * OW.OSZ + OW.O_PARENT) = Some (Vint Int.zero)
     \/ OW.slot_node pool (Mem.load Mint32 g1 pool (k0 * OW.OSZ + OW.O_PARENT)).
+  Hypothesis HPn : forall la rs j, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs ->
+    0 <= j < OW.NSLOT -> Mem.load Mint32 g1 pool (k0 * OW.OSZ + OW.O_PARENT) = Some (OW.slot_v pool j) ->
+    OW.runs G pool g j OW.MARIOS = false /\ (OW.runs G pool g j OW.HSTARS = true -> In j (concat rs)).
   Hypothesis HFl : OW.flg_at G pool g k0 -> OW.flg_at G pool g1 k0.
 
   Notation gh := (RR.gh pool k0 g g1 bcc).
@@ -244,11 +247,14 @@ Section EXIT.
     Mem.load Mint32 m1 pool (oc + 304) = Mem.load Mint32 m pool (oc + 304) \/ Mem.load Mint32 m1 pool (oc + 304) = Some (Vint (Int.repr 16)) ->
     Mem.load Mfloat32 m1 pool (oc + 520) = Some (Vsingle Float32.zero) ->
     Mem.load Mint32 m1 pool (oc + 104) = Some (Vint Int.zero) \/ OW.slot_node pool (Mem.load Mint32 m1 pool (oc + 104)) ->
+    (forall g la rs j, GPo g -> GR g m -> Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs ->
+       0 <= j < OW.NSLOT -> Mem.load Mint32 m1 pool (oc + 104) = Some (OW.slot_v pool j) ->
+       OW.runs G pool g j OW.MARIOS = false /\ (OW.runs G pool g j OW.HSTARS = true -> In j (concat rs))) ->
     (forall f, Mem.load Mint32 m pool (oc + 140) = Some (Vint f) -> Int.and f OW.MOVES = Int.zero ->
        exists f', Mem.load Mint32 m1 pool (oc + 140) = Some (Vint f') /\ Int.and f' OW.MOVES = Int.zero) ->
     (forall l st', succs st = Some l -> In st' l -> INV st' m1) /\ BhvStep.vmc G bcc pool oc m1 st.
   Proof using All.
-    intros st m m1 Es Hst HI HV U1 NV1 HTy HDn HPa HFl.
+    intros st m m1 Es Hst HI HV U1 NV1 HTy HDn HPa HPn HFl.
     destruct (RR.red_open lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X Hred st m Es HI) as (Hn & Hc & g & (HP & HVg & HX) & Hgr).
     pose proof (Mem.unchanged_on_nextblock _ _ _ U1) as L1.
     assert (Vp : Mem.valid_block g pool) by exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hp).
@@ -283,6 +289,8 @@ Section EXIT.
       rewrite (F1 Mint32 304), <- (F0 Mint32 304) by (cbn [size_chunk]; lia). exact HTy. }
     { change HITBOX_DOWN_OFF with 520. rewrite F1 by lia. exact HDn. }
     { change OW.O_PARENT with 104. rewrite F1 by (cbn [size_chunk]; lia). exact HPa. }
+    { intros la rs j Sl R Hj L. change OW.O_PARENT with 104 in L. rewrite F1 in L by (cbn [size_chunk]; lia).
+      exact (HPn g la rs j (conj HP (conj HVg HX)) Hgr Sl R Hj L). }
     { intros Fg s Hs R. pose proof (HH.runs_d g g1 G pool k) as Rd.
       assert (R0 : OW.runs G pool g k s = true).
       { unfold OW.runs, OW.ld32 in R |- *. rewrite CM.load_eq in R |- *. rewrite <- R. f_equal.

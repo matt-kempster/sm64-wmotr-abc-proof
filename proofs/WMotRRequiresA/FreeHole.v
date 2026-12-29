@@ -535,15 +535,21 @@ Section GK.
       apply (OW.pca_ok_ext ge pool m m' rs rs); [ | exact Cpca ]. intros k Hk P. assert (Nk : k <> k0) by (destruct P as [P | P]; rewrite runs_d in P; [ exact (ne_of_runs k _ P ltac:(k6)) | exact (ne_of_runs k _ P ltac:(k6)) ]). 
       split; [ exact Hk | split; [ exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P) | apply Kd; sd ] ].
     - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
+      destruct Cfix as (Cfix & Cstp). split.
+      2: { apply (OW.star_par_ext ge pool m m' rs rs); [ | | intros j Hj _; exact Hj | | intros j Hj _; exact Hj | exact Cstp ].
+           - intros j. rewrite runs_d. exact (fun H => H).
+           - intros j. rewrite runs_d. exact (fun H => H).
+           - intros k Hk R. rewrite runs_d in R. split; [ exact Hk | split; [ exact R | apply Kd; sd ] ]. }
       intros k Hk. destruct (Z.eq_dec k k0) as [-> | Nk].
       { destruct (Cfix k0 Hk) as (F1 & F2 & F3 & F4 & F5). split; [ | split; [ | split; [ | split ] ] ].
         - rewrite !runs_d, (R0 OW.BOXS ltac:(k6)), (R0 OW.LIDS ltac:(k6)). intros [E | E]; discriminate E.
-        - intros s Es R. exfalso. rewrite runs_d in R. destruct Es as [-> | ->]; rewrite R0 in R; first [ discriminate R | k6 ].
-        - intros R j Hj L. rewrite runs_d in R |- *. apply (F3 R j Hj). rewrite <- L. symmetry. apply Kd; sd.
+        - intros s Es R. exfalso. rewrite runs_d in R. destruct Es as [-> | [-> | ->]]; rewrite R0 in R; first [ discriminate R | k6 ].
+        - intros R j Hj L. rewrite runs_d in R. rewrite !runs_d. apply (F3 R j Hj). rewrite <- L. symmetry. apply Kd; sd.
         - rewrite runs_d, (R0 OW.REDS ltac:(k6)). intros E. discriminate E.
         - apply OW.sink_other. intros s Hs. rewrite runs_d. exact (Rs s Hs). }
-      apply (OW.fix_at_ext ge pool m m' k); [ | | | | | | | exact (Cfix k Hk) ].
+      apply (OW.fix_at_ext ge pool m m' k); [ | | | | | | | | exact (Cfix k Hk) ].
       + intros id _. apply runs_d.
+      + intros j. rewrite runs_d. exact (fun H => H).
       + intros j. rewrite runs_d. exact (fun H => H).
       + intros _ a Ha. rewrite <- !Z.add_assoc. apply Kd; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sd.
       + apply Kd; sd.

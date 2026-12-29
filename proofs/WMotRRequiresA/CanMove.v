@@ -710,7 +710,7 @@ Section MV.
   Proof.
     pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C)).
     rewrite Hpool in S1. injection S1 as <-.
-    exact (proj1 (proj2 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C k0 (Hring la rs S2 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)))) OW.CANS (or_intror eq_refl) RC).
+    exact (proj1 (proj2 (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) k0 (Hring la rs S2 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)))) OW.CANS (or_intror (or_introl eq_refl)) RC).
   Qed.
 
   Lemma m_ow : OW.obj_w G bm g1.

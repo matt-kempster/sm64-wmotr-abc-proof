@@ -677,6 +677,7 @@ proofs/WMotRRequiresA/NativeRunTab.v
 proofs/WMotRRequiresA/NativeOwn.v
 proofs/WMotRRequiresA/NativeXf.v
 proofs/WMotRRequiresA/NativeOwn2.v
+proofs/WMotRRequiresA/NativeObj.v
 proofs/WMotRRequiresA/CanCall.v
 proofs/WMotRRequiresA/CanRun.v
 proofs/WMotRRequiresA/CanMove.v
@@ -703,7 +704,7 @@ proofs/WMotRRequiresA/CoinKeep.v
 proofs/WMotRRequiresA/FreeHole.v
 proofs/WMotRRequiresA/CoinInit.v
 proofs/WMotRRequiresA/CoinYellow.v
-proofs/WMotRRequiresA/Unwired/NearBhv.v
+proofs/WMotRRequiresA/NearBhv.v
 proofs/WMotRRequiresA/Unwired/TrigNat.v
 proofs/WMotRRequiresA/SparkNat.v
 proofs/WMotRRequiresA/CanNat.v

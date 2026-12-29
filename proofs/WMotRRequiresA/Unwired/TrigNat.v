@@ -13,7 +13,7 @@ From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlace LidStep LidMove 
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab NativeVals ObjAlloc ObjLoop
   ObjInv ObjRows StepFree GsfrKeep NativeSweep TurnTab FfWorld LidReal SpawnNv PreKeep.
 From SM64.Proofs.WMotRRequiresA Require StarKeep FreeHole CoinStep CoinMid RedCall.
-From SM64.Proofs.WMotRRequiresA.Unwired Require NearBhv.
+From SM64.Proofs.WMotRRequiresA Require NearBhv.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -228,7 +228,7 @@ Section COIN.
         refine (NB OW.MARIOS _ (HMB g la rs j HP S2 Rg Il R)). vm_compute. discriminate. }
       assert (NHs : OW.runs G pool g j OW.HSTARS = false).
       { destruct (OW.runs G pool g j OW.HSTARS) eqn:R; [ exfalso | reflexivity ].
-        refine (NB OW.HSTARS _ (proj1 (proj2 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C j Il)) OW.HSTARS (or_introl eq_refl) R)). vm_compute. discriminate. }
+        refine (NB OW.HSTARS _ (proj1 (proj2 (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) j Il)) OW.HSTARS (or_introl eq_refl) R)). vm_compute. discriminate. }
       destruct (CS.jsg_put lp H12 bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st Hst0 (ex_intro _ st (conj eq_refl Hst)) HXt g m2 Mint32 pool (j * OW.OSZ + 244) (Vint i) m3 J2)
         as (g3 & _ & J3 & _); [ | | exact S3' | exists g3; exact J3 ].
       - left. split; [ reflexivity | exists j, 244 ]. cbn [size_chunk]. repeat split; lia.
