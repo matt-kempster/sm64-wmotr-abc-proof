@@ -5,12 +5,12 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors Linking.
 From SM64.Generated Require object_list_processor level_update mario behavior_script object_helpers behavior_data obj_behaviors audio_external surface_load.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal.
-From SM64.Proofs Require SpawnInit.
+From SM64.Proofs Require SpawnInit SpawnBodies FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfVerts SurfRead LidReal.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep ClearKeep BhvStep ObjFamily ObjFrame NvTab NativeBulk NativeSpawn NativeRun ObjAlloc
-  ObjInv ObjCensus StepFree NativeSweep SndXc LivesKeep.
-From SM64.Proofs.WMotRRequiresA Require StarKeep FreeHole CoinMid CoinStep CoinRun TrigNat FormNat.
+  ObjInv ObjCensus SpawnRow StepFree NativeSweep SndXc LivesKeep.
+From SM64.Proofs.WMotRRequiresA Require StarKeep FreeHole CoinMid CoinStep CoinRun CoinKeep TrigNat FormNat.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -94,4 +94,128 @@ Section RUN.
     evs. stp. stp. stp. cur (Jcu _ J1). stp. gl. ldu.
     idtac.
   Admitted.
+  Theorem up_run : forall m t m' vr, J m -> eval_funcall function_entry2 G m (Internal OB.f_bhv_1up_loop) [] t m' vr -> J m'.
+  Proof using All.
+    intros m t m' vr HJ H. fstart OB.f_bhv_1up_loop.
+    stp. stp. callee Fint m1 EV. pose proof (int_run _ _ _ _ HJ EV) as J1. clear EV.
+    stp. stp. cur (Jcu _ J1). stp. callee Fvis m2 EV. unfold Post. evs. exact (vis_run _ _ _ _ _ J1 EV).
+  Qed.
 End RUN.
+
+Section UP.
+  Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
+  Hypothesis H12 : linked12 lp.
+  Notation G := (lp_ge lp).
+  Variable bm : block.
+  Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
+  Variables (bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+  Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc0.
+  Hypothesis Hoc0 : oc0 = Ptrofs.zero.
+  Hypothesis HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
+  Hypothesis HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
+  Hypothesis HSafeB_gs : forall x b, CensusV2.mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> SafeB b.
+  Hypothesis HSafeB_syms : SpawnInit.SafeB_syms_ok lp SafeB.
+  Hypothesis HSafeB_snd : forall b, Genv.find_symbol G AX._sSoundRequests = Some b -> ~ SafeB b.
+  Notation Pobjc := (ClearKeep.Pobjc lp bm bc0 oc0 SafeB).
+  Variables (go pool bcc : block) (k : Z).
+  Hypothesis Hgo : Genv.find_symbol G BS._gCurrentObject = Some go.
+  Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
+  Hypothesis Hbcc : Genv.find_symbol G BS._gCurBhvCommand = Some bcc.
+  Hypothesis Hk : 0 <= k < OW.NSLOT.
+  Variables (st0 : vst) (nb0 : block) (X : mem -> Prop).
+  Hypothesis Hst0 : exists s, s = st0 /\ In s vm_tab.
+  Hypothesis HXs : SpawnRow.xsp lp bm bc0 oc0 SafeB pool k X.
+  Hypothesis HXr : forall g la rs, X g -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
+    OW.rings g pool la = Some rs -> In k (concat rs)
+    /\ (ClearKeep.pflag = true -> exists i, (i = 9 \/ i = 11)%nat /\ In k (nth i rs [])).
+  Hypothesis HXt : forall g g1, Pobjc g -> Pobjc g1 ->
+    (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
+    (forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
+    OW.tsa G g1 = OW.tsa G g -> StepFree.sfr G g g1 -> X g -> X g1.
+  Hypothesis HXn : forall g, X g -> StepFree.nr9 G g.
+  Notation oc := (k * OW.OSZ).
+  Notation INV := (ObjInv.INVk lp bm bc0 oc0 SafeB go pool oc bcc st0 nb0 X).
+
+  Section CORE.
+  Variable st : vst.
+  Hypothesis Hst : exists s, s = st /\ In s vm_tab.
+  Hypothesis Fs : FR.free_s (v_s st0) = true.
+  Notation JSg := (CS.JSg lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st).
+  Notation J := (fun m => exists g, JSg g m).
+  Lemma mpc0 : existsb (Pos.eqb (v_s st0)) SK.mpc = false.
+  Proof using Fs.
+    destruct (existsb (Pos.eqb (v_s st0)) SK.mpc) eqn:E; [ exfalso | reflexivity ]. apply existsb_exists in E as (x & Hx & Ex). apply Pos.eqb_eq in Ex. subst x.
+    pose proof (FR.mpc_bad _ Hx) as I. unfold FR.free_s in Fs. apply andb_prop in Fs as [F _]. apply andb_prop in F as [_ F]. apply negb_true_iff in F.
+    assert (T : existsb (Pos.eqb (v_s st0)) OW.sp_scripts = true) by (apply existsb_exists; exists (v_s st0); exact (conj I (Pos.eqb_refl _))). congruence.
+  Qed.
+  Lemma u_snd : forall m ch b z v m1, J m -> CoinMid.snd_ok lp SndXc.ps_globals AX._sSoundRequests ch b v -> Mem.store ch m b z v = Some m1 -> J m1.
+  Proof using All.
+    intros m ch b z v m1 (g & HJ) Ok S. pose proof HJ as (_ & _ & _ & (HP & HV & HX) & _).
+    assert (Hs : exists id, In id (AX._sSoundRequests :: SndXc.ps_globals) /\ Genv.find_symbol G id = Some b).
+    { destruct Ok as [((id & I & Hs) & _) | (Hs & _)]; [ exists id; exact (conj (or_intror I) Hs) | exists AX._sSoundRequests; exact (conj (or_introl eq_refl) Hs) ]. }
+    destruct Hs as (id & I & Hs). pose proof (proj1 (forallb_forall _ _) CoinKeep.sg_ne id I) as N. cbv beta in N.
+    apply andb_prop in N as (N & N3). apply andb_prop in N as (N1 & N2). apply negb_true_iff in N1, N2, N3.
+    pose proof (CS.sneq lp _ _ _ _ Hs Hp N1) as M1. pose proof (CS.sneq lp _ _ _ _ Hs Hgo N2) as M2. pose proof (CS.sneq lp _ _ _ _ Hs Hbcc N3) as M3.
+    destruct (CS.jsg_put lp H12 bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st Hst0 Hst HXt g m ch b z v m1 HJ) as (g1 & _ & J1 & _); [ | | exact S | exists g1; exact J1 ].
+    - right. exact (conj M1 (conj M2 (conj M3 (ex_intro _ id Hs)))).
+    - intros g1 Sg. exact (CoinMid.snd_mid lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv pool Hp SndXc.ps_globals AX._sSoundRequests CoinMid.ps_good CoinKeep.rq_in HSafeB_snd k Hk
+             g g1 ch b z v HP (fun la rs Sl R => proj1 (HXr g la rs HX Sl R)) (SK.rx_S lp pool k st0 (v_s st0) eq_refl mpc0 g HV) Ok Sg).
+  Qed.
+  Lemma u_own : forall m d v m1, J m -> d = 2 \/ d = 116 -> Mem.store Mint16signed m pool (oc + d) v = Some m1 -> J m1.
+  Proof using All.
+    intros m d v m1 (g & HJ) Hd S. pose proof HJ as (_ & _ & _ & (HP & ((b0 & Hb & L) & _) & HX) & _).
+    destruct (CS.jsg_put lp H12 bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st Hst0 Hst HXt g m Mint16signed pool (oc + d) v m1 HJ) as (g1 & _ & J1 & _); [ | | exact S | exists g1; exact J1 ].
+    - left. split; [ reflexivity | exists k, d ]. cbn [size_chunk]. repeat split; lia.
+    - intros g1 Sg. refine (FormNat.slot_mid lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gsv HSafeB_gs go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X Hst0 HXs HXr HXt HXn
+        g g1 k d Mint16signed v (v_s st0) b0 _ Hk Fs Hb L (fun la rs Sl R => proj1 (HXr g la rs HX Sl R)) _ (fun P => Logic.I) Sg HP).
+      destruct Hd as [-> | ->]; reflexivity.
+  Qed.
+  Lemma u_lives : forall m i m1, J m -> Mem.store Mint8signed m bm 173 (Vint i) = Some m1 -> J m1.
+  Proof using All.
+    intros m i m1 (g & HJ) S. pose proof HJ as (_ & _ & _ & (HP & _) & _).
+    assert (N : forall id x, Genv.find_symbol G id = Some x -> Pos.eqb level_update._gMarioStates id = false -> x <> bm)
+      by (intros id x Hx E; exact (not_eq_sym (CS.sneq lp _ _ _ _ Hbm_sym Hx E))).
+    destruct (CS.jsg_put lp H12 bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st Hst0 Hst HXt g m Mint8signed bm 173 (Vint i) m1 HJ) as (g1 & _ & J1 & _); [ | | exact S | exists g1; exact J1 ].
+    - right. exact (conj (not_eq_sym (N _ _ Hp eq_refl)) (conj (not_eq_sym (N _ _ Hgo eq_refl)) (conj (not_eq_sym (N _ _ Hbcc eq_refl)) (ex_intro _ _ Hbm_sym)))).
+    - intros g1 Sg. destruct (LivesKeep.lives_keep lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym Hoc0 HSafeB_syms g g1 i HP Sg) as (P1 & Sf).
+      refine (FormNat.off_mid lp bm bc0 oc0 SafeB pool Hp g g1 bm _ P1 Sf _).
+      + intros ch' b' z' Nb. apply (Mem.load_store_other _ _ _ _ _ _ Sg). left. exact Nb.
+      + intros id x Hx Hi. apply (N id x Hx). cbn [In] in Hi. destruct Hi as [<- | [<- | [<- | []]]]; reflexivity.
+  Qed.
+  Lemma u_ms : forall m gb b o, J m -> Genv.find_symbol G mario._gMarioState = Some gb -> Mem.load Mint32 m gb 0 = Some (Vptr b o) -> b = bm /\ o = Ptrofs.zero.
+  Proof using All.
+    intros m gb b o (g & HJ) Hs L. pose proof HJ as (_ & _ & _ & (HP & _) & _ & U & _). pose proof HP as ((_ & _ & HM) & _).
+    apply (mwf_real_pgms lp bm bc0 oc0 SafeB g gb b o HM Hs). cbn [Mem.loadv]. change (Ptrofs.unsigned Ptrofs.zero) with 0. rewrite <- L. symmetry.
+    apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (CS.vsg lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st g m _ _ HJ Hs)).
+    intros i _. split; [ exact (CS.sneq lp _ _ _ _ Hs Hbcc eq_refl) | intros (E & _); exact (CS.sneq lp _ _ _ _ Hs Hp eq_refl E) ].
+  Qed.
+  Lemma u_low : forall m m1, J m -> Mem.unchanged_on (fun b _ => Plt b nb0) m m1 -> J m1.
+  Proof using All. intros m m1 (g & HJ) U. exists g. exact (proj1 (CS.jsg_low lp bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc st0 nb0 X st g m m1 HJ U)). Qed.
+  Lemma u_run : forall m t m1 vr, J m -> eval_funcall function_entry2 G m (Internal OB.f_bhv_1up_loop) [] t m1 vr -> J m1.
+  Proof using All.
+    refine (up_run lp H12 go pool bm oc Hgo (FormNat.rng k Hk) J (fun b => Ple nb0 b) _ u_ms u_snd u_own u_lives _ _).
+    - intros m (g & _ & Hc & _). exact Hc.
+    - intros m lo hi m1 b HJ A. split; [ exact (u_low m m1 HJ (Mem.alloc_unchanged_on _ _ _ _ _ _ A)) | ].
+      rewrite (Mem.alloc_result _ _ _ _ _ A). destruct HJ as (g & Hn & _). exact Hn.
+    - intros m b lo hi m1 HJ Hb F. apply (u_low m m1 HJ). apply (Mem.free_unchanged_on _ _ _ _ _ _ F). intros o _ H. unfold Plt, Ple in *. lia.
+  Qed.
+  End CORE.
+  Hypothesis Hsq : FpuFloor.sqrtf_spec.
+  Definition up_sites : list NativeSweep.site := [(UPS, 11%nat, OB._bhv_1up_loop)].
+  Theorem up_keep : BhvStep.native_res_on lp pool oc bcc INV (ObjFamily.Qfam (v_s st0)) up_sites.
+  Proof using All.
+    intros m st w fid bfn fd t m1 vres Hn HI HV Hst HQ _ _ _ _ Hs Hff Hev.
+    apply NativeSweep.nsite_in_ex in Hn. destruct Hn as [E | []]. injection E as Es Ei Ef. symmetry in Es. subst fid.
+    assert (Fs' : FR.free_s (v_s st0) = true) by (refine (FR.free_fam (v_s st0) st HQ _); rewrite Es; exact up_free).
+    pose proof (FR.s_plain (v_s st0) Fs') as P0.
+    assert (Pl : SK.plain (v_s st) = true) by (rewrite Es; exact up_plain).
+    pose proof (ex_intro (fun s => s = st /\ In s vm_tab) st (conj eq_refl Hst)) as Hst'.
+    rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) dm_upl _ _ Hs Hff) in Hev.
+    destruct (u_run st Hst' Fs' m t m1 vres (TrigNat.inv_jsg lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m Pl HI HV) Hev) as (g1 & J1).
+    refine (FR.free_exit lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv ObjFrame.allow_n FR.aw_good go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X Hst0 HXr HXt
+              (v_s st0) eq_refl Fs' st m1 m1 Pl Hst (TrigNat.jsg_inv lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m1 g1 P0 Pl J1) (proj1 (proj2 (proj2 J1))) _ _ (or_introl eq_refl) (or_introl eq_refl)).
+    - apply Mem.unchanged_on_refl.
+    - apply BhvStep.nvB_refl.
+  Qed.
+End UP.

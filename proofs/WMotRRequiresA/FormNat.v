@@ -2,12 +2,12 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors Linking.
-From SM64.Generated Require object_list_processor level_update mario behavior_script object_helpers behavior_data behavior_actions area.
+From SM64.Generated Require surface_load object_list_processor level_update mario behavior_script object_helpers behavior_data behavior_actions area.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal.
-From SM64.Proofs Require SpawnBodies.
+From SM64.Proofs Require SpawnBodies FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep ClearKeep BhvStep ObjFamily ObjFrame NvTab NativeBulk NativeSpawn NativeRun ObjLoop
-  ObjInv ObjCensus StepFree NativeSweep LidReal SpawnRow PostKeep UnloadLoop UnloadRows UnloadSi FloorList.
+  RenderKeep ObjInv ObjCensus StepFree NativeSweep LidReal SpawnRow PostKeep UnloadLoop UnloadRows UnloadSi FloorList.
 From SM64.Proofs.WMotRRequiresA Require StarKeep FreeHole CoinStep CoinRun TrigNat FormRun.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -143,6 +143,16 @@ Section FORM.
   Proof using Type. intros g (A & B & C & D & _ & F). exact (conj A (conj B (conj C (conj D F)))). Qed.
   Lemma po_of : forall g, ClearKeep.Pc lp bm bc0 oc0 SafeB g -> Pobjc g.
   Proof using Type. intros g (A & B & C & D & F). exact (conj A (conj B (conj C (conj D (conj (RenderKeep.phiw_surf_apart lp bm _ g B) F))))). Qed.
+  (* a store into a block none of the walk's own facts is read from *)
+  Lemma off_mid : forall g g1 b, (forall ch' b' z, b' <> b -> Mem.load ch' g1 b' z = Mem.load ch' g b' z) -> Pobjc g1 -> StepFree.sfr G g g1 ->
+    (forall id x, Genv.find_symbol G id = Some x -> In id [OLP._gObjectPool; OLP._gObjectListArray; surface_load._gTimeStopState] -> x <> b) -> mid_ok g g1.
+  Proof using Hp.
+    intros g g1 b LO P1 Sf N. pose proof (N _ _ Hp ltac:(cbn [In]; tauto)) as Np. split; [ exact P1 | split; [ | split; [ | split; [ | exact Sf ] ] ] ].
+    - intros la' Hl'. refine (UnloadRows.rings_off pool la' g g1 b LO _ _); apply not_eq_sym; [ exact Np | exact (N _ _ Hl' ltac:(cbn [In]; tauto)) ].
+    - intros j. unfold OW.ld32. rewrite !OW.CM.load_eq. exact (LO _ _ _ Np).
+    - unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [bt |] eqn:Hb; [ | reflexivity ].
+      rewrite (LO _ _ _ (N _ _ Hb ltac:(cbn [In]; tauto))). reflexivity.
+  Qed.
   (* the three targets of the respawn OR *)
   Lemma resp_mid : forall g g1 b o ch i t, Pobjc g ->
     (forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs -> In k (concat rs)) ->
@@ -155,12 +165,7 @@ Section FORM.
     destruct (OW.ow_resp _ _ _ _ _ _ _ _ _ _ _ _ C k Hin) as (t0 & Lt0 & T1 & T2). rewrite Lt in Lt0. injection Lt0 as <-.
     assert (LO : forall ch' b' z, b' <> b -> Mem.load ch' g1 b' z = Mem.load ch' g b' z)
       by (intros ch' b' z N; apply (Mem.load_store_other _ _ _ _ _ _ St); left; exact N).
-    assert (FIN : Pobjc g1 -> StepFree.sfr G g g1 -> (forall id x, Genv.find_symbol G id = Some x -> In id [OLP._gObjectPool; OLP._gObjectListArray; surface_load._gTimeStopState] -> x <> b) -> mid_ok g g1).
-    { intros P1 Sf N. pose proof (N _ _ Hp ltac:(cbn [In]; tauto)) as Np. split; [ exact P1 | split; [ | split; [ | split; [ | exact Sf ] ] ] ].
-      - intros la' Hl'. exact (UnloadRows.rings_off pool la' g g1 b LO Np (N _ _ Hl' ltac:(cbn [In]; tauto))).
-      - intros j. unfold OW.ld32. rewrite !OW.CM.load_eq. exact (LO _ _ _ Np).
-      - unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [bt |] eqn:Hb; [ | reflexivity ].
-        rewrite (LO _ _ _ (N _ _ Hb ltac:(cbn [In]; tauto))). reflexivity. }
+    pose proof (off_mid g g1 b LO) as FIN.
     assert (GL : forall id, Genv.find_symbol G id = Some b -> ClearKeep.gs_ok id = true -> existsb (Pos.eqb id) PollKeep.ow_ids = false ->
       existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = false -> existsb (Pos.eqb id) StepFree.sfr_ids = false ->
       existsb (Pos.eqb id) [OLP._gObjectPool; OLP._gObjectListArray; surface_load._gTimeStopState] = false -> mid_ok g g1).
