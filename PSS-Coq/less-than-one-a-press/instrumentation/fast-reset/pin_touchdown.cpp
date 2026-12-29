@@ -210,6 +210,15 @@ int main(){
             }
         }
     }
+    // The two-direction search in pin_air_tail.cpp found this landing.
+    M small=goal();
+    small.x=1462.25f;small.z=-2784.9375f;
+    small.y=ts[1220].floor(1462,-2784);
+    M inverse=backwards(backwards(small,5056,1),neutral,12);
+    inverse.y=-1863;
+    printf("two directions start %.15g %.15g %.15g %.15g\n",inverse.x,inverse.y,inverse.z,inverse.s);
+    int reached=flight(inverse,-20,neutral,13,true,5056);
+    printf("two directions %d",reached);inverse.print();puts("");
     int near=fan(approx,14,-16);
     assert(near==193);
 

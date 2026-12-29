@@ -281,7 +281,84 @@ Proof.
    pose proof (R0.distance _ W _ _ P). lra.
 Qed.
 
+(** Stored yaw need not equal facing for access to the observed launch
+    band. Walk the edge of a square of full-strength pads. Each next
+    direction covers the space between it and the previous one. *)
+Local Open Scope Z_scope.
+Definition back x := if x <? 0 then x-6 else if 0 <? x then x+6 else 0.
+Definition edge f n := map (fun k => let '(x,y):=f (2*Z.of_nat (S k)) in
+    (back x,back y)) (seq 0 n).
+Definition square :=
+ edge (fun i=>(i,-120)) 60 ++ edge (fun i=>(120,i-120)) 120 ++
+ edge (fun i=>(120-i,120)) 120 ++ edge (fun i=>(-120,120-i)) 120 ++
+ edge (fun i=>(i-120,-120)) 60.
+Definition view a c := D.atLip (word 0) (word 0) (word 0) a c.
+Definition offset a c x y := D.direction (view a c) (LipOpt.dead x) (LipOpt.dead y).
+Definition lift d := if d <=? 0 then d+65536 else d.
+Definition valid x y :=
+ let u:=LipOpt.dead x in let v:=LipOpt.dead y in
+ (-128<=?x) && (x<=?127) && (-128<=?y) && (y<=?127) &&
+ (4096<=?D.radius u v) &&
+ (match nth_error D.arc (D.index u v) with Some (Init_int16 _)=>true | _=>false end).
+Fixpoint net lo ps :=
+ match ps with
+ | []=>65536<=?lo
+ | (x,y)::tl=> let d:=lift (offset 0 0 x y) in
+    valid x y && (d<=?lo+287) && net d tl
+ end.
+Lemma covered : net 0 square=true.
+Proof. vm_compute;reflexivity. Qed.
+Lemma pick ps : forall lo z, net lo ps=true -> lo<=z<65536 ->
+ exists x y, valid x y=true /\ z<=lift (offset 0 0 x y)<=z+287.
+Proof.
+ induction ps as [|[x y] tl IH]; intros lo z N H.
+ - simpl in N. apply Z.leb_le in N. lia.
+ - change ((valid x y && (lift (offset 0 0 x y)<=?lo+287)) &&
+        net (lift (offset 0 0 x y)) tl=true) in N.
+   rewrite !andb_true_iff,Z.leb_le in N. destruct N as [[A B] C].
+   destruct (Z_le_gt_dec z (lift (offset 0 0 x y))).
+   + exists x,y. split;[exact A|lia].
+   + eapply IH;[exact C|lia].
+Qed.
+Lemma relative x y a c : valid x y=true ->
+ LipOpt.legal x y /\ D.strength (LipOpt.dead x) (LipOpt.dead y)=D.one /\
+ offset a c x y = c + offset 0 0 x y - a.
+Proof.
+ unfold valid. rewrite !andb_true_iff. intros [[[[[X Y] Z0] W] R] I].
+ split.
+ - unfold LipOpt.legal. repeat rewrite Z.leb_le in *. lia.
+ - split;[unfold D.strength;rewrite R;reflexivity|].
+   apply Z.leb_le in R. unfold offset,D.direction.
+   assert (E:(D.radius (LipOpt.dead x) (LipOpt.dead y) =? 0)=false)
+     by (apply Z.eqb_neq;lia).
+   rewrite E.
+   destruct (nth_error D.arc (D.index (LipOpt.dead x) (LipOpt.dead y)))
+     as [[]|];try discriminate.
+   change (D.cam (view a c)) with c. change (D.sy (view a c)) with a.
+   change (D.cam (view 0 0)) with 0. change (D.sy (view 0 0)) with 0. lia.
+Qed.
+Definition retarget := forall a c, exists x y,
+ LipOpt.legal x y /\ D.strength (LipOpt.dead x) (LipOpt.dead y)=D.one /\
+ 8176 <= (offset a c x y) mod 65536 <= 8463.
+Lemma band : retarget.
+Proof.
+ intros a c. set (t:=a-c+8176).
+ pose proof (Z.mod_pos_bound t 65536 ltac:(lia)) as H.
+ destruct (pick _ _ _ covered H) as (x&y&V&P0).
+ destruct (relative x y a c V) as (L&S&R).
+ exists x,y. split;[exact L|]. split;[exact S|].
+ set (r:=lift (offset 0 0 x y)-t mod 65536+8176).
+ assert (B:8176<=r<=8463) by (unfold r;lia).
+ assert (E:exists k, offset a c x y = r+k*65536).
+ { pose proof (Z.div_mod t 65536 ltac:(lia)).
+   unfold r,lift. destruct (offset 0 0 x y <=? 0).
+   - exists (-(t/65536)-1). unfold t in *. lia.
+   - exists (-(t/65536)). unfold t in *. lia. }
+ destruct E as [k K]. rewrite K,Z.mod_add by lia. rewrite Z.mod_small by lia. exact B.
+Qed.
+
 Definition boundary :=
+ retarget /\
  AirSteering.air_code=true /\ Height868.guards=true /\ jp_poll=true /\ us_poll=true /\
  (forall raw, Int.and (Int.or raw (Int.repr 8)) (Int.repr 8)=Int.repr 8) /\
  G.boundary /\ handler M.f_common_landing_cancels /\ handler U.f_common_landing_cancels /\
@@ -292,6 +369,7 @@ Definition boundary :=
  approach EarlyGround.jp T11Facing.jp /\ approach EarlyGround.us T11Facing.us.
 Theorem checked : boundary.
 Proof.
+ split;[exact band|].
  destruct polls as [J U0]. destruct landing as [L R].
  destruct exact_b as [A B]. destruct shifted_ok as [C D].
  destruct R0.checked as (S&T&W&Y&_).
