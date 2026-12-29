@@ -340,4 +340,70 @@ Proof using All.
     + split; [ | split; [ exact (BhvStep.nvB_store_c _ _ _ _ _ _ _ Sg Cv) | exact (Mem.nextblock_store _ _ _ _ _ _ Sg) ] ].
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ Sg). intros i Hi N. apply N. split; [ reflexivity | lia ].
 Qed.
+
+(* the pins of the real script, read in the real memory when the loop has exited: past its first word a splash is at -11000 *)
+Definition YP (m : mem) : Prop :=
+  (S0 <> ObjWorld.WSPL -> exists f, Mem.load Mfloat32 m pool (oo + O_POSY) = Some (Vsingle f) /\ ObjWorld.low_ok S0 f = true)
+  /\ (S0 = ObjWorld.WSPL -> Mem.load Mfloat32 m pool (oo + O_POSY) = Some (ObjWorld.f32z (-11000)))
+  /\ exists f, Mem.load Mint32 m pool (oo + 140) = Some (Vint f) /\ Int.and f (ObjWorld.msk S0) = Int.zero.
+Lemma yp_pins : forall m st, Vo m st -> v_s st = S0 -> YP m -> ObjWorld.sink_at G pool m k0 /\ ObjWorld.flg_at G pool m k0.
+Proof.
+  intros m st V E (Y1 & Y2 & Fl). assert (R : forall s, ObjWorld.runs G pool m k0 s = true -> s = S0) by (intros s Rs; rewrite <- E; symmetry; exact (proj1 (ObjStep.runs_Vo lp pool k0 m st s V) Rs)).
+  split; [ split | ].
+  - intros s Hs N Rs. rewrite (R s Rs) in N |- *. exact (Y1 N).
+  - intros Rs. left. exact (Y2 (eq_sym (R _ Rs))).
+  - intros s Hs Rs. rewrite (R s Rs). exact Fl.
+Qed.
+Lemma yp_ld : forall m m1, (forall ch a, a = O_POSY \/ a = 140 -> size_chunk ch = 4 -> Mem.load ch m1 pool (oo + a) = Mem.load ch m pool (oo + a)) -> YP m -> YP m1.
+Proof. intros m m1 K. unfold YP. rewrite !K by auto. exact (fun H => H). Qed.
+Lemma Npg : pool <> bco. Proof. exact (ne _ _ _ _ Hp Hco eq_refl). Qed.
+Lemma Nbp : bcc <> pool. Proof. exact (ne _ _ _ _ Hcc Hp eq_refl). Qed.
+Lemma Nbg : bcc <> bco. Proof. exact (ne _ _ _ _ Hcc Hco eq_refl). Qed.
+Notation gsv := (NvTab.gsv_safe lp SafeB Hsyms).
+Notation xsf := (fun g g1 HP HP1 R _ _ F X => xs_st g g1 HP HP1 R F X).
+
+Theorem dw_tail : forall m st' le t le' m' out, DW m -> In st' vm_tab -> v_s st' = S0 -> Vo m st' -> YP m ->
+  exec_stmt function_entry2 G empty_env le m BhvStep.COU_POST t le' m' out -> Pobjc m' /\ Vo m' st' /\ DW m'.
+Proof using All.
+  intros m st' le t le' m' out (nb & L & C & g & HG & HR) I' E' V' Y X. pose proof HG as (HP & V & HX).
+  assert (HN : PostKeep.NF lp bm bc oc0 SafeB bco pool bcc k0 sd nb XS g g m sd)
+    by exact (conj HP (conj V (conj HX (conj (PreKeep.ch_refl _ _ _ _ g) (conj HR (conj C (conj L (conj tsd eq_refl)))))))).
+  pose proof (PostKeep.rcs_m lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr gsv bco pool bcc k0 Hco Hp Hcc Hk0 Npg Nbp Nbg sd nb XS Tsd Nsk xs_r xsf g g m sd HN) as Rc.
+  assert (Vm : Mem.valid_block m pool).
+  { destruct (PostKeep.st_vg lp bm bc oc0 SafeB bco pool bcc k0 Hp Hcc sd nb XS g g m sd HN) as (_ & Vg & _). exact (Plt_Ple_trans _ _ _ Vg (Ple_trans _ _ _ (proj1 HR) L)). }
+  destruct (TailRun.tail_run lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp le m t le' m' out (conj C Vm) Rc X) as (f & mC & Lf & (Hcu2 & _) & Ct & NV & LN & KF & HA & HU).
+  assert (Fl : Int.and f (ObjWorld.msk S0) = Int.zero) by (destruct Y as (_ & _ & f' & L' & Z'); rewrite Lf in L'; injection L' as ->; exact Z').
+  pose proof (HU _ _ _ PostWalk.mid_pin (PostKeep.kb_pin_ok f (ObjFlags.msk_moves _ _ Fl))) as U.
+  pose proof (PostKeep.pin_step lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr gsv bco pool bcc k0 Hco Hp Hcc Hk0 Npg Nbp Nbg sd nb XS Tsd Nsk xs_r xsf g g m mC sd HN NV LN KF
+    (TailRun.Hol PostWalk.XBp) PostKeep.hol_pin (fun i Hi => or_introl Hi) U) as PS.
+  assert (N1 : v_s sd <> ObjWorld.MARIOS) by (intros E; apply (proj2 Pd); rewrite E; unfold SF.named; apply in_or_app; right; unfold ObjWorld.tab_scripts; cbn [In]; auto).
+  assert (N2 : v_s sd <> ObjWorld.CANS) by (intros E; apply (proj2 Pd); rewrite E; unfold SF.named; cbn [In app]; auto 10).
+  destruct (PS (fun E => False_ind _ (N1 E)) (fun E => False_ind _ (N2 E))) as (Hp2 & HV2 & HX2).
+  assert (HK : PostKeep.HOK (TailRun.Hol PostWalk.XBp)) by (intros i Hi; exact (PostKeep.ph_X i (PostKeep.hol_pin i Hi))).
+  pose proof (PostKeep.st_gr lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr gsv bco pool bcc k0 Hco Hp Hcc Hk0 Npg Nbp Nbg sd nb XS Tsd Nsk xs_r xsf g g m mC sd HN NV LN KF _ HK U) as Hgr2.
+  assert (KU : forall ch a, (a = O_POSY \/ a = 140) \/ 460 <= a /\ a + size_chunk ch <= 502 -> size_chunk ch <= 4 -> Mem.load ch mC pool (oo + a) = Mem.load ch m pool (oo + a)).
+  { intros ch a Ha Sz. apply (TailRun.un_ld pool oo _ m mC ch a U Vm). intros i Hi Hh. pose proof (size_chunk_pos ch). unfold O_POSY, RAW_OFF in Ha.
+    pose proof (PostKeep.hol_pin i Hh) as Q. unfold PostKeep.PH, PostWalk.TH, PostWalk.LH in Q. lia. }
+  assert (HVC : Vo mC st').
+  { destruct V' as ((b & Sb & Lc) & Li & Lk). pose proof (PollKeep.vm_depth st' I') as Dp. split; [ exists b; split; [ exact Sb | ] | split ].
+    - unfold ObjWorld.O_CMD in *. rewrite KU; [ exact Lc | right; cbn [size_chunk]; lia | cbn [size_chunk]; lia ].
+    - unfold ObjWorld.O_SIDX in *. rewrite KU; [ exact Li | right; cbn [size_chunk]; lia | cbn [size_chunk]; lia ].
+    - intros n fr En. pose proof (Lk n fr En) as Q. assert (Hn : (n < List.length (v_k st'))%nat) by (apply nth_error_Some; rewrite En; discriminate).
+      assert (KS : Mem.load Mint32 mC pool (oo + ObjWorld.O_STK + 4 * Z.of_nat n) = Mem.load Mint32 m pool (oo + ObjWorld.O_STK + 4 * Z.of_nat n))
+        by (rewrite <- !Z.add_assoc; apply KU; unfold ObjWorld.O_STK; cbn [size_chunk]; lia).
+      destruct fr; rewrite ?KS; exact Q. }
+  destruct (PostKeep.ctr_step lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr gsv bco pool bcc k0 Hco Hp Hcc Hk0 Npg Nbp Nbg sd nb XS Tsd Nsk xs_r xsf _ mC m' sd st' tsd I' Hp2 HV2 HX2 Hgr2 Hcu2 HVC Ct)
+    as (g3 & Hp3 & HV3 & HX3 & Hgr3 & Hcu3 & HVm & NBm & _).
+  assert (Y1 : YP m').
+  { apply (yp_ld mC); [ | apply (yp_ld m); [ intros ch a Ha Sz; apply KU; [ left; exact Ha | lia ] | exact Y ] ].
+    intros ch a _ _. destruct Ct as [-> | (id & b & i & Hid & Sb & St)]; [ reflexivity | ].
+    apply (Mem.load_store_other _ _ _ _ _ _ St). left. intros E. subst b. pose proof (Genv.genv_vars_inj G _ _ Sb Hp) as E. subst id.
+    unfold PostWalk.CTRS in Hid. cbn [In] in Hid. repeat (destruct Hid as [Hid | Hid]; [ discriminate Hid | ]). exact Hid. }
+  destruct (yp_pins m' st' HVm E' Y1) as (Sk & Fk).
+  split; [ | split; [ exact HVm | exists nb; split; [ rewrite NBm; exact (Ple_trans _ _ _ L LN) | split; [ exact Hcu3 | exists g3; exact (conj (conj Hp3 (conj HV3 HX3)) Hgr3) ] ] ] ].
+  destruct Hgr3 as (_ & U3 & NV3).
+  apply (SinkSwap.relabel lp bm Hbm bc oc0 SafeB Hbc pool bcc k0 Hp Hcc scr g3 m' (ObjStep.pc_of_P lp bm bc oc0 SafeB g3 Hp3) U3 NV3 sd st' (ex_intro _ st' (conj eq_refl I'))
+    (ObjExit.Vo_vm_at lp pool k0 g3 sd HV3) (ObjExit.Vo_vm_at lp pool k0 m' st' HVm)); [ | exact Sk | exact Fk ].
+  rewrite <- E' in P0, L0, C12, Cpb. exact (conj Pd (conj P0 (conj L0 (conj C12 Cpb)))).
+Qed.
 End S.
