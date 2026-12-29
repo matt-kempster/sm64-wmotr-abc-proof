@@ -23,6 +23,8 @@ Module CS := CoinStep.
 Module NS := NativeSpawn.
 Lemma dm_f5 : (prog_defmap BA.prog) ! BA._bhv_coin_formation_loop = Some (Gfun (Internal BA.f_bhv_coin_formation_loop)).
 Proof. vm_compute. reflexivity. Qed.
+Lemma coinf_in : In OW.COINF [OW.BOXS; OW.LIDS; OW.COINF]. Proof. right; right; left; reflexivity. Qed.
+Lemma dm_fs : (prog_defmap SM64.Generated.behavior_data.prog) ! OW.COINFS = Some (Gvar behavior_data.v_bhvCoinFormationSpawn). Proof. vm_compute. reflexivity. Qed.
 Lemma ff_free : FR.free_s OW.COINF = true. Proof. vm_compute. reflexivity. Qed.
 Lemma fs_free : FR.free_s OW.COINFS = true. Proof. vm_compute. reflexivity. Qed.
 Lemma ff_plain : SK.plain OW.COINF = true. Proof. vm_compute. reflexivity. Qed.
@@ -303,12 +305,12 @@ Section FORM.
     intros m st w fid bfn fd t m1 vres Hn HI HV Hst HQ _ _ _ _ Hs Hff Hev.
     apply NativeSweep.nsite_in_ex in Hn. destruct Hn as [E | []]. injection E as Es Ei Ef. symmetry in Es. subst fid.
     assert (Fs' : FR.free_s (v_s st0) = true) by (refine (FR.free_fam (v_s st0) st HQ _); rewrite Es; exact ff_free).
-    assert (E0 : v_s st0 = OW.COINF) by exact (proj1 (ObjFamily.Qfam_id (v_s st0) st OW.COINF ltac:(cbn [In]; tauto) HQ) Es).
+    assert (E0 : v_s st0 = OW.COINF) by exact (proj1 (ObjFamily.Qfam_id (v_s st0) st OW.COINF coinf_in HQ) Es).
     assert (P0 : SK.plain (v_s st0) = true) by (rewrite E0; exact ff_plain).
     assert (Pl : SK.plain (v_s st) = true) by (rewrite Es; exact ff_plain).
     pose proof (ex_intro (fun s => s = st /\ In s vm_tab) st (conj eq_refl Hst)) as Hst'.
     rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12) dm_f5 _ _ Hs Hff) in Hev.
-    destruct (SymbolicLinking.linkorder_resolves_symbol lp SM64.Generated.behavior_data.prog OW.COINFS (Gvar behavior_data.v_bhvCoinFormationSpawn) (linked12_LO_behavior_data lp H12) ltac:(vm_compute; reflexivity)) as (bf & Sbf).
+    destruct (SymbolicLinking.linkorder_resolves_symbol lp SM64.Generated.behavior_data.prog OW.COINFS (Gvar behavior_data.v_bhvCoinFormationSpawn) (linked12_LO_behavior_data lp H12) dm_fs) as (bf & Sbf).
     destruct (form_run st Hst' E0 bf Sbf m t m1 vres (TrigNat.inv_jsg lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m Pl HI HV) Hev) as (g1 & J1).
     refine (FR.free_exit lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv ObjFrame.allow_n FR.aw_good go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X Hst0 HXr HXt
               (v_s st0) eq_refl Fs' st m1 m1 Pl Hst (TrigNat.jsg_inv lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m1 g1 P0 Pl J1) (proj1 (proj2 (proj2 J1))) _ _ (or_introl eq_refl) (or_introl eq_refl)).
