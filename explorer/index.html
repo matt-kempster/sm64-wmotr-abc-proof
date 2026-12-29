@@ -57,13 +57,13 @@ summary{min-height:44px;display:list-item;padding:10px 0}[id^=n-]{scroll-margin-
 <div id="top"><div class="bar"><input id="find" type="search" placeholder="Search claims" aria-label="Search claims" autocomplete="off"><button id="hide" aria-pressed="false">Hide proved</button><button id="none">Collapse</button></div><div id="crumb"></div></div>
 <div id="msg" class="dim" role="status"></div>
 <ul id="tree"></ul>
-<p class="dim" style="margin-top:24px">Outline checked against commit <a href="https://github.com/matt-kempster/sm64-wmotr-abc-proof/tree/583e038d9b201e014162568f715f5c92315e5f95">583e038d</a>, December 27, 2026.</p>
+<p class="dim" style="margin-top:24px">Outline checked against commit <a href="https://github.com/matt-kempster/sm64-wmotr-abc-proof/tree/25cf1070be05a600a51aded57c02cf61d6ca03e8">25cf1070</a>, December 28, 2026.</p>
 </main>
 <script src="gen.js"></script><script src="checks.js"></script><script src="tree.js"></script>
 <script>{
 const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const LABEL={proved:"Proved",open:"Not proved",false:"False as written",assumed:"Assumed for now",accepted:"Accepted",def:"Definition"};
-const SHA="583e038d9b201e014162568f715f5c92315e5f95",CSHA="9921382a68bb0c865e5e45eb594d9c64db59b1af";
+const SHA="25cf1070be05a600a51aded57c02cf61d6ca03e8",CSHA="9921382a68bb0c865e5e45eb594d9c64db59b1af";
 const url=(k,r)=>k==="c"?`https://github.com/n64decomp/sm64/blob/${CSHA}/${r[0]}#L${r[1]}`:`https://github.com/matt-kempster/sm64-wmotr-abc-proof/blob/${SHA}/${r[0]}#L${r[1]}`;
 let S={open:{goal2:1},sel:null,hide:false,draft:{}},asks={},busy=null,sample,cited={},full=null,note={};
 const base={},par={};const reg=(n,p)=>{base[n.id]=n;par[n.id]=p;(n.kids||[]).forEach(k=>reg(k,n.id))};ROOTS.forEach(r=>reg(r,null));

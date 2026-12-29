@@ -10,7 +10,7 @@ From SM64.Proofs.WMotRRequiresA Require Import RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjCreate PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab NativeVals
   ObjInv ObjRows ObjExit SpawnPc SpawnRow UnloadRows StepFree GsfrKeep PreKeep SlotHole PostKeep NativeSweep TurnTab.
 From SM64.Proofs Require SpawnBodies FpuFloor.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HitHole RedRoom RedInit RedRun RedCall.
+From SM64.Proofs.WMotRRequiresA Require HitHole RedRoom RedInit RedRun RedCall.
 From SM64.Proofs.WMotRRequiresA Require FfWorld TabDef Tabs LidReal ObjLoop NearAny SurfXf.
 From SM64.Generated Require obj_behaviors.
 From SM64.Proofs Require Interp.CMem.
@@ -61,14 +61,15 @@ Section RED7.
   Notation oc := (k * OW.OSZ).
   Notation INV := (ObjInv.INVk lp bm bc0 oc0 SafeB go pool oc bcc st0 nb0 X).
 
-  Hypothesis HXw : forall g b, X g -> Genv.find_symbol G behavior_data._bhvBowserCourseRedCoinStar = Some b ->
-    Mem.load Mint32 g b 0 = Some (Vint (Int.repr 393216)).
   Notation GPo := (ObjInv.GPo lp bm bc0 oc0 SafeB pool oc st0 X).
   Notation GR := (ObjInv.GR lp pool oc bcc nb0).
 
+  Definition NPg (g : mem) (la : block) (j : Z) : Prop :=
+    OW.runs G pool g j OW.MARIOS = false /\ (forall rs, OW.rings g pool la = Some rs -> In j (concat rs)).
+
   (* the ghost's facts, at the memory itself *)
   Lemma en_of : v_s st0 = OW.REDS -> forall g m la, GPo g -> GR g m -> BhvStep.cur go pool oc m -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
-    exists f t, RC.EN lp pool go la k f t m /\ (forall s, In s OW.sp_scripts -> True)
+    exists f t, RC.EN lp pool go la k f t (NPg g la) m /\ (forall s, In s OW.sp_scripts -> True)
       /\ Mem.load Mint32 g pool (oc + 140) = Some (Vint f).
   Proof using All.
     intros Hred g m la (HP & HVg & HX) Hgr Hc Sla.
@@ -90,11 +91,11 @@ Section RED7.
       destruct (Kd0 k Hin (fun E => Mne ltac:(rewrite E; exact Lg))) as (t & Lt & _). exists t. exact Lt. }
     destruct Tp as (t & Lt).
     destruct (OW.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ C k Hin OW.REDS (or_introl eq_refl) HRD) as (f & Lf & _).
-    pose proof (proj1 (proj2 (proj2 (proj2 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C k Hin)))) HRD) as Lsc.
+    pose proof (proj1 (proj2 (proj2 (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) k Hin)))) HRD) as Lsc.
     exists f, t. split; [ | split; [ intros; exact I | exact Lf ] ].
     destruct Hgr as (_ & Ug & _).
     assert (Vv : forall ch b z v, Mem.load ch g b z = Some v -> Mem.valid_block g b) by (intros ch; exact (SurfXf.load_valid ch g)).
-    split; [ exact Hc | ]. refine (RC.ef_keep lp pool go la k Hp (ClearKeep.symne_b _ _ _ _ _ Hp Hgo ltac:(vm_compute; reflexivity)) Sla f t g m _ _ _).
+    split; [ exact Hc | ]. refine (RC.ef_keep lp pool go la k Hp (ClearKeep.symne_b _ _ _ _ _ Hp Hgo ltac:(vm_compute; reflexivity)) Sla f t (NPg g la) g m _ _ _).
     - intros ch id b z v S N L. unfold RC.okid in N. apply andb_prop in N as (N & N3). apply andb_prop in N as (_ & N2). apply negb_true_iff in N2, N3.
       apply Pos.eqb_neq in N2, N3. rewrite (Mem.load_unchanged_on_1 _ g m ch b z Ug (Vv _ _ _ _ L)); [ exact L | ].
       intros i _. split; [ exact (Genv.global_addresses_distinct G N3 S Hbcc) | intros (E & _); exact (Genv.global_addresses_distinct G N2 S Hp E) ].
@@ -103,8 +104,16 @@ Section RED7.
       intros (_ & H). apply (N i Hi). right. unfold OW.O_CMD, OW.O_STK in H. lia.
     - constructor.
       + exists gol. split; [ exact S4 | exact (OW.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ C) ].
-      + exists (nth 6 rs []). exact (ObjLoop.rings_nth _ _ _ _ Hr 6%nat ltac:(unfold OW.NLIST; lia)).
-      + intros s b [-> | ->] S; [ | exact (HXw g b HX S) ].
+      + exists (nth 6 rs []). split; [ exact (ObjLoop.rings_nth _ _ _ _ Hr 6%nat ltac:(unfold OW.NLIST; lia)) | ].
+        intros j Ij Hj. pose proof (ObjRing.nth_in_concat rs 6%nat j Ij) as Ic.
+        destruct (OW.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ C) as (Bh & _). destruct (Bh j Ic) as (id & _ & (bi & _ & Lb)).
+        exists (Vptr bi Ptrofs.zero). split; [ exact Lb | ]. intros s b Hs S E. injection E as ->. split.
+        * destruct (OW.runs G pool g j OW.MARIOS) eqn:Rm; [ exfalso | reflexivity ].
+          destruct (proj1 (proj2 (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) j Ic)) OW.MARIOS (or_intror (or_intror eq_refl)) Rm) as (bM & Sm & Lm).
+          assert (bM = b) as -> by congruence. assert (Es : s = OW.MARIOS) by (eapply Genv.genv_vars_inj; [ exact S | exact Sm ]).
+          destruct Hs as [-> | ->]; vm_compute in Es; discriminate Es.
+        * intros rs' R'. assert (rs' = rs) as -> by congruence. exact Ic.
+      + intros s b [-> | ->] S; [ | exact (OW.bh3_rcs G g b (proj2 (OW.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ C)) S) ].
         destruct (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ C OW.HSTARS b 0%nat (Init_int32 (Int.repr 393216)) S) as (v & L & E); [ apply GsfrKeep.ex_in; vm_compute; reflexivity | vm_compute; reflexivity | ].
         cbn in E. subst v. exact L.
       + exact Lf.
@@ -137,10 +146,10 @@ Section RED7.
     destruct Sla as (la & Sla).
     destruct (en_of Hred g m la HG Hgr Hc Sla) as (f & t0 & E & _).
     rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) dm_red _ _ Hs Hff) in Hev.
-    destruct (RC.red_init_run lp H12 Hsq pool go la k Hp Hgo Hk (ClearKeep.symne_b _ _ _ _ _ Hp Hgo ltac:(vm_compute; reflexivity)) Sla f t0 m t m1 vres E Hev)
+    destruct (RC.red_init_run lp H12 Hsq pool go la k Hp Hgo Hk (ClearKeep.symne_b _ _ _ _ _ Hp Hgo ltac:(vm_compute; reflexivity)) Sla f t0 (NPg g la) m t m1 vres E Hev)
       as ((Fr & NV) & Ty & Dn & (v & Nv & Lv) & Fl).
     refine (RedInit.hit_exit lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X Hst0 HXr HXt Hred
-              RC.Hol _ _ _ st m m1 Es Hst HI HV _ _ _ Dn _ _).
+              RC.Hol _ _ _ st m m1 Es Hst HI HV _ _ _ Dn _ _ _).
     - unfold RC.Hol, RedRun.Pr, OW.OSZ. intros; lia.
     - unfold RC.Hol, RedRun.Pr, HitHole.SPW. intros a b i H1 H2 H3. lia.
     - unfold RC.Hol, RedRun.Pr. intros; lia.
@@ -148,12 +157,16 @@ Section RED7.
       intros [(-> & Hh) | R]; destruct H as [(Ep & H) | (Np & Nr)]; [ exact (H Hh) | exact (Np eq_refl) | | exact (Nr R) ].
       subst b. exact (RR.rg_ne lp _ _ Hp ltac:(vm_compute; reflexivity) R).
     - refine (BhvStep.nvB_mono _ _ _ _ _ NV). intros b ->. exact (pool_pvr m Hc).
-    - rewrite (RC.e_ty _ _ _ _ _ _ _ (RC.e_f _ _ _ _ _ _ _ _ E)). exact Ty.
-    - rewrite Lv. destruct Nv as [-> | (j & Hj & ->)]; [ left; reflexivity | right; exists j; exact (conj Hj eq_refl) ].
-    - intros f1 L1 A1. rewrite (RC.e_fl _ _ _ _ _ _ _ (RC.e_f _ _ _ _ _ _ _ _ E)) in L1. injection L1 as <-.
+    - rewrite (RC.e_ty _ _ _ _ _ _ _ _ (RC.e_f _ _ _ _ _ _ _ _ _ E)). exact Ty.
+    - rewrite Lv. destruct Nv as [-> | (j & Hj & -> & _)]; [ left; reflexivity | right; exists j; exact (conj Hj eq_refl) ].
+    - intros g' la' rs j HG' Hgr' Sl R Hj L. assert (la' = la) as -> by congruence.
+      destruct (en_of Hred g' m la HG' Hgr' Hc Sla) as (f' & t' & E' & _).
+      destruct (RC.red_init_run lp H12 Hsq pool go la k Hp Hgo Hk (ClearKeep.symne_b _ _ _ _ _ Hp Hgo ltac:(vm_compute; reflexivity)) Sla f' t' (NPg g' la) m t m1 vres E' Hev)
+        as (_ & _ & _ & (v' & Nv' & Lv') & _).
+      rewrite L in Lv'. injection Lv' as <-. destruct Nv' as [E0 | (j' & Hj' & E0 & Nm & Lj)]; [ discriminate E0 | ].
+      assert (j' = j) as -> by exact (eq_sym (OW.slot_v_inj pool j j' Hj Hj' E0)). split; [ exact Nm | intros _; exact (Lj rs R) ].
+    - intros f1 L1 A1. rewrite (RC.e_fl _ _ _ _ _ _ _ _ (RC.e_f _ _ _ _ _ _ _ _ _ E)) in L1. injection L1 as <-.
       destruct Fl as [L | L]; eexists; (split; [ exact L | ]); [ exact A1 | ].
       rewrite Int.and_commut, Int.and_or_distrib, (Int.and_commut _ f), A1. vm_compute. reflexivity.
   Qed.
 End RED7.
-Lemma red7_open : forallb (fun x => existsb (NativeSweep.site_eqb x) TurnTab.row_sites) [(OW.REDS, 7%nat, obj_behaviors._bhv_red_coin_init)] = true.
-Proof. vm_compute. reflexivity. Qed.

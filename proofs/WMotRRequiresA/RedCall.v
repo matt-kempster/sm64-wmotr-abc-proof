@@ -9,7 +9,7 @@ From SM64.Proofs.WMotRRequiresA Require Import RenderKeep.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfTov SurfRead.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlace LidStep LidMove BoxUpd BoxAct2.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ObjSelf ObjFrame ObjWorld NearAny ObjAlloc LidReal BuddyCalls SpawnNv PollKeep PreKeep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require RedRun RedVals.
+From SM64.Proofs.WMotRRequiresA Require RedRun RedVals NearBhv.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -113,9 +113,14 @@ Hypothesis Hla : Genv.find_symbol G object_list_processor._gObjectListArray = So
 Definition PD (d : Z) : Prop := 104 <= d < 108.
 
 Variables (f t0 : int).
+(* NP: what the caller knows of a listed slot whose oBehavior is one of the two stars *)
+Variable NP : Z -> Prop.
+Definition nos (v : val) : Prop := v = Vint (Int.repr 0) \/ exists j, 0 <= j < OW.NSLOT /\ v = OW.slot_v pool j /\ NP j.
+Definition np6 (m : mem) (R6 : list Z) : Prop := forall j, In j R6 -> 0 <= j < OW.NSLOT -> exists v, Mem.load Mint32 m pool (j * OW.OSZ + 524) = Some v
+  /\ (forall s b, s = BD._bhvHiddenRedCoinStar \/ s = BD._bhvBowserCourseRedCoinStar -> Genv.find_symbol G s = Some b -> v = Vptr b Ptrofs.zero -> NP j).
 Record EF (m : mem) : Prop := {
   e_gl : exists b, Genv.find_symbol G OH._gObjectLists = Some b /\ Mem.load Mint32 m b 0 = Some (Vptr la Ptrofs.zero);
-  e_r6 : exists R6, OW.ring_i m pool la 6 = Some R6;
+  e_r6 : exists R6, OW.ring_i m pool la 6 = Some R6 /\ np6 m R6;
   e_w : forall s b, s = BD._bhvHiddenRedCoinStar \/ s = BD._bhvBowserCourseRedCoinStar -> Genv.find_symbol G s = Some b ->
     Mem.load Mint32 m b 0 = Some (Vint (Int.repr 393216));
   e_fl : Mem.load Mint32 m pool (oc + 140) = Some (Vint f);
@@ -158,7 +163,9 @@ Lemma ef_keep : EF m -> EF mx.
 Proof.
   intros E. constructor.
   - destruct (e_gl _ E) as (b & S & L). exists b. split; [ exact S | exact (kg _ _ _ _ _ S ltac:(vm_compute; reflexivity) L) ].
-  - destruct (e_r6 _ E) as (R6 & R). exists R6. exact (kr _ (load_valid _ _ _ _ _ (e_fl _ E)) R).
+  - destruct (e_r6 _ E) as (R6 & R & N6). exists R6. split; [ exact (kr _ (load_valid _ _ _ _ _ (e_fl _ E)) R) | ].
+    intros j Ij Hj. destruct (N6 j Ij Hj) as (v & L & Nv). exists v. split; [ | exact Nv ]. apply kp; [ | exact L ].
+    intros i Hi. cbn [size_chunk] in Hi. unfold OW.OSZ in *. nia.
   - intros s b Hs S. pose proof (e_w _ E s b Hs S) as L. destruct Hs as [-> | ->]; exact (kg _ _ _ _ _ S ltac:(vm_compute; reflexivity) L).
   - apply kp; [ intros i; cbn [size_chunk]; lia | exact (e_fl _ E) ].
   - apply kp; [ intros i; cbn [size_chunk]; lia | exact (e_ty _ E) ].
@@ -189,33 +196,34 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma dm_tan : (prog_defmap OH.prog) ! OH._cur_obj_become_tangible = Some (Gfun (Internal OH.f_cur_obj_become_tangible)).
 Proof. vm_compute. reflexivity. Qed.
 Lemma near_step : forall m s b v m', EN m -> s = BD._bhvHiddenRedCoinStar \/ s = BD._bhvBowserCourseRedCoinStar -> Genv.find_symbol G s = Some b ->
-  calls G OH._cur_obj_nearest_object_with_behavior [Vptr b Ptrofs.zero] m v m' -> St PD m m' /\ NearAny.nos pool v.
+  calls G OH._cur_obj_nearest_object_with_behavior [Vptr b Ptrofs.zero] m v m' -> St PD m m' /\ nos v.
 Proof.
   intros m s b v m' E Hs Sb (bf & fd & t & S & Ff & H).
   rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) dm_near _ _ S Ff) in H.
-  pose proof (e_w _ E s b Hs Sb) as Lb. destruct (e_r6 _ E) as (R6 & R). destruct (e_gl _ E) as (bg & Sg & Lg).
+  pose proof (e_w _ E s b Hs Sb) as Lb. destruct (e_r6 _ E) as (R6 & R & N6). destruct (e_gl _ E) as (bg & Sg & Lg).
   assert (Vl : Mem.valid_block m la).
   { unfold OW.ring_i, OW.ld32 in R. rewrite !Interp.CMem.load_eq in R. destruct (Mem.load Mint32 m la (Z.of_nat 6 * OW.NODESZ + OW.O_NEXT)) as [nx|] eqn:L; [ exact (load_valid _ _ _ _ _ L) | discriminate R ]. }
-  destruct (NearAny.near6 lp H12 sq_same pool la b m R6 t m' v (not_eq_sym (ne_pool _ _ Hla ltac:(vm_compute; reflexivity))) Vl (load_valid _ _ _ _ _ (e_fl _ E))) as (U & N); try assumption.
+  destruct (NearBhv.near6 lp H12 sq_same pool la b m R6 t m' v (not_eq_sym (ne_pool _ _ Hla ltac:(vm_compute; reflexivity))) Vl (load_valid _ _ _ _ _ (e_fl _ E))) as (U & N); try assumption.
   - intros b0 S0. assert (b0 = bg) as -> by congruence. exact (conj (load_valid _ _ _ _ _ Lg) Lg).
   - exact (load_valid _ _ _ _ _ Lb).
-  - split; [ | exact N ]. apply st_new; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | exact U ].
+  - split; [ | destruct N as [-> | (j & Rj & -> & Ij & Hb)]; [ left; reflexivity | right; exists j; split; [ exact Rj | split; [ reflexivity | ] ];
+        destruct (N6 j Ij Rj) as (v0 & L0 & Nv); refine (Nv s b Hs Sb _); unfold NearBhv.HB in Hb; congruence ] ]. apply st_new; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | exact U ].
 Qed.
 (* parentObj := what the search returned *)
-Lemma par_step : forall m v m', NearAny.nos pool v -> Mem.store Mint32 m pool (oc + 104) v = Some m' ->
+Lemma par_step : forall m v m', nos v -> Mem.store Mint32 m pool (oc + 104) v = Some m' ->
   St PD m m' /\ Mem.load Mint32 m' pool (oc + 104) = Some v.
 Proof.
   intros m v m' N S. split.
   - split; [ apply (fr_store _ _ _ _ _ _ _ S); intros i Hi; left; split; [ reflexivity | unfold PD; cbn [size_chunk] in Hi; lia ] | ].
-    apply (BhvStep.nvB_store_c _ _ _ _ _ _ _ S). destruct N as [-> | (j & _ & ->)]; [ exact I | reflexivity ].
-  - pose proof (Mem.load_store_same _ _ _ _ _ _ S) as L. destruct N as [-> | (j & _ & ->)]; exact L.
+    apply (BhvStep.nvB_store_c _ _ _ _ _ _ _ S). destruct N as [-> | (j & _ & -> & _)]; [ exact I | reflexivity ].
+  - pose proof (Mem.load_store_same _ _ _ _ _ _ S) as L. destruct N as [-> | (j & _ & -> & _)]; exact L.
 Qed.
 Definition Res (m m' : mem) : Prop := St Hol m m'
   /\ (Mem.load Mint32 m' pool (oc + 304) = Some (Vint t0) \/ Mem.load Mint32 m' pool (oc + 304) = Some (Vint (Int.repr 16)))
   /\ Mem.load Mfloat32 m' pool (oc + 520) = Some (Vsingle Float32.zero)
-  /\ (exists v, NearAny.nos pool v /\ Mem.load Mint32 m' pool (oc + 104) = Some v)
+  /\ (exists v, nos v /\ Mem.load Mint32 m' pool (oc + 104) = Some v)
   /\ (Mem.load Mint32 m' pool (oc + 140) = Some (Vint f) \/ Mem.load Mint32 m' pool (oc + 140) = Some (Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 30))))).
-Lemma hit_step : forall m mx bh v x m', St PD m mx -> EN mx -> NearAny.nos pool v -> Mem.load Mint32 mx pool (oc + 104) = Some v ->
+Lemma hit_step : forall m mx bh v x m', St PD m mx -> EN mx -> nos v -> Mem.load Mint32 mx pool (oc + 104) = Some v ->
   Genv.find_symbol G OB._sRedCoinHitbox = Some bh ->
   calls G OH._obj_set_hitbox [Vptr pool (Ptrofs.repr oc); Vptr bh (Ptrofs.repr 0)] mx x m' -> Res m m'.
 Proof.
@@ -277,7 +285,7 @@ Proof.
   match goal with K : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => inv K; [ | match goal with K2 : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv K2 end ] end.
   match goal with K : sem_cast _ _ _ _ = Some _ |- _ => cbn in K; congruence end.
 Qed.
-Ltac nosl := first [ left; reflexivity | right; eexists; split; [ eassumption | reflexivity ] ].
+Ltac nosl := first [ left; reflexivity | right; eexists; split; [ eassumption | split; [ reflexivity | assumption ] ] ].
 Ltac pst S := match type of S with Mem.store _ ?mm _ _ _ = Some ?mm' => match goal with S13 : St PD ?m mm, E : EN ?m |- _ =>
   let S4 := fresh "S4" in let L4 := fresh "Lpar" in let S14 := fresh "S14" in let E4 := fresh "E4" in
   apply par_step in S as (S4 & L4); [ | nosl ]; pose proof (st_trans _ _ _ _ S13 S4) as S14; pose proof (en_keep _ _ S14 E) as E4; pose proof (e_go _ E4) end end.
@@ -310,11 +318,11 @@ Proof.
   assert (Ro : 0 <= oc /\ oc + 608 <= 4294967295) by (clear - Hk; unfold OW.NSLOT, OW.OSZ in *; lia).
   g5. intros v5 m3 C3. apply (near_step _ _ _ _ _ E2 (or_introl eq_refl) Sb) in C3 as (S3 & N3).
   pose proof (st_trans _ _ _ _ C2 S3) as S13. pose proof (en_keep _ _ S13 E) as E3. pose proof (e_go _ E3) as Lc3. clear C2 E2 Lc2 S3 Sb.
-  destruct N3 as [-> | (j & Hj & ->)]; [ | unfold OW.slot_v in * ].
+  destruct N3 as [-> | (j & Hj & -> & Pj)]; [ | unfold OW.slot_v in * ].
   all: g5.
   1: intros v6 m4 C4; match goal with S : Genv.find_symbol _ OB._bhvBowserCourseRedCoinStar = Some _ |- _ => apply (near_step _ _ _ _ _ E3 (or_intror eq_refl) S) in C4 as (S4 & N4); clear S end;
     pose proof (st_trans _ _ _ _ S13 S4) as S14; pose proof (en_keep _ _ S14 E) as E4; pose proof (e_go _ E4) as Lc4; clear S13 E3 Lc3 S4;
-    (destruct N4 as [-> | (j4 & Hj4 & ->)]; [ | unfold OW.slot_v in * ]).
+    (destruct N4 as [-> | (j4 & Hj4 & -> & Pj4)]; [ | unfold OW.slot_v in * ]).
   all: g5.
   all: match goal with S : Genv.find_symbol _ OB._sRedCoinHitbox = Some ?bh, L : Mem.load Mint32 ?mx pool (oc + 104) = Some ?v, E9 : EN ?mx, S9 : St PD ?m0 ?mx, V9 : ~ Mem.valid_block ?m0 _ |- _ =>
     intros x9 m9 C9; assert (R9 : Res m0 m9) by (refine (hit_step _ _ _ _ _ _ S9 E9 _ L S C9); nosl) end.

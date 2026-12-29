@@ -597,5 +597,3 @@ Section ROOM.
   Qed.
 End ROOM.
 
-Lemma room_open : forallb (fun x => existsb (NativeSweep.site_eqb x) TurnTab.row_sites) room_sites = true.
-Proof. vm_compute. reflexivity. Qed.

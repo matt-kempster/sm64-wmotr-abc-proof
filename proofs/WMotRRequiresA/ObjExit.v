@@ -200,7 +200,7 @@ Proof.
     rewrite B in A2. discriminate A2.
 Qed.
 
-(* the same with the three BH3 symbols (2026-12-24) *)
+(* the same with the BH3 symbols (2026-12-24) *)
 Lemma scr_ids_ne3 : forall s, In s (map v_s vm_tab ++ ObjWorld.BH3) ->
   s <> BhvStep.BS._gCurBhvCommand /\ s <> OLP._gObjectPool.
 Proof.

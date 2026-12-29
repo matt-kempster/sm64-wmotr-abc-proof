@@ -14,7 +14,7 @@ From SM64.Proofs.WMotRRequiresA Require Import ObjWorld WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfRead.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold LidStep.
 From SM64.Proofs.WMotRRequiresA Require Tabs TabDef ObjInv.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import CanRun.
+From SM64.Proofs.WMotRRequiresA Require Import CanRun.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

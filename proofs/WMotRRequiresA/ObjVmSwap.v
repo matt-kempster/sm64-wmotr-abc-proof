@@ -454,7 +454,9 @@ Section VS.
       + exfalso. apply N1. symmetry. apply E. symmetry. exact E2.
     - apply runs_k0t. unfold OW.tab_scripts. right. right. right. left. reflexivity.
     - apply runs_k0'. right. left. reflexivity.
-    - (* the scripts of pinned height: none of them, before and after *)
+    - apply (in_app_or OW.sink_ids [OW.MARIOS]) in Hs as [Hs | [<- | []]];
+        [ | apply runs_k0t; unfold OW.tab_scripts; right; right; left; reflexivity ].
+      (* the scripts of pinned height: none of them, before and after *)
       rewrite (runs_vm_at ge pool m' k0 st' id V1), (runs_vm_at ge pool m k0 st0 id V0).
       destruct (Pos.eqb_spec id (v_s st')) as [E1 | N1]; [ destruct (OF.Qfam_ns _ _ HQ); rewrite <- E1; exact Hs | ].
       destruct (Pos.eqb_spec id (v_s st0)) as [E2 | N2]; [ destruct (OF.Qfam_ns0 _ _ HQ); rewrite <- E2; exact Hs | reflexivity ].

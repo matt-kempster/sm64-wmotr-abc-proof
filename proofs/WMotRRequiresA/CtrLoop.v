@@ -442,7 +442,7 @@ Section ROW.
     destruct (OW.bhv_ids_ok id0 Hid0) as (Hs & n & Hn).
     destruct (f_scr m HF id0 b 0%nat _ Hb Hs Hn) as (v & Lv & _).
     destruct (HX BV.hd_begin m st w t m' vr b Ptrofs.zero Hst HV (f_cur m HF) Hw Ho L (ld_vp m b v Lv)) as (l & st' & Hl & Hin & HV' & _ & -> & U); [ | exact Hev | ].
-    - intros id3 H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3). exists b3. split; [ exact Hb3 | split; [ | exact (ld_vp m b3 v3 L3) ] ].
+    - intros id3 H3. apply OW.bh3_three in H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3 & _). exists b3. split; [ exact Hb3 | split; [ | exact (ld_vp m b3 v3 L3) ] ].
       intros ->. apply (OW.bhv_ids_n3 id0 id3 Hid0 H3). eapply Genv.genv_vars_inj; eassumption.
     - refine (fin st l st' m m' w 0 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (pfr_q m m' ltac:(first [ exact U | exact (BV.pfk_n lp go Ob oc Hpg bcc Hbp Hbg _ _ U) ]))); discriminate.
   Qed.

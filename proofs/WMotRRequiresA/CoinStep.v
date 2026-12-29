@@ -9,7 +9,7 @@ From SM64.Generated Require object_list_processor behavior_script level_update m
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep ClearKeep BhvStep ObjInv ObjRows SpawnRow StepFree PostKeep NativeSpawn NvTab.
-From SM64.Proofs.WMotRRequiresA.Unwired Require StarKeep CoinDelay.
+From SM64.Proofs.WMotRRequiresA Require StarKeep CoinDelay.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

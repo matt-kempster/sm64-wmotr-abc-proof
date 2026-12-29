@@ -19,10 +19,9 @@ for s,i,f in sites:
 for x in st:
     d=[y for y in st if y['c']==x['c']]
     if len(d)>1: x['t']=x['t'].replace(' keeps',f" (call {d.index(x)+1} of {len(d)} from `{x['script']}`) keeps")
-LOW='False as written: it allows this object below the bottom of the level, where it would spawn a bubble that breaks one of the object conditions. In the game it never gets below y = -8191. The planned fix is to add that to the facts.'
-FALSE={'bhv1UpWalking':LOW,'bhvHidden1UpInPole':LOW,'bhvWingCap':LOW,'bhvWaterSplash':'False as written: it allows a splash high in the air, where it would spawn droplets. This level has no water, so in the game the splash sits at y = -11000 and spawns none. The planned fix is to add that to the facts.','bhvPoleGrabbing':'False as written: it allows Mario to be touching a high pole that has not run its script yet. In the game he is not. The planned fix is to add that to the facts.'}
+FALSE={('bhvRedCoin','7'):'False as written: it allows the first word of the Bowser red coin star\'s script to be changed, and then the coin could search the wrong object list. The game never writes that word. The planned fix is to add that to the facts.'}  # (script, word) -> why its claim is false as written
 for x in st:
-    if x['script'] in FALSE: x['s']='false';x['w']=FALSE[x['script']]
+    if (x['script'],x['id'].rsplit('-',1)[1]) in FALSE: x['s']='false';x['w']=FALSE[x['script'],x['id'].rsplit('-',1)[1]]
 sec=open(W+'HeightFrame.v').read().split('Section HeightLinked12.')[1]
 prem=re.findall(r'^ *Hypothesis (\w+)',sec,re.M)
 ow=re.search(r'Record ow_core.*?\{(.*?)\n\}\.',open(W+'ObjWorld.v').read(),re.S)[1]

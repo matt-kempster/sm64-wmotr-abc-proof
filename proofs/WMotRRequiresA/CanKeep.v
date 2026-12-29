@@ -18,8 +18,8 @@ From SM64.Proofs.WMotRRequiresA Require Import RenderKeep BhvVM WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require FfWorld ObjWorld ObjAlloc ClearKeep BhvStep ObjFamily ObjSelf NvTab NativeVals SpawnNv
   ObjInv ObjRows ObjExit SpawnPc StepFree PostKeep PreKeep NativeSweep TurnTab TabDef LidReal LsContract SndXc FrFoot.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfRead LidHold LidStep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require CanMove.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import CanRun CanCall.
+From SM64.Proofs.WMotRRequiresA Require CanMove.
+From SM64.Proofs.WMotRRequiresA Require Import CanRun CanCall.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -591,5 +591,3 @@ Section CKEEP.
         rewrite <- !Z.add_assoc in Kf |- *. rewrite Lq; [ exact Kf | | ]; clear - Lt D8; unfold OW.O_CMD, OW.O_STK; lia.
   Qed.
 End CKEEP.
-Lemma can_open : forallb (fun x => existsb (NativeSweep.site_eqb x) TurnTab.row_sites) can_sites = true.
-Proof. vm_compute. reflexivity. Qed.

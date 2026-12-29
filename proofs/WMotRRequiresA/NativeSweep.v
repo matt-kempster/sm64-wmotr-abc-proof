@@ -472,18 +472,28 @@ Definition own_sites : list site :=
     (behavior_data._bhvFireParticleSpawner, 7%nat, behavior_actions._bhv_flame_mario_loop) ].
 (* and the small particle (NativeOwn2.own2_keep) *)
 Definition own2_sites : list site := [ (behavior_data._bhvSmallParticle, 6%nat, behavior_actions._bhv_particle_loop) ].
-Definition bulk_sites : list site := idle_sites ++ spawn_sites ++ own_sites ++ own2_sites.
+(* walked statement by statement, one native at a time (NativeObj.obj_keep) *)
+Definition obj_sites : list site :=
+  [ (behavior_data._bhvObjectBubble, 13%nat, obj_behaviors._bhv_object_bubble_loop);
+    (behavior_data._bhvCannon, 12%nat, behavior_actions._bhv_cannon_base_loop);
+    (behavior_data._bhvRedCoin, 5%nat, object_helpers._bhv_init_room);
+    (behavior_data._bhvRedCoin, 7%nat, obj_behaviors._bhv_red_coin_init);
+    (behavior_data._bhvRedCoin, 10%nat, obj_behaviors._bhv_red_coin_loop);
+    (behavior_data._bhvHiddenRedCoinStar, 2%nat, obj_behaviors._bhv_hidden_red_coin_star_init);
+    (behavior_data._bhvHiddenRedCoinStar, 5%nat, obj_behaviors._bhv_hidden_red_coin_star_loop);
+    (behavior_data._bhvYellowCoin, 3%nat, behavior_actions._bhv_yellow_coin_init) ].
+Definition bulk_sites : list site := idle_sites ++ spawn_sites ++ own_sites ++ own2_sites ++ obj_sites.
 Definition done_sites : list site := done_mario ++ done_pole ++ bulk_sites.
 
 Definition open_sites : list site :=
   filter (fun x => match x with (s, i, f) =>
             negb (BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in done_sites s i f) end) res_sites.
 
-(* 74 = 23 dead + 24 done + 27 open; the Mario and pole ones are live special sites *)
+(* 74 = 23 dead + 32 done + 19 open; the Mario and pole ones are live special sites *)
 Lemma open_counts :
   (List.length open_sites, map sname done_sites,
    forallb (fun x => existsb (site_eqb x) (filter (fun x => sp (fst (fst x))) live_sites)) (done_mario ++ done_pole))
-  = (27%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
+  = (19%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
               ("bhvMario", 11%nat, "try_do_mario_debug_object_spawn");
               ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop");
               ("bhvIdleWaterWave", 8%nat, "bhv_idle_water_wave_loop");
@@ -506,7 +516,15 @@ Lemma open_counts :
               ("bhvWaterDroplet", 4%nat, "bhv_water_droplet_loop");
               ("bhvSparkleSpawn", 3%nat, "bhv_sparkle_spawn_loop");
               ("bhvFireParticleSpawner", 7%nat, "bhv_flame_mario_loop");
-              ("bhvSmallParticle", 6%nat, "bhv_particle_loop")]%string, true).
+              ("bhvSmallParticle", 6%nat, "bhv_particle_loop");
+              ("bhvObjectBubble", 13%nat, "bhv_object_bubble_loop");
+              ("bhvCannon", 12%nat, "bhv_cannon_base_loop");
+              ("bhvRedCoin", 5%nat, "bhv_init_room");
+              ("bhvRedCoin", 7%nat, "bhv_red_coin_init");
+              ("bhvRedCoin", 10%nat, "bhv_red_coin_loop");
+              ("bhvHiddenRedCoinStar", 2%nat, "bhv_hidden_red_coin_star_init");
+              ("bhvHiddenRedCoinStar", 5%nat, "bhv_hidden_red_coin_star_loop");
+              ("bhvYellowCoin", 3%nat, "bhv_yellow_coin_init")]%string, true).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma site_eqb_eq : forall x y, site_eqb x y = true -> x = y.

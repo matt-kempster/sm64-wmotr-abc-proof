@@ -55,6 +55,10 @@ Section OWH.
   Hypothesis HDn : Mem.load Mfloat32 m' pool (k0 * OW.OSZ + HITBOX_DOWN_OFF) = Some (Vsingle Float32.zero).
   Hypothesis HPa : Mem.load Mint32 m' pool (k0 * OW.OSZ + OW.O_PARENT) = Some (Vint Int.zero)
     \/ OW.slot_node pool (Mem.load Mint32 m' pool (k0 * OW.OSZ + OW.O_PARENT)).
+  (* OW.star_par at the new parent *)
+  Hypothesis HPn : forall la rs j, Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> OW.rings m pool la = Some rs ->
+    0 <= j < OW.NSLOT -> Mem.load Mint32 m' pool (k0 * OW.OSZ + OW.O_PARENT) = Some (OW.slot_v pool j) ->
+    OW.runs ge pool m j OW.MARIOS = false /\ (OW.runs ge pool m j OW.HSTARS = true -> In j (concat rs)).
 
   Ltac sd := unfold SPW, OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
     OW.O_FLAGS, OW.O_NEXT, OW.O_PREV, OW.OSZ, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF,
@@ -582,6 +586,11 @@ Section OWH.
       intros k Hk P. apply (act_f k _). apply (Cpca k Hk).
       exact (OW.pc_run_ext ge pool m' m k (fun id _ => eq_sym (runs_d k id)) P).
     - (* FIX (2026-12-28): the scripts, the angle velocities, oBehavior, the parent, the scale *)
+      destruct Cfix as (Cfix & U20 & P20). split.
+      2: { split.
+           - intros i j Hi Hj Ri Rj. rewrite runs_d in Ri, Rj. exact (U20 i j Hi Hj Ri Rj).
+           - intros k j Hk R Hj L. rewrite runs_d in R. rewrite !runs_d. destruct (Z.eq_dec k k0) as [-> | Nk]; [ exact (HPn la rs j S2 Cr Hj L) | ].
+             rewrite Kd in L by sd. exact (P20 k j Hk R Hj L). }
       intros k Hk.
       assert (P3 : k = k0 \/ Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_PARENT) = Mem.load Mint32 m pool (k * OW.OSZ + OW.O_PARENT))
         by (destruct (Z.eq_dec k k0) as [E | Nk]; [ left; exact E | right; apply Kd; sd ]).
@@ -594,8 +603,9 @@ Section OWH.
         - apply OW.sink_other. intros s Hs. rewrite runs_d. apply nred.
           assert (A : forallb (fun x => negb (Pos.eqb x OW.REDS)) OW.sink_ids = true) by (vm_compute; reflexivity).
           exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) A s Hs)). }
-      apply (OW.fix_at_ext ge pool m m' k); [ | | | | | | | exact (Cfix k Hk) ].
+      apply (OW.fix_at_ext ge pool m m' k); [ | | | | | | | | exact (Cfix k Hk) ].
       + intros id _. apply runs_d.
+      + intros j. rewrite runs_d. exact (fun H => H).
       + intros j. rewrite runs_d. exact (fun H => H).
       + intros _ a Ha. rewrite <- !Z.add_assoc. apply Kd; unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; sd.
       + apply Kd; sd.

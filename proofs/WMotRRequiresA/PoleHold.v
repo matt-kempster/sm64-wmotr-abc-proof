@@ -146,7 +146,7 @@ Proof.
   - exists bt. split; [ exact St | ]. intros j id1 Hj. destruct (B2 j id1 Hj) as (hb & Sh & Lh). exists hb. split; [ exact Sh | ]. rewrite L; [ exact Lh | exact (nbm _ _ St eq_refl) ].
   - rewrite L; [ exact B3 | exact (nbm _ _ Hco eq_refl) ].
   - apply (bhv_at_eq G pool a c k0); [ apply L; exact npl | exact B4 ].
-  - intros id3 I3. destruct (B5 id3 I3) as (b3 & v3 & S3 & L3). exists b3, v3. split; [ exact S3 | ]. rewrite L; [ exact L3 | ].
+  - intros id3 I3. destruct (B5 id3 I3) as (b3 & v3 & S3 & L3 & V3). exists b3, v3. split; [ exact S3 | split; [ | exact V3 ] ]. rewrite L; [ exact L3 | ].
     apply (nmi id3 b3); [ | exact S3 ]. right. apply in_or_app. right. apply in_or_app. right. apply in_or_app. right. exact I3.
 Qed.
 Lemma pole_f : SCH.stb S0 = false /\ SCH.pbs S0 = false /\ SCH.need_sp S0 = false.
