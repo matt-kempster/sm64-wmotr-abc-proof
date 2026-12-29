@@ -1,57 +1,16 @@
 (* spine-root: the GOAL-2 capstone -- a no-A run keeps Mario's height
    (MarioState.pos[1]) at or below YMAX, over the composed real game frame
    whose Mario-action segment is GOAL 1's proved frame on any twelve-TU link. *)
-(* ======================================================================= *)
-(* GOAL 2 on the spine: the HEIGHT FRAME.                                   *)
-(* (promoted from playground/CompositionFrame.v, T0; plan =                 *)
-(*  docs/goal2-real-frame-plan.md, strategy = docs/goal2-strategy-v2-*.md)  *)
-(*                                                                          *)
-(* WHAT IT SAYS.  One game frame is a composition of five segments:         *)
-(*   seg_input    the controller poll (the player's input lands here),      *)
-(*   seg_platform apply_mario_platform_displacement,                        *)
-(*   seg_action   ONE real eval_funcall of execute_mario_action over lp     *)
-(*                -- GOAL 1's step relation, verbatim,                      *)
-(*   seg_level_pre / seg_level_post  the real play_mode_normal's slices     *)
-(*                before / after area_update_objects (LevelFlank),          *)
-(*   seg_rest     the rest of update_objects + gfx (non-Mario).             *)
-(* For a height invariant Phi that implies pos[1] <= YMAX: a run that       *)
-(* starts GOAL-1-well-formed and in Phi, in which the controller hardware's *)
-(* reply shows A on no live port every frame (PollFlank.pif_a_real; the     *)
-(* real poll, walked, turns that into A neither pressed nor held), keeps    *)
-(* Mario's height <= YMAX forever.                                          *)
-(*                                                                          *)
-(* WHAT IS PROVED.  seg_action preserving GOAL 1's invariant is NOT         *)
-(* assumed: it is NoAImpliesNoFlyTwelve.frame_ok_linked12, on exactly       *)
-(* GOAL 1's assumed surface (copied into the last section).  The            *)
-(* composition glue is proved.                                              *)
-(*                                                                          *)
-(* WHAT IS OPEN -- every row is meant to be TRUE of the real game (no       *)
-(* forall over states the game never produces; see the comment on each):    *)
-(*   Phi             CONCRETE (HeightInvariant.height_invariant): the height budget *)
-(*                   y + credit <= 2424 + 372 over real MarioState cells    *)
-(*                   and gfx.pos[1].  Its whitelist R_noA is a parameter.   *)
-(*                   Hphi_y is PROVED, YMAX = 2796.                         *)
-(*   the crux        "one real execute_mario_action keeps Phi" is a LEMMA   *)
-(*                   (seg_action_phi): every move's budget arithmetic is    *)
-(*                   PROVED in binary32 (HeightMoveCatalog.chain_keeps_budget); open: *)
-(*     Hframe_stays_noA  the frame keeps the action in R_noA,               *)
-(*     Hframe_is_move_chain     the frame's effect on the cells is a chain of *)
-(*                     HeightMoveCatalog moves (the T3 value walk),         *)
-(*     Hframe_keeps_world  the frame keeps the WMotR world (WMotRWorld.v),  *)
-(*                     which the run carries next to Phi (PhiW)             *)
-(*     (the level data -- floor gap, poles -- is PROVED, WMotRLevel.v)      *)
-(* and the flank SPECS are labeled trust: each states what that phase of    *)
-(* the real game does -- y / action loads as the censuses found them, and   *)
-(* that it carries GOAL 1's MWF and Phi.  (Stating the carries as separate  *)
-(* forall-rows over every memory matching the load clauses would be FALSE:  *)
-(* an adversarial post-memory breaks MWF elsewhere.)                        *)
-(*                                                                          *)
-(* YMAX is a parameter.  docs/goal2-phi.md instantiates it as H* + 372      *)
-(* (slide-kick bounce apex; E3's 273 was wrong); red coin #2 (y = 3140) is  *)
-(* out of reach iff                                                         *)
-(* YMAX < 3140 - 160 (hitbox height).  K = H* = 2424 is the wing-cap box    *)
-(* top (2320 + 2 * 52, the box's x2 scale), from WMotRLevel's data.         *)
-(* ======================================================================= *)
+(* One frame: the controller poll; play_mode_normal's level slices around ONE
+   real area_update_objects call (Mario's action runs inside it); drawing.
+   A run that starts well-formed and in Phi, with A on no live port in the
+   hardware's reply every frame, keeps y <= YMAX = 2796.  Red coin #2 (y =
+   3140) needs y >= 3140 - 160.  YMAX = K + 372: K = 2424 is the top of the
+   wing-cap box, 372 the slide-kick bounce's apex.
+   What is assumed: the Hypothesis lines of the last section; docs/TRUST.md
+   lists them all.  The carries of the labeled segments are stated inside
+   the step, not as rows over every memory matching the load clauses: that
+   would be false, since such a memory may break MWF elsewhere. *)
 
 From Coq Require Import ZArith List Reals Lia.
 From Flocq Require Import Binary.
@@ -119,81 +78,32 @@ Section HeightFrame.
   (*    which is what makes GOAL 1 transfer through the composition.        *)
   (* ===================================================================== *)
 
-  (* seg_input: the controller poll, the REAL code (2026-10-23, PollFlank):
-     game_init.c's loop runs osContStartReadData(&gSIEventMesgQueue) when a
-     controller is plugged in (left disjunct: it is not), then
-     audio_game_loop_tick() and select_gfx_pool() (MidKeep.mid_call, the
-     real calls, 2026-10-26), then read_controller_inputs().  i is the memory
-     read_controller_inputs starts from: its PIF image holds the reply bytes
-     the HARDWARE delivered (OsDmaFloor.si_raw_dma_spec), which is what the
-     no-A premise reads (PollFlank.pif_a_real); m0 is the post-poll memory.
-     Every call is walked (Hsrd_ok / Hsrd_keep / Hmid_keep / Hpoll_ok below,
-     all discharged on the link: GOAL 1's facts, A-freedom, and the Phi,
-     plat_still and OW carries, PollKeep / MidKeep, from the calls' walked
-     footprints).  No labeled premise. *)
+  (* The controller poll, the real calls. i is the memory read_controller_inputs starts from: its PIF
+     image holds the bytes the HARDWARE delivered, which is what the no-A premise reads
+     (PollFlank.pif_a_real). m0 is the memory after the poll. *)
   Definition seg_input_spec (m i m0 : mem) : Prop :=
     (exists i0, (i0 = m \/ PollFlank.srd_call lp m i0) /\ MidKeep.mid_call lp i0 i)
     /\ PollFlank.rci_call lp i m0.
 
-  (* apply_mario_platform_displacement (platform_displacement.c, linked as
-     the 45th TU): the call, plus the labeled premise its proved carries
-     take (Mario's surfaces are not in D_8032FEC0's block).  Since
-     2026-10-26 it is NOT a frame segment: it runs INSIDE the objects call
-     below, as the real update_objects runs it, and its carries of mem_ok,
-     Phi and the A-held bit are PROVED from the walked body (PlatformKeep,
-     in HeightLinked12's discharge of the objects-phase platform row). *)
+  (* The real call plus one labeled premise: Mario's surfaces are not in D_8032FEC0's block. Not a
+     frame segment: it runs inside the objects call. *)
   Definition seg_platform_spec (m m' : mem) : Prop :=
     PlatformKeep.plat_call lp m m'.
 
-  (* seg_objects: the OBJECTS phase, ONE real eval_funcall of area.c's
-     area_update_objects (ObjPhase.objects_call, 2026-10-26) -- the call
-     play_mode_normal makes between its two level slices.  Inside it the
-     real update_objects runs clear_dynamic_surfaces, update_terrain_objects,
-     apply_mario_platform_displacement, detect_object_collisions,
-     update_non_terrain_objects (Mario's object's script reaches
-     execute_mario_action there: GOAL 1's frame plus the crux fill that
-     HOLE, mario_hole below), unload_deactivated_objects and
-     update_mario_platform.  It replaces the old platform / action /
-     seg_rest_spec trio: the spine now has the real frame order, and what
-     the phase does is ONE ROW PER REAL CALLEE (the Hobj_* rows below).
-     What the step states besides the call (labeled, as the old platform
-     step did): at its start Mario's surfaces are not in D_8032FEC0's
-     block. *)
+  (* ONE real call of area_update_objects, plus the labeled premise the platform step needs.
+     bhv_mario_update reaches execute_mario_action inside it (mario_hole below). *)
   Definition seg_objects_spec (m m' : mem) : Prop :=
     ObjPhase.objects_call lp m m'.
 
-  (* seg_level_pre / seg_level_post: the level phase, as the real
-     play_mode_normal (level_update.c) cut at its area_update_objects call
-     (2026-10-24, LevelFlank.level_pre_call / level_post_call: exec_stmt of
-     the generated body's two slices; the PRE runs in PLAY_MODE_NORMAL).
-     Their carries of mem_ok, the A-held bit, plat_still and Phi are PROVED
-     from the walked slices (LevelKeep, discharging Hlvl_pre / Hlvl_post
-     below); update_camera keeps mem_ok by the real camera.c
-     (update_camera_ok_linked12), its Phi carry is the labeled row
-     LevelKeep.cam_phi_row in HeightLinked12.  Phi's warp_w makes the PRE's
-     warp_area / check_instant_warp no-ops; Mario's floor type (wmotr_world)
-     rules out the instant and painting warps.  What the steps state besides
-     the slice (labeled, TRUST 0.7): Mario's surfaces are not in a level
-     global's block (RenderKeep.surf_apart, as for the render / platform
-     steps).  The POST's end state FfWorld.warp_w is PROVED (2026-10-26,
-     LevelWarp.tail_warp_w: initiate_delayed_warp and the play-mode switch
-     walked from the real code, from warp_w at the tail's start, whose
-     fifth clause excludes the credits ops). *)
+  (* The level phase: play_mode_normal's body cut at its area_update_objects call. Labeled besides the
+     slices (TRUST 0.7): Mario's surfaces are not in a level global's block. *)
   Definition seg_level_pre_spec (m m' : mem) : Prop :=
     LevelFlank.level_pre_call lp m m'.
   Definition seg_level_post_spec (m m' : mem) : Prop :=
     LevelFlank.level_post_call lp m m'.
 
-  (* seg_rest: the render walk outside Mario's node (geo_process_root over
-     the area's graph, before and after Mario's render call).  Since
-     2026-10-26 the objects phase is no longer a seg_rest: it is the real
-     area_update_objects call (seg_objects_spec).  Drawing is not linked
-     code: this STATES what it leaves alone.  Mario's height and action are
-     the same cells; MWF, Phi, gMarioPlatform's fact and the object world OW
-     are carried; and (2026-12-27) the cells the lid rule reads are the same,
-     listed one by one in HoldRest.rest_cells.  The old "or his action
-     becomes ACT_READING_NPC_DIALOG" is gone: drawing never sets an action.
-     Labeled (TRUST 0.5). *)
+  (* The render walk outside Mario's node. Not linked code: this STATES what drawing leaves alone
+     (labeled, TRUST 0.5). *)
   Definition seg_rest_spec (m m' : mem) : Prop :=
     Mem.load Mfloat32 m' bm POSY = Mem.load Mfloat32 m bm POSY
     /\ Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12
@@ -203,21 +113,9 @@ Section HeightFrame.
     /\ (OW m -> OW m')
     /\ HoldRest.rest_cells lp bm m m'.
 
-  (* seg_render: the render step on Mario's node (2026-10-22,
-     rendering_graph_node.c linked as TU 35).  geo_process_object calls the
-     real geo_set_animation_globals on &marioObj->header.gfx.animInfo
-     (RenderFlank.render_call), which advances Mario's animFrame through
-     graph_node.c's geo_update_animation_frame.  Real frames use
-     the left disjunct, drawn or not: at the call Mario's throwMatrix points
-     into gMatStack, which seg_rest_spec forbids (TRUST 0.5).  GOAL 1's mem_ok carry through it is
-     PROVED from its walked footprint (RenderFlank.render_mem_ok,
-     discharging Hrender_ok below), and so is the Phi carry (2026-10-23,
-     RenderKeep.render_keeps_phiw, discharging Hrender_phi below).  It is no
-     longer an assumed carry; what the step states instead is narrower
-     (RenderKeep.render_surf_apart, labeled trust): Mario's wall / ceiling /
-     floor surfaces are not in one of the six gCurrAnim* globals' blocks the
-     call writes.  In the game they are surface-pool surfaces; the frame
-     world keeps them off the walk's regions but not off every global. *)
+  (* The render step on Mario's node: the real geo_set_animation_globals call. Real frames use the
+     left disjunct (seg_rest_spec forbids his throwMatrix from pointing into gMatStack). Labeled
+     besides the call: his surfaces are not in the six gCurrAnim* globals' blocks. *)
   Definition seg_render_spec (m m' : mem) : Prop :=
     m' = m \/ RenderFlank.render_call lp bm m m'.
 
@@ -238,13 +136,8 @@ Section HeightFrame.
   (*    grounds at y = 4500), and a new visit starts again at the entry     *)
   (*    warp, with the red coins and the star counter reloaded (TRUST 0.3). *)
   (* ===================================================================== *)
-  (* play_mode_normal's order: the level PRE slice; area_update_objects
-     (ONE real call: the objects phase, Mario's platform step and action
-     inside it); the level POST slice; then the render: rest (the walk up
-     to Mario's node) ; Mario's render call ; rest (the remaining walk).
-     Since 2026-10-26 this is every PLAY_MODE_NORMAL frame, including
-     frames in time stop (update_objects skips Mario's object there, and
-     the objects call covers that: the hole is used zero times). *)
+  (* play_mode_normal's order. Covers frames in time stop too: update_objects skips Mario's object
+     there, so the hole is used zero times. *)
   Definition play_frame_step (i m m' : mem) : Prop :=
     exists m0 ma m3 m4 m5 m6,
       seg_input_spec m i m0
@@ -256,10 +149,8 @@ Section HeightFrame.
       /\ seg_rest_spec m6 m'
       /\ in_wmotr m'.
 
-  (* A frame where only the poll changes memory: a paused frame
-     (play_mode_paused: no object update).  A frame outside
-     PLAY_MODE_NORMAL other than this, e.g. the change-level frame after a
-     warp out, is not a step: the run ends there. *)
+  (* A paused frame: only the poll changes memory. The change-level frame after a warp out is not a
+     step: the run ends there. *)
   Definition idle_frame_step (i m m' : mem) : Prop :=
     exists m0, seg_input_spec m i m0 /\ m' = m0.
 
@@ -291,18 +182,9 @@ Section HeightFrame.
     forall m m', Phi m -> RenderFlank.render_call lp bm m m' ->
                  RenderKeep.render_surf_apart lp bm m -> Phi m'.
 
-  (* ---- THE OBJECTS PHASE (2026-10-26, ObjPhase).  The real
-     area_update_objects call keeps Pobj, PROVED (ObjPhase.objects_keep)
-     from ONE ROW PER REAL CALLEE of update_objects (the callee list is
-     computed from the generated body, ObjPhase.uo_callees_eq) and the
-     body's own stores.  Pobj is what the frame carries into the phase:
-     GOAL 1's mem_ok, Phi, A not held, gMarioPlatform's fact, the platform
-     call's surface premise, and the object world.  Without the object
-     world a stage row would quantify over phantom object lists.
-     2026-12-25: gMarioPlatform's fact is carried only where the code needs
-     it (ClearKeep.PFlag, default on): Pobn, Pobj without it, is what the
-     stages between apply_mario_platform_displacement and
-     update_mario_platform keep (ObjPhase 3c). ---- *)
+  (* The objects phase. gMarioPlatform's fact is asked only where the code needs it (ClearKeep.PFlag,
+     default on): the stages between apply_mario_platform_displacement and update_mario_platform
+     keep only Pobn. *)
   Definition Pobj {pf : ClearKeep.PFlag} (m : mem) : Prop :=
     mem_ok m /\ Phi m /\ a_down_real bm m = false /\ ClearKeep.plat_st lp m
     /\ RenderKeep.surf_apart lp bm PlatformKeep.plat_gvars m /\ OW m.
@@ -311,27 +193,16 @@ Section HeightFrame.
   Lemma Pobj_n : forall m, Pobj m -> Pobn m.
   Proof. intros m (A & B & C & _ & D). exact (conj A (conj B (conj C (conj I D)))). Qed.
 
-  (* THE HOLE: what the objects phase may assume of each real
-     execute_mario_action it reaches (bhv_mario_update, from Mario's
-     object's script).  Filled below by GOAL 1's frame (Hframe_action) and
-     the crux (Hseg_action_phi): mario_hole_filled.
-     2026-12-24: it also asks that Mario's collided list holds pool slots
-     (CollSlots; without it the mario_process_interactions row was false).
-     Its consumers run it from Pobj, whose object world has the fact
-     (CollWalk.coll_slots_obj_w). *)
+  (* THE HOLE: what the objects phase may assume of each real execute_mario_action it reaches. Filled
+     by mario_hole_filled. *)
   Definition mario_hole : Prop :=
     forall m m', mem_ok m -> Phi m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
       execute_mario_action_step_lp lp m m' -> mem_ok m' /\ Phi m'.
 
-  (* THE LID RULE (2026-12-27, clause H of HoldFrame with its companion EX):
-     Mario is not on a cannon lid that despawns, no surface names a freed
-     slot, gMarioPlatform is NULL or a listed object.  Lb at a frame
-     boundary, Ls where update_objects starts, Le where it ends.  It is its
-     OWN fact beside the object world; the two need each other only inside
-     the objects phase, so that phase is ONE row, proved by one induction
-     over update_objects (HoldAll.objects_all): each object's step may assume
-     the rule (without it sc_free and native_res_on at the ! box were
-     FALSE), and the rule's step assumes the invariant. *)
+  (* THE LID RULE: Mario is not on a cannon lid that despawns, no surface names a freed slot,
+     gMarioPlatform is NULL or a listed object. Lb at a frame boundary, Ls / Le where update_objects
+     starts / ends. The rule and the object world need each other inside the objects phase, so that
+     phase is ONE row, by one induction (HoldAll.objects_all). *)
   Variables Lb Ls Le : mem -> Prop.
   Hypothesis Hobjects : mario_hole -> forall m m', Pobj m -> Ls m -> seg_objects_spec m m' -> Pobj m' /\ Le m'.
   (* the rule through the other parts of the frame (HoldReal) *)
@@ -344,10 +215,8 @@ Section HeightFrame.
   Hypothesis Hh_draw : forall m m', at_cut m -> Lb m -> seg_render_spec m m' -> Lb m'.
   Hypothesis Hh_rest : forall m m', at_cut m -> Lb m -> seg_rest_spec m m' -> Lb m'.
 
-  (* OPEN, the object world through the other phases: the level slices and
-     Mario's render call keep OW (they write no object list, no script /
-     action / kind field, no red-coin or debug cell, and none of Mario's
-     object pointers) *)
+  (* the object world through the level slices and Mario's render call (discharged below:
+     lvl_ow_linked12, render_ow_linked12) *)
   Hypothesis Hlvl_ow : forall m m', mem_ok m -> Phi m -> OW m ->
     (seg_level_pre_spec m m' \/ seg_level_post_spec m m') -> OW m'.
   Hypothesis Hrender_ow : forall m m', Phi m -> OW m -> RenderFlank.render_call lp bm m m' -> OW m'.
@@ -362,28 +231,18 @@ Section HeightFrame.
   Hypothesis Hlvl_post :
     forall m m', mem_ok m -> Phi m -> seg_level_post_spec m m' -> mem_ok m' /\ Phi m'.
 
-  (* OPEN (T2 + T3, THE CRUX): one real execute_mario_action frame from a
-     GOAL-1-well-formed state preserves the height invariant.  The
-     ballistic value walk (paqs `pos[1] += vel[1]/4`, bounded by the Flocq
-     brick T2; launches reset Pot to floor + budget; attach via the
-     find_floor value contract). *)
+  (* one real execute_mario_action keeps the height invariant (discharged below: seg_action_phi) *)
   Hypothesis Hseg_action_phi :
     forall m m', mem_ok m -> Phi m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
                  execute_mario_action_step_lp lp m m' -> Phi m'.
 
-  (* OPEN (immediate once Phi is defined): the invariant bounds the height. *)
+  (* the invariant bounds the height (discharged below) *)
   Hypothesis Hphi_y : forall m, Phi m -> y_le m.
 
-  (* the surface premise of the flank keeps, from the invariant (discharged
-     in the twelve-TU section below by RenderKeep.phiw_surf_apart: design
-     B's FfWorld.ff_Spl puts Mario's FLOOR past every global (floor-only
-     since 2026-11-08; surf_apart is floor-only too) -- NOT open) *)
+  (* discharged below by RenderKeep.phiw_surf_apart *)
   Hypothesis Hphi_sa : forall Xs m, Phi m -> RenderKeep.surf_apart lp bm Xs m.
 
-  (* the controller poll's two real calls carry GOAL 1's mem_ok, and the
-     poll leaves Mario's controller A-free when the hardware's reply shows A
-     on no live port (discharged in the twelve-TU section below by
-     PollFlank.srd_ok / PollFlank.poll_ok -- NOT open). *)
+  (* discharged below by PollFlank.srd_ok / poll_ok *)
   Hypothesis Hsrd_ok :
     forall m i, mem_ok m -> PollFlank.srd_call lp m i -> mem_ok i.
   (* ... and carry the frame boundary's Phi, platform fact and object world
@@ -595,73 +454,25 @@ Section HeightLinked12.
 
   Notation MWF := (MWF_real lp bm bc oc0 SafeB).
 
-  (* ---- the surviving assumed surface: identical statements to the
-     real_mwf capstone's rows (see NoAImpliesNoFlyLinked.v for the
-     per-row commentary); ONLY the 12 LO_* pins and Hrest_ext_only are
-     absent -- those are now theorems of LinkedTwelve. ---- *)
+  (* ---- the assumptions shared with GOAL 1 (NoAImpliesNoFlyLinked.v) ---- *)
 
-  (* task #92 tail: Hbc_bm and Hbc_sym are no longer assumed here -- the
-     real_mwf capstone DERIVES both internally from the faithful spawn
-     condition (Hspawn), so they are absent from this consolidated surface. *)
-  (* P5 SLICE 3: ONE consolidated SafeB honest-boundary row + the faithful
-     spawn condition REPLACE the eight scattered SafeB rows (HSafeB_not_bm,
-     HSafeB_not_bc, the five ~SafeB conjuncts of the *_blk rows, Hsfam_safe).
-     The real_mwf capstone derives all eight internally (SpawnInit exports).
-     HSafeB_syms (SpawnInit.SafeB_syms_ok): on the linked symbol table SafeB
-     avoids SpawnInit.non_safeb_syms (gMarioStates, gControllers, gMarioState,
-     gGlobalTimer, the handler / knockback tables, the stored globals) and
-     contains sFloorAlignMatrix.  REPAIRED 2026-10-19: it was an iff pinning
-     the symbol part to {sFloorAlignMatrix}, which made MWF false of every real
-     post-init memory (init_mario_from_save_file stores &gMarioAnimsBuf,
-     &gBodyStates[0], &gPlayerCameraState[0] into chase roots; objects point at
-     behavior scripts).  Non-vacuous via SpawnInit.safeb_wit_sat. *)
+  (* On the linked symbol table SafeB avoids SpawnInit.non_safeb_syms and contains sFloorAlignMatrix.
+     It must NOT pin the symbol part exactly: real memory stores &gMarioAnimsBuf, &gBodyStates[0]
+     and script addresses into chase roots. Non-vacuous: SpawnInit.safeb_wit_sat. *)
   Hypothesis HSafeB_syms : SafeB_syms_ok lp SafeB.
-  (* task #92 slice 6: Hspawn is NO LONGER assumed.  The `exists init,
-     init_mem lp = Some init` conjunct of spawn_ok is now a THEOREM for every
-     twelve-TU link (InitMemSat.linked12_init_mem, the certificate-shaped
-     analogue of linked12_inhabited).  What remains are the three FAITHFUL
-     instantiation choices pinning bm/bc/oc0 to the gMarioStates / gControllers
-     symbol blocks and offset zero -- each itself provable from linked12
-     (SpawnInit.spawn_symbols_resolve) but supplied here because bm/bc/oc0 are
-     the capstone's free run-blocks.  From them + linked12_init_mem, Hspawn is
-     DERIVED as a Lemma below.  Net: the last dischargeable bucket-B residual
-     (init_mem existence) is removed from the assumed surface. *)
+  (* bm / bc / oc0 are the gMarioStates / gControllers blocks and offset 0 *)
   Hypothesis Hbm_sym :
     Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm.
   Hypothesis Hbc_sym :
     Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc.
   Hypothesis Hoc0 : oc0 = Ptrofs.zero.
 
-  (* P5 SLICE 4: Hglob_valid is DISCHARGED at the real_mwf capstone (from the
-     R0 nextblock-bound conjunct via glob_valid_of_nextbound), so it is no
-     longer an assumed row here either. *)
-  (* the dst-gated writer rows (dg): see NoAImpliesNoFlyLinked *)
-  (* Hscp_mtxf_real: PROVED inside NoAImpliesNoFlyTwelve from the real
-     mtxf_align_terrain_triangle body (MtxfBody), on Hsqrtf below. *)
-  (* Hcsp_omfd_real / Hcsp_scale_real / Hcsp_osh_real: PROVED inside
-     NoAImpliesNoFlyTwelve from the real object_helpers.c bodies
-     (ObjHelpersBodies), no longer rows. *)
-  (* Hcsp_scm_real (set_camera_mode's arg0-gated call row) is DERIVED in
-     NoAImpliesNoFlyTwelve from Hscm_body_real (2026-10-22): the call
-     resolves to the real camera.c body and cs_gate's arg0 gate is wgate's
-     T_scm arm.  No longer a row here.
-     set_camera_mode reached from mario.c is a pinned rest case; its gated
-     body row Hscm_body_real is PROVED in NoAImpliesNoFlyTwelve from the
-     real camera.c body (CameraModeBody, 2026-10-23).  No longer a row. *)
-  (* THE ONE OPEN AUDIO PREMISE (labeled, TRUST 4.1): load_sequence
-     (audio/load.c, not linked), called from an AudioInv memory, changes only
-     the ls_ids blocks and keeps AudioInv.  GOAL 1's MWF_real carries AudioInv
-     (R15, 2026-12-28), as PhiW's lvl_w does (FfWorld.aud_w).  GOAL 1's audio
-     rows (Hpres_sta_ext, Hsss, the audio entries of the obj / cut / warp /
-     floors lists) are PROVED from the real audio/external.c and sound_init.c
-     bodies (AudioBodies). *)
+  (* THE ONE OPEN AUDIO PREMISE (labeled, TRUST 4.1): load_sequence (audio/load.c, not linked), called
+     from an AudioInv memory, changes only the ls_ids blocks and keeps AudioInv. *)
   Hypothesis Hls : AudioInv.ls_frame_ai lp.
-  (* it keeps GOAL 1's carried facts: PROVED from its footprint *)
   Lemma Hls_row : FloorsSurface.call_pres_ext lp bm (NoA_real bm) MWF audio_external._load_sequence.
   Proof. exact (AudioInv.ls_first_half lp bm bc oc0 SafeB Hls Hbm_sym Hbc_sym). Qed.
-  (* load_patchable_table: PROVED from its real memory.c body and dma_read's
-     (LptBody), down to the libultra DMA calls, whose effect is the
-     hardware/OS floor spec (OsDmaFloor, TRUST 3.5). *)
+  (* the libultra DMA calls: the hardware/OS floor (OsDmaFloor, TRUST 3.5) *)
   Hypothesis Hdma_floor : OsDmaFloor.os_dma_floor.
   Lemma Hsma_real :
     DispatchKit.call_pres lp bm (NoA_real bm) MWF mario._set_mario_animation.
@@ -675,278 +486,42 @@ Section HeightLinked12.
     exact (LptBody.smawa_row_linked12 lp bm bc oc0 SafeB H12 HSafeB_syms
              (NoAImpliesNoFlyTwelve.Hspawn lp H12 bm bc oc0 Hbm_sym Hbc_sym Hoc0) Hdma_floor).
   Qed.
-  (* WL_exempt: PROVED 2026-10-22 (was a row, FALSE as stated: GOAL 1's
-     WLExempt.wl_exempt_old_refuted); GOAL 1's export no longer takes it. *)
-  (* Hpres_sta_ext and Hsss: PROVED 2026-10-23 (AudioBodies), no longer rows. *)
-  (* memory.c's segment converters and the seven linked save_file.c /
-     bhv_spawn_star entries are PROVED (NoAImpliesNoFlyTwelve.obj_ext_open_of2) *)
-  (* Hpres_obj_ext_open2: GONE 2026-10-23 (random_float is walked since
-     behavior_script.c joined the link, MenuBodies) *)
-  (* Hpres_cut_ext_open2: GONE 2026-10-23 -- every any-argument cutscene
-     entry is a linked body, walked (NoAImpliesNoFlyTwelve.cut_ext_open_of2;
-     the seven ingame_menu.c entries in MenuBodies) *)
-  (* Hgeo_real / Hocp_rai_real: PROVED inside NoAImpliesNoFlyTwelve from the
-     real graph_node.c bodies (GraphNodeBodies), no longer rows. *)
-  (* Hpres_floors_ext_open: GONE 2026-10-23 (raise_background_noise by
-     AudioBodies; spawn_default_star by SpawnStarBody, obj_behaviors.c linked) *)
-  (* Hcp_savefile_real: PROVED inside NoAImpliesNoFlyTwelve from the real
-     save_file.c body (SaveFileBody), no longer a row. *)
-  (* Hpres_warp_ext_open: GONE 2026-10-23 -- its list was empty since the
-     audio link (NoAImpliesNoFlyTwelve.warp_ext_open_nil) *)
-  (* Hret_unsafe REMOVED (task #99): the v2 engine no longer consumes any
-     return-value row (it was dead plumbing / a latent vacuity -- see
-     NoAImpliesNoFlyLinked). *)
-  (* 2026-10-23 (the print link): the two print_text_fmt_int engine rows
-     (Hext_action_ptfi / Hmwf_ext_ptfi) are GONE: print.c is linked and the
-     body is proved (NoAImpliesNoFlyTwelve.Hptfi_body_real, PrintBodies). *)
 
-  (* ---- GOAL 2's own rows.  Phi is CONCRETE (HeightInvariant.v): the height
-     budget over real MarioState cells (+ gfx.pos[1]), K = 2424, A = 372.
-     Hphi_y is a THEOREM (height_invariant_y).  The old crux row
-     Hseg_action_phi ("one real execute_mario_action keeps Phi") is now a
-     LEMMA (seg_action_phi below), from: the budget arithmetic of every
-     move, PROVED (HeightMoveCatalog.chain_keeps_budget), the WMotR level data,
-     PROVED (WMotRLevel.v), and
-     two rows about what the real frame does. ---- *)
+  (* ---- GOAL 2's own rows. Phi is the height budget over real MarioState cells, K = 2424, A = 372.
+     ---- *)
   (* R_noA is CONCRETE: the census whitelist (NoAActions.v, 73 actions) *)
   (* The run carries the height invariant AND the WMotR world invariant
      (WMotRWorld.v): without the world the rows below are false over
      phantom worlds (a BURNING floor, a quicksand depth, a held object). *)
-  (* The animation DMA buffer: anim_apart (buffer block <> wall / ceil /
-     floor block) was a conjunct until 2026-12-24.  Deleted: nothing read it,
-     and it is false in the game, where one pool block holds the buffer and
-     the surfaces (docs/anim-layout-plan.md).  Mario's
-     object stays off the world (FrameSplit.mobj_apart, 2026-10-20):
-     no surface lives in its block and a collided object is Mario's own or a
-     whole Object away -- needed for the frame's own two stores to Mario's
-     object (gfx flags, oInteractStatus), which FrameSplit PROVES.
-     FOUND 2026-10-21: m->usedObj was unconstrained, so a HOLDING_POLE
-     memory whose usedObj is a HIGH pole met every premise and
-     set_pole_position put Mario above YMAX (same for IN_CANNON's seat).
-     used_ok (WMotRWorld) carries: in a pole action usedObj is a low WMotR
-     pole apart from Mario's object and vel[1] <= 0; in IN_CANNON it is a
-     cannon base.  Outside those actions it says nothing. *)
+  (* mobj_apart: no surface lives in Mario's object's block. used_ok (WMotRWorld): in a pole action
+     usedObj is a LOW WMotR pole and vel[1] <= 0, in IN_CANNON a cannon base; without it a high pole
+     in usedObj would put Mario above YMAX. *)
   Definition PhiW (m : mem) : Prop :=
     height_invariant bm R_noA m /\ wmotr_world bm m /\ mobj_apart bm m
     /\ ffw (lp_ge lp) bm m /\ used_ok bm m
-    (* the animation world (AnimWorld, 2026-10-23): the DMA table, gMarioAnims,
-       the buffer, and in a pole action after the grab the animation state --
-       what the real set_mario_animation reads on the pole *)
+    (* what the real set_mario_animation reads on the pole: the DMA table, gMarioAnims, the buffer, the
+       animation state *)
     /\ AnimWorld.anim_w (lp_ge lp) bm m
-    (* the level cells (FfWorld.lvl_w, 2026-10-23): gCurrLevelNum = WMotR
-       and sPlayingInfiniteStairs = 0 -- what play_infinite_stairs_music
-       reads *)
+    (* gCurrLevelNum = WMotR and sPlayingInfiniteStairs = 0 *)
     /\ lvl_w (lp_ge lp) m.
   Notation Phi := PhiW.
 
-  (* the object world the run carries (ObjWorld.obj_w, 2026-10-26): the
-     object lists are rings over the pool, Mario's object is in the player
-     list and never freed, every listed object runs a live behavior at a
-     script command inside it, with its action in its table's range, the
-     red-coin and debug facts, and Mario's object pointers point at slots.
-     Proved at the boot witness (StartSat). *)
   Notation OWl := (ObjWorld.obj_w (lp_ge lp) bm).
   Notation Pobjl := (Pobj lp bm MWF Phi OWl).
   (* without gMarioPlatform's fact (ClearKeep.PFlag off) *)
   Notation Pobnl := (@Pobj lp bm MWF Phi OWl ClearKeep.pf_off).
 
-  (* LEVEL DATA -- now DEFINED from generated/ and PROVED (WMotRLevel.v):
-     wmotr_floor / wmotr_pole / wmotr_cannon are read off WMotR's
-     clightgen'd terrain, macro objects, level script and behavior scripts;
-     no floor height lies in the moat (K, K + 622), every pole is low or out
-     of reach, and both cannons seat Mario below K.  What remains
-     trusted about them (find_floor returns heights of exactly these
-     surfaces; which behaviors load collision) is TRUST.md 0.8 and lives
-     in Hframe_is_move_chain, whose MoveChain mentions them. *)
+  (* LEVEL DATA, read off generated/ and proved (WMotRLevel.v): no floor height lies in the moat (K, K
+     + 622), every pole is low or out of reach, both cannons seat Mario below K. What is trusted
+     about find_floor: TRUST.md 0.8. *)
 
-  (* ---- THE FRAME ROWS, split at execute_mario_action's calls (2026-10-20).
-     They used to be three whole-frame rows (Hframe_stays_noA,
-     Hframe_keeps_world, Hframe_is_move_chain).  FrameSplit reads the real
-     body (FrameCalls.cl over generated/mario.v: 17 `f(gMarioState)` calls,
-     5 other calls, 2 stores to Mario's object) and PROVES the frame from:
-       - GOAL 1's per-call mem_ok (frame_call_ok_linked12),
-       - the two stores (gfx flags, oInteractStatus = 0), proved,
-       - one row per call: the call keeps the frame world (FrameSplit.fworld:
-         action in R_noA, the WMotR world, mobj_apart, A not
-         held) and moves Phi's cells by a MoveChain.
-     The rows are what the value walk discharges call by call (the airborne
-     dispatcher first: act_freefall is FfRun.ff_move).
-
-     OPEN (the action arm) inside each row: GOAL 1's engine at Qv := R_noA;
-     target list docs/goal2-rnoa-census.md.  The A-not-held premise is
-     load-bearing: with A held act_punching / act_move_punching enter
-     ACT_JUMP_KICK (mario_actions_object.c:156, _moving.c:845), not in the
-     whitelist.
-     OPEN (the value walk): each call's effect on Phi's cells is a chain of
-     HeightMoveCatalog moves.  Moves NOT modelled, so a row is false if they
-     fire: hanging (A-gated), water, wind, shells, objects that grab or
-     throw (absent in WMotR; E1/E3).
-     OPEN (the world): every surface a call stores into m->wall/ceil/floor
-     comes from WMotR's surfaces; nothing picks up or rides an object; the
-     anim DMA stays in its own buffer.  Tethered by the write watch (TRUST.md
-     5.4). ---- *)
-  (* the f(gMarioState) calls other than the airborne dispatcher, STAGED
-     (2026-10-21, FrameSplit.frame_stage): the dispatch's floor refresh is
-     threaded through the body in order.  update_mario_inputs leaves the
-     floor fresh (FfWorld.fresh: floorHeight is -11000 or a WMotR floor
-     height within 241 of Mario's y, and the floor cell a pointer) OR NULL
-     (since 2026-10-26, B'': out of bounds its second find_floor misses and
-     it sets the DEATH warp; the earlier claim of fresh alone was FALSE
-     there); mario_handle_special_floors and mario_process_interactions
-     keep that; the real OOB guard then returns 0 on a NULL floor
-     (FrameSplit.fc_null_returns, proved), so no dispatch runs in such a
-     frame: Mario is frozen until the warp, and the non-Mario phases'
-     carries never read the floor fact (ff_Wf is used only by the action
-     rows and StartSat); each dispatcher, called with the
-     floor fresh (every group since 2026-12-24, before only airborne and
-     automatic), returns 0 (the loop ends) or leaves it fresh (the loop
-     goes on with no new refresh).  These are claims of the rows (pre_of / post_of).
-     Since 2026-10-21 BOTH dispatchers are apart (AutoSplit.
-     seg_call_rows_naFA): the automatic dispatcher's row is PROVED
-     (AutoSplit.aut_seg) from its prologue (Hair_pro), the store
-     m->quicksandDepth = 0 (proved to keep mem_ok, the frame world, Phi's
-     cells and fresh) and the per-case rows Hauto_case below.
-     Since 2026-10-23 the row is SPLIT PER CALL (NaSplit.naFA_proved):
-     NaSplit.ema_calls_eq lists the 15 calls it covered.  ALL ARE PROVED
-     (2026-12-25, no row is left) from the generated bodies (NaSplit: set_submerged_cam_preset_and_spawn_bubbles,
-     memory unchanged under R_noA; mario_execute_submerged_action, vacuous
-     since each dispatcher's row now assumes the action is in its own
-     group, FrameSplit.grp_ok, proved at the real switch; update_mario_health;
-     since 2026-10-24 mario_reset_bodystate and update_mario_info_for_cam,
-     with m->marioBodyState pinned to &gBodyStates[0] in FfWorld.ffw, and
-     squish_mario_model, inside an object-side hole: Mario's object's
-     gfx.scale, and sink_mario_in_quicksand, with Mario's gfx.throwMatrix
-     pinned to NULL or sFloorAlignMatrix (ffw, region RFA).
-     Since 2026-12-24 the moving dispatcher is split too (MovSplit.mov_row):
-     its prologue, switch, epilogue, cancels call and all 18 live cases are
-     proved (MvRow.mov_case_rows_all, 2026-12-25).  Split too are the
-     stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases.
-     mario_process_interactions is proved whole (MpiGate.mpi_row,
-     2026-12-25).  The last two, the standing group's cancels call
-     (StaCan) and ACT_FIRST_PERSON (FpRow), needed the surface pool clause
-     (PoolData.pool_w, now in FfWorld.ffw): set_camera_mode writes the
-     Camera, which must be off every listed surface and Mario's floor. *)
-  (* the body's other calls, PATH-SENSITIVE since 2026-10-23 (FrameSplit.clw):
-     only play_infinite_stairs_music() (unlinked, no arguments) is left
-     (FrameSplit.ema_live_anys, computed).  FOUND (phantom forall): the row
-     used to cover the linked spawn_wind_particles with ANY arguments from
-     ANY fworld memory; its spawn_object pops gFreeObjectList, which fworld
-     does not constrain, so a free-list head at the pole in usedObj let one
-     call overwrite the pole's oPosY -- FALSE as stated.  Both wind blocks
-     sit under `m->floor->type == 44 / 56` and wmotr_world's floor type is
-     one of WMotR's ([5;10;21;55;0]): FrameSplit.guard_mem PROVES them dead
-     (memory unchanged), so their four calls (spawn_wind_particles,
-     play_sound, twice) carry no row. *)
-  (* PROVED since 2026-10-23 (ProRows.seg_any_rows_proved): the real
-     play_infinite_stairs_music, linked, only READS memory under lvl_w
-     (gCurrLevelNum = LEVEL_WMOTR is not LEVEL_CASTLE, so shouldPlay = 0,
-     and sPlayingInfiniteStairs = 0 already).  FOUND (phantom forall): the
-     row quantified over every fworld memory, including ones with
-     sPlayingInfiniteStairs = 1 (or the castle level), where the call
-     stores the flag and enters the sequence player -- FALSE as stated.
-     lvl_w is now carried by fworld and PhiW (from boot: StartSat). *)
-  (* the airborne dispatcher, split per case (AirSplit, 2026-10-20): its two
-     prologue calls, and each no-A action's handler called with the action
-     cell = its label (11 cases: freefall, dive, the two air knockbacks, soft
-     bonk, air-hit-wall, the two rollouts, butt-slide air, ground pound,
-     slide kick).  The other 30 cases are dead under action_sat R_noA. *)
-  (* the prologue keeps fresh (AirSplit.air_pro_rows); since 2026-10-21
-     it also covers the automatic dispatcher's prologue call,
-     check_common_automatic_cancels (same shape of claim) *)
-  (* PROVED since 2026-10-23 (ProRows.air_pro_rows_proved): the real
-     check_common_airborne_cancels / check_common_automatic_cancels (the
-     water-plunge, squish and vertical-wind tests are false; then
-     quicksandDepth = 0) and play_far_fall_sound (it writes only m->flags
-     and play_sound's two queue globals).  FOUND (phantom forall): fresh_at (now fresh)
-     did not pin m->waterLevel or INPUT_SQUISHED, so a memory with the
-     water above Mario sent the cancels to ACT_WATER_PLUNGE (not in R_noA)
-     -- FALSE as stated.  fresh now carries FfWorld.inputs_ok
-     (waterLevel = -11000, no squish bit), which update_mario_inputs leaves
-     and every row keeps. *)
-  (* the automatic dispatcher, split per case (AutoSplit, 2026-10-21): each
-     no-A action's handler called with the action cell = its label and the
-     floor fresh, returning FALSE or leaving the floor fresh.  12 live cases
-     (computed, AutoSplit.aut_case_list_eq): the six pole actions
-     (GRAB_POLE_SLOW / FAST, CLIMBING_POLE, TOP_OF_POLE_TRANSITION,
-     TOP_OF_POLE, HOLDING_POLE), the five ledge cases (LEDGE_GRAB,
-     LEDGE_CLIMB_SLOW_1 / 2, LEDGE_CLIMB_DOWN, LEDGE_CLIMB_FAST) and
-     IN_CANNON.  The other 5 cases (3 hangs, GRABBED, TORNADO_TWIRLING) are
-     dead under action_sat R_noA.  A NEW hypothesis (27 -> 28) that is
-     strictly narrower than what it replaces: the automatic dispatcher's
-     whole row used to sit inside Hseg_call_na; now its prologue and store
-     are proved and only these 12 handler calls stay assumed.
-     Since 2026-10-22 GRAB_POLE_SLOW and GRAB_POLE_FAST are PROVED (PoleRow.
-     pole_row: the real act_grab_pole_slow / _fast walked on the link,
-     every outcome a RangedMove keeping the frame world and usedObj's pole
-     facts); LEDGE_GRAB and LEDGE_CLIMB_DOWN are PROVED (LedgeRow.
-     ledge_row: the real act_ledge_grab / _climb_down walked on the link,
-     every outcome a RangedMove keeping the frame world, returning FALSE
-     with the cells kept or letting go of the ledge into SOFT_BONK with
-     the floor still fresh, FfWorld.fresh's slack); HOLDING_POLE is
-     PROVED (PoleHold.holdcheck12; set_sound_moving_speed is its real
-     body since 2026-10-23, SndXc).  Since 2026-10-22 LEDGE_CLIMB_SLOW_1 /
-     _2 and LEDGE_CLIMB_FAST are PROVED (LedgeRow.aut_case_rest_ledge_climb:
-     the real act_ledge_climb_slow / _fast walked on the link; their
-     update_ledge_climb_camera stores land in the now-real
-     gPlayerCameraState, the frame world's statusForCamera conjunct).
-     Since 2026-10-22 IN_CANNON and CLIMBING_POLE are PROVED (CannonRow.
-     aut_case_rest_climb_top: the real act_in_cannon walked once per WMotR
-     cannon, Mario staying seated at y or at the seat oPosY + 350, with
-     used_ok's cannon clause placing usedObj (cannon_pos_ok); the real
-     act_climbing_pole walked with the pole kit, its climb polePos +
-     stickY / 8.0f made finite by the path's find_ceil cast).
-     Since 2026-10-23 ALL TWELVE cases are PROVED (PoleCasesT.
-     aut_case_rows_T): the six pole actions are re-walked with Mario's REAL
-     animation data (PoleRunT: set_mario_animation inline, the DMA table and
-     gMarioAnims read, return_mario_anim_y_translation walked per frame), so
-     TOP_OF_POLE_TRANSITION and TOP_OF_POLE -- whose set_pole_position adds
-     the handstand animation's y translation -- are proved too; the frame
-     world carries the animation state (AnimWorld.anim_w, in Phi / fworld)
-     that those walks start from.  The premise this needs is below. *)
-  (* TRUST 0.8(f), APPROVED: the PI DMA copies the ROM bytes of
-     gMarioAnims into the animation buffer (DmaContent.pi_dma_anim_read_spec;
-     it replaced the hypothesis Hauto_rest, the two top-of-pole cases) *)
+  (* TRUST 0.8(f), APPROVED: the PI DMA copies the ROM bytes of gMarioAnims into the animation buffer *)
   Hypothesis Hdma_anim : DmaContent.pi_dma_anim_read_spec.
-  (* (find_ceil's height: formerly the open premise Hceil, which was FALSE
-     as stated -- it allowed a dangling *pceil; now PROVED,
-     CeilHeight.fc_height, from the walker's live-local pceil) *)
-  (* the freefall case (FfRow, 2026-10-20): PROVED from the real
-     act_freefall (FfRow.ff_row: the call keeps the frame world and moves
-     Phi's cells by a MoveChain, from FfWorld.ffw, which PhiW / fworld
-     carry).  The air-hit-wall case (AhwRow, 2026-10-20): PROVED from the
-     real act_air_hit_wall (AhwRow.ahw_row: no A, so no wall kick; it stays,
-     or bonks / knocks back with Phi's cells kept).  The soft-bonk and
-     both air-knockback cases (KbRow, 2026-10-20): PROVED from the real
-     handlers (common_air_knockback_step: an air step, a landing, or a wall
-     bonk keeping the action).  The ground-pound case (GpRun, 2026-10-20):
-     PROVED from the real act_ground_pound (the windup rise, or the fall's
-     air step and its landing / wall).  The dive case (KbDv, 2026-10-20):
-     PROVED from the real act_dive (the same air-step summary).  Both
-     rollouts (RlRun, 2026-10-20): PROVED from the real handlers (the launch,
-     then the air step).  Butt-slide air (BsRun, 2026-10-21): PROVED from
-     the real act_butt_slide_air at ANY state (the bounce's stale
-     floorHeight is refreshed by update_mario_inputs before the next
-     dispatch; the case gets the fresh floor from frame_stage).  Slide kick
-     (SkRun, 2026-10-21): PROVED from the real act_slide_kick at ANY state
-     (the timer tick, then the FREEFALL gate or the air step at gravity 2:
-     a landing, the bounce, a wall; past the bounce the step is
-     S_sk_bounced, its vel gravity's exactly, AirMatch.vel_exc).  Every
-     proved case also returns FALSE or leaves y / floorHeight untouched
-     (RetOk.ret_ok, checked on each walk), so the floor stays fresh.  No
-     other no-A case is left (KbRow.air_case_fns_in, computed). *)
-  (* the walk's floor: the FPU floor (TRUST 3.5).  The audio premise
-     Haudio is gone since 2026-10-23: play_sound and set_sound_moving_speed
-     are the real audio/external.c bodies (SndXc). *)
+  (* the FPU floor (TRUST 3.5) *)
   Hypothesis Hsqrtf : sqrtf_spec.
   Hypothesis Hsqrtf_float : sqrtf_float.
 
-  (* ---- update_camera(gCurrentArea->camera) (camera.c:3011), for the
-     level phase's camera call: the REAL call keeps GOAL 1's carried facts
-     (UpdateCameraBody: 507 walked bodies, the CameraEvent / transition
-     tables by type certificate; hud.c linked as TU 51; the dialog leaf
-     set_mario_npc_dialog proved from its body, NpcDialogBody).  No
-     premise beyond the section's existing floors (Hsqrtf, Hdma_floor,
-     Hls). ---- *)
+  (* update_camera, for the level phase: the real call keeps GOAL 1's facts *)
 
   Lemma update_camera_ok_linked12 : forall b fd m c t m' vres,
       Genv.find_symbol (lp_ge lp) camera._update_camera = Some b ->
@@ -1138,9 +713,7 @@ Section HeightLinked12.
   Lemma Hphi_y : forall m, Phi m -> y_le bm PHI_YMAX m.
   Proof. intros m Hphi v Hl. exact (height_invariant_y bm R_noA m (proj1 Hphi) v Hl). Qed.
 
-  (* the flanks' surface premise is a THEOREM (2026-10-26): ff_Spl puts
-     Mario's floor past every global (floor-only since 2026-11-08, like
-     surf_apart; RenderKeep.surf_apart_ffw) *)
+  (* the flanks' surface premise: ff_Spl puts Mario's floor past every global *)
   Lemma Hphi_sa_linked12 : forall Xs m, Phi m -> RenderKeep.surf_apart lp bm Xs m.
   Proof. intros Xs m Hphi. exact (RenderKeep.phiw_surf_apart lp bm Xs m Hphi). Qed.
 
@@ -1158,11 +731,7 @@ Section HeightLinked12.
     exact (RenderFlank.render_mem_ok lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0).
   Qed.
 
-  (* the controller poll, on the link (PollFlank): the real
-     osContStartReadData and read_controller_inputs (osRecvMesg,
-     osContGetReadData, run_demo_inputs, adjust_analog_stick), walked down to
-     the SI / message-queue floor (OsDmaFloor, TRUST 3.5) and sqrtf
-     (FpuFloor) *)
+  (* the controller poll on the link, down to the SI / message-queue floor (TRUST 3.5) *)
   Lemma srd_ok_linked12 :
     forall m i, mem_ok_lp bm MWF m -> PollFlank.srd_call lp m i -> mem_ok_lp bm MWF i.
   Proof.
@@ -1171,11 +740,6 @@ Section HeightLinked12.
     exact (PollFlank.srd_ok lp H12 bm bc oc0 SafeB HSafeB_syms Hsp Hdma_floor m i Hm Hs).
   Qed.
 
-  (* the poll's carries of PhiW, the platform fact and the object world,
-     on the link (PollKeep): each call changes memory only in a listed set
-     of globals' blocks (FootWalk / PollFlank's walk) and keeps every
-     permission (PermWalk); PhiW then by RenderKeep.k_all_lvl, its
-     controller clause re-established by the real read_controller_inputs *)
   Lemma srd_keep_linked12 :
     forall m i, PollFlank.srd_call lp m i -> Phi m ->
       Phi i /\ (PlatformKeep.plat_still lp m -> PlatformKeep.plat_still lp i) /\ (OWl m -> OWl i).
@@ -1201,10 +765,6 @@ Section HeightLinked12.
     exact (PollKeep.rci_keeps lp H12 Hdma_floor Hsqrtf bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0).
   Qed.
 
-  (* the render call carries PhiW, on the link (RenderKeep): its footprint
-     is Mario's animFrame / animTimer / accelAssist and the six render
-     globals, apart from every cell PhiW reads but the animFrame, which the
-     real geo_update_animation_frame keeps in [-1, loopEnd] *)
   Lemma render_phi_linked12 :
     forall m m', Phi m -> RenderFlank.render_call lp bm m m' ->
                  RenderKeep.render_surf_apart lp bm m -> Phi m'.
@@ -1248,91 +808,14 @@ Section HeightLinked12.
   (* witness), keeps Mario's height <= PHI_YMAX = 2796 (coin #2 needs     *)
   (* >= 2980).                                                            *)
   (* ==================================================================== *)
-  (* THE LEVEL ROWS (2026-10-24).  The level slices' carries are PROVED
-     (LevelKeep) from the walked play_mode_normal; update_camera keeps
-     mem_ok by update_camera_ok_linked12 (the real camera.c), given ONE
-     labeled row:
-     Hcam_phi -- update_camera's statement, between mem_ok states, keeps
-       PhiW and Mario's wall / ceiling / floor cells (LevelKeep.cam_phi_row;
-       TRUST 0.7).  A camera-private clobber spec would not give it (the
-       main-pool Camera shares its block with the surface pool); the writes
-       it must cover are UpdateCameraBody.uc_census's out-of-class ones.
-     PHANTOM CHECK (2026-11-01): the row assumes PhiW before the camera
-       and claims it after, and PhiW's lvl_w now has FfWorld.cam_w (the
-       Camera's cutscene byte and sObjectCutscene are not 144 / 168, the
-       Camera is gCurrentArea->camera, a pool block apart from the globals
-       and the animation buffer).  Before cam_w the row ranged over states
-       where update_camera runs the Bowser-arena / pyramid cutscenes, so it
-       was FALSE there.  Over cam_w states update_camera's live closure is
-       CamCutCensus.uc_wmotr's 428 functions (no set_mario_npc_dialog, no
-       live object store), and no live code stores 144 / 168
-       (cut_census_wmotr), so cam_w holds after: the row is TRUE in the
-       game, and unproved (the footprint walk, TRUST 0.7).
-     WAS FALSE AS STATED (unpinned; found 2026-11-02 by the R1 footprint
-       walk, WMotRRequiresA/CamFootInst.v): the camera writes through
-       sMarioCamState / sLuigiCamState (and would through a non-NULL
-       gSecondCameraFocus), and PhiW did not pin those pointers.
-     TRUE AS STATED NOW (pinned, the cam_w rebuild 2026-11-02), STILL
-       LABELED.  PHANTOM CHECK against the new FfWorld.cam_w (PhiW's
-       lvl_w, assumed before the step):
-       - the pins (cam_pins): gCamera aims at the Camera
-         (gCurrentArea->camera); sMarioCamState / sLuigiCamState aim into
-         gPlayerCameraState; gSecondCameraFocus is no pointer.  So the
-         camera's stores through them land in gPlayerCameraState or the
-         Camera, never in Mario's wall / ceiling / floor cells or a PhiW
-         global.  In the game: the initializers are the only writers,
-         link-wide (CamPinCensus).
-       - R3: the Camera's 108 bytes are apart from the surface pool and
-         the surface-node pool (both main-pool blocks), so the camera's
-         stores into the Camera keep the surfaces PhiW reads.  In the
-         game: alloc_surface_pools and the Camera's allocation are
-         disjoint main-pool allocations.
-       - aud_w (lvl_w's eighth clause, AudioInv): every pointer in the
-         audio state aims at an audio block.  The camera's sound calls
-         (play_sound, the cutscene music) keep it in the game (they store
-         non-pointers, or go through load_sequence's scoped contract).
-       Over those states nothing the row ranges over is unreachable: each
-       pin, R3 and aud_w holds at boot and is kept by every phase.
-     STEP (a) DONE (2026-11-02): the CamFoot walker carries AudioInv on
-       the scoped AudioInv.ls_frame_ai (CamFootSound's carried invariant;
-       the audio globals are leaf-only, cf_XP, and the seven sequence-
-       player bodies that store into gSequencePlayers are leaves walked
-       by AudioWire), so CamRows.cam_foot_step, the camera statement's
-       footprint on cam_w states, is on the spine: it changes only the
-       cf_FP / cf_XP globals, the Camera's 108 bytes (past every global)
-       and the pins' cells, and keeps AudioInv (aud_w).  It discharges the
-       object-world globals' half of Hcam_ow_fp below.
-     WHAT THIS ROW STILL COVERS (not a footprint fact): PhiW READS cells
-       inside that footprint, whose values the camera changes in the
-       game: the Camera's own bytes (cam_w's cutscene byte), cf_FP
-       globals PhiW reads (sObjectCutscene, gMarioStates through the
-       set_mario_npc_dialog leaf -- dead under cam_w), and non-global
-       main-pool data PhiW reads beside the Camera (R3 bounds only the
-       surface pools).  Deriving it needs value facts about those writes
-       (cut_census_wmotr's) and a Camera-apartness clause for every
-       main-pool region PhiW reads.
-     WHAT WOULD DISCHARGE IT (2026-11-03; still labeled), the value-level
-       facts per cell class:
-       - the Camera's cutscene byte (co + 48) and sObjectCutscene: carry
-         cam_w's cut_ok on both cells as the walker's invariant (CamFoot's
-         Inv slot, beside AudioInv) and check every store the walk meets
-         into those cells against CamCutCensus.cut_census_wmotr (no live
-         store writes 144 / 168).  The census is over the live closure
-         uc_wmotr, so the walk must also be cut to that closure (the
-         cam_w-dead arms pruned, as CamCutCensus does) or the census
-         widened to every walked body;
-       - Mario's block through the set_mario_npc_dialog leaf: the leaf is
-         not in uc_wmotr (dead under cam_w), so the same pruning removes
-         it; otherwise a value spec of its stores (usedObj at 128, the
-         action fields) against PhiW's Mario reads is needed;
-       - main-pool data beside the Camera: R3 plus the pool-range bound
-         (ObjWorld.surf_obj_ok, 2026-11-03) cover every surface / node
-         read that goes through the partition lists; PhiW's other
-         main-pool reads (wmotr_world's surfaces, the collision data) need
-         the same pool-range bound in their clauses, then R3 keeps them;
-       - the cf_FP globals PhiW reads besides these (lvl_w / ffw cells):
-         a per-global check that no walked store writes them, or a value
-         fact as above. *)
+  (* The camera keeps PhiW and Mario's wall / ceiling / floor cells. Labeled (TRUST 0.7), true in the
+     game, NOT proved. PhiW's cam_w is what makes it true: it rules out the arena / pyramid
+     cutscenes and pins gCamera, sMarioCamState, sLuigiCamState and gSecondCameraFocus. Not a
+     footprint fact (the footprint is proved, CamRows.cam_foot_step): PhiW reads cells inside it. To
+     discharge: (1) the Camera's cutscene byte and sObjectCutscene never become 144 / 168
+     (CamCutCensus.cut_census_wmotr, over the live closure uc_wmotr); (2) prune
+     set_mario_npc_dialog, dead under cam_w; (3) pool-range bounds for PhiW's other main-pool reads;
+     (4) a per-global check of the cf_FP globals PhiW reads. *)
   Hypothesis Hcam_phi : LevelKeep.cam_phi_row lp bm MWF.
 
   Lemma lvl_pre_linked12 :
@@ -1356,13 +839,7 @@ Section HeightLinked12.
              m m' update_camera_ok_linked12 Hcam_phi Hc Hsa Hok Hphi).
   Qed.
 
-  (* ---- THE OBJECTS PHASE ON THE LINK (2026-10-26).  The real
-     area_update_objects call is the frame's objects segment
-     (seg_objects_spec); ObjPhase.objects_keep proves it keeps Pobj from
-     the rows below.  The two link facts are PROVED (ObjPhase.clock_keeps:
-     debug.c's clock stubs touch no memory; ObjPhase.auo_fun).  The
-     platform callee's row is PROVED from PlatformKeep's walked carries and
-     its narrower row plat_keep_linked12 (PROVED 2026-10-26). ---- *)
+  (* ---- the objects phase on the link ---- *)
   Lemma obj_clock_linked12 : forall Q,
     ObjPhase.call_keeps (lp_ge lp) Q object_list_processor._get_current_clock
     /\ ObjPhase.call_keeps (lp_ge lp) Q object_list_processor._get_clock_difference.
@@ -1373,44 +850,13 @@ Section HeightLinked12.
     fd = Internal object_list_processor.f_update_objects.
   Proof. exact (ObjPhase.auo_fun lp H12). Qed.
 
-  (* WERE OPEN, all three PROVED 2026-11-07: the frame block
-     (update_objects' cycleCounts[30]; filler[4] of the list walks and of
-     unload_deactivated_objects).  The plan for each (2026-11-03):
-     - Hobj_blind: Pobjl is reach-local: it reads only globals' blocks and
-       blocks named by a pointer stored in a block it reads (the main pool
-       via sSurfacePool, the Camera via gAreaData, Mario's surfaces, the
-       object slots).  A block no stored pointer names (noref) is then
-       never read, so changes to it keep Pobjl.
-     - Hobj_fresh: the first half (b past genv_next) follows from mem_ok
-       (MWFReal.mwf_real_nextbound); the second needs "every stored pointer
-       names a valid block" (a closed memory, Generic.ClosedMem.closed_by
-       with the flat map), kept by every step, so the fresh block is named
-       by none.
-     - Hobj_noref: each callee runs the same under the memory injection
-       that drops b (Clight's evaluation is injection-compatible): a callee
-       not given b's address can only store pointers it loads, computes
-       from globals or allocates, never b.  FOUND 2026-11-07 (phantom
-       forall) + REPAIRED: it was stated over noref b alone, so b could be
-       the next fresh block, which a callee's own frame alloc returns (and
-       UnloadKeep applied it so, to unload_deactivated_objects with its
-       own filler block); now over ObjPhase.nrv b (b allocated), and
-       UnloadKeep carries filler's nrv through the body.
-     RESTATED 2026-11-07 (closure-relative privacy, ObjPhase.noref): the
-     raw form (no byte, readable or not, names b) is not provable across
-     an external call, whose CompCert properties speak of readable bytes
-     of mapped blocks only.  Hobj_fresh and Hobj_noref are now PROVED
-     (obj_fresh_linked12, ObjPhase.noref_uo), the list walks' per-object
-     nr rows are gone (ObjLoop.call_il_nr), and Hobj_blind is PROVED
-     (obj_blind_linked12 below, BlindKeep). *)
+  (* Frame blocks (update_objects' cycleCounts[30], the list walks' filler[4]): noref must be
+     closure-relative and b already allocated (ObjPhase.nrv); stated over any unnamed b it is false
+     at the callee's own next alloc. *)
   (* a frame block: past every symbol and outside GOAL 1's chase set *)
   Definition FBl (b : block) : Prop := Ple (Genv.genv_next (lp_ge lp)) b /\ ~ SafeB b.
   Lemma HFBl : forall b, FBl b -> Ple (Genv.genv_next (lp_ge lp)) b.
   Proof. intros b H. exact (proj1 H). Qed.
-  (* PROVED (2026-11-07, was the row Hobj_fresh): a block allocated from a
-     Pobjl memory is past every symbol (ffw's nextblock bound), outside the
-     chase set (MWF: every SafeB block is valid) and private before and
-     after the alloc (ffw's closing injection gp maps every symbol:
-     ObjPhase.noref_fresh) *)
   Lemma obj_fresh_linked12 : forall {pf : ClearKeep.PFlag} sz m m1 b, Pobjl m -> Mem.alloc m 0 sz = (m1, b) ->
     FBl b /\ ObjPhase.noref (lp_ge lp) b m /\ ObjPhase.noref (lp_ge lp) b m1.
   Proof.
@@ -1422,8 +868,6 @@ Section HeightLinked12.
     - intros Hs. exact (Plt_strict _ (mwf_real_safe_valid lp bm bc oc0 SafeB m HM _ Hs)).
     - exact (ObjPhase.noref_fresh _ _ _ _ _ _ _ (ff_HC _ _ _ _ FWF) (ff_HS _ _ _ _ FWF) Ha).
   Qed.
-  (* (Hobj_stores, the phase's own stores: PROVED 2026-11-03,
-     obj_stores_linked12 below, ObjStores) *)
   (* Pobjl is ClearKeep's Pc plus the surface premise PhiW gives *)
   Lemma pc_of_pobj : forall {pf : ClearKeep.PFlag} m, Pobjl m -> ClearKeep.Pc lp bm bc oc0 SafeB m.
   Proof. intros pf m (Hok & Hphi & HD & Hst & _ & How). exact (conj Hok (conj Hphi (conj HD (conj Hst How)))). Qed.
@@ -1432,14 +876,7 @@ Section HeightLinked12.
     intros pf m (Hok & Hphi & HD & Hst & How).
     exact (conj Hok (conj Hphi (conj HD (conj Hst (conj (Hphi_sa_linked12 _ m Hphi) How))))).
   Qed.
-  (* PROVED (2026-11-07, was the row Hobj_blind): Pobjl is blind to a
-     private frame block.  Every fact of ClearKeep.Pc reads globals'
-     blocks, blocks reached from them by loads, and GOAL 1's chase set; a
-     closing injection maps every symbol and is closed under loads, so all
-     of those are mapped and differ from the unmapped b, and a frame block
-     is not in the chase set (FBl).  BlindKeep.blind_pc, from
-     Generic.ClosedFrame.  PHANTOM CHECK: no premise beyond FBl b, Pobjl,
-     b's privacy and a change confined to b. *)
+  (* Pobjl is blind to a private frame block (BlindKeep.blind_pc, by a closing injection) *)
   Lemma obj_blind_linked12 : forall {pf : ClearKeep.PFlag} b m m', FBl b -> Pobjl m ->
     ObjPhase.noref (lp_ge lp) b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> Pobjl m'.
   Proof.
@@ -1447,29 +884,14 @@ Section HeightLinked12.
     exact (BlindKeep.blind_pcS lp bm Hbm_sym bc oc0 SafeB Hbc_sym g m m' b Hc Hs Hgb U Hsf _ _ (ClearKeep.ps_map lp m m')
              (pc_of_pobj m HP)).
   Qed.
-  (* PROVED (2026-11-03, was the row Hobj_counter): gAreaUpdateCounter++ is
-     one u16 store of an int into a global no invariant reads
-     (ClearKeep.counter_keeps / gstore_keep: off RenderKeep's footprint,
-     MWF's globals, the controllers, gMarioPlatform, obj_w's globals and
-     the scripts, all decided by vm).  PHANTOM CHECK: no premise beyond
-     Pobjl. *)
   Lemma obj_counter_linked12 : forall le m t le' m' out, Pobjl m ->
     exec_stmt function_entry2 (lp_ge lp) empty_env le m ObjPhase.auo_counter t le' m' out -> Pobjl m'.
   Proof.
     intros le m t le' m' out HP Hx. apply pobj_of_pc.
     exact (ClearKeep.counter_keeps lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 le m t le' m' out Hx (pc_of_pobj m HP)).
   Qed.
-  (* PROVED (2026-11-03, was the row Hobj_stores): update_objects' own
-     store blocks (ObjStores.stores_safe; every block's shape decided by vm
-     on the generated body, uo_sok): cycleCounts[i] = .. writes only the
-     frame block b (so obj_blind_linked12 carries Pobjl, and b's noref stays);
-     g = <an int> into a global no invariant reads (gTimeStopState, the
-     room counters, the camera-collision flag, gPrevFrameObjectCount:
-     ClearKeep.gstore_keep); gObjectLists = gObjectListArray stores the
-     pointer the cell already holds (obj_w's ow_gol), so no load changes
-     (ObjStores.gol_keep).  PHANTOM CHECK: no premise beyond Pobjl and the
-     frame block's noref, which the phase carries; the stack stores rest
-     on obj_blind_linked12 (PROVED). *)
+  (* update_objects' own stores: cycleCounts[i] hits only the frame block; ints go into globals no
+     invariant reads; gObjectLists = gObjectListArray stores what the cell already holds *)
   Lemma obj_stores_linked12 : forall {pf : ClearKeep.PFlag} b s, ObjStores.sok s = true -> FBl b ->
     ObjPhase.safeE (lp_ge lp) (fun m => Pobjl m /\ ObjPhase.noref (lp_ge lp) b m) (ObjPhase.uo_env b) s.
   Proof.
@@ -1482,10 +904,6 @@ Section HeightLinked12.
                (pc_of_pobj m HP)).
     - intros m m2 HP Hn U. exact (obj_blind_linked12 b m m2 Hp HP Hn U).
   Qed.
-  (* (Hobj_debug, the three debug calls: PROVED 2026-11-07,
-     obj_debug_linked12, from the real bodies, DebugKeep; the two pins,
-     sDebugPage = 0 and gDebugInfoFlags bit 0 clear, are obj_w's ow_debug,
-     start-checked by ow_chk on the boot witness) *)
   Lemma obj_debug_linked12 :
     ObjPhase.call_keeps (lp_ge lp) Pobjl object_list_processor._reset_debug_objectinfo
     /\ ObjPhase.call_keeps (lp_ge lp) Pobjl object_list_processor._stub_debug_5
@@ -1497,11 +915,6 @@ Section HeightLinked12.
       | exact (D2 bf fd m vargs t m' vr Hs Hf (pc_of_pobj m HP) Hev)
       | exact (D3 bf fd m vargs t m' vr Hs Hf (pc_of_pobj m HP) Hev) ].
   Qed.
-  (* (Hobj_surfaces, clear_dynamic_surfaces with the post-clear fact:
-     PROVED 2026-11-03, obj_surfaces_linked12 below, from the real body,
-     ClearRun / ClearKeep) *)
-  (* (Hobj_collisions, detect_object_collisions: PROVED 2026-11-07,
-     obj_collisions_linked12, from the real body, CollWalk / CollKeep) *)
   Lemma obj_collisions_linked12 :
     ObjPhase.call_keeps (lp_ge lp) Pobnl object_list_processor._detect_object_collisions.
   Proof.
@@ -1509,51 +922,17 @@ Section HeightLinked12.
     eapply CollWalk.detect_keeps with (lp := lp) (bm := bm) (bc := bc) (oc0 := oc0) (SafeB := SafeB);
       first [ exact (pc_of_pobj m HP) | eassumption ].
   Qed.
-  (* OPEN, B2 (2026-10-26): the two list walks update_terrain_objects /
-     update_non_terrain_objects are PROVED (ObjLoop.terrain_keeps_ix /
-     nonterrain_keeps: the real update_objects_in_list, the two real
-     per-list loops, the list heads gObjectLists + i, the order table
-     sObjectListUpdateOrder, the frame block filler[4]) from these rows.
-     THE PER-OBJECT ROWS: the loop body of update_objects_starting_at /
-     update_objects_during_time_stop up to the cursor advance (the real
-     statements, ObjLoop.loop_pre: gCurrentObject = obj; the gfx flag;
-     cur_obj_update()), run on a node of a walked ring, keeps Pobj and
-     leaves the node in its ring.  Terrain lists (11, 9): no Mario hole.
-     The other lists (order[2..9], Mario's among them): under the hole,
-     and keeping any non-symbol block's noref (the caller's filler). *)
-  (* split 2026-10-26 (ObjStepSplit): GOAL 1's claim -- one object's update
-     keeps Mario's action outside T -- was its own row (Hobj_step_act_terrain /
-     _nonterrain).  PROVED 2026-12-25 (StepAct, the lemmas of those names
-     below): the step proof gives Pobj at the step's end from Hobj_cou_t /
-     Hobj_cou_nt without the claim, and Pobj has the action in R_noA. *)
-  (* 2026-11-02: the terrain rest row carries the surface budget
-     (ObjLoop.ter_row: the object starts under its budget, vbud, and the step
-     claims ter_post (a)-(d); the truth / phantom checks are at ter_row).
-     2026-11-08 (ObjStep): the terrain rest row is PROVED from the real loop
-     body (ObjStep.ter_rest_sa / ter_rest_ts, Hobj_step_rest_terrain below),
-     as the non-terrain one, with the ghost fact XT: the ring and ter_post's
-     (a) / (b) / (d) from the step's start (ObjStep.ter_abd), carried across
-     the loop's stores and cur_obj_update's exit (the running slot's budget
-     from its script family, ObjFamily.Qfam_id).  What remains is the
-     narrower row Hobj_cou_t, the keeps INV_k's dispatch loop reads with
-     that ghost fact (no Mario hole: terrain).  ter_post's counter clause (c)
-     is PROVED since 2026-12-26 (Hobj_ter_ctr below, CtrRow: the real loader
-     walked once per update), from obj_w's node24 and coll_set. *)
+  (* THE PER-OBJECT ROWS: the loop body up to the cursor advance, run on a node of a walked ring,
+     keeps Pobj and leaves the node in its ring. Terrain lists (11, 9) need no Mario hole. *)
+  (* OPEN, terrain lists: the keeps INV_k's dispatch loop reads, with the ghost fact (the ring and
+     ObjStep.ter_abd's surface budget) *)
   Hypothesis Hobj_cou_t : ObjStep.cou_keeps_t lp bm bc oc0 SafeB ObjLoop.ter_ls.
   Lemma Hobj_ter_ctr :
     ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_starting_at
     /\ ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_during_time_stop.
   Proof. exact (CtrRow.hobj_ter_ctr lp H12 Hsqrtf bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0). Qed.
-  (* 2026-11-07 (ObjStep): the non-terrain rest row is PROVED from the real
-     loop body (ObjStep.rest_sa / rest_ts): the gCurrentObject store, the
-     gfx-flag stores, and cur_obj_update through BhvStep.cou_real at INV_k
-     (ObjInv; entry, the row keeps ObjRows.rows_k, exit ObjExit.inv_exit),
-     the object's ring carried by INV_k's ghost.  What remains is the
-     narrower row Hobj_cou_nt: per slot k of a non-terrain ring, its start
-     VM state st0 and the entry's nextblock, the keeps INV_k's dispatch loop
-     reads (ObjRows.ghost_keeps at the ghost, ObjRows.rest_keeps at INV_k;
-     the code around the loop is PROVED, PreKeep / PostKeep) -- under the Mario hole, as before.
-     The scripts are SafeB by SafeB_syms_ok (d) (HSafeB_scr below). *)
+  (* OPEN, the other lists: per slot k, its start VM state and the entry's nextblock, the keeps
+     INV_k's dispatch loop reads, under the Mario hole *)
   Hypothesis Hobj_cou_nt : mario_hole lp bm MWF Phi -> @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
   Lemma HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
   Proof. exact (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB HSafeB_syms)). Qed.
@@ -1562,31 +941,13 @@ Section HeightLinked12.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
   Lemma HSafeB_snd : forall b, Genv.find_symbol (lp_ge lp) SM64.Generated.audio_external._sSoundRequests = Some b -> ~ SafeB b.
   Proof. intros b Hs Hb. pose proof (proj1 HSafeB_syms _ b Hs Hb) as E. vm_compute in E. discriminate E. Qed.
-  (* THE TURNS.  For the scripts of TurnTab.turn_scripts but Mario's (the
-     exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole
-     and its spawner, the wing cap, the water splash, the bob-omb buddy) the WHOLE update is assumed, not one
-     native call: from the memory where cur_obj_update starts for a slot
-     running one of them, with the invariant AND the walk's own facts there
-     (the lid rule: box and lid at home, gGfxPoolEnd in gGfxPools, the rings'
-     scripts, the surface counters), its end has the invariant, the slot is
-     still in its ring, and (box, lid) ObjStep.ter_abd's bookkeeping holds.
-     WHY: at a native call those facts are not known, and without them the
-     native rows at these scripts' sites were FALSE (phantoms P1, P3, P4).
-     So Hobj_cou_t / Hobj_cou_nt ask nothing at a slot that starts in one of
-     them (ObjStep.cou_row, TurnTab.row_sites), nor in the script (the normal cap) no
-     listed slot runs (TurnTab.never_scripts, P10); counts: TurnRow.turn_counts.
-     NativeObj.obj_keep proves the calls of the red coin, the hidden star, the
-     cannon and the object bubble, the yellow coin's init, the formation coin's
-     loop and the hidden 1-Up trigger's.  P19, P20: a red
-     coin's init reads a script word obj_w did not pin, and its count goes to
-     its parent, so obj_w has bh3_ok's word and star_par.
-     P14, P15: the splash, the spawner, the two 1-Ups and the cap are there
-     because obj_w pins their HEIGHT (ObjWorld.sink_at), so none of them makes
-     a droplet or a bubble; the walked updates never meet one of the five.
-     MARIO's turn is proved (MarioTurnW.mario_turn_nt) from MarioDryRow.mario_dry:
-     the particle bits his action code returns to his own update have none of
-     the four water bits: obj_w does not hold for three of their children, and pins
-     the height of the fourth (the splash). *)
+  (* OPEN, THE TURNS: for TurnTab.turn_scripts but Mario's, the WHOLE update is assumed, from the
+     memory where cur_obj_update starts, with the invariant and the lid rule's facts there. Why not
+     per native call: those facts are not known there, and the per-call rows were FALSE without
+     them. Box and lid also give ObjStep.ter_abd. The pinned scripts (ObjWorld.sink_at: splash,
+     spawner, two 1-Ups, wing cap) are here because obj_w fixes their height. Mario's own turn is
+     proved from mario_dry (MarioDryRow): without A his action code asks for no water particle.
+     Counts: TurnRow.turn_counts. *)
   Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
     /\ (mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB /\ MarioDryRow.turns_other lp bm bc oc0 SafeB).
   (* THE STEP ROWS, PROVED (ObjStep.step_f / ter_f) for every other script;
@@ -1604,10 +965,6 @@ Section HeightLinked12.
     exact (ObjStep.step_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv HSafeB_snd _ f Tf
              (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) (Hobj_cou_nt Hh)).
   Qed.
-  (* the walks' own store: gObjectCounter = <an int>.  PROVED (2026-11-03,
-     was the row Hobj_ctr): a global no invariant reads
-     (ClearKeep.ctr_keeps / gstore_keep).  PHANTOM CHECK: no premise
-     beyond Pobjl. *)
   Lemma obj_ctr_linked12 : forall {pf : ClearKeep.PFlag} m b c m', Pobjl m ->
     Genv.find_symbol (lp_ge lp) object_list_processor._gObjectCounter = Some b ->
     Mem.store Mint32 m b 0 (Vint c) = Some m' -> Pobjl m'.
@@ -1615,17 +972,8 @@ Section HeightLinked12.
     intros pf m b c m' HP Hs St. apply pobj_of_pc.
     exact (ClearKeep.ctr_keeps lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 m b c m' Hs St (pc_of_pobj m HP)).
   Qed.
-  (* unload_deactivated_objects (2026-11-03): the real outer loop
-     (UnloadKeep.unload_outer) and the real in-list loop (UnloadLoop.inlist_ok)
-     are PROVED, with gTimeStopState &= ~1, gCurrentObject = obj and the
-     respawn OR into gPlayerSpawnInfos / a macro entry (UnloadRows).  Both
-     rows it rests on are PROVED (was the whole-call row Hobj_unload):
-     the respawn OR into a SpawnInfo behaviorArg cell of the main pool
-     block keeps the invariant (UnloadSi.si_row_proved, 2026-11-06: the
-     cell is below the node pool, off every surface, node, region and the
-     Camera), and the real unload_object on an inactive slot of a walked
-     ring keeps mem_ok, PhiW, the A-held bit, plat_still and obj_w
-     (UnloadPc.unl_row_proved). *)
+  (* unload_deactivated_objects: the real loops, given the respawn OR (UnloadSi) and the real
+     unload_object on an inactive slot (UnloadPc) *)
   Lemma Hobj_unload_si : forall {pf : ClearKeep.PFlag}, UnloadRows.si_row lp bm bc oc0 SafeB.
   Proof. intros pf. exact (UnloadSi.si_row_proved lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0). Qed.
   Lemma Hobj_unload_obj : forall {pf : ClearKeep.PFlag}, UnloadRows.unl_row lp bm bc oc0 SafeB.
@@ -1645,14 +993,6 @@ Section HeightLinked12.
     - exact obj_blind_linked12.
     - exact (obj_fresh_linked12 4).
   Qed.
-  (* (Hobj_mplat, update_mario_platform: PROVED 2026-11-03, obj_mplat_linked12
-     below, from the real body, MplatKeep) *)
-  (* PROVED (2026-10-26): the platform call (whose footprint is
-     D_8032FEC0 and Mario's pos, PlatformKeep.plat_step_eff) keeps
-     gMarioPlatform's fact (PlatformKeep.plat_keeps_still: neither
-     gMarioPlatform nor the pool is written) and the object world (none of
-     its blocks, and not Mario's object-pointer cells); the surface premise
-     follows from Phi (Hphi_sa_linked12) *)
   Lemma plat_keep_linked12 : forall m m', Pobjl m -> PlatformKeep.plat_call lp m m' ->
     PlatformKeep.plat_still lp m' /\ OWl m'.
   Proof.
@@ -1672,82 +1012,15 @@ Section HeightLinked12.
       intros s b Hin Hs ch z. apply (LG s b Hs);
         intro E; subst s; refine (PollKeep.not_in_of_existsb _ _ _ Hin); vm_compute; reflexivity.
   Qed.
-  (* OPEN, narrower than the level row (2026-10-26): update_camera's
-     statement (LevelFlank.cam_step, the camera row's step), between mem_ok
-     states in Phi, keeps the object world.  The real update_camera is
-     walked only for mem_ok (UcKit, over SafeB, which includes the object
-     pool), so no footprint excludes the pool here.
-     PHANTOM CHECK (2026-11-01): Phi m is PhiW, whose lvl_w has
-     FfWorld.cam_w, so the camera never starts the Bowser-arena / pyramid
-     cutscenes here (Hcam_phi claims cam_w after the step).  Over those
-     states the live closure (CamCutCensus.uc_wmotr) stores to no object
-     (its one gSecondCameraFocus store is init_camera's LEVEL_BOWSER_1 arm,
-     dead under lvl_w) and calls no set_mario_npc_dialog: TRUE, unproved *)
-  (* NARROWED (2026-11-02) to a pure footprint: the camera statement leaves
-     the object world's globals' blocks (PollKeep.ow_ids) and Mario's five
-     object-pointer cells unchanged.  The object-world carry itself is
-     PROVED from it (PollKeep.obj_w_unch, Hcam_ow below), so the row no
-     longer mentions obj_w's clauses; it is exactly what a footprint walk
-     of update_camera's live closure must give.  TRUE over Phi states (the
-     phantom check above): the live closure's one object store, through
-     gSecondCameraFocus, is init_camera's LEVEL_BOWSER_1 arm, dead under
-     lvl_w (the Bowser-arena shots are outside CamCutCensus.uc_wmotr under
-     cam_w), and the closure writes no MarioState field (no
-     set_mario_npc_dialog); open.
-     WAS FALSE AS STATED (unpinned, 2026-11-02, same finding as Hcam_phi
-     above): Phi did not pin sMarioCamState / sLuigiCamState /
-     gSecondCameraFocus.
-     TRUE AS STATED NOW (pinned, the cam_w rebuild 2026-11-02), STILL
-     LABELED.  PHANTOM CHECK against the new cam_w (Phi m is PhiW): the
-     pins aim sMarioCamState / sLuigiCamState into gPlayerCameraState
-     (no ow_ids global, not Mario's block) and leave gSecondCameraFocus
-     no pointer, so no object store goes through it; R3 keeps the
-     Camera's bytes apart from the surface pools (the main-pool block the
-     Camera shares with them), so the camera's stores into the Camera keep
-     the partitions' lists and surfaces (the surf_keep conjunct, master
-     2026-11-02; PROVED 2026-11-03 once surf_obj_ok bounds the lists to
-     the pools, see below); aud_w keeps the audio
-     state's pointers on audio blocks (no ow_ids block among them).
-     These hold at boot and are kept by every phase, so the row ranges
-     over no unreachable state.
-     SPLIT (step (a), 2026-11-02): the object-world GLOBALS' half is
-     PROVED (Hcam_ow_fp below, CamRows.cam_ow_globals): the CamFoot
-     walker now carries AudioInv on the scoped ls_frame_ai, so
-     CamFootInst.update_camera_foot is on the spine, and its footprint
-     (the cf_FP / cf_XP globals, the Camera's 108 bytes past every global,
-     the camera pins' cells) holds no ow_ids global.  What stays labeled is
-     this residual:
-     - Mario's five object-pointer cells: gMarioStates is a cf_FP global
-       ONLY because of set_mario_npc_dialog (a leaf: no walked camera body
-       stores into Mario's block, probe 2026-11-02), which stores usedObj
-       (offset 128); dead under cam_w (the dialog cutscenes are outside
-       CamCutCensus.uc_wmotr).  A value fact, not a footprint one.
-     - (was) surf_keep: FOUND FALSE AS STATED (phantom forall,
-       2026-11-02): ObjWorld's surface clause (surf_obj_ok) let a
-       partition list's nodes lie anywhere in a dynamic block, and the
-       Camera may share the main-pool block, so over Phi states whose list
-       nodes sat inside the Camera's bytes the camera's own stores broke
-       the walk.  REPAIRED (2026-11-03): surf_obj_ok bounds every node /
-       surface to its pool's range at its stride (the boot witness checks
-       it by vm, surf_b at m11), and the conjunct is now PROVED from R3 and
-       the footprint (CamRows.cam_surf_keep), so it left this row.
-     - (2026-11-03) Mario's wall / ceil / floor cells (96, 100, 104), which
-       obj_w's new clause ow_msurf reads: set_mario_npc_dialog's
-       set_mario_action (the cutscene arm) writes neither.
-     - (2026-11-07) Mario's action (12), which obj_w's ow_tie reads (T3:
-       in a pole / cannon action usedObj runs a special script): the
-       camera's one writer of it is set_mario_npc_dialog's
-       set_mario_action, outside the live closure over cam_w states
-       (CamCutCensus.uc_wmotr), as for usedObj (128). *)
+  (* The camera leaves Mario's object-pointer, wall / ceil / floor and action cells unchanged.
+     Labeled, true in the game, NOT proved. gMarioStates is in the walked footprint only because of
+     set_mario_npc_dialog, dead under cam_w: prune it from the walk and this row goes. The object
+     world's globals and the surfaces are proved (Hcam_ow_fp). *)
   Hypothesis Hcam_ow_res : forall m m', LevelFlank.cam_step lp m m' ->
     mem_ok_lp bm MWF m -> Phi m ->
     forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
       Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z.
 
-  (* PROVED (step (a), 2026-11-02; the surface clause 2026-11-03): the
-     camera statement's object-world footprint -- the ow_ids globals and
-     the surface clause from the real update_camera's footprint (CamRows),
-     Mario's object-pointer cells the residual row above *)
   Lemma Hcam_ow_fp : forall m m', LevelFlank.cam_step lp m m' ->
     mem_ok_lp bm MWF m -> Phi m ->
     (forall id b, In id PollKeep.ow_ids -> Genv.find_symbol (lp_ge lp) id = Some b ->
@@ -1755,7 +1028,6 @@ Section HeightLinked12.
     /\ (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z)
     /\ PollKeep.surf_keep m m' (lp_ge lp)
-    (* 2026-11-03: the script blocks (ow_scr) *)
     /\ (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol (lp_ge lp) s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
   Proof.
@@ -1781,11 +1053,6 @@ Section HeightLinked12.
     exact (PollKeep.obj_w_unch_s m m' (lp_ge lp) bm K KS Kbm KSc How).
   Qed.
 
-  (* PROVED (2026-10-26): the level slices keep the object world.  The PRE
-     slice's footprint is lvl_safe_gvars (LevelKeep.pre_eff); the POST slice
-     is the hud statement (lvl_safe_gvars), the camera statement (Hcam_ow),
-     then the painting call and the tail (level_gvars) (LevelKeep.post_split);
-     neither list names an obj_w global or gMarioStates (PollKeep.fx_obj_w) *)
   Lemma lvl_ow_linked12 : forall m m', mem_ok_lp bm MWF m -> Phi m -> OWl m ->
     (seg_level_pre_spec lp m m' \/ seg_level_post_spec lp m m') -> OWl m'.
   Proof.
@@ -1811,11 +1078,6 @@ Section HeightLinked12.
                (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) F1 How).
   Qed.
   Notation Hlvl_ow := lvl_ow_linked12.
-  (* PROVED (2026-10-26): Mario's render call keeps the object world.  By
-     RenderKeep.render_eff it changes loads only in the six render globals
-     and in the bytes [64, 72) of Mario's object (its animFrame / animTimer /
-     accelAssist header), and every obj_w clause reads the pool only at a
-     slot's fields from offset 96 on and its graph words [4, 16) (PollKeep.obj_w_slots) *)
   Lemma render_sym_apart : forall id b, Genv.find_symbol (lp_ge lp) id = Some b ->
     existsb (Pos.eqb id) RenderAnim.render_gvars = false -> ~ RenderKeep.rgb lp RenderAnim.render_gvars b.
   Proof.
@@ -1871,8 +1133,7 @@ Section HeightLinked12.
         assert (Es : s = object_list_processor._gObjectPool)
           by (eapply Genv.genv_vars_inj; [ exact Hs | exact S1 ]).
         subst s. refine (PollKeep.not_in_of_existsb _ _ _ Hin); vm_compute; reflexivity.
-    - (* FIX (2026-12-28): a red coin's scale; Mario's own slot, which the drawing
-         writes, runs bhvMario *)
+    - (* a red coin's scale; Mario's own slot, which the drawing writes, runs bhvMario *)
       intros pool' Hs' k' Rr. rewrite S1 in Hs'. injection Hs' as <-. apply LD.
       + exact (render_sym_apart _ _ S1 ltac:(vm_compute; reflexivity)).
       + right. unfold ObjWorld.OSZ, ObjWorld.O_SCALEY in *. cbn [size_chunk].
@@ -1911,13 +1172,6 @@ Section HeightLinked12.
     exact (conj Hst' (conj (Hphi_sa_linked12 _ m' Hphi') How')).
   Qed.
 
-  (* the platform UPDATE, PROVED (2026-11-03) from the real
-     update_mario_platform (MplatKeep.mplat_keeps): find_floor's contract,
-     the floor's object read off ObjWorld.ow_surf_obj (NULL or a still
-     pool object: plat_still re-made), the second store into Mario's
-     slot's platform field [532, 536), which no obj_w / PhiW clause
-     reads.  PHANTOM CHECK: no premise beyond Pobjl, which the frame
-     carries from the boot (StartSat). *)
   Lemma obj_mplat_linked12 :
     ObjPhase.call_rel (lp_ge lp) Pobnl Pobjl object_list_processor._update_mario_platform.
   Proof.
@@ -1937,16 +1191,6 @@ Section HeightLinked12.
     exact (conj Hok' (conj Hphi' (conj HD' (conj Hst' (conj (Hphi_sa_linked12 _ m' Hphi') How'))))).
   Qed.
 
-  (* PROVED (2026-11-03, was the row Hobj_surfaces): the real
-     clear_dynamic_surfaces (ClearRun.cds_run inverts the generated body:
-     nothing under a time stop; else gSurfacesAllocated =
-     gNumStaticSurfaces, gSurfaceNodesAllocated = gNumStaticSurfaceNodes,
-     and the 768 dynamic partition heads NULL) keeps Pobjl and leaves
-     post_clear (ClearKeep.clear_keeps): the counter is NS by obj_w's spool
-     pin, each counter store is off every invariant's footprint
-     (ClearKeep.gstore_core), and a NULL head only empties a list whose
-     nodes and surfaces are dynamic blocks (ClearKeep.hstore_keep).
-     PHANTOM CHECK: no premise beyond Pobjl. *)
   Lemma obj_surfaces_linked12 : ObjPhase.call_rel (lp_ge lp) Pobjl
     (fun m => Pobjl m /\ ObjWorld.post_clear (lp_ge lp) m) object_list_processor._clear_dynamic_surfaces.
   Proof.
@@ -1968,9 +1212,7 @@ Section HeightLinked12.
   Lemma pobj_ow : forall {pf : ClearKeep.PFlag} m, Pobjl m -> OWl m.
   Proof. intros pf m (_ & _ & _ & _ & _ & H). exact H. Qed.
 
-  (* ---- THE LID RULE'S ROWS (2026-12-27) ----
-     sqrtf's value on ordinary numbers (TRUST 3.5), and one real update of
-     Mario (HoldReal).  The boxes' and the cannon lid's updates are proved. *)
+  (* ---- THE LID RULE'S ROWS ---- sqrtf's value on ordinary numbers (TRUST 3.5) *)
   Hypothesis Hsqrtf_val : SqrtIeee.sqrtf_ieee.
   (* one real update of Mario keeps the lid rule *)
   Lemma Hmario_turn : HoldReal.mario_turn_row lp bm bc oc0 SafeB.
@@ -2074,19 +1316,10 @@ Section HeightLinked12.
                     init is m Hok Hphi Hst How Hh HA Hr)).
   Qed.
 
-  (* THE STAR FORM (2026-12-24, TRUST 0.3), same premises as the capstone:
-     at every frame boundary a no-A run reaches, red coin #2 is live and
-     uncollected, the hidden red-coin star still waits (count < 8, action
-     0), and no object in the lists is a star (StarLink.star_out).
-     THIS IS CONDITIONAL, and on more than the height: star_out follows
-     from the object world OWl, so its content rests on the open rows that
-     ask OWl back: Hobj_cou_nt / Hobj_cou_t's native_res_on at bhvMario@9
-     (Mario's interactions leave coin #2's INTERACTED bit clear),
-     bhvRedCoin@10 and bhvHiddenRedCoinStar@2 / @5.
-     Those rows CARRY the coin; this theorem does not derive "uncollected"
-     from the height bound.
-     It also reads the frame's "rest" segments as spec'd (seg_rest_spec
-     keeps OWl by definition of frame_step). *)
+  (* THE STAR FORM (TRUST 0.3), same premises: at every frame boundary of a no-A run red coin #2 is
+     live and uncollected, the hidden star still waits, no listed object is a star. CONDITIONAL on
+     more than the height: it follows from the object world, so it rests on the open object rows; it
+     does NOT derive "uncollected" from the height bound. *)
   Theorem wmotr_noA_star_linked12 :
     forall (init : mem) (is : list mem) (m : mem),
       mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init -> LR init ->
