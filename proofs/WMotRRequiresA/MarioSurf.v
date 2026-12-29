@@ -15,7 +15,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRLevel WMotRWorld FloorList.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvVM PollKeep LidHold HoldFrame HoldSame SurfSo PoolData FfWorld.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioSplice.
+From SM64.Proofs.WMotRRequiresA Require Import MarioSplice.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.

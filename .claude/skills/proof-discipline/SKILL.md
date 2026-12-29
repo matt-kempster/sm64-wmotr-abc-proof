@@ -27,15 +27,16 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 
 | Open | Where | State |
 |---|---|---|
-| Mario's actions | `NaSplit.naFA_proved` | PROVED, given the invariant when `execute_mario_action` starts. It uses `PoolData.pool_w` (floor and listed surfaces in the pool, `m->area` = `gCurrentArea`), now in `ffw`; the open object and camera rows must keep it. Mario's whole object update (`bhvMario`@9) is still open below |
+| Mario's actions | `NaSplit.naFA_proved` | PROVED, given the invariant when `execute_mario_action` starts. It uses `PoolData.pool_w` (floor and listed surfaces in the pool, `m->area` = `gCurrentArea`), now in `ffw`; the open object and camera rows must keep it. Mario's whole object update is proved (`MarioTurnW.mario_turn_nt`) from one open fact, `MarioDryRow.mario_dry` (next line) |
+| No particle bit of water | `MarioDryRow.mario_dry`, in `Hobj_turns` | open: the result of `execute_mario_action` has none of the bits 32, 256, 4096. Next step: the plan in `Unwired/PfDry.v`'s header |
 | Object natives | `ObjRows.rest_keeps` | `native_res_on` (48 sites, `NativeSweep.open_counts`): each may assume the lid rule's surface part (`ObjStep.NX`; `bhvExclamationBox`@8 must give it back) and must keep `oFlags` clear of the self-moving bits (`ObjWorld.ow_flg`). They must also keep listed poles and cannons active (`ObjWorld.ow_pca`) and Mario's used one listed (`ow_tie`). KNOWN FALSE on phantom states: `bhvMario`@9, until the invariant says a collided pole / cannon is listed. What a script's spawn asks of its free slot is proved (`ObjStep.row_g`) |
-| Lid rule across Mario's update | `Hmario_turn` (`HoldReal.mario_turn_row`) | open; every other part of the frame keeps the rule (boxes and lids: `HoldTerX`), given `seg_rest_spec`'s cells |
+| Lid rule across Mario's update | `Hmario_turn` (`HoldReal.mario_turn_row`) | PROVED (`EmaRow.mario_turn_real`); every other part of the frame keeps the rule (boxes and lids: `HoldTerX`), given `seg_rest_spec`'s cells |
 | Terrain counter | `CtrRow.hobj_ter_ctr` | PROVED, for real slots (`0 <= k < NSLOT`), from `TABS`, `node24` and `coll_set` (`ObjWorld`, true at the start and after frame 1); `native_res_on` must keep the last two |
 | Camera | `Hcam_phi`, `Hcam_ow_res` | labeled, deferred |
 | Audio, OS / DMA, sqrtf | `Hls`, `Hdma_*`, `Hsqrtf*` | accepted floors; first half of `Hls` lacks the audio-pointer condition, not checked for phantoms |
 | **Start condition vs real layout** | `Unwired/OneBlock.one_block`, `StartTerrain` S7 | Separation is by byte range, so sharing the main pool's block no longer contradicts it (TRUST 0.4, 3.6): `one_block` derives the clauses from the allocation order. Not shown: a real entry has that order; the witness keeps buffer and table in their own blocks. Left: put them in the pool block in the witness (`docs/anim-layout-plan.md` 3.7); camera vs DMA table: `FfWorld.cam_tb`, which `one_block` does not derive yet |
 | Render walk outside Mario's node | `seg_rest_spec`, inside `frame_step` | assumed by definition, so not a visible premise (TRUST 0.5). GAP: the step should be one real pass of `thread5_game_loop`'s loop body; missing: drawing, pause / unpause, level script |
-| Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` is conditional on the object rows. `obj_w` now excludes touching coin #2 (`mc2_ok`, proved at detection); left: coin #2 across `bhv_mario_update`, bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5 |
+| Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` is conditional on the object rows. `obj_w` now excludes touching coin #2 (`mc2_ok`, proved at detection); left: bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5 |
 | Real ways into WMotR | `docs/wmotr-entry-census.md` | one start witness; others open |
 
 **GOAL 1**: proved over one `execute_mario_action` (`NoAImpliesNoFlyTwelve.v`, conditional on

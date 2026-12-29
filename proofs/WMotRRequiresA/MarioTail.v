@@ -10,7 +10,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Cen
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit FrameCalls NoAImpliesNoFlyLinked AGates SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRows ObjStep ObjExit ObjFamily ObjPhase PreKeep PostKeep PostWalk PollKeep BhvStep ClearKeep StepFree SlotHole SlotMore FpuFloor NvTab SurfXf EnvSwap BlindKeep EmaCall.
-From SM64.Proofs.WMotRRequiresA.Unwired Require MarioSpawn.
+From SM64.Proofs.WMotRRequiresA Require MarioSpawn.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.

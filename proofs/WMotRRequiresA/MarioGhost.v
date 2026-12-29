@@ -9,7 +9,7 @@ From SM64.Proofs Require OsDmaFloor MtxfBody.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FpuFloor ExtInert.
 From SM64.Proofs.WMotRRequiresA Require NativeRun AudioInv DmaContent ObjWorld ObjStep SurfXf BhvVM BhvStep ClearKeep MarioFoot RenderKeep FrameRun PollKeep SpawnNv ObjRows ObjExit.
 From SM64.Proofs.WMotRRequiresA Require MarioRaw MarioTurn MarioEnd CopyHold SlotUpd SqrtIeee EmaTurn EmaCall CollSlots MvClass.
-From SM64.Proofs.WMotRRequiresA.Unwired Require MarioPhi MarioCopyOw.
+From SM64.Proofs.WMotRRequiresA Require MarioPhi MarioCopyOw.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

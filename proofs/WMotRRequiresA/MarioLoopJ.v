@@ -1,5 +1,5 @@
 (* MarioLoopJ.v -- bhv_mario_update from the script machine's state at the call (docs/mario-turn-plan.md, stages 2 to 4): *)
-(* after it NativeSpawn.JS holds, so a ghost has all of Pobjc.  PFB is the one premise about the game that is still open here: *)
+(* after it NativeSpawn.JS holds, so a ghost has all of Pobjc.  MarioDryRow.PFB is the one premise about the game that is still open here: *)
 (* execute_mario_action's result is a number with none of the bits of the three water rows (ObjWorld.water_cut). *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Events Ctypes Clight ClightBigstep Memory Maps Globalenvs.
@@ -9,7 +9,7 @@ From SM64.Proofs Require OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FpuFloor ExtInert.
 From SM64.Proofs.WMotRRequiresA Require AudioInv DmaContent ObjWorld ObjRing ObjPhase ObjRows ObjStep StepFree SpawnRow NativeSpawn BhvVM BhvStep ClearKeep SqrtIeee SurfXf RenderKeep FfWorld PollKeep.
 From SM64.Proofs.WMotRRequiresA Require EmaRow HoldFrame MarioRaw MarioTurn MarioEnd CopyHold MarioCopy MarioRow EmaCall LidReal ParticleBits NonTerTurn.
-From SM64.Proofs.WMotRRequiresA.Unwired Require MarioCopyOw MarioGhost MarioSpawn MarioCall MarioUpd.
+From SM64.Proofs.WMotRRequiresA Require MarioCopyOw MarioGhost MarioSpawn MarioCall MarioUpd MarioDryRow.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.
@@ -22,7 +22,7 @@ Module MU := MarioUpd.
 Set Default Timeout 120.
 #[local] Existing Instance ClearKeep.pf_off.
 (* a row of the table with none of these bits is a script obj_w's list has *)
-Definition WAT : Z := 32 + 256 + 4096.
+Notation WAT := MarioDryRow.WAT.
 Lemma wat_rows : forallb (fun r => NativeSpawn.kidc (snd r) || (Z.land (fst r) WAT =? fst r)) ParticleBits.TAB = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma wat_kid : forall p f s, In (f, s) ParticleBits.TAB -> Int.and p (Int.repr WAT) = Int.zero -> Int.and p (Int.repr f) <> Int.zero -> NativeSpawn.kidc s = true.
@@ -73,9 +73,7 @@ Lemma Hemb : forall PB no so k0 rs m0 m, CALL PB no so k0 rs m0 m -> MN.OP.call_
 Proof using All.
   intros PB no so k0 rs m0 m C bf fd x vs t m' vr S F -> Ev Nu. rewrite (ema_fd bf fd S F) in Ev. exists rs. refine (proj2 (_ : (LidPlace.holdp G m' /\ HoldMore.more G m') /\ _)). eapply EmaRow.ema_call; eassumption.
 Qed.
-Definition PFB : Prop := forall PB no so k0 rs m0 m vs t m' vr, CALL PB no so k0 rs m0 m -> eval_funcall function_entry2 G m (Internal mario.f_execute_mario_action) vs t m' vr ->
-  exists p, vr = Vint p /\ Int.and p (Int.repr WAT) = Int.zero.
-Hypothesis Hpf : PFB.
+Hypothesis Hpf : MarioDryRow.PFB lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp.
 
 Variables (PB : block) (no so : ptrofs) (k0 : Z) (rs : list (list Z)) (m0 mU : mem) (st : BhvVM.vst).
 Hypothesis C : CALL PB no so k0 rs m0 mU.

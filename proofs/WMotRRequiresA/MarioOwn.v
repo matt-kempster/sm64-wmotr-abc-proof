@@ -21,8 +21,8 @@ Import ListNotations.
 Local Open Scope Z_scope.
 From SM64.Proofs.WMotRRequiresA Require ObjStep ObjRows EmaCall BhvStep SurfSame CoinHold.
 From SM64.Proofs.WMotRRequiresA Require ListRel EmaSurf SurfXf HoldFrame SurfSo EnvUnl PoolData FfWorld.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioRest.
-From SM64.Proofs.WMotRRequiresA.Unwired Require MarioSurf MarioSplice.
+From SM64.Proofs.WMotRRequiresA Require Import MarioRest.
+From SM64.Proofs.WMotRRequiresA Require MarioSurf MarioSplice.
 Module OW := ObjWorld.
 Module OLP := object_list_processor.
 Module MF := MarioFoot.

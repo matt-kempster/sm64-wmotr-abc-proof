@@ -1,5 +1,5 @@
 (* MarioTurnW.v -- Mario's own turn (docs/mario-turn-plan.md): TurnRow.turn_nt at bhvMario, from the real code and one open fact, *)
-(* mario_dry (MarioLoopJ.PFB): the number execute_mario_action returns, on real calls, asks for no water particle.               *)
+(* mario_dry (MarioDryRow): the number execute_mario_action returns, on real calls, asks for no water particle.               *)
 (* The proof is MarioEnd.mario_turn's, with MarioTail.JW beside its stage after bhv_mario_update.                                *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Events Ctypes Clight ClightBigstep Memory Maps Globalenvs.
@@ -9,7 +9,7 @@ From SM64.Proofs Require OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FpuFloor ExtInert LidHold HoldFrame.
 From SM64.Proofs.WMotRRequiresA Require AudioInv DmaContent ObjWorld ObjLoop ObjPhase ObjStep StepFree SurfXf BhvVM BhvStep ClearKeep SqrtIeee FfWorld ListRel.
 From SM64.Proofs.WMotRRequiresA Require LidPlace LidUpd SlotUpd SlotMore CoinHold NonTerWalk NonTerTurn BuddyFit ObjLists TurnTab UnloadRows MarioRaw MarioTurn MarioRel MarioEnd MarioCou EmaCall TurnRow.
-From SM64.Proofs.WMotRRequiresA.Unwired Require MarioCopyOw MarioSpawn MarioCall MarioCouV MarioLoopJ MarioTail.
+From SM64.Proofs.WMotRRequiresA Require MarioCopyOw MarioSpawn MarioCall MarioCouV MarioLoopJ MarioTail MarioDryRow.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -45,12 +45,7 @@ Hypothesis Hsq : sqrtf_spec.
 Hypothesis Hsqf : sqrtf_float.
 Hypothesis SV : SqrtIeee.sqrtf_ieee.
 Notation An := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off).
-(* THE OPEN FACT: at a call of execute_mario_action in his own update, its result has none of the bits 32, 256, 4096 *)
-Definition mario_dry : Prop := forall pool la fl gol gmo bco bcc bnp,
-  Genv.find_symbol G OLP._gObjectPool = Some pool -> Genv.find_symbol G OLP._gObjectListArray = Some la -> Genv.find_symbol G OLP._gFreeObjectList = Some fl ->
-  Genv.find_symbol G OLP._gObjectLists = Some gol -> Genv.find_symbol G OLP._gMarioObject = Some gmo -> Genv.find_symbol G OLP._gCurrentObject = Some bco ->
-  Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp ->
-  LJ.PFB lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp.
+Notation mario_dry := (MarioDryRow.mario_dry lp bm bc oc0 SafeB).
 
 Section SYMS.
 Variables pool la fl bpg gol gmo bco bcc bnp bsp : block.
@@ -64,7 +59,7 @@ Hypothesis Hco : Genv.find_symbol G OLP._gCurrentObject = Some bco.
 Hypothesis Hcc : Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc.
 Hypothesis Snp : Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp.
 Hypothesis Ssp : Genv.find_symbol G surface_load._sSurfacePool = Some bsp.
-Hypothesis Hpf : LJ.PFB lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp.
+Hypothesis Hpf : MarioDryRow.PFB lp bm bc oc0 SafeB pool la fl gol gmo bco bcc bnp.
 Notation Xt := (MC.Xt lp).
 Notation DA := MN.DA.
 Notation HIT k0 := (MN.HIT pool k0).
@@ -218,9 +213,7 @@ Proof using All.
 Qed.
 
 (* turns_nt from the other six scripts' turns and mario_dry *)
-Definition turns_other : Prop := TurnRow.at_syms lp (fun pool la => forall L k id m m', In L ObjLists.nt_rings -> In id TurnTab.turn_scripts -> id <> bhvM ->
-  NW.FS lp bm bc oc0 SafeB pool la (NW.si L) m -> NW.at_turn lp pool la m L k id -> NW.cou lp m m' ->
-  An m' /\ exists rs, OW.rings m' pool la = Some rs /\ In k (nth L rs [])).
+Notation turns_other := (MarioDryRow.turns_other lp bm bc oc0 SafeB).
 Lemma mario_ring : forallb (fun L => implb (existsb (Pos.eqb bhvM) (NW.scripts L)) (Nat.eqb L 0)) ObjLists.nt_rings = true.
 Proof. vm_compute. reflexivity. Qed.
 Theorem turns_nt_of : mario_dry -> turns_other -> TurnRow.turns_nt lp bm bc oc0 SafeB.

@@ -8,11 +8,11 @@ From SM64.Proofs Require OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FpuFloor ExtInert.
 From SM64.Proofs.WMotRRequiresA Require AudioInv DmaContent ObjWorld ObjRing ObjLoop ObjStep SurfXf BhvVM BhvStep ClearKeep CollSlots MarioFoot FfKeepCheck RenderKeep MvClass FrameRun.
 From SM64.Proofs.WMotRRequiresA Require ListRel NonTerTurn NonTerWalk MarioRaw MarioCopy MarioTurn MarioEnd CopyHold SlotUpd LidReal FfWorld SqrtIeee NvTab EmaKeep EmaTurn EmaCall.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioSplice.
-From SM64.Proofs.WMotRRequiresA.Unwired Require MarioRest MarioSurf MarioOwn.
+From SM64.Proofs.WMotRRequiresA Require Import MarioSplice.
+From SM64.Proofs.WMotRRequiresA Require MarioRest MarioSurf MarioOwn.
 Import ListNotations.
 Local Open Scope Z_scope.
-From SM64.Proofs.WMotRRequiresA.Unwired Require MarioCopyOw.
+From SM64.Proofs.WMotRRequiresA Require MarioCopyOw.
 Module OW := ObjWorld.
 Module OLP := object_list_processor.
 Module MC := MarioCopyOw.
