@@ -598,7 +598,8 @@ Proof.
     assert (RU : forall x id, OW.runs ge pool m' x id = OW.runs ge pool m x id).
     { intros x id. unfold OW.runs, OW.ld32. rewrite !OW.CM.load_eq, (Ku Mint32 x OW.O_CMD) by ks. reflexivity. }
     split.
-    2: { apply (OW.star_par_ext ge pool m m' rs rs'); [ | | | | exact Cstp ].
+    2: { apply (OW.star_par_ext ge pool m m' rs rs'); [ | | | | | exact Cstp ].
+         - intros x R. rewrite RU in R. exact R.
          - intros x R. rewrite RU in R. exact R.
          - intros x Hx _. exact (Inw x Hx).
          - intros x Hx R. rewrite RU in R. split; [ exact (Inw x Hx) | split; [ exact R | ] ].

@@ -248,7 +248,7 @@ Proof.
   - do 9 right. left. reflexivity.
   - do 5 right. left. reflexivity.
   - do 6 right. left. reflexivity.
-  - exact (sink_pinned s H).
+  - apply (in_app_or OW.sink_ids [OW.MARIOS]) in H as [H | [<- | []]]; [ exact (sink_pinned s H) | do 4 right; left; reflexivity ].
 Qed.
 
 (* the child's class: a live script at its first word, not pinned, in a
@@ -737,9 +737,12 @@ Proof.
       * apply (SK j Nj); ks.
   - (* FIX (2026-12-28): the child runs none of the scripts; the others' cells *)
     destruct Cfix as (Cfix & Cstp). split.
-    2: { apply (OW.star_par_ext ge pool m m' rs rs'); [ | | | intros j Hj _; apply Inw; right; exact Hj | exact Cstp ].
+    2: { apply (OW.star_par_ext ge pool m m' rs rs'); [ | | | | intros j Hj _; apply Inw; right; exact Hj | exact Cstp ].
          - intros x R. destruct (Z.eq_dec x k) as [-> | Nx];
              [ rewrite (NR OW.HSTARS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R; discriminate R | ].
+           rewrite (runs_u ge pool m m' x (SK x Nx)) in R. exact R.
+         - intros x R. destruct (Z.eq_dec x k) as [-> | Nx];
+             [ rewrite (NR OW.MARIOS (fix_pinned _ OW.fix_marios)) in R; discriminate R | ].
            rewrite (runs_u ge pool m m' x (SK x Nx)) in R. exact R.
          - intros x Hx R. apply Inw in Hx as [-> | Hx]; [ | exact Hx ].
            rewrite (NR OW.HSTARS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R. discriminate R.

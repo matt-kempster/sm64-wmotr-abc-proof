@@ -2886,7 +2886,8 @@ Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in
 (*   P20 (star_par): at most one listed slot runs bhvHiddenRedCoinStar,   *)
 (*       and a listed red coin whose parentObj slot runs it has a LISTED  *)
 (*       parent: else the coin counts in a freed slot that a spawn in the *)
-(*       same native may take.  TRUE: the level places one such star; a   *)
+(*       same native may take.  Nor is that parent Mario's slot (his word *)
+(*       27 would take the count).  TRUE: the level places one such star; a   *)
 (*       macro coin's parent is outside the pool until bhv_red_coin_init  *)
 (*       takes a star found in the lists; the one star is active (hsl_at),*)
 (*       so it is never the slot unloaded.                                *)
@@ -2931,9 +2932,11 @@ Definition O_SCALEY : Z := 48.   (* header.gfx.scale[1] *)
 Definition F32_1 : float32 := Float32.of_bits (Int.repr 1065353216).
 Definition fix_ids : list ident :=
   [BOXS; LIDS; HSTARS; COINFS; REDS; CANS;
-   behavior_data._bhv1UpWalking; behavior_data._bhvWingCap; behavior_data._bhvHidden1UpInPole; H1SP; WSPL].
+   behavior_data._bhv1UpWalking; behavior_data._bhvWingCap; behavior_data._bhvHidden1UpInPole; H1SP; WSPL; MARIOS].
 Lemma sink_fix : forall s, In s sink_ids -> In s fix_ids.
-Proof. intros s H. do 6 right. exact H. Qed.
+Proof. intros s H. do 6 right. exact (in_or_app sink_ids [MARIOS] s (or_introl H)). Qed.
+Lemma fix_marios : In MARIOS fix_ids.
+Proof. do 6 right. exact (in_or_app sink_ids [MARIOS] MARIOS (or_intror (or_introl eq_refl))). Qed.
 Definition fix_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   (runs ge pool m k BOXS = true \/ runs ge pool m k LIDS = true ->
      forall a, In a ANGV -> Mem.load Mint32 m pool (k * OSZ + RAW_OFF + 4 * a) = Some (Vint Int.zero))
@@ -2945,7 +2948,8 @@ Definition fix_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
 Definition star_par (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
   (forall i j, In i (concat rs) -> In j (concat rs) -> runs ge pool m i HSTARS = true -> runs ge pool m j HSTARS = true -> i = j)
   /\ (forall k j, In k (concat rs) -> runs ge pool m k REDS = true -> 0 <= j < NSLOT ->
-        Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool j) -> runs ge pool m j HSTARS = true -> In j (concat rs)).
+        Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool j) ->
+        runs ge pool m j MARIOS = false /\ (runs ge pool m j HSTARS = true -> In j (concat rs))).
 Definition fix_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
   (forall k, In k (concat rs) -> fix_at ge pool m k) /\ star_par ge pool m rs.
 
@@ -2953,16 +2957,19 @@ Definition fix_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Pr
    and a star that some coin names is still listed *)
 Lemma star_par_ext : forall (ge : genv) pool m m' rs rs',
   (forall j, runs ge pool m' j HSTARS = true -> runs ge pool m j HSTARS = true) ->
+  (forall j, runs ge pool m' j MARIOS = true -> runs ge pool m j MARIOS = true) ->
   (forall j, In j (concat rs') -> runs ge pool m' j HSTARS = true -> In j (concat rs)) ->
   (forall k, In k (concat rs') -> runs ge pool m' k REDS = true -> In k (concat rs) /\ runs ge pool m k REDS = true
      /\ Mem.load Mint32 m' pool (k * OSZ + O_PARENT) = Mem.load Mint32 m pool (k * OSZ + O_PARENT)) ->
   (forall j, In j (concat rs) -> runs ge pool m j HSTARS = true -> In j (concat rs')) ->
   star_par ge pool m rs -> star_par ge pool m' rs'.
 Proof.
-  intros ge pool m m' rs rs' RJ I RK O (U & P). split.
+  intros ge pool m m' rs rs' RJ RM I RK O (U & P). split.
   - intros i j Hi Hj Ri Rj. exact (U i j (I i Hi Ri) (I j Hj Rj) (RJ i Ri) (RJ j Rj)).
-  - intros k j Hk Rk Hj L Rj. destruct (RK k Hk Rk) as (Hk0 & Rk0 & E). rewrite E in L.
-    exact (O j (P k j Hk0 Rk0 Hj L (RJ j Rj)) (RJ j Rj)).
+  - intros k j Hk Rk Hj L. destruct (RK k Hk Rk) as (Hk0 & Rk0 & E). rewrite E in L.
+    destruct (P k j Hk0 Rk0 Hj L) as (NM & PJ). split.
+    + destruct (runs ge pool m' j MARIOS) eqn:E'; [ | reflexivity ]. rewrite (RM j E') in NM. discriminate NM.
+    + intros Rj. exact (O j (PJ (RJ j Rj)) (RJ j Rj)).
 Qed.
 
 (* a slot running none of them *)
@@ -3019,7 +3026,9 @@ Proof.
   intros ge pool m m' rs R KA KB KP KS KH (F & SP).
   assert (RH : forall j, runs ge pool m' j HSTARS = true -> runs ge pool m j HSTARS = true)
     by (intros j E; rewrite (R j HSTARS) in E by (do 2 right; left; reflexivity); exact E).
-  split; [ intros k Hk | apply (star_par_ext ge pool m m' rs rs RH); [ intros j Hj _; exact Hj | | intros j Hj _; exact Hj | exact SP ];
+  assert (RM : forall j, runs ge pool m' j MARIOS = true -> runs ge pool m j MARIOS = true)
+    by (intros j E; rewrite (R j MARIOS fix_marios) in E; exact E).
+  split; [ intros k Hk | apply (star_par_ext ge pool m m' rs rs RH RM); [ intros j Hj _; exact Hj | | intros j Hj _; exact Hj | exact SP ];
     intros k Hk Rk; rewrite (R k REDS) in Rk by (do 4 right; left; reflexivity); exact (conj Hk (conj Rk (KP k))) ].
   apply (fix_at_ext ge pool m m' k); [ exact (R k) | exact RH | exact (KA k) | exact (KB k) | exact (KP k) | exact (KS k) | exact (KH k Hk) | exact (F k Hk) ].
 Qed.
@@ -4786,7 +4795,7 @@ Section ChkFix.
   Definition star_par_b (rs : list (list Z)) : bool :=
     match filter (fun j => runs ge pool m j HSTARS) (concat rs) with [] | [_] => true | _ => false end
     && forallb (fun k => negb (runs ge pool m k REDS)
-         || forallb (fun j => negb (runs ge pool m j HSTARS) || existsb (Z.eqb j) (concat rs)
+         || forallb (fun j => (negb (runs ge pool m j MARIOS) && (negb (runs ge pool m j HSTARS) || existsb (Z.eqb j) (concat rs)))
               || negb (veqb (match ld32 m pool (k * OSZ + O_PARENT) with Some v => v | None => Vundef end) (slot_v pool j)))
               (map Z.of_nat (seq 0 240))) (concat rs).
   Lemma star_par_b_sound : forall rs, star_par_b rs = true -> star_par ge pool m rs.
@@ -4797,14 +4806,15 @@ Section ChkFix.
       pose proof (proj2 (filter_In (fun j => runs ge pool m j HSTARS) j (concat rs)) (conj Hj Rj)) as Fj.
       destruct (filter (fun j => runs ge pool m j HSTARS) (concat rs)) as [| x [| y l]]; [ destruct Fi | | discriminate H1 ].
       destruct Fi as [<- | []]. destruct Fj as [<- | []]. reflexivity.
-    - intros k j Hk Rk Hj L Rj. pose proof (proj1 (forallb_forall _ _) H2 k Hk) as E. cbv beta in E.
+    - intros k j Hk Rk Hj L. pose proof (proj1 (forallb_forall _ _) H2 k Hk) as E. cbv beta in E.
       rewrite Rk in E. cbn [negb orb] in E.
       assert (Hin : In j (map Z.of_nat (seq 0 240))).
       { rewrite <- (Z2Nat.id j) by lia. apply in_map, in_seq. unfold NSLOT in Hj. lia. }
       pose proof (proj1 (forallb_forall _ _) E j Hin) as X. cbv beta in X.
-      unfold ld32 in X. rewrite CM.load_eq, L, Rj in X. unfold veqb in X.
+      unfold ld32 in X. rewrite CM.load_eq, L in X. unfold veqb in X.
       destruct (Val.eq (slot_v pool j) (slot_v pool j)) as [_ | N]; [ | exfalso; exact (N eq_refl) ].
-      cbn [negb orb] in X. rewrite orb_false_r in X.
+      cbn [negb] in X. rewrite orb_false_r in X. apply andb_prop in X as [X1 X].
+      split; [ exact (proj1 (negb_true_iff _) X1) | intros Rj ]. rewrite Rj in X. cbn [negb orb] in X.
       apply existsb_exists in X as (x & Hx & Ex). apply Z.eqb_eq in Ex. subst x. exact Hx.
   Qed.
   Definition fix_b (rs : list (list Z)) : bool :=
