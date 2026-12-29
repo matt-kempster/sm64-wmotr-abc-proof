@@ -93,8 +93,32 @@ Qed.
 (* m2: m' but his raw words; x: m2 with his script's cells from the ghost *)
 Definition HOLE : SurfXf.reg := fun b z => b = pool /\ 460 <= z - oo < 502.
 Definition RAWS : SurfXf.reg := fun b z => b = pool /\ 160 <= z - oo < 288.
+Notation LVC st := (MarioOwn.LVC st).
+(* the live words of his real script cells at the call are numbers or script pointers: what the script machine says there (MarioCou) *)
+Definition RVK : Prop := forall st0, In st0 BhvVM.vm_tab -> BhvVM.v_s st0 = OW.MARIOS -> EmaCall.GH lp bm bc oc0 SafeB pool bcc k0 st0 m0 m ->
+  forall d, LVC st0 d -> exists v, Mem.load Mint32 m pool (oo + d) = Some v /\ v <> Vundef /\ BhvStep.pvok (BhvStep.scr_b lp) v.
+Hypothesis RV : RVK.
+Lemma mar_fr : forallb (fun st => implb (Pos.eqb (BhvVM.v_s st) OW.MARIOS) (forallb (fun f => match f with BhvVM.FAddr s _ => Pos.eqb s OW.MARIOS | BhvVM.FCount => true end) (BhvVM.v_k st))) BhvVM.vm_tab = true.
+Proof using. vm_compute. reflexivity. Qed.
+Lemma vo_words : forall g st0, In st0 BhvVM.vm_tab -> BhvVM.v_s st0 = OW.MARIOS -> BhvStep.Vo lp pool oo g st0 ->
+  forall d, LVC st0 d -> exists v, Mem.load Mint32 g pool (oo + d) = Some v /\ v <> Vundef /\ BhvStep.pvok (BhvStep.scr_b lp) v.
+Proof using.
+  intros g st0 I0 Es ((b & Sb & L1) & L2 & Fr) d Hd.
+  assert (Sc : forall b1, Genv.find_symbol G OW.MARIOS = Some b1 -> BhvStep.scr_b lp b1) by (intros b1 S1; exists OW.MARIOS; split; [ rewrite <- Es; exact (in_map _ _ _ I0) | exact S1 ]).
+  destruct Hd as [-> | [-> | (n & Rn & ->)]].
+  - eexists. split; [ exact L1 | split; [ discriminate | ] ]. rewrite Es in Sb. exact (Sc _ Sb).
+  - eexists. split; [ exact L2 | split; [ discriminate | exact I ] ].
+  - set (l := BhvVM.v_k st0) in *. pose (j := (List.length l - 1 - Z.to_nat n)%nat).
+    destruct (nth_error l j) as [f |] eqn:Nj; [ | exfalso; apply nth_error_None in Nj; unfold j in Nj; lia ].
+    pose proof (Fr j f Nj) as Ff. replace (oo + OW.O_STK + 4 * (Z.of_nat (List.length l) - 1 - Z.of_nat j)) with (oo + (468 + 4 * n)) in Ff by (unfold OW.O_STK, j; lia).
+    pose proof (proj1 (forallb_forall _ _) mar_fr st0 I0) as Q. cbv beta in Q. rewrite Es, Pos.eqb_refl in Q. cbn [implb] in Q.
+    pose proof (proj1 (forallb_forall _ _) Q f (nth_error_In _ _ Nj)) as Qf. destruct f as [s1 i1 |]; cbn [OW.frame_ok] in Ff.
+    + destruct Ff as (b1 & S1 & L). apply Pos.eqb_eq in Qf. subst s1. eexists. split; [ exact L | split; [ discriminate | exact (Sc _ S1) ] ].
+    + destruct Ff as (c & L). eexists. split; [ exact L | split; [ discriminate | exact I ] ].
+Qed.
+Definition NVx (m2 x : mem) : Prop := Mem.nextblock x = Mem.nextblock m2 /\ BhvStep.nvB (BhvStep.scr_b lp) m2 x /\ BhvStep.nvB (BhvStep.scr_b lp) x m2.
 Theorem ghost_x : forall m2, SurfXf.fr RAWS m' m2 -> (exists y, Mem.load Mfloat32 m2 pool (oo + 164) = Some (Vsingle y) /\ Yok y) ->
-  exists x, SurfXf.fr HOLE m2 x /\ OW.obj_w G bm x.
+  exists x, SurfXf.fr HOLE m2 x /\ OW.obj_w G bm x /\ NVx m2 x.
 Proof using All.
   intros m2 R2 (y & Ly & Yy). destruct act_frame as (F & W & U & _). pose proof rk0 as Rk0. pose proof C as (HA & H50 & Gl & Q & E & Pt).
   destruct (proj2 (proj2 (proj2 (proj2 E)))) as (st0 & I0 & Es0 & (g & Rg & Hg)).
@@ -102,25 +126,37 @@ Proof using All.
   assert (N1 : Ple (Genv.genv_next G) (Mem.nextblock m')) by exact (Ple_trans _ _ _ N0 (Ple_trans _ _ _ (proj1 (proj1 (proj2 (proj2 (proj2 E))))) (MF.mf_nb _ _ _ _ (MF.mf_b _ _ _ _ (MF.mf_z _ _ _ _ F))))).
   pose proof (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N1) as Vp. pose proof (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) Ng) as Vg.
   assert (Lo : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr oo))) by exact (EmaTurn.lo_en lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m HA Q E).
-  pose (x := splice m2 g pool (oo + 460) 42).
-  assert (Rh : SurfXf.fr HOLE m2 x) by (refine (SurfXf.fr_impl _ _ _ _ _ (spl_fr m2 g pool (oo + 460) 42)); intros b q _ (Eb & D); split; [ exact Eb | change (Z.of_nat 42) with 42 in D; lia ]).
-  exists x. split; [ exact Rh | ].
+  pose proof (PollKeep.vm_depth st0 I0) as Dp. pose (len := (8 + 4 * List.length (BhvVM.v_k st0))%nat). pose (x := splice m2 g pool (oo + 460) len).
+  assert (InV : forall d, LVC st0 d -> In d MN.VMC).
+  { intros d [-> | [-> | (n & Rn & ->)]]; unfold MN.VMC; [ inl | inl | ]. assert (X : n = 0 \/ n = 1 \/ n = 2 \/ n = 3 \/ n = 4 \/ n = 5 \/ n = 6 \/ n = 7) by lia.
+    repeat (destruct X as [-> | X]; [ inl | ]). subst n. inl. }
+  assert (Cv : forall q, oo + 460 <= q < oo + 460 + Z.of_nat len -> exists d, LVC st0 d /\ oo + d <= q < oo + d + 4).
+  { intros q Hq. unfold len in Hq. destruct (Z_lt_le_dec q (oo + 464)); [ exists 460; split; [ left; reflexivity | lia ] | ]. destruct (Z_lt_le_dec q (oo + 468)); [ exists 464; split; [ right; left; reflexivity | lia ] | ].
+    pose proof (Z.div_mod (q - oo - 468) 4 ltac:(lia)) as DM. pose proof (Z.mod_pos_bound (q - oo - 468) 4 ltac:(lia)) as MB. set (n := (q - oo - 468) / 4) in *.
+    exists (468 + 4 * n). split; [ right; right; exists n; split; [ lia | reflexivity ] | lia ]. }
+  assert (Lm : forall d, LVC st0 d -> Mem.load Mint32 m2 pool (oo + d) = Mem.load Mint32 m pool (oo + d)).
+  { intros d Hd. pose proof (InV d Hd) as Id. assert (Rd : 460 <= d <= 496) by (unfold MN.VMC in Id; cbn [In] in Id; lia).
+    rewrite (SurfXf.fr_load _ _ _ _ _ _ R2 Vp) by (intros i Hi (_ & D); cbn [size_chunk] in Hi; lia).
+    apply (EmaKeep.own G bm pool k0 m m' F Rk0 Lo d Mint32). unfold MN.VMC in Id. cbn [In] in Id. unfold FfKeepCheck.own_cells.
+    repeat (destruct Id as [<- | Id]; [ inl | ]). destruct Id. }
+  assert (Nx : NVx m2 x).
+  { split; [ reflexivity | split; [ apply spl_nv | apply spl_nv' ]; intros q Hq; destruct (Cv q Hq) as (d & Hd & Bd) ].
+    - destruct (vo_words g st0 I0 Es0 (proj1 (proj2 Hg)) d Hd) as (v & L & N & O). exact (word_bytes _ _ _ _ _ L N O q Bd).
+    - destruct (RV st0 I0 Es0 (ex_intro _ g (conj Rg Hg)) d Hd) as (v & L & N & O). rewrite <- (Lm d Hd) in L. exact (word_bytes _ _ _ _ _ L N O q Bd). }
+  assert (Rh : SurfXf.fr HOLE m2 x) by (refine (SurfXf.fr_impl _ _ _ _ _ (spl_fr m2 g pool (oo + 460) len)); intros b q _ (Eb & D); split; [ exact Eb | unfold len in D; lia ]).
+  exists x. split; [ exact Rh | split; [ | exact Nx ] ].
   assert (Rx : SurfXf.fr (MarioOwn.TL pool k0) m' x).
   { apply (SurfXf.fr_trans _ _ m2); [ refine (SurfXf.fr_impl _ _ _ _ _ R2) | refine (SurfXf.fr_impl _ _ _ _ _ Rh) ]; intros b q _ (Eb & D); (split; [ exact Eb | lia ]). }
   assert (V2 : Mem.valid_block m2 pool) by exact (SurfXf.fr_valid _ _ _ _ R2 Vp).
-  refine (MarioOwn.ema_ow lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m m' HA Q Rk0 E F U g x st0 Es0 Rg Hg Rx _ Gl Snp W (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H50))))))) _).
-  - intros d v Id L. assert (Rd : 460 <= d <= 496) by (unfold MN.VMC in Id; cbn [In] in Id; lia).
-    apply (spl_ld m2 g pool (oo + 460) 42 Mint32); [ lia | cbn [size_chunk]; lia | exact L | ].
-    refine (of_words m m2 pool (oo + d) _ g _ v L).
-    + rewrite (SurfXf.fr_load _ _ _ _ _ _ R2 Vp) by (intros i Hi (_ & D); cbn [size_chunk] in Hi; lia).
-      apply (EmaKeep.own G bm pool k0 m m' F Rk0 Lo d Mint32). unfold MN.VMC in Id. cbn [In] in Id. unfold FfKeepCheck.own_cells.
-      repeat (destruct Id as [<- | Id]; [ inl | ]). destruct Id.
-    + intros k p i _. exact (proj1 (proj2 (proj2 Rg)) pool i k p Vg).
+  refine (MarioOwn.ema_ow lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m m' HA Q Rk0 E F U g x st0 Es0 Rg Hg Rx Dp _ Gl Snp W (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H50))))))) _).
+  - intros d v Hd L. pose proof Hd as Hd1. apply (spl_ld m2 g pool (oo + 460) len Mint32);
+      [ destruct Hd1 as [-> | [-> | (n & Rn & ->)]]; lia | cbn [size_chunk]; unfold len; destruct Hd1 as [-> | [-> | (n & Rn & ->)]]; lia | exact L | ].
+    destruct (RV st0 I0 Es0 (ex_intro _ g (conj Rg Hg)) d Hd) as (w & Lw & _). exists w. rewrite (Lm d Hd). exact Lw.
   - exists y. split; [ | exact Yy ]. rewrite <- Ly. apply (SurfXf.fr_load _ _ _ _ _ _ Rh V2). intros i Hi (_ & D). cbn [size_chunk] in Hi. change O_POSY with 164 in Hi. lia.
 Qed.
 
 (* stage 2 *)
-Theorem ema_x : exists x, SurfXf.fr HOLE m' x /\ OW.obj_w G bm x.
+Theorem ema_x : exists x, SurfXf.fr HOLE m' x /\ OW.obj_w G bm x /\ NVx m' x.
 Proof using All.
   apply ghost_x; [ apply SurfXf.fr_refl | ]. destruct act_frame as (F & _). pose proof rk0 as Rk0. pose proof C as (HA & _ & _ & Q & E & _).
   assert (Lo : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr oo))) by exact (EmaTurn.lo_en lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m HA Q E).
@@ -139,7 +175,7 @@ Qed.
 Theorem turn_x : forall le t1 le' m2 out t2 m3 vr3, MR.MID lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k0 m' ->
   exec_stmt function_entry2 G empty_env le m' MarioTurn.RAW t1 le' m2 out ->
   eval_funcall function_entry2 G m2 (Internal OLP.f_copy_mario_state_to_object) [] t2 m3 vr3 ->
-  exists x, SurfXf.fr HOLE m3 x /\ OW.obj_w G bm x.
+  exists x, SurfXf.fr HOLE m3 x /\ OW.obj_w G bm x /\ NVx m3 x.
 Proof using All.
   intros le t1 le' m2 out t2 m3 vr3 Mi X1 X2. pose proof rk0 as Rk0. pose proof C as (HA & _ & Gl & _).
   pose proof (MN.Hcm lp H12) as Hcm0. pose proof (LidReal.Hcs lp H12) as Hcs0.

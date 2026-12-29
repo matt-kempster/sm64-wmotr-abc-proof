@@ -10,7 +10,8 @@ From Coq Require Import ZArith Lia List Bool Reals Lra.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Maps.
 From Flocq Require Import Binary.
 From SM64.Proofs Require Import HeightInvariant.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld SurfXf.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld SurfXf BhvStep.
+Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.
 Set Default Timeout 120.
@@ -75,3 +76,48 @@ Proof.
   split; [ | exact Al ]. intros i Hi. apply Pm; [ exact Hi | exact (Hr i Hi) ].
 Qed.
 
+
+(* the bytes of a word that loads as a number or an allowed pointer *)
+Lemma dv_bytes : forall P a b c d v, decode_val Mint32 [a; b; c; d] = v -> v <> Vundef -> BhvStep.pvok P v -> forall mv, In mv [a; b; c; d] -> BhvStep.pmvok P mv.
+Proof.
+  intros P a b c d v E N O mv I. destruct mv as [ | y | w q n ]; [ exact Logic.I | exact Logic.I | ]. destruct w as [ | | | | | b0 i0 ]; try exact Logic.I. cbn [BhvStep.pmvok].
+  assert (Pb : proj_bytes [a; b; c; d] = None).
+  { cbn [In] in I. destruct a, b, c, d; try reflexivity. repeat (destruct I as [I | I]; [ discriminate I | ]). destruct I. }
+  unfold decode_val in E. rewrite Pb in E. change Archi.ptr64 with false in E. cbv iota in E.
+  unfold proj_value in E. destruct a as [ | y | w q1 n1 ]; try (exfalso; apply N; symmetry; exact E).
+  destruct (check_value (size_quantity_nat Q32) w Q32 (Fragment w q1 n1 :: [b; c; d])) eqn:C; [ | exfalso; apply N; symmetry; exact E ].
+  assert (A : forall k l, check_value k w Q32 l = true -> forall x, In x l -> exists n0, x = Fragment w Q32 n0).
+  { clear. induction k as [| k IH]; intros [| x l] C z J; try discriminate C; [ destruct J | ]. cbn [check_value] in C. destruct x as [ | | w1 q1 n1 ]; try discriminate C.
+    apply andb_prop in C as [C C3]. apply andb_prop in C as [C C2]. apply andb_prop in C as [C1 Cq].
+    destruct (Val.eq w w1) as [<- | ]; [ | discriminate C1 ]. destruct (quantity_eq Q32 q1) as [<- | ]; [ | discriminate Cq ].
+    destruct J as [<- | J]; [ eexists; reflexivity | exact (IH l C3 z J) ]. }
+  destruct (A _ _ C _ I) as (n0 & Ew). injection Ew as Ew _ _. subst w. rewrite <- E in O. exact O.
+Qed.
+Lemma word_bytes : forall P m b z v, Mem.load Mint32 m b z = Some v -> v <> Vundef -> BhvStep.pvok P v ->
+  forall q, z <= q < z + 4 -> BhvStep.pmvok P (ZMap.get q ((Mem.mem_contents m) !! b)).
+Proof.
+  intros P m b z v L N O q Hq. pose proof (Mem.load_result _ _ _ _ _ L) as E. symmetry in E. change (size_chunk_nat Mint32) with 4%nat in E. cbn [Mem.getN] in E.
+  apply (dv_bytes P _ _ _ _ _ E N O). assert (D : q = z \/ q = z + 1 \/ q = z + 1 + 1 \/ q = z + 1 + 1 + 1) by lia. cbn [In].
+  destruct D as [-> | [-> | [-> | ->]]]; tauto.
+Qed.
+(* the splice against what it is spliced into, both ways *)
+Lemma spl_nv : forall P m g b z n, (forall q, z <= q < z + Z.of_nat n -> BhvStep.pmvok P (ZMap.get q ((Mem.mem_contents g) !! b))) ->
+  BhvStep.nvB P m (splice m g b z n).
+Proof.
+  intros P m g b z n H. split; [ intros b0 q k p _; apply iff_refl | ]. intros b0 q _ Pr Ne.
+  destruct (eq_block b0 b) as [-> | Nb]; [ destruct (Z_le_dec z q); [ destruct (Z_lt_dec q (z + Z.of_nat n)) | ] | ].
+  - rewrite (spl_in m g b z n q) by lia. apply H. lia.
+  - exfalso. apply Ne. cbn [splice Mem.mem_contents]. rewrite PMap.gss. apply Mem.setN_outside. rewrite Mem.getN_length. lia.
+  - exfalso. apply Ne. cbn [splice Mem.mem_contents]. rewrite PMap.gss. apply Mem.setN_outside. lia.
+  - exfalso. apply Ne. cbn [splice Mem.mem_contents]. rewrite PMap.gso by exact Nb. reflexivity.
+Qed.
+Lemma spl_nv' : forall P m g b z n, (forall q, z <= q < z + Z.of_nat n -> BhvStep.pmvok P (ZMap.get q ((Mem.mem_contents m) !! b))) ->
+  BhvStep.nvB P (splice m g b z n) m.
+Proof.
+  intros P m g b z n H. split; [ intros b0 q k p _; apply iff_refl | ]. intros b0 q _ Pr Ne.
+  destruct (eq_block b0 b) as [-> | Nb]; [ destruct (Z_le_dec z q); [ destruct (Z_lt_dec q (z + Z.of_nat n)) | ] | ].
+  - apply H. lia.
+  - exfalso. apply Ne. cbn [splice Mem.mem_contents]. rewrite PMap.gss. symmetry. apply Mem.setN_outside. rewrite Mem.getN_length. lia.
+  - exfalso. apply Ne. cbn [splice Mem.mem_contents]. rewrite PMap.gss. symmetry. apply Mem.setN_outside. lia.
+  - exfalso. apply Ne. cbn [splice Mem.mem_contents]. rewrite PMap.gso by exact Nb. reflexivity.
+Qed.

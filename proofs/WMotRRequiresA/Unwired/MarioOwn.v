@@ -268,7 +268,10 @@ Hypothesis Eg : BhvVM.v_s st0 = OW.MARIOS.
 Hypothesis Rg : EmaCall.GRm lp pool bcc k0 m0 g m.
 Hypothesis Hg : ObjRows.GP lp bm bc oc0 SafeB pool (k0 * OW.OSZ) st0 (EmaCall.XK lp Vundef pool k0) g.
 Hypothesis Rx : SurfXf.fr (TL pool k0) m' x.
-Hypothesis Vx : forall d v, In d MarioEnd.VMC -> Mem.load Mint32 g pool (k0 * OW.OSZ + d) = Some v -> Mem.load Mint32 x pool (k0 * OW.OSZ + d) = Some v.
+Hypothesis Dst : (List.length (BhvVM.v_k st0) <= 8)%nat.
+(* his command pointer, stack index and the pushed words; not the bytes above the stack: g's may hold any old pointer *)
+Definition LVC (d : Z) : Prop := d = 460 \/ d = 464 \/ exists n, 0 <= n < Z.of_nat (List.length (BhvVM.v_k st0)) /\ d = 468 + 4 * n.
+Hypothesis Vx : forall d v, LVC d -> Mem.load Mint32 g pool (k0 * OW.OSZ + d) = Some v -> Mem.load Mint32 x pool (k0 * OW.OSZ + d) = Some v.
 
 Lemma mN : Ple (Genv.genv_next G) (Mem.nextblock m').
 Proof.
@@ -289,7 +292,7 @@ Lemma xrun : OW.runs G pool x k0 bhvM = true.
 Proof.
   pose proof (proj2 (ObjStep.runs_Vo lp pool k0 g st0 OW.MARIOS (proj1 (proj2 Hg))) Eg) as X. unfold OW.runs, OW.ld32 in *. rewrite OW.CM.load_eq in *.
   change OW.O_CMD with 460 in *. destruct (Mem.load Mint32 g pool (k0 * OW.OSZ + 460)) as [v|] eqn:L; [ | discriminate X ].
-  rewrite (Vx 460 v ltac:(unfold MarioEnd.VMC; inl) L). exact X.
+  rewrite (Vx 460 v (or_introl eq_refl) L). exact X.
 Qed.
 
 (* m': the memory execute_mario_action leaves (EmaRow.ema_call's m') *)
@@ -400,18 +403,29 @@ Proof.
   rewrite (EmaKeep.own G bm pool k0 m m' F Rk0 Lo 116 Mint16signed ltac:(unfold FfKeepCheck.own_cells; inl)).
   apply (gm_l OLP._gObjectPool pool _ _ Hp (fun X => Pn X)). intros _. left. cbn [size_chunk]. lia.
 Qed.
-Lemma stk_in : forall n, 0 <= n < 8 -> In (468 + 4 * n) MarioEnd.VMC.
-Proof. intros n R. assert (X : n = 0 \/ n = 1 \/ n = 2 \/ n = 3 \/ n = 4 \/ n = 5 \/ n = 6 \/ n = 7) by lia. unfold MarioEnd.VMC. repeat (destruct X as [-> | X]; [ inl | ]). subst n. inl. Qed.
+Lemma dep_g : exists d, Mem.load Mint32 g pool (k0 * OW.OSZ + 464) = Some (Vint d) /\ Int.signed d = Z.of_nat (List.length (BhvVM.v_k st0)) /\ Int.unsigned d = Z.of_nat (List.length (BhvVM.v_k st0)).
+Proof.
+  destruct (proj1 (proj2 Hg)) as (_ & (L & _)). change OW.O_SIDX with 464 in L. eexists. split; [ exact L | ].
+  pose proof Dst. split; [ apply Int.signed_repr | apply Int.unsigned_repr ]; [ change Int.min_signed with (-2147483648); change Int.max_signed with 2147483647 | change Int.max_unsigned with 4294967295 ]; lia.
+Qed.
+Lemma dep_st : forall st, In st BhvVM.vm_tab -> Mem.load Mint32 g pool (k0 * OW.OSZ + 464) = Some (Vint (Int.repr (Z.of_nat (List.length (BhvVM.v_k st))))) ->
+  List.length (BhvVM.v_k st) = List.length (BhvVM.v_k st0).
+Proof.
+  intros st Is L. destruct dep_g as (d & L1 & E1 & _). rewrite L in L1. injection L1 as <-. pose proof (PollKeep.vm_depth st Is).
+  rewrite Int.signed_repr in E1 by (change Int.min_signed with (-2147483648); change Int.max_signed with 2147483647; lia). lia.
+Qed.
+Lemma lvc_s : forall n, 0 <= n < Z.of_nat (List.length (BhvVM.v_k st0)) -> LVC (468 + 4 * n).
+Proof. intros n R. right. right. exists n. exact (conj R eq_refl). Qed.
 Lemma x_vm : OW.vm_ok G pool x k0.
 Proof.
   destruct g_ow as (sdp & gdi & rsg & fsg & W & I). pose proof (OW.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k0 I) as H.
   apply OW.vm_ok_at in H as (st & Is & ((b & Hs & L1) & L2 & Fr)). apply OW.vm_ok_at. exists st. split; [ exact Is | ].
   pose proof (PollKeep.vm_depth st Is) as Dp.
-  split; [ exists b; split; [ exact Hs | apply (Vx 460); [ unfold MarioEnd.VMC; inl | exact L1 ] ] | split; [ apply (Vx 464); [ unfold MarioEnd.VMC; inl | exact L2 ] | ] ].
+  split; [ exists b; split; [ exact Hs | apply (Vx 460); [ left; reflexivity | exact L1 ] ] | split; [ apply (Vx 464); [ right; left; reflexivity | exact L2 ] | ] ].
   intros n f Hn. pose proof (Fr n f Hn) as Fn. assert (Hlt : (n < List.length (BhvVM.v_k st))%nat) by (apply nth_error_Some; rewrite Hn; discriminate).
   unfold OW.stk_cell in *. rewrite <- Z.add_assoc in *. change OW.O_STK with 468 in *.
   assert (Y : exists w, Mem.load Mint32 g pool (k0 * OW.OSZ + (468 + 4 * (Z.of_nat (List.length (BhvVM.v_k st)) - 1 - Z.of_nat n))) = Some w) by (destruct f; [ destruct Fn as (b1 & _ & Y) | destruct Fn as (c & Y) ]; eexists; exact Y).
-  destruct Y as (w & Y). assert (B : 0 <= Z.of_nat (List.length (BhvVM.v_k st)) - 1 - Z.of_nat n < 8) by lia. rewrite (Vx _ w (stk_in _ B) Y). rewrite Y in Fn. exact Fn.
+  destruct Y as (w & Y). assert (B : 0 <= Z.of_nat (List.length (BhvVM.v_k st)) - 1 - Z.of_nat n < Z.of_nat (List.length (BhvVM.v_k st0))) by (rewrite <- (dep_st st Is L2); lia). rewrite (Vx _ w (lvc_s _ B) Y). rewrite Y in Fn. exact Fn.
 Qed.
 Lemma g_gmo : Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0).
 Proof.
@@ -426,20 +440,20 @@ Proof.
   intros Lx k R L. rewrite Lx in L. assert (X : OW.slot_v pool k0 = OW.slot_v pool k) by congruence. apply (OW.slot_v_inj pool k0 k Rk0 R) in X. subst k.
   destruct g_ow as (sdp & gdi & rsg & fsg & W & Ig). destruct (OW.ow_mact _ _ _ _ _ _ _ _ _ _ _ _ W k0 Rk0 g_gmo) as ((f & L1 & E1) & (b & S & (o & L2) & D)).
   split; [ exists f; split; [ rewrite <- L1; exact x_116 | exact E1 ] | ]. exists b. split; [ exact S | ].
-  split; [ exists o; apply (Vx 460); [ unfold MarioEnd.VMC; inl | exact L2 ] | ].
+  split; [ exists o; apply (Vx 460); [ left; reflexivity | exact L2 ] | ].
   intros d n Ld Hn. change OW.O_SIDX with 464 in *. change OW.O_STK with 468 in *.
   assert (Lg : Mem.load Mint32 g pool (k0 * OW.OSZ + 464) = Some (Vint d)).
   { destruct (proj1 (OW.vm_ok_at G pool g k0) (OW.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k0 Ig)) as (st & _ & (_ & L3 & _)). change OW.O_SIDX with 464 in L3.
-    rewrite (Vx 464 _ ltac:(unfold MarioEnd.VMC; inl) L3) in Ld. rewrite <- Ld. exact L3. }
+    rewrite (Vx 464 _ (or_intror (or_introl eq_refl)) L3) in Ld. rewrite <- Ld. exact L3. }
   rewrite <- Z.add_assoc. destruct (D d n Lg Hn) as [(o1 & Y) | (c & Y)]; rewrite <- Z.add_assoc in Y;
-    [ left; exists o1 | right; exists c ]; exact (Vx _ _ (stk_in n ltac:(lia)) Y).
+    [ left; exists o1 | right; exists c ]; exact (Vx _ _ (lvc_s n ltac:(destruct dep_g as (d1 & L4 & _ & E4); rewrite Lg in L4; injection L4 as <-; lia)) Y).
 Qed.
 Lemma x_flg : OW.flg_at G pool x k0.
 Proof.
   destruct g_ow as (sdp & gdi & rsg & fsg & W & I). intros s Is R.
   assert (Rg0 : OW.runs G pool g k0 s = true).
   { destruct (proj1 (OW.vm_ok_at G pool g k0) (OW.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k0 I)) as (st & _ & ((b & _ & L1) & _)). change OW.O_CMD with 460 in L1.
-    unfold OW.runs, OW.ld32 in *. rewrite OW.CM.load_eq in *. change OW.O_CMD with 460 in *. rewrite (Vx 460 _ ltac:(unfold MarioEnd.VMC; inl) L1) in R. rewrite L1. exact R. }
+    unfold OW.runs, OW.ld32 in *. rewrite OW.CM.load_eq in *. change OW.O_CMD with 460 in *. rewrite (Vx 460 _ (or_introl eq_refl) L1) in R. rewrite L1. exact R. }
   destruct (OW.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ W k0 I s Is Rg0) as (f & L & Ef). exists f. split; [ rewrite <- L; exact x_140 | exact Ef ].
 Qed.
 
