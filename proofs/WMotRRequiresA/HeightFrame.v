@@ -1584,7 +1584,8 @@ Section HeightLinked12.
      a droplet or a bubble; the walked updates never meet one of the five.
      MARIO's turn is proved (MarioTurnW.mario_turn_nt) from MarioDryRow.mario_dry:
      the particle bits his action code returns to his own update have none of
-     the three water bits, whose children obj_w does not hold for. *)
+     the four water bits: obj_w does not hold for three of their children, and pins
+     the height of the fourth (the splash). *)
   Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
     /\ (mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB /\ MarioDryRow.turns_other lp bm bc oc0 SafeB).
   (* THE STEP ROWS, PROVED (ObjStep.step_f / ter_f) for every other script;

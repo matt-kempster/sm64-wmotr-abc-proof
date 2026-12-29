@@ -28,7 +28,7 @@ Local Open Scope Z_scope.
 Local Notation R2 := (Binary.B2R 24 128).
 Local Notation F32 := (Binary.is_finite 24 128).
 Set Default Timeout 120.
-Definition WAT : Z := 32 + 256 + 4096.
+Definition WAT : Z := 32 + 64 + 256 + 4096.   (* MarioDryRow.WAT *)
 Definition WSND : int := Int.repr 131072.   (* SOUND_TERRAIN_WATER << 16 *)
 
 (* ---- 1. the census ---- *)
@@ -37,7 +37,7 @@ Definition badw (s : statement) : bool :=
   match s with Sassign l r => PB.is_pf l && match PB.adds r with Some b => negb (Z.land b WAT =? 0) | None => true end | _ => false end.
 Definition sets (f : ident) (s : statement) : bool := match s with Sassign (Efield (Ederef _ (Tstruct sn _)) h _) _ => Pos.eqb sn mario._MarioState && Pos.eqb h f | _ => false end.
 Lemma wat_census : PB.names badw = [mario._play_sound_and_spawn_particles; mario._set_submerged_cam_preset_and_spawn_bubbles;
-  PB.SUB._set_swimming_at_surface_particles; PB.CUT._act_credits_cutscene].
+  PB.SUB._set_swimming_at_surface_particles; PB.SUB._act_water_plunge; PB.CUT._act_credits_cutscene; PB.CUT._act_fall_after_star_grab].
 Proof. vm_compute. reflexivity. Qed.
 Lemma term_census : PB.names (sets mario._terrainSoundAddend) = [mario._update_mario_geometry_inputs; mario_step._perform_ground_step; mario_step._perform_air_step].
 Proof. vm_compute. reflexivity. Qed.

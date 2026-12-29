@@ -1,5 +1,5 @@
 (* MarioDryRow.v -- the statements of the open row about Mario's own update (HeightFrame.Hobj_turns): *)
-(*   mario_dry     the number execute_mario_action returns, called in his own update, asks for no water particle: none of the bits 32, 256, 4096 *)
+(*   mario_dry     the number execute_mario_action returns, called in his own update, asks for no water particle: none of the bits 32, 64, 256, 4096 *)
 (*   turns_other   the whole updates of the other turn scripts keep the invariant *)
 (* MarioTurnW.turns_nt_of proves TurnRow.turns_nt from the two. *)
 From Coq Require Import ZArith List.
@@ -10,7 +10,8 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ClearKeep NonTerWalk ObjLists T
 Import ListNotations.
 Local Open Scope Z_scope.
 
-Definition WAT : Z := 32 + 256 + 4096.
+(* bhvBubbleParticleSpawner, bhvWaterSplash, bhvShallowWaterWave, bhvShallowWaterSplash: the rows of sParticleTypes whose script is no NativeSpawn.kidc *)
+Definition WAT : Z := 32 + 64 + 256 + 4096.
 Section S.
 Variable lp : Clight.program.
 Variables (bm bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).

@@ -255,7 +255,7 @@ Proof.
   intros a La Ia. destruct (Ku a La Ia) as [((a0 & L0 & I1) & E) | (k & R & N & C & Ty & E)].
   - destruct (proj2 (ObjWorld.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ W) a0 L0 I1) as (k & R & Lu & Sp & I & P). destruct (SP k R P I) as (_ & S & P').
     exists k. split; [ exact R | split; [ rewrite E; exact Lu | split; [ exact (S Sp) | exact (conj I P') ] ] ].
-  - assert (I : In k (concat rs)) by exact (listed k R (proj2 (coll_nc2 k R C) Ty)).
+  - assert (I : In k (concat rs)) by exact (listed k R (proj1 (proj2 (coll_nc2 k R C)) Ty)).
     destruct Ty as (t & Lt & Ht). pose proof (proj1 (ObjWorld.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ W) k t I Lt Ht) as Sp.
     destruct (ObjWorld.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ W k I) as (T & _). destruct (T t Lt) as (T1 & T2 & _).
     assert (P : ObjWorld.pc_run ge pool m k) by (destruct Ht as [Ht | Ht]; [ left; exact (T1 Ht) | right; exact (T2 Ht) ]).
@@ -298,8 +298,8 @@ Proof.
   - apply (ObjWorld.mc2_keep ge pool gmo m m' kgmo); [ | | | exact (ObjWorld.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ W) ].
     + intros k i j R L Ri Rj Lj. left. rewrite Lm in L. assert (Q : ObjWorld.slot_v pool k0 = ObjWorld.slot_v pool k) by congruence. apply (ObjWorld.slot_v_inj pool k0 k Rk0 R) in Q. subst k.
       rewrite <- (Kc i Ri). exact Lj.
-    + intros j R Rr. rewrite (kruns j _ R) in Rr. split; [ exact Rr | ].
-      assert (N : j <> k0) by (intros ->; rewrite (other m ObjWorld.REDS RUN ltac:(discriminate)) in Rr; discriminate Rr).
+    + intros j s R Es Rr. rewrite (kruns j _ R) in Rr. split; [ exact Rr | ].
+      assert (N : j <> k0) by (intros ->; rewrite (other m s RUN ltac:(destruct Es as [-> | ->]; discriminate)) in Rr; discriminate Rr).
       apply (Ko j _ _ R N); ks.
     + intros j R (t & Lt & Ht) (f & Lf & Ef). rewrite (ktype j R) in Lt. rewrite (kflag j R) in Lf. split; [ exists t; exact (conj Lt Ht) | exists f; exact (conj Lf Ef) ].
   - intros k I. destruct (Z.eq_dec k k0) as [-> | N]; [ exact FL0 | exact (Afl k I N) ].

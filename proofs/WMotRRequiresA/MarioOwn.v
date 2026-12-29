@@ -213,14 +213,25 @@ Proof.
   - intros k R N. pose proof (Ko k 0 Mint16signed R N ltac:(ks)) as E. rewrite Z.add_0_r in E. rewrite E. exact (Cn24 k R).
   - apply (ObjWorld.pca_ok_ext G pool m m' rs rs); [ | exact Cpca ]. intros k I P. split; [ exact I | split; [ | exact (lflg k (rk k I)) ] ].
     exact (ObjWorld.pc_run_ext G pool m' m k (fun id _ => eq_sym (run k id I)) P).
-  - intros k I. destruct (Z.eq_dec k k0) as [-> | N].
-    + apply ObjWorld.fix_other. intros id Ii. apply (his_run m' id RUN). intros ->. unfold ObjWorld.fix_ids in Ii. cbn [In] in Ii. repeat (destruct Ii as [Ii | Ii]; [ discriminate Ii | ]). exact Ii.
-    + destruct (Cfix k I) as (F1 & F2 & F3 & F4). unfold ObjWorld.fix_at. rewrite !(run k _ I). split; [ | split; [ | split ] ].
+  - destruct Cfix as (Cfix & Cstp).
+    assert (RA : forall j id, 0 <= j < ObjWorld.NSLOT -> ObjWorld.runs G pool m' j id = ObjWorld.runs G pool m j id) by (intros j id Rj; eapply EmaPost.k_run; eassumption).
+    assert (NH : forall id, id <> bhvM -> ObjWorld.runs G pool m k0 id = false) by (intros id N; exact (his_run m id RUN0 N)).
+    split; [ | split ].
+    2: { intros i j Ii Ij Ri Rj. rewrite (run i _ Ii) in Ri. rewrite (run j _ Ij) in Rj. exact (proj1 Cstp i j Ii Ij Ri Rj). }
+    2: { intros k j I R Rj L. rewrite (run k _ I) in R. rewrite (lpar k (rk k I)) in L. rewrite !(RA j _ Rj). exact (proj2 Cstp k j I R Rj L). }
+    intros k I. destruct (Cfix k I) as (F1 & F2 & F3 & F4 & F5). unfold ObjWorld.fix_at. destruct (Z.eq_dec k k0) as [-> | N].
+    + rewrite !(run k0 _ I), (NH ObjWorld.BOXS), (NH ObjWorld.LIDS), (NH ObjWorld.COINFS), (NH ObjWorld.REDS) by discriminate.
+      split; [ intros [R | R]; discriminate R | split; [ | split; [ intros R; discriminate R | split; [ intros R; discriminate R | ] ] ] ].
+      * intros s Es R. rewrite (run k0 _ I) in R. exact (isb' k0 _ (rk k0 I) (F2 s Es R)).
+      * apply ObjWorld.sink_other. intros s Hs. rewrite (run k0 _ I). apply NH. intros ->. repeat (destruct Hs as [Hs | Hs]; [ discriminate Hs | ]). exact Hs.
+    + rewrite !(run k _ I). split; [ | split; [ | split; [ | split ] ] ].
       * intros R a Ha. rewrite <- Z.add_assoc. rewrite (SK k I N); [ rewrite Z.add_assoc; exact (F1 R a Ha) | ].
         unfold ObjWorld.ANGV in Ha. cbn [In] in Ha. destruct Ha as [<- | [<- | [<- | []]]]; ks.
-      * intros R. exact (isb' k _ (rk k I) (F2 R)).
-      * intros R j Rj L. rewrite (lpar k (rk k I)) in L. rewrite <- (F3 R j Rj L). eapply EmaPost.k_run; eassumption.
+      * intros s Es R. rewrite (run k _ I) in R. exact (isb' k _ (rk k I) (F2 s Es R)).
+      * intros R j Rj L. rewrite (lpar k (rk k I)) in L. rewrite !(RA j _ Rj). exact (F3 R j Rj L).
       * intros R. rewrite (SK k I N) by ks. exact (F4 R).
+      * apply (ObjWorld.sink_at_ext G pool m m' k); [ intros s _; exact (run k s I) | | exact F5 ].
+        intros s _ _. split; [ | split ]; apply (SK k I N); ks.
 Qed.
 End OWN.
 
@@ -508,7 +519,7 @@ Proof.
   - intros i Ri. change ObjWorld.O_COLLS with 120. rewrite <- (Z.add_assoc (k0 * ObjWorld.OSZ) 120 (4 * i)), xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). rewrite Z.add_assoc.
     pose proof (MarioFoot.mf_coll _ _ _ _ Z0 pool _ i Lo Ri) as X. unfold MarioFoot.same in X. rewrite U0 in X. change (k0 * ObjWorld.OSZ + 120) with (k0 * 608 + COLL_OFF). rewrite X.
     change (k0 * 608 + COLL_OFF) with (k0 * ObjWorld.OSZ + 120). rewrite <- Z.add_assoc. apply en_c; cbn [size_chunk]; lia.
-  - intros k R N. change MarioRest.OW.O_INTSTAT with 308. rewrite (xs k 308 Mint32 R ltac:(lia) ltac:(cbn [size_chunk]; lia) (or_introl N)). destruct (MarioFoot.mf_ist _ _ _ _ Z0 U pool _ k Lo R (EmaKeep.apart k0 Rk0 k R N)) as [X | ([X | X] & _)].
+  - intros k R N. change ObjWorld.O_INTSTAT with 308. rewrite (xs k 308 Mint32 R ltac:(lia) ltac:(cbn [size_chunk]; lia) (or_introl N)). destruct (MarioFoot.mf_ist _ _ _ _ Z0 U pool _ k Lo R (EmaKeep.apart k0 Rk0 k R N)) as [X | ([X | X] & _)].
     + left. unfold MarioFoot.same in X. refine (eq_trans X _). apply (Ep k MarioFoot.MF_IST Mint32 R); [ discriminate | discriminate | left; exact N ].
     + right. left. exact (coll_en k R X).
     + right. right. exact (Can k R N X).

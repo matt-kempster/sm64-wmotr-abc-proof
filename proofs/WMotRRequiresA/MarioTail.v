@@ -89,8 +89,11 @@ Proof using All.
     intros _ i Hi. unfold PreKeep.PreHole, ObjWorld.O_FLAGS in *. cbn [size_chunk] in Hi. lia. }
   assert (HF : ObjWorld.flg_at G pool m0 k0 -> ObjWorld.flg_at G pool g1 k0).
   { apply (PreKeep.h_flg lp pool k0 PH NoP PreKeep.ph_B PreKeep.ph_S m0 g1 C). unfold PreKeep.PreHole; intros; lia. }
+  assert (HTm : ObjWorld.runs G pool m0 k0 ObjWorld.WSPL = true ->
+    Mem.load Mint32 g1 pool (oo + ObjWorld.O_TIMER) = Mem.load Mint32 m0 pool (oo + ObjWorld.O_TIMER)).
+  { intros R. exfalso. pose proof (proj1 (ObjStep.runs_Vo lp pool k0 m0 st0 ObjWorld.WSPL V) R) as E. rewrite E0 in E. vm_compute in E. discriminate E. }
   assert (P1 : Pobjc g1).
-  { apply (PreKeep.hole_pc lp H12 bm Hbm bc oc0 SafeB Hbc pool k0 Hp Hk0 PH NoP PreKeep.ph_B PreKeep.ph_R PreKeep.ph_S m0 g1 C H (fun la rs => proj1 X la rs) KT HF KF).
+  { apply (PreKeep.hole_pc lp H12 bm Hbm bc oc0 SafeB Hbc pool k0 Hp Hk0 PH NoP PreKeep.ph_B PreKeep.ph_R PreKeep.ph_S m0 g1 C H (fun la rs => proj1 X la rs) KT HF HTm KF).
     - intros gmo _ _ i Hi. unfold PreKeep.PreHole. lia.
     - intros b F. destruct F.
     - intros gp _ _ b F. destruct F. }
@@ -115,7 +118,8 @@ Proof using All.
   { split; [ intros E; destruct (Nc E) | intros _ ]. split; [ exact L | split; [ exact C | split; [ exact Np | split; [ exact (ObjInv.hl_vac st0 pool oo st' m Nl) | ] ] ] ].
     exists g. split; [ left; split; [ intros E; destruct (Nc E) | exact HG ] | exact HR ]. }
   apply (EnvSwap.exec_swap behavior_script._filler G (BhvStep.cou_env bcc)) with (3 := PostWalk.post_nofv) in X; [ | intros y N; symmetry; exact (BhvStep.cou_ag bcc y N) ].
-  destruct (PostKeep.post_keep_flg lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr (NvTab.gsv_safe lp SafeB Hsyms) bco pool bcc k0 Hco Hp Hcc Hk0 st0 nb XM I0
+  assert (Nsk : ~ In (v_s st0) ObjWorld.sink_ids) by (rewrite E0; apply ObjFamily.nsink_b; vm_compute; reflexivity).
+  destruct (PostKeep.post_keep_flg lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr (NvTab.gsv_safe lp SafeB Hsyms) bco pool bcc k0 Hco Hp Hcc Hk0 st0 nb XM I0 Nsk
     (MarioSpawn.xm_r lp pool k0) (MarioSpawn.xm_t lp bm bc oc0 SafeB pool k0 Hp) bcc le m t le' m' out st' HX V' I' Fm Xt X) as (HO & VO).
   refine (ObjExit.inv_exit lp bm bc oc0 SafeB bco pool bcc k0 st0 nb XM m' st' Hbm Hbc Hp Hcc scr I0 I' Fm HO (EmaCall.nwp st' E') VO Xt _).
   assert (Z : forall s mesh, s <> MAR -> ObjWorld.coll_set1 G pool m' k0 s mesh).
