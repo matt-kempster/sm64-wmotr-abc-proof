@@ -1576,6 +1576,10 @@ Section HeightLinked12.
      So Hobj_cou_t / Hobj_cou_nt ask nothing at a slot that starts in one of
      them (ObjStep.cou_row, TurnTab.row_sites), nor in the script (the normal cap) no
      listed slot runs (TurnTab.never_scripts, P10); counts: TurnRow.turn_counts.
+     NativeObj.obj_keep proves the calls of the red coin, the hidden star, the
+     cannon and the object bubble, and the yellow coin's init.  P19, P20: a red
+     coin's init reads a script word obj_w did not pin, and its count goes to
+     its parent, so obj_w has bh3_ok's word and star_par.
      P14, P15: the splash, the spawner, the two 1-Ups and the cap are there
      because obj_w pins their HEIGHT (ObjWorld.sink_at), so none of them makes
      a droplet or a bubble; the walked updates never meet one of the five.
