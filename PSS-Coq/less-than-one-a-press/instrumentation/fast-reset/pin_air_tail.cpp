@@ -251,6 +251,7 @@ void threeTurns(){
                side,launches,bounces,hits,best);
     }
 }
+#ifndef PSS_PIN_AIR_TAIL_LIBRARY
 int main(){
     init();indexCeilings();sticks();
     if(line(example,ideal,1464,-2786,approach,10,true)!=5)return 1;
@@ -266,3 +267,4 @@ int main(){
     threeTurns();
     return 0;
 }
+#endif
