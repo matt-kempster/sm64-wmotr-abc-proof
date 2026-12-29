@@ -1560,7 +1560,7 @@ Section HeightLinked12.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
     Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
-  Lemma HSafeB_snd : forall b, Genv.find_symbol G SM64.Generated.audio_external._sSoundRequests = Some b -> ~ SafeB b.
+  Lemma HSafeB_snd : forall b, Genv.find_symbol (lp_ge lp) SM64.Generated.audio_external._sSoundRequests = Some b -> ~ SafeB b.
   Proof. intros b Hs Hb. pose proof (proj1 HSafeB_syms _ b Hs Hb) as E. vm_compute in E. discriminate E. Qed.
   (* THE TURNS.  For the scripts of TurnTab.turn_scripts but Mario's (the
      exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole
