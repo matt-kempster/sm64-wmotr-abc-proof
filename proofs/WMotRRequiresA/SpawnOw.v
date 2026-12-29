@@ -736,8 +736,8 @@ Proof.
       * exact (OW.pc_run_ext ge pool m' m j (fun id _ => eq_sym (runs_u ge pool m m' j (SK j Nj) id)) P).
       * apply (SK j Nj); ks.
   - (* FIX (2026-12-28): the child runs none of the scripts; the others' cells *)
-    destruct Cfix as (Cfix & Csp). split.
-    2: { apply (OW.star_par_ext ge pool m m' rs rs'); [ | | | intros j Hj _; apply Inw; right; exact Hj | exact Csp ].
+    destruct Cfix as (Cfix & Cstp). split.
+    2: { apply (OW.star_par_ext ge pool m m' rs rs'); [ | | | intros j Hj _; apply Inw; right; exact Hj | exact Cstp ].
          - intros x R. destruct (Z.eq_dec x k) as [-> | Nx];
              [ rewrite (NR OW.HSTARS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R; discriminate R | ].
            rewrite (runs_u ge pool m m' x (SK x Nx)) in R. exact R.

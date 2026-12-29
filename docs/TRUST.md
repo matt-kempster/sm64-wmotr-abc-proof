@@ -348,6 +348,9 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     spawn one, so this needs 0.3's argument.
   - Red coins and the hidden star must keep the coin count consistent. A red coin starting with
     no hidden star present is not a phantom any more: `ObjWorld.hsl_ok` keeps an active one in the list.
+    Nor is a coin whose parent is a hidden star no longer in the lists: `ObjWorld.star_par` says at most one
+    listed object runs the star's script, and a red coin's parent that runs it is listed. Checked at the start,
+    kept by the proved code; the red coin's init, which stores that parent, is one of the open calls.
   - Mario's update must keep his object's y within the bound and spawn none of the water-effect
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must keep its action inside its table. That was false for an object running `bhvCannon`

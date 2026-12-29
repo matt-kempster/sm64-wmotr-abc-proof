@@ -594,20 +594,23 @@ Proof.
     + apply (SK pool k m m' Ku j Nj); ks.
   - (* FIX (2026-12-28): the slots still listed.  P20: the one listed hidden
        star is active (hsl_at), so it is not the freed slot *)
-    destruct Cfix as (Cfix & Csp).
+    destruct Cfix as (Cfix & Cstp).
     assert (RU : forall x id, OW.runs ge pool m' x id = OW.runs ge pool m x id).
     { intros x id. unfold OW.runs, OW.ld32. rewrite !OW.CM.load_eq, (Ku Mint32 x OW.O_CMD) by ks. reflexivity. }
     split.
-    2: { apply (OW.star_par_ext ge pool m m' rs rs'); [ | | | | exact Csp ].
+    2: { apply (OW.star_par_ext ge pool m m' rs rs'); [ | | | | exact Cstp ].
          - intros x R. rewrite RU in R. exact R.
          - intros x Hx _. exact (Inw x Hx).
          - intros x Hx R. rewrite RU in R. split; [ exact (Inw x Hx) | split; [ exact R | ] ].
            apply (SK pool k m m' Ku x (Nn x Hx)); ks.
          - intros x Hx R. destruct Cc2 as (_ & _ & _ & (hs & Hhs & Chs) & _).
            assert (Ihs : In hs (concat rs)) by (apply (ObjRing.nth_in_concat rs OW.HS_LIST hs); exact Hhs).
-           assert (Nx : x <> k) by (intros ->; rewrite (proj1 Csp k hs Hx Ihs R (proj1 Chs)) in N2; exact (N2 Chs)).
+           assert (Nx : x <> k) by (intros ->; rewrite (proj1 Cstp k hs Hx Ihs R (proj1 Chs)) in N2; exact (N2 Chs)).
            unfold rs'. rewrite (concat_new rs l1 l2 i Hlen'). rewrite (concat_old rs l1 l2 i k Hlen' El) in Hx.
-           rewrite !in_app_iff in Hx |- *. cbn [In] in Hx. intuition congruence. }
+           apply in_app_or in Hx as [H | H]; apply in_or_app; [ left; exact H | right ].
+           apply in_app_or in H as [H | H]; [ | apply in_or_app; right; exact H ].
+           apply in_or_app; left. apply in_app_or in H as [H | [E | H]]; apply in_or_app;
+             [ left; exact H | exfalso; exact (Nx (eq_sym E)) | right; exact H ]. }
     intros j Hj. pose proof (Nn j Hj) as Nj.
     apply (OW.fix_at_ext ge pool m m' j); [ | | | | | | | exact (Cfix j (Inw j Hj)) ].
     + intros id _. exact (runs_u ge pool k m m' Ku j Nj id).
