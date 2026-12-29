@@ -182,7 +182,7 @@ Proof using All.
       destruct W as (p1 & l1 & f1 & gol1 & gmo1 & sdp & gdi & rs2 & fs & Z1 & _ & _ & _ & Z5 & _ & _ & W). rewrite Hp in Z1. injection Z1 as <-. rewrite Hmo in Z5. injection Z5 as <-.
       destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & _ & Lg & Lb & _).
       rewrite (Kp _ _ _ _ Hmo ltac:(vm_compute; discriminate)) in Lg. rewrite (Kp _ _ _ _ Hbm ltac:(vm_compute; discriminate)) in Lb.
-      rewrite Lb. rewrite <- Lg. exact Qm.
+      exact (eq_trans Lb (eq_trans (eq_sym Lg) Qm)).
   - apply (unch_back (MC.HOLE pool k0) scr _ m3 x Rx (conj N2 (eq_sym Nx))). intros b z (_ & H) (Eb & D). apply H. split; [ exact Eb | unfold OW.O_CMD, OW.O_STK; lia ].
   - exact N2.
 Qed.
