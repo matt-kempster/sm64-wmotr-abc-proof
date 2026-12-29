@@ -332,15 +332,30 @@ Proof.
  apply IZR_le in N. unfold Rmax in E. destruct Rle_dec;split;try lra.
  all: intros H U; apply IZR_le in H;lra.
 Qed.
+(** Conditional join of the interval timing screen with the forward
+    scan. At most four ground snaps and one rebound of at most 79 each.
+    No lower bounds on actual controller success are assumed. *)
+Definition join t := forall v n w (y h:R),
+ carry t v n w -> h<=y+5*79 ->
+ ((-559<=h /\ (n<=46)%Z /\ 288390625/1000000<=real32 w) \/
+  (-906<=h /\ (n<=34)%Z /\ 2905/10<=real32 w)) ->
+ ((-954<=y /\ 28135/100<real32 v) \/
+  (-1301<=y /\ 28529/100<real32 v)).
+Lemma join_ok t : data t -> join t.
+Proof.
+ intros D v n w y h C Y [[H [N V]]|[H [N V]]];
+   pose proof (carries _ _ _ _ D C) as [_ E]; apply IZR_le in N;
+   unfold Rmax in E; destruct Rle_dec; lra.
+Qed.
 Definition study d t :=
  horizon d t /\ from_support d t /\ walls d t /\ return_limit t /\
- residual t /\ aligned t.
+ residual t /\ join t /\ aligned t.
 Lemma study_ok d t : terrain d -> mesh d -> data t -> aligned t -> study d t.
 Proof.
  intros F M D A.
  exact (conj (horizon_ok _ _ F D) (conj (ground_exclusion _ _ F D)
        (conj (wall_exclusion _ _ M D) (conj (return_ok _ D)
-       (conj (residual_ok _ D) A))))).
+       (conj (residual_ok _ D) (conj (join_ok _ D) A)))))).
 Qed.
 Definition boundary :=
  AirSteering.air_code=true /\ WallOrders.both /\ BounceClock.source /\

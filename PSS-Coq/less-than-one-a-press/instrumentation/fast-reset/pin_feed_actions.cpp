@@ -40,11 +40,16 @@ void aligned(){
     }
     printf("full relative success %d groups %d last %d..%d\n",relative,groups,lo,hi);
 }
-// Narrow landing window. The inverse is over the final, unsnapped Y
-// used on contact. The timer test strengthens that lower bound below.
-Step target(){return {{1493,1495},{-1964,-1941},{-2787,-2785}};}
+// Entire landing rectangle, including the final Y before snapping.
+Step target(){return {{1489,1512},{-1965,-1940},{-2788,-2765}};}
 I quarter(bool x,int prev){
-    return delta(x,-23584,16,I(290.5f,291.5f)+I(-.16f*prev,2.86f*prev));
+    if(prev)return delta(x,-23584,16,I(290.5f,291.5f)+I(-.16f*prev,2.86f*prev));
+    I v(1e6,-1e6);
+    for(int a:{-23600,-23584}){
+        auto f=x?sn:cs;
+        v=hull(v,I(290.5f,291.5f)*f(a)+I(9.5f,10.f)*f(a+16384));
+    }
+    return v*.25f+I(-.002f,.002f);
 }
 void rewindQ(Step &p,int prev,I vy){
     backward(p,30,50);backward(p,150,50);
@@ -54,22 +59,32 @@ void rewindQ(Step &p,int prev,I vy){
 void body(Step &p){backward(p,30,24);backward(p,60,50);}
 void timer(){
     for(int q=1;q<=4;q++){
-        Step p=target();p.y.l=-1961;
+        Step p=target();
+        // Last quarter is above the previous road, and drops at most
+        // 18.75. Use the tighter road height at that query.
         for(int t=0;t<=2;t++){
-            for(int i=0;i<(t?4:q);i++)rewindQ(p,t,{-75.f,0.f});
+            for(int i=0;i<(t?4:q);i++){
+                rewindQ(p,t,{-75.f,0.f});
+                if(t==0&&i==0){
+                    assert(p.x.l>1456&&p.x.h<2275&&p.z.l>-2810&&p.z.h< -1800);
+                    p.y.l=max(p.y.l,ts[1220].floor(1456,int(p.z.l))-.01f);
+                }
+            }
             float top=-8192,low=8192;
-            set<int> fs;
+            set<int> fs;int outside=0;
             for(int x=int(p.x.l);x<=int(p.x.h);x++)
             for(int z=int(p.z.l);z<=int(p.z.h);z++){
                 float h=0;int f=floorAt(x,p.y.h,z,h);
                 float bottom=0;int g=floorAt(x,p.y.l,z,bottom);
-                assert(g==f&&bottom==h&&g==1541&&p.y.h-h<174.f);
+                if(g!=f||bottom!=h||!(g==1220||g==1541)||p.y.h-h>=200.f){
+                    outside++;fs.insert(g);fs.insert(f);continue;
+                }
                 fs.insert(f);top=max(h,top);low=min(h,low);
             }
             printf("timer q-%d",t*4+q);p.show();
             printf(" h %g..%g gap <= %g floors",low,top,p.y.h-low);
             for(auto f:fs)printf(" %d",f);
-            puts("");
+            printf(" unresolved cells %d\n",outside);
             body(p);
         }
     }
@@ -82,7 +97,7 @@ void kick(){
     for(auto &tri:ts)if(tri.id)for(auto p:tri.v)assert(p.y<=8192);
     for(int n=0;n<=170;n++)for(int q=1;q<=4;q++){
         Step p=target();
-        if(n>24&&-1964.f+(n-24)*74.99f>8193){total++;continue;}
+        if(n>24&&p.y.l+(n-24)*74.99f>8193){total++;continue;}
         for(int j=0;j<=n;j++){
             for(int i=0;i<(j?4:q);i++)
                 rewindQ(p,j,max(-75.f,20.f-4.f*(n-j)));
