@@ -12,6 +12,7 @@ From SM64.Proofs.WMotRRequiresA Require BhvStep ObjSelf ObjFrame ObjWorld NearAn
 From SM64.Proofs.WMotRRequiresA.Unwired Require RedRun RedVals.
 Import ListNotations.
 Local Open Scope Z_scope.
+Local Transparent Archi.ptr64.
 Module OW := ObjWorld.
 Module OB := obj_behaviors.
 Module SC := surface_collision.
@@ -227,5 +228,96 @@ Proof.
     + refine (fr_impl _ _ _ _ _ F). intros b0 z _ (-> & P). left. split; [ reflexivity | right; exact P ].
     + refine (BhvStep.nvB_mono _ _ _ _ _ NV). intros b0 [].
   - exists v. split; [ exact N | ]. refine (fr_keep _ _ _ _ _ _ _ F Lp _). intros i Hi (_ & P). cbn [size_chunk] in Hi. unfold RedRun.Pr in P. lia.
+Qed.
+Lemma ff_call : forall m m1 x y z db v m', EN m -> St PD m m1 -> ~ Mem.valid_block m db ->
+  calls G SC._find_floor [x; y; z; Vptr db (Ptrofs.repr 0)] m1 v m' -> St PD m m'.
+Proof.
+  intros m m1 x y z db v m' E S1 Nv C. pose proof C as (b & fd & t & S & Ff & H).
+  rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_surf lp H12) MtxfBody.surf_dm_ff2 _ _ S Ff) in H.
+  pose proof (load_valid _ _ _ _ _ (e_go _ E)) as Vg. pose proof (load_valid _ _ _ _ _ (e_fl _ E)) as Vp.
+  refine (ff_step PD m1 x y z db t m' v (e_go _ (en_keep _ _ S1 E)) (fr_valid _ _ _ _ (proj1 S1) Vp) _ _ m S1 Nv Vg Vp C H); intros ->; contradiction.
+Qed.
+Ltac gls := let b := fresh "bs" in let S := fresh "Sb" in intros b S; match type of S with Genv.find_symbol _ _ = Some _ => idtac end.
+Ltac g4 := repeat (first [ stp | progress (unfold vK at 1; evs) | gl | ldk | (split; [ reflexivity | ]) | gls ]; rewrite ?add_repr; cbn [Z.add]; evs).
+Lemma fo_par : fo1 (prog_comp_env OH.prog) OB._Object OB._parentObj 104 = true.
+Proof. vm_compute. reflexivity. Qed.
+Definition isnp (v : val) : Prop := match v with Vint _ | Vptr _ _ => True | _ => False end.
+Lemma wp_par : forall e y rhs v (Q : post) L m, fnd L y = Some (Vptr pool (Ptrofs.repr oc)) -> 0 <= oc /\ oc + 608 <= 4294967295 -> isnp v ->
+  (exists a, typeof rhs = tptr a) -> (forall le w, agree L le -> eval_expr G e le m rhs w -> w = v) ->
+  (forall m', Mem.store Mint32 m pool (oc + 104) v = Some m' -> Q Out_normal L m') ->
+  wp G e (Sassign (Efield (Ederef (Etempvar y (tptr (Tstruct OB._Object noattr))) (Tstruct OB._Object noattr)) OB._parentObj (tptr (Tstruct OB._Object noattr))) rhs) Q L m.
+Proof.
+  intros e y rhs v Q L m Fy Ro Iv (a & Ty) Hr H le t le' m' out A X. inv X. exists L. split; [ exact A | ].
+  match goal with K : eval_expr _ _ _ _ rhs _ |- _ => apply (Hr _ _ A) in K; subst end.
+  match goal with K : sem_cast _ _ _ _ = Some ?w |- _ => rewrite Ty in K; assert (w = v) as -> by (destruct v; try contradiction; cbn in K; congruence); clear K end.
+  match goal with K : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv K end;
+    match goal with K : typeof _ = _ |- _ => cbn [typeof] in K; try discriminate K; injection K as <- <- end.
+  match goal with C : _ ! _ = Some ?co, F : field_offset _ _ _ = OK _ |- _ => rewrite (fo1_lift _ _ _ _ _ _ fo_par Hcoh C) in F; injection F as <- <- end.
+  match goal with K : eval_expr _ _ _ _ (Ederef _ _) _ |- _ => inv K end.
+  match goal with K : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv K end.
+  match goal with K : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv K; [ | match goal with K2 : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv K2 end ] end.
+  match goal with K : le' ! y = Some _ |- _ => rewrite (A _ _ Fy) in K; injection K as <- <- end.
+  match goal with K : deref_loc (typeof (Ederef _ _)) _ _ _ _ _ |- _ => cbn [typeof] in K; inv K end;
+    match goal with K : access_mode (Tstruct _ _) = _ |- _ => try discriminate K end.
+  match goal with K : assign_loc _ _ _ _ _ _ _ _ |- _ => cbn [typeof] in K; inv K end;
+    match goal with K : access_mode (tptr _) = _ |- _ => try discriminate K; injection K as <- end.
+  match goal with K : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in K; apply H; rewrite <- K; f_equal end.
+  rewrite Ptrofs.add_unsigned, (Ptrofs.unsigned_repr 104), (Ptrofs.unsigned_repr oc) by (change Ptrofs.max_unsigned with 4294967295; lia).
+  rewrite Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia). reflexivity.
+Qed.
+Lemma rh_t : forall e L m x v ty, fnd L x = Some v -> forall le w, agree L le -> eval_expr G e le m (Etempvar x ty) w -> w = v.
+Proof. intros e L m x v ty F le w A X. inv X; [ rewrite (A _ _ F) in *; congruence | match goal with K : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv K end ]. Qed.
+Lemma rh_0 : forall e L m le w, agree L le -> eval_expr G e le m (Ecast (Econst_int (Int.repr 0) tint) (tptr tvoid)) w -> w = Vint (Int.repr 0).
+Proof.
+  intros e L m le w A X. inv X; [ | match goal with K : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv K end ].
+  match goal with K : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => inv K; [ | match goal with K2 : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv K2 end ] end.
+  match goal with K : sem_cast _ _ _ _ = Some _ |- _ => cbn in K; congruence end.
+Qed.
+Ltac nosl := first [ left; reflexivity | right; eexists; split; [ eassumption | reflexivity ] ].
+Ltac pst S := match type of S with Mem.store _ ?mm _ _ _ = Some ?mm' => match goal with S13 : St PD ?m mm, E : EN ?m |- _ =>
+  let S4 := fresh "S4" in let L4 := fresh "Lpar" in let S14 := fresh "S14" in let E4 := fresh "E4" in
+  apply par_step in S as (S4 & L4); [ | nosl ]; pose proof (st_trans _ _ _ _ S13 S4) as S14; pose proof (en_keep _ _ S14 E) as E4; pose proof (e_go _ E4) end end.
+Ltac par := eapply wp_par; [ reflexivity | assumption | | eexists; reflexivity | first [ apply rh_t; reflexivity | apply rh_0 ] | ]; [ exact I | let m1 := fresh "mp" in let S := fresh "Sp" in intros m1 S; pst S; evs ].
+Ltac cas := let w := fresh "w" in let E := fresh "E" in intros w E; match type of E with sem_cast (Vptr _ _) (tarray _ _) _ _ = _ => cbn in E; injection E as <-; evs end.
+Ltac g5 := repeat (first [ par | progress (change (Int.eq (Int.repr 0) (Int.repr 0)) with true; cbn [negb]) | stp | progress (unfold vK at 1; evs) | gl | ldk | (split; [ reflexivity | ]) | gls | cas | progress anyv | apply cond_any ]; rewrite ?add_repr; cbn [Z.add]; evs).
+Lemma res_free : forall m mz db mf, EN m -> Res m mz -> ~ Mem.valid_block m db -> Mem.free mz db 0 4 = Some mf -> Res m mf.
+Proof.
+  intros m mz db mf E ((F & N) & Ty & Dn & (v & Nv & Lv) & Fl) V Fr.
+  assert (Np : pool <> db) by (intros <-; exact (V (load_valid _ _ _ _ _ (e_fl _ E)))).
+  assert (K : forall ch z, Mem.load ch mf pool z = Mem.load ch mz pool z) by (intros ch z; exact (Mem.load_free _ _ _ _ _ Fr _ _ _ (or_introl Np))).
+  unfold Res. split; [ split | rewrite !K; split; [ exact Ty | split; [ exact Dn | split; [ exists v; exact (conj Nv Lv) | exact Fl ] ] ] ].
+  - split; [ rewrite (Mem.nextblock_free _ _ _ _ _ Fr); exact (proj1 F) | ]. refine (Mem.unchanged_on_trans _ _ _ _ (proj2 F) _).
+    apply (Mem.free_unchanged_on _ _ _ _ _ _ Fr). intros i _ (Vb & _). exact (V Vb).
+  - exact (BhvStep.nvB_free_new _ _ _ _ _ _ _ N V (proj1 F) Fr).
+Qed.
+Ltac g3 := repeat (first [ stp | progress (unfold vK at 1; evs) | gl | ldk | ldu | (split; [ reflexivity | ]) | progress anyv | glu | unk | sany ]; rewrite ?add_repr; cbn [Z.add]; evs).
+Theorem red_init_run : forall m t m' vr, EN m -> eval_funcall function_entry2 G m (Internal OB.f_bhv_red_coin_init) [] t m' vr -> Res m m'.
+Proof.
+  intros m t m' vr E H.
+  pattern vr, m'. match goal with |- ?Q vr m' => refine (fn_wpv G OB.f_bhv_red_coin_init [] m t m' vr Q H _) end. clear H.
+  intros e m1 Al. unfold OB.f_bhv_red_coin_init in Al |- *. cbn [fn_vars fn_body fn_params fn_return] in Al |- *. inv Al.
+  match goal with X : alloc_variables _ _ _ [] _ _ |- _ => inv X end. match goal with X : Mem.alloc m 0 _ = (?mm, ?bb) |- _ => rename X into A; rename bb into db; rename mm into m1 end.
+  pose proof (Mem.fresh_block_alloc _ _ _ _ _ A) as Nv.
+  assert (S1 : St PD m m1) by (apply st_new; [ rewrite (Mem.nextblock_alloc _ _ _ _ _ A); apply Ple_succ | exact (Mem.alloc_unchanged_on _ _ _ _ _ _ A) ]).
+  pose proof (en_keep _ _ S1 E) as E1. pose proof (e_go _ E1) as Lc1.
+  match goal with |- wp _ _ _ ?q _ _ => set (Post := q) end. evs.
+  assert (Sgo : Genv.find_symbol G OB._gCurrentObject = Some go) by exact Hgo.
+  g3. intros vf m2 C2. apply (ff_call _ _ _ _ _ _ _ _ E S1 Nv) in C2. clear S1 E1 Lc1 A. pose proof (en_keep _ _ C2 E) as E2. pose proof (e_go _ E2) as Lc2.
+  assert (Ro : 0 <= oc /\ oc + 608 <= 4294967295) by (clear - Hk; unfold OW.NSLOT, OW.OSZ in *; lia).
+  g5. intros v5 m3 C3. apply (near_step _ _ _ _ _ E2 (or_introl eq_refl) Sb) in C3 as (S3 & N3).
+  pose proof (st_trans _ _ _ _ C2 S3) as S13. pose proof (en_keep _ _ S13 E) as E3. pose proof (e_go _ E3) as Lc3. clear C2 E2 Lc2 S3 Sb.
+  destruct N3 as [-> | (j & Hj & ->)]; [ | unfold OW.slot_v in * ].
+  all: g5.
+  1: intros v6 m4 C4; match goal with S : Genv.find_symbol _ OB._bhvBowserCourseRedCoinStar = Some _ |- _ => apply (near_step _ _ _ _ _ E3 (or_intror eq_refl) S) in C4 as (S4 & N4); clear S end;
+    pose proof (st_trans _ _ _ _ S13 S4) as S14; pose proof (en_keep _ _ S14 E) as E4; pose proof (e_go _ E4) as Lc4; clear S13 E3 Lc3 S4;
+    (destruct N4 as [-> | (j4 & Hj4 & ->)]; [ | unfold OW.slot_v in * ]).
+  all: g5.
+  all: match goal with S : Genv.find_symbol _ OB._sRedCoinHitbox = Some ?bh, L : Mem.load Mint32 ?mx pool (oc + 104) = Some ?v, E9 : EN ?mx, S9 : St PD ?m0 ?mx, V9 : ~ Mem.valid_block ?m0 _ |- _ =>
+    intros x9 m9 C9; assert (R9 : Res m0 m9) by (refine (hit_step _ _ _ _ _ _ S9 E9 _ L S C9); nosl) end.
+  all: unfold Post; evs; intros mf Fr.
+  all:
+    change (blocks_of_env G (PTree.set OB._dummyFloor (db, tptr (Tstruct OB._Surface noattr)) empty_env)) with [(db, 0, 4)] in Fr;
+    cbn [Mem.free_list] in Fr; match type of Fr with match ?q with _ => _ end = _ => destruct q eqn:Fq; [ injection Fr as -> | discriminate Fr ] end;
+    exact (res_free _ _ _ _ E R9 Nv Fq).
 Qed.
 End RUN.
