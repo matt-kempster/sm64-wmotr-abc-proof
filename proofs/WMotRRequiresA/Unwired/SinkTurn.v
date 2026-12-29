@@ -174,6 +174,31 @@ Qed.
 End PK.
 
 (* ---- 2. the stage ---- *)
+Definition free_c (a n : Z) : bool := (0 <=? a) && (a + n <=? 608)
+  && forallb (fun r => (a + n <=? fst r) || (snd r <=? a)) ([(36, 40); (56, 84); (116, 118); (164, 168); (272, 276); (508, 512); (520, 524)] ++ SlotHole.SPWL).
+Lemma free_in : forall a n x y, free_c a n = true -> In (x, y) ([(36, 40); (56, 84); (116, 118); (164, 168); (272, 276); (508, 512); (520, 524)] ++ SlotHole.SPWL) -> a + n <= x \/ y <= a.
+Proof.
+  intros a n x y Fr Hin. unfold free_c in Fr. apply andb_prop in Fr as (_ & F2). pose proof (proj1 (forallb_forall _ _) F2 _ Hin) as Q. cbn [fst snd] in Q.
+  apply orb_prop in Q as [Q | Q]; apply Z.leb_le in Q; auto.
+Qed.
+Lemma free_bd : forall a n, free_c a n = true -> 0 <= a /\ a + n <= 608.
+Proof. intros a n Fr. unfold free_c in Fr. apply andb_prop in Fr as (Fr & _). apply andb_prop in Fr as (F0 & F1). apply Z.leb_le in F0, F1. auto. Qed.
+Lemma free_out : forall a n x y i, free_c a n = true -> In (x, y) ([(36, 40); (56, 84); (116, 118); (164, 168); (272, 276); (508, 512); (520, 524)] ++ SlotHole.SPWL) -> x <= i < y -> ~ a <= i < a + n.
+Proof. intros a n x y i Fr Hin Hi. destruct (free_in a n x y Fr Hin); lia. Qed.
+Lemma free_rd : forall a n x y i, free_c a n = true -> SlotHole.RDn x y -> x <= i < y -> ~ a <= i < a + n.
+Proof.
+  intros a n x y i Fr Hr Hi. pose proof (fun x y => free_out a n x y i Fr) as K. unfold SlotHole.RDn in Hr.
+  destruct Hr as [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | Hr]]]]]];
+  [ apply (K 56 84) | apply (K 118 136) | apply (K 164 168) | apply (K 272 276) | apply (K 304 312) | apply (K 508 512) | apply (K 520 524) ]; try lia; unfold SlotHole.SPWL; cbn [In app]; auto 30.
+Qed.
+Lemma free_spw : forall a n x y i, free_c a n = true -> SlotHole.SPW x y -> x <= i < y -> ~ a <= i < a + n.
+Proof.
+  intros a n x y i Fr Hr Hi. pose proof (fun x y => free_out a n x y i Fr) as K. unfold SlotHole.SPW in Hr.
+  destruct Hr as [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | Hr]]]]]]]]]]]]]]];
+  [ apply (K 4 20) | apply (K 96 108) | apply (K 118 136) | apply (K 160 172) | apply (K 244 248) | apply (K 276 288) | apply (K 304 312) | apply (K 324 328) | apply (K 332 336)
+  | apply (K 356 368) | apply (K 392 396) | apply (K 460 528) | apply (K 536 540) | apply (K 604 608) | apply (K 0 2) | apply (K 48 52) ]; try lia; unfold SlotHole.SPWL; cbn [In app]; auto 30.
+Qed.
+
 Section S.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -211,6 +236,10 @@ Notation XS := (ObjStep.XN lp (ObjStep.XR lp bm ls) hd pool k0).
 Definition GG (g : mem) : Prop := Pobjc g /\ Vo g sd /\ XS g.
 Notation GR nb := (ObjRows.GR lp pool oo bcc nb).
 Definition DW (m : mem) : Prop := exists nb, Ple nb (Mem.nextblock m) /\ cur m /\ exists g, GG g /\ GR nb g m.
+(* lia reads every hypothesis: comparing the atoms [In S0 _] and [In Sd _] unfolds the lists and overflows the stack *)
+Ltac lia := try clear Tsd; try clear Ssd; try clear P0; try clear Pd; try clear L0; try clear Ld; try clear C12; try clear Cpb; try clear Nsk; try clear Nfl; Lia.lia.
+Lemma sd_nc : Sd <> ObjWorld.CANS.
+Proof using Pd. intros E. apply (proj2 Pd). rewrite E. clear. unfold SF.named. cbn [In app]. auto 10. Qed.
 Lemma tsd : In sd vm_tab.
 Proof using Tsd. destruct Tsd as (s & <- & H). exact H. Qed.
 Lemma scr : forall b, BhvStep.scr_b lp b -> SafeB b.
@@ -277,7 +306,7 @@ Proof using All.
   assert (P1 : Pobjc g1).
   { apply (PreKeep.hole_pc lp H12 bm Hbm bc oc0 SafeB Hbc pool k0 Hp Hk0 H NoP B R S g g1 C HP (fun la rs Sl Rg => proj1 (xs_r g la rs X Sl Rg))).
     - intros _ b o Sb Lc. exfalso. pose proof (no_run g1 ObjWorld.CANS V1) as Q. unfold ObjWorld.runs, ObjWorld.sym_is in Q. rewrite Lc, Sb, Pos.eqb_refl in Q.
-      discriminate Q. intros E. apply (proj2 Pd). rewrite <- E. unfold SF.named. cbn [In app]. auto 10.
+      assert (NE : ObjWorld.CANS <> Sd) by (intros E; exact (sd_nc (eq_sym E))). discriminate (Q NE).
     - intros _. exact (fl_d g1 V1).
     - intros Rn. rewrite (no_run g _ V) in Rn; [ discriminate Rn | intros E; apply Nsk; rewrite <- E; exact ObjWorld.wspl_sink ].
     - unfold SlotHole.fb0. rewrite (PreKeep.h_ld pool k0 H NoP g g1 C); [ reflexivity | ]. intros _ i Hi. unfold ObjWorld.O_FLAGS in Hi. cbn [size_chunk] in Hi. apply F. lia.
@@ -311,34 +340,20 @@ Proof using Hco Hp Hcc.
 Qed.
 
 (* one store of a non-pointer into the slot, off every cell PhiW and obj_w read *)
-Definition free_c (a n : Z) : bool := (0 <=? a) && (a + n <=? 608)
-  && forallb (fun r => (a + n <=? fst r) || (snd r <=? a)) ([(36, 40); (56, 84); (116, 118); (164, 168); (272, 276); (508, 512); (520, 524)] ++ SlotHole.SPWL).
 Lemma dw_store : forall m ch a v m', free_c a (size_chunk ch) = true -> BhvStep.cvok NoP ch v -> Mem.store ch m pool (oo + a) v = Some m' -> DW m -> DW m'.
 Proof using All.
   intros m ch a v m' Fr Cv St (nb & L & C & g & HG & HR). pose proof HG as (HP & _).
   pose proof (ObjInv.sym_valid lp bm bc oc0 SafeB g _ _ HP Hp) as Vg.
   destruct (ObjRows.gr_st lp pool oo bcc nb g m ch (oo + a) v m' HR Vg St) as (g1 & Sg & HR1 & _).
-  assert (Fr2 : 0 <= a /\ a + size_chunk ch <= 608 /\ forall x y, In (x, y) ([(36, 40); (56, 84); (116, 118); (164, 168); (272, 276); (508, 512); (520, 524)] ++ SlotHole.SPWL) -> a + size_chunk ch <= x \/ y <= a).
-  { unfold free_c in Fr. apply andb_prop in Fr as (Fr & F2). apply andb_prop in Fr as (F0 & F1). apply Z.leb_le in F0, F1. split; [ exact F0 | split; [ exact F1 | ] ].
-    intros x y Hin. pose proof (proj1 (forallb_forall _ _) F2 _ Hin) as Q. cbn [fst snd] in Q. apply orb_prop in Q as [Q | Q]; apply Z.leb_le in Q; auto. }
-  destruct Fr2 as (F0 & F1 & F2). clear Fr. unfold SlotHole.SPWL in F2. cbn [app] in F2.
-  assert (FF : forall x y, In (x, y) [(36, 40); (56, 84); (116, 118); (164, 168); (272, 276); (508, 512); (520, 524); (4, 20); (96, 108); (118, 136); (160, 172); (244, 248); (276, 288); (304, 312); (324, 328); (332, 336);
-     (356, 368); (392, 396); (460, 528); (536, 540); (604, 608); (0, 2); (48, 52)] -> a + size_chunk ch <= x \/ y <= a) by exact F2. clear F2.
   exists nb. split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ St); exact L | split ].
   - unfold BhvStep.cur in *. rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact C | left; exact (ne _ _ _ _ Hco Hp eq_refl) ].
-  - exists g1. split; [ | exact HR1 ]. pose proof (size_chunk_pos ch) as Sz.
-    assert (K : forall x y i, In (x, y) [(36, 40); (56, 84); (116, 118); (164, 168); (272, 276); (508, 512); (520, 524); (4, 20); (96, 108); (118, 136); (160, 172); (244, 248); (276, 288); (304, 312); (324, 328); (332, 336);
-     (356, 368); (392, 396); (460, 528); (536, 540); (604, 608); (0, 2); (48, 52)] -> x <= i < y -> ~ a <= i < a + size_chunk ch) by (intros x y i Hin Hi; destruct (FF x y Hin); lia).
-    clear FF. apply (gg_hole (fun i => a <= i < a + size_chunk ch) g g1); [ unfold ObjWorld.OSZ; intros; lia | | | | | | exact HG ].
-    + intros x y i Hr Hi. unfold SlotHole.RDn in Hr.
-      destruct Hr as [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | Hr]]]]]];
-      [ apply (K 56 84) | apply (K 118 136) | apply (K 164 168) | apply (K 272 276) | apply (K 304 312) | apply (K 508 512) | apply (K 520 524) ]; try lia; cbn [In]; auto 30.
-    + intros x y i Hr Hi. unfold SlotHole.SPW in Hr.
-      destruct Hr as [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | [Hr | Hr]]]]]]]]]]]]]]];
-      [ apply (K 4 20) | apply (K 96 108) | apply (K 118 136) | apply (K 160 172) | apply (K 244 248) | apply (K 276 288) | apply (K 304 312) | apply (K 324 328) | apply (K 332 336)
-      | apply (K 356 368) | apply (K 392 396) | apply (K 460 528) | apply (K 536 540) | apply (K 604 608) | apply (K 0 2) | apply (K 48 52) ]; try lia; cbn [In]; auto 30.
-    + intros i Hi. apply (K 36 40); [ cbn [In]; auto 30 | lia ].
-    + intros i Hi. apply (K 116 118); [ cbn [In]; auto 30 | lia ].
+  - exists g1. split; [ | exact HR1 ].
+    apply (gg_hole (fun i => a <= i < a + size_chunk ch) g g1); [ | | | | | | exact HG ].
+    + intros i Hi. pose proof (free_bd a _ Fr). change ObjWorld.OSZ with 608. lia.
+    + intros x y i. exact (free_rd a _ x y i Fr).
+    + intros x y i. exact (free_spw a _ x y i Fr).
+    + intros i. apply (free_out a _ 36 40 i Fr). left. reflexivity.
+    + intros i. apply (free_out a _ 116 118 i Fr). right. right. left. reflexivity.
     + split; [ | split; [ exact (BhvStep.nvB_store_c _ _ _ _ _ _ _ Sg Cv) | exact (Mem.nextblock_store _ _ _ _ _ _ Sg) ] ].
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ Sg). intros i Hi N. apply N. split; [ reflexivity | lia ].
 Qed.
@@ -346,7 +361,7 @@ Qed.
 (* the pins of the real script, read in the real memory when the loop has exited: past its first word a splash is at -11000 *)
 Definition YP (m : mem) : Prop :=
   (S0 <> ObjWorld.WSPL -> exists f, Mem.load Mfloat32 m pool (oo + O_POSY) = Some (Vsingle f) /\ ObjWorld.low_ok S0 f = true)
-  /\ (S0 = ObjWorld.WSPL -> Mem.load Mfloat32 m pool (oo + O_POSY) = Some (ObjWorld.f32z (-11000)))
+  /\ (S0 = ObjWorld.WSPL -> Mem.load Mfloat32 m pool (oo + O_POSY) = Some (WMotRWorld.f32z (-11000)))
   /\ exists f, Mem.load Mint32 m pool (oo + 140) = Some (Vint f) /\ Int.and f (ObjWorld.msk S0) = Int.zero.
 Lemma yp_pins : forall m st, Vo m st -> v_s st = S0 -> YP m -> ObjWorld.sink_at G pool m k0 /\ ObjWorld.flg_at G pool m k0.
 Proof.
@@ -357,7 +372,9 @@ Proof.
   - intros s Hs Rs. rewrite (R s Rs). exact Fl.
 Qed.
 Lemma yp_ld : forall m m1, (forall ch a, a = O_POSY \/ a = 140 -> size_chunk ch = 4 -> Mem.load ch m1 pool (oo + a) = Mem.load ch m pool (oo + a)) -> YP m -> YP m1.
-Proof. intros m m1 K. unfold YP. rewrite !K by auto. exact (fun H => H). Qed.
+Proof.
+  intros m m1 K. unfold YP. rewrite (K Mfloat32 O_POSY (or_introl eq_refl) eq_refl), (K Mint32 140 (or_intror eq_refl) eq_refl). exact (fun H => H).
+Qed.
 Lemma Npg : pool <> bco. Proof. exact (ne _ _ _ _ Hp Hco eq_refl). Qed.
 Lemma Nbp : bcc <> pool. Proof. exact (ne _ _ _ _ Hcc Hp eq_refl). Qed.
 Lemma Nbg : bcc <> bco. Proof. exact (ne _ _ _ _ Hcc Hco eq_refl). Qed.
