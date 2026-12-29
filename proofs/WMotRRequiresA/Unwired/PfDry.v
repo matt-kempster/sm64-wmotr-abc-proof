@@ -8,8 +8,14 @@
 (* LEFT: `dry' through execute_mario_action.  Known at the call and at each stage of the chain (fworld): TABS (lvl_w), R_noA, waterLevel (fresh, after *)
 (* the inputs).  Not known INSIDE a handler: that no other store hits (bm, 8), (bm, 20) or sTerrainSounds, and floorHeight >= -11000 at the steps. *)
 (* The reached Mario code is 405 functions, 1164 stores (345 not to a plain MarioState field), 73 callees outside it: too much to walk again. *)
-(* The symbolic walks (AirXc, MvXc, FfKeepCheck.fk_ok) already have the separation, and answer tsa by a fresh number.  So the way is: the contract *)
-(* `fresh and not WSND' (tsa_dry) there, two cells more in fk_ok, and a field [dry m -> dry m'] in MarioFoot.MFzb. *)
+(* The symbolic walks already have the separation, but reading (bm, 8) at their outcomes (fk_ok) is not enough: SymJoin joins after each statement, and *)
+(* the joined cell is a new name without facts (all 92 outcomes of act_backward_ground_kb and of act_ground_bonk, 34 of 62 of act_walking; none of *)
+(* act_braking's 65).  MvRun.walkh also forgets (bm, 8).  So: *)
+(*  1. the joins of SymExec2 / SymJoin call BitSat.sat on both states first, and walkh keeps `none of the bits WAT' of (bm, 8), as jh_ints keeps `an integer'; *)
+(*  2. start facts Fbits (Sinit rM 8) WAT and `(bm, 20) is not WSND', the latter also from the terrain sound contracts (AirXc; MvXc answers it by c_wri); *)
+(*     then the walk itself drops the branch of the water sound.  tsa needs TABS, waterLevel -11000 and floorHeight >= -11000 (a hit: GeoStay.fd_lo); *)
+(*  3. so these are premises of the walks: `dry' (with those two cells) goes before and after in FrameSplit.seg_okG, not into MFzb as [dry m -> dry m']. *)
+(*     It holds at the first handler: update_mario_inputs zeroes (bm, 8) and stores tsa's result. *)
 From Coq Require Import ZArith Lia List Bool Reals Lra.
 From Flocq Require Import Binary.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctypes Cop Clight ClightBigstep Memory Globalenvs.
