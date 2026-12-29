@@ -70,7 +70,8 @@ Section PHI.
   Hypothesis LDr : forall ch o z, Sl o -> RDn (z - u o) (z - u o + size_chunk ch) ->
     Mem.load ch m' mb z = Mem.load ch m mb z.
   Hypothesis Scol : forall i co, 0 <= i < 4 ->
-    Mem.load Mint32 m mb (u mo + COLL_OFF + 4 * i) = Some (Vptr mb co) -> Sl co.
+    Mem.load Mint32 m mb (u mo + COLL_OFF + 4 * i) = Some (Vptr mb co) ->
+    Sl co \/ (coll_obj_ok m (Vptr mb co) -> coll_obj_ok m' (Vptr mb co)).
   Hypothesis Suse : forall uo, Mem.load Mint32 m bm USED_OFF = Some (Vptr mb uo) ->
     (low_pole_obj m mb (u uo) -> low_pole_obj m' mb (u uo)) /\ (cannon_obj_ok m mb (u uo) -> cannon_obj_ok m' mb (u uo)).
   Hypothesis CL : forall gp, closed_by gp m -> gp mb <> None ->
@@ -148,8 +149,8 @@ Section PHI.
       intros i v Hi Hl2.
       rewrite mLo in Hl2 by rd.
       pose proof (Hall i v Hi Hl2) as Hok. pose proof Hok as (cb & co & t & -> & _).
-      refine (m_coll cb co _ Hok).
-      destruct (eq_block cb mb) as [-> | N]; [ right; exact (Scol i co ltac:(lia) Hl2) | left; exact N ].
+      destruct (eq_block cb mb) as [-> | N]; [ | exact (m_coll cb co (or_introl N) Hok) ].
+      destruct (Scol i co ltac:(lia) Hl2) as [S | S]; [ exact (m_coll mb co (or_intror S) Hok) | exact (S Hok) ].
   Qed.
 
   Lemma m_mobj : mobj_apart bm m -> mobj_apart bm m'.
@@ -309,7 +310,7 @@ Theorem m_all : forall lp bm m m' mb mo, Mem.load Mint32 m bm 136 = Some (Vptr m
   ffw_hh m' mb mo -> phiw lp bm m -> phiw lp bm m'.
 Proof.
   intros lp bm m m' mb mo A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12.
-  refine (m_allS lp bm m m' mb mo A1 A2 A3 A4 Slot A5 A6 A7 A8 A9 _ A11 A12).
+  refine (m_allS lp bm m m' mb mo A1 A2 A3 A4 Slot A5 A6 A7 A8 (fun i co Hi L => or_introl (A9 i co Hi L)) _ A11 A12).
   intros uo Lu. pose proof (A10 uo Lu) as Su.
   assert (Ku : forall ch o', RDn o' (o' + size_chunk ch) -> Mem.load ch m' mb (Ptrofs.unsigned uo + o') = Mem.load ch m mb (Ptrofs.unsigned uo + o')).
   { intros ch o' H1. apply (A8 ch uo _ Su). replace (Ptrofs.unsigned uo + o' - Ptrofs.unsigned uo) with o' by lia. exact H1. }

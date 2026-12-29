@@ -683,6 +683,7 @@ proofs/WMotRRequiresA/FormRun.v
 proofs/WMotRRequiresA/FormNat.v
 proofs/WMotRRequiresA/LivesKeep.v
 proofs/WMotRRequiresA/UpNat.v
+proofs/WMotRRequiresA/PoleSlot.v
 proofs/WMotRRequiresA/NativeObj.v
 proofs/WMotRRequiresA/CanCall.v
 proofs/WMotRRequiresA/CanRun.v
