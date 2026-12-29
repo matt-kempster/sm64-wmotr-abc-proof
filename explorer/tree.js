@@ -77,7 +77,7 @@ q:["PhiW","obj_w","ow_core","plat_still","mem_ok_lp"],kids:[
  {id:"input",t:"Reading the controller keeps the facts true.",w:"The code from the controller request through `read_controller_inputs` is walked.",c:["read_controller_inputs"],q:["seg_input_spec","poll_ok_linked12"],kids:[
   {id:"input-code",t:"The game's own controller, audio-tick and graphics-pool code keeps the facts true.",s:"proved",q:["poll_ok_linked12","mid_keep_linked12","srd_keep_linked12"]},
   {id:"input-hw",t:"The OS, DMA and controller hardware write only where they should.",s:"accepted",w:"These are N64 operating system and hardware calls, not game code.",q:["os_dma_floor"]},
-  {id:"input-audio",t:"The audio call `load_sequence` stays in audio memory.",s:"accepted",q:["ls_contract_ai"]}]},
+  {id:"input-audio",t:"The audio call `load_sequence` stays in audio memory.",s:"accepted",q:["ls_frame_ai"]}]},
  {id:"pre",t:"`play_mode_normal` before the object update keeps the facts true.",s:"proved",w:"This covers `warp_area`, `check_instant_warp` and the HUD timer.",c:["play_mode_normal","check_instant_warp"],q:["lvl_pre_linked12"]},
  {id:"objs",n:"Object update",t:"The object update keeps the facts true.",w:"`update_objects` makes seven main calls. Each is a claim below.",c:["update_objects"],q:["objects_ok"],kids:[
   {id:"clear",t:"`clear_dynamic_surfaces` keeps the facts true.",s:"proved",c:["clear_dynamic_surfaces"],q:["obj_surfaces_linked12"]},

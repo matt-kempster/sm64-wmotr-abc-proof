@@ -39,6 +39,7 @@ the ledger in the same commit.
 ```bash
 bash pipeline/build.sh proofs                       # build the proofs (committed generated/)
 bash pipeline/assumptions.sh <Module.Path> <thm>    # Print Assumptions (the lie detector)
+python3 pipeline/lsp.py goal|try|check FILE LINE ... # goals and trial tactics without compiling; proves nothing
 python3 pipeline/check_unwired.py                    # structure: unused => unwired (CI-enforced)
 bash .claude/skills/proof-discipline/discipline_check.sh   # the full discipline audit
 ```
