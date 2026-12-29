@@ -10,7 +10,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjFrame PollKeep ClearKeep BhvStep ObjFamily ObjInv ObjRows ObjCensus SpawnRow SpawnOw StepFree PostKeep NativeSpawn NativeSweep NativeBulk
   NativeRun CtrCall SndXc LidReal NvTab.
 From SM64.Proofs Require SpawnBodies.
-From SM64.Proofs.WMotRRequiresA.Unwired Require StarKeep CoinDelay CoinOwn CoinMid CoinRun CoinStep.
+From SM64.Proofs.WMotRRequiresA Require StarKeep CoinDelay CoinOwn CoinMid CoinRun CoinStep.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

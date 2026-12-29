@@ -12,7 +12,8 @@ From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf
 From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlace LidStep LidMove BoxUpd BoxAct2.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab NativeVals ObjAlloc ObjLoop
   ObjInv ObjRows StepFree GsfrKeep NativeSweep TurnTab FfWorld LidReal SpawnNv PreKeep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require StarKeep FreeHole CoinStep CoinMid RedCall NearBhv.
+From SM64.Proofs.WMotRRequiresA Require StarKeep FreeHole CoinStep CoinMid RedCall.
+From SM64.Proofs.WMotRRequiresA.Unwired Require NearBhv.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

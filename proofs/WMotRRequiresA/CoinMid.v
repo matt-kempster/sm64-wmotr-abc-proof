@@ -14,7 +14,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjCreate PollKeep Cle
 Import FfWorld.
 From SM64.Proofs Require Interp.CMem.
 From SM64.Proofs.WMotRRequiresA Require NativeSpawn NativeRun NativeBulk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require StarKeep StarOw CoinOw.
+From SM64.Proofs.WMotRRequiresA Require StarKeep StarOw CoinOw.
 Module CM := SM64.Proofs.Interp.CMem.
 Module SK := StarKeep.
 Module SO := StarOw.

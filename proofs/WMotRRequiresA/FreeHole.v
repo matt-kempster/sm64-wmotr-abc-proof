@@ -556,7 +556,7 @@ End GK.
 
 (* ---- the whole of Pobjc, and what StarKeep.gen_exit asks ---- *)
 From SM64.Proofs.WMotRRequiresA Require NativeSweep TurnTab.
-From SM64.Proofs.WMotRRequiresA.Unwired Require StarKeep.
+From SM64.Proofs.WMotRRequiresA Require StarKeep.
 Module SK := StarKeep.
 Module BS := SM64.Generated.behavior_script.
 (* the slot's bytes a native may change here *)

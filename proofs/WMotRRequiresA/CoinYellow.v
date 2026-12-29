@@ -9,7 +9,7 @@ From SM64.Proofs.WMotRRequiresA Require Import RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab NativeVals
   ObjInv ObjRows StepFree GsfrKeep NativeSweep TurnTab FfWorld Tabs TabDef LidReal SpawnNv.
 From SM64.Proofs Require SpawnBodies FpuFloor.
-From SM64.Proofs.WMotRRequiresA.Unwired Require StarKeep FreeHole CoinInit.
+From SM64.Proofs.WMotRRequiresA Require StarKeep FreeHole CoinInit.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
 Import ListNotations.

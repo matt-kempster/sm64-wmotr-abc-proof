@@ -20,7 +20,7 @@ Import FfWorld.
 From SM64.Proofs Require SpawnBodies FpuFloor.
 From SM64.Proofs Require Interp.CMem.
 From SM64.Proofs.WMotRRequiresA Require StarNat LidReal.
-From SM64.Proofs.WMotRRequiresA.Unwired Require RedRoom.
+From SM64.Proofs.WMotRRequiresA Require RedRoom.
 Module CM := SM64.Proofs.Interp.CMem.
 Module RR := RedRoom.
 Import ListNotations.

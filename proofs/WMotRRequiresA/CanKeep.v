@@ -18,8 +18,8 @@ From SM64.Proofs.WMotRRequiresA Require Import RenderKeep BhvVM WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require FfWorld ObjWorld ObjAlloc ClearKeep BhvStep ObjFamily ObjSelf NvTab NativeVals SpawnNv
   ObjInv ObjRows ObjExit SpawnPc StepFree PostKeep PreKeep NativeSweep TurnTab TabDef LidReal LsContract SndXc FrFoot.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfRead LidHold LidStep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require CanMove.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import CanRun CanCall.
+From SM64.Proofs.WMotRRequiresA Require CanMove.
+From SM64.Proofs.WMotRRequiresA Require Import CanRun CanCall.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

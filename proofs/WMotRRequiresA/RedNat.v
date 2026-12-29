@@ -10,7 +10,7 @@ From SM64.Proofs.WMotRRequiresA Require Import RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjCreate PollKeep ClearKeep BhvStep ObjFamily ObjSelf ObjFrame NvTab NativeVals
   ObjInv ObjRows ObjExit SpawnPc SpawnRow UnloadRows StepFree GsfrKeep PreKeep SlotHole PostKeep NativeSweep TurnTab.
 From SM64.Proofs Require SpawnBodies FpuFloor.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HitHole RedRoom RedInit RedRun RedCall.
+From SM64.Proofs.WMotRRequiresA Require HitHole RedRoom RedInit RedRun RedCall.
 From SM64.Proofs.WMotRRequiresA Require FfWorld TabDef Tabs LidReal ObjLoop NearAny SurfXf.
 From SM64.Generated Require obj_behaviors.
 From SM64.Proofs Require Interp.CMem.

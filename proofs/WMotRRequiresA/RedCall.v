@@ -9,7 +9,7 @@ From SM64.Proofs.WMotRRequiresA Require Import RenderKeep.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfTov SurfRead.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlace LidStep LidMove BoxUpd BoxAct2.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ObjSelf ObjFrame ObjWorld NearAny ObjAlloc LidReal BuddyCalls SpawnNv PollKeep PreKeep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require RedRun RedVals.
+From SM64.Proofs.WMotRRequiresA Require RedRun RedVals.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

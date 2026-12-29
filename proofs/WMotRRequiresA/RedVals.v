@@ -6,7 +6,7 @@ From SM64.Generated Require behavior_actions object_helpers.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfTov SurfRead.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlace LidStep LidMove BoxUpd BoxAct2.
 From SM64.Proofs.WMotRRequiresA Require BhvStep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import RedRun.
+From SM64.Proofs.WMotRRequiresA Require Import RedRun.
 Import ListNotations.
 Local Open Scope Z_scope.
 Notation NV := (BhvStep.nvB (fun _ => False)).

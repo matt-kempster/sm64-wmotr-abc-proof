@@ -11,7 +11,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve.
 From SM64.Proofs Require AudioBodies SaveFileBody.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjChild ObjDroplet NativeSpawn NativeBulk NativeRun NativeXf SndXc FootWalk.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts SurfTov SurfRead CtrTov LidReal.
-From SM64.Proofs.WMotRRequiresA.Unwired Require CoinMid.
+From SM64.Proofs.WMotRRequiresA Require CoinMid.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

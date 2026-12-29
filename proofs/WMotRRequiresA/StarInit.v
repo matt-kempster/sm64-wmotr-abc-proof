@@ -14,7 +14,7 @@ Import FfWorld.
 From SM64.Proofs Require SpawnBodies FpuFloor.
 From SM64.Proofs Require Interp.CMem.
 From SM64.Proofs.WMotRRequiresA Require StarNat LidReal.
-From SM64.Proofs.WMotRRequiresA.Unwired Require RedRoom StarKeep StarOw StarCount.
+From SM64.Proofs.WMotRRequiresA Require RedRoom StarKeep StarOw StarCount.
 From SM64.Proofs.WMotRRequiresA Require NativeSpawn SpawnRow.
 From SM64.Generated Require spawn_object.
 Module CM := SM64.Proofs.Interp.CMem.
