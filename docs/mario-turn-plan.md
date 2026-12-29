@@ -64,5 +64,16 @@ False on real states, so stated on a ghost: in the first frame of his script `ob
 `BEGIN_LOOP` has pushed the stack, and no reachable state has both (`MarioOwn.his_start`). The ghost `x` is the real memory
 but for his script's cells @460 .. @501, which it has from `EmaCall.GH`'s ghost (`MarioSplice.splice`).
 
-Next: stage 4 from the ghost (each particle spawn run on the real memory, followed on `x`), then stage 5, where the script machine
-gives the real cells one state again and the ghost goes away.
+Next: stage 4 from the ghost. `SpawnRow.took_ghost` already follows a ghost through one spawn (free slot or eviction) with the same
+hole: `Pfr` leaves out `gCurBhvCommand` and the 42 bytes at @460. It asks more of the ghost than `ema_x` / `turn_x` give (`obj_w x`):
+
+1. `Pobjc x` (at `pf_off`): also `mem_ok_lp`, `phiw`, A not down and `surf_apart` at `x`. The real memory has the first three at the action's end
+   (`FrameRun.frame_FS`, used in `MarioCopyOw.act_frame`), and they must be carried over the raw word and the copy.
+2. `Mem.unchanged_on Pfr x m3` and `BhvStep.nvB scr x m3`: a pointer in the real script cells names a script block (`GRm`'s `nvB scr g m`,
+   the cells kept since). The other way (`x`'s cells from `g`) `x` is closed because `g`'s state is in `vm_tab` (`BhvStep.Vo`).
+
+`ObjExit.ok2` / `phi2` prove 1 only from a source memory with all of `Pobjc`, and the real one has no `obj_w`. `phi2` reads from `obj_w` only his
+slot number (`ow_mario`, `ow_rings`) as far as its start shows: state it on those facts, then use it from the real memory to `x`.
+
+Then per particle: `spawn_particle`'s run on the real memory gives `took_ghost`'s premises, `ghost_out` the next ghost. After the loop
+comes stage 5, where the script machine gives the real cells one state again and the ghost goes away.
