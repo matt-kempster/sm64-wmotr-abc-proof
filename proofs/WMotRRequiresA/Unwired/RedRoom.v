@@ -511,6 +511,7 @@ Proof.
   intros f H. unfold vt_has in H. apply existsb_exists in H as ([[f' r] p] & Hin & E). apply andb_prop in E as [E1 E2].
   apply Pos.eqb_eq in E1. subst f'. destruct p; [ exists r; exact Hin | discriminate E2 ].
 Qed.
+Lemma vt_room : vt_has OH._bhv_init_room = true. Proof. vm_compute. reflexivity. Qed.
 (* any state outside the special scripts: NativeVals' value table asks one *)
 Definition gst : vst := {| v_s := behavior_data._bhvSparkle; v_i := 0; v_k := [] |}.
 Lemma gst_ok : existsb (Pos.eqb (v_s gst)) BhvStep.sp_scripts = false. Proof. vm_compute. reflexivity. Qed.
@@ -569,7 +570,7 @@ Section ROOM.
     apply NativeSweep.nsite_in_ex in Hn. destruct Hn as [E | []]. injection E as Es Ei Ef. symmetry in Es. subst fid.
     assert (Hred : v_s st0 = OW.REDS).
     { exact (proj1 (ObjFamily.Qfam_tab (v_s st0) st OW.REDS ltac:(do 3 right; left; reflexivity) HQ) Es). }
-    pose proof (red_vals Hred m st _ bfn fd t m1 vres Es HI ltac:(vm_compute; reflexivity) Hs Hff Hev) as NV1.
+    pose proof (red_vals Hred m st OH._bhv_init_room bfn fd t m1 vres Es HI vt_room Hs Hff Hev) as NV1.
     destruct (red_open lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X Hred st m Es HI) as (Hnb & Hc & g & HG & Hgr).
     destruct (BhvStep.has_null_in _ _ room_null) as (i & Hin).
     pose proof HV as (_ & Hsi & _).
