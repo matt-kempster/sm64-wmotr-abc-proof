@@ -796,6 +796,8 @@ proofs/WMotRRequiresA/MarioSpawn.v
 proofs/WMotRRequiresA/MarioUpd.v
 proofs/WMotRRequiresA/Unwired/PfDry.v
 proofs/WMotRRequiresA/Unwired/BitSat.v
+proofs/WMotRRequiresA/Unwired/SinkSwap.v
+proofs/WMotRRequiresA/Unwired/SinkTurn.v
 proofs/WMotRRequiresA/MarioDryRow.v
 proofs/WMotRRequiresA/MarioLoopJ.v
 proofs/WMotRRequiresA/MarioCall.v
