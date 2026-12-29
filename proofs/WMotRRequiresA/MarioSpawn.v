@@ -22,11 +22,6 @@ Notation MARIOS := ObjWorld.MARIOS.
 
 Lemma mar_12 : ~ In MARIOS ObjCensus.live12.
 Proof. vm_compute. intros H. repeat (destruct H as [H | H]; [ discriminate H | ]). exact H. Qed.
-(* the three rows whose scripts spawn water movers (ObjWorld.water_cut) are not in obj_w's list: his particle bits must not name them *)
-Lemma kids : forallb (fun c => existsb (Pos.eqb c) ObjWorld.water_cut || NativeSpawn.kidc c) (map snd ParticleBits.TAB) = true.
-Proof. vm_compute. reflexivity. Qed.
-Lemma kid_of : forall c, In c (map snd ParticleBits.TAB) -> existsb (Pos.eqb c) ObjWorld.water_cut = false -> NativeSpawn.kidc c = true.
-Proof. intros c I N. pose proof (proj1 (forallb_forall _ _) kids c I) as Q. cbv beta in Q. rewrite N in Q. exact Q. Qed.
 
 Section S.
 Variable lp : Clight.program.
