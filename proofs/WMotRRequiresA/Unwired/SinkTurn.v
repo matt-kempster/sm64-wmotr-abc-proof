@@ -240,6 +240,10 @@ Definition DW (m : mem) : Prop := exists nb, Ple nb (Mem.nextblock m) /\ cur m /
 Ltac lia := try clear Tsd; try clear Ssd; try clear P0; try clear Pd; try clear L0; try clear Ld; try clear C12; try clear Cpb; try clear Nsk; try clear Nfl; Lia.lia.
 Lemma sd_nc : Sd <> ObjWorld.CANS.
 Proof using Pd. intros E. apply (proj2 Pd). rewrite E. clear. unfold SF.named. cbn [In app]. auto 10. Qed.
+Lemma sd_nl : Sd <> ObjWorld.LIDS.
+Proof using Pd. intros E. apply (proj2 Pd). rewrite E. clear. unfold SF.named. cbn [In app]. auto 10. Qed.
+Lemma sd_nt : forall x, In x ObjWorld.tab_scripts -> Sd <> x.
+Proof using Pd. intros x Hx E. apply (proj2 Pd). rewrite E. unfold SF.named. apply in_or_app. right. exact Hx. Qed.
 Lemma tsd : In sd vm_tab.
 Proof using Tsd. destruct Tsd as (s & <- & H). exact H. Qed.
 Lemma scr : forall b, BhvStep.scr_b lp b -> SafeB b.
@@ -395,8 +399,8 @@ Proof using All.
   pose proof (HU _ _ _ PostWalk.mid_pin (PostKeep.kb_pin_ok f (ObjFlags.msk_moves _ _ Fl))) as U.
   pose proof (PostKeep.pin_step lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr gsv bco pool bcc k0 Hco Hp Hcc Hk0 Npg Nbp Nbg sd nb XS Tsd Nsk xs_r xsf g g m mC sd HN NV LN KF
     (TailRun.Hol PostWalk.XBp) PostKeep.hol_pin (fun i Hi => or_introl Hi) U) as PS.
-  assert (N1 : v_s sd <> ObjWorld.MARIOS) by (intros E; apply (proj2 Pd); rewrite E; unfold SF.named; apply in_or_app; right; unfold ObjWorld.tab_scripts; cbn [In]; auto).
-  assert (N2 : v_s sd <> ObjWorld.CANS) by (intros E; apply (proj2 Pd); rewrite E; unfold SF.named; cbn [In app]; auto 10).
+  assert (N1 : v_s sd <> ObjWorld.MARIOS) by exact (sd_nt _ ltac:(right; right; left; reflexivity)).
+  assert (N2 : v_s sd <> ObjWorld.CANS) by exact sd_nc.
   destruct (PS (fun E => False_ind _ (N1 E)) (fun E => False_ind _ (N2 E))) as (Hp2 & HV2 & HX2).
   assert (HK : PostKeep.HOK (TailRun.Hol PostWalk.XBp)) by (intros i Hi; exact (PostKeep.ph_X i (PostKeep.hol_pin i Hi))).
   pose proof (PostKeep.st_gr lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr gsv bco pool bcc k0 Hco Hp Hcc Hk0 Npg Nbp Nbg sd nb XS Tsd Nsk xs_r xsf g g m mC sd HN NV LN KF _ HK U) as Hgr2.
@@ -408,7 +412,7 @@ Proof using All.
     - unfold ObjWorld.O_CMD in *. rewrite KU; [ exact Lc | right; cbn [size_chunk]; lia | cbn [size_chunk]; lia ].
     - unfold ObjWorld.O_SIDX in *. rewrite KU; [ exact Li | right; cbn [size_chunk]; lia | cbn [size_chunk]; lia ].
     - intros n fr En. pose proof (Lk n fr En) as Q. assert (Hn : (n < List.length (v_k st'))%nat) by (apply nth_error_Some; rewrite En; discriminate).
-      assert (KS : Mem.load Mint32 mC pool (oo + ObjWorld.O_STK + 4 * Z.of_nat n) = Mem.load Mint32 m pool (oo + ObjWorld.O_STK + 4 * Z.of_nat n))
+      assert (KS : Mem.load Mint32 mC pool (oo + ObjWorld.O_STK + 4 * (Z.of_nat (List.length (v_k st')) - 1 - Z.of_nat n)) = Mem.load Mint32 m pool (oo + ObjWorld.O_STK + 4 * (Z.of_nat (List.length (v_k st')) - 1 - Z.of_nat n)))
         by (rewrite <- !Z.add_assoc; apply KU; unfold ObjWorld.O_STK; cbn [size_chunk]; lia).
       destruct fr; rewrite ?KS; exact Q. }
   destruct (PostKeep.ctr_step lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr gsv bco pool bcc k0 Hco Hp Hcc Hk0 Npg Nbp Nbg sd nb XS Tsd Nsk xs_r xsf _ mC m' sd st' tsd I' Hp2 HV2 HX2 Hgr2 Hcu2 HVC Ct)
@@ -434,7 +438,7 @@ Notation XF := (ObjStep.XN lp (ObjStep.XR lp bm ls)).
 Lemma fam : forall st, v_s st = S0 -> ObjFamily.Qfam (v_s sd) st.
 Proof using Fam L0 Pd Nsk.
   intros st E. split; [ rewrite E; exact Fam | split; [ rewrite E; exact L0 | split; [ | exact Nsk ] ] ].
-  intros M. exfalso. apply (proj2 Pd). cbn [v_s] in M. rewrite M. unfold SF.named. apply in_or_app. right. unfold ObjWorld.tab_scripts. cbn [In]. auto.
+  intros M. exfalso. exact (sd_nt _ ltac:(right; right; left; reflexivity) M).
 Qed.
 Lemma ghk : forall m, DW m -> exists nb g, Ple nb (Mem.nextblock m) /\ cur m /\ GG g /\ GR nb g m /\ (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block g b).
 Proof using. intros m (nb & L & C & g & HG & HR). exists nb, g. split; [ exact L | split; [ exact C | split; [ exact HG | split; [ exact HR | ] ] ] ]. intros id b S. exact (ObjInv.sym_valid lp bm bc oc0 SafeB g id b (proj1 HG) S). Qed.
@@ -475,25 +479,25 @@ Lemma dw_ori : BhvStep.ori_keep pool oo DWi QS.
 Proof using All.
   intros m st w old m1 D I E Hw Ho L S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg.
   refine (ObjStep.ori_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd Hp Hk0 tsd g st w old g1 HG I (fam st E) Hw Ho _ Sg).
-  rewrite <- (ld_f m g _ K (win80 _ (ObjStep.win_op st w I Hw ltac:(rewrite Ho; cbn [In]; auto 10)))). exact L.
+  rewrite <- (ld_f m g _ K (win80 _ (ObjStep.win_op st w I Hw ltac:(rewrite Ho; clear; cbn [In]; auto 10)))). exact L.
 Qed.
 Lemma dw_addi : BhvStep.addi_keep pool oo DWi QS.
 Proof using All.
   intros m st w old m1 D I E Hw Ho L S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg.
   refine (ObjStep.addi_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd Hp Hk0 tsd g st w old g1 HG I (fam st E) Hw Ho _ Sg).
-  rewrite <- (ld_f m g _ K (win80 _ (ObjStep.win_op st w I Hw ltac:(rewrite Ho; cbn [In]; auto 10)))). exact L.
+  rewrite <- (ld_f m g _ K (win80 _ (ObjStep.win_op st w I Hw ltac:(rewrite Ho; clear; cbn [In]; auto 10)))). exact L.
 Qed.
 Lemma dw_set : BhvStep.set_keep pool oo DWi QS.
 Proof using All.
   intros m st w m1 D I E Hw Ho S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg.
-  assert (Nw : ~ ObjInv.Wp st). { intros (P & _). apply (proj2 P0). rewrite <- E, P. unfold SF.named. cbn [In app]. auto 10. }
+  assert (Nw : ~ ObjInv.Wp st). { intros (P & _). apply (proj2 P0). rewrite <- E, P. clear. unfold SF.named. cbn [In app]. auto 10. }
   exact (proj2 (ObjStep.set_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd Hp Hk0 tsd (ObjStep.set42_g lp bm Hbm bc oc0 SafeB Hbc XF xst xri pool hd k0 sd Hp Hk0 tsd)
     g st w g1 (conj Nw HG) I (fam st E) Hw Ho Sg)).
 Qed.
 Lemma dw_pbc : BhvStep.pbc_keep pool oo DWi QS.
 Proof using All.
   intros m st w po a old m1 D I E Hw Ho Lp Hpo Hd Ha L S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg.
-  pose proof (win80 _ (ObjStep.win_op st w I Hw ltac:(rewrite Ho; cbn [In]; auto 10))) as Fb.
+  pose proof (win80 _ (ObjStep.win_op st w I Hw ltac:(rewrite Ho; clear; cbn [In]; auto 10))) as Fb.
   rewrite (K Mint32 k0 104 ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(right; left; cbn [size_chunk]; lia)) in Lp.
   assert (P : exists j, 0 <= j < ObjWorld.NSLOT /\ po = j * ObjWorld.OSZ).
   { pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj1 HG)))))) as (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
@@ -516,7 +520,7 @@ Proof. intros g m nb b z (_ & _ & (P & _)) V H. apply Mem.valid_pointer_nonempty
 Lemma dw_begin : BhvStep.begin_ok lp pool oo DWi QS.
 Proof using All.
   intros m st w D I E Hw Ho. destruct (ghk m D) as (nb & g & _ & _ & HG & HR & Va).
-  destruct (ObjStep.begin_g lp H12 bm bc oc0 SafeB XF xri pool hd k0 sd Hp Hk0 g st w HG I (fam st E) Hw Ho) as (bb & ob & L & Vp & B3).
+  destruct (ObjStep.begin_g lp bm bc oc0 SafeB XF xri pool hd k0 sd Hp Hk0 g st w HG I (fam st E) Hw Ho) as (bb & ob & L & Vp & B3).
   exists bb, ob. split; [ rewrite <- L; exact (SpawnRow.tslot lp pool bcc k0 Hp Hcc g m (proj1 (proj2 HR)) Va Mint32 k0 524 ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(right; right; lia)) | ].
   split; [ apply (vp_m g m nb _ _ HR); [ | exact Vp ]; apply Mem.valid_pointer_nonempty_perm in Vp; exact (Mem.perm_valid_block _ _ _ _ _ Vp) | ].
   intros id Hi. destruct (B3 id Hi) as (bs & Sb & N & V). exists bs. split; [ exact Sb | split; [ exact N | exact (vp_m g m nb _ _ HR (Va _ _ Sb) V) ] ].
@@ -525,16 +529,15 @@ Qed.
 Lemma dw_y : forall m f m', DW m -> Mem.store Mfloat32 m pool (oo + O_POSY) (Vsingle f) = Some m' -> DW m'.
 Proof using All.
   intros m f m' D S. apply (dw_st m _ _ _ m' D S). intros g g1 HG K Sg.
-  assert (M : forall x, In x ObjWorld.tab_scripts -> Sd <> x) by (intros x Hx E; apply (proj2 Pd); unfold SF.named; apply in_or_app; right; rewrite E; exact Hx).
   refine (ObjStep.tp_gp lp bm Hbm bc oc0 SafeB Hbc XF xst xri pool hd k0 sd g g1 Mfloat32 (Vsingle f) _ Hp Hk0 tsd _ Nsk eq_refl I _ HG Sg).
-  - apply M. unfold ObjWorld.tab_scripts. cbn [In]. auto.
-  - right. split; [ left; unfold O_POSY, RAW_OFF; lia | split; [ exact (proj1 Pd) | apply M; unfold ObjWorld.tab_scripts; cbn [In]; auto 10 ] ].
+  - exact (sd_nt _ ltac:(right; right; left; reflexivity)).
+  - right. split; [ left; unfold O_POSY, RAW_OFF; lia | split; [ exact (proj1 Pd) | try exact (sd_nt _ ltac:(right; left; reflexivity)); exact (sd_nt _ ltac:(right; right; right; left; reflexivity)) ] ].
 Qed.
 Lemma ld_gm : forall g m nb id b, GR nb g m -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block g b) -> Genv.find_symbol G id = Some b ->
   Pos.eqb id object_list_processor._gObjectPool = false -> Pos.eqb id behavior_script._gCurBhvCommand = false -> forall ch z, Mem.load ch m b z = Mem.load ch g b z.
 Proof.
-  intros g m nb id b HR Va S N1 N2 ch z. apply (SpawnRow.tsym lp pool bcc Hp Hcc g m (proj1 (proj2 HR)) Va id b S). unfold SpawnRow.off2.
-  change ObjWorld.OLP._gObjectPool with object_list_processor._gObjectPool. rewrite N1, N2. reflexivity.
+  intros g m nb id b HR Va S N1 N2 ch z. apply (SpawnRow.tsym lp pool bcc k0 Hp Hcc g m (proj1 (proj2 HR)) Va id b S). unfold SpawnRow.off2.
+  apply andb_true_intro. split; apply negb_true_iff; [ exact N1 | exact N2 ].
 Qed.
 Lemma dw_env : forall m, DW m -> GeoVals.env_null G m.
 Proof using Hp Hcc.
@@ -545,11 +548,11 @@ Lemma dw_bw : forall m, DW m -> SlotUpd.BW lp pool bco k0 m.
 Proof using All.
   intros m D. destruct (ghk m D) as (nb & g & _ & C & HG & HR & Va). pose proof HG as (HP & V & X).
   assert (HI : ObjInv.INVk lp bm bc oc0 SafeB bco pool oo bcc sd (Mem.nextblock m) XS sd m).
-  { assert (Nc : Sd <> ObjWorld.CANS) by (intros E; apply (proj2 Pd); rewrite E; unfold SF.named; cbn [In app]; auto 10).
-    assert (Nl : Sd <> ObjWorld.LIDS) by (intros E; apply (proj2 Pd); rewrite E; unfold SF.named; cbn [In app]; auto 10).
+  { pose proof sd_nc as Nc.
+    pose proof sd_nl as Nl.
     destruct D as (nb1 & L1 & _ & g1 & HG1 & (R1 & R2)). split; [ apply Ple_refl | split; [ exact C | split; [ exact (fun H => H) | split; [ exact (ObjInv.hl_vac sd pool oo sd m Nl) | ] ] ] ].
     exists g1. split; [ left; split; [ intros E; exfalso; exact (Nc E) | exact HG1 ] | split; [ exact (Ple_trans _ _ _ R1 L1) | exact R2 ] ]. }
-  destruct (ObjInv.inv_scr lp bm bc oc0 SafeB bco pool oo bcc Hcc Hp sd (Mem.nextblock m) XS (fun s b Hs Sb => SlotUpd.scr_pool lp pool Hp s b Hs Sb) sd m HI) as (S1 & S2).
+  destruct (ObjInv.inv_scr lp bm bc oc0 SafeB bco pool oo bcc Hcc Hp (SlotUpd.scr_pool lp pool Hp) sd (Mem.nextblock m) XS sd m HI) as (S1 & S2).
   pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & E1 & E2 & _ & _ & _ & _ & _ & W)).
   rewrite Hp in E1. injection E1 as <-. destruct (ObjWorld.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (B & B3).
   destruct (B k0 (proj1 (xs_r g la rs X E2 (ObjWorld.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W)))) as (id & Hid & b & Sb & Lb).
