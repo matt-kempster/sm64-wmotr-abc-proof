@@ -237,5 +237,3 @@ Section COIN.
     destruct J3 as (g3 & J3). exact (FIN m3 (jsg_inv st m3 g3 P0 Pl J3) (proj1 (proj2 (proj2 J3))) (or_intror S)).
   Qed.
 End COIN.
-Lemma trig_open : forallb (fun x => existsb (NativeSweep.site_eqb x) TurnTab.row_sites) trig_sites = true.
-Proof. vm_compute. reflexivity. Qed.

@@ -162,7 +162,10 @@ Section STEP.
   Definition place (ch : memory_chunk) (b : block) (z : Z) : Prop :=
     (b = pool /\ exists j d, 0 <= j < OW.NSLOT /\ z = j * OW.OSZ + d /\ 0 <= d /\ d + size_chunk ch <= 608 /\ (d + size_chunk ch <= 460 \/ 504 <= d))
     \/ (b <> pool /\ b <> go /\ b <> bcc /\ exists id, Genv.find_symbol G id = Some b).
-  Theorem jsg_put : forall g m ch b z v m1, JSg g m -> place ch b z ->
+  Definition placev (g : mem) (ch : memory_chunk) (b : block) (z : Z) : Prop :=
+    (b = pool /\ exists j d, 0 <= j < OW.NSLOT /\ z = j * OW.OSZ + d /\ 0 <= d /\ d + size_chunk ch <= 608 /\ (d + size_chunk ch <= 460 \/ 504 <= d))
+    \/ (b <> pool /\ b <> go /\ b <> bcc /\ Mem.valid_block g b).
+  Theorem jsg_putv : forall g m ch b z v m1, JSg g m -> placev g ch b z ->
     (forall g1, Mem.store ch g b z v = Some g1 -> mid_ok g g1) -> Mem.store ch m b z v = Some m1 ->
     exists g1, Mem.store ch g b z v = Some g1 /\ JSg g1 m1 /\ forall j, CH j m -> CH j m1.
   Proof using All.
@@ -170,7 +173,7 @@ Section STEP.
     assert (VS : forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block g x) by (intros id x Hs; exact (vsg g m id x HJ Hs)).
     assert (Npg : pool <> go) by exact (sneq _ _ _ _ Hp Hgo ltac:(vm_compute; reflexivity)).
     assert (Npb : pool <> bcc) by exact (sneq _ _ _ _ Hp Hbcc ltac:(vm_compute; reflexivity)).
-    assert (Hv : Mem.valid_block g b) by (destruct HW as [(-> & _) | (_ & _ & _ & (id & Hs))]; [ exact (VS _ _ Hp) | exact (VS _ _ Hs) ]).
+    assert (Hv : Mem.valid_block g b) by (destruct HW as [(-> & _) | (_ & _ & _ & V)]; [ exact (VS _ _ Hp) | exact V ]).
     destruct (ObjRows.gr_store _ _ g m _ _ _ _ m1 Ug NV Hv S) as (g1 & Sg & U1 & NV1).
     pose proof (Mem.nextblock_store _ _ _ _ _ _ Sg) as NB.
     destruct (KG g1 Sg) as (HP1 & Rng & Cmd & Tsa & Sfr).
@@ -199,5 +202,12 @@ Section STEP.
     intros i (Hi & Ni & (c & bs & Kid & Hbs & L1 & L2) & Ri). split; [ exact Hi | split; [ exact Ni | split ] ].
     - exists c, bs. split; [ exact Kid | split; [ exact Hbs | ] ]. rewrite !LP by first [ exact Hi | unfold OW.O_CMD, OW.O_SIDX; lia ]. exact (conj L1 L2).
     - intros la' rs' Sl R. apply (Ri la' rs' Sl). rewrite (gl_rings g m la' HJ Sl), <- (Rng la' Sl), <- R. symmetry. exact (gl_rings g1 m1 la' JG Sl).
+  Qed.
+  Theorem jsg_put : forall g m ch b z v m1, JSg g m -> place ch b z ->
+    (forall g1, Mem.store ch g b z v = Some g1 -> mid_ok g g1) -> Mem.store ch m b z v = Some m1 ->
+    exists g1, Mem.store ch g b z v = Some g1 /\ JSg g1 m1 /\ forall j, CH j m -> CH j m1.
+  Proof using All.
+    intros g m ch b z v m1 HJ HW. apply (jsg_putv g m ch b z v m1 HJ).
+    destruct HW as [HW | (A & B & C & (id & Hs))]; [ left; exact HW | right; exact (conj A (conj B (conj C (vsg g m id b HJ Hs)))) ].
   Qed.
 End STEP.

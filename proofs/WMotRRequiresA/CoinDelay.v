@@ -155,6 +155,7 @@ Section TK.
     SR.ghost_out lp bm bc0 oc0 SafeB pool bcc kc g m'.
   Proof.
     intros g m m1 m' HP Hle Ug Ng Hcur HN rs fs rs1 k fs1 i c bsc Tk U0 U Hr Hfl Nk Hk Hi Hc Hbsc Hfresh Hr1 Hf1 Hg1 Hsp Hav.
+    apply (SpawnOw.child_at_cls G pool g m' k) in Hc.
     destruct Tk as [(Ef & -> & ->) | (-> & -> & (l & E12 & Er & Hev & R1 & F1 & G1 & A1 & Z1 & U1))].
     - subst fs. pose proof Hws as Hw1. unfold SpawnPc.ws_ok in Hw1. apply andb_prop in Hw1 as [Hw1 _].
       eapply SR.ghost_of with (m := m) (ws := ws) (k := k) (rs := rs) (rs0 := rs); try eassumption; [ | left; reflexivity | ].
@@ -515,13 +516,13 @@ Section STEP.
       + exact (proj1 (proj2 Pm1 pool o Cur Readable Vpm) (Rcl o Ho)).
     - exists k. split; [ exact Ev | split; [ | split; [ exact (not_eq_sym Nkj) | ] ] ].
       + split; [ exact Hk | split; [ exact Nk | split ] ].
-        * exists c, bsc. destruct Hsp as (L1 & L2 & _). exact (conj Kid (conj Hbsc (conj L1 L2))).
+        * exists c, bsc. destruct Hsp as (L1 & L2 & _). exact (conj (proj1 (NS.kidc_kidf c Kid)) (conj Hbsc (conj L1 L2))).
         * intros la' rs' Sl R. rewrite Hl in Sl. injection Sl as <-. rewrite R1 in R. injection R as <-.
           apply (NS.in_upd_new rs1 _ _ k Len). apply in_or_app. right. left. reflexivity.
       + intros j (Hj & Njc' & (c' & b' & Lc & Sc & L1 & L2) & Rjj).
         destruct (Z.eq_dec j k) as [-> | Njk].
         * split; [ exact Hk | split; [ exact Nk | split ] ].
-          -- exists c, bsc. destruct Hsp as (K1 & K2 & _). exact (conj Kid (conj Hbsc (conj K1 K2))).
+          -- exists c, bsc. destruct Hsp as (K1 & K2 & _). exact (conj (proj1 (NS.kidc_kidf c Kid)) (conj Hbsc (conj K1 K2))).
           -- intros la' rs' Sl R. rewrite Hl in Sl. injection Sl as <-. rewrite R1 in R. injection R as <-.
              apply (NS.in_upd_new rs1 _ _ k Len). apply in_or_app. right. left. reflexivity.
         * split; [ exact Hj | split; [ exact Njc' | split ] ].

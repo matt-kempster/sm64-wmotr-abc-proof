@@ -194,7 +194,7 @@ Section OSTEP.
     destruct (SR.took_ghost lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gs pool bcc la fl bpg kc
                 Hp Hbcc Hl Hf Hb Hkc SR.ws2 SpawnPc.ws2_ok Hws2 (or_introl eq_refl) ltac:(vm_compute; reflexivity)
                 g m m1 m' HP (Ple_trans _ _ _ Hgn Hn) Ug NV Hsc HN
-                rs fs rs1 k fs1 (Z.to_nat (ObjMake.bhv_list w)) c bsc Tk U' Rm Fm Nk Hk ltac:(change OW.NLIST with 13%nat; lia) Hcls Hbsc
+                rs fs rs1 k fs1 (Z.to_nat (ObjMake.bhv_list w)) c bsc Tk U' Rm Fm Nk Hk ltac:(change OW.NLIST with 13%nat; lia) (SpawnOw.child_at_cls G pool g m' k c _ Hcls) Hbsc
                 (fun E => Fr m la fl rs k fs1 HJ Hl Hf Rm (eq_trans Fm (f_equal Some E))) R1 F1 G1 Hsp Hav)
       as (g1 & HP1 & En & U1 & NV1 & Uw & KX).
     pose proof (FullPool.took_unch lp pool la fl bpg m rs fs m1 rs1 k fs1 Tk) as U0.
@@ -250,13 +250,13 @@ Section OSTEP.
         apply (Mem.unchanged_on_implies _ _ _ _ Uw). intros b o (E & R) _. split; [ exact E | ]. unfold OW.O_CMD in R. lia.
     - exists k. split; [ exact Ev | split ].
       + split; [ exact Hk | split; [ exact Nk | split ] ].
-        * exists c, bsc. destruct Hsp as (L1 & L2 & _). exact (conj Kid (conj Hbsc (conj L1 L2))).
+        * exists c, bsc. destruct Hsp as (L1 & L2 & _). exact (conj (proj1 (kidc_kidf c Kid)) (conj Hbsc (conj L1 L2))).
         * intros la' rs' Sl R. rewrite Hl in Sl. injection Sl as <-. rewrite R1 in R. injection R as <-.
           apply (in_upd_new rs1 _ _ k Len). apply in_or_app. right. left. reflexivity.
       + intros j (Hj & Njc & (c' & b' & Lc & Sc & L1 & L2) & Rj).
         destruct (Z.eq_dec j k) as [-> | Njk].
         * split; [ exact Hk | split; [ exact Nk | split ] ].
-          -- exists c, bsc. destruct Hsp as (K1 & K2 & _). exact (conj Kid (conj Hbsc (conj K1 K2))).
+          -- exists c, bsc. destruct Hsp as (K1 & K2 & _). exact (conj (proj1 (kidc_kidf c Kid)) (conj Hbsc (conj K1 K2))).
           -- intros la' rs' Sl R. rewrite Hl in Sl. injection Sl as <-. rewrite R1 in R. injection R as <-.
              apply (in_upd_new rs1 _ _ k Len). apply in_or_app. right. left. reflexivity.
         * split; [ exact Hj | split; [ exact Njc | split ] ].

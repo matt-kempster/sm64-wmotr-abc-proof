@@ -193,6 +193,26 @@ Qed.
 Lemma child_ok_cls : forall c i, child_ok c i = true -> SpawnOw.child_cls c i.
 Proof. exact (child_okt_cls OW.live_bhvs OW.bhv_ids SpawnOw.pinned_scripts ObjCensus.live12 vm_tab). Qed.
 
+(* the same with the coin formation's child let in *)
+Definition child_okf : ident -> nat -> bool :=
+  child_okt OW.live_bhvs OW.bhv_ids SpawnOw.pins1 ObjCensus.live12 vm_tab.
+Lemma child_okf_at : forall ge pool m m' k c i, child_okf c i = true ->
+  (c = OW.COINFS -> forall j, 0 <= j < OW.NSLOT -> j <> k ->
+     Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_PARENT) = Some (OW.slot_v pool j) ->
+     OW.runs ge pool m j OW.HSTARS = false /\ OW.runs ge pool m j OW.MARIOS = false) ->
+  SpawnOw.child_at ge pool m m' k c i.
+Proof.
+  intros ge pool m m' k c i H P.
+  exact (conj (child_okt_cls OW.live_bhvs OW.bhv_ids SpawnOw.pins1 ObjCensus.live12 vm_tab c i H) P).
+Qed.
+Lemma child_ok_okf : forall c i, child_ok c i = true -> child_okf c i = true.
+Proof.
+  intros c i. unfold child_ok, child_okf.
+  generalize OW.live_bhvs OW.bhv_ids ObjCensus.live12 vm_tab. intros l1 l2 l3 l4. unfold child_okt, SpawnOw.pinned_scripts.
+  cbn [existsb]. rewrite negb_orb. intros H. repeat (apply andb_prop in H as [H ?]).
+  repeat match goal with K : _ = true |- _ => rewrite K; clear K end. reflexivity.
+Qed.
+
 (* ---------------------------------------------------------------------- *)
 (* 3. The ghost step                                                       *)
 (* ---------------------------------------------------------------------- *)
@@ -348,7 +368,7 @@ Section SR.
   Hypothesis k_kc : k <> kc.
   Hypothesis Hk : 0 <= k < OW.NSLOT.
   Hypothesis Hi : (i < OW.NLIST)%nat.
-  Hypothesis Hc : SpawnOw.child_cls c i.
+  Hypothesis Hc : SpawnOw.child_at G pool g m' k c i.
   Hypothesis Hbsc : Genv.find_symbol G c = Some bsc.
   Hypothesis Hr1 : OW.rings m' pool la = Some (ObjRing.upd rs0 i (nth i rs0 [] ++ [k])).
   Hypothesis Hg1 : OW.gfx_ok G pool m'.
@@ -507,6 +527,12 @@ Section SR.
   Lemma spawned_g1 : SpawnOw.spawned pool g1 k bsc.
   Proof. exact (t_spawned g1 m' u_g1m vsym1 k bsc k_kc Hsp). Qed.
 
+  Lemma cat_g1 : SpawnOw.child_at G pool g g1 k c i.
+  Proof.
+    apply (SpawnOw.child_at_ext G pool g m'); [ reflexivity | | exact Hc ].
+    symmetry. apply (tslot g1 m' u_g1m vsym1 Mint32 k OW.O_PARENT); [ | | left; exact k_kc ];
+      unfold OW.O_PARENT; cbn [size_chunk]; lia.
+  Qed.
   Lemma angv_g1 : forall a, In a OW.ANGV -> Mem.load Mint32 g1 pool (k * OW.OSZ + (136 + 4 * a)) = Some (Vint Int.zero).
   Proof.
     intros a Ha. rewrite <- (tslot g1 m' u_g1m vsym1 Mint32 k (136 + 4 * a)); [ exact (Hav a Ha) | | | left; exact k_kc ];
@@ -539,7 +565,7 @@ Section SR.
     Proof.
       pose proof rings_g1 as R1. rewrite Er in R1.
       refine (SpawnPc.spawn_pobjc lp bm Hbm_sym bc0 oc0 SafeB Hbc_sym pool la fl bpg Hp Hl Hf Hb ws
-                g g1 rs k fs i c bsc HP eq_refl pg1 u_gg1 cl_g1 r7_g1 rings_g Hk Hi Hc Hbsc
+                g g1 rs k fs i c bsc HP eq_refl pg1 u_gg1 cl_g1 r7_g1 rings_g Hk Hi cat_g1 Hbsc
                 (t_gfx g1 m' u_g1m vsym1 Hg1) spawned_g1 (or_introl angv_g1) Hwsp free_g
                 (t_fresh g m Ug vsym k Hfresh) R1 _).
       rewrite <- (t_free g1 m' u_g1m vsym1). exact Hf1.
@@ -633,7 +659,7 @@ Section SR.
     Proof.
       pose proof rings_g1 as R1. rewrite Er in R1. pose proof Rmm as R2. rewrite Er in R2.
       refine (SpawnPc.evict_pobjc lp bm Hbm_sym bc0 oc0 SafeB Hbc_sym pool la fl bpg Hp Hl Hf Hb ws
-                g g1 rs k i c bsc HP eq_refl pg1 u_gg1 cl_g1 r7_g1 rings_g Hk Hi Hc Hbsc
+                g g1 rs k i c bsc HP eq_refl pg1 u_gg1 cl_g1 r7_g1 rings_g Hk Hi cat_g1 Hbsc
                 (t_gfx g1 m' u_g1m vsym1 Hg1) spawned_g1 (or_introl angv_g1) Hws Hlv aud_g1
                 gm l _ E12 eq_refl u_ggm Hsnd u_gmg1 _ _ (t_gfx gm mm u_gmm vsymm Gmm) _ R1 _).
       - rewrite <- (t_free g m Ug vsym). exact Hfr.
@@ -690,10 +716,10 @@ Section SR.
 
   Lemma sdyn_g1 : OW.sdyn G pool g1 k = 0.
   Proof.
-    pose proof spawned_g1 as (L & _). pose proof Hc as (_ & _ & _ & Np & _).
+    pose proof spawned_g1 as (L & _). pose proof Hc as ((_ & _ & _ & Np & _) & _).
     unfold OW.sdyn.
     rewrite (SpawnOw.runs_child G pool g1 k c bsc OW.BOXS Hbsc L), (SpawnOw.runs_child G pool g1 k c bsc OW.LIDS Hbsc L); [ reflexivity | | ];
-      intros <-; apply Np; unfold SpawnOw.pinned_scripts; cbn [In]; SpawnOw.inl.
+      intros <-; apply Np; unfold SpawnOw.pins1; cbn [In]; SpawnOw.inl.
   Qed.
 
   Definition ghost_out : Prop := exists g1, Pobjc g1 /\ Mem.nextblock g1 = Mem.nextblock g
@@ -759,7 +785,7 @@ Section TK.
     forall rs fs rs1 k fs1 i c bsc, FullPool.took lp pool la fl bpg m rs fs m1 rs1 k fs1 ->
     Mem.unchanged_on (KW lp pool la fl bpg ws k) m1 m' ->
     OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs -> k <> kc -> 0 <= k < OW.NSLOT ->
-    (i < OW.NLIST)%nat -> SpawnOw.child_cls c i -> Genv.find_symbol G c = Some bsc ->
+    (i < OW.NLIST)%nat -> SpawnOw.child_at G pool g m' k c i -> Genv.find_symbol G c = Some bsc ->
     (fs = k :: fs1 -> SpawnOw.no_surf_at G pool m k) ->
     OW.rings m' pool la = Some (ObjRing.upd rs1 i (nth i rs1 [] ++ [k])) -> OW.free_list m' pool fl = Some fs1 ->
     OW.gfx_ok G pool m' -> SpawnOw.spawned pool m' k bsc ->
@@ -1018,6 +1044,10 @@ Proof.
     + exists kc. exact (conj Hkc (T _ _ _ C7)).
   - intros a [<- | [<- | [<- | []]]]; [ exact (T _ _ _ C8) | exact (T _ _ _ C9) | exact (T _ _ _ C10) ].
 Qed.
+Lemma cells_parent : forall m pool k kc bsc F, fcells F (Vptr bsc Ptrofs.zero) (OW.slot_v pool kc) ->
+  ObjCreate.facts m pool (k * OW.OSZ) (OW.slot_v pool k) F ->
+  Mem.load Mint32 m pool (k * OW.OSZ + OW.O_PARENT) = Some (OW.slot_v pool kc).
+Proof. intros m pool k kc bsc F (_ & _ & _ & _ & _ & _ & C7 & _) HF. exact (HF _ _ _ C7). Qed.
 
 Section ROWS.
   Variable lp : Clight.program.
@@ -1169,7 +1199,7 @@ Section ROWS.
     destruct (took_ghost lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gs pool bcc la fl bpg kc
                 Hp Hbcc Hl Hf Hb Hkc ws2 Hws Hws2 (or_introl eq_refl) ltac:(vm_compute; reflexivity)
                g m m1 m' HP (Ple_trans _ _ _ Hgn Hn) Ug NV Hsc (fun S HS _ => HN S HS)
-                 rs fs rs1 k fs' i c bsc Htk U' Hr Hfl Nk Hk Hi (child_ok_cls c i Hch) Hbsc Hfr Hr1 Hf1 Hg1 Hsp Hav)
+                 rs fs rs1 k fs' i c bsc Htk U' Hr Hfl Nk Hk Hi (SpawnOw.child_at_cls G pool g m' k c i (child_ok_cls c i Hch)) Hbsc Hfr Hr1 Hf1 Hg1 Hsp Hav)
       as (g1 & HP1 & En & U1 & NV1 & Uw & KX).
     pose proof (FullPool.took_unch lp pool la fl bpg m rs fs m1 rs1 k fs' Htk) as U0.
     assert (Uc : Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (k * OW.OSZ) b z
