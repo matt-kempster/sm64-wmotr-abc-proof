@@ -605,7 +605,7 @@ Proof.
   intros st m fid o bfn fd t m1 vr Ep Nk At S F Ev C. unfold nat_ok in Nk. rewrite At in Nk. destruct (pol_eq S0 Ep) as (E1 & E2 & _). rewrite E1, E2, Ep in Nk.
   apply orb_true_iff in Nk as [Nk | Nk].
   - apply Pos.eqb_eq in Nk. subst fid. rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12) PoleNat.dm_ini _ _ S F) in Ev.
-    destruct (PoleNat.init_run lp H12 bco pool oo m t m1 vr Hco ltac:(unfold OSZ, NSLOT in *; lia) ltac:(unfold OSZ, NSLOT in *; lia) (bw_o _ _ _ _ _ (cst_bw m C)) Ev) as (v & St).
+    destruct (PoleNat.init_run0 lp H12 bco pool oo m t m1 vr Hco ltac:(unfold OSZ, NSLOT in *; lia) ltac:(unfold OSZ, NSLOT in *; lia) (bw_o _ _ _ _ _ (cst_bw m C)) Ev) as (v & St).
     assert (R : fr (fun b q => b = pool /\ 508 <= q - oo < 512) m m1) by (apply (fr_store _ _ _ _ _ _ _ St); cbn [size_chunk]; intros q Hq; split; [ reflexivity | lia ]).
     split; [ left; apply (cst_op m m1); [ refine (fr_impl _ _ _ _ _ R) | exact C ]; intros b q _ (X & Y); split; [ exact X | unfold OPd, OPd0, PXd; split; [ lia | split; intros _; lia ] ] | split ].
     + apply (kd_ow pool k0 _ _ m m1 R). intros b q (_ & X) _ Y. cbv beta in Y. lia.

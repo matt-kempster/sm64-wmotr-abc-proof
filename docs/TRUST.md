@@ -32,7 +32,14 @@ Most important first.
 1. **The whole-frame theorems rest on unproved rows, and rows of this kind have been false before.** GOAL 2
    (`wmotr_noA_height_bound_linked12`), its star form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1
    (`noA_never_flying_frame_linked12`) are proved *from* the same list of open rows. A theorem with a false
-   premise is empty. No part is known to be false today, but none of the open ones is proved. Five false parts were
+   premise is empty. **Two parts are known to be false today**, found on 2026-12-29 while proving
+   the whole updates of the cannon lid and the exclamation box (`Unwired/LoadLow.v`). The invariant says too little
+   about where these objects stand, so their collision could be loaded where the level has no floor:
+   - a moving cannon lid may be up to 30 units under its home; the code lowers it by 15 in all;
+   - the saved transform that a box or lid may reuse when it loads its collision may be up to 240 units over a
+     box's home, or 31 under a lid's; the game only builds it with the box at home and the lid at most 15 under.
+   The planned repair states the exact places in `LidPlace`. No other part is known to be false, but none of the
+   open ones is proved. Five other false parts were
    found on 2026-12-28, and each is repaired by a fact the invariant now carries:
    - the first word of `bhvBowserCourseRedCoinStar` is the one the game was built with (`ObjWorld.bh3_ok`): the red
      coin's init call (`bhvRedCoin`, word 7, now proved) reads a list number there when it finds no hidden star;
@@ -44,7 +51,7 @@ Most important first.
    - an object that runs `bhvCannon` also has that behavior pointer, so its action 6 is within its own table.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
-   update (8 scripts' whole updates, and one fact about Mario's particle flags), and the camera's effect on Mario's
+   update (7 scripts' whole updates, and one fact about Mario's particle flags), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
@@ -90,8 +97,7 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (no call site is left: `TurnTab.row_sites` is empty; 8 scripts are in the next row, and Mario's update is proved from it) | 0.7, 0.3 |
-| `Hobj_turns` | The **whole update** of 8 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole and its spawner, the wing cap, the water splash and the bob-omb buddy. And **no particle bit of water** (`mario_dry`): Mario's action code, called in his own update, returns none of the bits 32, 64, 256, 4096 | 0.7 |
+| `Hobj_turns` | The **whole update** of 7 scripts keeps the invariant: the exclamation box, the cannon lid (both false as stated today, see above), the walking 1-Up, the 1-Up in the pole and its spawner, the wing cap and the bob-omb buddy. And **no particle bit of water** (`mario_dry`): Mario's action code, called in his own update, returns none of the bits 32, 64, 256, 4096 | 0.7 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w`, `lid_rule` | The starting state is well formed | 0.4 |
@@ -316,29 +322,28 @@ that Mario's floor and every loaded surface lie in the surface pool, and that Ma
 (`PoolData.pool_w`, in `FfWorld.ffw`). It is checked at the starting state and
 after the first real frame (`PoolFrame.v`). The open object and camera rows must now keep it too.
 
-**Objects: `Hobj_cou_t`, `Hobj_cou_nt` and `Hobj_turns`.** One object's update (`cur_obj_update`) keeps the
+**Objects: `Hobj_turns`.** One object's update (`cur_obj_update`) keeps the
 invariant, for terrain objects and for all others. The object loops, the behavior-script
 interpreter, and the clearing, collision, unloading and platform stages are PROVED. What remains:
 
-- **`Hobj_turns`** (`TurnRow.turns_ter`, `MarioDryRow.turns_other`, `MarioDryRow.mario_dry`): for 8 scripts
-  (`TurnTab.turn_scripts` without Mario's: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole and its spawner, the wing cap, the
-  water splash, the bob-omb buddy) **the whole update is assumed**, script commands and all, not only its native calls. It is assumed
+- **`Hobj_turns`** (`TurnRow.turns_ter`, `MarioDryRow.turns_other`, `MarioDryRow.mario_dry`): for 7 scripts
+  (`TurnTab.turn_scripts` without `MarioDryRow.done_turns`: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole and its spawner, the wing cap, the
+  bob-omb buddy) **the whole update is assumed**, script commands and all, not only its native calls. It is assumed
   only from memories where such an update starts in the object loops, with the lid rule true there: the box
   and the lid stand at home, the surface counters are in range, `gGfxPoolEnd` points into `gGfxPools`. The
   same scripts' native rows were false on phantom states, because they did not know these facts.
   A box or a lid is asked only outside a time stop (in one it is frozen, proved).
-  The splash, the spawner, the two 1-Ups and the cap must also keep the height the invariant pins for them
+  The spawner, the two 1-Ups and the cap must also keep the height the invariant pins for them
   (`ObjWorld.sink_at`).
-  The splash and the spawner moved here from the native sites on 2026-12-28: more of their code is assumed
-  than before, in exchange for a row that is not false.
+  The water splash's whole update is PROVED (`SplashTurn.splash_turn_nt`), Mario's too (from `mario_dry`, next).
 - **`mario_dry`** (in `Hobj_turns`): when Mario's action code returns in his own update without an A press, the
   bits 32, 64, 256 and 4096 (bubbles, water splash, shallow water wave and splash) of its result are clear. The
   invariant does not hold for the objects three of them spawn, and pins the height of the fourth's. Why believed: WMotR has no water box, so the water level is
   -11000; and only six functions can set the bits (`PfDry.wat_census`), each for water, a swimming action, the
   credits or the fall after a star grab. It is not proved. The rest of Mario's update is.
 - **`native_res_on`**: the call sites where a behavior script calls a C function that needs its own proof. None is left
-  (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`), so the row asks nothing more. Of the 14 open sites (`NativeSweep.open_counts`), 12
-  belong to Mario and the 8 scripts above, and 2 to the normal cap, a script that no listed object runs (`TurnTab.never_scripts`, by
+  (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`), so the rows `Hobj_cou_t` and `Hobj_cou_nt` are lemmas now, not premises. Of the 14 open sites (`NativeSweep.open_counts`), 12
+  belong to Mario, the water splash and the 7 scripts above, and 2 to the normal cap, a script that no listed object runs (`TurnTab.never_scripts`, by
   the lid rule), which needs no row. The hard obligations, here and in `Hobj_turns`:
   - One function must still be shown to spawn no star: the exclamation box (of the four in
     `NativeSweep.star_spawners_value`; Mario's update and the hidden red-coin star's init and loop are proved).
@@ -393,9 +398,9 @@ once per update. This uses `TABS`, `node24` and `coll_set` from the invariant, a
 The old premise was also false as stated for slot numbers outside 0..239, which can wrap around to a real
 slot; the proved form asks for a real slot (`0 <= k < NSLOT`), as the object loop has.
 
-**No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
-and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it
-is only as good as `Hobj_cou_nt`, which is false in part. A separate check agrees: outside Mario's
+**No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from the step proof
+and `Hobj_turns`, whose invariant already limits Mario's action. So for the non-terrain objects it
+is only as good as `Hobj_turns`, which is false in part (the box and the lid). A separate check agrees: outside Mario's
 own code, only `set_mario_npc_dialog` changes his action, to "reading a dialog"
 (`ActWriterCensus.census_value`); it does not cover a write through a pointer of another type.
 

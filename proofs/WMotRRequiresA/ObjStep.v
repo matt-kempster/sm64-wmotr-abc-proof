@@ -831,6 +831,14 @@ Section STEP.
   Definition cou_keeps (ls : list nat) : Prop := cou_row (XR ls).
   Definition cou_keeps_t (ls : list nat) : Prop := forall m0, cou_row (XT ls m0).
 
+  (* no call is left, so the row holds *)
+  Lemma sites_nil : TurnTab.row_sites = [].
+  Proof. vm_compute. reflexivity. Qed.
+  Lemma cou_none : forall XF, cou_row XF.
+  Proof.
+    intros XF go pool bcc sb hd k st0 nb0 _ _ _ _ _ _ _. rewrite sites_nil. intros m st w fid bfn fd t m1 vres N. discriminate N.
+  Qed.
+
   Lemma row_g : forall XF, cou_row XF -> cou_keeps_g (XN XF).
   Proof.
     intros XF K go pool bcc sb hd k st0 nb0 Hgo Hp Hbcc Hsb Hk Hst0 Nt.

@@ -924,16 +924,15 @@ Section HeightLinked12.
   Qed.
   (* THE PER-OBJECT ROWS: the loop body up to the cursor advance, run on a node of a walked ring,
      keeps Pobj and leaves the node in its ring. Terrain lists (11, 9) need no Mario hole. *)
-  (* OPEN, terrain lists: the keeps INV_k's dispatch loop reads, with the ghost fact (the ring and
-     ObjStep.ter_abd's surface budget) *)
-  Hypothesis Hobj_cou_t : ObjStep.cou_keeps_t lp bm bc oc0 SafeB ObjLoop.ter_ls.
+  (* what INV_k's dispatch loop asks of each native call outside the turn scripts: no such call is left (TurnTab.row_sites = []) *)
+  Lemma Hobj_cou_t : ObjStep.cou_keeps_t lp bm bc oc0 SafeB ObjLoop.ter_ls.
+  Proof. exact (fun m0 => ObjStep.cou_none lp bm bc oc0 SafeB _). Qed.
   Lemma Hobj_ter_ctr :
     ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_starting_at
     /\ ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_during_time_stop.
   Proof. exact (CtrRow.hobj_ter_ctr lp H12 Hsqrtf bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0). Qed.
-  (* OPEN, the other lists: per slot k, its start VM state and the entry's nextblock, the keeps
-     INV_k's dispatch loop reads, under the Mario hole *)
-  Hypothesis Hobj_cou_nt : mario_hole lp bm MWF Phi -> @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
+  Lemma Hobj_cou_nt : @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
+  Proof. exact (@ObjStep.cou_none lp ClearKeep.pf_off bm bc oc0 SafeB _). Qed.
   Lemma HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
   Proof. exact (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB HSafeB_syms)). Qed.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
@@ -962,7 +961,7 @@ Section HeightLinked12.
   Proof.
     intros Hh f Tf.
     exact (ObjStep.step_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv HSafeB_syms _ f Tf
-             (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) (Hobj_cou_nt Hh)).
+             (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) Hobj_cou_nt).
   Qed.
   Lemma obj_ctr_linked12 : forall {pf : ClearKeep.PFlag} m b c m', Pobjl m ->
     Genv.find_symbol (lp_ge lp) object_list_processor._gObjectCounter = Some b ->
