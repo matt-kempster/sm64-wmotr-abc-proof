@@ -6,6 +6,8 @@ The central issue is getting **position, velocity, facing and action on the same
 
 ## What has actually worked?
 
+The [1591 turn](turn-1591.md) works from a prepared flight above 1602. Five air movements with A held reproduce the old landing position and +311.171692 speed with yaw +29456. Mario launches again at +303.512, then takes knockback. The calculator excludes an ordinary level takeoff into that flight under the stated timing and speed assumptions. The original approach crossing back onto 1597 has a conditional Rocq ceiling of +29234 for the short schedule.
+
 The [1591 edge and stair checks](edge-1591.md) narrow two questions about the approach. Mario can launch three times from a supplied slide on 1597. The checked approaches land too far into the rising road on 1591 or 1592 for the next immediate launch at those headings. A second lookup at the same horizontal query can put Mario substantially below a new static floor only around the finish stairs. A separate calculation found no way for a body push directly after a normal landing to produce the needed depth on 1591 through 1612. These results leave earlier action changes and other headings open.
 
 | Approach | Controller inputs from the warp | Successful ending and what it still needs |
