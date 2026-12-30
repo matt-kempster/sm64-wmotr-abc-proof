@@ -9,8 +9,6 @@ From PSS.Proofs Require Import Source Mesh RailGate EarlyGround SkipGround
  Spent1541 Late1541 AimBoxes AirLead Flight1591 Edge1591.
 Import ListNotations.
 Module ResetChain.
-Module D := Direct1597.
-Module S := Spent1541.
 Local Open Scope Z_scope.
 
 (** j is the first bounce update. n complete movements follow before
@@ -38,7 +36,7 @@ Qed.
 (** Drop in eighths of a unit. Include the descent before the first
     contact, with that contact on any quarter. The ground can only
     lift the feet at the snap. *)
-Definition drop j n q := 2*D.dist (4*j) - S.sum j (Z.to_nat (4*n+q)).
+Definition drop j n q := 2*Direct1597.dist (4*j) - Spent1541.sum j (Z.to_nat (4*n+q)).
 Definition valid j n q := 1<=j /\ 1<=n /\ j+n<=29+depth n /\ 1<=q<=4.
 Definition maximum j n q :=
  drop j n q<=13560 /\
@@ -80,8 +78,8 @@ Qed.
 Local Open Scope R_scope.
 Definition path d j n q s b h w :=
  clock d j n /\ (1<=j /\ 1<=n /\ 1<=q<=4)%Z /\
- (exists k, D.ordinary s k h /\ (k<=4*j)%Z) /\ real32 h<=real32 b /\
- S.arc j b (Z.to_nat (4*n+q)) w.
+ (exists k, Direct1597.ordinary s k h /\ (k<=4*j)%Z) /\ real32 h<=real32 b /\
+ Spent1541.arc j b (Z.to_nat (4*n+q)) w.
 Definition ceiling d := forall j n q s b h w i l x y z,
  path d j n q s b h w -> AimBoxes.cuboid i l x y z ->
  real32 w<=y ->
@@ -94,9 +92,9 @@ Proof.
  pose proof (age _ _ _ G C) as Age.
  assert (R:(4<=depth n<=5)%Z) by (unfold depth;destruct (4<=?n)%Z;lia).
  destruct (bound j n q ltac:(unfold valid;lia)) as [B [B1 B2]].
- destruct (D.height _ _ _ D0) as [L H].
- pose proof (S.height _ _ _ _ V) as P. rewrite Z2Nat.id in P by lia.
- pose proof (S.mono _ _ (conj L K)) as M. apply IZR_le in M.
+ destruct (Direct1597.height _ _ _ D0) as [L H].
+ pose proof (Spent1541.height _ _ _ _ V) as P. rewrite Z2Nat.id in P by lia.
+ pose proof (Spent1541.mono _ _ (conj L K)) as M. apply IZR_le in M.
  assert (K1:IZR k<=132) by (apply IZR_le;lia).
  assert (K2:IZR (4*n+q)<=136) by (apply IZR_le;lia).
  assert (K3:IZR k+IZR (4*n+q)<=140) by (rewrite <- plus_IZR;apply IZR_le;lia).
@@ -145,7 +143,7 @@ Definition gain_test (f:Z->nat->bool) :=
  forallb (fun a=>let j:=Z.of_nat a in
     forallb (f j)
       (seq 0 41)) (seq 1 19).
-Definition small j m := S.sum j m - 2*D.dist (4*j-3) <=? 24.
+Definition small j m := Spent1541.sum j m - 2*Direct1597.dist (4*j-3) <=? 24.
 Lemma from_gain f j m : gain_test f=true -> 1<=j<=19 -> (m<=40)%nat -> f j m=true.
 Proof.
  intros F J T. unfold gain_test in F. rewrite forallb_forall in F.
@@ -156,25 +154,25 @@ Qed.
 Lemma rise_table : gain_test small=true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma short_rise j m k : 1<=j -> 4*j-3<=k -> (m<=40)%nat ->
- S.sum j m-2*D.dist k<=24.
+ Spent1541.sum j m-2*Direct1597.dist k<=24.
 Proof.
  intros J K T. pose proof (from_gain small (Z.min j 19) m rise_table ltac:(lia) T) as F.
  unfold small in F. apply Z.leb_le in F.
- assert (U:forall r, S.sum j r=S.sum (Z.min j 19) r).
+ assert (U:forall r, Spent1541.sum j r=Spent1541.sum (Z.min j 19) r).
  { intro r. induction r as [|r H];[reflexivity|].
-   cbn [S.sum]. rewrite H. unfold S.vel,S.lift.
+   cbn [Spent1541.sum]. rewrite H. unfold Spent1541.vel,Spent1541.lift.
    replace (Z.min 75 (4*j)) with (Z.min 75 (4*Z.min j 19)) by lia. reflexivity. }
- pose proof (S.mono (4*Z.min j 19-3) k ltac:(lia)).
+ pose proof (Spent1541.mono (4*Z.min j 19-3) k ltac:(lia)).
  rewrite U. lia.
 Qed.
 Lemma rise j m k : 1<=j -> 4*j-3<=k ->
- S.sum j m-2*D.dist k<=24.
+ Spent1541.sum j m-2*Direct1597.dist k<=24.
 Proof.
  intros J K. induction m as [|m IH].
  - apply short_rise;lia.
  - destruct (Nat.leb_spec0 40 m) as [L|L];[|apply short_rise;lia].
-   cbn [S.sum]. assert (P:10<=Z.of_nat m/4) by (apply Z.div_le_lower_bound;lia).
-   unfold S.vel,S.lift. lia.
+   cbn [Spent1541.sum]. assert (P:10<=Z.of_nat m/4) by (apply Z.div_le_lower_bound;lia).
+   unfold Spent1541.vel,Spent1541.lift. lia.
 Qed.
 
 Local Open Scope R_scope.
@@ -182,13 +180,13 @@ Local Open Scope R_scope.
     quarters before the next departure. Each can add at most 80. *)
 Definition cycle s u := exists j k m h b w,
  (1<=j /\ 4*j-3<=k<=4*j /\ k+Z.of_nat m<=2048)%Z /\
- D.ordinary s k h /\ real32 b<=real32 h+80 /\ S.arc j b m w /\
+ Direct1597.ordinary s k h /\ real32 b<=real32 h+80 /\ Spent1541.arc j b m w /\
  real32 u<=real32 w+4*80.
 Lemma climb s u : cycle s u -> real32 u<=real32 s+404.
 Proof.
  intros (j&k&m&h&b&w&[J [[K _] Q]]&A&B&C&E).
  pose proof (rise j m k J K) as R.
- destruct (D.height _ _ _ A) as [_ V]. pose proof (S.height _ _ _ _ C).
+ destruct (Direct1597.height _ _ _ A) as [_ V]. pose proof (Spent1541.height _ _ _ _ C).
  apply IZR_le in Q,R. rewrite plus_IZR in Q.
  rewrite minus_IZR,mult_IZR in R. lra.
 Qed.
