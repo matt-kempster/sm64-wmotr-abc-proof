@@ -185,4 +185,5 @@ proofs/Turn1591.v
 proofs/StairAgain.v
 proofs/ResetChain.v
 proofs/FourReturns.v
+proofs/FourRise.v
 proofs/MainTheorem.v

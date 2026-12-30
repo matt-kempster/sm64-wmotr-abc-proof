@@ -40,6 +40,7 @@ From PSS.Proofs Require Import AimWalls AimTurns AimAir AimBoxes.
 From PSS.Proofs Require Import AirLead.
 From PSS.Proofs Require Import ResetChain.
 From PSS.Proofs Require Import FourReturns.
+From PSS.Proofs Require Import FourRise.
 From PSS.Proofs Require Import Supported1597.
 From PSS.Proofs Require Import Layers.
 From PSS.Proofs Require Import Edge1591.
@@ -219,6 +220,7 @@ Theorem pss_speed_boundary :
   AirLead.boundary /\
   ResetChain.boundary /\
   FourReturns.boundary /\
+  FourRise.boundary /\
   AimBoxes.boundary /\
   AimWalls.boundary /\
   AimTurns.boundary /\
@@ -345,6 +347,7 @@ Proof.
   split; [exact air_lead_checked|].
   split; [exact reset_chain_checked|].
   split; [exact four_returns_checked|].
+  split; [exact four_rise_checked|].
   split; [exact aim_boxes_checked|].
   split; [exact aim_walls_checked|].
   split; [exact aim_turns_checked|].
