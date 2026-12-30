@@ -382,8 +382,13 @@ Proof.
 Qed.
 Lemma yp_ld : forall m m1, (forall ch a, ycell a -> size_chunk ch = 4 -> Mem.load ch m1 pool (oo + a) = Mem.load ch m pool (oo + a)) -> YP m -> YP m1.
 Proof.
-  intros m m1 K. unfold YP, ObjWorld.vel_at, ObjWorld.fin_at, ycell in *.
-  rewrite (K Mfloat32 O_POSY), (K Mint32 140), (K Mfloat32 176), (K Mfloat32 228) by (cbn [size_chunk]; auto 6). exact (fun H => H).
+  intros m m1 K (Y1 & Y2 & Y3 & f & L & Z). split; [ | split; [ | split ] ].
+  - intros N. destruct (Y1 N) as (g & Lg & Og). exists g. split; [ | exact Og ]. etransitivity; [ | exact Lg ]. apply K; [ left | ]; reflexivity.
+  - intros E. etransitivity; [ | exact (Y2 E) ]. apply K; [ left | ]; reflexivity.
+  - intros I. destruct (Y3 I) as ((g & Lg & Fg) & (h & Lh & Fh)). split; [ exists g; split; [ | exact Fg ] | exists h; split; [ | exact Fh ] ].
+    + etransitivity; [ | exact Lg ]. apply K; [ right; right; left | ]; reflexivity.
+    + etransitivity; [ | exact Lh ]. apply K; [ right; right; right | ]; reflexivity.
+  - exists f. split; [ | exact Z ]. etransitivity; [ | exact L ]. apply K; [ right; left | ]; reflexivity.
 Qed.
 Lemma Npg : pool <> bco. Proof. exact (ne _ _ _ _ Hp Hco eq_refl). Qed.
 Lemma Nbp : bcc <> pool. Proof. exact (ne _ _ _ _ Hcc Hp eq_refl). Qed.
