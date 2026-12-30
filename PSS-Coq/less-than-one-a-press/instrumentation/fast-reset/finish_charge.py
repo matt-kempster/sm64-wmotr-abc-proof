@@ -142,6 +142,13 @@ def recorded(starts):
     with (BUILD / 'relaunch_jp.csv').open() as src:
         records = list(csv.DictReader(src))
     assert len(records) == 906 and len({r['landing'] for r in records}) == 14
+    # Compare the actual grounding update to its immediate next takeoff.
+    # These are sample maxima. They are not limits on other inputs.
+    for threshold,count,best in [(0,906,1.965240478515625),(250,201,-.229095458984375)]:
+        gains=[float(r['speed'])-float(r['incoming']) for r in records
+               if float(r['incoming'])>=threshold]
+        assert len(gains)==count and max(gains)==best
+        print('Landing speed >=',threshold,'samples',count,'largest change',best,file=sys.stderr)
     for i, r in enumerate(records, 1):
         starts['reset', 'held', r['landing']].append(
             Launch(str(i), float(r['offY']), float(r['speed']), int(r['yaw'])))

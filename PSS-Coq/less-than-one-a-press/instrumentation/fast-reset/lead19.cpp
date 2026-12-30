@@ -26,6 +26,10 @@ void add(Step &p,Step a){
 // Otherwise grant the entire tile and refine later if needed.
 constexpr int side=8;
 struct Range {I y=nil,surface=nil;};
+// Set once before prepare(). Earlier launch surveys can cover more
+// elevations than the original 19 groups without changing their defaults.
+I supportY(-800,-200);
+int supportStride=1; // A power of two set before prepare(). Only widens prior().
 Range heights[8192/side][8192/side];
 void prepare(){
     for(int x=0;x<8192;x++)for(int z=0;z<8192;z++){
@@ -34,7 +38,7 @@ void prepare(){
         for(auto f:grid[box(x,z)].f)if(f->contains(x,z)){
             float v=f->floor(x,z);
             if(h< -1e5)h=v;
-            if(v>=-800&&v<=-200)b.surface=hull(b.surface,v);
+            if(supportY.meets(v))b.surface=hull(b.surface,v);
         }
         b.y=hull(b.y,h);
     }
@@ -44,13 +48,15 @@ void prepare(){
 // before the step. Use a larger vertical range for cached results.
 I prior(int i,int k){
     static thread_local unordered_map<int,I> memo;
+    i-=i%supportStride;k-=k%supportStride;
     int key=i*1024+k;
     auto it=memo.find(key);if(it!=memo.end())return it->second;
-    Step p{{float(i*side),float(i*side+side)},{-800,-200},{float(k*side),float(k*side+side)}};
+    Step p{{float(i*side),float((i+supportStride)*side)},supportY,{float(k*side),float((k+supportStride)*side)}};
     pre(p,60,50);pre(p,30,24);
     p.x=p.x+I(-100,100);p.z=p.z+I(-100,100);
     pre(p,30,24);pre(p,60,50);
-    assert(p.x.l>0&&p.z.l>0);
+    if(p.x.l<=0||p.z.l<=0||p.x.h>8191||p.z.h>8191)
+        return memo.emplace(key,supportY).first->second; // No exclusion outside the cached grid.
     I s=nil;
     for(int u=int(p.x.l)/side;u<=min(8191,int(p.x.h))/side;u++)
     for(int v=int(p.z.l)/side;v<=min(8191,int(p.z.h))/side;v++)
@@ -67,7 +73,7 @@ bool clear(Step &p,int extra,bool requirePrior=true){
         if(p.y.h<=y.l+extra)r.h=min(r.h,y.h-78.f);
         if(r.l>r.h)continue;
         if(extra&&requirePrior){
-            assert(p.y.l>=-799&&p.y.h<=-201);
+            assert(p.y.l>=supportY.l+1&&p.y.h<=supportY.h-1);
             r=lift::clip(r,prior(i,k));
             if(int(r.l)>=y.h-78.f)r.l=max(r.l,nextafterf(y.l+extra,INFINITY));
         }
