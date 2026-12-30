@@ -80,7 +80,7 @@ Notation RO := (LidStep.Ro pool oo (LidReal.Qs lp)).
 Definition posk (m m1 : mem) : Prop := forall d, d = 160 \/ d = 164 \/ d = 168 -> Mem.load Mfloat32 m1 pool (oo + d) = Mem.load Mfloat32 m pool (oo + d).
 
 Lemma st_small : (v_i st0 < 4096)%nat.
-Proof using Is0.
+Proof using All.
   destruct Is0 as (s & <- & I). assert (A : forallb (fun st => Nat.ltb (v_i st) 4096) vm_tab = true) by (vm_compute; reflexivity).
   exact (proj1 (Nat.ltb_lt _ _) (proj1 (forallb_forall _ _) A s I)).
 Qed.
@@ -93,16 +93,16 @@ Proof using Hp Hl Hk0.
 Qed.
 (* a native of NativeVals' table: permissions kept, and only pointers into every closed set stored *)
 Theorem nat_nv : forall m fid bfn fd t m1 vr, JT m -> RedRoom.vt_has fid = true -> Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
-  eval_funcall function_entry2 G m fd [] t m1 vr -> BhvStep.nvB (NvTab.PVr lp m) m m1.
+  eval_funcall function_entry2 G m fd nil t m1 vr -> BhvStep.nvB (NvTab.PVr lp m) m m1.
 Proof using All.
   intros m fid bfn fd t m1 vr (L & C & g & HG & U & N) Hn Hs Hff Hev.
-  set (sg := {| v_s := behavior_data._bhvSparkle; v_i := v_i st0; v_k := [] |}).
+  set (sg := {| v_s := behavior_data._bhvSparkle; v_i := v_i st0; v_k := nil |}).
   assert (Gn : existsb (Pos.eqb (v_s sg)) BhvStep.sp_scripts = false) by (vm_compute; reflexivity).
   assert (HI : ObjInv.INVk lp bm bc oc0 SafeB bco pool oo bcc st0 (Mem.nextblock g) XK sg m).
   { split; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | split; [ exact C | split; [ | split ] ] ].
     - intros (E & _). vm_compute in E. discriminate E.
     - intros _. split; [ exact (fun H => H) | intros A B; exfalso; exact (Nat.lt_irrefl _ (Nat.le_lt_trans _ _ _ A B)) ].
-    - exists g. split; [ left; split; [ intros E; vm_compute in E; discriminate E | exact HG ] | exact (conj (Ple_refl _) (conj U N)) ]. }
+    - exists g. split; [ left; split; [ intros E; rewrite E0 in E; discriminate E | exact HG ] | exact (conj (Ple_refl _) (conj U N)) ]. }
   destruct (RedRoom.vt_in fid Hn) as (r & Hin).
   apply (NvTab.nvB_all lp m m1 SafeB (proj1 (NativeVals.inv_lc lp bm bc oc0 SafeB scrS gsvS bco pool oo bcc st0 _ XK Hco Hp Hcc m sg HI Gn))).
   intros S HS. exact (NativeVals.tab_vals lp H12 Hsq bm bc oc0 SafeB scrS gsvS bco pool oo bcc st0 _ XK Hco Hp Hcc m sg fid r bfn fd t m1 vr HI Gn S HS Hin Hs Hff Hev).
@@ -157,7 +157,7 @@ Proof using All.
     assert (P1 : A (GS.swap pool bcc oo g m1)).
     { apply (own_pc g _ Pg Vg Xg F1 B1 (sw_nv pool bcc oo Ncp _ _ g m m1 U NV B N')).
       { destruct Ac as (a & La & Ra). exists a. split; [ | exact Ra ]. rewrite <- La. symmetry. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U1 (Plt_Ple_trans _ _ _ (Vs _ _ Hp) (proj1 F1))).
-        intros i D. apply (GS.pfr_cur pool bcc oo Ncp). intros [E | (_ & D1)]; [ exact (Ncp (eq_sym E)) | unfold OW.O_CMD, OW.O_ACTION in *; cbn [size_chunk] in D; lia ]. }
+        intros i D. apply (GS.pfr_cur pool bcc oo Ncp). intros [E | (_ & D1)]; [ exact (Ncp (eq_sym E)) | unfold OW.O_CMD, OW.O_ACTION, WMotRWorld.RAW_OFF in *; cbn [size_chunk] in D; lia ]. }
       intros I d Hd.
       assert (Q : forall z', oo + 160 <= z' < oo + 172 -> BhvStep.Pfr pool oo bcc pool z') by (intros z' D; apply (GS.pfr_cur pool bcc oo Ncp); intros [E | (_ & D1)]; [ exact (Ncp (eq_sym E)) | unfold OW.O_CMD in D1; lia ]).
       rewrite <- (Mem.load_unchanged_on_1 _ _ _ _ _ _ U1 (Plt_Ple_trans _ _ _ (Vs _ _ Hp) (proj1 F1))) by (cbn [size_chunk]; intros i D; apply Q; lia).
