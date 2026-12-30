@@ -103,9 +103,9 @@ The left post leads to a real reset at +209.188 on 985 and another launch beyond
 
 ### 7. Skip the pin · 1–2%
 
-After a supplied first bounce on 1601, 215 JP inputs collect the box star with A held. The missing takeoff needs a drop greater than 100. All 1,181 sampled matches for the two landing targets miss at least one ordinary entry requirement.
+A supplied rebound on 1601 leads to the box star in 215 JP inputs with A held. Ordinary takeoffs miss the scheduled landing. In 987 later timings Mario loses steering, and the wall pushes leave him at least 249.163 units too far west.
 
-**Next test**  Intersect the 1601, 1602 and 1606 rebound cuboids with reachable takeoffs before optimizing the flight. Look for a change of action or stored slide direction that can clear the road and still head downhill.
+**Next test**  Look for stretches of road within 500 units below Mario after air update 30. Keep only landings that let him leave the edge again with enough speed and a useful heading toward the box.
 
 [The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [Why the six launches from 1597 miss](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1597) · [Where to spend the first bounce](https://pss-route-wiki.tra38.chatgpt.site/#spot/spent1541) · [Floor 1601 to the box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1601) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [Past the end of the rail on 544](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1584) · [Back in the air after one landing on 1040](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1040) · [A second bounce before wall 1191](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1502) · [The long flight to 1494](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1494) · [Over 1494 and onto the outer rail](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1173) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033) · [Turning in the air off 1025](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1025) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 

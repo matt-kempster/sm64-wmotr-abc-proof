@@ -1262,5 +1262,24 @@
       "docs/spent1541.md",
       "instrumentation/fast-reset/spent1541.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "How much can the rail push Mario east?",
+    "claim": "Start with the flight that needs the least help. Mario is still 452.653 units west of the landing. The two pairs of triangles he could touch can give him at most 203.490 back. Subtract and you get 249.163. He can touch a wall more than once, but the first push moves him away. He has to come back to get another big push.",
+    "scope": "We let Mario use his first bounce on 1601 or 1606, then keep steering until the timer forces freefall on air update 31. The calculator checked 987 landing times near X 1494 on 1541. It identified the walls and bounded the motion between contacts. Rocq checked the six faces in the JP and US geometry and proved the cumulative push limits under those conditions. Even flights that could use all three pairs get at most 224.869 east.",
+    "open": "Mario could land somewhere else, hit a wall that changes his action, or lose part of a movement. The earlier pickup from a supplied rebound lands on update 34. These delayed cases arrive on updates 39 through 45.",
+    "spots": [
+      "spent1541",
+      "f1601",
+      "landing"
+    ],
+    "refs": [
+      "docs/late-1541.md",
+      "proofs/Late1541.v",
+      "proofs/LatePush.v",
+      "instrumentation/fast-reset/latepush.md",
+      "instrumentation/fast-reset/latepush.csv"
+    ]
   }
 ]

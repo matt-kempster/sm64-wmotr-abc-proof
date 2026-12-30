@@ -835,6 +835,16 @@
       "box",
       "Kit",
       "On the 1601 replay, Mario enters this cuboid at X −6400.984, Y −4417.564, Z 5770.740. His feet are 6.436 units above its lower face. The replay begins with a supplied rebound and ends with the box’s star."
+    ],
+    [
+      "f1601",
+      "Pip",
+      "Pause just before Mario leaves the slope. His action says he’s sliding, even with daylight under his shoes. Now watch the vertical speed. In the two supplied tests on 1541 he starts with zero or +37.5. On departure both show zero. That’s the catch with trying to bring extra lift into a remote slide."
+    ],
+    [
+      "spent1541",
+      "Jules",
+      "I’d take the 224.869 figure off the shopping list. The only flights that could use all three pairs of triangles need at least 931.851 east. The cheap flight misses the third pair entirely. We need a different place to land."
     ]
   ],
   "proofs": [

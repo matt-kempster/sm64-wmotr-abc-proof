@@ -118,8 +118,8 @@
         "rail1173",
         "f1025"
       ],
-      "why": "After a supplied first bounce on 1601, 215 JP inputs collect the box star with A held. The missing takeoff needs a drop greater than 100. All 1,181 sampled matches for the two landing targets miss at least one ordinary entry requirement.",
-      "test": "Intersect the 1601, 1602 and 1606 rebound cuboids with reachable takeoffs before optimizing the flight. Look for a change of action or stored slide direction that can clear the road and still head downhill."
+      "why": "A supplied rebound on 1601 leads to the box star in 215 JP inputs with A held. Ordinary takeoffs miss the scheduled landing. In 987 later timings Mario loses steering, and the wall pushes leave him at least 249.163 units too far west.",
+      "test": "Look for stretches of road within 500 units below Mario after air update 30. Keep only landings that let him leave the edge again with enough speed and a useful heading toward the box."
     },
     {
       "id": "via-1184",
