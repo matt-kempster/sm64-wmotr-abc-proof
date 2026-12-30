@@ -561,7 +561,6 @@ proofs/WMotRRequiresA/Unwired/SpinFree.v
 proofs/WMotRRequiresA/LidHold.v
 proofs/WMotRRequiresA/Unwired/LidCensus.v
 proofs/WMotRRequiresA/Unwired/LoadLow.v
-proofs/WMotRRequiresA/Unwired/ChildLow.v
 proofs/WMotRRequiresA/Unwired/TurnWalk.v
 proofs/WMotRRequiresA/LidPlat.v
 proofs/WMotRRequiresA/MarioHold.v
@@ -808,6 +807,11 @@ proofs/WMotRRequiresA/SinkPick.v
 proofs/WMotRRequiresA/SinkTurn.v
 proofs/WMotRRequiresA/SplashRun.v
 proofs/WMotRRequiresA/SplashTurn.v
+proofs/WMotRRequiresA/ChildLow.v
+proofs/WMotRRequiresA/FreshFlt.v
+proofs/WMotRRequiresA/SpawnerRun.v
+proofs/WMotRRequiresA/KidPin.v
+proofs/WMotRRequiresA/SpawnerTurn.v
 proofs/WMotRRequiresA/MarioDryRow.v
 proofs/WMotRRequiresA/MarioLoopJ.v
 proofs/WMotRRequiresA/MarioCall.v
