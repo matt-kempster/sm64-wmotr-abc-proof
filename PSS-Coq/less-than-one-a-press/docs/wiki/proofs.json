@@ -1434,5 +1434,14 @@
     "open": "Find the earlier flight with one bounce already spent. We get a new one only after Mario lands and slides off the edge.",
     "spots": ["returnstar"],
     "refs": ["docs/two-visits.md", "proofs/TwoVisits.v", "instrumentation/fast-reset/second_visit_bounds.csv"]
+  },
+  {
+    "author": "Tess",
+    "title": "Why 128 units of lift can’t buy a 49-unit start",
+    "claim": "The deck is at −4484. Add 49 and you get −4435, the lowest place Mario can start a ground pound for the waiting star. A roll rises 128. For thirteen movements he has enough height. What would let him spend it?",
+    "scope": "Rocq follows the direct action changes in the Japanese and US rollout code. Any number of ordinary wall hits still leaves him rolling. The first exit is a landing stop. Give him any next action and even 48 units of lift. From a local floor he still reaches only −4436. This uses a static landing at or below −3200 and at most 1536 units of progress along positive Z before the attempt.",
+    "open": "The proof assumes no outside interruption. An interaction that changes the action in the air, a higher moving support or a separate source of lift needs a different check.",
+    "spots": ["rollout", "returnstar"],
+    "refs": ["proofs/RolloutExit.v", "docs/two-visits.md", "proofs/PickupWindows.v", "instrumentation/fast-reset/rollout_exit.csv"]
   }
 ]

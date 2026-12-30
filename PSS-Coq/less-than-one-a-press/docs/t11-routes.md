@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[The second rollout after the climb](two-visits.md#can-the-rollout-turn-into-a-ground-pound)** reaches the horizontal target and clears ground-pound startup height. Both JP and US ordinary rollout handlers keep Mario rolling until he lands. The local landing loses the height needed to use Z. All 14,976 fresh Z trials on the two JP returns kept the rollout action. A separate flight into the waiting star remains open.
+
 **Both A histories remain open.** The [wiki overview](https://pss-route-wiki.tra38.chatgpt.site/#verdict) groups all 29 tracked routes and separates prepared pickups from controller arrivals. The [93 excluded schedules](fourth-landing.md) concern four relaunches from the fast arch archive, even with one extra controlled movement under the stated conditions. They do not count as 93 independent routes through PSS.
 
 **[Current box-star overview](box-star-overview.md)** compares T11 with the other finishes. The [new launch area on 1220](aim-launch.md) near Rory’s corner is separate from the eight upper-arch regions below.

@@ -948,6 +948,16 @@
       "returnstar",
       "Jules",
       "I’d keep the comparison with the untouched controller run right beside the 675 successes. Same sticks from the exit, same star on screen, no pickup. All 675 starts got a supplied flight."
+    ],
+    [
+      "rollout",
+      "Pip",
+      "Keep A lit. Dive on 6926 and tap B again on 7093. Pause at 7100. Mario’s right under the star and the game has set the off-floor flag. Tap Z on 7101. Watch the action name while he starts to fall. Still backward rollout. That’s the giveaway."
+    ],
+    [
+      "returnstar",
+      "Jules",
+      "I’d retire the idea that we missed the right instant to press Z during an ordinary roll. The game read every press we tried. The roll never asks about it. A useful counterexample would show the action changing before Mario touches down."
     ]
   ],
   "proofs": [

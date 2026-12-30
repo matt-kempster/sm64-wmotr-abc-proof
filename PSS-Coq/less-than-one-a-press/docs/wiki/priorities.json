@@ -169,7 +169,7 @@
         "returnstar"
       ],
       "why": "A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.",
-      "test": "The rollout breaks the box. Work backward from the landing on 1393 at +257.65. Can the ordinary exit on 1585 lead to a fresh high landing on that pillar with the first bounce spent?"
+      "test": "After breaking the box, aim for freefall at least 49 above the deck or a fresh rebound on 1585. The ordinary second rollout stays in its action until landing. Can the climb supply the fall onto 1393 at +257.65?"
     },
     {
       "id": "brake-1507",
@@ -519,9 +519,9 @@
       },
       {
         "title": "At the yellow box",
-        "done": "The backward rollout breaks the box and leaves the star waiting. Mario gets back to 1585 under controller inputs in both A histories.",
-        "limit": "After supplying the flight into 1393, all 675 tested starts collect with inherited A. The same sticks with A up miss all 675.",
-        "gap": "The bridge from the slow exit on 1585 to a fast landing on the pillar is missing.",
+        "done": "Mario breaks the box and gets back to 1585 with either A history. With A held he climbs to 1412 and rolls back under the star. The second roll peaks 0.484 units from center and 31 too low.",
+        "limit": "The ordinary rollout cannot switch to a ground pound while high. A separate flight supplied above 1393 collects in 675 tests with inherited A. With A up all 675 miss.",
+        "gap": "Reach the star in freefall at least 49 units above the deck, or arrive falling onto 1585 with a bounce left. The climb matches the bounce position with zero vertical speed.",
         "routes": [
           "finish-room"
         ],
@@ -530,6 +530,8 @@
     ],
     "refs": [
       "docs/box-star-overview.md",
+      "docs/two-visits.md",
+      "proofs/RolloutExit.v",
       "docs/t11-routes.md",
       "docs/aim-boxes.md",
       "docs/reset-chain.md",

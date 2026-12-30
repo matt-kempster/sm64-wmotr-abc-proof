@@ -129,7 +129,7 @@ The longer supported approach to the +315.642700 exit narrows to 1041 or 1045 un
 
 A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.
 
-**Next test**  The rollout breaks the box. Work backward from the landing on 1393 at +257.65. Can the ordinary exit on 1585 lead to a fresh high landing on that pillar with the first bounce spent?
+**Next test**  After breaking the box, aim for freefall at least 49 above the deck or a fresh rebound on 1585. The ordinary second rollout stays in its action until landing. Can the climb supply the fall onto 1393 at +257.65?
 
 [The finish platform](https://pss-route-wiki.tra38.chatgpt.site/#spot/rollout) · [The platform lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/stored) · [One ground pound beside the box](https://pss-route-wiki.tra38.chatgpt.site/#spot/onez) · [A second pound from the box top](https://pss-route-wiki.tra38.chatgpt.site/#spot/twoz) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [A slide kick after the break](https://pss-route-wiki.tra38.chatgpt.site/#spot/rebound) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star) · [Break the box and leave](https://pss-route-wiki.tra38.chatgpt.site/#spot/firstvisit) · [Come back for the exposed star](https://pss-route-wiki.tra38.chatgpt.site/#spot/returnstar)
 

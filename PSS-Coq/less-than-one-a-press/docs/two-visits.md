@@ -49,6 +49,28 @@ On **1412** Mario is on his butt. B does nothing useful during that slide. To ro
 
 Single-update B tests on 6835–6842 of the direct return and individual Z tests on the 15 polls following each rollout start left action, position and velocity unchanged. The relevant game functions are `common_slide_action_with_jump`, `stomach_slide_action` and `act_dive_slide` in `mario_actions_moving.c` and both rollout handlers in `mario_actions_airborne.c`. The dry slope sets `INPUT_ABOVE_SLIDE`, which blocks the B rollout even in the stomach and dive slides.
 
+### Can the rollout turn into a ground pound?
+
+**Neither ordinary rollout has a way to hand its height to freefall.** On the backward route, pause after sample 7100. Mario is at (−6384.927, −4356, 5770.478). His feet are 31 units below direct contact, but 79 units above the lowest possible [ground-pound start for the waiting star](pickup-windows.md). The next input is sample 7101. The missing condition is an action that reads Z.
+
+The [JP and US check](../proofs/RolloutExit.v) follows both airborne handlers. It checks generated Clight dispatch, the input fields, calls, direct writes and switch arms. It proves a statement about **every finite sequence of ordinary air-step results** in that projection.
+
+* While Mario stays airborne, neither rollout tests the input field. The falling animation still runs under the rollout action. A normal wall hit calls the horizontal speed setter with zero. Neither event requests a new action.
+* The common airborne check reads the squash bit. Rocq checks that setting the bits for Z pressed and off floor cannot change that test. Being more than 100 units above the floor is enough for the off-floor flag. That flag alone does nothing here.
+* The first direct change must occur on landing. The handler requests `ACT_FREEFALL_LAND_STOP` and returns false. This is a stationary action. At a **later** input check, losing support can reach `ACT_FREEFALL` through the landing checks. Freefall can start a pound with fresh Z and no fresh B. These code paths are distinct.
+* A local landing loses the required height even if we grant an immediate choice of the next action. Within the full exposed-star disk we have Z > 5653. Allow up to 1536 extra positive Z from the landing. Its support then has Z > 4117. On either map, a projected live static floor there at Y ≤ −3200 has Y ≤ −4484. Even granting 48 units of lift gives at best −4436. The start needs at least −4435. The allowances are hypotheses, not engine limits.
+
+The proof uses the ordinary +30 arc with full gravity for timing. Movements 2–14 give at least 49 units of rise. Movements 5–11 clear 100. It assumes no overriding interaction, common cancel, or unmodelled action change through a helper. Air-step results 0–5 exclude the lava-wall case. The static PSS surface groups do not include lava or vertical wind. The exit theorem concerns direct requests in the generated code. It does not execute the whole game. A dynamic high support, an outside interruption or a separate source of lift would require its own argument.
+
+The [replay check](../instrumentation/fast-reset/rollout_exit.py) uses each recorded controller prefix with inherited A. At each height it tries fresh Z on the following sample, with 64 combinations of B, R and the four C buttons and nine raw stick positions. Each trial starts again from that prefix. These are 26 sets of single-input alternatives, not 14,976 independent routes.
+
+| Rollout | Z samples | Starts in the inner square / full disk at sufficient height | Z registered | Off floor | Changed action |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Backward | 7095–7107 | 13 / 13 | 7,488 | 4,032 | 0 |
+| Forward | 6714–6726 | 4 / 6 | 7,488 | 4,032 | 0 |
+
+The [per-sample results](../instrumentation/fast-reset/rollout_exit.csv) distinguish the position before the press from the action afterward. These are JP game-model checks. The remaining useful targets are a flight already in a Z-capable action at Y ≥ −4435, or a separate bounce into the direct pickup region.
+
 ### Both 1585 rebound regions are reachable on the ground
 
 | Branch | Sample | Position | Signed speed | Vertical velocity |
@@ -63,7 +85,7 @@ Independent JP emulator replays matched the model and opening reference for all 
 
 ### What the new exclusions cover
 
-[TwoVisits.v](../proofs/TwoVisits.v) connects the existing rollout arc, [full star contact test](pickup-windows.md) and generated JP and US collision data. The selected audit passed including assumptions and integration (187/187 modules).
+[TwoVisits.v](../proofs/TwoVisits.v) connects the existing rollout arc, [full star contact test](pickup-windows.md) and generated JP and US collision data. The selected audit including RolloutExit passed the build, proof-hole, link, assumption and integration checks (188/188 modules).
 
 * **Ordinary rollout.** At most 128 units of rise from +30, so takeoff must be at Y −4453 or higher. On the deck the best possible feet height is −4356. No change of timing or horizontal direction on that ordinary arc can compensate.
 * **Elevated takeoff.** Every upward static triangle at a projected height strictly between −4484 and −3057 passes the steepness comparison for sliding. The exact level data leave no intermediate flat ledge. This statement concerns correctly matched static floors. It does not assert that every movement action applies the slope check.
@@ -72,7 +94,7 @@ Independent JP emulator replays matched the model and opening reference for all 
 
 The [rail calculator](../instrumentation/fast-reset/return_rails.py) separately checks a single grounded step into the nearby charging rails. For projected origins at or below −3938 with each horizontal coordinate changing by at most 80, the height gaps to 981/982 and 1131/1133 are at least 91.59 and 84.78 respectively. Both exceed ordinary 78-unit floor admission, even allowing two units of slack. This is a rational clipping calculation, separate from Rocq. It does not exclude a launch with lift or a longer displacement.
 
-The missing ingredient at 1585 is an incoming **fall**, while the deck route needs a source of lift or a change into a Z-eligible action above the deck. The working pillar return remains a separate route.
+The missing ingredient at 1585 is an incoming **fall**. At the deck, target an approach already in freefall while high enough for Z, or a separate source of lift. The local rollout itself cannot provide that transition. The working pillar return remains a separate route.
 
 ## Visit two, from a supplied descent to a real pickup
 
@@ -126,10 +148,10 @@ Work backward from the actual landing on 1393. The most useful measurable target
 
 ## Reproduce
 
-Run the PSS pipeline in Ubuntu with the usual cap. The audit checked both named theorems, the allowed foundations, and all 186 modules in the main import closure.
+Run the PSS pipeline in Ubuntu with the usual cap to check the main boundary and both return results.
 
 ```bash
-OCAMLRUNPARAM=o=35 bash pipeline/discipline-check.sh --build-timeout 600 --assumption-timeout 240 PSS.Proofs.MainTheorem pss_speed_boundary PSS.Proofs.TwoVisits two_visits_checked
+OCAMLRUNPARAM=o=35 bash pipeline/discipline-check.sh --build-timeout 600 --assumption-timeout 240 PSS.Proofs.MainTheorem pss_speed_boundary PSS.Proofs.TwoVisits two_visits_checked PSS.Proofs.RolloutExit rollout_exit_checked
 ```
 
 From the PSS project on Windows with the existing local JP runtime and movie, use the following PowerShell commands.
@@ -142,6 +164,7 @@ $src = 'instrumentation/fast-reset'
 & $py -B "$src/first_visit_window.py" $movie
 & $py -B "$src/second_visit.py" $movie --grid
 & $py -B "$src/return1412.py" $movie
+& $py -B "$src/rollout_exit.py" $movie
 & $py -B "$src/return_rails.py" ../../../build/pss-tyler/corner-study/surfaces
 python -B "$src/two_visits.py"
 ```

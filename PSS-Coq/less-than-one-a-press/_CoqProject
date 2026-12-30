@@ -192,4 +192,5 @@ proofs/FourLanding.v
 proofs/PickupWindows.v
 proofs/TwoVisits.v
 proofs/Uphill.v
+proofs/RolloutExit.v
 proofs/MainTheorem.v

@@ -340,12 +340,16 @@
     "author": "Kit",
     "group": "finish",
     "verdict": "reachable",
-    "intro": "The backward rollout breaks the box from a normal course entry. Head over to Break the box and leave for the inputs. A second trip would let us come back for the star.",
+    "intro": "Mario returns for the star he left behind. After climbing to floor 1412 he slides down, dives and rolls backward under it. At the top of the roll he’s less than half a unit from the center in a view from above.",
     "need": "From level ground B starts a recovery with upward speed 30. The eight rising movements add up to 128 units. With the full standing hitbox Mario can reach 288 above the floor.",
-    "found": "The bottom of the settled star is 319 above the platform. That leaves a gap of 31 even though the box starts 14 below the top of this reach.",
-    "gap": "Rollout and jump kick cannot go directly into ground pound. The height calculation covers the ordinary flat recovery. An edge or a change of action would need its own check.",
+    "found": "From the side, the gap is clear. His head stops 31 units below the star. A ground pound could supply the missing lift. The Japanese game registered 14,976 fresh Z presses across two returns with A held. He stayed in the roll every time.",
+    "gap": "An ordinary wall hit kills horizontal speed. Mario keeps rolling until he lands. By then he’s too low to start a ground pound from the deck. A return in freefall at least 49 units above the platform would give him a chance.",
     "talk": "A gap of 31 units sounds small enough to bridge with one more kick. There’s a snag in the order of events. Neither a rollout nor a jump kick can lead straight into a ground pound.",
     "refs": [
+      "docs/two-visits.md",
+      "proofs/RolloutExit.v",
+      "instrumentation/fast-reset/rollout_exit.csv",
+      "instrumentation/fast-reset/rollout_exit.py",
       "README.md",
       "docs/t11-routes.md"
     ],
@@ -368,7 +372,12 @@
       [
         "star",
         "restricted",
-        "The standard flat rollout falls 31 units short of the settled star."
+        "The flat rollout falls 31 short. Neither rolling direction offers a midair switch to a ground pound in the ordinary handler."
+      ],
+      [
+        "returnstar",
+        "conditional",
+        "A separate return from a supplied flight onto the pillar reaches the star after a bounce on 1585."
       ]
     ]
   },
