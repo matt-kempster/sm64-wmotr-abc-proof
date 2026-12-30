@@ -253,13 +253,16 @@ Proof.
       revert HZ HB HK VSk B0 B1 B2 B3 B4 B5 B6 B7 B8. generalize (c 3 * s) as BB. generalize (224 * c 3) as KK. intros KK BB HZ HB HK VSi B0 B1 B2 B3 B4 B5 B6 B7 B8.
       revert Hp Hw LX LY LZ. generalize (O + 4 + 6 * i) as p. generalize (6 * i) as w. generalize (nv - i) as kk. intros kk w p Hp Hw LX LY LZ.
       revert C0 C1 C2 Bt0 Bt1 Bt2 E0 E1 E2. generalize (c 0) as c0. generalize (c 1) as c1. generalize (c 2) as c2. intros c2 c1 c0 C0 C1 C2 Bt0 Bt1 Bt2 E0 E1 E2.
+      repeat gor1. vtx BB KK c0 VSi.
       repeat gor1.
- vtx BB KK c0 VSi. repeat gor1. vtxy BB KK c1 VSi ty y HZ. repeat gor1. vtx BB KK c2 VSi.
+      vtxy BB KK c1 VSi ty y HZ.
+      repeat gor1.
+      vtx BB KK c2 VSi.
       split; [ reflexivity | ]. exists z, z0, z1.
       split; [ assumption | split; [ kept | split; [ kept | split; [ assumption | split; [ assumption | split; [ assumption | split; [ assumption | split; [ intros Q; unfold later in *; repeat match goal with K : c 3 <= 1 -> _ |- _ => specialize (K Q) end; split; [ assumption | split; assumption ] | split ] ] ] ] ] ] ] ].
       { repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. frs; (split; [ reflexivity | lia ]). }
       change (Int.signed (Int.repr 1)) with 1. replace (p + 2 * 1 + 2 * 1 + 2 * 1) with (p + 6) by lia. replace (w + 2 * 1 + 2 * 1 + 2 * 1) with (w + 6) by lia. known. }
-    clear L L0 L1 L2 L3 L4 L5 L6 L7 T0 T1 T2 LX LY LZ.
+    clear L L0 L1 L2 L3 L4 L5 L6 L7 T0 T1 T2 LX LY LZ HZ HZ2 B0 B1 B2 B3 B4 B5 B6 B7 B8 Bt0 Bt1 Bt1' Bt2 VSi SX SY SZ.
     intros o Lt mm' (-> & z0 & z1 & z2 & K0 & K1 & K2 & R0 & R1 & R2 & HY & VBn & F5 & Sb). stp. exists (i + 1). split; [ lia | ].
     split; [ eapply fr_trans; [ exact F4 | eapply fr_impl; [ | exact F5 ]; intros b z _ (-> & Hz); split; [ reflexivity | lia ] ] | ].
     split; [ split; [ | split ] | ].
@@ -275,8 +278,11 @@ Proof.
       + pose proof (FYi Q FL i' ltac:(lia)) as Lz. destruct (VT i' 1 ltac:(lia) ltac:(lia)) as (z & Lz' & _). rewrite Lz' in Lz. rewrite <- Lz.
         apply (fr_keep _ _ _ _ _ _ _ F5 Lz'). cbn [size_chunk]. intros q0' Hq (_ & Q'). clear - Hq Q' Ni Hi2. lia.
     - intros i' Hi2. destruct (Z.eq_dec i' i) as [-> | Ni].
-      + exists z0, z1, z2. pose proof (Hc 0 ltac:(lia)). pose proof (Hc 1 ltac:(lia)). pose proof (Hc 2 ltac:(lia)).
-        split; [ exact K0 | split; [ exact K1 | split; [ exact K2 | ] ] ]. unfold s16. split; [ lia | split; [ lia | split; [ lia | exact (VBz _ _ _ VBn) ] ] ].
+      + assert (SS : s16 z0 /\ s16 z1 /\ s16 z2).
+        { pose proof (Hc 0 (conj (Z.le_refl 0) eq_refl)) as C0. pose proof (Hc 1 (conj Z.le_0_1 eq_refl)) as C1. pose proof (Hc 2 (conj Z.le_0_2 eq_refl)) as C2.
+          clear - C0 C1 C2 R0 R1 R2 Hr. unfold s16. repeat split; lia. }
+        destruct SS as (SS0 & SS1 & SS2). exists z0, z1, z2.
+        exact (conj K0 (conj K1 (conj K2 (conj SS0 (conj SS1 (conj SS2 (VBz _ _ _ VBn))))))).
       + destruct (VBi i' ltac:(lia)) as (a & b & d & La & Lb & Ld & Q). exists a, b, d.
         split; [ | split; [ | split; [ | exact Q ] ] ]; (eapply fr_keep; [ exact F5 | eassumption | ]; cbn [size_chunk]; intros q0' Hq (_ & Q'); clear - Hq Q' Ni Hi2; lia).
     - replace (O + 4 + 6 * (i + 1)) with (O + 4 + 6 * i + 6) by lia. replace (6 * (i + 1)) with (6 * i + 6) by lia.
