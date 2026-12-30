@@ -26,15 +26,23 @@ bool crop1597(Step &p,float gap){
     return true;
 }
 
+#ifdef PSS_INCOMING1597_LIBRARY
+bool compatibleDrop(Step local,Step before,Step after,int floor);
+#endif
 bool check1597(M t0,int age,int q,float r,int yaw,float dv,bool loud,int lag=-1,int fl=-65536,int fh=65536){
     auto [x,y,z,s,a,id]=t0;
-    assert(id==1597&&ts[id].floor(int(x),int(z))==y);
+    assert(ts[id].floor(int(x),int(z))==y);
     Step p{{x-r,x+r},{1e6,-1e6},{z-r,z+r}};
+#ifndef PSS_INCOMING1597_LIBRARY
+    assert(id==1597);
     assert(int(p.x.l)>=5152&&int(p.x.h)<=5192&&int(p.z.l)>=5272&&int(p.z.h)<=5312);
+#else
+    assert(id==1597||id==1599);
+#endif
     for(int i=int(p.x.l);i<=int(p.x.h);i++)
     for(int j=int(p.z.l);j<=int(p.z.h);j++){
-        if(!ts[1597].contains(i,j))continue;
-        float h=ts[1597].floor(i,j);
+        if(!ts[id].contains(i,j))continue;
+        float h=ts[id].floor(i,j);
         p.y=hull(p.y,I(h-79.02f,h+.01f));
     }
     // The contact point may be up to one truncated cell plus 78 below
@@ -82,6 +90,9 @@ bool check1597(M t0,int age,int q,float r,int yaw,float dv,bool loud,int lag=-1,
     }
     auto drop=[&](Step d){
         if(!crop1597(d,100))return false;
+#ifdef PSS_INCOMING1597_LIBRARY
+        Step after=d;
+#endif
         if(!undo(d,60,50)||!undo(d,30,24))return false;
         Step region{d.x+I(-130,130),d.y+I(-1,1),d.z+I(-130,130)};
         if(loud){
@@ -119,6 +130,9 @@ bool check1597(M t0,int age,int q,float r,int yaw,float dv,bool loud,int lag=-1,
                 float h=t.floor(i,j);
                 if(h>high)high=h,face=f;
                 if(d.y.l-1<=h&&h<=d.y.h+1){
+#ifdef PSS_INCOMING1597_LIBRARY
+                    if(lag>=0&&!compatibleDrop({I(i,i+1)+dx,I(h-1,h+1),I(j,j+1)+dz},d,after,f))continue;
+#endif
                     if(lag<0){
                         printf(" residual radius%.0f age%d q%d on %d from (%d,%d) to",r,age,q,f,i,j);
                         d.show();puts("");
@@ -190,6 +204,7 @@ bool withFacing(M target,int r,int age,int q,int lag){
     return false;
 }
 
+#ifndef PSS_INCOMING1597_LIBRARY
 int main(){
     setup();indexCeilings();
     M target{5172.88232f,-256.815063f,5292.66064f,309.850006f,30208,1597};
@@ -223,3 +238,4 @@ int main(){
         assert(!open[k]);
     }
 }
+#endif

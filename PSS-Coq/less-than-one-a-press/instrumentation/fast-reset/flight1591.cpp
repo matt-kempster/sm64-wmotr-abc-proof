@@ -268,6 +268,7 @@ bool forward(int cut,int width,bool verbose,bool wide) {
     abort();
 }
 }
+#ifndef PSS_FLIGHT1591_LIBRARY
 int main(int argc,char**argv){
     using namespace flight1591;
     setup();initY();
@@ -284,3 +285,4 @@ int main(int argc,char**argv){
         printf("cut %d %s\n",cut,open?"open":"excluded");
     }
 }
+#endif
