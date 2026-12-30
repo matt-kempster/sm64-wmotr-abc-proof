@@ -817,6 +817,7 @@ proofs/WMotRRequiresA/ObjStepRun.v
 proofs/WMotRRequiresA/ObjStepGlb.v
 proofs/WMotRRequiresA/ObjNat.v
 proofs/WMotRRequiresA/OutVals.v
+proofs/WMotRRequiresA/FloorSame.v
 proofs/WMotRRequiresA/SplashRun.v
 proofs/WMotRRequiresA/SplashTurn.v
 proofs/WMotRRequiresA/ChildLow.v
