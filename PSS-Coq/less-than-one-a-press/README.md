@@ -4,6 +4,8 @@ Can Mario break the box and take its star with less than one A press?
 
 **[Box-star evidence overview](docs/box-star-overview.md)** compares controller routes, pickups from supplied states, Rocq exclusions and calculator bounds. Both A histories remain open.
 
+**[Can Mario get 60 units of height and use Z?](docs/deck-pound.md)** The recorded 1601 continuation is in freefall 66.436 units above the platform when Z becomes useful. It starts from a supplied rebound. On the controller-only pass, the grounded butt slide requires a fresh A press to jump. The timer cannot switch an airborne slide to freefall inside the pickup region with ordinary static floor selection.
+
 **[Where can the +259.493 rebound come from?](docs/aim-launch.md)** A new strip on 1220 can reproduce the recorded 1585 rebound via 894 alone. Nine whole cells work with a supplied slide. On 1541, 855 projected fast visits match working positions but face −4196. Even granting a fresh aligned slide and immediate takeoff leaves them over 361 units past the target Z by air movement 16. The controller-only pickup remains open.
 
 **[Can 1220 feed a working rebound on 1585?](docs/back1585.md)** The left arch already reaches one of the eight boxes with controller inputs. Mario is braking there at +272.800. Five boxes yield calculated bounces from supplied slides. All 865,362 sampled bounces in the main sweep fall in a range where Rocq excludes a timer switch over a non-void floor under the checked motion bounds. The independent wall and distance calculation also leaves at least 49.895 units along Z to the full pickup disk. The successful supplied 1601 route passes the same backward test.

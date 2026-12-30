@@ -6,12 +6,14 @@
 
 ## What can he do on the platform?
 
+The [height and Z check](deck-pound.md) gives exact movement windows for the ordinary arcs, tests the live input branches in JP and US Clight and compares the pass to a recorded successful freefall from a supplied rebound.
+
 | Candidate | Best height or movement in this test | What stops it |
 |---|---|---|
-| Jump kick | Rises 60, reaching −4424 | The kick has no direct airborne switch to ground pound. |
+| Jump kick or grounded speed dive | Rises 60, reaching −4424 | Neither has a direct airborne switch to ground pound or freefall. |
 | Forward or backward rollout | Rises 128, reaching −4356 | Can hit the box from below. Still 31 short of the settled star, and the rollout ignores Z. |
 | Ordinary airborne butt slide with one rebound | Rises at most 32, reaching −4452 | Misses the low target by 28 even if we grant immediate Z. |
-| Slide kick with or without a rebound | Rises at most 42 in the room calculator | Misses by 18. The first rebound also resets its timer. |
+| Slide kick with or without a rebound | Rises at most 42 under the [proved deck bounds](../proofs/DeckPound.v) | Misses by 18. The first rebound also resets its timer. |
 | Punch off the edge carrying +26 upward speed | Freefall accepts Z. Height works on updates 3–11 | The nearest drop requires over 203 units inward. The stationary punch screen allows at most 186.270. |
 
 The [edge calculator](../instrumentation/fast-reset/near_lip.md) checked 5,921,272 finish-room floor queries. The nearest drop over 100 is at integer X −6385, Z 6090. In the proof I gave Mario extra room for truncation. He still needs over 201 along one axis. The fixed-facing steering model gives less than 201 in eleven movements. It allows forward help up to 10 initially and grants every direction in a slightly enlarged analog stick circle. A faster release moving outward with the same outward facing has no initial forward help on that axis. A wall correction, a facing change, a closer drop or an inward release outside these bounds needs a separate check.

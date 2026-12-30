@@ -35,6 +35,7 @@ From PSS.Proofs Require Import Climb1244 Rebound14 Launch1597 Flight1591 Direct1
 From PSS.Proofs Require Import NearFinish.
 From PSS.Proofs Require Import Back1585.
 From PSS.Proofs Require Import AimLaunch.
+From PSS.Proofs Require Import DeckFloor DeckPound.
 From PSS.Proofs Require Import BoxStar.
 Import PSSGround.
 Local Open Scope R_scope.
@@ -199,6 +200,8 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  DeckPound.boundary /\
+  DeckFloor.boundary /\
   AimLaunch.boundary /\
   Back1585.boundary /\
   RoadPoll.boundary /\
@@ -310,6 +313,8 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact deck_pound_checked|].
+  split; [exact deck_floor_checked|].
   split; [exact aim_launch_checked|].
   split; [exact back1585_checked|].
   split; [exact road_poll_checked|].

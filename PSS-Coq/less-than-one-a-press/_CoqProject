@@ -169,4 +169,6 @@ proofs/LatePush.v
 proofs/RoadPoll.v
 proofs/Back1585.v
 proofs/AimLaunch.v
+proofs/DeckFloor.v
+proofs/DeckPound.v
 proofs/MainTheorem.v
