@@ -68,10 +68,19 @@ Notation sd_nf := (ObjStepRun.sd_nf Sd Pd).
 Notation sd_tab := (ObjStepRun.sd_tab Sd Tsd).
 Notation sd_nsp := (ObjStepRun.sd_nsp Sd Pd).
 Notation sd_fam := (ObjStepRun.sd_fam Sd Ld Nsk).
+
+Notation DWA l := (l lp H12 Hsq bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 bco pool bcc k0 Hco Hp Hcc Hk0 S0 Sd Tsd Ssd P0 Pd L0 Ld C12 Cpb Nsk Nfl ls hd) (only parsing).
+Notation scr_s := (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)).
+Notation Xb := (fun b => exists id, In id ObjGlob.xg /\ Genv.find_symbol G id = Some b).
+Notation R2 := (Flocq.IEEE754.Binary.B2R 24 128).
 Notation NCs := (Genv.find_symbol G surface_collision._gNumCalls).
 Notation cut := ObjExit.cut.
 
 (* ---- 1. two memories, cut ---- *)
+Lemma and_r : forall A B C : Prop, (B <-> C) -> (A /\ B <-> A /\ C).
+Proof using. clear. tauto. Qed.
+Lemma and_t : forall A B : Prop, A -> (B <-> A /\ B).
+Proof using. clear. tauto. Qed.
 Definition nvN (N : block) (Q : block -> Prop) (m m' : mem) : Prop :=
   (forall b o k p, Plt b N -> (Mem.perm m' b o k p <-> Mem.perm m b o k p))
   /\ (forall b o, Plt b N -> Mem.perm m' b o Cur Readable -> ZMap.get o ((Mem.mem_contents m') !! b) <> ZMap.get o ((Mem.mem_contents m) !! b) ->
@@ -86,13 +95,13 @@ Proof using.
   intros N m m' P U L. constructor.
   - apply Ple_refl.
   - intros b o k p HP V. unfold Mem.valid_block in V. rewrite ObjExit.cut_nb in V. rewrite !ObjExit.cut_perm.
-    pose proof (Mem.unchanged_on_perm _ _ _ U b o k p (conj V HP) (Plt_Ple_trans _ _ _ V L)). tauto.
+    exact (and_r _ _ _ (Mem.unchanged_on_perm _ _ _ U b o k p (conj V HP) (Plt_Ple_trans _ _ _ V L))).
   - intros b o HP R. apply ObjExit.cut_perm in R as (V & R). exact (Mem.unchanged_on_contents _ _ _ U b o (conj V HP) R).
 Qed.
 Lemma cut_nv : forall N Q m m', nvN N Q m m' -> BhvStep.nvB Q (cut N m) (cut N m').
 Proof using.
   intros N Q m m' (A & B). split.
-  - intros b o k p V. rewrite ObjExit.cut_nb in V. rewrite !ObjExit.cut_perm. pose proof (A b o k p V). tauto.
+  - intros b o k p V. rewrite ObjExit.cut_nb in V. rewrite !ObjExit.cut_perm. exact (and_r _ _ _ (A b o k p V)).
   - intros b o V R D. rewrite ObjExit.cut_nb in V. apply ObjExit.cut_perm in R as (_ & R). exact (B b o V R D).
 Qed.
 
@@ -100,13 +109,13 @@ Definition DN (N : block) (m : mem) : Prop := Ple N (Mem.nextblock m) /\ dwp (cu
 Lemma cut_eq : forall N m, Ple N (Mem.nextblock m) -> BhvStep.nvB (fun _ => False) (cut N m) m.
 Proof using.
   intros N m L. split; [ | intros b o _ _ D; exfalso; exact (D eq_refl) ].
-  intros b o k p V. rewrite ObjExit.cut_nb in V. rewrite ObjExit.cut_perm. tauto.
+  intros b o k p V. rewrite ObjExit.cut_nb in V. rewrite ObjExit.cut_perm. exact (and_t _ _ V).
 Qed.
 Lemma dn_in : forall m, dwp m -> DN (Mem.nextblock m) m.
 Proof using All.
   intros m D. split; [ apply Ple_refl | ]. apply (DWA ObjStepRun.dw_sfr m _ D).
-  - constructor; [ apply Ple_refl | | intros; reflexivity ]. intros b o k p _ V. rewrite ObjExit.cut_perm. unfold Mem.valid_block in V. tauto.
-  - split; [ | intros b o _ _ X; exfalso; exact (X eq_refl) ]. intros b o k p V. rewrite ObjExit.cut_perm. tauto.
+  - constructor; [ apply Ple_refl | | intros; reflexivity ]. intros b o k p _ V. rewrite ObjExit.cut_perm. exact (and_t _ _ V).
+  - split; [ | intros b o _ _ X; exfalso; exact (X eq_refl) ]. intros b o k p V. rewrite ObjExit.cut_perm. exact (iff_sym (and_t _ _ V)).
 Qed.
 Lemma dn_out : forall N m, DN N m -> dwp m.
 Proof using All.
