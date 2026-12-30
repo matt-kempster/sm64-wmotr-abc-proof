@@ -251,12 +251,12 @@ Section COIN.
     assert (Lg : Mem.load Mint32 g pool (oc + OW.O_PARENT) = Some (OW.slot_v pool j)).
     { rewrite <- Lw. symmetry. apply (CS.gl_pool lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st g m0 Mint32 k 104 HJ); cbn [size_chunk]; lia. }
     pose proof (HPM g la rs k j HP Sl Rg0 Hin Rk Hj Lg) as NM.
-    pose proof (proj1 (proj2 (proj2 (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) k Hin))) Rk j Hj Lg) as NH.
+    pose proof (proj1 (proj1 (proj2 (proj2 (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) k Hin))) Rk j Hj Lg)) as NH.
     destruct (CS.jsg_put lp H12 bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st Hst0 Hst HXt g m0 Mint32 pool (j * OW.OSZ + 244) (Vint i) m3 HJ)
       as (g3 & _ & J3 & _); [ | | exact S3 | ].
     - left. split; [ reflexivity | exists j, 244 ]. cbn [size_chunk]. repeat split; lia.
     - intros g1 Sg. exact (CoinMid.par_mid lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv pool Hp g g1 j 244 Mint32 i Hj
-        (or_intror (conj (or_introl eq_refl) eq_refl)) Sg HP eq_refl eq_refl NM (proj1 NH)).
+        (or_intror (conj (or_introl eq_refl) eq_refl)) Sg HP eq_refl eq_refl NM NH).
     - destruct (bf g3 m3 J3) as (ty3 & B3'). exists g3, m3, ty3. split; [ exact J3 | split; [ exact B3' | ] ].
       assert (ty3 = ty) as ->; [ | exact H3 ].
       destruct B3' as (_ & _ & _ & _ & L3 & _). rewrite (Mem.load_store_other _ _ _ _ _ _ S3) in L3; [ rewrite B5 in L3; injection L3 as <-; reflexivity | ].

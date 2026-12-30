@@ -939,8 +939,6 @@ Section HeightLinked12.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
     Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
-  Lemma HSafeB_snd : forall b, Genv.find_symbol (lp_ge lp) SM64.Generated.audio_external._sSoundRequests = Some b -> ~ SafeB b.
-  Proof. intros b Hs Hb. pose proof (proj1 HSafeB_syms _ b Hs Hb) as E. vm_compute in E. discriminate E. Qed.
   (* OPEN, THE TURNS: for TurnTab.turn_scripts outside MarioDryRow.done_turns, the WHOLE update is assumed, from the
      memory where cur_obj_update starts, with the invariant and the lid rule's facts there. Why not
      per native call: those facts are not known there, and the per-call rows were FALSE without
@@ -957,13 +955,13 @@ Section HeightLinked12.
     @ObjStep.ter_row_nt lp ClearKeep.pf_on bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_on) f.
   Proof.
     intros f Tf.
-    exact (ObjStep.ter_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv HSafeB_snd f Tf Hobj_cou_t).
+    exact (ObjStep.ter_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv HSafeB_syms f Tf Hobj_cou_t).
   Qed.
   Lemma obj_step_nonterrain : mario_hole lp bm MWF Phi -> forall f, ObjStep.two f ->
     @ObjStep.step_row_nt lp ClearKeep.pf_off bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_off) ObjLoop.nt_ls f.
   Proof.
     intros Hh f Tf.
-    exact (ObjStep.step_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv HSafeB_snd _ f Tf
+    exact (ObjStep.step_f lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv HSafeB_syms _ f Tf
              (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) (Hobj_cou_nt Hh)).
   Qed.
   Lemma obj_ctr_linked12 : forall {pf : ClearKeep.PFlag} m b c m', Pobjl m ->

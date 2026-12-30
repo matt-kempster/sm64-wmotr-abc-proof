@@ -44,7 +44,7 @@ Most important first.
    - an object that runs `bhvCannon` also has that behavior pointer, so its action 6 is within its own table.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
-   update (3 native call sites, 8 scripts' whole updates, and one fact about Mario's particle flags), and the camera's effect on Mario's
+   update (8 scripts' whole updates, and one fact about Mario's particle flags), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
@@ -90,7 +90,7 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (3 call sites; 8 scripts are in the next row, and Mario's update is proved from it) | 0.7, 0.3 |
+| `Hobj_cou_t`, `Hobj_cou_nt` | Each open native call of an object's update keeps the invariant, including "coin #2 is uncollected" (no call site is left: `TurnTab.row_sites` is empty; 8 scripts are in the next row, and Mario's update is proved from it) | 0.7, 0.3 |
 | `Hobj_turns` | The **whole update** of 8 scripts keeps the invariant: the exclamation box, the cannon lid, the walking 1-Up, the 1-Up in the pole and its spawner, the wing cap, the water splash and the bob-omb buddy. And **no particle bit of water** (`mario_dry`): Mario's action code, called in his own update, returns none of the bits 32, 64, 256, 4096 | 0.7 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
@@ -336,8 +336,8 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   invariant does not hold for the objects three of them spawn, and pins the height of the fourth's. Why believed: WMotR has no water box, so the water level is
   -11000; and only six functions can set the bits (`PfDry.wat_census`), each for water, a swimming action, the
   credits or the fall after a star grab. It is not proved. The rest of Mario's update is.
-- **`native_res_on`**: 3 call sites (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`) where a behavior
-  script calls a C function that needs its own proof. Of the 17 open sites (`NativeSweep.open_counts`), 12
+- **`native_res_on`**: the call sites where a behavior script calls a C function that needs its own proof. None is left
+  (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`), so the row asks nothing more. Of the 14 open sites (`NativeSweep.open_counts`), 12
   belong to Mario and the 8 scripts above, and 2 to the normal cap, a script that no listed object runs (`TurnTab.never_scripts`, by
   the lid rule), which needs no row. The hard obligations, here and in `Hobj_turns`:
   - One function must still be shown to spawn no star: the exclamation box (of the four in
@@ -351,6 +351,8 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     Nor is Mario the parent of a coin formation's spawner (`ObjWorld.fix_at`), which writes into its parent.
     `ObjWorld.fix_at` also says that an object running Mario's script has his behavior pointer, so a search by
     behavior never returns his slot.
+  - The pole's init, the coin formation's loop and the 1-Up's loop are proved (`PoleSlot`, `FormNat`, `UpNat`). The pole's was
+    false while its slot's hitbox words could hold any pointer mid-update; `ObjInv.PPk` excludes that.
   - The cannon base's call is proved: it keeps its action inside its table and stays on its listed positions,
     the small x/z shake included. For an object running `bhvCannon` with the exclamation box's behavior
     pointer (6 actions, not 7) it was false; `ObjWorld.fix_at` excludes that.
