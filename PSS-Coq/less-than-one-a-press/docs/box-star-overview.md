@@ -6,6 +6,8 @@ The central issue is getting **position, velocity, facing and action on the same
 
 ## How close are we?
 
+**[The climb and the rails](climb-height.md).** The controller peak remains Y −3940.996 after the box break. The ordinary return-flight limits apply to road positions through Y −3815. A clean zero-lift flight from that road cannot land directly on any of eight nearby rail triangles under the stated movement bounds. A separate ledge query beside wall 783 can pass the height check with Mario’s feet just over the road. Both tested climbs are still grounded there.
+
 **[After the climb, Mario can use Z while rising](return-freefall.md).** Both stair corners give a controller-only punch into freefall with +26 vertical speed. Releasing inherited A before the punch is essential on this line. Even with freely changing headings, the ordinary release needs over 201 units of inward travel on one axis and can cover at most 199.1 under the stated bounds. The new JP/US map check also rules out an ordinary drop from the lower road onto live support within the corrected quarter-step limit. Reaching the waiting star by a different mechanism remains open.
 
 The [private wiki overview](https://pss-route-wiki.tra38.chatgpt.site/#verdict) groups all [29 tracked routes](route-priorities.md) by what still has to happen. They share walls, techniques and endings. Their estimates cannot be added, and they do not exhaust the possible input histories. One uninterrupted pickup would settle the positive question for its A history. A negative answer would require excluding every reachable way of breaking the box and collecting its star, including pickups outside the known cuboids.

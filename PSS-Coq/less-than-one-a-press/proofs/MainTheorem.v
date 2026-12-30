@@ -57,6 +57,8 @@ From PSS.Proofs Require Import Uphill.
 From PSS.Proofs Require Import RolloutExit.
 From PSS.Proofs Require Import ReturnStar.
 From PSS.Proofs Require Import ClimbRoad.
+From PSS.Proofs Require Import ClimbPeak.
+From PSS.Proofs Require Import ClimbLedge.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -262,6 +264,8 @@ Theorem pss_speed_boundary :
   RolloutExit.boundary /\
   ReturnStar.boundary /\
   ClimbRoad.boundary /\
+  ClimbPeak.boundary /\
+  ClimbLedge.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -399,6 +403,8 @@ Proof.
   split; [exact rollout_exit_checked|].
   split; [exact return_star_checked|].
   split; [exact climb_road_checked|].
+  split; [exact climb_peak_checked|].
+  split; [exact climb_ledge_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].

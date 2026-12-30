@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Wall-assisted climb after the box break](climb-height.md)** reaches Y −3940.996 on the east and −4026.228 on the west. Even a climb to Y −3815 stays within the ordinary return bounds on the road. A ledge grab onto 981 or 1133 passes the local height test in two cells. Neither climb reaches those cells in the required airborne action.
+
 **[Rising freefall after 1412](return-freefall.md)** works at both corners of the top stair. A punch releases +26 after inherited A is let go. Z works and Mario clears the star’s lower Y threshold. The horizontal gap rules out ordinary punch steering under the verified bounds. The closest tested high freefall is 471.472 from the center.
 
 **[The second rollout after the climb](two-visits.md#can-the-rollout-turn-into-a-ground-pound)** reaches the horizontal target and clears ground-pound startup height. Both JP and US ordinary rollout handlers keep Mario rolling until he lands. The local landing loses the height needed to use Z. All 14,976 fresh Z trials on the two JP returns kept the rollout action. A separate flight into the waiting star remains open.

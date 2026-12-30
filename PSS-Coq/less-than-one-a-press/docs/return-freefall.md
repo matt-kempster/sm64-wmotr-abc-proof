@@ -1,5 +1,7 @@
 # Can we bring the exposed star within reach after climbing to 1412?
 
+**[Extension to the next bends](climb-height.md)** covers road departures through Y −3815 outside the eight rail triangles. The ordinary flight limits below still hold there. The live-support drop result extends with a 440-unit limit on corrected positive Z. The 500-unit limit still holds for the lower region. The new airborne check distinguishes ordinary rail landings from ledge grabs.
+
 **The stair punch gets Mario high enough, in freefall, with Z available. He misses horizontally.** The ordinary edge return is excluded under the bounds below. No uninterrupted controller run from the climb has collected the box’s star. We have no global disproof covering other routes.
 
 ## What counts as collecting?
