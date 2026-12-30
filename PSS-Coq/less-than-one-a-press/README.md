@@ -4,6 +4,8 @@ Can Mario break the box and take its star with less than one A press?
 
 **[Box-star evidence overview](docs/box-star-overview.md)** compares controller routes, pickups from supplied states, Rocq exclusions and calculator bounds. Both A histories remain open.
 
+**[Work backward from the pickup](docs/reset-chain.md)** connects the landing cells to possible rebound and launch regions. Under the ordinary flight and timer conditions, Rocq excludes both 1591 and 1592 as the last launch into these cells at every heading. The recorded controller launches fall short in height and speed. The T11 pickup from above uses a different window.
+
 **[Turning before 1591](docs/turn-1591.md)** shows the exact +29456 landing at +311.172 and a +303.512 relaunch in JP from a supplied flight. The ordinary outside approach has a conditional Rocq ceiling of +29234. The new starting flights fail the tested earlier support requirement.
 
 **[Three launches on 1597 and the finish stairs](docs/edge-1591.md)** shows a JP line from a supplied start that reaches 1591 at +311.563. The next ground movement stays on rising road throughout the two checked approaches. A separate test at the stairs gains 77 then 26 units while stopped. A fast slide goes under the platform instead. The proof of the stair exception applies to repeated static floor checks at unchanged integer X and Z.
