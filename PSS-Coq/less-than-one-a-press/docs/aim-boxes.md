@@ -1,5 +1,7 @@
 # Can an earlier turn put Mario into the 1541 or 1220 launch?
 
+**Follow-up.** [Alternative earlier rebounds and changes before 1194](airlead.md) checks the incoming flight and shows why the recorded positive drops from floor 982 start too low.
+
 **Yes from the supplied rebound on 1601. Entry from the PSS window is still open.** We changed the stick during the earlier flight and got three JP box-star pickups, including the first one on this line through 1220. From floor 982 we reached positions just as good for launching. Mario was moving uphill in deceleration at every one of them.
 
 ## The closest comparison

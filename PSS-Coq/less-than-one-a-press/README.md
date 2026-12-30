@@ -4,6 +4,8 @@ Can Mario break the box and take its star with less than one A press?
 
 **[Box-star evidence overview](docs/box-star-overview.md)** compares controller routes, pickups from supplied states, Rocq exclusions and calculator bounds. Both A histories remain open.
 
+**[Alternative first rebounds and earlier turns from 982](docs/airlead.md)** adds JP pickups from three supplied rebounds, a 33-update clock bound and a height check. The five exact-height cells fail the ordinary supported-entry calculation. Nineteen wider floor and timing groups remain open.
+
 **[Earlier steering into 1541 and 1220](docs/aim-boxes.md)** gives 15 landing cuboids, 855 replayed visits from floor 982 and three JP pickups after a supplied rebound on 1601. The closest controller approach matches the successful Y and Z and misses X by 1/8192. It arrives in the wrong action and direction.
 
 **[Can Mario get 60 units of height and use Z?](docs/deck-pound.md)** The recorded 1601 continuation is in freefall 66.436 units above the platform when Z becomes useful. It starts from a supplied rebound. On the controller-only pass, the grounded butt slide requires a fresh A press to jump. The timer cannot switch an airborne slide to freefall inside the pickup region with ordinary static floor selection.

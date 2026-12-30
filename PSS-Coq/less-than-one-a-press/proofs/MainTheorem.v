@@ -37,6 +37,7 @@ From PSS.Proofs Require Import Back1585.
 From PSS.Proofs Require Import AimLaunch.
 From PSS.Proofs Require Import DeckFloor DeckPound.
 From PSS.Proofs Require Import AimWalls AimTurns AimAir AimBoxes.
+From PSS.Proofs Require Import AirLead.
 From PSS.Proofs Require Import BoxStar.
 Import PSSGround.
 Local Open Scope R_scope.
@@ -201,6 +202,7 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  AirLead.boundary /\
   AimBoxes.boundary /\
   AimWalls.boundary /\
   AimTurns.boundary /\
@@ -318,6 +320,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact air_lead_checked|].
   split; [exact aim_boxes_checked|].
   split; [exact aim_walls_checked|].
   split; [exact aim_turns_checked|].
