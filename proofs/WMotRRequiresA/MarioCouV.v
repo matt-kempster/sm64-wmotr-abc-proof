@@ -1,6 +1,7 @@
 (* MarioCouV.v -- MarioCou.mario_cou with two things more: the script machine's state at the call of bhv_mario_update (HupdV), and the stage after it *)
 (* need only be kept by what the script engine writes WITH its values (Bpf: BhvStep.PfrN), not by any change of its cells. *)
-(*   slot_run_n   SlotMore.slot_run_g, the end stage under PfrN *)
+(*   slot_run_t   SlotMore.slot_run_g, the end stage under PfrN; the first stage also knows that a zero oTimer is still zero *)
+(*   slot_run_n   the same without the timer *)
 (*   mario_couv   QW: any end stage that MarioCou takes (MarioEnd.QB); it only serves the words before the call *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight ClightBigstep Clightdefs Memory Maps Globalenvs Events.
@@ -80,9 +81,10 @@ Section RUN.
 Hypothesis tab_s : forall st l st', In st vm_tab -> v_s st = S0 -> succs st = Some l -> In st' l -> v_s st' = S0.
 Hypothesis Rows : forall op, row op.
 Notation PRE := (SlotMore.PRE lp pool bcc k0).
-Theorem slot_run_n : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (Internal BhvStep.BS.f_cur_obj_update) [] t m' vr ->
+Definition tm0 (m0 m : mem) : Prop := Mem.load Mint32 m0 pool (oo + 340) = Some (Vint Int.zero) -> Mem.load Mint32 m pool (oo + 340) = Some (Vint Int.zero).
+Theorem slot_run_t : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (Internal BhvStep.BS.f_cur_obj_update) [] t m' vr ->
   In st vm_tab -> v_s st = S0 -> BhvStep.Vo lp pool oo m0 st -> cur m0 -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) ->
-  (forall m, fr PRg m0 m -> act_kept m0 m -> PRE m0 m -> IST (v_i st) m) ->
+  (forall m, fr PRg m0 m -> act_kept m0 m -> PRE m0 m -> tm0 m0 m -> IST (v_i st) m) ->
   exists st' bF le m3 t3 le3 m6 out, In st' vm_tab /\ v_s st' = S0 /\ ISTx (v_i st') m3 /\ BhvStep.Vo lp pool oo m3 st'
     /\ exec_stmt function_entry2 G empty_env le m3 BhvStep.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m' /\ BhvStep.ext st'
     /\ (forall g, Generic.ClosedMem.closed_by g m0 -> Generic.ClightClosed.syms_mapped G g -> ObjPhase.noref G bF m6).
@@ -116,7 +118,14 @@ Proof.
   assert (R : fr PRg mA qm1) by (exact (un_rg pool k0 _ _ _ _ U2 (fun i H => H))).
   assert (R0 : fr PRg m0 qm1) by (eapply fr_trans; [ eapply fr_impl; [ | exact FA ]; intros ? ? _ [] | exact R ]).
   assert (I1 : IST (v_i st) qm1).
-  { apply (I0 _ R0); [ | exact PG ]. destruct T as [T | (a & p & Nap & L1 & L2 & _)].
+  { assert (T0 : tm0 m0 qm1).
+    { intros L. apply LA in L. assert (L1 : Mem.load Mint32 g1 pool (oo + 340) = Some (Vint Int.zero)).
+      { destruct T as [T | (a & p & _ & _ & _ & (_ & _ & T))]; [ | exact T ].
+        change (forall off0, In off0 [332; 396; 340] -> Mem.load Mint32 g1 pool (oo + off0) = Mem.load Mint32 mA pool (oo + off0)) in T.
+        rewrite (T 340 (or_intror (or_intror (or_introl eq_refl)))). exact L. }
+      apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U1); [ | exact L1 ].
+      intros i Hi. cbn [size_chunk] in Hi. split; [ exact (not_eq_sym Nbp) | intros (_ & Q); unfold OW.O_CMD in Q; lia ]. }
+    apply (I0 _ R0); [ | exact PG | exact T0 ]. destruct T as [T | (a & p & Nap & L1 & L2 & _)].
     - left. intros d x Hd L. apply LA in L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U1).
       + intros i Hi. cbn [size_chunk] in Hi. split; [ exact (not_eq_sym Nbp) | intros (_ & Q); unfold OW.O_CMD in Q; cbn [In] in Hd; lia ].
       + change (Mem.load Mint32 g1 pool (oo + d) = Some x). change (forall off0, In off0 [332; 396; 340] -> Mem.load Mint32 g1 pool (oo + off0) = Mem.load Mint32 mA pool (oo + off0)) in T.
@@ -147,6 +156,15 @@ Proof.
   apply fr_frees in HF.
   assert (FF : fr (fun b _ => b = bF) m6 m') by (eapply fr_impl; [ | exact HF ]; intros b z _ [E | []]; symmetry; exact E).
   do 8 eexists. split; [ exact Hst' | split; [ exact HQ' | split; [ exact (Xpf _ _ _ U3 X2) | split; [ exact V3 | split; [ exact Y6 | split; [ exact HnF | exact (conj FF (conj Xe PV)) ] ] ] ] ] ].
+Qed.
+Theorem slot_run_n : forall m0 t m' vr st, eval_funcall function_entry2 G m0 (Internal BhvStep.BS.f_cur_obj_update) [] t m' vr ->
+  In st vm_tab -> v_s st = S0 -> BhvStep.Vo lp pool oo m0 st -> cur m0 -> (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) ->
+  (forall m, fr PRg m0 m -> act_kept m0 m -> PRE m0 m -> IST (v_i st) m) ->
+  exists st' bF le m3 t3 le3 m6 out, In st' vm_tab /\ v_s st' = S0 /\ ISTx (v_i st') m3 /\ BhvStep.Vo lp pool oo m3 st'
+    /\ exec_stmt function_entry2 G empty_env le m3 BhvStep.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m' /\ BhvStep.ext st'
+    /\ (forall g, Generic.ClosedMem.closed_by g m0 -> Generic.ClightClosed.syms_mapped G g -> ObjPhase.noref G bF m6).
+Proof.
+  intros m0 t m' vr st H Hst HQ HV Lc gv I0. exact (slot_run_t m0 t m' vr st H Hst HQ HV Lc gv (fun m A B C _ => I0 m A B C)).
 Qed.
 End RUN.
 End SLOTN.

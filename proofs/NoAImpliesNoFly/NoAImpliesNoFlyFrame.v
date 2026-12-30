@@ -41,7 +41,7 @@
 (*    2026-10-26 from the step rows, ObjStepSplit; the rest rows         *)
 (*    Hobj_step_rest_* assume it) -- THE KEY ROW, GOAL 1's exact claim: *)
 (*    no object sets Mario's action into T.  Since 2026-12-25 it is no   *)
-(*    premise: StepAct proves it from Hobj_cou_t / Hobj_cou_nt, whose    *)
+(*    premise: StepAct proves it from the step rows, whose               *)
 (*    invariant has the action in R_noA.  Also MACHINE-CHECKED on the    *)
 (*    generated code (ActWriterCensus.census_value, 2026-10-26): in the  *)
 (*    closure of area_update_objects and update_camera (Mario's frame    *)
@@ -150,24 +150,8 @@ Section NoAImpliesNoFlyFrame.
   (* the camera rows *)
   Hypothesis Hcam_phi : LevelKeep.cam_phi_row lp bm MWF.
 
-  (* the objects phase's rows (HeightFrame's HeightLinked12 section has the
-     commentary; above: what GOAL 1 needs from each) *)
-  (* 2026-11-08: the terrain rest row is PROVED (ObjStep, HeightFrame.
-     Hobj_step_rest_terrain) from a narrower row: the keeps INV_k's
-     dispatch loop reads with the terrain ghost fact (Hobj_cou_t).  The
-     counter clause is proved (CtrRow).  GOAL 1's statement only swapped the
-     one row for the narrower one. *)
-  Hypothesis Hobj_cou_t : ObjStep.cou_keeps_t lp bm bc oc0 SafeB ObjLoop.ter_ls.
-  (* 2026-11-07: the non-terrain rest row is PROVED (ObjStep, HeightFrame.
-     Hobj_step_rest_nonterrain) from this narrower row: per slot, the keeps
-     cur_obj_update's dispatch loop reads at INV_k.  GOAL 1's statement only
-     swapped the one row for the narrower one. *)
-  Hypothesis Hobj_cou_nt : HeightFrame.mario_hole lp bm MWF Phi ->
-    @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
-  (* HeightFrame.Hobj_turns has the commentary: for the scripts of
-     TurnTab.turn_scripts but Mario's one WHOLE update is assumed, from its
-     start, where the lid rule holds, and for Mario's only MarioDryRow.mario_dry;
-     the two rows above ask nothing at those scripts *)
+  (* the objects phase's one row (commentary: HeightFrame.Hobj_turns): whole updates, asked from
+     their start, where the lid rule holds; for Mario's only MarioDryRow.mario_dry *)
   Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
     /\ (HeightFrame.mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB /\ MarioDryRow.turns_other lp bm bc oc0 SafeB).
 
@@ -202,7 +186,7 @@ Section NoAImpliesNoFlyFrame.
     exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hcam_phi
-                    Hobj_cou_t Hobj_cou_nt Hobj_turns
+                    Hobj_turns
                     Hcam_ow_res Hsqrtf_val
                     init is m Hok Hphi Hst How Hh HA Hr)).
   Qed.
