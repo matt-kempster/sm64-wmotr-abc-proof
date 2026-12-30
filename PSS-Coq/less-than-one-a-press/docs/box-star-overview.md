@@ -6,8 +6,11 @@ The central issue is getting **position, velocity, facing and action on the same
 
 ## What has actually worked?
 
+The [1591 edge and stair checks](edge-1591.md) narrow two questions about the approach. Mario can launch three times from a supplied slide on 1597. The checked approaches land too far into the rising road on 1591 or 1592 for the next immediate launch at those headings. A second lookup at the same horizontal query can put Mario substantially below a new static floor only around the finish stairs. A separate calculation found no way for a body push directly after a normal landing to produce the needed depth on 1591 through 1612. These results leave earlier action changes and other headings open.
+
 | Approach | Controller inputs from the warp | Successful ending and what it still needs |
 | --- | --- | --- |
+| [Going under the platform from behind](edge-1591.md#can-he-do-it-starting-on-real-ground) | No route to the supplied +428.125 slide on 1796. | Mario passes under the platform and rebounds on the seam at +408.300. A stopped comparison climbs 77 then 26 units to deck height. Neither gives the extra 60 units and airborne action at the box. |
 | [The last turn into nim’s T11](t11-routes.md#1-the-last-turn-before-1189) | From 982, Mario reaches sample 3670 at −314.473 facing −24158 and hits 1187. | Supply just the facing −7553 there. Mario hits 1189, launches at +309.473 and collects with inherited A. We need a way to make that turn earlier. |
 | [1184 to 1509](before3668.md) | The fast approach reaches the working location at +316.587 facing +8508, heading east. | The assisted pickup needs a westward heading in the −14032 to −14017 comparison range. The tested routes that turn west lose speed. |
 | [Two immediate relaunches at T11](timer-routes.md) | A fresh slide landing on 1510 reached +120.585. Another run reached +313.284 there in deceleration. | A supplied descent leads to a +307.640 landing, immediate departure through 903 and 1034, landing on 1033, another departure and a pickup. The fresh landing at speed is missing. |
