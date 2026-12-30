@@ -69,7 +69,7 @@ Notation GP := (ObjRows.GP lp bm bc oc0 SafeB pool oo st0 X).
 Notation nb0 := (Mem.nextblock m0).
 Notation EFF := (SlotUpd.EFF lp pool k0 S0).
 (* TurnWalk.JT at X *)
-Definition JT (m : mem) : Prop := Ple nb0 (Mem.nextblock m) /\ cur m /\ exists g, GP g /\ Ple (Mem.nextblock g) nb0 /\ Mem.unchanged_on Pfr g m /\ BhvStep.nvB scr g m.
+Definition JT (m : mem) : Prop := Ple nb0 (Mem.nextblock m) /\ cur m /\ exists g, GP g /\ Mem.unchanged_on Pfr g m /\ BhvStep.nvB scr g m.
 Hypothesis x_r : forall g la' rs, X g -> Genv.find_symbol G object_list_processor._gObjectListArray = Some la' -> OW.rings g pool la' = Some rs ->
   In k0 (concat rs) /\ (ClearKeep.pflag = true -> exists i, (i = 9 \/ i = 11)%nat /\ In k0 (nth i rs [])).
 Hypothesis x_s : forall g g1, Pobjc g -> Pobjc g1 ->
@@ -96,20 +96,21 @@ Proof using E0.
   - intros N. exact N.
 Qed.
 (* ---- the ghost as ObjInv's, at a word where the place is known ---- *)
-Lemma jt_inv : forall m st, JT m -> ObjInv.HLk st0 pool oo st m -> v_s st = OW.LIDS -> ObjInv.INVk lp bm bc oc0 SafeB bco pool oo bcc st0 nb0 X st m.
+Lemma jt_inv : forall m st, JT m -> ObjInv.HLk st0 pool oo st m -> v_s st = OW.LIDS -> exists nb, ObjInv.INVk lp bm bc oc0 SafeB bco pool oo bcc st0 nb X st m.
 Proof using E0.
-  intros m st (L & C & g & HG & Lg & U & N) H E. split; [ exact L | split; [ exact C | split; [ | split; [ exact H | ] ] ] ].
+  intros m st (L & C & g & HG & U & N) H E. exists (Mem.nextblock g). split; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | split; [ exact C | split; [ | split; [ exact H | ] ] ] ].
   - intros (K & _). rewrite E in K. discriminate K.
-  - exists g. split; [ left; split; [ intros K; rewrite E0 in K; discriminate K | exact HG ] | exact (conj Lg (conj U N)) ].
+  - exists g. split; [ left; split; [ intros K; rewrite E0 in K; discriminate K | exact HG ] | exact (conj (Ple_refl _) (conj U N)) ].
 Qed.
 Lemma jt_val : forall m, JT m -> exists g, GP g /\ Mem.unchanged_on Pfr g m /\ (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block g b).
 Proof using.
-  intros m (_ & _ & g & HG & _ & U & _). exists g. split; [ exact HG | split; [ exact U | ] ]. intros id b S. exact (ObjInv.sym_valid lp bm bc oc0 SafeB g id b (proj1 HG) S).
+  intros m (_ & _ & g & HG & U & _). exists g. split; [ exact HG | split; [ exact U | ] ]. intros id b S. exact (ObjInv.sym_valid lp bm bc oc0 SafeB g id b (proj1 HG) S).
 Qed.
 Lemma jt_bw : forall m, JT m -> SlotUpd.BW lp pool bco k0 m.
 Proof using E0 Hco Hp Hl Hcc Hk0 x_r.
   intros m J. pose proof J as (_ & C & _). destruct (jt_val m J) as (g & HG & U & Va). pose proof HG as (HP & V & HX).
-  destruct (ObjInv.inv_scr lp bm bc oc0 SafeB bco pool oo bcc Hcc Hp (SlotUpd.scr_pool lp pool Hp) st0 nb0 X st0 m (jt_inv m st0 J (ObjInv.hl_entry st0 pool oo m) E0)) as (S1 & S2).
+  destruct (jt_inv m st0 J (ObjInv.hl_entry st0 pool oo m) E0) as (nb & IK).
+  destruct (ObjInv.inv_scr lp bm bc oc0 SafeB bco pool oo bcc Hcc Hp (SlotUpd.scr_pool lp pool Hp) st0 nb X st0 m IK) as (S1 & S2).
   pose proof HP as (_ & _ & _ & _ & _ & (pool' & la' & fl & gol & gmo' & sdp & gdi & rs & fs & E1 & E2 & _ & _ & _ & _ & _ & W)).
   rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. destruct (OW.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (B & B3).
   destruct (B k0 (proj1 (x_r g la rs HX Hl (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W)))) as (id & Hid & b & Sb & Lb).
@@ -259,7 +260,7 @@ Proof using Type.
 Qed.
 Lemma jt_pre : forall m, Pobjc m0 -> Vo m0 st0 -> X m0 -> Ple nb0 (Mem.nextblock m) -> cur m -> SlotMore.PRE lp pool bcc k0 m0 m -> JT m.
 Proof using E0 I0' Hbm Hbc Hp Hk0 H12 x_s x_r Hl.
-  intros m H V HX L Cu (g1 & W & C). split; [ exact L | split; [ exact Cu | ] ]. exists g1. split; [ | exact W ].
+  intros m H V HX L Cu (g1 & W & C). split; [ exact L | split; [ exact Cu | ] ]. exists g1. split; [ | exact (proj2 W) ].
   assert (KT : OW.can_traj G pool m0 k0 -> OW.can_traj G pool g1 k0).
   { intros _ b o Sb Lc. exfalso. rewrite (PreKeep.h_cmd pool k0 PH NoP PreKeep.ph_B PreKeep.ph_S m0 g1 C k0) in Lc.
     assert (R : OW.runs G pool m0 k0 OW.CANS = true) by (unfold OW.runs; rewrite Lc; unfold OW.sym_is; rewrite Sb; apply Pos.eqb_refl).
@@ -293,15 +294,15 @@ Lemma jt_tail : forall m st' le t le' m' out, JT m -> HJ (v_i st') m -> In st' v
 Proof using All.
   intros m st' le t le' m' out J Lo I' E' V' Xt XE.
   assert (Nc : v_s st0 <> OW.CANS) by (rewrite E0; discriminate).
-  assert (HX : ObjInv.INVxk lp bm bc oc0 SafeB bco pool oo bcc st0 nb0 X st' m).
-  { split; [ intros E; destruct (Nc E) | intros _ ]. exact (jt_inv m st' J (hj_1 st' m Lo) E'). }
+  destruct (jt_inv m st' J (hj_1 st' m Lo) E') as (nb & IK).
+  assert (HX : ObjInv.INVxk lp bm bc oc0 SafeB bco pool oo bcc st0 nb X st' m) by (split; [ intros E; destruct (Nc E) | intros _; exact IK ]).
   apply (EnvSwap.exec_swap behavior_script._filler G (BhvStep.cou_env bcc)) with (3 := PostWalk.post_nofv) in XE; [ | intros y N; symmetry; exact (BhvStep.cou_ag bcc y N) ].
   assert (Nsk : ~ In (v_s st0) OW.sink_ids) by (rewrite E0; apply ObjFamily.nsink_b; vm_compute; reflexivity).
-  destruct (PostKeep.post_keep_flg lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr_s (NvTab.gsv_safe lp SafeB Hsyms) bco pool bcc k0 Hco Hp Hcc Hk0 st0 nb0 X I0 Nsk
+  destruct (PostKeep.post_keep_flg lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr_s (NvTab.gsv_safe lp SafeB Hsyms) bco pool bcc k0 Hco Hp Hcc Hk0 st0 nb X I0 Nsk
     x_r x_s bcc le m t le' m' out st' HX V' I' (fam st' E') Xt XE) as (HO & VO).
   split; [ exact VO | split ].
-  - intros HCo. exact (ObjExit.inv_exit lp bm bc oc0 SafeB bco pool bcc k0 st0 nb0 X m' st' Hbm Hbc Hp Hcc scr_s I0 I' (fam st' E') HO (nwp st' E') VO Xt HCo).
-  - destruct (ObjInv.inv_out lp bm bc oc0 SafeB bco pool oo bcc st0 nb0 X st' m' (nwp st' E') HO) as (_ & g & sg & Pg & Vg & Xg & [-> | (E & _)] & _ & _ & U & _); [ | destruct (Nc E) ].
+  - intros HCo. exact (ObjExit.inv_exit lp bm bc oc0 SafeB bco pool bcc k0 st0 nb X m' st' Hbm Hbc Hp Hcc scr_s I0 I' (fam st' E') HO (nwp st' E') VO Xt HCo).
+  - destruct (ObjInv.inv_out lp bm bc oc0 SafeB bco pool oo bcc st0 nb X st' m' (nwp st' E') HO) as (_ & g & sg & Pg & Vg & Xg & [-> | (E & _)] & _ & _ & U & _); [ | destruct (Nc E) ].
     exists g. exact (conj (conj Pg (conj Vg Xg)) U).
 Qed.
 (* ---- the whole update ---- *)
