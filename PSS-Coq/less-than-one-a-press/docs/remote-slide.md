@@ -52,6 +52,8 @@ Both use the [original rebound windows](rebound19.md) with the first bounce on a
 
 [RemoteSlide.v](../proofs/RemoteSlide.v) checks the generated dry and off-floor tests, the landing descriptor, and the two input bits. It incorporates the existing localized Clight action proofs and checks the supplied 1541 calculation using binary32 operations. [RemotePush.v](../proofs/RemotePush.v) adds the 1088 example. It scans both static meshes for wall hits, admissible floors and overhead geometry at the three queries, then checks the actual rounded coordinates and speed. The module uses the mesh wall classification, ordinary wall order, slide terrain, very slippery friction, correctly rounded square root and ordinary action dispatch. These are local results. They do not execute an entire game frame or establish reachability, controller synchronization or a star pickup. The inverse wall calculation, the extra freefall examples and the tighter flight search are separate numerical checks.
 
+The selected PSS audit passed with 156 of 156 modules connected to the main theorem and the six allowed foundations. The earlier separate audit of `remote_slide_checked` passed as well. All six local calculator examples and the last-pass checks reproduced. No emulator replay was used for these results.
+
 Use the PSS pipeline in Ubuntu. The second boundary includes the first.
 
 ```sh
