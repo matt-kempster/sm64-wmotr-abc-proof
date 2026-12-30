@@ -43,7 +43,7 @@ Rocq also bounds reverse vertical motion to 17.62–18.76 per accepted quarter f
 * [Other first bounces](../instrumentation/fast-reset/latefirst.md) lead to fast landings. On 1175 every ordinary first relaunch from the tested arrival runs out of map by the fifth air movement. On 1507 a first-quarter push from 973 enables a +292.298035 relaunch toward the east. On 1170 the westward alternative still goes too far toward negative Z. These examples use different supplied starts from the 86 delayed cases.
 * [Lost quarters and other actions](../instrumentation/fast-reset/lateinterrupt.md) do not rescue the old direct transfer under its conditions. A rising ceiling contact can preserve the action, but all 1,000 rising quarter boxes miss the ceilings. The four final cancellation windows on descent have floor support and no blocking ceiling. An intermediate landing and a new launch remain different possibilities.
 
-I would prioritize a later or higher **1585 rebound after 1220**, testing the incoming and outgoing boxes together. The useful target is a state from which Mario can still reach Z 5687.269 by the last update with Y at least −4424. Test the speed and direction at that same rebound, including any additional wall correction. Separately, the first supplied slide on 1597 needs a controller approach.
+**[Follow-up on both sides of 1220](back1585.md)** We tested the eight boxes against the backward limits on 1585. Five gave a calculated bounce from a supplied start. The tested rebounds miss the necessary timer switch over the road and even the wider pickup disk remains out of reach in the main sample. Separately, the first supplied slide on 1597 needs a controller approach.
 
 ## Verification
 

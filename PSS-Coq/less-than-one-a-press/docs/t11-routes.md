@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Taking 1220 toward the box without T11](back1585.md)** The arch route enters one of the eight regions in braking. Floor 982 gives 89,494 projected grounded visits to the eight boxes, but even the fastest lacks 2.507 speed and the heading misses on every visit. Starting directly in a fast slide can reach 1585. Every sampled rebound from the main search fails the ordinary timer and direction constraints. The working JP comparison comes from an earlier supplied bounce on 1601 and a launch on 1541.
+
 **[Alternative landings and the road below Mario](road-polls.md)** The 86 delayed approaches leave no surviving timing among 820 tested combinations on floors 1507–1515 at +305 to +315 and yaw −14800 to −13700. Changing the first bounce to 1591 can keep Mario steering past update 30 in a supplied flight. He relaunches from 1175 at +329.543 but heads out of bounds. On the other side of the slide, eight landing boxes on 1220 merit a joint check of the incoming flight and a later or higher bounce on 1585.
 
 **[The delayed return to 1541](late-1541.md)** At all 987 tested timings the ordinary approach runs out of steering. Switching to freefall on update 31 leaves at least 249.163 units of eastward movement missing, including repeated wall pushes. The original earlier pickup still works from its supplied rebound.
