@@ -44,4 +44,18 @@ Let the first rebound happen on air movement j. It ends that movement, even on a
 
 In the two-direction stick search, 243 supplied rebounds matched the ideal X 1494 landing and 938 matched the X 1505 landing. For the former, 190 passed the earlier drop test and 18 also had a possible nearby support. All 18 failed the direction check. The corresponding counts for X 1505 were 795 and 189, again with zero survivors. The earlier check allows up to 45° between travel and facing on the last ground departure under the [stated assumptions](../instrumentation/fast-reset/spent1541.md). For the new JP example alone even the drop fails. A first bounce reached in a different way or a nearby landing can matter.
 
-**Next test.** Start with the 18 support-compatible X 1494 examples on the calculator’s successful floors. Check whether the last grounded action can point the stored slide velocity far enough away from facing while still leaving the ground. Keep the incoming camera and slide yaw in the comparison. Reproducing a position alone would miss the condition that made the JP relaunch work.
+## Which 18 rebounds passed the support test?
+
+**All 18 are on floor 1606.** These are 18 different positions and velocities just after the first bounce. All reach the same aimed landing on floor 1541 in the calculator. The [full list](../instrumentation/fast-reset/spent1541-1606.csv) keeps the original search order. Row numbers below start at 1 after the header. The quarters describe when the first rebound could have occurred under the drop and support tests.
+
+| Air update | Possible quarters | Count | Rows |
+|---|---|---:|---|
+| 2 | 4 | 3 | 6, 7, 18 |
+| 3 | 1 | 14 | 1–5, 8–14, 16–17 |
+| 3 | 1 or 2 | 1 | 15 |
+
+The [JP pickup on 1601](../instrumentation/fast-reset/spent1541_jp.md) is a separate example in the original 243. It failed the drop test on all four quarters. Even the closest of these 18 positions is 376.599 horizontal units away from that rebound. Their speeds run from +357.241791 to +360.224365, compared with +305.363312 on 1601.
+
+On 1606 the earlier launch would have to move toward increasing Z. Even after allowing 513 yaw units of turning per air update, the smallest difference between facing and travel that permits **any** positive Z velocity ranges from 11,030 to 12,671 yaw units (60.59°–69.60°). The original check allowed 8,192 (45°). This is a necessary direction test in the calculator. It leaves distance, wall response and getting into the action unresolved.
+
+**Next test.** Row 10 needs the smallest turn. Its rebound is at (3824.20044, −529.601868, 6158.38037) with speed +357.965454 and yaw +28952. Check which grounded actions can exceed the 45° allowance while still leaving the road. Row 15 also allows a second contact quarter. No controller arrival or JP pickup from these 18 has been established.

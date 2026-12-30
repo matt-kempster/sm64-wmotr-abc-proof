@@ -2,8 +2,19 @@
 // spent1541check. Include one extra yaw unit per air movement for rounding.
 #define PSS_FRESH14_LIBRARY
 #include "fresh14.cpp"
+
+// Smallest extra ground yaw allowance that admits any positive Z component
+// given the air-turn budget. This is only a sign test, ignoring distance.
+int positiveZOffset(int yaw,int age){
+    for(int d=0;d<=32768;d++)
+        if(cs(yaw-d)>0 || cs(yaw+d)>0)return max(0,d-513*age);
+    abort();
+}
+
 int main(int argc,char**argv){
-    assert(argc==2);
+    const bool listAimed=argc==3 && string(argv[2])=="--list-aimed";
+    assert(argc==2 || listAimed);
+    if(listAimed)puts("floor,air_update,x,y,z,speed,yaw,drop_mask,support_mask,direction_ok,min_yaw_offset_for_positive_z");
     setup();
     ifstream in(argv[1]);assert(in);
     int mode=0,totals[2][5]{};
@@ -25,12 +36,17 @@ int main(int argc,char**argv){
         bool allNegative=true;
         for(int a=(m.a-band)&~15;a<=m.a+band;a+=16)
             if(cs(a)>=0)allNegative=false;
+        if(listAimed && mode==1)
+            printf("%d,%d,%.9g,%.9g,%.9g,%.9g,%d,%d,%d,%d,%d\n",m.f,age,
+                   m.x,ts[m.f].floor(int(m.x),int(m.z)),m.z,m.s,m.a,
+                   t.drops,t.support,int(!allNegative||t.north),positiveZOffset(m.a,age));
         if(!allNegative||t.north){
             c[4]++;
-            printf("target%d %s masks %d %d %d\n",mode,line.c_str(),t.drops,t.support,t.north);
+            if(!listAimed)printf("target%d %s masks %d %d %d\n",mode,line.c_str(),t.drops,t.support,t.north);
         }
     }
     assert(mode==2);
+    if(listAimed)return 0;
     for(int i=0;i<2;i++){
         auto c=totals[i];
         printf("target%d matches%d distinct%d drop%d support%d direction%d\n",i,c[0],c[1],c[2],c[3],c[4]);

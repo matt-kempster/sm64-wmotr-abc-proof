@@ -69,6 +69,9 @@ for target in band exact aimed; do
 done
 "$p/spent1541check" "$p/spent1541-exact.log" "$p/spent1541-aimed.log" > "$p/spent1541check.log"
 "$p/spent1541entry" "$p/spent1541check.log"
+"$p/spent1541entry" "$p/spent1541check.log" --list-aimed > "$p/spent1541-1606.csv"
 ```
 
 The CSV uses the `age` rows from each log in the same order. Intervals are printed to nine significant digits so each bound round-trips as binary32. The two entry summaries use target 0 for exact and 1 for aimed.
+
+The optional `--list-aimed` command exports [all 18 aimed rebounds with possible earlier support](spent1541-1606.csv). The drop and support masks use bits 1, 2, 4 and 8 for rebound quarters 1 through 4. A mask of 3 allows either quarter 1 or 2. The Y coordinate uses the same integer X/Z floor query as the forward calculation. The last column measures how much separation between facing and ground velocity would first admit positive Z motion. It uses the cosine table in both directions and subtracts 513 yaw units per airborne update, with a lower bound of zero. Here the nearest positive bin ends at yaw +16383. For example, row 10 gives 28952 − 16383 − 3 × 513 = 11030. Satisfying the sign alone does not establish enough displacement to leave the edge.
