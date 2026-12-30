@@ -47,7 +47,7 @@ Section OWH.
   Hypothesis HLI : OW.runs ge pool m k0 OW.LIDS = true.
   Hypothesis HAc : exists a, Mem.load Mint32 m' pool (k0 * OW.OSZ + OW.O_ACTION) = Some (Vint a) /\ 0 <= Int.signed a < 6.
   Hypothesis HPo : forall b o, OW.ld32 m pool (k0 * OW.OSZ + OW.O_CMD) = Some (Vptr b o) -> Ptrofs.unsigned o <= OW.LID_OFF ->
-    forall ch off, 160 <= off -> off + size_chunk ch <= 172 -> Mem.load ch m' pool (k0 * OW.OSZ + off) = Mem.load ch m pool (k0 * OW.OSZ + off).
+    forall off, off = 160 \/ off = 164 \/ off = 168 -> Mem.load Mfloat32 m' pool (k0 * OW.OSZ + off) = Mem.load Mfloat32 m pool (k0 * OW.OSZ + off).
 
   Ltac sd := unfold SPW, OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
     OW.O_FLAGS, OW.O_NEXT, OW.O_PREV, OW.OSZ, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF,
@@ -300,7 +300,7 @@ Section OWH.
       + revert H. cbn [OW.LID_ROW OW.tr_chk OW.tr_cells OW.rd_cells OW.lid_cells map fst snd OW.lid_chk]. rewrite !CM.load_eq.
         rewrite (Kd Mfloat32 k0 OW.O_HOMEX), (Kd Mfloat32 k0 OW.O_HOMEY), (Kd Mfloat32 k0 OW.O_HOMEZ) by sd.
         destruct (Ptrofs.unsigned o' <=? OW.LID_OFF) eqn:Eo; [ | exact (fun H => H) ]. apply Z.leb_le in Eo.
-        rewrite (HPo b' o' eq_refl Eo Mfloat32 O_POSX), (HPo b' o' eq_refl Eo Mfloat32 O_POSY), (HPo b' o' eq_refl Eo Mfloat32 O_POSZ) by sd. exact (fun H => H).
+        rewrite (HPo b' o' eq_refl Eo O_POSX), (HPo b' o' eq_refl Eo O_POSY), (HPo b' o' eq_refl Eo O_POSZ) by sd. exact (fun H => H).
     - unfold OW.row_b in *. rewrite ld32_d by sd.
       destruct (Genv.find_symbol ge (OW.tr_s r)) as [b |] eqn:Hs; [ | reflexivity ].
       destruct (OW.ld32 m pool (k * OW.OSZ + OW.O_CMD)) as [[| | | | | b' o'] |] eqn:L; try reflexivity.
@@ -609,6 +609,8 @@ Section SLOT.
   Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
   Variables (bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).
   Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc0.
+  Hypothesis HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
+  Hypothesis HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
   Notation Pobjc := (ClearKeep.Pobjc lp bm bc0 oc0 SafeB).
   Notation rg := (rgb lp ObjFrame.allow_n).
   Variables (pool : block) (k0 : Z).
@@ -624,13 +626,13 @@ Section SLOT.
   Variable bcc : block.
   Hypothesis Hbcc : Genv.find_symbol G BS._gCurBhvCommand = Some bcc.
   Hypothesis HP : Pobjc g.
-  Hypothesis NV : BhvStep.nvB (fun _ => False) g g1.
+  Hypothesis NV : BhvStep.nvB (NvTab.PVr lp g) g g1.
   Hypothesis Hring : forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la ->
     OW.rings g pool la = Some rs -> In k0 (concat rs).
   Hypothesis HLI : OW.runs G pool g k0 OW.LIDS = true.
   Hypothesis HAc : exists a, Mem.load Mint32 g1 pool (k0 * OW.OSZ + OW.O_ACTION) = Some (Vint a) /\ 0 <= Int.signed a < 6.
   Hypothesis HPo : forall b o, OW.ld32 g pool (k0 * OW.OSZ + OW.O_CMD) = Some (Vptr b o) -> Ptrofs.unsigned o <= OW.LID_OFF ->
-    forall ch off, 160 <= off -> off + size_chunk ch <= 172 -> Mem.load ch g1 pool (k0 * OW.OSZ + off) = Mem.load ch g pool (k0 * OW.OSZ + off).
+    forall off, off = 160 \/ off = 164 \/ off = 168 -> Mem.load Mfloat32 g1 pool (k0 * OW.OSZ + off) = Mem.load Mfloat32 g pool (k0 * OW.OSZ + off).
 
   Notation gh := (RR.gh pool k0 g g1 bcc).
 
@@ -658,7 +660,7 @@ Section SLOT.
     assert (Owh : OW.obj_w G bm gh).
     { refine (obj_w_hole g gh G pool k0 Kh HLI _ _ Hpool bm _ _ _ _ _ _ Hring How).
       - rewrite <- LP. exact HAc.
-      - intros b o L Lo ch off A B. rewrite <- LP. exact (HPo b o L Lo ch off A B).
+      - intros b o L Lo off A. rewrite <- LP. exact (HPo b o L Lo off A).
       - intros id b _ Hn Hs. apply (Ls id b Hs). intros ->. vm_compute in Hn. discriminate Hn.
       - intros Cso Cls. apply (GsfrKeep.surf_obj_own G pool g gh); [ | exact Ld | | exact Cls | exact Cso ].
         + intros id b Hid Hs. apply (Ls id b Hs).
@@ -697,14 +699,25 @@ Section SLOT.
       { refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z (_ & Hkp & Nr) _. unfold RR.KH. destruct (peq b pool) as [-> | Np]; [ left | right; exact (conj Np Nr) ].
         split; [ reflexivity | ]. intros Hh. pose proof (HB _ Hh) as B. unfold ObjCreate.KP in Hkp. unfold Hole, OW.OSZ in *.
         destruct Hkp as [H | [H | [H | [H | [H | H]]]]]; [ exact (H eq_refl) | lia .. ]. }
-      assert (R7' : forall b ofs b' o', SafeB b -> Mem.loadv Mptr g1 (Vptr b ofs) = Some (Vptr b' o') -> SafeB b').
-      { apply (BhvStep.closed_nvB SafeB (fun _ => False) g g1 NV (fun b H => match H with end)).
+      assert (LCS : NvTab.LC lp g SafeB).
+      { split; [ exact HSafeB_gsv | split; [ exact HSafeB_scr | split ] ].
         - exact (mwf_real_safe_valid lp bm bc0 oc0 SafeB g HM).
         - intros b ofs b' o' Hb0 L. exact (mwf_real_chase_step lp bm bc0 oc0 SafeB g b ofs b' o' HM Hb0 L). }
+      assert (R7' : forall b ofs b' o', SafeB b -> Mem.loadv Mptr g1 (Vptr b ofs) = Some (Vptr b' o') -> SafeB b').
+      { apply (BhvStep.closed_nvB SafeB SafeB g g1 (NvTab.nvB_mono _ _ _ _ (fun b H => H SafeB LCS) NV) (fun b H => H)).
+        - exact (proj1 (proj2 (proj2 LCS))).
+        - exact (proj2 (proj2 (proj2 LCS))). }
       assert (CL : forall gp, closed_by gp g -> gp pool <> None ->
                 (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) ->
                 exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' g1).
-      { intros gp Hcl _ _. exists gp. split; [ intros b H; exact H | exact (ObjExit.nvB_closed (fun _ => False) gp g g1 Hcl NV NB (fun b H => match H with end)) ]. }
+      { intros gp Hcl _ Hsy. exists gp. split; [ intros b H; exact H | ].
+        pose (S := fun b : block => gp b <> None).
+        assert (HS : NvTab.LC lp g S).
+        { split; [ intros x b _ Hs; exact (Hsy x b Hs) | split; [ intros b (id & _ & Hs); exact (Hsy id b Hs) | split ] ].
+          - intros b Hb'. unfold S in Hb'. destruct (gp b) as [[b1 d] |] eqn:E; [ | contradiction ].
+            exact (closed_valid_mapped _ _ _ _ _ Hcl E).
+          - intros b ofs b' o' Hb' L. exact (closed_load gp g Mptr b _ _ Hcl Hb' L). }
+        exact (ObjExit.nvB_closed S gp g g1 Hcl (NvTab.nvB_mono _ _ _ _ (fun b H => H S HS) NV) NB (fun b H => H)). }
       assert (Av : forall a, In a OW.ANGV ->
                 Mem.load Mint32 g1 pool (k0 * OW.OSZ + (136 + 4 * a)) = Mem.load Mint32 g pool (k0 * OW.OSZ + (136 + 4 * a))).
       { intros a Ha.
@@ -751,6 +764,8 @@ Section OWN.
   Variables (bm bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
   Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
   Hypothesis Hbc : Genv.find_symbol G mario._gControllers = Some bc.
+  Hypothesis HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
+  Hypothesis HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
   Notation A := (ClearKeep.Pobjc lp bm bc oc0 SafeB).
   Notation rg := (rgb lp ObjFrame.allow_n).
   Variables (pool bcc : block) (k0 : Z) (st0 : vst).
@@ -776,9 +791,9 @@ Section OWN.
 
   Theorem lid_own : forall g h, A g -> BhvStep.Vo lp pool oo g st0 ->
     (forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs -> In k0 (concat rs)) ->
-    SurfXf.fr R g h -> BhvStep.pback g h -> BhvStep.nvC (fun _ => False) g h ->
+    SurfXf.fr R g h -> BhvStep.pback g h -> BhvStep.nvC (NvTab.PVr lp g) g h ->
     (exists a, Mem.load Mint32 h pool (oo + OW.O_ACTION) = Some (Vint a) /\ 0 <= Int.signed a < 6) ->
-    ((v_i st0 <= 4)%nat -> forall ch z, oo + 160 <= z -> z + size_chunk ch <= oo + 172 -> Mem.load ch h pool z = Mem.load ch g pool z) -> A h.
+    ((v_i st0 <= 4)%nat -> forall d, d = 160 \/ d = 164 \/ d = 168 -> Mem.load Mfloat32 h pool (oo + d) = Mem.load Mfloat32 g pool (oo + d)) -> A h.
   Proof using All.
     intros g h HP HV Hring (L & U) PB NV (a & La & Ra) HPo.
     assert (Np : pool <> bcc) by exact (ClearKeep.symne_b _ _ _ _ _ Hbcc Hpool ltac:(vm_compute; reflexivity)).
@@ -792,7 +807,7 @@ Section OWN.
       destruct (peq b bcc) as [-> | N2]; [ | exact (ObjRows.fol_other g h pool bcc 0 0 b o N1 N2) ].
       unfold c. rewrite (ObjRows.fol_bc g h pool bcc 0 0 Np). symmetry. apply (Mem.unchanged_on_contents _ _ _ U); [ | exact P ]. exact (conj (Mem.perm_valid_block _ _ _ _ _ P) (Nr o)). }
     assert (PBc : BhvStep.pback g c) by (intros b o k p V; rewrite (Pc b o k p V); exact (PB b o k p V)).
-    assert (NVc : BhvStep.nvB (fun _ => False) g c).
+    assert (NVc : BhvStep.nvB (NvTab.PVr lp g) g c).
     { split; [ exact PBc | ]. intros b o V P D. pose proof (proj1 (PBc b o Cur Readable V) P) as Pg. rewrite (Cc b o Pg) in D |- *.
       exact (NV b o V (proj1 (Pc b o Cur Readable V) P) D). }
     assert (Uc : Mem.unchanged_on (RR.KH lp pool k0 Hole g) g c).
@@ -807,10 +822,10 @@ Section OWN.
     assert (Rl : OW.runs G pool g k0 OW.LIDS = true).
     { destruct HV as ((b & Sb & Lb) & _). unfold OW.runs, OW.ld32. rewrite CM.load_eq, Lb. unfold OW.sym_is. rewrite <- E0, Sb. apply Pos.eqb_refl. }
     assert (P1 : A c).
-    { refine (proj1 (lid_pc lp H12 bm Hbm bc oc0 SafeB Hbc pool k0 Hpool Hk0 g c Uc PBc NBc bcc Hbcc HP NVc Hring Rl _ _)).
+    { refine (proj1 (lid_pc lp H12 bm Hbm bc oc0 SafeB Hbc HSafeB_scr HSafeB_gsv pool k0 Hpool Hk0 g c Uc PBc NBc bcc Hbcc HP NVc Hring Rl _ _)).
       - exists a. rewrite <- Lc. exact (conj La Ra).
-      - intros b o Lo Le ch off B1 B2. rewrite <- Lc. destruct HV as ((b1 & Sb & Lb) & _). unfold OW.ld32 in Lo. rewrite CM.load_eq, Lb in Lo. assert (Eo : o = Ptrofs.repr (4 * Z.of_nat (v_i st0))) by congruence. rewrite Eo in Le.
-        rewrite Ptrofs.unsigned_repr in Le by (change Ptrofs.max_unsigned with 4294967295; lia). unfold OW.LID_OFF in Le. apply HPo; lia. }
+      - intros b o Lo Le off B1. rewrite <- Lc. destruct HV as ((b1 & Sb & Lb) & _). unfold OW.ld32 in Lo. rewrite CM.load_eq, Lb in Lo. assert (Eo : o = Ptrofs.repr (4 * Z.of_nat (v_i st0))) by congruence. rewrite Eo in Le.
+        rewrite Ptrofs.unsigned_repr in Le by (change Ptrofs.max_unsigned with 4294967295; lia). unfold OW.LID_OFF in Le. apply HPo; [ lia | exact B1 ]. }
     destruct (Mem.alloc c 0 4) as (m1 & b) eqn:Al. pose proof P1 as ((_ & _ & HM) & (_ & _ & _ & (_ & (d & FWF) & _) & _) & _).
     refine (p_free c h b P1 (proj1 (ObjPhase.noref_fresh _ _ _ _ _ _ _ (FfWorld.ff_HC _ _ _ _ FWF) (FfWorld.ff_HS _ _ _ _ FWF) Al)) _ _).
     - rewrite (Mem.alloc_result _ _ _ _ _ Al). intros Hs. exact (Plt_strict _ (mwf_real_safe_valid lp bm bc oc0 SafeB c HM _ Hs)).
