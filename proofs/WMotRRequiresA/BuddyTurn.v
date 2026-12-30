@@ -2,20 +2,17 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight ClightBigstep Clightdefs Memory Maps Globalenvs Events.
 From SM64.Generated Require obj_behaviors save_file object_list_processor level_update camera mario object_helpers behavior_script.
-From SM64.Proofs Require Import LinkedTwelve RealFrameLinked SpawnInit Generic.PermWalk Generic.PermTab.
+From SM64.Proofs Require Import LinkedTwelve RealFrameLinked Generic.PermWalk Generic.PermTab.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing FpuValue.
 From SM64.Proofs.WMotRRequiresA Require BhvStep FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfXf LidHold LidReal LidView BuddyStep BuddyPlace BuddyReal BuddyCalls SlotUpd SlotMore BuddyUpd.
-From SM64.Proofs.WMotRRequiresA Require CouPerm CouNv NvTab BuddyPhi BuddyDrop BuddyCut BuddyFit TurnRow NonTerWalk ObjLists ClearKeep MarioSplice ObjExit FfWorld HoldMore StarKeep LidPlace.
-From SM64.Generated Require behavior_data.
-From SM64.Proofs Require Import HeightInvariant.
+From SM64.Proofs.WMotRRequiresA Require CouPerm CouNv NvTab BuddyPhi BuddyDrop.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
 Module BX := BhvStep.
 Module BS := BhvStep.BS.
-Module OW := ObjWorld.
 
 (* the natives his script calls are in CouPerm's table *)
 Lemma nat_ids : forall st w fid, In st vm_tab -> v_s st = BUDS -> word_at BUDS (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
@@ -120,71 +117,3 @@ Proof.
      (fun st w m m1 l st' I Q Hw Hs Hin X P => i_step st w m m1 l st' I Q Hw Hs Hin (or_introl X) P) i_nat nat_ids t m' vr st Ev Hst Es HV I0).
 Qed.
 End PERM.
-
-(* ---- the row: TurnRow.turn_nt at his script ---- *)
-Section ROW.
-Variable lp : Clight.program.
-Hypothesis H12 : linked12 lp.
-Notation G := (lp_ge lp).
-Hypothesis SV : sqrtf_value.
-Hypothesis SS : FpuFloor.sqrtf_spec.
-Variables (bm bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
-Hypothesis Hsyms : SpawnInit.SafeB_syms_ok lp SafeB.
-Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
-Hypothesis Hbc : Genv.find_symbol G mario._gControllers = Some bc.
-Notation An := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off).
-Notation FS := (NonTerWalk.FS lp bm bc oc0 SafeB).
-Notation CT := (fun m m' => ObjExit.cut (Mem.nextblock m) m').
-Hypothesis OwC : forall pool la m k m', Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
-  FS pool la (NonTerWalk.si 4) m -> NonTerWalk.at_turn lp pool la m 4 k BUDS -> NonTerWalk.cou lp m m' -> OW.obj_w G bm (CT m m').
-Hypothesis OwX : forall pool la m k m', Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
-  FS pool la (NonTerWalk.si 4) m -> NonTerWalk.at_turn lp pool la m 4 k BUDS -> NonTerWalk.cou lp m m' -> OW.obj_w G bm (MarioSplice.splice (CT m m') m bm 4 128).
-Lemma bud_ring : forallb (fun L => implb (existsb (Pos.eqb BUDS) (NonTerWalk.scripts L)) (Nat.eqb L 4)) ObjLists.nt_rings = true.
-Proof. vm_compute. reflexivity. Qed.
-Theorem buddy_turn_nt : TurnRow.at_syms lp (fun pool la => forall L k m m', In L ObjLists.nt_rings -> FS pool la (NonTerWalk.si L) m ->
-  NonTerWalk.at_turn lp pool la m L k behavior_data._bhvBobombBuddyOpensCannon -> NonTerWalk.cou lp m m' -> An m' /\ exists rs, OW.rings m' pool la = Some rs /\ In k (nth L rs [])).
-Proof using All.
-  intros pool la Hp Hl L k m m' HL F T C.
-  pose proof (proj1 (forallb_forall _ _) bud_ring L HL) as Q. cbv beta in Q. pose proof T as (T1 & T2 & T3 & T4).
-  assert (E0 : existsb (Pos.eqb BUDS) (NonTerWalk.scripts L) = true) by (apply existsb_exists; exists BUDS; split; [ exact T3 | apply Pos.eqb_refl ]).
-  rewrite E0 in Q. apply Nat.eqb_eq in Q. subst L. clear E0.
-  pose proof (OwC pool la m k m' Hp Hl F T C) as OC. pose proof (OwX pool la m k m' Hp Hl F T C) as OX.
-  destruct F as (A & (Hh & Mo & Bp & Be & _)). destruct C as (t & vr & Ev).
-  assert (Hd : LidPlace.holdp G m) by exact (proj1 (proj1 Hh)).
-  destruct (BuddyFit.prem_of lp H12 bm bc oc0 SafeB Hbm pool la Hp Hl m k A Hd Mo Bp Be (conj T1 (conj T2 T4)))
-    as (v & b0 & rs & bco & bcc & gmo & bmp & bob & brc & bsv & P).
-  pose proof P as [Sco Scc Smo Smp Sob Src Ssv E Hv Bw Vm Dw Hm].
-  pose proof (BuddyFit.sq_same lp SS) as Sq.
-  destruct (BuddyUpd.buddy_core lp H12 SV SS Sq pool la bco bcc gmo bm bmp bob brc bsv Hp Hl Sco Scc Smo Hbm Smp Sob Src Ssv m k v b0 rs E Hv Bw t m' vr Ev Vm Hm (fun _ => Dw))
-    as (u & act & st & ob & rc & b & E' & Fi & Fr & Ty & _ & Ms & _).
-  assert (Hk : 0 <= k < OW.NSLOT) by exact (k0r lp pool la bco gmo bm bmp m k v b0 rs E).
-  split; [ | exists rs; exact (conj (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E') (e_in _ _ _ _ _ _ _ _ _ _ _ _ E')) ].
-  destruct (st_core lp pool la bco gmo bm bmp bob brc Hp Hl Hbm Sob Src m k v b0 rs E) as (_ & (La & Ra) & _ & (Lo & Ro) & _).
-  destruct (st_core lp pool la bco gmo bm bmp bob brc Hp Hl Hbm Sob Src m' k _ b rs E') as (_ & (La' & _) & (Ls' & _) & (Lo' & Ro') & _).
-  cbn [vw v_act v_st v_obj] in La', Ls', Lo', Ro'.
-  pose proof (BuddyFit.an_phi lp bm bc oc0 SafeB m A) as Ph.
-  assert (Cut : FfWorld.cut_w G m').
-  { intros b1 S1. rewrite Sob in S1. injection S1 as <-. exists (Int.repr ob). split; [ exact Lo' | ].
-    destruct (proj1 (proj2 (proj2 (proj2 Fi)))) as [-> | Ob].
-    - destruct (proj1 (proj1 (proj2 (BuddyFit.phi_lvl lp bm m Ph))) bob Sob) as (n & Ln & Cn). rewrite Lo in Ln. injection Ln as <-. exact Cn.
-    - unfold isin in Ob. cbn [existsb] in Ob. unfold FfWorld.cut_ok. rewrite Int.unsigned_repr by exact Ro'. lia. }
-  refine (BuddyCut.cut_pc lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc pool k m m' Hp Hk A bco Sco _ Fr _ _ Cut _ _ OC OX).
-  - exact (e_cur _ _ _ _ _ _ _ _ _ _ _ _ E).
-  - refine (buddy_nv lp H12 SV SS Sq pool la bco bcc gmo bm bmp bob brc bsv Hp Hl Sco Scc Smo Hbm Smp Sob Src Ssv m k v b0 rs E Hv Bw SafeB t m' vr _ Ev Vm Hm (fun _ => Dw)).
-    exact (BuddyCut.LCS lp bm bc oc0 SafeB Hsyms m A).
-  - intros s Hs. destruct (OW.runs G pool m k s) eqn:R; [ exfalso | reflexivity ].
-    pose proof (TurnRow.runs_one lp pool m k _ _ R T2) as Es. subst s. revert Hs. vm_compute. intros Hs. repeat (destruct Hs as [Hs | Hs]; [ discriminate Hs | ]). exact Hs.
-  - destruct Ty as [Ty | (T30 & _)].
-    + assert (B : HoldMore.bud_type m pool k).
-      { destruct Mo as (v1 & p1 & l1 & bk & _ & Sp1 & Sl1 & Rb & Bt & _). rewrite Hp in Sp1. injection Sp1 as <-. rewrite Hl in Sl1. injection Sl1 as <-.
-        apply Bt. unfold ring_runs in Rb. rewrite (ObjLoop.rings_nth _ _ _ _ (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E) 4) in Rb by (unfold NLIST; lia). injection Rb as <-.
-        apply filter_In. exact (conj (e_in _ _ _ _ _ _ _ _ _ _ _ _ E) T2). }
-      destruct B as ((t0 & Lt & D) & _). exists t0. split; [ rewrite <- Lt; apply (Ty Mint32); left; change O_INTERACT_TYPE with 304; cbn [size_chunk]; lia | ].
-      destruct D as [-> | (-> & _)]; vm_compute; (split; [ tauto | split; discriminate ]).
-    + exists (Int.repr 8388608). split; [ exact T30 | ]. vm_compute. split; [ tauto | split; discriminate ].
-  - destruct Ms as [Ms | (Aa & -> & U & Tm)]; [ left; exact Ms | right ].
-    split; [ | split; [ exact La' | split; [ exists (Int.repr st); exact Ls' | split; [ | exact U ] ] ] ].
-    + rewrite La. destruct Aa as [-> | ->]; [ left | right ]; reflexivity.
-    + apply Tm. destruct Ph as ((_ & c & (_ & _ & Lc & _) & _) & _). exists (c_timer c). exact Lc.
-Qed.
-End ROW.

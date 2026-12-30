@@ -665,6 +665,8 @@ proofs/WMotRRequiresA/CouNv.v
 proofs/WMotRRequiresA/BuddyOw.v
 proofs/WMotRRequiresA/BuddyCut.v
 proofs/WMotRRequiresA/BuddyTurn.v
+proofs/WMotRRequiresA/BuddyPc.v
+proofs/WMotRRequiresA/BuddyRow.v
 proofs/WMotRRequiresA/EnvUnl.v
 proofs/WMotRRequiresA/EnvStage.v
 proofs/WMotRRequiresA/Unwired/ListKeep.v
