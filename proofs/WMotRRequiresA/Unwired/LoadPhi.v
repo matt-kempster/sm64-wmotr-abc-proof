@@ -8,6 +8,7 @@ From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange FloorExec FfWorld AnimData AnimWorld RenderKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ClearKeep PlatformKeep.
 From SM64.Proofs.WMotRRequiresA Require Import NoAActions.
+From SM64.Proofs Require MarioModel.MtxfBody.
 From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfXf SurfTov SurfObj SurfLocm SurfWhich SurfFull SurfPut SurfAdds LidSurf.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LoadWff LoadData LidLoad.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LoadFfw.
@@ -20,6 +21,20 @@ Module SL := surface_load.
 
 (* a range of the slot off the loader's own cells *)
 Definition hf (a b : Z) : Prop := b <= 2 \/ (4 <= a /\ b <= 80) \/ (84 <= a /\ b <= 412) \/ (416 <= a /\ b <= 540) \/ 604 <= a.
+
+Lemma ty0 : In (Int.signed Int.zero) wmotr_surface_types.
+Proof. vm_compute. tauto. Qed.
+Definition bfit (k : Z) : bool := forallb (fun x => let '(r, ch, _) := x in (0 <=? r) && (r + size_chunk ch <=? AnimData.BUFSZ)) (buf_cells k).
+Lemma bfit_ok : forall k r ch v, In k hs_ids -> In (r, ch, v) (buf_cells k) -> 0 <= r /\ r + size_chunk ch <= AnimData.BUFSZ.
+Proof.
+  intros k r ch v Hk I. assert (Q : forallb bfit hs_ids = true) by (vm_compute; reflexivity).
+  pose proof (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) Q k Hk) _ I) as K. cbv beta iota in K. apply andb_prop in K as (K1 & K2). apply Z.leb_le in K1, K2. exact (conj K1 K2).
+Qed.
+Definition lids : list ident := [SL._gSurfaceNodesAllocated; SL._gSurfacesAllocated; SL._gDynamicSurfacePartition; object_list_processor._gObjectPool].
+Definition mids : list ident := [level_update._gMarioStates; mario._gControllers; mario._gMarioState; interaction._gGlobalTimer; interaction._sInteractionHandlers; mario._gMarioAnimsBuf;
+   platform_displacement._gMarioPlatform] ++ knockback_table_ids.
+Lemma lids_off : forallb (fun x => forallb (fun y => negb (Pos.eqb x y)) lids) (mids ++ lvl_ids ++ cam_ids ++ aud_ls_ids) = true.
+Proof. vm_compute. reflexivity. Qed.
 
 Section S.
 Variable lp : Clight.program.
@@ -150,8 +165,6 @@ Proof using All.
   - intros mb mo Hl. rewrite Lm in Hl. injection Hl as <- <-. apply sl_ld; [ exact Rk | hfl .. ].
   - intros mb mo Hl i Hi. rewrite Lm in Hl. injection Hl as <- <-. rewrite <- Z.add_assoc. apply sl_ld; [ exact Rk | hfl .. ].
 Qed.
-Lemma ty0 : In (Int.signed Int.zero) wmotr_surface_types.
-Proof using. vm_compute. tauto. Qed.
 Lemma floor_load : ffw ge bm m -> forall v, Mem.load Mint32 m bm FLOOR_OFF = Some v -> surface_ok m v -> surface_ok m1 v.
 Proof using All.
   intros (_ & (d & F) & _) v Lv [-> | (b & o & t & -> & Lt & It)]; [ left; reflexivity | right ].
@@ -182,5 +195,97 @@ Proof using All.
   exists Ob, (Ptrofs.repr (j * OW.OSZ)), t. split; [ reflexivity | ]. split; [ rewrite sl_ld by (first [ exact Hj | hfl ]); exact Lt | ]. split; [ exact It | split ].
   - intros E. destruct (Hp E) as (base & top & Hi' & P1 & P2 & P3). exists base, top. split; [ exact Hi' | ]. rewrite !sl_ld by (first [ exact Hj | hfl ]). auto.
   - intros E. destruct (Hcn E) as (y & Hi' & P1). exists y. split; [ exact Hi' | ]. rewrite sl_ld by (first [ exact Hj | hfl ]). exact P1.
+Qed.
+Lemma mids_ld : forall id b ch z, In id (mids ++ lvl_ids ++ cam_ids ++ aud_ls_ids) -> Genv.find_symbol ge id = Some b -> Mem.load ch m1 b z = Mem.load ch m b z.
+Proof using All. intros id b ch z I S. exact (symld id b ch z S (proj1 (forallb_forall _ _) lids_off id I)). Qed.
+
+Lemma an_load : anim_w ge bm m -> anim_w ge bm m1.
+Proof using All.
+  destruct objs as (km & Rk & _ & Lm & _). intros (ab & bga & bauc & btab & otab & bt & ot & mb & mo & BS & ST).
+  destruct BS as (Sab & Sga & Sau & L0 & L8 & Lm2 & Sy & E1 & E2 & E3 & E4 & (E5 & RG) & Z1 & Z2 & Z3 & PR & T & GA & TA & AC & Hbm).
+  change MARIOOBJ_OFF with 136 in Lm. rewrite Lm in Lm2. injection Lm2 as <- <-.
+  assert (ETS : AnimData.TABSZ = 1680) by reflexivity. assert (EAC : ANIM_COUNT = 209) by reflexivity.
+  assert (Ap0 : btab <> P \/ (u otab + AnimData.TABSZ <= N0 \/ N0 + 56000 <= u otab) /\ (u otab + AnimData.TABSZ <= S0 \/ S0 + 110400 <= u otab)).
+  { eapply LoadFfw.apart_pools with (P := P) (ab := ab) (z := 0); try eassumption. left. reflexivity. }
+  assert (Ap8 : bt <> P \/ (u ot + AnimData.BUFSZ <= N0 \/ N0 + 56000 <= u ot) /\ (u ot + AnimData.BUFSZ <= S0 \/ S0 + 110400 <= u ot)).
+  { eapply LoadFfw.apart_pools with (P := P) (ab := ab) (z := 8); try eassumption. right. left. reflexivity. }
+  assert (Vtab : Mem.valid_block m btab).
+  { destruct T as (T1 & _). eapply Mem.valid_access_valid_block. eapply Mem.valid_access_implies; [ eapply Mem.load_valid_access; exact T1 | constructor ]. }
+  assert (Vbt : Mem.valid_block m bt) by (apply (Mem.perm_valid_block m bt (u ot) Cur Readable); apply PR; change AnimData.BUFSZ with 16384; lia).
+  assert (Kt : forall d, 0 <= d -> d + 4 <= AnimData.TABSZ -> Mem.load Mint32 m1 btab (u otab + d) = Mem.load Mint32 m btab (u otab + d)).
+  { intros d D1 D2. apply heap_ld; [ exact Vtab | intros id S; exact (proj1 (Sy id btab S) eq_refl) | ]. cbn [size_chunk]. lia. }
+  assert (Kg : forall ch o, Mem.load ch m1 bga o = Mem.load ch m bga o) by (intros ch o; exact (symld _ bga ch o Sga eq_refl)).
+  exists ab, bga, bauc, btab, otab, bt, ot, Ob, (Ptrofs.repr (km * OW.OSZ)). split.
+  - unfold anim_base. rewrite !bm_ld, !(ab_ld ab _ _ Sab).
+    refine (conj Sab (conj Sga (conj Sau (conj L0 (conj L8 (conj Lm (conj Sy (conj E1 (conj E2 (conj E3 (conj E4 (conj (conj E5 _) (conj Z1 (conj Z2 (conj Z3 (conj _ (conj _ (conj _ (conj _ (conj _ Hbm)))))))))))))))))))).
+    + intros id b I S. split; [ exact (proj1 (RG id b I S)) | ]. eapply LoadFfw.tab_apart1 with (P := P); try eassumption. exact (GlP _ _ S).
+    + intros i Hi. exact (Hpm _ _ _ _ Vbt (PR i Hi)).
+    + destruct T as (T1 & T2 & T3). unfold tab_ok, AnimData.tab_all. rewrite (Kt 4) by lia. pose proof (Kt 0 ltac:(lia) ltac:(lia)) as K00. rewrite Z.add_0_r in K00. rewrite K00.
+      refine (conj T1 (conj T2 _)). intros j o s' Hj. pose proof (AnimData.all_ents_fit j o s' Hj) as (Rj & _).
+      rewrite <- !Z.add_assoc, (Kt (8 + 8 * j)), (Kt (12 + 8 * j)), !Z.add_assoc by lia. exact (T3 j o s' Hj).
+    + destruct GA as (G1 & G2). split; [ intros o ch z I; rewrite Kg; exact (G1 o ch z I) | ]. intros i Hi. exact (Hpm _ _ _ _ (Mem.perm_valid_block _ _ _ _ _ (G2 i Hi)) (G2 i Hi)).
+    + eapply LoadFfw.tab_load with (P := P); try eassumption.
+    + intros off b o Ho Hl. rewrite bm_ld in Hl. exact (AC off b o Ho Hl).
+  - intros a0 La Ia. rewrite bm_ld in La. apply (anim_st_keep m m1 ab bga bt ot Ob _ (ST a0 La Ia)).
+    + apply ab_ld. exact Sab.
+    + intros o ch I. cbn [In] in I. destruct I as [E | [E | [E | [E | []]]]]; injection E as <- <-; (apply sl_ld; [ exact Rk | hfl .. ]).
+    + intros k rel ch v Hk I. pose proof (bfit_ok k rel ch v Hk I) as Fi. apply heap_ld; [ exact Vbt | intros id S; exact (proj2 (Sy id bt S) eq_refl) | lia ].
+Qed.
+Lemma lv_load : lvl_w ge m -> lvl_w ge m1.
+Proof using All.
+  intros LW. apply (lvl_w_unch_c ge m m1); [ | | | | exact LW ].
+  - intros b ch z H _. destruct H as [(id & I & S) | (id & I & S)]; apply (mids_ld id b ch z); try exact S; apply in_or_app; right; apply in_or_app; [ left; exact I | right; apply in_or_app; left; exact I ].
+  - intros cb co (ga & bad & o & Sg & Lg & Lc). destruct (cam_w_cb ge m (lvl_w_cam ge m LW) ga bad o Sg Lg) as (cb' & co' & Lc' & Pg & _ & (n0 & Ln & _) & _ & Cp).
+    rewrite Lc in Lc'. injection Lc' as <- <-.
+    assert (Vb : Mem.valid_block m cb) by (eapply Mem.valid_access_valid_block; eapply Mem.valid_access_implies; [ eapply Mem.load_valid_access; exact Ln | constructor ]).
+    apply heap_ld; [ exact Vb | exact (heap_ns cb Pg) | ].
+    destruct (Cp SL._sSurfacePool 110400 bsp P so (or_introl eq_refl) Ssp (l_sp _ _ _ _ _ _ _ _ _ _ _ _ _ L)) as [N | Q1]; [ left; congruence | ].
+    destruct (Cp SL._sSurfaceNodePool 56000 bnp P no (or_intror (or_introl eq_refl)) Snp (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ L)) as [N | Q2]; [ left; congruence | ].
+    right. unfold CAM_SZ in *. cbn [size_chunk]. lia.
+  - intros ab Sab z _. exact (ab_ld ab _ _ Sab).
+  - apply (aud_w_unch ge m m1); [ | exact (lvl_w_aud ge m LW) ]. intros b ch z (id & I & S). apply (mids_ld id b ch z); [ | exact S ]. do 3 (apply in_or_app; right). exact I.
+Qed.
+Theorem phi_load : phiw lp bm m -> phiw lp bm m1.
+Proof using All.
+  intros (H1 & H2 & H3 & H4 & H5 & H6 & H7).
+  split; [ exact (hi_load H1) | split; [ exact (wo_load H4 H2) | split; [ exact (mo_load H3) | split; [ | split; [ exact (us_load H5) | split; [ exact (an_load H6) | exact (lv_load H7) ] ] ] ] ] ].
+  eapply LoadFfw.ffw_load with (P := P) (Tv := Tv); try eassumption.
+  intros o Lo. destruct objs as (km & Rk & Nk & Lm & _). change FFW_OBJ with MARIOOBJ_OFF in Lo. rewrite Lm in Lo. injection Lo as <-. rewrite (Uj km Rk). unfold OW.OSZ, OW.NSLOT in *. lia.
+Qed.
+
+Context {pf : ClearKeep.PFlag}.
+Variables (bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+Hypothesis Sbc : Genv.find_symbol ge mario._gControllers = Some bc.
+Notation MWF := (MWF_real lp bm bc oc0 SafeB).
+Hypothesis R7' : forall b ofs b' o', SafeB b -> Mem.loadv Mptr m1 (Vptr b ofs) = Some (Vptr b' o') -> SafeB b'.
+Theorem pc_load : ClearKeep.Pobjc lp bm bc oc0 SafeB m -> OW.obj_w ge bm m1 -> ClearKeep.Pobjc lp bm bc oc0 SafeB m1.
+Proof using All.
+  intros (Ok & Ph & HD & Hst & _ & _) W1. pose proof (phi_load Ph) as P1. pose proof (proj1 (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr)) as Nb.
+  assert (LM : forall id b, Genv.find_symbol ge id = Some b -> In id mids -> forall ch z, Mem.load ch m1 b z = Mem.load ch m b z) by (intros id b S I ch z; exact (mids_ld id b ch z (in_or_app _ _ _ (or_introl I)) S)).
+  split; [ | split; [ exact P1 | split; [ | split; [ | split; [ exact (phiw_surf_apart lp bm _ m1 P1) | exact W1 ] ] ] ] ].
+  - destruct Ok as (Hv & Hnt & M). split; [ exact (Plt_Ple_trans _ _ _ Hv Nb) | split; [ intros v Lv; rewrite bm_ld in Lv; exact (Hnt v Lv) | ] ].
+    apply (MWF_real_transfer lp bm bc oc0 SafeB (sym_ne _ _ _ _ Sbc Sbm eq_refl) m m1); [ | | | exact R7' | | exact M ].
+    + intros b H. exact (Plt_Ple_trans _ _ _ H Nb).
+    + intros v Lv. rewrite bm_ld in Lv. exact (mwf_real_inp lp bm bc oc0 SafeB m M v Lv).
+    + intros ch x ofs v Hx Lv. destruct Hx as [ (-> & _) | [ -> | [ H | [ H | [ H | [ (gid & Hkt & H) | H ] ] ] ] ] ].
+      * rewrite bm_ld in Lv. exact Lv.
+      * rewrite (LM _ _ Sbc) in Lv by (cbn; tauto). exact Lv.
+      * rewrite (LM _ _ H) in Lv by (cbn; tauto). exact Lv.
+      * rewrite (LM _ _ H) in Lv by (cbn; tauto). exact Lv.
+      * rewrite (LM _ _ H) in Lv by (cbn; tauto). exact Lv.
+      * rewrite (LM _ _ H) in Lv; [ exact Lv | ]. unfold mids. apply in_or_app. right. exact (MarioModel.MtxfBody.mem_id_In _ _ Hkt).
+      * rewrite (LM _ _ H) in Lv by (cbn; tauto). exact Lv.
+    + intros _. destruct P1 as (_ & _ & _ & _ & _ & _ & LW). exact (lvl_w_aud _ _ LW).
+  - destruct Ok as (_ & _ & HM). pose proof HM as (_ & _ & R2 & _). rewrite <- HD. unfold a_down_real. rewrite (bm_ld Mptr 156).
+    destruct (Mem.load Mptr m bm 156) as [v0 |] eqn:E; [ | reflexivity ]. destruct v0; try reflexivity. destruct (R2 _ _ eq_refl) as (-> & _).
+    rewrite (LM _ _ Sbc) by (cbn; tauto). reflexivity.
+  - refine (ClearKeep.ps_map lp m m1 Hst _). clear Hst. intros Hst bp v0 Hbp Hl0. rewrite (LM _ _ Hbp) in Hl0 by (cbn; tauto).
+    destruct (Hst bp v0 Hbp Hl0) as [Hz | (pb & po & -> & Hpb0 & Hk & Hal)]; [ left; exact Hz | right ]. rewrite Sob in Hpb0. injection Hpb0 as <-.
+    exists Ob, po. split; [ reflexivity | split; [ exact Sob | split; [ | exact Hal ] ] ]. intros kk Hkk. destruct Hal as (j & Hj & Ej). specialize (Hk kk Hkk). cbn [Mem.loadv] in Hk |- *.
+    assert (Hkr : 35 <= kk <= 37) by (cbn in Hkk; lia).
+    assert (Eu : u (Ptrofs.add po (Ptrofs.repr (136 + 4 * kk))) = j * OW.OSZ + (136 + 4 * kk)).
+    { rewrite Ptrofs.add_unsigned, Ej, (Ptrofs.unsigned_repr (136 + 4 * kk)) by (change Ptrofs.max_unsigned with 4294967295; lia).
+      unfold OW.OSZ. apply Ptrofs.unsigned_repr. change Ptrofs.max_unsigned with 4294967295; lia. }
+    rewrite Eu in Hk |- *. rewrite slot_ld; [ exact Hk | exact Hj | lia | hfl | right; hfl ].
 Qed.
 End S.
