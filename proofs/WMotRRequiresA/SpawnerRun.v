@@ -238,7 +238,7 @@ Section RUN.
   Proof using Ls.
     intros m b lo hi m1 (F & N) Hb A. split.
     - refine (fr_trans _ _ _ _ F _). split; [ rewrite (Mem.nextblock_free _ _ _ _ _ A); apply Ple_refl | ].
-      eapply Mem.free_unchanged_on; [ exact A | ]. intros i _ X. exact (X (or_introl Hb)).
+      eapply Mem.free_unchanged_on; [ exact A | ]. intros i _ X. exact (proj2 X (or_introl Hb)).
     - intros P H1 H2 H3. destruct (N P H1 H2 H3) as (C & Q). split; [ exact (SpawnNv.CV_free _ _ _ _ _ _ _ A C) | ].
       intros b1 o k1 p Hb1. rewrite <- (Q b1 o k1 p Hb1).
       assert (Ne : b1 <> b) by (intros ->; exact (new_n0 b Hb Hb1)).
@@ -262,9 +262,10 @@ Section RUN.
     assert (LS : forall ma b d v mb d', Mem.store Mfloat32 ma pool (ko + d) (Vsingle v) = Some mb -> d' + 4 <= d \/ d + 4 <= d' -> Mem.load Mfloat32 ma pool (ko + d') = b -> Mem.load Mfloat32 mb pool (ko + d') = b).
     { intros ma b d v mb d' St D <-. apply (Mem.load_store_other _ _ _ _ _ _ St). right. cbn [size_chunk]. lia. }
     split; [ | split; [ | split ] ].
-    - eapply LS; [ eassumption | lia | ]. eapply LS; [ eassumption | lia | ]. eapply Mem.load_store_same. eassumption.
-    - eapply LS; [ eassumption | lia | ]. eapply Mem.load_store_same. eassumption.
-    - eapply Mem.load_store_same. eassumption.
+    Ltac sam d := match goal with S : Mem.store _ _ _ (_ + d) _ = Some _ |- _ => exact (Mem.load_store_same _ _ _ _ _ _ S) end.
+    - eapply LS; [ eassumption | lia | ]. eapply LS; [ eassumption | lia | ]. sam 312.
+    - eapply LS; [ eassumption | lia | ]. sam 316.
+    - sam 320.
     - intros v L. eapply LS; [ eassumption | lia | ]. eapply LS; [ eassumption | lia | ]. eapply LS; [ eassumption | lia | exact L ].
   Qed.
   (* the height: only the child of the pole spawner needs it *)
@@ -287,7 +288,7 @@ Section RUN.
     fstart OH.f_spawn_object_relative.
     match goal with |- wp ?g ?e _ ?Q ?L ?mm => assert (W : wp g e (fn_body OH.f_spawn_object_relative) Q L mm); [ | exact W ] end.
     intros le t1 le' m1 out A X. rewrite XF.rel_body in X.
-    destruct (so_two G _ _ _ _ _ _ _ _ eq_refl eq_refl X) as (vp & v0 & vm & vb & v & tj & tr & ms & EL & Run & Xr). clear X.
+    destruct (so_two G empty_env _ _ _ _ _ _ _ eq_refl eq_refl X) as (vp & v0 & vm & vb & v & tj & tr & ms & EL & Run & Xr). clear X.
     assert (EQ : [vp; v0; vm; vb] = [own; Vint (Int.repr 0); Vint mdl; Vptr bsc Ptrofs.zero]).
     { refine (evL_ok G Hcenv empty_env _ _ _ A _ _ _ EL (fun l => l = _) _). unfold XF.SOA. cbn [evPL evP typeof]. evs. reflexivity. }
     injection EQ as -> -> -> ->. specialize (Run _ eq_refl).
@@ -320,8 +321,7 @@ Section RUN.
           pose proof (YS mx d ch v mm B ltac:(lia) eq_refl S) as B1; clear A B S end end; evs.
     stp. stp. split; [ reflexivity | ]. evs. fin k 324 Lms YS.
     stp. stp. split; [ reflexivity | ]. evs.
-    intros w1 E1. match type of E1 with ?X = _ => let Y := eval cbv in X in idtac end.
-    match goal with |- _ => idtac end.
+    intros w1 E1. change (Some (Vint (Int.shl (Int.and p (Int.repr 255)) (Int.repr 16))) = Some w1) in E1. injection E1 as <-. evs.
     fin k 392 Lms YS.
     stp. unfold Post; evs. exists k, ms, tj. repeat (split; [ assumption | ]). assumption.
   Qed.
