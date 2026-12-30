@@ -9,7 +9,7 @@ From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel FloorList ObjWorld PollKeep PlatformKeep ClearKeep BhvStep ObjExit ObjAlloc ObjCreate BhvKeep SpawnPc
-  UnloadRows GsfrKeep SlotHole ObjFamily ObjInv ObjRows StepFree PreKeep PostKeep NativeSweep LidReal PoleNat RedRoom.
+  UnloadRows GsfrKeep SlotHole ObjFamily ObjInv ObjRows StepFree PreKeep PostKeep NativeSweep LidReal PoleNat.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
 Import ListNotations.
@@ -254,6 +254,8 @@ Section NAT.
   Notation GPo := (ObjInv.GPo lp bm bc0 oc0 SafeB pool oc st0 X).
   Notation PPk := (ObjInv.PPk lp bm bc0 oc0 SafeB pool oc st0 X).
 
+  Lemma Dst0 : (List.length (v_k st0) <= 8)%nat.
+  Proof using Hst0. destruct Hst0 as (s & <- & H). exact (PK.vm_depth s H). Qed.
   Lemma pc : OW.POLES <> OW.CANS. Proof using Type. intros E. vm_compute in E. discriminate E. Qed.
   Lemma pl : OW.POLES <> OW.LIDS. Proof using Type. intros E. vm_compute in E. discriminate E. Qed.
   Lemma ppk_any : forall st g, v_s st0 = OW.POLES -> ObjInv.GPs lp bm bc0 oc0 SafeB pool oc st0 X st g -> PPk g.
@@ -287,13 +289,13 @@ Section NAT.
     { change O_INTERACT_TYPE with 304. rewrite Lt. exact Ty. }
     { intros p' L'. change OW.O_BPARAMS with 392 in L'. rewrite L0 in L'. injection L' as <-. exact Lh. }
     split; [ exact P1 | split; [ | exact (HXt g0 g1 HP P1 Rng Cmd Tsa Sfr HX) ] ].
-    apply (PostKeep.vo_un lp pool oc g0 g1 st0 (RedRoom.Dst0 st0 Hst0)); [ | exact HV ].
+    apply (PostKeep.vo_un lp pool oc g0 g1 st0 Dst0); [ | exact HV ].
     refine (Mem.unchanged_on_implies _ _ _ _ (proj1 HC) _). intros b o (-> & Ho) _ (_ & Hh). unfold Hl in Hh. unfold OW.O_CMD in Ho. lia.
   Qed.
 
   Lemma npb : pool <> bcc /\ pool <> go.
   Proof using Hp Hbcc Hgo.
-    split; intros ->; [ pose proof (Genv.genv_vars_inj _ _ _ Hp Hbcc) as E | pose proof (Genv.genv_vars_inj _ _ _ Hp Hgo) as E ]; vm_compute in E; discriminate E.
+    split; [ exact (ClearKeep.symne_b _ _ _ _ _ Hbcc Hp ltac:(vm_compute; reflexivity)) | exact (ClearKeep.symne_b _ _ _ _ _ Hgo Hp ltac:(vm_compute; reflexivity)) ].
   Qed.
   Definition pole_sites : list NativeSweep.site := [(OW.POLES, 5%nat, BA._bhv_pole_init)].
   Theorem pole_keep5 : BhvStep.native_res_on lp pool oc bcc INV (ObjFamily.Qfam (v_s st0)) pole_sites.
@@ -325,9 +327,9 @@ Section NAT.
     split.
     - intros l st' Hl Hin. split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ S); exact Hn0 | split; [ | split; [ | split ] ] ].
       + unfold BhvStep.cur in *. rewrite Lo by (left; exact (not_eq_sym N2)). exact Hc.
-      + intros Hq. exfalso. destruct (ObjInv.P_back st l st' Hst Hl Hin Hq) as (E & _). apply pc. congruence.
-      + apply ObjInv.hl_vac. intros E. apply pl. congruence.
-      + exists g1. split; [ left; split; [ intros E; exfalso; apply pc; congruence | exact HG1 ] | ].
+      + intros Hq. exfalso. destruct (ObjInv.P_back st l st' Hst Hl Hin Hq) as (E & _). exact (pc (eq_trans (eq_sym Es) E)).
+      + apply ObjInv.hl_vac. intros E. exact (pl (eq_trans (eq_sym E0) E)).
+      + exists g1. split; [ left; split; [ intros E; exfalso; exact (pc (eq_trans (eq_sym E0) E)) | exact HG1 ] | ].
         split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ Sg); exact Hgn | exact (conj U1 NV1) ].
     - destruct (BhvStep.st_facts st Hst) as (_ & _ & Hd & _). destruct HV as ((b & Hsb & Hcm) & Hsi & Hks). split; [ | split ].
       + exists b. split; [ exact Hsb | ]. rewrite Lo by (left; exact (not_eq_sym N1)). exact Hcm.
