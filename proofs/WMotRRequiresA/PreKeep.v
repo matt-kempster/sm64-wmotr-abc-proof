@@ -121,7 +121,7 @@ Section HOLE.
   Qed.
 
   (* FLG across a hole off oFlags *)
-  Lemma h_flg : (forall i, 140 <= i < 144 -> ~ Hole i) -> forall k, OW.flg_at G pool g k -> OW.flg_at G pool g1 k.
+  Lemma h_flg : (forall i, 140 <= i < 144 \/ 176 <= i < 180 \/ 228 <= i < 232 -> ~ Hole i) -> forall k, OW.flg_at G pool g k -> OW.flg_at G pool g1 k.
   Proof using HC HB HS.
     intros N k. apply OW.flg_at_ext.
     - intros s _ R. unfold OW.runs, OW.ld32 in *. rewrite !CM.load_eq in *.
@@ -130,6 +130,8 @@ Section HOLE.
     - apply h_ld. intros _ i Hi Hh. destruct (Z.eq_dec k k0) as [-> | Nk].
       + apply (N (i - k0 * OW.OSZ)); [ unfold OW.O_OFLAGS in Hi; cbn [size_chunk] in Hi; lia | exact Hh ].
       + pose proof (HB _ Hh). unfold OW.O_OFLAGS, OW.OSZ in *. cbn [size_chunk] in Hi. nia.
+    - intros s _ _. split; apply h_ld; intros _ i Hi Hh; cbn [size_chunk] in Hi; (destruct (Z.eq_dec k k0) as [-> | Nk];
+        [ apply (N (i - k0 * OW.OSZ)); [ lia | exact Hh ] | pose proof (HB _ Hh); unfold OW.OSZ in *; nia ]).
   Qed.
 
   Hypothesis HP : Pobjc g.

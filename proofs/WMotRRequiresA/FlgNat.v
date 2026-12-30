@@ -613,16 +613,16 @@ End WALK.
    every slot *)
 Theorem flg_nr : forall lp pool gB k0 s0 m m', Genv.find_symbol (lp_ge lp) POOL = Some pool ->
   0 <= k0 < OW.NSLOT -> In s0 OW.flg_ids -> OW.runs (lp_ge lp) pool m k0 s0 = true -> OW.flg_at (lp_ge lp) pool m k0 ->
-  Plt pool (Mem.nextblock m) ->
+  (forall s, In s OW.vel_ids -> OW.runs (lp_ge lp) pool m k0 s = false) -> Plt pool (Mem.nextblock m) ->
   (forall k, k = OW.MOVES \/ k = OW.MOVES0 -> NR lp pool gB (Ptrofs.repr (k0 * OW.OSZ)) k m m') ->
   forall j, OW.flg_at (lp_ge lp) pool m j -> OW.flg_at (lp_ge lp) pool m' j.
 Proof.
-  intros lp pool gB k0 s0 m m' Hpool Hk0 Hs0 R0 F0 Vp N.
+  intros lp pool gB k0 s0 m m' Hpool Hk0 Hs0 R0 F0 NV0 Vp N.
   assert (Uo : Ptrofs.unsigned (Ptrofs.repr (k0 * OW.OSZ)) = k0 * OW.OSZ).
   { apply Ptrofs.unsigned_repr. unfold OW.NSLOT in Hk0. unfold OW.OSZ. change Ptrofs.max_unsigned with 4294967295. lia. }
   assert (K : forall s, In s OW.flg_ids -> OW.runs (lp_ge lp) pool m k0 s = true ->
     Mk pool (Ptrofs.repr (k0 * OW.OSZ)) (OW.msk s) m).
-  { intros s Hs Rs. destruct (F0 s Hs Rs) as (f & L & C). exists (Vint f). rewrite Uo. split; [ exact L | exists f; exact (conj eq_refl C) ]. }
+  { intros s Hs Rs. destruct (F0 s Hs Rs) as ((f & L & C) & _). exists (Vint f). rewrite Uo. split; [ exact L | exists f; exact (conj eq_refl C) ]. }
   destruct (N _ (OF.msk_or s0) (K s0 Hs0 R0)) as (U & _).
   assert (LD : forall j off, 0 <= off -> off + 4 <= 608 -> j <> k0 \/ off = OW.O_CMD ->
     Mem.load Mint32 m' pool (j * OW.OSZ + off) = Mem.load Mint32 m pool (j * OW.OSZ + off)).
@@ -634,8 +634,9 @@ Proof.
   assert (Cmd : forall j, OW.ld32 m' pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (j * OW.OSZ + OW.O_CMD)).
   { intros j. rewrite !BhvKeep.ld32_load. apply LD; [ unfold OW.O_CMD; lia | unfold OW.O_CMD; lia | right; reflexivity ]. }
   intros j Fj. destruct (Z.eq_dec j k0) as [-> | Nj].
-  2: { apply (OW.flg_at_ext (lp_ge lp) pool m m' j); [ | apply LD; [ unfold OW.O_OFLAGS; lia | unfold OW.O_OFLAGS; lia | left; exact Nj ] | exact Fj ].
+  2: { apply (OW.flg_at_ext (lp_ge lp) pool m m' j); [ | apply LD; [ unfold OW.O_OFLAGS; lia | unfold OW.O_OFLAGS; lia | left; exact Nj ] | intros s _ _; split; (refine (Mem.load_unchanged_on_1 _ _ _ Mfloat32 pool _ U Vp _); intros i Hi; cbn [size_chunk] in Hi; left; split; [ reflexivity | left; unfold own; rewrite Uo; unfold OSZ, OW.OSZ in *; lia ]) | exact Fj ].
        intros s _ Rs. rewrite (OF.runs_eq (lp_ge lp) pool m m' j s (Cmd j)) in Rs. exact Rs. }
   intros s Hs Rs. rewrite (OF.runs_eq (lp_ge lp) pool m m' k0 s (Cmd k0)) in Rs.
+  split; [ | intros Iv; rewrite (NV0 s Iv) in Rs; discriminate Rs ].
   destruct (N _ (OF.msk_or s) (K s Hs Rs)) as (_ & (v & L & f & -> & C)). rewrite Uo in L. exists f. exact (conj L C).
 Qed.

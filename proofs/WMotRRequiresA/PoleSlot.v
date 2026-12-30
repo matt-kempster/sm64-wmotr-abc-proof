@@ -106,7 +106,7 @@ Section POLE.
       intros b Hs ch z. apply (Ls _ b Hs). intros E. vm_compute in E. discriminate E.
     - intros z _. apply (Ls _ bm Hbm_sym). intros E. vm_compute in E. discriminate E.
     - intros s b Hin Hs. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (Ls s b Hs N2).
-    - apply OW.flg_at_ext; [ intros s _ R; rewrite (SH.runs_d g g1 G pool k0 l_spw k0 s) in R; exact R | apply l_own; unfold OW.O_OFLAGS; cbn [size_chunk]; lia ].
+    - apply OW.flg_at_ext; [ intros s _ R; rewrite (SH.runs_d g g1 G pool k0 l_spw k0 s) in R; exact R | apply l_own; unfold OW.O_OFLAGS; cbn [size_chunk]; lia | intros sv _ _; split; apply l_own; cbn [size_chunk]; lia ].
     - intros R. destruct (nr OW.WSPL ltac:(vm_compute; reflexivity) R).
   Qed.
 

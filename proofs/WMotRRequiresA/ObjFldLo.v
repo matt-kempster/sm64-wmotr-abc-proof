@@ -331,8 +331,8 @@ Section FLDL.
       rewrite LPhi by (unfold OW.OSZ; cbn [size_chunk]; lia). exact (conj Lv Sv).
     - intros pool' gmo S1 _. rewrite Hpool in S1. injection S1 as <-. apply OW.lst_same. intros k i _ Hi.
       unfold OW.O_COLLS. rewrite <- !Z.add_assoc. apply LPhi; unfold OW.OSZ; cbn [size_chunk]; lia.
-    - intros pool' k S1. rewrite Hpool in S1. injection S1 as <-. unfold OW.O_OFLAGS.
-      apply LPhi; unfold OW.OSZ; cbn [size_chunk]; lia.
+    - intros pool' k S1. rewrite Hpool in S1. injection S1 as <-. unfold OW.flg_same, OW.O_OFLAGS.
+      split; [ | split ]; apply LPhi; unfold OW.OSZ; cbn [size_chunk]; lia.
   Qed.
 
   Theorem fld_pc_lo : Pc m1.

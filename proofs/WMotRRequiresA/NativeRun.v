@@ -186,7 +186,7 @@ Section PUT.
     assert (C1 : ClearKeep.Pc lp bm bc0 oc0 SafeB g1).
     { refine (ObjFld.fld_pc lp bm Hbm_sym bc0 oc0 SafeB Hbc_sym pool j Hp 224 228 Hdn ltac:(left; lia) g g1 Mint32 _ v HC Hz
                 (fun _ => False) (fun b F => False_ind _ F) (fun b F => False_ind _ F) (Nv _) S Dh _).
-      eapply ObjFld.flg_win; try eassumption; first [ left; lia | right; lia ]. }
+      eapply ObjFld.flg_win; try eassumption; first [ left; lia | right; lia | intros; lia ]. }
     split; [ | split; [ | split; [ | split ] ] ].
     - destruct C1 as (Q1 & Q2 & Q3 & Q4 & Q6). split; [ exact Q1 | split; [ exact Q2 | split; [ exact Q3 | split; [ exact Q4 | ] ] ] ].
       split; [ exact (RenderKeep.phiw_surf_apart lp bm _ g1 Q2) | exact Q6 ].

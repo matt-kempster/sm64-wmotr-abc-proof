@@ -156,6 +156,7 @@ Section TK.
   Proof.
     intros g m m1 m' HP Hle Ug Ng Hcur HN rs fs rs1 k fs1 i c bsc Tk U0 U Hr Hfl Nk Hk Hi Hc Hbsc Hfresh Hr1 Hf1 Hg1 Hsp Hav.
     apply (SpawnOw.child_at_cls G pool g m' k) in Hc.
+    apply (SpawnOw.spawned_weak G pool m' k c bsc (proj1 (proj2 (proj1 Hc))) (proj1 (proj2 (proj2 (proj2 (proj1 Hc))))) Hbsc) in Hsp.
     destruct Tk as [(Ef & -> & ->) | (-> & -> & (l & E12 & Er & Hev & R1 & F1 & G1 & A1 & Z1 & U1))].
     - subst fs. pose proof Hws as Hw1. unfold SpawnPc.ws_ok in Hw1. apply andb_prop in Hw1 as [Hw1 _].
       eapply SR.ghost_of with (m := m) (ws := ws) (k := k) (rs := rs) (rs0 := rs); try eassumption; [ | left; reflexivity | ].

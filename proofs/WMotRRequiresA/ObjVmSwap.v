@@ -534,7 +534,7 @@ Section VS.
     (* 2026-12-24 (MC2): an entry of Mario's collided list is old, or not coin #2 *)
     (forall gmo, Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo -> OW.lst_keep ge pool gmo m m') ->
     (* FLG (2026-12-25): oFlags is a script-written field, off Kv *)
-    (forall k, Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 m pool (k * OW.OSZ + OW.O_OFLAGS)) ->
+    (forall k, OW.flg_same pool m m' k) ->
     (* FIX (2026-12-28): the scale is below Kv's 96 *)
     (forall k, OW.runs ge pool m k OW.REDS = true ->
        Mem.load Mfloat32 m' pool (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 m pool (k * OW.OSZ + OW.O_SCALEY)) ->
@@ -780,9 +780,10 @@ Section VS.
     - (* FLG (2026-12-25): k0's script stays in its family, with the same mask *)
       intros k Hk. destruct (Z.eq_dec k k0) as [-> | Ne].
       + intros s Hs R. rewrite (runs_vm_at ge pool m' k0 st' s V1) in R. apply Pos.eqb_eq in R. rewrite R in Hs |- *.
-        destruct (flg_fam (v_s st0) st' HQ Hs) as (Hs0 & Em). rewrite <- Em, (KFl k0).
-        apply (Cfl k0 Hk (v_s st0) Hs0). rewrite (runs_vm_at ge pool m k0 st0 _ V0). apply Pos.eqb_refl.
-      + apply (OW.flg_at_ext ge pool m m' k); [ | exact (KFl k) | exact (Cfl k Hk) ].
+        destruct (flg_fam (v_s st0) st' HQ Hs) as (Hs0 & Em). destruct (KFl k0) as (KF1 & KF2 & KF3). unfold OW.vel_at, OW.fin_at. rewrite <- Em, KF1, KF2, KF3.
+        destruct (Cfl k0 Hk (v_s st0) Hs0) as (Cf1 & _); [ rewrite (runs_vm_at ge pool m k0 st0 _ V0); apply Pos.eqb_refl | ].
+        split; [ exact Cf1 | intros Iv; exact (False_ind _ (OF.Qfam_ns _ _ HQ (OW.vel_sink _ Iv))) ].
+      + apply (OW.flg_at_same ge pool m m' k); [ | exact (KFl k) | exact (Cfl k Hk) ].
         intros s _ R. rewrite (runs_ne k Ne s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kv; sv.

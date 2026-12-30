@@ -492,7 +492,7 @@ Section VS.
     (* 2026-12-24 (MC2): an entry of Mario's collided list is old, or not coin #2 *)
     (forall gmo, Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo -> OW.lst_keep ge pool gmo m m') ->
     (* FLG (2026-12-25): oFlags is a script-written field, off Kv *)
-    (forall k, Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 m pool (k * OW.OSZ + OW.O_OFLAGS)) ->
+    (forall k, OW.flg_same pool m m' k) ->
     (* FIX (2026-12-28): the scale is below Kv's 96 *)
     (forall k, OW.runs ge pool m k OW.REDS = true ->
        Mem.load Mfloat32 m' pool (k * OW.OSZ + OW.O_SCALEY) = Mem.load Mfloat32 m pool (k * OW.OSZ + OW.O_SCALEY)) ->
@@ -738,7 +738,7 @@ Section VS.
     - (* FLG (2026-12-25): k0's script stays in its family, with the same mask *)
       intros k Hk. destruct (Z.eq_dec k k0) as [-> | Ne].
       + exact Hfl0.
-      + apply (OW.flg_at_ext ge pool m m' k); [ | exact (KFl k) | exact (Cfl k Hk) ].
+      + apply (OW.flg_at_same ge pool m m' k); [ | exact (KFl k) | exact (Cfl k Hk) ].
         intros s _ R. rewrite (runs_ne k Ne s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kv; sv.
@@ -828,7 +828,7 @@ Section RL.
   Lemma sk2 : OW.sink_at G pool m2 k0.
   Proof. apply (OW.sink_at_ext G pool m' m2 k0); [ intros s _; apply runs2 | intros s _ _; split; [ | split ]; apply LM' | exact Hsk ]. Qed.
   Lemma fl2 : OW.flg_at G pool m2 k0.
-  Proof. intros s Hs R. rewrite runs2 in R. rewrite LM'. exact (Hfl0 s Hs R). Qed.
+  Proof. intros s Hs R. rewrite runs2 in R. unfold OW.vel_at, OW.fin_at. rewrite !LM'. exact (Hfl0 s Hs R). Qed.
   Lemma ow2 : OW.obj_w G bm m2.
   Proof.
     destruct Hg as (_ & _ & _ & _ & How).
@@ -882,8 +882,8 @@ Section RL.
     assert (KLS : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo -> OW.lst_keep G pool gmo g m2).
     { intros gmo _. apply OW.lst_same. intros k i _ Hi. unfold OW.O_COLLS. rewrite <- !Z.add_assoc.
       apply LPs; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]. }
-    assert (KFl : forall k, Mem.load Mint32 m2 pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 g pool (k * OW.OSZ + OW.O_OFLAGS)).
-    { intros k. unfold OW.O_OFLAGS. apply LPs; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]. }
+    assert (KFl : forall k, OW.flg_same pool g m2 k).
+    { intros k. unfold OW.flg_same, OW.O_OFLAGS. split; [ | split ]; (apply LPs; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]). }
     assert (Hy0 : forall ch, Mem.load ch m2 pool (k0 * OW.OSZ + O_POSY) = Mem.load ch g pool (k0 * OW.OSZ + O_POSY)).
     { intros ch. pose proof (size_chunk_pos ch). assert (size_chunk ch <= 8) by (destruct ch; cbn; lia).
       apply LPs; unfold O_POSY, RAW_OFF, OW.OSZ; lia. }

@@ -122,7 +122,7 @@ Section SLOT.
         intros b Hs ch z. apply (Ls _ b Hs). intros E. vm_compute in E. discriminate E.
       - intros z _. apply (Ls _ bm Hbm_sym). intros E. vm_compute in E. discriminate E.
       - intros s b Hid Hs. destruct (ObjExit.scr_ids_ne3 s Hid) as (_ & N2). exact (Ls s b Hs N2).
-      - intros F. apply (OW.flg_at_ext G pool g1 gh k0); [ | rewrite LP; reflexivity | exact (HFl F) ].
+      - intros F. apply (OW.flg_at_ext G pool g1 gh k0); [ | rewrite LP; reflexivity | intros sv _ _; split; rewrite LP; reflexivity | exact (HFl F) ].
         intros s _ R. rewrite <- R. unfold OW.runs. rewrite (RR.gl_cmd lp pool Hpool gh g1 C2 k0). reflexivity.
       - intros R. rewrite (HH.nred g G pool k0 HRD OW.WSPL ltac:(vm_compute; reflexivity)) in R. discriminate R. }
     pose proof (RR.gl_ow lp bm Hbm_sym gh g1 C2 Owh) as How1.
@@ -303,7 +303,9 @@ Section EXIT.
       { pose proof (HH.only_red g G pool k HRD s) as O. destruct (Genv.find_symbol G s) as [b |] eqn:Hb.
         - rewrite (O b eq_refl R0). vm_compute. reflexivity.
         - unfold OW.runs in R0. destruct (OW.ld32 g pool (oc + OW.O_CMD)) as [[| | | | | ? ?] |]; try discriminate R0. unfold OW.sym_is in R0. rewrite Hb in R0. discriminate R0. }
-      destruct (Fg s Hs R0) as (f & Lf & E). rewrite Em in E |- *. change OW.O_OFLAGS with 140 in *.
+      destruct (Fg s Hs R0) as ((f & Lf & E) & _). split;
+        [ | intros Iv; exfalso; destruct Iv as [<- | [<- | [<- | []]]]; rewrite (HH.nred g G pool k HRD _ ltac:(vm_compute; reflexivity)) in R0; discriminate R0 ].
+      rewrite Em in E |- *. change OW.O_OFLAGS with 140 in *.
       destruct (HFl f) as (f' & L' & E'); [ rewrite F0 by (cbn [size_chunk]; lia); exact Lf | exact E | ].
       exists f'. split; [ rewrite F1 by (cbn [size_chunk]; lia); exact L' | exact E' ]. }
     assert (HG1 : GPo g1).

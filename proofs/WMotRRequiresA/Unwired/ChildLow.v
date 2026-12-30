@@ -49,6 +49,15 @@ Proof.
   - destruct y as [sy | [|] | sy pl e | sy my ey By]; try discriminate Fy; try (exfalso; vm_compute in H; discriminate H).
     destruct d as [sd | sd | sd pd e | sd md ed Bd']; try discriminate Fd; reflexivity.
 Qed.
+(* a spawner's height is above every other pinned script's bound *)
+Lemma low_sub : forall y s, OW.low_ok OW.H1SP y = true -> OW.low_ok s y = true.
+Proof.
+  intros y s H. destruct (Pos.eq_dec s OW.H1SP) as [-> | N]; [ exact H | ]. unfold OW.low_ok, OW.sink_lo in *. rewrite Pos.eqb_refl in H. rewrite (proj2 (Pos.eqb_neq _ _) N).
+  destruct (F32 y) eqn:Fy.
+  - destruct (of_int_val (Int.repr (-8191))) as (V & Fz). { change (Int.signed (Int.repr (-8191))) with (-8191)%Z. apply Rabs_le. lra. }
+    pose proof (cmp_ge_true _ _ Fy Fz H) as L. rewrite V in L. change (Int.signed (Int.repr (-8191))) with (-8191)%Z in L. apply ge_low; [ exact Fy | lia | lra ].
+  - destruct y as [sy | [|] | sy pl e | sy my ey By]; try discriminate Fy; try (exfalso; vm_compute in H; discriminate H). reflexivity.
+Qed.
 End FLOAT.
 
 Ltac sinr ge Sn := stp; stp; stp; intros ? _; stp; let b0 := fresh "b0" in let Eb := fresh "Eb" in intros b0 Eb; evs; apply cst_any; intros; apply bop_any; intros;

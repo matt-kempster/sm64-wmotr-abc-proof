@@ -400,7 +400,7 @@ Section DH.
           destruct Ht as [E | E]; [ pose proof (runs_inj _ _ _ _ _ _ RD0 (Tp E)) as Q | pose proof (runs_inj _ _ _ _ _ _ RD0 (Tc E)) as Q ]; vm_compute in Q; discriminate Q.
         * split; [ exists t; exact (conj Lt Ht) | ]. destruct Hf as (f & Lf & Ef). exists f. rewrite Kd in Lf by sd. exact (conj Lf Ef).
     - (* FLG (2026-12-25): oFlags, field 1 *)
-      intros k Hk. apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
+      intros k Hk. apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | intros sv Hsv Rv; split; apply Kd; sd | exact (Cfl k Hk) ].
       intros s _ R. rewrite (runs_d k s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.

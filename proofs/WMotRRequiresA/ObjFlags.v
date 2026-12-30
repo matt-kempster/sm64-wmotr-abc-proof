@@ -113,14 +113,18 @@ Proof.
 Qed.
 Lemma flg_st : forall (ge : genv) pool m m1 ch js f v, Mem.store ch m pool (js * OW.OSZ + 136 + 4 * f) v = Some m1 ->
   size_chunk ch <= 4 -> 0 <= f <= 80 -> (f = 1 -> OW.flg_at ge pool m js -> OW.flg_at ge pool m1 js) ->
+  (f = 10 \/ f = 23 -> forall s, In s OW.vel_ids -> OW.runs ge pool m js s = false) ->
   forall k, OW.flg_at ge pool m k -> OW.flg_at ge pool m1 k.
 Proof.
-  intros ge pool m m1 ch js f v S Hc Hf H1 k F.
+  intros ge pool m m1 ch js f v S Hc Hf H1 HV k F.
   assert (D : (f = 1 /\ k = js) \/ (f <> 1 \/ k <> js)) by lia. destruct D as [(E1 & ->) | D]; [ exact (H1 E1 F) | ].
-  apply (OW.flg_at_ext ge pool m m1 k); [ | | exact F ].
+  apply (OW.flg_at_ext ge pool m m1 k); [ | | | exact F ].
   - intros s _ R. rewrite (runs_st ge pool m m1 ch js f v s S Hc Hf k) in R. exact R.
   - apply (Mem.load_store_other _ _ _ _ _ _ S). right. pose proof (size_chunk_pos ch).
     unfold OW.OSZ, OW.O_OFLAGS in *. cbn [size_chunk]. lia.
+  - intros s Iv Rs. assert (D2 : (f <> 10 /\ f <> 23) \/ k <> js).
+    { destruct (Z.eq_dec k js) as [-> | N]; [ left | right; exact N ]. split; intros E; [ rewrite (HV (or_introl E) s Iv) in Rs | rewrite (HV (or_intror E) s Iv) in Rs ]; discriminate Rs. }
+    pose proof (size_chunk_pos ch). split; apply (Mem.load_store_other _ _ _ _ _ _ S); right; unfold OW.OSZ in *; cbn [size_chunk]; lia.
 Qed.
 
 (* ---- the script commands (vm_tab: every reachable word) ---- *)
@@ -139,6 +143,18 @@ Proof.
   apply Z.eqb_eq in A. apply Int.same_if_eq in B. exact (conj A B).
 Qed.
 
+(* PARENT_BIT_CLEAR never names oVelY or oGravity *)
+Lemma p51_ok : forallb (fun st => implb (opc st =? 51) (negb (byte2 (w0 st) =? 10) && negb (byte2 (w0 st) =? 23))) vm_tab = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma p51_word : forall st w, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 51 -> byte2 w <> 10 /\ byte2 w <> 23.
+Proof.
+  intros st w Hst Hw Ho. pose proof (proj1 (forallb_forall _ _) p51_ok st Hst) as A. cbv beta in A.
+  unfold opc, w0 in A. rewrite Hw, Ho in A. change (51 =? 51) with true in A. cbn [implb] in A. apply andb_prop in A as [A B].
+  apply negb_true_iff in A, B. split; apply Z.eqb_neq; assumption.
+Qed.
+Lemma nvel : forall s0 st, ObjFamily.Qfam s0 st -> ~ In s0 OW.vel_ids.
+Proof. intros s0 st HQ I. exact (ObjFamily.Qfam_ns0 _ _ HQ (OW.vel_sink _ I)). Qed.
+
 (* the running slot k (at st0 in the ghost, at st, of st0's family, in the
    script loop) stores its field 1 *)
 Theorem f1_keep : forall lp pool m m1 k st0 st w ch v, BhvStep.Vo lp pool (k * OW.OSZ) m st0 -> In st vm_tab ->
@@ -153,8 +169,9 @@ Proof.
   pose proof (proj1 (runs_vo lp pool k m st0 s HV) R) as Es. rewrite Es in HQ.
   destruct (flg_fam' s st HQ Hs) as (Hs' & Em).
   destruct (f1_word st w Hst Hw Ho E1 Hs') as (E17 & M). rewrite <- Em in M.
-  destruct (H17 E17) as (-> & old & Lo & ->). destruct (F s Hs R) as (f0 & L0 & A0). unfold OW.O_OFLAGS in *.
+  destruct (H17 E17) as (-> & old & Lo & ->). destruct (F s Hs R) as ((f0 & L0 & A0) & _). unfold OW.O_OFLAGS in *.
   rewrite <- Z.add_assoc in Lo, S. change (136 + 4 * 1) with 140 in Lo, S. rewrite Lo in L0. injection L0 as <-.
+  split; [ | intros Iv; exact (False_ind _ (ObjFamily.Qfam_ns0 _ _ HQ (OW.vel_sink _ Iv))) ].
   exists (Int.or old (BhvStep.u16_of w)). split; [ exact (Mem.load_store_same _ _ _ _ _ _ S) | exact (flg_or _ _ _ A0 M) ].
 Qed.
 (* EOF *)

@@ -304,6 +304,33 @@ Definition spawned (pool : block) (m : mem) (k : Z) (bsc : block) : Prop :=
   /\ Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_NCOLL) = Some (Vint Int.zero)
   /\ OW.slot_node pool (Mem.load Mint32 m pool (k * OW.OSZ + OW.O_PARENT)).
 
+(* the same with oBehavior any live script but the first nine of pins1: SinkTurn's stand-in *)
+Definition pins9 : list ident :=
+  [behavior_data._bhvStarSpawnCoordinates; OW.HSTARS; OW.BOXS; OW.LIDS; OW.MARIOS; OW.REDS;
+   OW.CANS; OW.POLES; behavior_data._bhvJumpingBox].
+Lemma pins91 : forall s, In s pins9 -> In s pins1.
+Proof. intros s H. exact (in_or_app pins9 OW.sink_ids s (or_introl H)). Qed.
+Definition bhv_child (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
+  exists id bh, In id OW.bhv_ids /\ ~ In id pins9 /\ Genv.find_symbol ge id = Some bh
+    /\ Mem.load Mint32 m pool (k * OW.OSZ + OW.O_BHV) = Some (Vptr bh Ptrofs.zero).
+Definition spawned_w (ge : genv) (pool : block) (m : mem) (k : Z) (bsc : block) : Prop :=
+  Mem.load Mint32 m pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr bsc Ptrofs.zero)
+  /\ Mem.load Mint32 m pool (k * OW.OSZ + OW.O_SIDX) = Some (Vint Int.zero)
+  /\ bhv_child ge pool m k
+  /\ (exists t, Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t)
+        /\ In (Int.unsigned t) wmotr_interact_types
+        /\ Int.unsigned t <> INTERACT_POLE /\ Int.unsigned t <> INTERACT_CANNON_BASE /\ Int.unsigned t <> INTERACT_TEXT)
+  /\ Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_RTYPE) = Some (Vint Int.zero)
+  /\ Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_NCOLL) = Some (Vint Int.zero)
+  /\ OW.slot_node pool (Mem.load Mint32 m pool (k * OW.OSZ + OW.O_PARENT)).
+
+Lemma spawned_weak : forall (ge : genv) pool m k c bsc, In c OW.bhv_ids -> ~ In c pins1 -> Genv.find_symbol ge c = Some bsc ->
+  spawned pool m k bsc -> spawned_w ge pool m k bsc.
+Proof.
+  intros ge pool m k c bsc I N S (A & B & C & D). split; [ exact A | split; [ exact B | split; [ | exact D ] ] ].
+  exists c, bsc. exact (conj I (conj (fun H => N (pins91 c H)) (conj S C))).
+Qed.
+
 (* no listed surface still names the free slot k *)
 Definition no_surf_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   forall P no so id bp z hd l o,
@@ -368,7 +395,7 @@ Proof.
 Qed.
 
 Lemma pin_child : forall (ge : genv) pool m k c bsc,
-  Genv.find_symbol ge c = Some bsc -> ~ In c pins1 -> spawned pool m k bsc ->
+  Genv.find_symbol ge c = Some bsc -> ~ In c pins1 -> spawned_w ge pool m k bsc ->
   OW.pin_at ge pool m k.
 Proof.
   intros ge pool m k c bsc Hc Nc (L1 & _ & _ & (t0 & L4 & _ & T4 & T5 & T6) & _).
@@ -413,7 +440,7 @@ Theorem obj_w_spawn : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs k
   OW.rings m' pool la = Some (ObjRing.upd rs i (nth i rs [] ++ [k])) ->
   OW.free_list m' pool fl = Some fs ->
   OW.gfx_ok ge pool m' ->
-  spawned pool m' k bsc ->
+  spawned_w ge pool m' k bsc ->
   (* obj_w's other globals *)
   (forall id b, In id PollKeep.ow_ids -> existsb (Pos.eqb id) unl_gids = false -> Genv.find_symbol ge id = Some b ->
      forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
@@ -440,7 +467,7 @@ Proof.
     K KN Kbm KSc SK K24 KRs.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
                  Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
-  pose proof Sp as (Lcmd & Lsx & Lbh & (tk & Lit & Itk & Tk1 & Tk2 & _) & Lrt & Lnc & Lpar).
+  pose proof Sp as (Lcmd & Lsx & (cb & bcb & Icb & Ncb & Hcb & Lbh) & (tk & Lit & Itk & Tk1 & Tk2 & _) & Lrt & Lnc & Lpar).
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
   pose proof (proj1 (ObjRing.rings_iff pool m la rs Hpl) Cr) as (Hlen & Henc).
@@ -455,10 +482,10 @@ Proof.
   (* the child runs no pinned script and has no pinned oBehavior *)
   assert (NR : forall id, In id pins1 -> OW.runs ge pool m' k id = false).
   { intros id Hid. apply (runs_child ge pool m' k c bsc id Hbsc Lcmd). intros ->. exact (Nc Hid). }
-  assert (NB : forall id, In id pins1 -> ~ OW.is_bhv ge pool m' k id).
-  { intros id Hid Hb. rewrite (is_bhv_child ge pool m' k c bsc id Hbsc Lbh Hb) in Hid. exact (Nc Hid). }
-  assert (NBb : forall id, In id pins1 -> OW.is_bhv_b ge pool m' id k = false).
-  { intros id Hid. apply (is_bhv_b_child ge pool m' k c bsc id Hbsc Lbh). intros ->. exact (Nc Hid). }
+  assert (NB : forall id, In id pins9 -> ~ OW.is_bhv ge pool m' k id).
+  { intros id Hid Hb. rewrite (is_bhv_child ge pool m' k cb bcb id Hcb Lbh Hb) in Hid. exact (Ncb Hid). }
+  assert (NBb : forall id, In id pins9 -> OW.is_bhv_b ge pool m' id k = false).
+  { intros id Hid. apply (is_bhv_b_child ge pool m' k cb bcb id Hcb Lbh). intros ->. exact (Ncb Hid). }
   assert (KG : forall id, In id PollKeep.ow_ids -> existsb (Pos.eqb id) unl_gids = false ->
              forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
     by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -495,11 +522,11 @@ Proof.
     + exact (script_u ge pool m m' j (SK j (Nn j Hj)) (Cs j Hj)).
   - intros j Hj. apply Inw in Hj as [-> | Hj].
     + intros bh t Hin Hb. exfalso. refine (NB bh _ Hb).
-      unfold OW.act_pairs in Hin. unfold pins1. cbn [In] in Hin |- *.
+      unfold OW.act_pairs in Hin. unfold pins9. cbn [In] in Hin |- *.
       destruct Hin as [E | [E | [E | []]]]; injection E as <- _; inl.
     + exact (act_u ge pool m m' j (SK j (Nn j Hj)) (Ca j Hj)).
   - intros j Hj. apply Inw in Hj as [-> | Hj].
-    + split; [ | intros Hb; exfalso; revert Hb ]; apply NB; unfold pins1; cbn [In]; inl.
+    + split; [ | intros Hb; exfalso; revert Hb ]; apply NB; unfold pins9; cbn [In]; inl.
     + exact (red_u ge pool m m' j (SK j (Nn j Hj)) (Crd j Hj)).
   - destruct Cdb as (Cd1 & Cd2). split; [ rewrite Ks; exact Cd1 | ].
     apply (OW.dflags_ok_ext ge m m'); [ | exact Cd2 ]. intros b Sb.
@@ -546,14 +573,14 @@ Proof.
     exists j. split; [ exact Rj | split; [ exact Lo | ] ].
     intros a Ha. rewrite (angv_u pool m m' j (SK j Nj) a Ha). exact (HA a Ha).
   - destruct Cco as (C1 & C2).
-    assert (Sub : forall id, In id pins1 ->
+    assert (Sub : forall id, In id pins9 ->
               (List.length (filter (OW.is_bhv_b ge pool m' id) (concat rs'))
                <= List.length (filter (OW.is_bhv_b ge pool m id) (concat rs)))%nat).
     { intros id Hid. unfold rs'. rewrite (filter_perm_len _ _ _ _ (concat_upd_perm rs i k Hlen')).
       cbn [filter]. rewrite (NBb id Hid). apply OW.filter_len_mono. intros x Hx E.
       rewrite <- (is_bhv_b_u ge pool m m' x (SK x (Nn x Hx))). exact E. }
-    assert (P1 : In macro_special_objects._bhvExclamationBox pins1) by (unfold pins1; cbn [In]; inl).
-    assert (P2 : In macro_special_objects._bhvCannonClosed pins1) by (unfold pins1; cbn [In]; inl).
+    assert (P1 : In macro_special_objects._bhvExclamationBox pins9) by (unfold pins9; cbn [In]; inl).
+    assert (P2 : In macro_special_objects._bhvCannonClosed pins9) by (unfold pins9; cbn [In]; inl).
     split; [ pose proof (Sub _ P1); lia | pose proof (Sub _ P2); lia ].
   - destruct Cctr as (a & Ga & Ra). exists a. split; [ | exact Ra ].
     apply (PollKeep.gcell_K m m'); [ | exact Ga ].
@@ -663,7 +690,7 @@ Proof.
   - (* TIE: the child has no tied oBehavior; Mario's usedObj is listed, so not k *)
     destruct Ctie as (T1 & T3). split.
     + intros j bh Hj Hb Hib. apply Inw in Hj as [-> | Hj].
-      * exfalso. refine (NB bh _ Hib). unfold OW.tie_bhvs in Hb. unfold pins1. cbn [In] in Hb |- *.
+      * exfalso. refine (NB bh _ Hib). unfold OW.tie_bhvs in Hb. unfold pins9. cbn [In] in Hb |- *.
         destruct Hb as [<- | [<- | [<- | [<- | []]]]]; inl.
       * pose proof (Nn j Hj) as Nj.
         exact (sp_vm_u ge pool m m' j (SK j Nj) (T1 j bh Hj Hb (is_bhv_u' ge pool m m' j (SK j Nj) bh Hib))).
@@ -723,13 +750,13 @@ Proof.
       apply (OW.hsl_at_ext ge pool m m' hs); [ exact (runs_u ge pool m m' hs (SK hs Nh) OW.HSTARS) | | | | | | exact Chs ];
         rewrite (SK hs Nh) by ks; reflexivity.
     + intros j Hj Hb. apply Inw in Hj as [-> | Hj].
-      { exfalso. revert Hb. apply NB. unfold pins1; cbn [In]; inl. }
+      { exfalso. revert Hb. apply NB. unfold pins9; cbn [In]; inl. }
       pose proof (Nn j Hj) as Nj. rewrite (runs_u ge pool m m' j (SK j Nj)).
       exact (Th j Hj (is_bhv_u' ge pool m m' j (SK j Nj) _ Hb)).
   - (* BHV: the child's oBehavior is its script (spawned's third fact) *)
     destruct Cbh as (B1 & B3). split.
     + intros j Hj. apply Inw in Hj as [-> | Hj].
-      * exists c. split; [ exact Cbhv | exists bsc; split; [ exact Hbsc | exact (proj1 (proj2 (proj2 Sp))) ] ].
+      * exists cb. split; [ exact Icb | exists bcb; split; [ exact Hcb | exact Lbh ] ].
       * apply (OW.bhv_at_eq ge pool m m' j); [ apply (SK j (Nn j Hj)); ks | exact (B1 j Hj) ].
     + apply (OW.bh3_ok_ext ge m m'); [ | exact B3 ].
       intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
@@ -753,7 +780,7 @@ Proof.
     intros j Hj. apply Inw in Hj as [-> | Hj].
     + apply OW.flg_other. intros s Hs. exact (NR s (flg_pinned s Hs)).
     + pose proof (Nn j Hj) as Nj.
-      apply (OW.flg_at_ext ge pool m m' j); [ | apply (SK j Nj); unfold OW.O_OFLAGS; ks | exact (Cfl j Hj) ].
+      apply (OW.flg_at_ext ge pool m m' j); [ | apply (SK j Nj); unfold OW.O_OFLAGS; ks | intros sv _ _; split; apply (SK j Nj); ks | exact (Cfl j Hj) ].
       intros s _ R. rewrite (runs_u ge pool m m' j (SK j Nj)) in R. exact R.
   - exact (OW.node24_ext pool m m' K24 Cn24).
   - (* PCA (2026-12-27): the child is no pole or cannon; the others' cells *)

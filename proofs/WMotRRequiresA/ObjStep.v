@@ -1055,13 +1055,16 @@ Section STEP.
     Mem.store ch m pool (k * OW.OSZ + 136 + 4 * f) v = Some m1 ->
     (* FLG (2026-12-25): a store of oFlags itself *)
     (f = 1 -> OW.flg_at G pool m k -> OW.flg_at G pool m1 k) ->
+    ~ In (v_s st0) OW.vel_ids ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof.
-    intros XF Hxs pool hd k st0 m m1 ch f v Hp Hk H0 Hf Hs Hv HG S H1f.
+    intros XF Hxs pool hd k st0 m m1 ch f v Hp Hk H0 Hf Hs Hv HG S H1f Nv.
     destruct (ObjFld.field_dn f Hf) as (F1 & F2 & _).
     apply (fld_g XF Hxs pool hd k k st0 m m1 ch (k * OW.OSZ + 136 + 4 * f) v (136 + 4 * f) (140 + 4 * f) Hp Hk Hk (PK.vm_depth st0 H0)
              (ObjFld.field_dn f Hf)); [ lia | exact Hv | exact HG | exact S | ].
-    exact (OF.flg_st G pool m m1 ch k f v S Hs ltac:(lia) H1f).
+    refine (OF.flg_st G pool m m1 ch k f v S Hs ltac:(lia) H1f _). intros _ s Iv.
+    destruct (OW.runs G pool m k s) eqn:R; [ exfalso | reflexivity ].
+    apply Nv. rewrite (proj1 (runs_Vo lp pool k m st0 s (proj1 (proj2 HG))) R). exact Iv.
   Qed.
 
   (* the census (FieldWinCensus): every reachable SET_FLOAT / ADD_INT /
@@ -1149,7 +1152,7 @@ Section STEP.
       (ObjFamily.Qfam (v_s st0)).
   Proof.
     intros XF Hxs pool hd k st0 Hp Hk H0 m st w m1 HG Hst HQ Hw Ho S.
-    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
+    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _ (OF.nvel _ _ HQ)); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
     apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
   Qed.
 
@@ -1159,7 +1162,7 @@ Section STEP.
       (ObjFamily.Qfam (v_s st0)).
   Proof.
     intros XF Hxs pool hd k st0 Hp Hk H0 m st w old m1 HG Hst HQ Hw Ho Lo S.
-    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
+    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _ (OF.nvel _ _ HQ)); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
     apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
   Qed.
 
@@ -1214,7 +1217,7 @@ Section STEP.
   Proof.
     intros XF Hxs pool hd k st0 sb Hp Hsb Hk H0 m st w z u ri m1 m2 HG Hst HQ Hw Ho _ _ _ C S.
     pose proof (seed_gp XF Hxs pool hd k st0 sb m m1 Hp Hsb H0 HG C) as HG1.
-    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 _ (byte2 w) _ Hp Hk H0 _ _ _ HG1 S _); [ | wf_side | wf_side | f1_side HG1 Hst HQ Hw Ho S ].
+    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 _ (byte2 w) _ Hp Hk H0 _ _ _ HG1 S _ (OF.nvel _ _ HQ)); [ | wf_side | wf_side | f1_side HG1 Hst HQ Hw Ho S ].
     apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
   Qed.
 
@@ -1489,7 +1492,7 @@ Section STEP.
     destruct (srf_op st w Hst Hw Ho) as [E | Hf];
       [ exact (srf27_g XF Hxs pool hd k st0 sb Hp Hsb Hk H0 m st w z u m1 m2 HG Hst HQ Hw Ho E Hz Hu C S) | ].
     pose proof (seed_gp XF Hxs pool hd k st0 sb m m1 Hp Hsb H0 HG C) as HG1.
-    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 Mfloat32 (byte2 w) _ Hp Hk H0 Hf ltac:(cbn [size_chunk]; lia) I HG1 S _).
+    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 Mfloat32 (byte2 w) _ Hp Hk H0 Hf ltac:(cbn [size_chunk]; lia) I HG1 S _ (OF.nvel _ _ HQ)).
     f1_side HG1 Hst HQ Hw Ho S.
   Qed.
 
@@ -1499,7 +1502,7 @@ Section STEP.
       (ObjFamily.Qfam (v_s st0)).
   Proof.
     intros XF Hxs pool hd k st0 Hp Hk H0 m st w old m1 HG Hst HQ Hw Ho Lo S.
-    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
+    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _ (OF.nvel _ _ HQ)); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
     apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
   Qed.
 
@@ -1509,7 +1512,7 @@ Section STEP.
       (ObjFamily.Qfam (v_s st0)).
   Proof.
     intros XF Hxs pool hd k st0 Hp Hk H0 m st w old m1 HG Hst HQ Hw Ho Lo S.
-    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
+    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _ (OF.nvel _ _ HQ)); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
     apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
   Qed.
 
@@ -1527,10 +1530,10 @@ Section STEP.
     3: { exfalso. exact (set47_live st w Hst Hw Ho E47 (ObjFamily.Qfam_live _ _ HQ)). }
     - rewrite E5 in S.
       refine (fld_g XF Hxs pool hd k k st0 m m1 _ _ _ 156 160 Hp Hk Hk (PK.vm_depth st0 H0) _ _ _ HG S _);
-        [ | cbn [size_chunk]; lia | exact I | exact (OF.flg_st G pool m m1 _ k 5 _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(discriminate E))) ].
+        [ | cbn [size_chunk]; lia | exact I | exact (OF.flg_st G pool m m1 _ k 5 _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(discriminate E)) (fun E => ltac:(exfalso; lia))) ].
       split; [ lia | split; [ lia | ] ]. intros off e A _ _. exact A.
     - rewrite E42 in S. exact (K42 m st w m1 Hnw HG Hst HQ Hw Ho E42 S).
-    - refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 Hf _ _ HG S _); [ wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
+    - refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 Hf _ _ HG S _ (OF.nvel _ _ HQ)); [ wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
   Qed.
 
   (* PARENT_BIT_CLEAR: the store into the PARENT's field 22 (a window).
@@ -1560,11 +1563,14 @@ Section STEP.
               (PK.vm_depth st0 H0) Hdnw _ _ HG S _); [ cbn [size_chunk]; lia | exact I | ].
     (* FLG: the store clears bits of the parent's field *)
     destruct Hdnw as (F1 & F2 & _).
-    refine (OF.flg_st G pool m m1 _ j (byte2 w) _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) _).
+    refine (OF.flg_st G pool m m1 _ j (byte2 w) _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) _ _).
+    2: { destruct (OF.p51_word st w Hst Hw Ho) as (N1 & N2). intros [E | E]; [ destruct (N1 E) | destruct (N2 E) ]. }
     intros E F s Hs R. unfold OW.O_OFLAGS in *. rewrite E in Lo, S. change (136 + 4 * 1) with 140 in *.
     rewrite (OF.runs_st G pool m m1 _ j 1 _ s S ltac:(cbn [size_chunk]; lia) ltac:(lia)) in R.
-    destruct (F s Hs R) as (f0 & L0 & A0). unfold OW.O_OFLAGS in L0. rewrite <- Z.add_assoc in Lo, S. change (136 + 4 * 1) with 140 in *.
-    rewrite Lo in L0. injection L0 as <-.
+    destruct (F s Hs R) as ((f0 & L0 & A0) & Fv). unfold OW.O_OFLAGS in L0. rewrite <- Z.add_assoc in Lo, S. change (136 + 4 * 1) with 140 in *.
+    rewrite Lo in L0. injection L0 as <-. split.
+    2: { intros Iv. specialize (Fv Iv). unfold OW.vel_at, OW.fin_at in *.
+      rewrite !(Mem.load_store_other _ _ _ _ _ _ S) by (right; right; cbn [size_chunk]; lia). exact Fv. }
     eexists. split; [ exact (Mem.load_store_same _ _ _ _ _ _ S) | exact (OF.flg_clear _ _ _ A0) ].
   Qed.
 
@@ -1671,7 +1677,7 @@ Section STEP.
              XF Hxs pool hd k k st0 m m1 Mint32 (k * OW.OSZ + 136 + 4 * 38) (Vptr bt oa) (136 + 4 * 38) (140 + 4 * 38)
              Hp Hk Hk (PK.vm_depth st0 H0) (ObjFld.field_dn 38 ltac:(wf_side)));
       [ cbn [size_chunk]; lia | reflexivity | exact HG | exact S
-      | exact (OF.flg_st G pool m m1 _ k 38 _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(discriminate E))) ].
+      | exact (OF.flg_st G pool m m1 _ k 38 _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(discriminate E)) (fun E => ltac:(exfalso; lia))) ].
   Qed.
 
   (* M22: LOAD_COLLISION_DATA (BhvStep.lcd_keep).  Every reachable 0x2A
@@ -1989,7 +1995,7 @@ Section STEP.
                ltac:(right; lia) ltac:(cbn [size_chunk]; lia) I HGg S
                (kt_off pool k st0 g ga Mfloat32 (k * OW.OSZ + 136 + 4 * i) v S ltac:(lia) ltac:(cbn [size_chunk]; lia) Nc (proj1 (proj2 HGg)))
                (kl_off pool k st0 g ga Mfloat32 (k * OW.OSZ + 136 + 4 * i) v S ltac:(lia) ltac:(cbn [size_chunk]; lia) L0 (proj1 (proj2 HGg)))
-               (OF.flg_st G pool g ga _ k i v S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(exfalso; lia)))). }
+               (OF.flg_st G pool g ga _ k i v S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(exfalso; lia)) (fun E => ltac:(exfalso; lia)))). }
     exact (Hst _ _ 57 _ (Hst _ _ 56 _ (Hst _ _ 55 _ HG ltac:(lia) S1) ltac:(lia) S2) ltac:(lia) S3).
   Qed.
 
@@ -1998,13 +2004,13 @@ Section STEP.
     BhvStep.phys_keep pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
       (ObjFamily.Qfam (v_s st0)).
   Proof.
-    intros XF Hxs pool hd k st0 Hp Hk H0 m st w z1 z2 z3 m1 m2 m3 m4 m5 m6 HG _ _ _ _ _ _ _ S1 S2 S3 S4 S5 S6.
-    refine (fld_win_g XF Hxs pool hd k st0 m5 m6 _ 59 _ Hp Hk H0 _ _ _ _ S6 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side | ].
-    refine (fld_win_g XF Hxs pool hd k st0 m4 m5 _ 58 _ Hp Hk H0 _ _ _ _ S5 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side | ].
-    refine (fld_win_g XF Hxs pool hd k st0 m3 m4 _ 41 _ Hp Hk H0 _ _ _ _ S4 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side | ].
-    refine (fld_win_g XF Hxs pool hd k st0 m2 m3 _ 52 _ Hp Hk H0 _ _ _ _ S3 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side | ].
-    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 _ 23 _ Hp Hk H0 _ _ _ _ S2 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side | ].
-    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ 40 _ Hp Hk H0 _ _ _ HG S1 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side ].
+    intros XF Hxs pool hd k st0 Hp Hk H0 m st w z1 z2 z3 m1 m2 m3 m4 m5 m6 HG _ HQ _ _ _ _ _ S1 S2 S3 S4 S5 S6.
+    refine (fld_win_g XF Hxs pool hd k st0 m5 m6 _ 59 _ Hp Hk H0 _ _ _ _ S6 (fun E => ltac:(discriminate E)) (OF.nvel _ _ HQ)); [ wf_side | wf_side | wf_side | ].
+    refine (fld_win_g XF Hxs pool hd k st0 m4 m5 _ 58 _ Hp Hk H0 _ _ _ _ S5 (fun E => ltac:(discriminate E)) (OF.nvel _ _ HQ)); [ wf_side | wf_side | wf_side | ].
+    refine (fld_win_g XF Hxs pool hd k st0 m3 m4 _ 41 _ Hp Hk H0 _ _ _ _ S4 (fun E => ltac:(discriminate E)) (OF.nvel _ _ HQ)); [ wf_side | wf_side | wf_side | ].
+    refine (fld_win_g XF Hxs pool hd k st0 m2 m3 _ 52 _ Hp Hk H0 _ _ _ _ S3 (fun E => ltac:(discriminate E)) (OF.nvel _ _ HQ)); [ wf_side | wf_side | wf_side | ].
+    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 _ 23 _ Hp Hk H0 _ _ _ _ S2 (fun E => ltac:(discriminate E)) (OF.nvel _ _ HQ)); [ wf_side | wf_side | wf_side | ].
+    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ 40 _ Hp Hk H0 _ _ _ HG S1 (fun E => ltac:(discriminate E)) (OF.nvel _ _ HQ)); [ wf_side | wf_side | wf_side ].
   Qed.
 
   (* ---- SCALE (2026-11-09): three f32 stores into slot k's header.gfx.scale

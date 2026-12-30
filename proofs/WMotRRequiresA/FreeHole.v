@@ -531,7 +531,7 @@ Section GK.
       intros k Hk. destruct (Z.eq_dec k k0) as [-> | Nk].
       + apply OW.flg_other. intros s Hs. rewrite (runs_d k0 s).
         destruct (flg_key s Hs) as [-> | [H | H]]; [ exact Rr | exact (Rx s H) | exact (Rs s H) ].
-      + apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
+      + apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | intros sv Hsv Rv; split; apply Kd; sd | exact (Cfl k Hk) ].
         intros s _ R. rewrite (runs_d k s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.

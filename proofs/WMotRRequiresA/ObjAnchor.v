@@ -443,7 +443,7 @@ Section AN.
       + split; [ lia | split; [ lia | ] ]. intros off e _ _ Hu. unfold FieldWin.ucl in Hu. lia.
       + cbn [size_chunk]. lia.
       + (* FLG: a home field is not field 1 *)
-        exact (ObjFlags.flg_st G pool g ga _ k i _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(exfalso; lia))).
+        exact (ObjFlags.flg_st G pool g ga _ k i _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(exfalso; lia)) (fun E => ltac:(exfalso; lia))).
     - intros b o Hb L. apply (H28 b o Hb). rewrite <- Ec. exact L.
     - intros b o Hb L. apply (NL b o Hb). rewrite <- Ec. exact L.
   Qed.

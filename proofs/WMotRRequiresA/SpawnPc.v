@@ -539,7 +539,7 @@ Section TWO.
     0 <= k < OW.NSLOT -> (i < OW.NLIST)%nat -> SpawnOw.child_at G pool g g1 k c i -> Genv.find_symbol G c = Some bsc ->
     SpawnOw.no_surf_at G pool g k ->
     OW.rings g1 pool la = Some (ObjRing.upd rs i (nth i rs [] ++ [k])) ->
-    OW.free_list g1 pool fl = Some fs -> OW.gfx_ok G pool g1 -> SpawnOw.spawned pool g1 k bsc ->
+    OW.free_list g1 pool fl = Some fs -> OW.gfx_ok G pool g1 -> SpawnOw.spawned_w G pool g1 k bsc ->
     OW.ow_core G pool la fl gol gmo sdp gdi bm g1 (ObjRing.upd rs i (nth i rs [] ++ [k])) fs.
   Proof.
     intros Hws g g1 rs k fs i c bsc gol gmo sdp gdi NB U S4 S5 S6 C Hk Hi Hc Hbsc Hfr Hr1 Hf1 Hg1 Hsp.
@@ -569,7 +569,7 @@ Section TWO.
   Hypothesis Hc : SpawnOw.child_at G pool g g1 k c i.
   Hypothesis Hbsc : Genv.find_symbol G c = Some bsc.
   Hypothesis Hg1 : OW.gfx_ok G pool g1.
-  Hypothesis Hsp : SpawnOw.spawned pool g1 k bsc.
+  Hypothesis Hsp : SpawnOw.spawned_w G pool g1 k bsc.
   Hypothesis Hav : (forall a, In a OW.ANGV -> Mem.load Mint32 g1 pool (k * OW.OSZ + (136 + 4 * a)) = Some (Vint Int.zero))
     \/ (forall bp, Genv.find_symbol G platform_displacement._gMarioPlatform = Some bp ->
           Mem.load Mint32 g bp 0 <> Some (OW.slot_v pool k)).

@@ -2792,40 +2792,73 @@ Definition flg_ids : list ident :=
   [REDS; HSTARS; POLES; CANS; LIDS; MARIOS; BOXS; behavior_data._bhvJumpingBox;
    behavior_data._bhv1UpWalking; behavior_data._bhvWingCap; behavior_data._bhvHidden1UpInPole; H1SP; WSPL].
 
+(* The three that call object_step have a finite oVelY (176) and oGravity (228): else the sum could be NaN, which
+   no floor test snaps. *)
+Definition vel_ids : list ident :=
+  [behavior_data._bhv1UpWalking; behavior_data._bhvWingCap; behavior_data._bhvHidden1UpInPole].
+Definition fin_at (pool : block) (m : mem) (o : Z) : Prop :=
+  exists f, Mem.load Mfloat32 m pool o = Some (Vsingle f) /\ Binary.is_finite 24 128 f = true.
+Definition fin_b (pool : block) (m : mem) (o : Z) : bool :=
+  match CM.load Mfloat32 m pool o with Some (Vsingle f) => Binary.is_finite 24 128 f | _ => false end.
+Definition vel_at (pool : block) (m : mem) (k : Z) : Prop := fin_at pool m (k * OSZ + 176) /\ fin_at pool m (k * OSZ + 228).
 Definition flg_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   forall s, In s flg_ids -> runs ge pool m k s = true ->
-    exists f, Mem.load Mint32 m pool (k * OSZ + O_OFLAGS) = Some (Vint f) /\ Int.and f (msk s) = Int.zero.
+    (exists f, Mem.load Mint32 m pool (k * OSZ + O_OFLAGS) = Some (Vint f) /\ Int.and f (msk s) = Int.zero)
+    /\ (In s vel_ids -> vel_at pool m k).
+(* the cells flg_at reads *)
+Definition flg_same (pool : block) (m m' : mem) (k : Z) : Prop :=
+  Mem.load Mint32 m' pool (k * OSZ + O_OFLAGS) = Mem.load Mint32 m pool (k * OSZ + O_OFLAGS)
+  /\ Mem.load Mfloat32 m' pool (k * OSZ + 176) = Mem.load Mfloat32 m pool (k * OSZ + 176)
+  /\ Mem.load Mfloat32 m' pool (k * OSZ + 228) = Mem.load Mfloat32 m pool (k * OSZ + 228).
+Lemma vel_flg : forall s, In s vel_ids -> In s flg_ids.
+Proof. intros s H. do 8 right. exact (in_or_app vel_ids [H1SP; WSPL] s (or_introl H)). Qed.
+Lemma vel_sink : forall s, In s vel_ids -> In s sink_ids.
+Proof. intros s H. exact (in_or_app vel_ids [H1SP; WSPL] s (or_introl H)). Qed.
+Lemma fin_b_sound : forall pool m o, fin_b pool m o = true -> fin_at pool m o.
+Proof.
+  intros pool m o H. unfold fin_b in H. rewrite CM.load_eq in H.
+  destruct (Mem.load Mfloat32 m pool o) as [[| | | | f |]|] eqn:E; try discriminate H. exists f. exact (conj E H).
+Qed.
 
 Definition flg_slot_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
   forallb (fun s => negb (runs ge pool m k s)
   || match CM.load Mint32 m pool (k * OSZ + O_OFLAGS) with
      | Some (Vint f) => Int.eq (Int.and f (msk s)) Int.zero
      | _ => false
-     end) flg_ids.
+     end) flg_ids
+  && forallb (fun s => negb (runs ge pool m k s) || fin_b pool m (k * OSZ + 176) && fin_b pool m (k * OSZ + 228)) vel_ids.
 
 Lemma flg_slot_b_sound : forall (ge : genv) pool m k, flg_slot_b ge pool m k = true -> flg_at ge pool m k.
 Proof.
-  intros ge pool m k H s Hs R. unfold flg_slot_b in H.
+  intros ge pool m k H s Hs R. unfold flg_slot_b in H. apply andb_prop in H as [H HV]. split.
+  2: { intros Iv. pose proof (proj1 (forallb_forall _ _) HV s Iv) as E. cbv beta in E. rewrite R in E. cbn [negb orb] in E.
+    apply andb_prop in E as [E1 E2]. exact (conj (fin_b_sound _ _ _ E1) (fin_b_sound _ _ _ E2)). }
   rewrite forallb_forall in H. specialize (H s Hs). cbv beta in H. rewrite R in H. cbn [negb orb] in H. rewrite CM.load_eq in H.
   destruct (Mem.load Mint32 m pool (k * OSZ + O_OFLAGS)) as [[| f | | | |] |]; try discriminate H.
   exists f. split; [ reflexivity | apply Int.same_if_eq; exact H ].
 Qed.
 
-(* a slot whose script (among flg_ids) and field 1 are unchanged *)
+(* a slot whose script (among flg_ids) and cells are unchanged *)
 Lemma flg_at_ext : forall (ge : genv) pool m m' k,
   (forall s, In s flg_ids -> runs ge pool m' k s = true -> runs ge pool m k s = true) ->
   Mem.load Mint32 m' pool (k * OSZ + O_OFLAGS) = Mem.load Mint32 m pool (k * OSZ + O_OFLAGS) ->
+  (forall s, In s vel_ids -> runs ge pool m k s = true ->
+     Mem.load Mfloat32 m' pool (k * OSZ + 176) = Mem.load Mfloat32 m pool (k * OSZ + 176)
+     /\ Mem.load Mfloat32 m' pool (k * OSZ + 228) = Mem.load Mfloat32 m pool (k * OSZ + 228)) ->
   flg_at ge pool m k -> flg_at ge pool m' k.
-Proof. intros ge pool m m' k R L H s Hs Rs. rewrite L. exact (H s Hs (R s Hs Rs)). Qed.
+Proof.
+  intros ge pool m m' k R L V H s Hs Rs. destruct (H s Hs (R s Hs Rs)) as (F & W). rewrite L. split; [ exact F | intros Iv ].
+  destruct (V s Iv (R s Hs Rs)) as (L1 & L2). unfold vel_at, fin_at. rewrite L1, L2. exact (W Iv).
+Qed.
+Lemma flg_at_same : forall (ge : genv) pool m m' k,
+  (forall s, In s flg_ids -> runs ge pool m' k s = true -> runs ge pool m k s = true) ->
+  flg_same pool m m' k -> flg_at ge pool m k -> flg_at ge pool m' k.
+Proof. intros ge pool m m' k R (L & V) H. exact (flg_at_ext ge pool m m' k R L (fun _ _ _ => V) H). Qed.
 
 (* a slot running none of the scripts, whatever its oFlags *)
 Lemma flg_other : forall (ge : genv) pool m k, (forall s, In s flg_ids -> runs ge pool m k s = false) -> flg_at ge pool m k.
 Proof. intros ge pool m k N s Hs R. rewrite (N s Hs) in R. discriminate R. Qed.
 
-(* a fresh slot: allocate_object zeroes rawData *)
-Lemma flg_zero : forall (ge : genv) pool m k,
-  Mem.load Mint32 m pool (k * OSZ + O_OFLAGS) = Some (Vint Int.zero) -> flg_at ge pool m k.
-Proof. intros ge pool m k L s _ _. exists Int.zero. split; [ exact L | apply Int.and_zero_l ]. Qed.
 
 (* ---------------------------------------------------------------------- *)
 (* NODE24 (2026-12-26): every pool slot's header.gfx.node.type (bytes 0-1)  *)

@@ -583,7 +583,7 @@ Proof.
       assert (Nj : j <> k) by (intros ->; exact (N4 P)).
       unfold OW.off0 in *. rewrite (SK pool k m m' Ku j Nj) in F by ks. exact F.
   - (* FLG (2026-12-25): oFlags, field 1, of the slots still listed *)
-    intros j Hj. apply (OW.flg_at_ext ge pool m m' j); [ | apply Ku; unfold OW.O_OFLAGS; ks | exact (Cfl j (Inw j Hj)) ].
+    intros j Hj. apply (OW.flg_at_ext ge pool m m' j); [ | apply Ku; unfold OW.O_OFLAGS; ks | intros sv _ _; split; apply Ku; ks | exact (Cfl j (Inw j Hj)) ].
     intros s _ R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
     rewrite (Ku Mint32 j OW.O_CMD) in R by ks. exact R.
   - exact (OW.node24_ext pool m m' K24 Cn24).
