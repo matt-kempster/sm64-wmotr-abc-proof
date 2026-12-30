@@ -32,7 +32,14 @@ Most important first.
 1. **The whole-frame theorems rest on unproved rows, and rows of this kind have been false before.** GOAL 2
    (`wmotr_noA_height_bound_linked12`), its star form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1
    (`noA_never_flying_frame_linked12`) are proved *from* the same list of open rows. A theorem with a false
-   premise is empty. No part is known to be false today, but none of the open ones is proved. Five false parts were
+   premise is empty. **Two parts are known to be false today**, found on 2026-12-29 while proving
+   the whole updates of the cannon lid and the exclamation box (`Unwired/LoadLow.v`). The invariant says too little
+   about where these objects stand, so their collision could be loaded where the level has no floor:
+   - a moving cannon lid may be up to 30 units under its home; the code lowers it by 15 in all;
+   - the saved transform that a box or lid may reuse when it loads its collision may be up to 240 units over a
+     box's home, or 31 under a lid's; the game only builds it with the box at home and the lid at most 15 under.
+   The planned repair states the exact places in `LidPlace`. No other part is known to be false, but none of the
+   open ones is proved. Five other false parts were
    found on 2026-12-28, and each is repaired by a fact the invariant now carries:
    - the first word of `bhvBowserCourseRedCoinStar` is the one the game was built with (`ObjWorld.bh3_ok`): the red
      coin's init call (`bhvRedCoin`, word 7, now proved) reads a list number there when it finds no hidden star;
