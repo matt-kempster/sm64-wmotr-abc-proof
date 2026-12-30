@@ -5,7 +5,8 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight Clightdefs ClightBigstep Memory Maps Globalenvs Events Linking.
 From SM64.Generated Require memory spawn_object object_helpers math_util audio_external obj_behaviors behavior_script spawn_sound camera surface_collision graph_node mario_step mario mario_actions_cutscene save_file object_list_processor.
-From SM64.Proofs Require Import LinkedTwelve RealFrameLinked Generic.PermWalk Generic.PermTab.
+From SM64.Proofs Require Import LinkedTwelve RealFrameLinked Generic.PermWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import PermTab.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM ObjWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjCensus BhvStep PreKeep FpuFloor SurfXf BuddyCalls SlotUpd SlotMore MarioCouV.
 Import ListNotations.

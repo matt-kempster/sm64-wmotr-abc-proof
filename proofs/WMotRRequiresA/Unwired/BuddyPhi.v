@@ -5,7 +5,8 @@ From Coq Require Import ZArith Lia List Bool Reals Lra.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight Clightdefs Memory Maps Globalenvs.
 From SM64.Generated Require level_update mario object_list_processor.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal SpawnInit ActionValueFrame NoAImpliesNoFlyLinked AGates.
-From SM64.Proofs Require Import Generic.ClosedMem Generic.PermTab.
+From SM64.Proofs Require Import Generic.ClosedMem.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import PermTab.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit NoAActions.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep.
 From SM64.Proofs.WMotRRequiresA Require RegRange AnimKeep MarioSplice StHole ObjExit BhvStep LidHold.

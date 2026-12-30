@@ -11,7 +11,8 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Cen
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjOrigin ObjCopy PollKeep ClearKeep BhvStep
   ObjFamily ObjInv ObjRows ObjCensus ObjChild ObjDroplet SpawnOw SpawnNv SpawnPc FullPool UnloadObj AudioInv LsContract FfWorld UnloadRows SpawnRow StepFree FloorList
-  ObjStep ObjExit SurfXf SurfVerts NativeSpawn SinkSwap SinkTurn SpawnerRun.
+  ObjStep ObjExit SurfXf SurfVerts NativeSpawn SinkSwap SinkTurn.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SpawnerRun.
 From SM64.Proofs Require SpawnBodies.
 Import ListNotations.
 Local Open Scope Z_scope.

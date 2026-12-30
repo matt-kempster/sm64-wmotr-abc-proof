@@ -9,7 +9,8 @@ From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit FrameCalls
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjStep ObjFamily ObjPhase ObjLoop ObjLists BhvStep ClearKeep FpuFloor SurfXf SurfVerts HoldFrame NonTerWalk TurnRow BuddyFit PollKeep ObjCensus SlotUpd FieldWinCensus ObjFlags.
 From SM64.Proofs.WMotRRequiresA Require SpawnOw SpawnNv SpawnRow PostKeep ObjCreate ObjCopy ObjOrigin ObjMake ObjAlloc NativeSpawn.
-From SM64.Proofs.WMotRRequiresA Require SinkSwap SinkPick SplashRun SinkTurn FreshFlt KidPin SpawnerRun ChildLow WpKit SurfFloat LidReal ObjChild CoinRun BuddyCalls UnloadRows MarioCouV LidHold.
+From SM64.Proofs.WMotRRequiresA Require SinkSwap SinkPick SplashRun SinkTurn ChildLow WpKit SurfFloat LidReal ObjChild CoinRun BuddyCalls UnloadRows MarioCouV LidHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SpawnerRun FreshFlt KidPin.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

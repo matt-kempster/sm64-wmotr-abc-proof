@@ -2,12 +2,14 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight ClightBigstep Clightdefs Memory Maps Globalenvs Events.
 From SM64.Generated Require obj_behaviors save_file object_list_processor level_update camera mario object_helpers behavior_script.
-From SM64.Proofs Require Import LinkedTwelve RealFrameLinked Generic.PermWalk Generic.PermTab.
+From SM64.Proofs Require Import LinkedTwelve RealFrameLinked Generic.PermWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import PermTab.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing FpuValue.
 From SM64.Proofs.WMotRRequiresA Require BhvStep FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfXf LidHold LidReal LidView BuddyStep BuddyPlace BuddyReal BuddyCalls SlotUpd SlotMore BuddyUpd.
-From SM64.Proofs.WMotRRequiresA Require CouPerm BuddyPhi BuddyDrop.
+From SM64.Proofs.WMotRRequiresA Require BuddyDrop.
+From SM64.Proofs.WMotRRequiresA.Unwired Require BuddyPhi CouPerm.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
