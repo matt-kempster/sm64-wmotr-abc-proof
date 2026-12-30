@@ -6,12 +6,11 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld LidHold LidStep LidReal LidView LidUpd.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfXf SurfObj.
-From SM64.Proofs.WMotRRequiresA Require SlotUpd BhvStep LidPlace LidMove FpuFloor FpuValue ClearKeep ObjStep ObjLoop.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPi LidEnt LidTurn LidLoop LidPerm.
+From SM64.Proofs.WMotRRequiresA Require SlotUpd BhvStep LidPlace LidMove FpuFloor FpuValue.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPi LidEnt.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
-#[local] Existing Instance ClearKeep.pf_on.
 Module LP := LidPlace.
 Module LM := LidMove.
 
@@ -31,7 +30,7 @@ Notation Rst := (LidUpd.Rst lp pool la bco PB no so k0 m0 rs).
 
 Lemma lid_l : lid_ok v l = true.
 Proof using All.
-  destruct CT. refine (holdv_lid v l c_hh0 _). eapply LidUpd.in_lids; eassumption.
+  destruct CT. refine (holdv_lid v l c_hh _). eapply LidUpd.in_lids; eassumption.
 Qed.
 Lemma locked : v_unl v = false -> l_a l = 0.
 Proof using All. intros E. pose proof lid_l as Q. unfold lid_ok in Q. rewrite E in Q. apply andb_prop in Q as (Q & _). apply andb_prop in Q as (_ & Q). apply Z.eqb_eq in Q. exact Q. Qed.
@@ -48,7 +47,7 @@ Qed.
 Lemma loop_keep : forall m t m1 vr, PI 8%nat m -> eval_funcall function_entry2 G m (Internal OB.f_bhv_cannon_closed_loop) [] t m1 vr ->
   (LidUpd.rm v l = true /\ m1 = m)
   \/ (LidUpd.rm v l = false /\ Am m /\ v_unl v = true /\ removed G pool bco oo m m1)
-  \/ (LidUpd.rm v l = false /\ fr RO m m1 /\ BhvStep.cur bco pool oo m1 /\ LidLoop.act6 pool k0 m1 /\ (l_off l = 0 -> LidLoop.posk pool k0 m m1)).
+  \/ (LidUpd.rm v l = false /\ fr RO m m1 /\ BhvStep.cur bco pool oo m1 /\ (exists a, Mem.load Mint32 m1 pool (oo + 332) = Some (Vint a) /\ 0 <= Int.signed a < 6) /\ (l_off l = 0 -> (forall d, d = 160 \/ d = 164 \/ d = 168 -> Mem.load Mfloat32 m1 pool (oo + d) = Mem.load Mfloat32 m pool (oo + d)))).
 Proof using All.
   intros m t m1 vr ((HA & K & M) & Np & P) H. pose proof lid_l as Ok. pose proof locked as Lk. destruct CT. cbn [v_i LidUpd.Cst] in HA, P.
   assert (Hoo : 0 <= oo /\ oo + 608 <= 4294967295) by (eapply LidUpd.Hoo; eassumption).
