@@ -2917,8 +2917,8 @@ Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in
 (*       the height alone; below -10050 it would spawn a bubble.  The     *)
 (*       hidden 1-Up's spawner is at -8191 or above: its child starts at  *)
 (*       most 50 below it (the offset (0, 50, 0) turned by its angles).   *)
-(*       A droplet or a bubble in list 12 breaks ow_dry12.  The bound     *)
-(*       excludes NaN and -infinity; +infinity is allowed (harmless).     *)
+(*       A droplet or a bubble in list 12 breaks ow_dry12.  The height    *)
+(*       is finite: object_step casts it to an integer.                   *)
 (*   P20 (star_par): at most one listed slot runs bhvHiddenRedCoinStar,   *)
 (*       and a listed red coin whose parentObj slot runs it has a LISTED  *)
 (*       parent: else the coin counts in a freed slot that a spawn in the *)
@@ -2930,7 +2930,7 @@ Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in
 (*     Boot: ow_chk (fix_b, star_par_b).                                  *)
 (* ---------------------------------------------------------------------- *)
 Definition sink_lo (s : ident) : Z := if Pos.eqb s H1SP then -8191 else -9000.
-Definition low_ok (s : ident) (f : float32) : bool := Float32.cmp Cge f (Float32.of_int (Int.repr (sink_lo s))).
+Definition low_ok (s : ident) (f : float32) : bool := Binary.is_finite 24 128 f && Float32.cmp Cge f (Float32.of_int (Int.repr (sink_lo s))).
 Definition sink_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   (forall s, In s sink_ids -> s <> WSPL -> runs ge pool m k s = true ->
      exists f, Mem.load Mfloat32 m pool (k * OSZ + O_POSY) = Some (Vsingle f) /\ low_ok s f = true)
