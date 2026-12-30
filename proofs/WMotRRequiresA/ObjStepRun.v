@@ -16,7 +16,7 @@ Notation NoP := (fun _ : block => False).
 Notation PH := PreKeep.PreHole.
 
 (* ---- 1. the slot's command and stack index overwritten ---- *)
-From SM64.Proofs.WMotRRequiresA Require GsfrKeep SinkTurn.
+From SM64.Proofs.WMotRRequiresA Require GsfrKeep SinkTurn LivesKeep.
 
 Lemma sp_sub : forallb (fun s => existsb (Pos.eqb s) (ObjWorld.sp_scripts ++ SF.named)) BhvStep.sp_scripts = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -133,5 +133,18 @@ Proof using Hco Hp Hcc.
   - unfold BhvStep.cur in *. rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact C | left ].
     intros E. rewrite <- E in Sb. pose proof (Genv.genv_vars_inj _ _ _ Hco Sb) as Q. rewrite <- Q, Pos.eqb_refl in N. discriminate N.
   - exists g1. split; [ exact (K g g1 HG Sg) | split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ Sg); exact R1 | exact (conj U1 V1) ] ].
+Qed.
+(* ---- 5. Mario's life counter ---- *)
+Lemma dw_lives : forall m i m', dwp m -> Mem.store Mint8signed m bm 173 (Vint i) = Some m' -> dwp m'.
+Proof using All.
+  intros m i m' D S. apply (dw_gl m _ bm _ _ _ m' D Hbm eq_refl S). intros g g1 (HP & V & X) Sg.
+  destruct (LivesKeep.lives_keep lp H12 bm Hbm bc oc0 SafeB Hbc Hoc0 Hsyms g g1 i HP Sg) as (HP1 & Fr).
+  assert (Np : bm <> pool) by exact (SinkTurn.ne lp _ _ _ _ Hbm Hp eq_refl).
+  split; [ exact HP1 | split ].
+  - apply (PostKeep.vo_un lp pool oo g g1 sd (Nat.le_0_l _)); [ | exact V ].
+    apply (Mem.store_unchanged_on _ _ _ _ _ _ _ Sg). intros j _ (E & _). exact (Np E).
+  - apply (SinkTurn.xs_st lp bm bc oc0 SafeB pool k0 Hp ls hd g g1 HP HP1); [ | exact Fr | exact X ]. intros la Sl. apply CannonKeep.rings_eq'.
+    + intros z off _. unfold ObjWorld.ld32. rewrite !ObjWorld.CM.load_eq. apply (Mem.load_store_other _ _ _ _ _ _ Sg). left. exact (not_eq_sym Np).
+    + intros z. unfold ObjWorld.ld32. rewrite !ObjWorld.CM.load_eq. apply (Mem.load_store_other _ _ _ _ _ _ Sg). left. exact (SinkTurn.ne lp _ _ _ _ Sl Hbm eq_refl).
 Qed.
 End S.
