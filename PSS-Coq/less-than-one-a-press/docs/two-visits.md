@@ -33,6 +33,47 @@ BBMaths suggested working backward from the pickup volume. For the break alone w
 
 All 20 hits are in the strip. The [Rocq proof](../proofs/TwoVisits.v) checks both regions with the rounded distance test from BoxStar. Under the ordinary +30 rollout with full gravity only movements six and seven have sufficient height and nonnegative stored velocity for a hit from below. This assumes a normal hitbox, an airborne action eligible for the attack, no intervening collision and no higher-priority attack. The actual break is replay evidence.
 
+## Returning from the wall climb
+
+**The climb gets Mario back underneath his star, and he can do a second rollout. The rollout is 31 units too low.** We used BBMaths's exposed-star cuboid, with feet X −6467…−6303, Y −4325…−4115 and Z 5688…5852. We also checked the game's larger rounded radius-117 disk at (−6385, 5770). The spawned child was tangible at (−6385, −4165, 5770) throughout the returns. No run reached the pickup volume.
+
+The [JP replay](../instrumentation/fast-reset/return1412.py) plays Kieran's opening, the box break and the climb with inherited A. The external castle setup is the same as before. The [raw return inputs](../instrumentation/fast-reset/return1412.csv) continue from 6704 on the [1412 route](uphill.md), except for the forward rollout, which branches from the earlier stomach slide on 6569. The [selected trace](../instrumentation/fast-reset/return1412_trace.csv) records the action and tests the horizontal square, complete cuboid and full overlap separately.
+
+| Return | Sample | Feet X, Y, Z | Horizontal distance | Short of the lower face |
+| --- | ---: | --- | ---: | ---: |
+| Slide directly from 1412 | 6840 | −6369.991, −4484, 5795.749 | 29.804 | 159 |
+| Backward rollout after 1412 | 7100 | −6384.927, −4356, 5770.478 | 0.484 | 31 |
+| Forward rollout from the 1409 stomach slide | 6719 | −6382.820, −4356, 5767.164 | 3.577 | 31 |
+
+On **1412** Mario is on his butt. B does nothing useful during that slide. To roll again, steer down the tunnel and slow down on the deck, walk back up the slope, press B to dive on 6926, let the dive slide reverse and press B again on 7093. Mario is over the target and high enough for a hypothetical Z startup by 7094 (Y −4428). He is already in the rollout, which has no Z transition. The negative result persists at its peak. On the **stomach-slide** climb we can use B directly on the deck at 6712. The two branches have independent sample clocks after 4410.
+
+Single-update B tests on 6835–6842 of the direct return and individual Z tests on the 15 polls following each rollout start left action, position and velocity unchanged. The relevant game functions are `common_slide_action_with_jump`, `stomach_slide_action` and `act_dive_slide` in `mario_actions_moving.c` and both rollout handlers in `mario_actions_airborne.c`. The dry slope sets `INPUT_ABOVE_SLIDE`, which blocks the B rollout even in the stomach and dive slides.
+
+### Both 1585 rebound regions are reachable on the ground
+
+| Branch | Sample | Position | Signed speed | Vertical velocity |
+| --- | ---: | --- | ---: | ---: |
+| Center of 1585 | 6808 | −6384.317, −4479.604, 2937.725 | −100.929 | 0 |
+| Western wall of 1585 | 6807 | −6819, −4450.779785, 2632.163086 | −97.811 | 0 |
+| Supplied return after its bounce | 29 | Same western X, Y and Z, bit for bit | +214.004 | +37.5 |
+
+The center arrival is inside the position bounds of the straight return below. The west arrival matches the successful position exactly. The positive-speed airborne action and upward impulse are absent in both controller arrivals. On the west line we then played the **same 16 raw inputs** as movements 30 through 45 of the successful example. At the expected overlap time (6822), Mario was still sliding at Z 4055.130, Y −4585.853. His star stayed behind. This separates reaching a floor from rebounding on it.
+
+Independent JP emulator replays matched the model and opening reference for all 7,082 polls on the backward rollout and 6,795 on the west return, from sample 34 onward, comparing position, action, facing and signed speed. Both capture commands returned exit code 1 after their last requested sample. Both logs record the ROM closing and both traces contained every expected sample. The object, floor and controller variations above were checked in the JP model.
+
+### What the new exclusions cover
+
+[TwoVisits.v](../proofs/TwoVisits.v) connects the existing rollout arc, [full star contact test](pickup-windows.md) and generated JP and US collision data. The selected audit passed including assumptions and integration (187/187 modules).
+
+* **Ordinary rollout.** At most 128 units of rise from +30, so takeoff must be at Y −4453 or higher. On the deck the best possible feet height is −4356. No change of timing or horizontal direction on that ordinary arc can compensate.
+* **Elevated takeoff.** Every upward static triangle at a projected height strictly between −4484 and −3057 passes the steepness comparison for sliding. The exact level data leave no intermediate flat ledge. This statement concerns correctly matched static floors. It does not assert that every movement action applies the slope check.
+* **Travel from this height.** Give Mario any projected live static launch with Y at most −3938, slightly above the controller peak. Even granting an uninterrupted rollout on a slope, direct pickup is excluded if net Z gain is at most 220 per movement on average plus 150 total. For a fresh zero-lift flight with at most one rebound the corresponding bound is 190 plus 150 total. The latter uses the existing vertical envelope with a generous floor snap. Both bounds allow two units of vertical error. They follow from a map check of 10Y + Z ≤ −41425 between the deck and that ceiling, and a separate height bound for lower supports.
+* **Starting a ground pound.** The same one-bounce model also falls short of the lower Z-start height (−4435) at up to 149 net Z per movement plus 150 total. At or below deck height this additionally requires reducing the vertical envelope by 40 units, limiting the assumed snap. Extra lift, renewed launches, exceptional corrections and other action sequences are outside these results.
+
+The [rail calculator](../instrumentation/fast-reset/return_rails.py) separately checks a single grounded step into the nearby charging rails. For projected origins at or below −3938 with each horizontal coordinate changing by at most 80, the height gaps to 981/982 and 1131/1133 are at least 91.59 and 84.78 respectively. Both exceed ordinary 78-unit floor admission, even allowing two units of slack. This is a rational clipping calculation, separate from Rocq. It does not exclude a launch with lift or a longer displacement.
+
+The missing ingredient at 1585 is an incoming **fall**, while the deck route needs a source of lift or a change into a Z-eligible action above the deck. The working pillar return remains a separate route.
+
 ## Visit two, from a supplied descent to a real pickup
 
 The first exit passes through the **position** of the old straight rebound. It has no fall and no fresh airborne action. Playing the same 47 return pads from the unchanged exit leaves Mario on 1658 at speed −17.550 with the child still present. The successful test instead supplies the following incoming box over the void just before the pillar.
@@ -100,6 +141,8 @@ $src = 'instrumentation/fast-reset'
 & $py -B "$src/first_visit.py" $movie
 & $py -B "$src/first_visit_window.py" $movie
 & $py -B "$src/second_visit.py" $movie --grid
+& $py -B "$src/return1412.py" $movie
+& $py -B "$src/return_rails.py" ../../../build/pss-tyler/corner-study/surfaces
 python -B "$src/two_visits.py"
 ```
 

@@ -2,6 +2,10 @@
 
 **Mario can climb 640.460 units after breaking the box.** A single jump kick followed by repeated wall contacts carries him across the seam onto floor 1412 for one update. His star is still waiting when he rolls back. The controller routes use the established castle setup and Kieran’s opening. From the PSS entry onward they use only controller inputs, with A already held. Continuing to the top and collecting the star on a return visit remain open.
 
+## Can we collect the star from here?
+
+[We tried the return](two-visits.md#returning-from-the-wall-climb). Mario passes under the waiting star and can make another backward rollout after a new dive. On the best measured rollout his feet are 0.484 units from the center horizontally and 31 below the bottom of the exposed-star cuboid. He can also reach both 1585 rebound regions on the ground, including the exact western position. He lacks the fall that supplied the successful bounce.
+
 ## Crossing onto 1412
 
 The trick is to change **which contact counts as a reflection**. On [the new run](../instrumentation/fast-reset/glance1067.csv), start the lighter stick (17, 66) on 6585, fourteen updates earlier than on the original run. Then use the [sixteen turning inputs](../instrumentation/fast-reset/glance1067.py) from 6683 through 6698. The facing advances by 512 each time, from +16099 to +24291, while the stored slide vector stays exactly the same. This preserves the climb along 783. The first hit on 1067 still comes on quarter four.
