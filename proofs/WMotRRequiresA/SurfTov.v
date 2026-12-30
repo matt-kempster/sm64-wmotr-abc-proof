@@ -205,7 +205,7 @@ Proof.
     pose proof (T 0 ltac:(lia)) as (tt0 & T0 & Bt0 & _). pose proof (T 1 ltac:(lia)) as (tt1 & T1 & Bt1 & Bt1'). pose proof (T 2 ltac:(lia)) as (tt2 & T2 & Bt2 & _). specialize (Bt1' eq_refl). clear A T.
     assert (Et : tt1 = ty) by (pose proof (fr_keep _ _ _ _ _ _ _ F4 Ty (fun z _ => NOV bm z M2)); congruence). subst tt1.
     assert (HZ2 : c 3 <= 1 -> (fb 0 q0 /\ fb 0 q6) /\ (fb 0 q2 /\ fb 0 q4) /\ fin (c 3 * s) (c 3 * s) q3).
-    { intros Q. destruct (TZ Q) as (U1 & U2 & (g & G & Z)).
+    { intros Q. destruct (TZ Q) as ((U1 & U2 & (g & G & Z)) & _).
       destruct (U1 0 (or_introl eq_refl)) as (g0 & G0 & Z0). destruct (U1 2 (or_intror eq_refl)) as (g2 & G2 & Z2).
       destruct (U2 0 (or_introl eq_refl)) as (h0 & H0 & Y0). destruct (U2 2 (or_intror eq_refl)) as (h2 & H2 & Y2). clear U1 U2.
       change (0 + 16 * 0 + 4) with (0 + 16 * 0 + 4 * 1) in G0. change (0 + 16 * 2 + 4) with (0 + 16 * 2 + 4 * 1) in G2.

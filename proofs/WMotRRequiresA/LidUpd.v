@@ -164,7 +164,9 @@ Proof.
   intros D m m' B c K H (M1 & M2 & M3). split; [ | split ].
   - intros i j Hi Hj. destruct (M1 i j Hi Hj) as (f & L & Q). exists f. split; [ | exact Q ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
   - intros j Hj. destruct (M2 j Hj) as (f & L & Q). exists f. split; [ | exact Q ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
-  - intros HB. destruct (M3 HB) as (U1 & U2 & (g & Lg & Qg)). split; [ | split ].
+  - intros HB. destruct (M3 HB) as ((U1 & U2 & (g & Lg & Qg)) & U4). split; [ split; [ | split ] | ].
+    4: { destruct U4 as (C & Sn & f0 & f2 & g0 & g2 & L1 & L2 & L3 & L4 & Q). exists C, Sn, f0, f2, g0, g2.
+      split; [ | split; [ | split; [ | split; [ | exact Q ] ] ] ]; (eapply (kd_ld D m m' _ _ _ K); [ kdw H | eassumption ]). }
     + intros j Hj. destruct (U1 j Hj) as (f & L & Q). exists f. split; [ | exact Q ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
     + intros j Hj. destruct (U2 j Hj) as (f & L & Q). exists f. split; [ | exact Q ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
     + exists g. split; [ | exact Qg ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact Lg ].
