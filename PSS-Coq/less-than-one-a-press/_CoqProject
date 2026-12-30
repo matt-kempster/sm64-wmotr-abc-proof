@@ -196,4 +196,5 @@ proofs/RolloutExit.v
 proofs/ReturnDrop.v
 proofs/ReturnFlight.v
 proofs/ReturnStar.v
+proofs/ClimbRoad.v
 proofs/MainTheorem.v

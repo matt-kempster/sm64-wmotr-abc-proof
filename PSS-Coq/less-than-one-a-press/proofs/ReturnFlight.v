@@ -92,10 +92,10 @@ Definition finish y z Y Z0 :=
    ((30<=i+j)%Z -> Z0<=z+150+170*IZR (i+j) -> Y< -4435)).
 Definition descent d := forall x y z X Y Z0, RoryThird.live d x y z ->
  y<= -3938 -> BoxStar.radius_test X Z0 -> finish y z Y Z0.
-Lemma exclude d : TwoVisits.slopes d -> descent d.
+Lemma by_position y z X Y Z0 :
+ (y<= -4484 \/ 10*y+z<= -41425) -> BoxStar.radius_test X Z0 -> finish y z Y Z0.
 Proof.
- intros S x y z X Y Z0 L D R.
- pose proof (TwoVisits.road_or_deck d S _ _ _ L D) as A.
+ intros A R.
  pose proof (proj1 (proj2 (BoxStar.outer_ok _ _ R))) as Zmin.
  split.
  - intros w n W T H. destruct (clean_budget w n W T) as [P [U [B C]]].
@@ -117,6 +117,13 @@ Proof.
        pose proof (proj1 (proj2 (N.bounds i j I J T))) as U.
        apply IZR_le in C,U. rewrite plus_IZR,!mult_IZR in C.
        destruct A;lra.
+Qed.
+
+Lemma exclude d : TwoVisits.slopes d -> descent d.
+Proof.
+ intros S x y z X Y Z0 L D R.
+ pose proof (TwoVisits.road_or_deck d S _ _ _ L D) as A.
+ exact (by_position y z X Y Z0 A R).
 Qed.
 
 (** A normal live floor prevents the timer exit before any horizontal
