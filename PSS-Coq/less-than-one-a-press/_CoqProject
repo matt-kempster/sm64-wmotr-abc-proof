@@ -155,4 +155,5 @@ proofs/Climb1244.v
 proofs/Rebound14.v
 proofs/Launch1597.v
 proofs/Flight1591.v
+proofs/Direct1597.v
 proofs/MainTheorem.v
