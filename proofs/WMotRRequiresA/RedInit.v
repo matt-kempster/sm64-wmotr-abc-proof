@@ -304,7 +304,7 @@ Section EXIT.
         - rewrite (O b eq_refl R0). vm_compute. reflexivity.
         - unfold OW.runs in R0. destruct (OW.ld32 g pool (oc + OW.O_CMD)) as [[| | | | | ? ?] |]; try discriminate R0. unfold OW.sym_is in R0. rewrite Hb in R0. discriminate R0. }
       destruct (Fg s Hs R0) as ((f & Lf & E) & _). split;
-        [ | intros Iv; exfalso; destruct Iv as [<- | [<- | [<- | []]]]; rewrite (HH.nred g G pool k HRD _ ltac:(vm_compute; reflexivity)) in R0; discriminate R0 ].
+        [ | intros Iv; exfalso; rewrite (HH.nred g G pool k HRD s) in R0; [ discriminate R0 | destruct Iv as [<- | [<- | [<- | []]]]; vm_compute; reflexivity ] ].
       rewrite Em in E |- *. change OW.O_OFLAGS with 140 in *.
       destruct (HFl f) as (f' & L' & E'); [ rewrite F0 by (cbn [size_chunk]; lia); exact Lf | exact E | ].
       exists f'. split; [ rewrite F1 by (cbn [size_chunk]; lia); exact L' | exact E' ]. }
