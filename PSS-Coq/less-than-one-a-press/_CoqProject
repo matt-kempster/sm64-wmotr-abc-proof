@@ -161,4 +161,6 @@ proofs/Rebound19Cells.v
 proofs/Rebound19.v
 proofs/RemoteSlide.v
 proofs/RemotePush.v
+proofs/BounceLift.v
+proofs/LiftEntry.v
 proofs/MainTheorem.v
