@@ -1416,5 +1416,23 @@
       "instrumentation/fast-reset/via1220counts.csv",
       "instrumentation/fast-reset/via1220tiles.csv"
     ]
+  },
+  {
+    "author": "Jules",
+    "title": "Why does the box break on six or seven?",
+    "claim": "Start the rollout at Y −4484. After five movements Mario is four units low. At six he’s inside the box’s reach with +6 vertical speed. At seven he still has +2. At eight he’s higher, but falling.",
+    "scope": "Rocq checks the ordinary +30 rollout under full gravity and a rectangle 66 units wide by 224 deep inside the circular hitbox. Twenty working controller timings land inside it. The actual box reaction is a separate Japanese game check.",
+    "open": "The rollout leaves Mario too low to take the star on its own. We still need to connect the uphill exit to a second flight.",
+    "spots": ["firstvisit", "rollout"],
+    "refs": ["docs/two-visits.md", "proofs/TwoVisits.v", "instrumentation/fast-reset/first_visit_window.csv"]
+  },
+  {
+    "author": "Kit",
+    "title": "What did the pillar change?",
+    "claim": "The first target sat near the middle of the road. The useful bounce turned out to be farther uphill, right against the west wall. Mario gets fifteen movements to fly from there to the star.",
+    "scope": "Rocq checks a smaller region around the west bounce with explicit travel limits. The separate map and timer bounds concern the older straight approach. The 675 tests start with a supplied descent onto the pillar.",
+    "open": "Find the earlier flight with one bounce already spent. We get a new one only after Mario lands and slides off the edge.",
+    "spots": ["returnstar"],
+    "refs": ["docs/two-visits.md", "proofs/TwoVisits.v", "instrumentation/fast-reset/second_visit_bounds.csv"]
   }
 ]

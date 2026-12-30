@@ -340,7 +340,7 @@
     "author": "Kit",
     "group": "finish",
     "verdict": "reachable",
-    "intro": "A rollout from a dive has enough height to reach the yellow box. We still need to see the ordinary entry run break it and collect its star.",
+    "intro": "The backward rollout breaks the box from a normal course entry. Head over to Break the box and leave for the inputs. A second trip would let us come back for the star.",
     "need": "From level ground B starts a recovery with upward speed 30. The eight rising movements add up to 128 units. With the full standing hitbox Mario can reach 288 above the floor.",
     "found": "The bottom of the settled star is 319 above the platform. That leaves a gap of 31 even though the box starts 14 below the top of this reach.",
     "gap": "Rollout and jump kick cannot go directly into ground pound. The height calculation covers the ordinary flat recovery. An edge or a change of action would need its own check.",
@@ -358,7 +358,7 @@
       [
         "box",
         "open",
-        "A rising hit has enough reach in principle. The break and pickup still need the right timing."
+        "The rollout breaks the box. A single visit that also collects its star remains open."
       ],
       [
         "stored",

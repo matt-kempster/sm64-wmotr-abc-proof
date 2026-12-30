@@ -68,6 +68,7 @@ int follow(float s,float z,bool print){
     return 0;
 }
 }
+#ifndef PSS_PICKUP_RETURN_LIBRARY
 int main(){
     using namespace revisit;
     init();indexCeilings();
@@ -89,3 +90,4 @@ int main(){
     assert(follow(hi,3005,false)==0);
     gridCheck();
 }
+#endif

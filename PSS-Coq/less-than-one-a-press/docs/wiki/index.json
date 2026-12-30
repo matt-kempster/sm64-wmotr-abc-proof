@@ -348,8 +348,8 @@
     [
       "rollout",
       "firstvisit",
-      "open",
-      "Try to break the box with a rollout and return later."
+      "reachable",
+      "A backward rollout breaks the box. The exit keeps its star alive."
     ],
     [
       "star",
@@ -933,6 +933,21 @@
       "returnstar",
       "Jules",
       "The first speed I’d check is vertical. A +37.5 bounce needs an incoming fall. Simply walking to the same point on 1585 gives us no such fall."
+    ],
+    [
+      "firstvisit",
+      "Kit",
+      "The stick stays still after B. Press at 4230 and he gets there going down. Press one poll later and he catches the box with two units of rise left in his velocity. Both A histories give us the same twenty working timings."
+    ],
+    [
+      "returnstar",
+      "Pip",
+      "We were aiming for the middle of 1585. The line that picked up the star hugged the wall at X −6819. Three movements of steering after the bounce made up the difference. Getting to the pillar in the first place is the part I can’t play yet."
+    ],
+    [
+      "returnstar",
+      "Jules",
+      "I’d keep the comparison with the untouched controller run right beside the 675 successes. Same sticks from the exit, same star on screen, no pickup. All 675 starts got a supplied flight."
     ]
   ],
   "proofs": [

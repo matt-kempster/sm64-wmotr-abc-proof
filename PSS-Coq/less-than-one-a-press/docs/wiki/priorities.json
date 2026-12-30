@@ -169,7 +169,7 @@
         "returnstar"
       ],
       "why": "A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.",
-      "test": "Check the rollout first. If Mario breaks the box, can he get far enough uphill to start a new flight with a fast rebound on 1585? A second-visit ground pound needs 49 units of height. The +26 edge release still falls short on movement 12."
+      "test": "The rollout breaks the box. Work backward from the landing on 1393 at +257.65. Can the ordinary exit on 1585 lead to a fresh high landing on that pillar with the first bounce spent?"
     },
     {
       "id": "brake-1507",
@@ -519,9 +519,9 @@
       },
       {
         "title": "At the yellow box",
-        "done": "The 1190, 1037, 1190 return passes just 8.097 units from the box in a top view. BBMaths suggested working backward from a volume where a ground pound can lead to an immediate pickup.",
-        "limit": "Mario is grounded at Y −4484. A ground pound needs 60 extra units for the intact box, or 49 when the star is waiting. Two Z presses from a supplied top approach collect in one visit.",
-        "gap": "The return calculation reaches a waiting star from a +188.018 rebound. Still missing are a controller break and the uphill journey needed to get that bounce.",
+        "done": "The backward rollout breaks the box and leaves the star waiting. Mario gets back to 1585 under controller inputs in both A histories.",
+        "limit": "After supplying the flight into 1393, all 675 tested starts collect with inherited A. The same sticks with A up miss all 675.",
+        "gap": "The bridge from the slow exit on 1585 to a fast landing on the pillar is missing.",
         "routes": [
           "finish-room"
         ],

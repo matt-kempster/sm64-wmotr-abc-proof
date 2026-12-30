@@ -52,6 +52,7 @@ From PSS.Proofs Require Import StairAgain.
 From PSS.Proofs Require Import Deep1599.
 From PSS.Proofs Require Import BoxStar.
 From PSS.Proofs Require Import PickupWindows.
+From PSS.Proofs Require Import TwoVisits.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -252,6 +253,7 @@ Theorem pss_speed_boundary :
   NearFinish.boundary /\
   BoxStar.boundary /\
   PickupWindows.boundary /\
+  TwoVisits.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -384,6 +386,7 @@ Proof.
   split; [exact near_finish_checked|].
   split; [exact box_star_checked|].
   split; [exact pickup_windows_checked|].
+  split; [exact two_visits_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].
