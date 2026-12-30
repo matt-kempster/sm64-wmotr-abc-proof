@@ -163,4 +163,6 @@ proofs/RemoteSlide.v
 proofs/RemotePush.v
 proofs/BounceLift.v
 proofs/LiftEntry.v
+proofs/Late1541.v
+proofs/CastWitness.v
 proofs/MainTheorem.v
