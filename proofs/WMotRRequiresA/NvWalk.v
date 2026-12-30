@@ -1,6 +1,7 @@
 (* NvWalk.v -- NvTab's walk ("every pointer stored into an old block aims into S") with three more rules:                  *)
 (*   a grade for every argument: 0 aims into S, 1 any value, 2 is gMarioState's value;                                     *)
 (*   any value may be stored into the function's own variables (they are no old block);                                    *)
+(*   for a statement run from any temps (fs), a temp set to a clean value is clean from there on;                           *)
 (*   gMarioState->action is a number, though Mario's block need not be in S.                                               *)
 (* The global cells whose content aims into S are the parameter cs.                                                        *)
 From Coq Require Import ZArith List Lia Bool.
@@ -74,6 +75,14 @@ Fixpoint dirt (n : nat) (gs cs lv mt : list ident) (vt : list went) (s : stateme
   match n with O => dt | S k => dirt k gs cs lv mt vt s (cdt gs cs lv dt mt vt s dt) end.
 Definition st_chk (gs cs lv dt mt : list ident) (vt : list went) (r : bool) (s : statement) : bool :=
   sw_chk (y_set gs cs lv dt mt) (y_store gs cs lv dt mt) (y_call gs cs lv dt mt vt) (fun a => negb r || ny gs cs lv dt mt a) s.
+(* flow-sensitive in straight code: the dirty temps after s *)
+Fixpoint fs (gs cs lv : list ident) (vt : list went) (s : statement) (dt : list ident) : option (list ident) :=
+  match s with
+  | Sset i a => Some (if ny gs cs lv dt [] a then filter (fun t => negb (Pos.eqb t i)) dt else i :: dt)
+  | Ssequence a b => match fs gs cs lv vt a dt with Some d => fs gs cs lv vt b d | None => None end
+  | Sifthenelse _ a b => match fs gs cs lv vt a dt, fs gs cs lv vt b dt with Some d1, Some d2 => Some (d1 ++ d2) | _, _ => None end
+  | _ => if st_chk gs cs lv dt [] vt false s then Some dt else None
+  end.
 Definition mts (f : function) (gl : list nat) : list ident := cmt (var_names (fn_vars f)) (fn_body f) (seeds (Nat.eqb 2) (fn_params f) gl).
 Definition dts (gs cs : list ident) (vt : list went) (f : function) (gl : list nat) : list ident :=
   dirt 6 gs cs (var_names (fn_vars f)) (mts f gl) vt (fn_body f) (mts f gl ++ seeds (fun g => negb (Nat.eqb g 0)) (fn_params f) gl).
@@ -266,6 +275,34 @@ Section TAB.
       - intros a leA mA v Y1 Y2 Y3 Y4 Er. rewrite Er in Y1. exact (nyv _ _ _ _ Y1 Y2 Y3 Y4).
     Qed.
   End FN.
+  Lemma mem_app : forall t l1 l2, mem_id t (l1 ++ l2) = false -> mem_id t l1 = false /\ mem_id t l2 = false.
+  Proof. intros t l1 l2 H. unfold mem_id in *. rewrite existsb_app in H. exact (proj1 (orb_false_iff _ _) H). Qed.
+  Theorem fs_ok : forall lv vt e m0, SpawnNv.LV lv (Mem.nextblock m0) e -> vt_good vt -> RC m0 -> forall s dt dt' le m t le' m' out, fs gs cs lv vt s dt = Some dt' ->
+    TP dt [] le -> exec_stmt function_entry2 G e le m s t le' m' out -> NI m0 m -> NI m0 m' /\ (out = Out_normal -> TP dt' [] le').
+  Proof.
+    intros lv vt e m0 HLV Hvt R0.
+    assert (D : forall s dt dt' le m t le' m' out, (if st_chk gs cs lv dt [] vt false s then Some dt else None) = Some dt' ->
+      TP dt [] le -> exec_stmt function_entry2 G e le m s t le' m' out -> NI m0 m -> NI m0 m' /\ (out = Out_normal -> TP dt' [] le')).
+    { intros s dt dt' le m t le' m' out Hc HP Hx N. destruct (st_chk gs cs lv dt [] vt false s) eqn:C; [ | discriminate Hc ]. injection Hc as <-.
+      destruct (st_ok lv dt [] vt e m0 HLV Hvt R0 false s _ _ _ _ _ _ C HP Hx N) as (A & B & _). exact (conj A (fun _ => B)). }
+    induction s as [ | | i a | | | s1 IHs1 s2 IHs2 | c s1 IHs1 s2 IHs2 | | | | | | | ]; intros dt dt' le m t le' m' out Hc HP Hx N; cbn [fs] in Hc; try (match type of Hx with exec_stmt _ _ _ _ _ ?s0 _ _ _ _ => exact (D s0 dt dt' le m t le' m' out Hc HP Hx N) end).
+    - injection Hc as <-. inv Hx. split; [ exact N | intros _ ]. match goal with Hv : eval_expr _ _ _ _ _ ?v |- _ => rename Hv into Ev end.
+      destruct (ny gs cs lv dt [] a) eqn:Y; intros x w Hw; (split; [ | intros K; discriminate K ]); intros Dx; (destruct (peq x i) as [-> | Ne]; [ rewrite PTree.gss in Hw; injection Hw as <- | rewrite PTree.gso in Hw by exact Ne ]).
+      + exact (nyv lv dt [] e m0 HLV R0 _ _ _ _ Y HP N Ev).
+      + refine (proj1 (HP x w Hw) _). destruct (mem_id x dt) eqn:M; [ | reflexivity ]. exfalso. unfold mem_id in M, Dx. apply existsb_exists in M as (y & I & Q). apply Pos.eqb_eq in Q. subst y.
+        assert (T : existsb (Pos.eqb x) (filter (fun t => negb (Pos.eqb t i)) dt) = true); [ | congruence ].
+        apply existsb_exists. exists x. split; [ apply filter_In; split; [ exact I | apply negb_true_iff, Pos.eqb_neq; exact Ne ] | apply Pos.eqb_refl ].
+      + exfalso. unfold mem_id in Dx. cbn [existsb] in Dx. rewrite Pos.eqb_refl in Dx. discriminate Dx.
+      + refine (proj1 (HP x w Hw) _). unfold mem_id in Dx |- *. cbn [existsb] in Dx. apply orb_false_iff in Dx. exact (proj2 Dx).
+    - destruct (fs gs cs lv vt s1 dt) as [d |] eqn:F1; [ | discriminate Hc ]. inv Hx.
+      + match goal with X1 : exec_stmt _ _ _ _ _ s1 _ _ _ _, X2 : exec_stmt _ _ _ _ _ s2 _ _ _ _ |- _ =>
+          destruct (IHs1 _ _ _ _ _ _ _ _ F1 HP X1 N) as (N1 & P1); exact (IHs2 _ _ _ _ _ _ _ _ Hc (P1 eq_refl) X2 N1) end.
+      + match goal with X1 : exec_stmt _ _ _ _ _ s1 _ _ _ _ |- _ => destruct (IHs1 _ _ _ _ _ _ _ _ F1 HP X1 N) as (N1 & _) end. split; [ exact N1 | contradiction ].
+    - destruct (fs gs cs lv vt s1 dt) as [d1 |] eqn:F1; [ | discriminate Hc ]. destruct (fs gs cs lv vt s2 dt) as [d2 |] eqn:F2; [ | discriminate Hc ]. injection Hc as <-. inv Hx.
+      match goal with X1 : exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ |- _ => rename X1 into X; destruct b end;
+        [ destruct (IHs1 _ _ _ _ _ _ _ _ F1 HP X N) as (N1 & P1) | destruct (IHs2 _ _ _ _ _ _ _ _ F2 HP X N) as (N1 & P1) ]; (split; [ exact N1 | ]);
+        intros O x w Hw; (split; [ | intros K; discriminate K ]); intros Dx; apply mem_app in Dx as (Da & Db); [ exact (proj1 (P1 O x w Hw) Da) | exact (proj1 (P1 O x w Hw) Db) ].
+  Qed.
 
   Theorem nyc_body : forall f vt r gl, nyc gs cs vt r gl f = true -> vt_good vt -> sfun r gl (Internal f).
   Proof.
