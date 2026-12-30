@@ -26,8 +26,10 @@ Proof. vm_compute. reflexivity. Qed.
 
 Definition ent : Type := (nat * ident * bool * list nat)%type.
 Definition prg (n : nat) : Clight.program := match nth_error TB n with Some p => fst p | None => memory.prog end.
-Definition GS : list ident := SL._sSurfaceNodePool :: SL._sSurfacePool :: SL._gSurfaceNodesAllocated :: SL._gSurfacesAllocated :: SL._gStaticSurfacePartition :: SL._gDynamicSurfacePartition :: NvTab.gsv.
-Definition ok (vt : list NvWalk.went) (f : function) (r : bool) (gl : list nat) : bool := LoadWalk.nyc SL._collisionData GS [] vt r gl f.
+(* the pools' pointers and counters: their own blocks need not be in S, only what word 0 of each holds *)
+Definition CS : list ident := [SL._sSurfaceNodePool; SL._sSurfacePool; SL._gSurfaceNodesAllocated; SL._gSurfacesAllocated].
+Definition GS : list ident := NvTab.gsv.
+Definition ok (vt : list NvWalk.went) (f : function) (r : bool) (gl : list nat) : bool := LoadWalk.nyc SL._collisionData GS CS vt r gl f.
 Definition raise (vt : list NvWalk.went) (f : function) (r : bool) (gl : list nat) : list nat :=
   fold_left (fun g k => let q := firstn k g ++ 1%nat :: skipn (S k) g in if ok vt f r q then q else g) (seq 0 (List.length gl)) gl.
 Definition add (r : bool) (a : list NvWalk.went * list ent) (x : nat * ident) : list NvWalk.went * list ent :=
@@ -42,13 +44,13 @@ Definition T : list NvWalk.nent := map (fun e : ent => let '(n, i, r, gl) := e i
 Definition VT : list NvWalk.went := Eval vm_compute in fold_left (fun a (e : ent) => let '(_, i, r, gl) := e in (i, r, gl) :: a) ENTS NvWalk.vt0.
 Lemma vt_eq : NvWalk.vt_of NvWalk.vt0 T = VT.
 Proof. vm_compute. reflexivity. Qed.
-Lemma tab_ok : LoadWalk.tab_ok SL._collisionData GS [] NvWalk.vt0 T = true.
+Lemma tab_ok : LoadWalk.tab_ok SL._collisionData GS CS NvWalk.vt0 T = true.
 Proof. vm_compute. reflexivity. Qed.
 (* the function itself: its body, collisionData being its own *)
 Definition LV : list ident := var_names (fn_vars SL.f_load_object_collision_model).
-Definition DT : list ident := LoadWalk.dirt 6 SL._collisionData GS [] LV (LoadWalk.cmt SL._collisionData LV (fn_body SL.f_load_object_collision_model) []) VT (fn_body SL.f_load_object_collision_model)
+Definition DT : list ident := LoadWalk.dirt 6 SL._collisionData GS CS LV (LoadWalk.cmt SL._collisionData LV (fn_body SL.f_load_object_collision_model) []) VT (fn_body SL.f_load_object_collision_model)
   (LoadWalk.cmt SL._collisionData LV (fn_body SL.f_load_object_collision_model) []).
-Lemma top_ok : LoadWalk.st_chk SL._collisionData GS [] LV DT (LoadWalk.cmt SL._collisionData LV (fn_body SL.f_load_object_collision_model) []) VT false (fn_body SL.f_load_object_collision_model) = true.
+Lemma top_ok : LoadWalk.st_chk SL._collisionData GS CS LV DT (LoadWalk.cmt SL._collisionData LV (fn_body SL.f_load_object_collision_model) []) VT false (fn_body SL.f_load_object_collision_model) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Section S.
@@ -95,9 +97,10 @@ Qed.
 Variable S : block -> Prop.
 Hypothesis HS : forall x b, mem_id x GS = true -> Genv.find_symbol G x = Some b -> S b.
 Hypothesis R7 : SpawnNv.R7 S m.
-Lemma good : forall CB, LoadWalk.vt_good lp S [] CB VT.
+Hypothesis HC : forall x b, mem_id x CS = true -> Genv.find_symbol G x = Some b -> Plt b (Mem.nextblock m) /\ forall v, Mem.load Mint32 m b 0 = Some v -> SpawnBodies.safev S v.
+Lemma good : forall CB, LoadWalk.vt_good lp S CS CB VT.
 Proof using H12 Hsq HS.
-  intros CB. rewrite <- vt_eq. refine (LoadWalk.tab_sound lp S SL._collisionData GS [] HS CB T NvWalk.vt0 _ (LoadWalk.vt0_good lp H12 Hsq S [] CB) tab_ok).
+  intros CB. rewrite <- vt_eq. refine (LoadWalk.tab_sound lp S SL._collisionData GS CS HS CB T NvWalk.vt0 _ (LoadWalk.vt0_good lp H12 Hsq S CS CB) tab_ok).
   apply Forall_forall. intros e He. unfold T in He. apply in_map_iff in He as ([[[n i] r] gl] & <- & _). cbn [fst]. unfold prg.
   destruct (nth_error TB n) as [p |] eqn:E; [ exact (proj1 (Forall_forall _ _) tb_lo p (nth_error_In _ _ E)) | exact (linked12_LO_memory lp H12) ].
 Qed.
@@ -115,11 +118,12 @@ Proof using All.
   { clear - Hav. inv Hav. match goal with H1 : alloc_variables _ _ _ _ _ _ |- _ => inv H1 end. match goal with H1 : alloc_variables _ _ _ _ _ _ |- _ => inv H1 end. match goal with H1 : alloc_variables _ _ _ _ _ _ |- _ => inv H1 end.
     match goal with A : Mem.alloc _ _ (sizeof _ (tptr tshort)) = (_, ?b) |- _ => exists b; split; [ apply PTree.gss | split; [ exact (Mem.valid_new_block _ _ _ _ _ A) | intros v L; exact (Mem.load_alloc_same _ _ _ _ _ A _ _ _ L) ] ] end. }
   destruct C as (CB & Ec & Vc & Lc).
-  assert (RC : LoadWalk.RC lp S [] CB me).
-  { split; [ exact (SpawnNv.NI_R7 _ _ _ N1 R7) | split; [ intros x b Q; discriminate Q | split; [ exact Vc | ] ] ]. intros v L b o ->. discriminate (Lc _ L). }
+  assert (RC : LoadWalk.RC lp S CS CB me).
+  { split; [ exact (SpawnNv.NI_R7 _ _ _ N1 R7) | split; [ | split; [ exact Vc | ] ] ].
+    { intros x b Q Sx. destruct (HC x b Q Sx) as (V & C). split; [ exact (Plt_Ple_trans _ _ _ V (proj1 (proj1 N1))) | intros w Lw; exact (SpawnNv.NI_cell _ _ _ _ _ _ N1 V C Lw) ]. } intros v L b o ->. discriminate (Lc _ L). }
   match type of Hb0 with exec_stmt _ _ _ ?le _ _ _ _ _ _ =>
     assert (HT : LoadWalk.TP S CB DT (LoadWalk.cmt SL._collisionData LV (fn_body SL.f_load_object_collision_model) []) le) by (cbn [fn_params SL.f_load_object_collision_model bind_parameter_temps] in Hbp; injection Hbp as <-; exact (LoadWalk.tp_undef S CB _ _ (fn_temps SL.f_load_object_collision_model))) end.
-  destruct (LoadWalk.st_ok lp S SL._collisionData GS [] HS CB LV DT (LoadWalk.cmt SL._collisionData LV (fn_body SL.f_load_object_collision_model) []) VT e me (LoadWalk.lv_one _ _ _ HL)
+  destruct (LoadWalk.st_ok lp S SL._collisionData GS CS HS CB LV DT (LoadWalk.cmt SL._collisionData LV (fn_body SL.f_load_object_collision_model) []) VT e me (LoadWalk.lv_one _ _ _ HL)
     ltac:(intros b ty E; congruence) (good CB) RC false _ _ _ _ _ _ _ top_ok HT Hb0 (SpawnNv.NI_refl S me)) as (N2 & _).
   pose proof (BhvStep.nvB_trans S _ _ _ (SpawnNv.NI_nvB _ _ _ N1) (SpawnNv.NI_nvB _ _ _ N2) (proj1 (proj1 N1))) as (PB & NC).
   refine (SpawnNv.NI_free _ _ _ _ _ _ _ HL Hfree _). exact (conj (conj (Ple_trans _ _ _ (proj1 (proj1 N1)) (proj1 (proj1 N2))) NC) PB).

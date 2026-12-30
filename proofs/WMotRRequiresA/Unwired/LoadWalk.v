@@ -25,7 +25,8 @@ Section CHK.
     | Evar x (Tpointer _ _) => Pos.eqb x OC && PW.inl_id x lv
     | _ => false
     end.
-  Definition cell_rd (a : expr) : bool := match a with Evar x (Tpointer _ _) => mem_id x cs && negb (PW.inl_id x lv) | _ => false end.
+  Definition cell_ty (t : type) : bool := match t with Tpointer _ _ | Tint I32 _ _ => true | _ => false end.
+  Definition cell_rd (a : expr) : bool := match a with Evar x t => cell_ty t && (mem_id x cs && negb (PW.inl_id x lv)) | _ => false end.
   Definition gms_rd (a : expr) : bool := match a with Eaddrof (Evar x _) _ => Pos.eqb x OC && PW.inl_id x lv | _ => false end.
   Definition ny (a : expr) : bool := NvTab.sy gs lv dt a || SpawnNv.np_rhs a || cell_rd a || act_rd a.
   Definition mtv (a : expr) : bool := match a with Etempvar t _ => mem_id t mt | _ => gms_rd a end.
@@ -142,14 +143,14 @@ Section TAB.
     Hypothesis Hvt : vt_good vt.
     Hypothesis R0 : RC m0.
 
-    Lemma gvar_load : forall x a n le m v, eval_expr G e le m (Evar x (Tpointer a n)) v -> PW.inl_id x lv = false ->
+    Lemma gvar_load : forall x ty le m v, cell_ty ty = true -> eval_expr G e le m (Evar x ty) v -> PW.inl_id x lv = false ->
       exists b, Genv.find_symbol G x = Some b /\ Mem.load Mint32 m b 0 = Some v.
     Proof.
-      intros x a n le m v Hev Hl. inv Hev. match goal with Hl0 : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hl0 end.
+      intros x ty le m v T Hev Hl. assert (AM : access_mode ty = By_value Mint32) by (destruct ty as [ | [] | | | | | | | ]; try discriminate T; reflexivity). inv Hev. match goal with Hl0 : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hl0 end.
       - match goal with He0 : e ! _ = Some _ |- _ => rewrite (proj1 HLV _ Hl) in He0; discriminate He0 end.
-      - match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => inv Hd end; try (match goal with Ha : access_mode _ = _ |- _ => cbn in Ha; discriminate Ha end).
+      - match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => inv Hd end; try (match goal with Ha : access_mode _ = _ |- _ => cbn [typeof] in Ha; rewrite AM in Ha; discriminate Ha end).
         match goal with Ha : access_mode _ = By_value _, Hs : Genv.find_symbol _ _ = Some ?b, Hl1 : Mem.loadv _ _ _ = Some _ |- _ =>
-          cbn in Ha; injection Ha as <-; exists b; exact (conj Hs Hl1) end.
+          cbn [typeof] in Ha; rewrite AM in Ha; injection Ha as <-; exists b; exact (conj Hs Hl1) end.
     Qed.
     Lemma gms_ok : forall a le m v, gms_rd OC lv a = true -> NI m0 m -> eval_expr G e le m a v -> mg v.
     Proof.
@@ -166,9 +167,9 @@ Section TAB.
         [ apply orb_true_iff in Hok as [Hok | Hok]; [ apply orb_true_iff in Hok as [Hok | Hok] | ] | ].
       - exact (proj1 (NvTab.sy_sound_mut G e le m S gs lv dt (fun t v0 H1 H2 => proj1 (HP t v0 H1) H2) (SpawnNv.He lv e Mem.empty HLV) HS (proj2 R1)) a v Hev Hok).
       - intros b o ->. exfalso. exact (SpawnNv.np_rhs_ok _ _ _ _ _ _ Hev Hok _ _ eq_refl).
-      - destruct a as [ | | | | x ty | | | | | | | | | ]; try discriminate Hok. destruct ty; try discriminate Hok.
-        cbn [cell_rd] in Hok. apply andb_prop in Hok as [Hx Hl]. apply negb_true_iff in Hl.
-        destruct (gvar_load _ _ _ _ _ _ Hev Hl) as (b & Hs & L). destruct (proj1 (proj2 R0) _ b Hx Hs) as (Pb & Hc).
+      - destruct a as [ | | | | x ty | | | | | | | | | ]; try discriminate Hok.
+        cbn [cell_rd] in Hok. apply andb_prop in Hok as [Ty Hok]. apply andb_prop in Hok as [Hx Hl]. apply negb_true_iff in Hl.
+        destruct (gvar_load _ _ _ _ _ Ty Hev Hl) as (b & Hs & L). destruct (proj1 (proj2 R0) _ b Hx Hs) as (Pb & Hc).
         exact (SpawnNv.NI_cell _ _ _ _ _ _ N Pb Hc L).
       - destruct R0 as (_ & _ & (Pb & Hc)).
         destruct a as [ | | | | x ty | | a1 ty | | | | | | | ]; try discriminate Hok; [ | destruct a1 as [ | | | | | t pt | | | | | | | | ]; try discriminate Hok ]; destruct ty; try discriminate Hok; cbn [act_rd] in Hok.
