@@ -579,6 +579,7 @@ proofs/WMotRRequiresA/Unwired/LidStay.v
 proofs/WMotRRequiresA/Unwired/LidWord.v
 proofs/WMotRRequiresA/Unwired/LidSpawn.v
 proofs/WMotRRequiresA/Unwired/LidCan.v
+proofs/WMotRRequiresA/Unwired/CanSwap.v
 proofs/WMotRRequiresA/Unwired/GhostSwap.v
 proofs/WMotRRequiresA/Unwired/LidNat.v
 proofs/WMotRRequiresA/Unwired/LidLoad.v
