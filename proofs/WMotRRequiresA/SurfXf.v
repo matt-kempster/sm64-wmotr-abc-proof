@@ -13,7 +13,7 @@ From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_helpers math_util.
-From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfTurn.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OH := object_helpers.
@@ -95,7 +95,7 @@ Definition upright (m : mem) (b : block) (o B : Z) : Prop :=
 Definition mat (m : mem) (b : block) (o B : Z) (c : Z -> Z) : Prop :=
   (forall i j, 0 <= i < 3 -> 0 <= j < 3 -> exists f, Mem.load Mfloat32 m b (o + 16 * i + 4 * j) = Some (Vsingle f) /\ fb B f)
   /\ (forall j, 0 <= j < 3 -> exists f, Mem.load Mfloat32 m b (o + 48 + 4 * j) = Some (Vsingle f) /\ fin (c j) (c j + 1) f /\ (j = 1 -> fin (c 4) (c 5) f))
-  /\ (c 3 <= 1 -> upright m b o B).
+  /\ (c 3 <= 1 -> upright m b o B /\ turnm m b o B).
 Lemma mat_keep : forall F m m' b o B c, fr F m m' -> mat m b o B c -> (forall i, o <= i < o + 64 -> ~ F b i) -> mat m' b o B c.
 Proof.
   intros F m m' b o B c H (A1 & A2 & A3) N. split; [ | split ].
@@ -103,13 +103,15 @@ Proof.
     apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
   - intros j Hj. destruct (A2 j Hj) as (f & L & K). exists f. split; [ | exact K ].
     apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
-  - intros HB. destruct (A3 HB) as (U1 & U2 & U3). split; [ | split ].
+  - intros HB. destruct (A3 HB) as ((U1 & U2 & U3) & U4). split; [ split; [ | split ] | ].
     + intros i Hi. destruct (U1 i Hi) as (f & L & K). exists f. split; [ | exact K ].
       apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
     + intros i Hi. destruct (U2 i Hi) as (f & L & K). exists f. split; [ | exact K ].
       apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
     + destruct U3 as (f & L & K). exists f. split; [ | exact K ].
       apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
+    + destruct U4 as (C & S & f0 & f2 & g0 & g2 & L1 & L2 & L3 & L4 & K). exists C, S, f0, f2, g0, g2.
+      split; [ | split; [ | split; [ | split; [ | exact K ] ] ] ]; (eapply (fr_keep _ _ _ _ _ _ _ H); [ eassumption | ]); cbn [size_chunk]; intros x Hx; apply N; lia.
 Qed.
 Lemma cases3 : forall (P : Z -> Prop), P 0 -> P 1 -> P 2 -> forall j, 0 <= j < 3 -> P j.
 Proof. intros P A B C j H. assert (E : j = 0 \/ j = 1 \/ j = 2) by lia. destruct E as [-> | [-> | ->]]; assumption. Qed.
@@ -146,6 +148,8 @@ with fb1 := first [ assumption | apply (add_fb 1 0); [ discriminate | fb1 | fb0 
 (* exactly 1 *)
 Ltac fin1 := first [ exact one_fin | apply (add_fin 1 1 0 0); [ discriminate | discriminate | fin1 | apply fb0_fin; fb0 ]
   | apply (add_fin 0 0 1 1); [ discriminate | discriminate | apply fb0_fin; fb0 | fin1 ] | apply (mul_fin 1 1); [ lia | fin1 | fin1 ] ].
+(* a known value, times 1 and plus 0 *)
+Ltac evt := first [ assumption | apply ev_a0r; [ evt | fb0 ] | apply ev_a0l; [ evt | fb0 ] | apply ev_m1r; [ evt | fin1 ] | apply ev_m1l; [ evt | fin1 ] | apply ev_neg; evt ].
 Ltac fbt := first [ assumption
   | apply (add_fb 1 1); [ discriminate | fbt | fbt ] | apply (mul_fb 1 1); [ discriminate | fbt | fbt ]
   | apply (add_fb 1 0); [ discriminate | fbt | fbt ]
@@ -170,21 +174,26 @@ Qed.
 Section XF.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+(* sine and cosine of a table angle are not both small *)
+Definition sincos (m : mem) (b : block) : Prop := forall i f g, 0 <= i < 4096 -> Mem.load Mfloat32 m b (4 * i) = Some (Vsingle f) ->
+  Mem.load Mfloat32 m b (4096 + 4 * i) = Some (Vsingle g) -> big (Binary.B2R 24 128 g) 1 \/ big (Binary.B2R 24 128 f) 1.
 (* the sine table holds sines; entry 0 is 0 and entry 1024 (cos 0) is 1 *)
 Definition sine_ok (m : mem) : Prop := forall b, Genv.find_symbol ge MU._gSineTable = Some b ->
   Mem.valid_block m b /\ (forall z v, Mem.load Mfloat32 m b z = Some v -> exists f, v = Vsingle f /\ fb 1 f)
-  /\ Mem.load Mfloat32 m b 0 = Some (Vsingle Float32.zero) /\ Mem.load Mfloat32 m b 4096 = Some (Vsingle (Float32.of_bits (Int.repr 1065353216))).
+  /\ Mem.load Mfloat32 m b 0 = Some (Vsingle Float32.zero) /\ Mem.load Mfloat32 m b 4096 = Some (Vsingle (Float32.of_bits (Int.repr 1065353216))) /\ sincos m b.
 Lemma sine_keep : forall F m m', fr F m m' -> (forall b z, Genv.find_symbol ge MU._gSineTable = Some b -> ~ F b z) -> sine_ok m -> sine_ok m'.
 Proof.
-  intros F m m' H N S b E. destruct (S b E) as (V & L & Z0 & Z1). split; [ exact (fr_valid _ _ _ _ H V) | split ].
+  intros F m m' H N S b E. destruct (S b E) as (V & L & Z0 & Z1 & SC). split; [ exact (fr_valid _ _ _ _ H V) | split ].
   - intros z v K. rewrite (fr_load _ _ _ _ _ z H V (fun i _ => N b i E)) in K. exact (L z v K).
-  - split; rewrite (fr_load _ _ _ _ _ _ H V (fun i _ => N b i E)); assumption.
+  - split; [ | split ]; [ rewrite (fr_load _ _ _ _ _ _ H V (fun i _ => N b i E)); assumption .. | ].
+    intros i f g Hi K1 K2. rewrite (fr_load _ _ _ _ _ _ H V (fun j _ => N b j E)) in K1. rewrite (fr_load _ _ _ _ _ _ H V (fun j _ => N b j E)) in K2. exact (SC i f g Hi K1 K2).
 Qed.
 Lemma sine_alloc : forall m sz m1 b, Mem.alloc m 0 sz = (m1, b) -> sine_ok m -> sine_ok m1.
 Proof.
-  intros m sz m1 b A S b' E. destruct (S b' E) as (V & L & Z0 & Z1). split; [ eapply Mem.valid_block_alloc; eassumption | split ].
+  intros m sz m1 b A S b' E. destruct (S b' E) as (V & L & Z0 & Z1 & SC). split; [ eapply Mem.valid_block_alloc; eassumption | split ].
   - intros z v K. rewrite (Mem.load_alloc_unchanged _ _ _ _ _ A _ _ _ V) in K. exact (L z v K).
-  - split; rewrite (Mem.load_alloc_unchanged _ _ _ _ _ A _ _ _ V); assumption.
+  - split; [ | split ]; [ rewrite (Mem.load_alloc_unchanged _ _ _ _ _ A _ _ _ V); assumption .. | ].
+    intros i f g Hi K1 K2. rewrite (Mem.load_alloc_unchanged _ _ _ _ _ A _ _ _ V) in K1. rewrite (Mem.load_alloc_unchanged _ _ _ _ _ A _ _ _ V) in K2. exact (SC i f g Hi K1 K2).
 Qed.
 
 (* dest[j][3] = translate; the rest is at most 2 *)
@@ -231,6 +240,27 @@ Proof.
   unfold bop. destruct T as [-> | ->]; first [ exact G | cbn; first [ exact G | rewrite ?Int.signed_repr by num ] ].
   all: change (K (Vptr b (padd (Ptrofs.repr z) (4 * i)))); rewrite padd_repr; exact H.
 Qed.
+(* the yaw's table index, as the code computes it *)
+Definition yix (w : val) : Z := match w with Vint a => Int.unsigned (Int.zero_ext 16 a) / 16 | _ => 0 end.
+Lemma yix_r : forall w, 0 <= yix w < 4096.
+Proof.
+  intros [| a | | | |]; cbn [yix]; try lia. pose proof (Int.zero_ext_range 16 a ltac:(vm_compute; split; [ discriminate | reflexivity ])) as R.
+  change (two_p 16) with 65536 in R. split; [ apply Z.div_pos; lia | apply Z.div_lt_upper_bound; lia ].
+Qed.
+Lemma yshr : forall m w v (K : val -> Prop), sem_cast w tshort (Tint I16 Unsigned noattr) m = Some v -> K (Vint (Int.repr (yix w))) ->
+  bop ge m Oshr tushort tint v (Vint (Int.repr 4)) K.
+Proof.
+  intros m w v K E H. destruct w as [| a | | | |]; try discriminate E. change (Some (Vint (Int.zero_ext 16 a)) = Some v) in E. injection E as <-.
+  unfold bop. intros v E. change (Some (Vint (Int.shr (Int.zero_ext 16 a) (Int.repr 4))) = Some v) in E. injection E as <-.
+  replace (Int.shr (Int.zero_ext 16 a) (Int.repr 4)) with (Int.repr (yix (Vint a))); [ exact H | ].
+  pose proof (Int.zero_ext_range 16 a ltac:(vm_compute; split; [ discriminate | reflexivity ])) as R. change (two_p 16) with 65536 in R.
+  rewrite Int.shr_div_two_p. change (two_p (Int.unsigned (Int.repr 4))) with 16. cbn [yix]. rewrite Int.signed_eq_unsigned by (change Int.max_signed with 2147483647; lia). reflexivity.
+Qed.
+Lemma yidx : forall m w (K : val -> Prop), K (Vint (Int.repr (yix w))) -> cst m w tshort tushort (fun v => bop ge m Oshr tushort tint v (Vint (Int.repr 4)) K).
+Proof.
+  intros m w K H. assert (Q : forall v, sem_cast w tshort tushort m = Some v -> bop ge m Oshr tushort tint v (Vint (Int.repr 4)) K) by (intros v E; exact (yshr m w v K E H)).
+  unfold cst. destruct w; try (intros v E; discriminate E); exact Q.
+Qed.
 Theorem rotate_run0 : forall m t m' vr D d T0 RB c f0 f1 f2, 0 <= d -> d + 64 <= 4294967295 -> D <> T0 -> sine_ok m ->
   Mem.load Mint16signed m RB 0 = Some (Vint Int.zero) -> Mem.load Mint16signed m RB 4 = Some (Vint Int.zero) ->
   Mem.load Mfloat32 m T0 0 = Some (Vsingle f0) -> Mem.load Mfloat32 m T0 4 = Some (Vsingle f1) -> Mem.load Mfloat32 m T0 8 = Some (Vsingle f2) ->
@@ -242,18 +272,33 @@ Proof.
   intros m t m' vr D d T0 RB c f0 f1 f2 Hd1 Hd2 Ne Sn R0 R2 L0 L1 L2 B0 (B1 & B1') B2 H C3.
   fstart MU.f_mtxf_rotate_zxy_and_translate.
   Ltac sinz Sn SZ SO := stp; stp; stp; ldk; evs; stp; let b0 := fresh "b0" in let Eb := fresh "Eb" in intros b0 Eb;
-    pose proof (proj1 (proj2 (proj2 (Sn _ Eb)))) as SZ; pose proof (proj2 (proj2 (proj2 (Sn _ Eb)))) as SO; evs; repeat stp;
+    pose proof (proj1 (proj2 (proj2 (Sn _ Eb)))) as SZ; pose proof (proj1 (proj2 (proj2 (proj2 (Sn _ Eb))))) as SO; evs; repeat stp;
     let v := fresh "v" in let E := fresh "E" in
     repeat first [ apply ix_add; [ first [ left; reflexivity | right; reflexivity ] | lia | ] | apply shr0 | intros v E; apply cast0 in E; subst v | stp ];
     evs; ldk; clear SZ SO Eb; evs.
-  do 2 sinz Sn SZ SO. do 2 sinr Sn. do 2 sinz Sn SZ SO.
-  clear Sn R0 R2. fauto. do 15 (stof; fauto). stof. unfold Post; evs. clear Post. split.
+  (* sin and cos of the yaw w: the entries yix w and yix w + 1024 *)
+  Ltac siny Sn w Ew fs Lf Bf b0 Eb := stp; stp; stp; intros w Ew; stp; intros b0 Eb; evs;
+    pose proof (yix_r w);
+    repeat first [ apply ix_add; [ first [ left; reflexivity | right; reflexivity ] | lia | ] | apply yidx | stp ];
+    evs; let q := fresh "q" in intros q Lf; destruct (proj1 (proj2 (Sn _ Eb)) _ _ Lf) as (fs & -> & Bf); evs.
+  do 2 sinz Sn SZ SO.
+  siny Sn w1 W1 sy Ls Bs ba Ea.
+  siny Sn w2 W2 cy Lc Bc bb Eb0. do 2 sinz Sn SZ SO.
+  assert (Ew : w2 = w1) by congruence. subst w2. assert (Eb : bb = ba) by congruence. subst bb.
+  change (Int.signed (Int.repr 1024)) with 1024 in Lc.
+  assert (T1 : (0 + 4 * yix w1 <= 16380)) by lia. rewrite Ptrofs.unsigned_repr in Ls by (change Ptrofs.max_unsigned with 4294967295; lia). rewrite Ptrofs.unsigned_repr in Lc by (change Ptrofs.max_unsigned with 4294967295; lia).
+  replace (0 + 4 * yix w1) with (4 * yix w1) in Ls by lia. replace (4 * 1024 + 4 * yix w1) with (4096 + 4 * yix w1) in Lc by lia.
+  pose proof (proj2 (proj2 (proj2 (proj2 (Sn _ Ea)))) _ _ _ (yix_r w1) Ls Lc) as TB.
+  assert (Vs : ev (Binary.B2R 24 128 sy) sy) by exact (conj (proj1 Bs) eq_refl). assert (Vc : ev (Binary.B2R 24 128 cy) cy) by exact (conj (proj1 Bc) eq_refl).
+  clear T1 Ls Lc W1 W2 Ea Eb0. clear Sn R0 R2. fauto. do 15 (stof; fauto). stof. unfold Post; evs. clear Post. split.
   - repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end.
     repeat (eapply fr_trans; [ eapply fr_store; [ eassumption | cbn [size_chunk]; intros ? ?; split; [ reflexivity | lia ] ] | ]). apply fr_refl.
   - split.
     + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | fb1 ]).
     + split; [ apply cases3; eexists; (split; [ kept | split; [ assumption | intros J; first [ discriminate J | assumption ] ] ]) | ].
-      intros _. split; [ intros i [-> | ->]; eexists; (split; [ kept | fb0 ]) | split; [ intros i [-> | ->]; eexists; (split; [ kept | fb0 ]) | ] ].
-      eexists; split; [ kept | fin1 ].
+      intros _. split; [ split; [ intros i [-> | ->]; eexists; (split; [ kept | fb0 ]) | split; [ intros i [-> | ->]; eexists; (split; [ kept | fb0 ]) | ] ] | ].
+      { eexists; split; [ kept | fin1 ]. }
+      exists (Binary.B2R 24 128 cy), (Binary.B2R 24 128 sy). do 4 eexists. do 4 (split; [ kept | ]). split; [ | exact TB ].
+      split; [ evt | split; [ evt | split; evt ] ].
 Qed.
 End XF.

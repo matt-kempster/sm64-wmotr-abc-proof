@@ -468,6 +468,7 @@ proofs/WMotRRequiresA/SurfLists.v
 proofs/WMotRRequiresA/SurfLeaves.v
 proofs/WMotRRequiresA/SurfAdd.v
 proofs/WMotRRequiresA/SurfFloat.v
+proofs/WMotRRequiresA/SurfTurn.v
 proofs/WMotRRequiresA/SurfXf.v
 proofs/WMotRRequiresA/SurfVerts.v
 proofs/WMotRRequiresA/SurfTov.v
@@ -562,6 +563,7 @@ proofs/WMotRRequiresA/Unwired/SpinFree.v
 proofs/WMotRRequiresA/LidHold.v
 proofs/WMotRRequiresA/Unwired/LidCensus.v
 proofs/WMotRRequiresA/Unwired/LoadLow.v
+proofs/WMotRRequiresA/Unwired/LoadFlip.v
 proofs/WMotRRequiresA/Unwired/FlatHit.v
 proofs/WMotRRequiresA/Unwired/LoadFloor.v
 proofs/WMotRRequiresA/Unwired/ChildLow.v
