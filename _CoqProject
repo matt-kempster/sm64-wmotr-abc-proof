@@ -829,6 +829,8 @@ proofs/WMotRRequiresA/ObjNat.v
 proofs/WMotRRequiresA/OutVals.v
 proofs/WMotRRequiresA/FloorSame.v
 proofs/WMotRRequiresA/FloorDW.v
+proofs/WMotRRequiresA/StepNv.v
+proofs/WMotRRequiresA/CutDW.v
 proofs/WMotRRequiresA/SplashRun.v
 proofs/WMotRRequiresA/SplashTurn.v
 proofs/WMotRRequiresA/ChildLow.v
