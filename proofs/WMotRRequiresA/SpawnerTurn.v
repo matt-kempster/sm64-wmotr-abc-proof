@@ -260,7 +260,7 @@ Proof using All.
       rewrite (SpawnOw.runs_child G pool mx k c bsc s Sc (Kx Mint32 ObjWorld.O_CMD _ ltac:(right; right; unfold ObjWorld.O_CMD; cbn [size_chunk]; lia) Lc) N) in R. discriminate R. }
     destruct kid_ne as (N1 & N2 & N3 & N4). destruct trg_out as (T1 & T2).
     split; [ split | ].
-    - intros s Hs _ R. pose proof (Rx s R) as Es. clear R Rx Kx. subst s. destruct Ic as [E | [E | []]]; [ | rewrite <- E in Hs; destruct (T1 Hs) ].
+    - intros s Hs _ R. pose proof (Rx s R) as Esc. clear R Rx Kx. subst s. destruct Ic as [E | [E | []]]; [ | rewrite <- E in Hs; destruct (T1 Hs) ].
       rewrite <- E. exact (Yx (eq_sym E)).
     - intros R. exfalso. apply Rx in R. destruct Ic as [E | [E | []]]; [ exact (N2 (eq_trans E (eq_sym R))) | exact (N3 (eq_trans E (eq_sym R))) ].
     - intros s Hs R. clear R Hs. split.
@@ -278,7 +278,7 @@ Proof using All.
   destruct (Pins m' Fk') as (P1 & P2).
   { intros Ek. destruct (HK Ek) as (-> & -> & ->). refine (YK y KID (sine ms (proj1 (js_dw _ _ _ Js1))) By (proj1 kid_ne) _ _ _ Lys); rewrite WpKit.sext_small by lia.
     - exact (SurfFloat.int_fb 0 ltac:(lia)).
-    - destruct (SurfFloat.int_fb 50 ltac:(lia)) as (F1 & B1). split; [ exact F1 | exact (Rle_trans _ _ _ B1 (IZR_le _ _ ltac:(lia))) ].
+    - destruct (SurfFloat.int_fb 50 ltac:(lia)) as (F1 & B1). split; [ exact F1 | ]. apply (Rle_trans _ _ _ B1). apply IZR_le. change (Z.abs 50) with 50. lia.
     - exact (SurfFloat.int_fb 0 ltac:(lia)). }
   destruct (js_dw _ _ _ (Js m' Fk' Nk P1 P2)) as (D' & V'). split; [ | exact V' ]. split; [ exact D' | split ].
   - destruct F as (f & L & B). exists f. split; [ apply Own; [ lia | cbn [size_chunk]; lia | exact L ] | exact B ].
@@ -293,7 +293,8 @@ Proof using All.
   intros m m1 st It S ((b & Sb & Lc) & Li & Lk).
   split; [ exists b; split; [ exact Sb | rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (left; exact (SinkTurn.Nbp lp pool bcc Hp Hcc)); exact Lc ] | split ].
   - rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; right; unfold ObjWorld.O_SIDX; cbn [size_chunk]; lia). exact Li.
-  - intros n f E. rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; right; unfold ObjWorld.O_STK; cbn [size_chunk]; lia). exact (Lk n f E).
+  - intros n f E. pose proof (proj1 (nth_error_Some (v_k st) n) ltac:(rewrite E; discriminate)) as Ln.
+    rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; right; unfold ObjWorld.O_STK, BhvStep.OW.O_STK; cbn [size_chunk]; lia). exact (Lk n f E).
 Qed.
 Lemma k_nat : BhvStep.native_keep lp pool oo bcc INV QN.
 Proof using All.
@@ -310,7 +311,7 @@ Proof using All.
     - intros mx p px py pz mdl tx my vx Ix Ex. refine (kid_step TRG bt st mx p _ _ _ mdl tx my vx (or_intror (or_introl eq_refl)) St It _ Ix Ex).
       intros E. destruct (proj2 (proj2 (proj2 kid_ne)) (eq_sym E)).
     - intros mx my (Ix & Vx) Sx. split; [ | exact (vm_f mx my st It Sx Vx) ]. refine (ist_s 0 mx my (AT SinkTurn.dw_deact mx my (proj1 Ix) Sx) _ Ix).
-      intros ch a Ha Sz. apply (Mem.load_store_other _ _ _ _ _ _ Sx). right. right. cbn [size_chunk]. lia. }
+      intros ch a Da Sz. apply (Mem.load_store_other _ _ _ _ _ _ Sx). right. right. cbn [size_chunk]. lia. }
   destruct R as (I1 & V1). split; [ | exact V1 ]. intros l st' _ _. exact I1.
 Qed.
 Lemma k_ori : BhvStep.ori_keep pool oo INV QN.
