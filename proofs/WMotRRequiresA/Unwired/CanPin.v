@@ -145,6 +145,9 @@ Proof.
   - exists x, y, z. split; [ exact I | split; [ | split ]; fl E ].
 Qed.
 
+Lemma nmb_nmd : forall id, In id CanSwap.nmb -> In id CanSwap.nmd.
+Proof. intros id [<- | [<- | [<- | []]]]; [ left | right; left | right; right; left ]; reflexivity. Qed.
+
 Section STEP.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.
@@ -377,7 +380,7 @@ Section STEP.
     pose proof (KidPin.pb_unch pool ko m' ga (fun b o => ~ ST.cel pool ko b o /\ ~ cel4 pool (ko + 524) b o) (fun _ _ N => proj1 N)) as Ug2. fold g2 in Ug2.
     pose proof (Mem.unchanged_on_trans _ _ _ _ (pb4_unch pool (ko + 524) mk g1 (fun b o => ~ ST.cel pool ko b o /\ ~ cel4 pool (ko + 524) b o) (fun _ _ N => proj2 N)) Ug2) as U12.
     assert (NV12 : BhvStep.nvB (BhvStep.scr_b lp) g1 g2).
-    { apply (BhvStep.nvB_trans _ g1 ga g2); [ exact (Ple_refl _) | | ].
+    { apply (BhvStep.nvB_trans _ g1 ga g2); [ | | exact (Ple_refl _) ].
       - apply pb4_nv. intros o Ho. unfold mk. rewrite ST.pk_out by (intros (_ & R); lia). exact (ptr_ok lp pool (ko + 524) m' bsc c_scr Lb' o Ho).
       - exact (KidPin.pb_nv pool ko m' ga _ (ST.old_ok lp pool ko m' bsc Ptrofs.zero Int.zero c_scr Lc' Ls')). }
     assert (VS1 : forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block g1 x)
@@ -407,12 +410,12 @@ Section STEP.
       - apply (Mem.unchanged_on_implies _ _ _ _ U12). intros b o Kk _. unfold RedRoom.KH, CanSwap.Hole in Kk. fold ko in Kk. unfold ST.cel, cel4.
         destruct Kk as [(-> & N) | (N & _)]; split; intros (E & R); [ apply N; left; lia | apply N; right; lia | exact (N E) | exact (N E) ].
       - intros la' rs' Sl R. rewrite Hl in Sl. injection Sl as <-. rewrite <- (SR.t_rings lp pool bcc la kc Hp Hbcc Hl g1 mo U1 VS1), R2, Hw6 in R. injection R as <-.
-        rewrite ObjRing.upd_nth_eq by (rewrite (SR.rings_len _ _ _ _ R1); unfold OW.NLIST; lia). apply in_or_app. right. left. reflexivity.
+        rewrite ObjRing.upd_nth_eq by (pose proof (proj1 (proj1 (ObjRing.rings_iff pool ms la _ Npl) R1)) as Ln; rewrite ObjRing.upd_length in Ln; rewrite Ln; unfold OW.NLIST; lia). apply in_or_app. right. left. reflexivity.
       - intros id Hid. destruct (OW.runs G pool g1 k id) eqn:R; [ | reflexivity ]. destruct Hnm. rewrite <- (Sr id R). exact Hid.
       - intros id Hid. destruct (OW.is_bhv_b G pool g1 id k) eqn:R; [ exfalso | reflexivity ]. unfold OW.is_bhv_b, OW.ld32 in R. rewrite OW.CM.load_eq in R. fold ko in R.
         rewrite <- Q1 in R by (unfold OW.O_BHV; cbn [size_chunk]; lia). change (ko + OW.O_BHV) with (ko + 524) in R. unfold mo in R. rewrite (st_same pool (ko + 524) bC mk Ab) in R.
         destruct (Genv.find_symbol G id) as [b2 |] eqn:S2; [ | discriminate R ]. apply OW.veqb_eq in R. injection R as E. subst b2.
-        apply Hnm. right. rewrite <- (Genv.genv_vars_inj _ _ _ S2 Sb). unfold CanSwap.nmd, CanSwap.nmb in *. apply in_or_app. left. cbn [In] in Hid |- *. tauto. }
+        apply Hnm. right. rewrite <- (Genv.genv_vars_inj _ _ _ S2 Sb). exact (nmb_nmd id Hid). }
     (* off the child's two cells g2 is g1 *)
     assert (K12 : forall ch b z, (b <> pool \/ z + size_chunk ch <= ko + 460 \/ ko + 528 <= z) -> Mem.valid_block g1 b -> Mem.load ch g2 b z = Mem.load ch g1 b z).
     { intros ch b z D V. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U12 V). intros i Hi. split; intros (E & R); (destruct D as [D | D]; [ exact (D E) | lia ]). }
