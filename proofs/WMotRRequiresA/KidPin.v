@@ -170,6 +170,7 @@ Section STEP.
            (ObjCopy.cpa_facts (ObjOrigin.origin_facts (ObjMake.bhv_list w) (Vptr bsc Ptrofs.zero) (OW.slot_v pool kc))))
       /\ (forall ch d, 104 <= d -> d + size_chunk ch <= OW.OSZ -> Mem.load ch ms pool (oc + d) = Mem.load ch m pool (oc + d))
       /\ (forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block ms x)
+      /\ Ple (Mem.nextblock m) (Mem.nextblock ms)
       /\ forall m', SurfXf.fr (chr pool (k * OW.OSZ)) ms m' ->
            (forall S : block -> Prop, (forall x b, mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> S b) ->
               (forall b, BhvStep.scr_b lp b -> S b) -> SpawnNv.RC lp S m -> SpawnNv.NI S m m') ->
@@ -245,7 +246,7 @@ Section STEP.
         unfold OW.O_NEXT, OW.O_PREV, OW.OSZ in *. lia.
       - unfold ObjCreate.KP. unfold OW.OSZ in *. right. lia.
       - exact (UnloadObj.gblk_not G UnloadObj.ws_u _ pool Hp ltac:(vm_compute; reflexivity)). }
-    exists k. split; [ exact Ev | split; [ exact Hk | split; [ exact Nk | split; [ intros ? _; exact HF | split; [ | split; [ exact Vs | ] ] ] ] ] ].
+    exists k. split; [ exact Ev | split; [ exact Hk | split; [ exact Nk | split; [ intros ? _; exact HF | split; [ | split; [ exact Vs | split; [ exact (Mem.unchanged_on_nextblock _ _ _ Uc) | ] ] ] ] ] ] ].
     { intros ch d D1 D2. exact (LE ch kc d Hkc (fun E => Nk (eq_sym E)) D1 D2). }
     intros m' (Lm & Um) HNI Hsk Hfl.
     set (ko := k * OW.OSZ) in *.
