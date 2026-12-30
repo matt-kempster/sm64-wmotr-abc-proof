@@ -109,6 +109,8 @@ Why +0.153? The earlier position filters and the narrow archive table grant +0.1
 | 3 | 118 | +0.152575 | 0 |
 | 4 | 223 | −4.896425 | 93 |
 
+**Follow-up.** These 93 rows passed the initial comparison. The [four-cycle calculation](four-returns.md) now charges for the final turn and checks the preceding landings and takeoffs together. All 93 fail under the measured rates, even if ground losses are removed.
+
 The last column is a **comparison with recordings**. The largest gain from landing to the immediate launch among 906 JP examples was +1.965240. Among the 201 that landed at +250 or faster the best result was a loss of 0.229095. The comparison grants +1.966 on any reset, or −0.229 if the landing is at least +250. For a history that ever falls below +250, it even gives the last such landing the entire air and ground budget again. Positive air speed in the ordinary steering model, without a change of action within each flight or a separate speed source, is required throughout. No theorem bounds all possible grounded accelerations by the recorded maxima.
 
 **Even lossless ground updates fall short with three resets.** Granting the old +0.16 would leave 14 combinations on 1241, 1242, 1246 and 1247. At +0.153 even the best two have only 73 earlier air updates and 33 in the final flight. Starting at +273.629425, 106 ideal air controls reach at most +289.847425. Mario must gain the rest on the ground or find a different movement. The column `loose_gain_needed_3` retains the old comparison for reproducibility.
@@ -117,9 +119,9 @@ I halved the position and facing widths for those [14 regions](../instrumentatio
 
 The table columns ending in `_2`, `_3` and `_4` refer to these additional cycles before the final launch. Blank fields mean the ordinary support or height screen already rejected the case. The original `min_resets` columns use the less restrictive pre-support height bounds. For a tighter comparison use the intersection of the cached takeoff interval and the launch interval in that row.
 
-## What to test next
+## What happened to the 93 cases
 
-Start with **all immediate relaunches that can climb while keeping speed above +250**. Work backward from the lower launch regions on 1241, 1242, 1246 and 1247. Keep only successive landings that can actually supply a higher next takeoff, then check the speed change and heading on the same transition. The three-cycle case needs a net gain. Four cycles leave 93 possibilities across 13 first-rebound floors in the recorded-rate comparison. None is a demonstrated route. The next check is whether a sequence of actual landing and takeoff surfaces can supply the required climb at all.
+Even allowing extra speed, the ordinary approach from the fast archived starts has two empty support intersections and 82 first landings that are too low. The remaining nine would have to travel at least 288.152 units in Z during the last grounded movement. The [proof and wall calculation](four-returns.md#why-the-last-nine-fail) limit their progress to 256 from the most favorable starting Z. A different position after landing or a further controlled movement could change the result.
 
 ## Reproduce the checks
 

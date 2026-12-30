@@ -186,4 +186,5 @@ proofs/StairAgain.v
 proofs/ResetChain.v
 proofs/FourReturns.v
 proofs/FourRise.v
+proofs/FourBridge.v
 proofs/MainTheorem.v
