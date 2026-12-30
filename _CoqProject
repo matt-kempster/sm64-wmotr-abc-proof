@@ -560,6 +560,8 @@ proofs/WMotRRequiresA/Unwired/OneBlock.v
 proofs/WMotRRequiresA/Unwired/SpinFree.v
 proofs/WMotRRequiresA/LidHold.v
 proofs/WMotRRequiresA/Unwired/LidCensus.v
+proofs/WMotRRequiresA/Unwired/LoadLow.v
+proofs/WMotRRequiresA/Unwired/TurnWalk.v
 proofs/WMotRRequiresA/LidPlat.v
 proofs/WMotRRequiresA/MarioHold.v
 proofs/WMotRRequiresA/MarioTalkWk.v
