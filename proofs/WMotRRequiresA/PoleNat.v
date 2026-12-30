@@ -1,6 +1,6 @@
 (* ======================================================================= *)
 (* PoleNat.v -- the pole's two natives (bhvPoleGrabbing).                    *)
-(*   init_run   bhv_pole_init: one store, the slot's hitboxHeight            *)
+(*   init_run   bhv_pole_init: the slot's hitboxHeight := 10 * byte 2 of param*)
 (*   push_no    cur_obj_push_mario_away(70) changes nothing when Mario's     *)
 (*              object is beside the buddy or at the entry: every pole is    *)
 (*              over 600 away in z (far_ok), and the root is over 70         *)
@@ -108,13 +108,26 @@ Hypothesis SV : sqrtf_value.
 Hypothesis Hsq : FpuFloor.sqrtf_spec.
 Lemma dm_ini : (prog_defmap BA.prog) ! BA._bhv_pole_init = Some (Gfun (Internal BA.f_bhv_pole_init)).
 Proof. vm_compute. reflexivity. Qed.
-Theorem init_run : forall gB pool z m t m' vr, Genv.find_symbol G BA._gCurrentObject = Some gB -> 0 <= z -> z + 608 <= 4294967295 ->
-  Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr z)) ->
-  eval_funcall function_entry2 G m (Internal BA.f_bhv_pole_init) [] t m' vr -> exists v, Mem.store Mfloat32 m pool (z + 508) v = Some m'.
+Lemma byte2_int : forall p, Int.unsigned (Int.and (Int.shr p (Int.repr 16)) (Int.repr 255)) = Z.land (Z.shiftr (Int.unsigned p) 16) 255.
 Proof.
-  intros gB pool z m t m' vr Sg Z0 Z1 Lg H.
-  fstart BA.f_bhv_pole_init. repeat first [ stp | gl; evs | ldk; evs | un1; evs | lazymatch goal with |- bop _ _ _ _ _ _ _ _ => apply bop_any; intro; evs end ].
-  apply cst_any. intros w m1 S. ofs S. unfold Post. evs. exists w. exact S.
+  intros p. apply Z.bits_inj'. intros n Hn. rewrite Z.land_spec, Z.shiftr_spec by exact Hn. change 255 with (Z.ones 8). rewrite Z.testbit_ones_nonneg by lia.
+  destruct (zlt n 32) as [L | L].
+  - change (Int.testbit (Int.and (Int.shr p (Int.repr 16)) (Int.repr (Z.ones 8))) n = (Z.testbit (Int.unsigned p) (n + 16) && (n <? 8))%bool).
+    rewrite Int.bits_and by (change Int.zwordsize with 32; lia). rewrite Int.bits_shr by (change Int.zwordsize with 32; lia).
+    rewrite Int.testbit_repr by (change Int.zwordsize with 32; lia). rewrite Z.testbit_ones_nonneg by lia. change (Int.unsigned (Int.repr 16)) with 16. change Int.zwordsize with 32.
+    destruct (Z.ltb_spec n 8) as [B | B]; [ | rewrite !andb_false_r; reflexivity ]. rewrite zlt_true by lia. reflexivity.
+  - replace (n <? 8) with false by (symmetry; apply Z.ltb_ge; lia). rewrite andb_false_r. apply (Int.bits_above (Int.and _ _)). change Int.zwordsize with 32. lia.
+Qed.
+Lemma ten_int : forall p, Int.mul (Int.and (Int.shr p (Int.repr 16)) (Int.repr 255)) (Int.repr 10) = Int.repr (Z.land (Z.shiftr (Int.unsigned p) 16) 255 * 10).
+Proof. intros p. unfold Int.mul. rewrite byte2_int. reflexivity. Qed.
+Theorem init_run : forall gB pool z p m t m' vr, Genv.find_symbol G BA._gCurrentObject = Some gB -> 0 <= z -> z + 608 <= 4294967295 ->
+  Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr z)) -> Mem.load Mint32 m pool (z + 392) = Some (Vint p) ->
+  eval_funcall function_entry2 G m (Internal BA.f_bhv_pole_init) [] t m' vr ->
+  Mem.store Mfloat32 m pool (z + 508) (f32z (Z.land (Z.shiftr (Int.unsigned p) 16) 255 * 10)) = Some m'.
+Proof.
+  intros gB pool z p m t m' vr Sg Z0 Z1 Lg Lp H.
+  fstart BA.f_bhv_pole_init. repeat first [ stp | gl; evs | ldk; evs ].
+  intros w m1 S. ofs S. unfold Post. evs. unfold f32z. rewrite <- ten_int. exact S.
 Qed.
 
 Section PUSH.

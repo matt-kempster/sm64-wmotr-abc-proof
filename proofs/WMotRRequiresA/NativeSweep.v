@@ -485,7 +485,8 @@ Definition obj_sites : list site :=
     (behavior_data._bhvCoinFormationSpawn, 4%nat, behavior_actions._bhv_coin_formation_spawn_loop);
     (behavior_data._bhvHidden1UpInPoleTrigger, 6%nat, obj_behaviors._bhv_1up_hidden_in_pole_trigger_loop);
     (behavior_data._bhvCoinFormation, 5%nat, behavior_actions._bhv_coin_formation_loop);
-    (behavior_data._bhv1Up, 11%nat, obj_behaviors._bhv_1up_loop) ].
+    (behavior_data._bhv1Up, 11%nat, obj_behaviors._bhv_1up_loop);
+    (behavior_data._bhvPoleGrabbing, 5%nat, behavior_actions._bhv_pole_init) ].
 Definition bulk_sites : list site := idle_sites ++ spawn_sites ++ own_sites ++ own2_sites ++ obj_sites.
 Definition done_sites : list site := done_mario ++ done_pole ++ bulk_sites.
 
@@ -493,11 +494,11 @@ Definition open_sites : list site :=
   filter (fun x => match x with (s, i, f) =>
             negb (BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in done_sites s i f) end) res_sites.
 
-(* 74 = 23 dead + 34 done + 17 open; the Mario and pole ones are live special sites *)
+(* 74 = 23 dead + 37 done + 14 open; the Mario and pole ones are live special sites *)
 Lemma open_counts :
   (List.length open_sites, map sname done_sites,
    forallb (fun x => existsb (site_eqb x) (filter (fun x => sp (fst (fst x))) live_sites)) (done_mario ++ done_pole))
-  = (17%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
+  = (14%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
               ("bhvMario", 11%nat, "try_do_mario_debug_object_spawn");
               ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop");
               ("bhvIdleWaterWave", 8%nat, "bhv_idle_water_wave_loop");
@@ -530,7 +531,10 @@ Lemma open_counts :
               ("bhvHiddenRedCoinStar", 5%nat, "bhv_hidden_red_coin_star_loop");
               ("bhvYellowCoin", 3%nat, "bhv_yellow_coin_init");
               ("bhvCoinFormationSpawn", 4%nat, "bhv_coin_formation_spawn_loop");
-              ("bhvHidden1UpInPoleTrigger", 6%nat, "bhv_1up_hidden_in_pole_trigger_loop")]%string, true).
+              ("bhvHidden1UpInPoleTrigger", 6%nat, "bhv_1up_hidden_in_pole_trigger_loop");
+              ("bhvCoinFormation", 5%nat, "bhv_coin_formation_loop");
+              ("bhv1Up", 11%nat, "bhv_1up_loop");
+              ("bhvPoleGrabbing", 5%nat, "bhv_pole_init")]%string, true).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma site_eqb_eq : forall x y, site_eqb x y = true -> x = y.
