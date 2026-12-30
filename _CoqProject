@@ -76,6 +76,7 @@ proofs/Generic/ClosedMem.v
 proofs/Generic/ClightClosed.v
 proofs/Generic/ClosedFrame.v
 proofs/Generic/PermWalk.v
+proofs/Generic/PermTab.v
 proofs/Generic/MaxPerm.v
 proofs/Generic/UnusedParam.v
 
@@ -659,6 +660,9 @@ proofs/WMotRRequiresA/BuddyDrop.v
 proofs/WMotRRequiresA/BuddyUpd.v
 proofs/WMotRRequiresA/BuddyEnv.v
 proofs/WMotRRequiresA/BuddyFit.v
+proofs/WMotRRequiresA/BuddyPhi.v
+proofs/WMotRRequiresA/BuddyTalk.v
+proofs/WMotRRequiresA/BuddyTurn.v
 proofs/WMotRRequiresA/EnvUnl.v
 proofs/WMotRRequiresA/EnvStage.v
 proofs/WMotRRequiresA/Unwired/ListKeep.v
@@ -801,6 +805,7 @@ proofs/WMotRRequiresA/MarioOwn.v
 proofs/WMotRRequiresA/MarioCopyOw.v
 proofs/WMotRRequiresA/MarioGhost.v
 proofs/WMotRRequiresA/MarioCouV.v
+proofs/WMotRRequiresA/CouPerm.v
 proofs/WMotRRequiresA/MarioSpawn.v
 proofs/WMotRRequiresA/MarioUpd.v
 proofs/WMotRRequiresA/Unwired/PfDry.v
