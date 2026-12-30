@@ -46,7 +46,8 @@ Definition BV : list ident := [behavior_script._gCurBhvCommand; save_file._gSave
 (* his slot's offsets a step of his native may write: not the links, not the
    script engine's cells, not the behavior field, not his interact type and
    subtype (which his script's first words set) *)
-Definition ownb (d : Z) : Prop := 0 <= d < 608 /\ ~ (96 <= d < 104) /\ ~ (460 <= d < 502) /\ ~ (520 <= d < 528) /\ ~ (304 <= d < 308) /\ ~ (400 <= d < 404).
+Definition ownb (d : Z) : Prop := 0 <= d < 608 /\ ~ (96 <= d < 104) /\ ~ (460 <= d < 502) /\ ~ (520 <= d < 528) /\ ~ (304 <= d < 308) /\ ~ (400 <= d < 404)
+  /\ ~ (0 <= d < 2) /\ ~ (4 <= d < 20) /\ ~ (104 <= d < 108) /\ ~ (118 <= d < 136) /\ ~ (276 <= d < 288) /\ ~ (502 <= d < 504) /\ ~ (536 <= d < 540) /\ ~ (604 <= d < 608).
 (* and his whole update.  The script pointer may change (a new word of the same
    script): what reads it takes `runs` as a premise *)
 Definition ownw (d : Z) : Prop := ownb d \/ 460 <= d < 502 \/ 304 <= d < 308 \/ 400 <= d < 404.
@@ -230,8 +231,10 @@ Context {PL : Prop}.
 Hypothesis E : entq (PL := PL) m0 k0 v0 b0 rs.
 
 (* ---- 1. the region ---- *)
+(* Mario's cells set_mario_npc_dialog writes: flags, action, prevAction, actionState, actionTimer, actionArg, usedObj *)
+Definition mscl (z : Z) : Prop := 4 <= z < 8 \/ 12 <= z < 20 \/ 24 <= z < 32 \/ 128 <= z < 132.
 Definition WB : reg := fun b z =>
-  (b = pool /\ exists d, ownw d /\ z = oo + d) \/ LsContract.gblk G BQ b \/ LsContract.gblk G BV b \/ (b = bms /\ ~ (60 <= z < 72)).
+  (b = pool /\ exists d, ownw d /\ z = oo + d) \/ LsContract.gblk G BQ b \/ LsContract.gblk G BV b \/ (b = bms /\ mscl z).
 (* the part H does not read *)
 Definition WQ : reg := fun b z => (b = pool /\ exists d, ownb d /\ ~ rdc d /\ z = oo + d) \/ LsContract.gblk G BQ b.
 Lemma wq_wb : forall b z, WQ b z -> WB b z.
@@ -300,7 +303,7 @@ Proof.
   - exact (proj2 (proj2 pool_nq) (eq_sym W)).
   - exact (UnloadObj.gblk_not G BQ _ _ Hms ltac:(vm_compute; reflexivity) W).
   - exact (UnloadObj.gblk_not G BV _ _ Hms ltac:(vm_compute; reflexivity) W).
-  - apply W. lia.
+  - unfold mscl in W. lia.
 Qed.
 Lemma k_sl : forall ch j d, 0 <= j < NSLOT -> 0 <= d -> d + size_chunk ch <= 608 -> j <> k0 \/ (forall x, d <= x < d + size_chunk ch -> ~ ownw x) ->
   CM.load ch m pool (j * OSZ + d) = CM.load ch m0 pool (j * OSZ + d).
@@ -466,6 +469,12 @@ Definition vcells (mV m : mem) : Prop := (forall ch z, oo + 460 <= z -> z + size
 (* his interact type and subtype are those of mV *)
 Definition tcells (mV m : mem) : Prop := forall ch z, oo + 304 <= z /\ z + size_chunk ch <= oo + 308 \/ oo + 400 <= z /\ z + size_chunk ch <= oo + 404 ->
   Mem.load ch m pool z = Mem.load ch mV pool z.
+(* Mario's state is written only by a talk: from waiting or reading, and then he reads *)
+Definition msr (m : mem) (act : Z) : Prop := (forall ch z, Mem.load ch m bms z = Mem.load ch m0 bms z)
+  \/ (v_act v0 = A_WAIT \/ v_act v0 = A_READ) /\ act = A_READ
+     /\ (Mem.load Mint32 m bms 128 = Mem.load Mint32 m0 bms 128 \/ Mem.load Mint32 m bms 128 = Some (slot_v pool k0)).
+Lemma msr_k : forall m m' act, (forall ch z, Mem.load ch m' bms z = Mem.load ch m bms z) -> msr m act -> msr m' act.
+Proof. intros m m' act K [A | (A & B & C)]; [ left; intros ch z; rewrite K; apply A | right; rewrite K; exact (conj A (conj B C)) ]. Qed.
 Record Stv (mV m : mem) (u : bool) (act st ob rc : Z) (b : bud) : Prop := {
   s_fr : fr WB m0 m;
   s_u : rd_unl G m = Some u;
@@ -477,7 +486,8 @@ Record Stv (mV m : mem) (u : bool) (act st ob rc : Z) (b : bud) : Prop := {
   s_plc : settled m pool oo;
   s_gfx : BuddyGeo.gfx_ok G m;
   s_vm : vcells mV m;
-  s_ty : tcells mV m }.
+  s_ty : tcells mV m;
+  s_ms : msr m act }.
 Variable mV : mem.
 Notation St := (Stv mV).
 
@@ -595,7 +605,7 @@ Definition WS : reg := fun b z => (b = pool /\ oo + 460 <= z < oo + 502) \/ LsCo
 Lemma st_gen : forall mV' m m' u act st ob rc b, St m u act st ob rc b -> fr (fun bl z => WQ bl z \/ WS bl z) m m' -> vcells mV' m' -> tcells mV' m' -> Stv mV' m' u act st ob rc b.
 Proof.
   intros mV' m m' u act st ob rc b T Fr Vk' Ty'. pose proof (fun id bl => st_vb m u act st ob rc b id bl T) as V.
-  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc Gx _ _].
+  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc Gx _ _ Mr].
   assert (nqs : forall id bl z, Genv.find_symbol G id = Some bl -> existsb (Pos.eqb id) (object_list_processor._gObjectPool :: behavior_script._gCurBhvCommand :: BQ) = false -> ~ (WQ bl z \/ WS bl z)).
   { intros id bl z S N. cbn [existsb] in N. apply orb_false_elim in N as (N1 & N). apply orb_false_elim in N as (N2 & N3).
     intros [W | [(-> & _) | W]].
@@ -624,6 +634,7 @@ Proof.
   - apply (gfx_eq _ m m' Fr V); [ | exact Gx ]. intros bl z S. apply (nqs _ bl z S). vm_compute. reflexivity.
   - exact Vk'.
   - exact Ty'.
+  - refine (msr_k m m' act _ Mr). intros ch z. exact (K ch _ _ z Hms ltac:(vm_compute; reflexivity)).
 Qed.
 Lemma st_quiet : forall m m' u act st ob rc b, St m u act st ob rc b -> fr WQ m m' -> St m' u act st ob rc b.
 Proof.
@@ -638,7 +649,7 @@ Qed.
 Lemma st_own : forall m m' u act st ob rc b b', St m u act st ob rc b -> fr (fun bl z => bl = pool /\ exists d, ownb d /\ z = oo + d) m m' -> budc m' b' -> settled m' pool oo -> St m' u act st ob rc b'.
 Proof.
   intros m m' u act st ob rc b b' T Fr Sb' Pc'. pose proof (fun id bl => st_vb m u act st ob rc b id bl T) as V.
-  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc Gx Vk Ty].
+  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc Gx Vk Ty Mr].
   assert (K : forall ch id bl z, Genv.find_symbol G id = Some bl -> id <> object_list_processor._gObjectPool -> Mem.load ch m' bl z = Mem.load ch m bl z)
     by (intros ch id bl z S N; exact (fr_load _ m m' ch bl z Fr (V _ _ S) (fun i _ W => sne _ _ _ _ S Hp N (proj1 W)))).
   constructor.
@@ -655,13 +666,14 @@ Proof.
     + intros z (_ & d & O & Eq). exact (own_off d z O Eq).
     + intros bl z S (W & _). apply (sne _ _ _ _ S Hp); [ RenderAnim.neq | exact W ].
   - apply (tc_fr _ m m' Fr (V _ _ Hp)); [ | exact Ty ]. intros z (_ & d & O & Eq). exact (own_ty d z O Eq).
+  - refine (msr_k m m' act _ Mr). intros ch z. exact (K ch _ _ z Hms ltac:(RenderAnim.neq)).
 Qed.
 (* a step in his own slot, in what H does not read, and in the graphics pool's end pointer *)
 Definition WO : reg := fun bl z => (bl = pool /\ exists d, ownb d /\ z = oo + d) \/ LsContract.gblk G (memory._gGfxPoolEnd :: BQ) bl.
 Lemma st_wide : forall m m' u act st ob rc b b', St m u act st ob rc b -> fr WO m m' -> budc m' b' -> settled m' pool oo -> BuddyGeo.gfx_ok G m' -> St m' u act st ob rc b'.
 Proof.
   intros m m' u act st ob rc b b' T Fr Sb' Pc' Gx'. pose proof (fun id bl => st_vb m u act st ob rc b id bl T) as V.
-  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc Gx Vk Ty].
+  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc Gx Vk Ty Mr].
   assert (N : forall id bl z, Genv.find_symbol G id = Some bl -> existsb (Pos.eqb id) (object_list_processor._gObjectPool :: memory._gGfxPoolEnd :: BQ) = false -> ~ WO bl z).
   { intros id bl z S X W. cbn [existsb] in X. apply orb_false_elim in X as (X1 & X2). apply Pos.eqb_neq in X1.
     destruct W as [(-> & _) | W]; [ exact (sne _ _ _ _ S Hp X1 eq_refl) | exact (UnloadObj.gblk_not G (memory._gGfxPoolEnd :: BQ) id bl S X2 W) ]. }
@@ -684,6 +696,7 @@ Proof.
     + intros bl z S. apply (N _ bl z S). vm_compute. reflexivity.
   - apply (tc_fr WO m m' Fr (V _ _ Hp)); [ | exact Ty ]. intros z [(_ & d & O & Eq) | W]; [ exact (own_ty d z O Eq) | ].
     destruct (UnloadObj.gblk_not G (memory._gGfxPoolEnd :: BQ) _ _ Hp ltac:(vm_compute; reflexivity) W).
+  - refine (msr_k m m' act _ Mr). intros ch z. exact (K ch _ _ z Hms ltac:(vm_compute; reflexivity)).
 Qed.
 Lemma own_store : forall m ch d v m', Mem.store ch m pool (oo + d) v = Some m' -> (forall x, d <= x < d + size_chunk ch -> ownb x) ->
   fr (fun bl z => bl = pool /\ exists d, ownb d /\ z = oo + d) m m'.
@@ -742,7 +755,7 @@ Proof.
     assert (NG : forall id bl, Genv.find_symbol G id = Some bl -> bl <> lb) by (intros id bl S ->; exact (N0 (gv _ _ S))).
     assert (K : forall ch id bl z, Genv.find_symbol G id = Some bl -> Mem.load ch mf bl z = Mem.load ch m2 bl z)
       by (intros ch id bl z S; exact (fr_load _ m2 mf ch bl z Fr (V _ _ S) (fun i _ => NG _ _ S))).
-    destruct T as [F0 Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc Gx Vk Ty]. constructor.
+    destruct T as [F0 Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc Gx Vk Ty Mr]. constructor.
     + destruct F0 as (N1 & U1). destruct Fr as (N2 & U2). split; [ eapply Ple_trans; eassumption | ].
       eapply Mem.unchanged_on_trans; [ exact U1 | ]. eapply Mem.unchanged_on_implies; [ exact U2 | ].
       intros bl z (Vb & _) _. split; [ unfold Mem.valid_block in *; eapply Plt_Ple_trans; eassumption | intros ->; exact (N0 Vb) ].
@@ -756,6 +769,7 @@ Proof.
   + apply (gfx_eq _ m2 mf Fr V); [ | exact Gx ]. intros bl z S. exact (NG _ _ S).
   + apply (vc_fr _ m2 mf Fr V); [ intros z W; destruct (NG _ _ Hp W) | intros bl z S; exact (NG _ _ S) | exact Vk ].
   + apply (tc_fr _ m2 mf Fr (V _ _ Hp)); [ intros z W; destruct (NG _ _ Hp W) | exact Ty ].
+  + refine (msr_k m2 mf act' _ Mr). intros ch z. exact (K ch _ _ z Hms).
 Qed.
 
 Lemma st_l : forall m m1 lb u act st ob rc b, St m u act st ob rc b -> Mem.alloc m 0 4 = (m1, lb) ->
@@ -815,7 +829,7 @@ Proof.
   repeat (split; [ assumption | ]). split; [ exact (V bx eq_refl Kb) | exact Elk ].
 Qed.
 Lemma st_0 : vcells mV m0 -> tcells mV m0 -> settled m0 pool oo -> St m0 (v_unl v0) (v_act v0) (v_st v0) (v_obj v0) (v_rec v0) b0.
-Proof. intros Vk Ty Pc0. destruct st_core as (C1 & C2 & C3 & C4 & C5 & C6 & _). constructor; try assumption; [ apply fr_refl | exact (e_gfx E) ]. Qed.
+Proof. intros Vk Ty Pc0. destruct st_core as (C1 & C2 & C3 & C4 & C5 & C6 & _). constructor; try assumption; [ apply fr_refl | exact (e_gfx E) | left; reflexivity ]. Qed.
 
 (* THE ENTRY AGAIN, in any later state where his script pointer is in his
    script: the next step may start there.  Oh: with the new view the lids'

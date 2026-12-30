@@ -131,7 +131,7 @@ Notation oo := (k0 * OSZ).
 Context {PL : Prop}.
 Hypothesis E : entq (PL := PL) lp pool la bco gmo bms bmp m0 k0 v0 b0 rs.
 Variable mV : mem.
-Notation St := (Stv lp pool bms bob brc m0 k0 mV).
+Notation St := (Stv lp pool bms bob brc m0 k0 v0 mV).
 Notation WQ := (WQ lp pool k0).
 
 Lemma dm_apr : (prog_defmap OH.prog) ! OB._approach_s16_symmetric = Some (Gfun (Internal OH.f_approach_s16_symmetric)).
@@ -254,17 +254,17 @@ Lemma st_re : forall (F : reg) m m' u act st ob rc b u' act' st' ob' rc', St m u
   Mem.load Mint32 m' bms 12 = Some (Vint (Int.repr act')) -> 0 <= act' <= 4294967295 ->
   Mem.load Mint16unsigned m' bms 24 = Some (Vint (Int.repr st')) -> 0 <= st' <= 4294967295 ->
   Mem.load Mint8unsigned m' bob 0 = Some (Vint (Int.repr ob')) -> 0 <= ob' <= 4294967295 ->
-  Mem.load Mint8unsigned m' brc 0 = Some (Vint (Int.repr rc')) -> 0 <= rc' <= 4294967295 -> St m' u' act' st' ob' rc' b.
+  Mem.load Mint8unsigned m' brc 0 = Some (Vint (Int.repr rc')) -> 0 <= rc' <= 4294967295 -> msr pool bms m0 k0 v0 m' act' -> St m' u' act' st' ob' rc' b.
 Proof.
-  intros F m m' u act st ob rc b u' act' st' ob' rc' T Fr I N Ng Nc U A1 A2 S1 S2 O1 O2 R1 R2.
+  intros F m m' u act st ob rc b u' act' st' ob' rc' T Fr I N Ng Nc U A1 A2 S1 S2 O1 O2 R1 R2 Mr.
   assert (V : Mem.valid_block m pool) by (eapply st_vb; eassumption).
   constructor; try (split; assumption); try assumption.
-  - eapply fr_trans; [ exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. eapply fr_impl; [ | exact Fr ]. intros bl z _. exact (I bl z).
-  - eapply bud_eq; [ | exact (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. intros ch d _. apply (fr_load F m m' ch _ _ Fr V). intros i _. exact (N i).
-  - eapply plc_eq; [ | exact (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. intros ch d _. apply (fr_load F m m' ch _ _ Fr V). intros i _. exact (N i).
-  - eapply gfx_eq; [ exact Fr | intros; eapply st_vb; eassumption | intros bl z S; exact (Ng bl z S) | exact (s_gfx _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ].
-  - eapply (fun X1 X2 X3 X4 => vc_fr lp pool Hp k0 mV F m m' Fr X1 X2 X3 X4); [ intros; eapply st_vb; eassumption | intros z Fz; destruct (N z Fz) | exact Nc | exact (s_vm _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ].
-  - eapply (fun X => tc_fr pool k0 mV F m m' Fr V X); [ intros z Fz; destruct (N z Fz) | exact (s_ty _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ].
+  - eapply fr_trans; [ exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. eapply fr_impl; [ | exact Fr ]. intros bl z _. exact (I bl z).
+  - eapply bud_eq; [ | exact (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. intros ch d _. apply (fr_load F m m' ch _ _ Fr V). intros i _. exact (N i).
+  - eapply plc_eq; [ | exact (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. intros ch d _. apply (fr_load F m m' ch _ _ Fr V). intros i _. exact (N i).
+  - eapply gfx_eq; [ exact Fr | intros; eapply st_vb; eassumption | intros bl z S; exact (Ng bl z S) | exact (s_gfx _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ].
+  - eapply (fun X1 X2 X3 X4 => vc_fr lp pool Hp k0 mV F m m' Fr X1 X2 X3 X4); [ intros; eapply st_vb; eassumption | intros z Fz; destruct (N z Fz) | exact Nc | exact (s_vm _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ].
+  - eapply (fun X => tc_fr pool k0 mV F m m' Fr V X); [ intros z Fz; destruct (N z Fz) | exact (s_ty _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ].
 Qed.
 (* a store in the global bx, one of the camera's two cells *)
 Lemma cells_ne : bob <> brc /\ bob <> pool /\ brc <> pool /\ bob <> bms /\ brc <> bms.
@@ -277,18 +277,19 @@ Proof.
   intros m u act st ob rc b id bx z c m' ob' rc' T Sx I S O1 O2 R1 R2.
   assert (V : forall id bl, Genv.find_symbol G id = Some bl -> Mem.valid_block m bl) by (intros; eapply st_vb; eassumption).
   assert (Fr : fr (fun bl _ => bl = bx) m m') by (apply (fr_store _ _ _ _ _ _ _ S); intros; reflexivity).
-  destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (S1 & S2).
+  destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (S1 & S2).
   assert (Nx : bms <> bx) by (apply (sym_ne lp _ _ _ _ Hms Sx); destruct I as [<- | [<- | []]]; RenderAnim.neq).
   eapply (st_re _ m m' u act st ob rc b u act st ob' rc' T Fr); try eassumption.
   - intros bl z' ->. right. right. left. exists id. split; [ destruct I as [<- | [<- | []]]; cbn [In BV]; auto | exact Sx ].
   - intros _ Eq. apply (sym_ne lp _ _ _ _ Hp Sx); [ destruct I as [<- | [<- | []]]; RenderAnim.neq | exact Eq ].
   - intros bl z' Sg Eq. subst bl. apply (sym_ne lp _ _ _ _ Sg Sx); [ destruct I as [<- | [<- | []]]; RenderAnim.neq | reflexivity ].
   - intros bl z' Sg Eq. subst bl. apply (sym_ne lp _ _ _ _ Sg Sx); [ destruct I as [<- | [<- | []]]; RenderAnim.neq | reflexivity ].
-  - rewrite (unl_eq lp _ m m' Fr V); [ exact (s_u _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. intros id' bl z' I' S' Eq. subst bl.
+  - rewrite (unl_eq lp _ m m' Fr V); [ exact (s_u _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. intros id' bl z' I' S' Eq. subst bl.
     revert Sx. apply (fun K => K) in S'. intros Sx. apply (sym_ne lp _ _ _ _ S' Sx); [ | reflexivity ].
     destruct I as [<- | [<- | []]]; destruct I' as [<- | [<- | [<- | []]]]; RenderAnim.neq.
   - rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (left; exact Nx). exact A1.
   - rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (left; exact Nx). exact S1.
+  - refine (msr_k _ _ _ _ _ m m' act _ (s_ms _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T)). intros ch z'. exact (Mem.load_store_other _ _ _ _ _ _ S _ _ _ (or_introl Nx)).
 Qed.
 
 (* ---- 4. the camera's requests ---- *)
@@ -310,7 +311,7 @@ Proof.
   destruct cells_ne as (N1 & N2 & N3 & N4 & N5).
   assert (Hob' : Genv.find_symbol G CAM._sObjectCutscene = Some bob) by exact Hob. assert (Hrc' : Genv.find_symbol G CAM._gRecentCutscene = Some brc) by exact Hrc.
   fstart CAM.f_start_object_cutscene.
-  destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
+  destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
   stp. stp. unfold vK at 1; evs. gl. split; [ reflexivity | ]. evs. intros w Ew.
   assert (w = Vint (Int.repr c)) by (pose proof (ld8 c Hc) as L; change (Some (Val.load_result Mint8unsigned (Vint (Int.repr c))) = Some w) in Ew; congruence). subst w. clear Ew.
   intros m1 S1. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in S1.
@@ -318,7 +319,7 @@ Proof.
   { eapply (st_glb m _ _ _ _ _ _ _ _ _ _ _ _ _ T Hob); [ left; reflexivity | exact S1 | | lia | | exact R2 ].
     - rewrite (Mem.load_store_same _ _ _ _ _ _ S1), ld8 by exact Hc. reflexivity.
     - rewrite (Mem.load_store_other _ _ _ _ _ _ S1) by (left; congruence). exact R1. }
-  clear T S1 R1 R2. destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as (O1 & O2).
+  clear T S1 R1 R2. destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as (O1 & O2).
   stp. stp. unfold vK at 1; evs. gl. split; [ reflexivity | ]. evs. intros w Ew.
   assert (w = Vint (Int.repr 0)) by (change (Some (Vint (Int.repr 0)) = Some w) in Ew; congruence). subst w. clear Ew.
   intros m2 S2. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in S2.
@@ -348,10 +349,10 @@ Lemma st_cut : forall m u act st ob rc b, St m u act st ob rc b -> forall bc w, 
   match w with Vptr cb co => Mem.load Mint8unsigned m cb (Ptrofs.unsigned (padd co 48)) = Some (Vint (Int.repr (v_cut v0))) /\ 0 <= v_cut v0 <= 4294967295 | Vint _ => True | _ => False end.
 Proof.
   intros m u act st ob rc b T bc w Sc L. pose proof (view_cut _ _ (e_view _ _ _ _ _ _ _ _ _ _ _ _ E)) as V.
-  erewrite <- k_cut in V; [ | eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. unfold rd_cut, gl in V. change CA._gCamera with CAM._gCamera in V. rewrite Sc, CM.load_eq, L in V.
+  erewrite <- k_cut in V; [ | eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. unfold rd_cut, gl in V. change CA._gCamera with CAM._gCamera in V. rewrite Sc, CM.load_eq, L in V.
   destruct w as [| | | | | cb co]; try discriminate V; try exact I. rewrite CM.load_eq in V. apply zu_inv in V.
   assert (Lc : gl G m0 Mint32 CAM._gCamera 0 = Some (Vptr cb co)).
-  { rewrite <- (gl_ld lp m Mint32 _ _ 0 Sc) in L. rewrite <- L. symmetry. eapply k_gl; [ eassumption.. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | vm_compute; reflexivity ]. }
+  { rewrite <- (gl_ld lp m Mint32 _ _ 0 Sc) in L. rewrite <- L. symmetry. eapply k_gl; [ eassumption.. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | vm_compute; reflexivity ]. }
   destruct (e_cam _ _ _ _ _ _ _ _ _ _ _ _ E _ _ Lc) as (Bd & _). unfold padd. rewrite Ptrofs.unsigned_repr by (pose proof (Ptrofs.unsigned_range co); lia). exact V.
 Qed.
 
@@ -386,7 +387,7 @@ Theorem co_real : forall m u act st ob rc b o v m', St m u act st ob rc b ->
 Proof.
   intros m u act st ob rc b o v m' T (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_camera lp H12) dm_co _ _ S F) in H. clear S F bl fd.
   assert (Hob' : Genv.find_symbol G CAM._sObjectCutscene = Some bob) by exact Hob. assert (Hrc' : Genv.find_symbol G CAM._gRecentCutscene = Some brc) by exact Hrc.
-  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
+  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
   fstart CAM.f_cutscene_object.
   do 6 stp. intros bc Sc. evs. intros w Lw. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in Lw.
   pose proof (st_cut m _ _ _ _ _ _ T bc w Sc Lw) as K. destruct w as [| | | | | cb co]; try contradiction.
@@ -411,7 +412,7 @@ Qed.
 (* the cell gRecentCutscene, cleared *)
 Lemma st_rc0 : forall m u act st ob rc b m', St m u act st ob rc b -> Mem.store Mint8unsigned m brc 0 (Vint (Int.repr 0)) = Some m' -> St m' u act st ob 0 b.
 Proof.
-  intros m u act st ob rc b m' T S. destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2).
+  intros m u act st ob rc b m' T S. destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2).
   eapply (st_glb m _ _ _ _ _ _ _ _ _ _ _ _ _ T Hrc); [ right; left; reflexivity | exact S | | exact O2 | | lia ].
   - rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (left; exact (proj1 cells_ne)). exact O1.
   - rewrite (Mem.load_store_same _ _ _ _ _ _ S). reflexivity.
@@ -432,7 +433,7 @@ Theorem cod_real : forall m u act st ob rc b o d v m', St m u act st ob rc b ->
 Proof.
   intros m u act st ob rc b o d v m' T (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_camera lp H12) dm_cod _ _ S F) in H. clear S F bl fd.
   assert (Hob' : Genv.find_symbol G CAM._sObjectCutscene = Some bob) by exact Hob. assert (Hrc' : Genv.find_symbol G CAM._gRecentCutscene = Some brc) by exact Hrc.
-  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
+  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
   fstart CAM.f_cutscene_object_with_dialog.
   do 6 stp. intros bc Sc. evs. intros w Lw. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in Lw.
   pose proof (st_cut m _ _ _ _ _ _ T bc w Sc Lw) as K. destruct w as [| | | | | cb co]; try contradiction.
@@ -519,9 +520,9 @@ Proof.
   intros m u act st ob rc b v m' T (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_save lp H12) dm_scu _ _ S F) in H. clear S F bl fd.
   destruct (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E) as ((f & Lf & Rf) & (c & Lc & Rc)).
   assert (Kg : forall ch id z, offid id = true -> gl G m ch id z = gl G m0 ch id z)
-    by (intros; eapply k_gl; [ eassumption.. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | assumption ]).
+    by (intros; eapply k_gl; [ eassumption.. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | assumption ]).
   rewrite <- Kg in Lf by (vm_compute; reflexivity). rewrite <- Kg in Lc by (vm_compute; reflexivity). clear Kg.
-  pose proof (s_u _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Ru. unfold rd_unl in Ru. rewrite Lf, Lc in Ru. cbn [zs] in Ru.
+  pose proof (s_u _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Ru. unfold rd_unl in Ru. rewrite Lf, Lc in Ru. cbn [zs] in Ru.
   rewrite (gl_ld lp m _ _ _ _ Hsv) in Ru. unfold S_FILE, S_STARS in Ru.
   set (zc := 112 * (Int.signed f - 1) + 12 + Int.signed c) in *.
   destruct (Mem.load Mint8unsigned m bsv zc) as [[| x | | | |]|] eqn:Lx; try discriminate Ru. clear Ru.
@@ -561,8 +562,8 @@ Proof.
   { intros id bl Sx N1 N2. split; [ exact (sym_ne lp _ _ _ _ Sx Hsv N1) | exact (sym_ne lp _ _ _ _ Sx Sm N2) ]. }
   assert (KL : forall ch id bl z, Genv.find_symbol G id = Some bl -> id <> SF._gSaveBuffer -> id <> SF._gSaveFileModified -> Mem.load ch m3 bl z = Mem.load ch m bl z).
   { intros ch id bl z Sx N1 N2. destruct (NE _ _ Sx N1 N2). apply (fr_load _ _ _ ch bl z F3); [ eapply st_vb; eassumption | intros i _ [K | K]; contradiction ]. }
-  destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (B1 & B2).
-  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
+  destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (B1 & B2).
+  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
   eapply (st_re _ m m3 u act st ob rc b true act st ob rc T F3).
   - intros bl z [-> | ->]; [ right; right; left; exists SF._gSaveBuffer; split; [ apply in_eqb; vm_compute; reflexivity | exact Hsv ]
       | right; left; exists SF._gSaveFileModified; split; [ apply in_eqb; vm_compute; reflexivity | exact Sm ] ].
@@ -583,6 +584,7 @@ Proof.
   - exact O2.
   - rewrite (KL _ _ _ _ Hrc) by RenderAnim.neq. exact R1.
   - exact R2.
+  - refine (msr_k _ _ _ _ _ m m3 act _ (s_ms _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T)). intros ch z. exact (KL ch _ _ z Hms ltac:(RenderAnim.neq) ltac:(RenderAnim.neq)).
 Qed.
 
 (* ---- 6. set_mario_npc_dialog ---- *)
@@ -604,7 +606,7 @@ Lemma lv_ms : forall le m t ty f fty d, le ! t = Some (Vptr bms Ptrofs.zero) -> 
 Proof.
   intros le m t ty f fty d L M. eapply lv_fld; [ apply lv_dt; exact L | exact I | reflexivity | exact (fo1_tab _ MT _ f d MT_ok M) | exact (cenv_of lp _ (linked12_LO_mario lp H12)) ].
 Qed.
-Definition MR : reg := fun bl z => bl = bms /\ ~ (60 <= z < 72).
+Definition MR : reg := fun bl z => bl = bms /\ mscl z.
 
 (* closed int operations *)
 Ltac cin := repeat match goal with
@@ -650,20 +652,21 @@ Proof.
   intros w Ew. change (Some (Vint (Int.repr 536875782)) = Some w) in Ew. injection Ew as <-. split; reflexivity.
 Qed.
 (* what a run in Mario's state leaves, the fields still to be stored included *)
-Lemma mr_store : forall m0' m ch d v m', fr MR m0' m -> Mem.store ch m bms d v = Some m' -> d + size_chunk ch <= 60 \/ 72 <= d -> fr MR m0' m'.
-Proof. intros m0' m ch d v m' Fr S D. eapply fr_trans; [ exact Fr | ]. apply (fr_store _ _ _ _ _ _ _ S). intros i Hi. split; [ reflexivity | ]. destruct ch; cbn [size_chunk] in *; lia. Qed.
+Lemma mr_store : forall m0' m ch d v m', fr MR m0' m -> Mem.store ch m bms d v = Some m' -> (forall i, d <= i < d + size_chunk ch -> mscl i) -> fr MR m0' m'.
+Proof. intros m0' m ch d v m' Fr S D. eapply fr_trans; [ exact Fr | ]. apply (fr_store _ _ _ _ _ _ _ S). intros i Hi. exact (conj eq_refl (D i Hi)). Qed.
 Ltac mst := lazymatch goal with |- forall m1 : mem, Mem.store ?ch ?m ?b ?d ?v = Some m1 -> _ =>
   let m1 := fresh "mm" in let S := fresh "S" in let L := fresh "L" in let F' := fresh "Fr" in intros m1 S;
-  repeat match goal with K : Mem.load ?ch' m ?b' ?z' = Some ?w |- _ => first [ 
-      let K' := fresh "K" in assert (K' : Mem.load ch' m1 b' z' = Some w) by (rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact K | first [ left; congruence | right; cbn [size_chunk]; lia ] ]); clear K | clear K ] end;
+  repeat match goal with K : Mem.load ?ch' m ?b' ?z' = ?w |- _ => first [ 
+      let K' := fresh "K" in assert (K' : Mem.load ch' m1 b' z' = w) by (rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact K | first [ left; congruence | right; cbn [size_chunk]; lia ] ]); clear K | clear K ] end;
   pose proof (Mem.load_store_same _ _ _ _ _ _ S) as L;
-  match goal with Fr : fr MR _ m |- _ => pose proof (mr_store _ _ _ _ _ _ Fr S ltac:(cbn [size_chunk]; lia)) as F'; clear Fr S end end.
+  match goal with Fr : fr MR _ m |- _ => pose proof (mr_store _ _ _ _ _ _ Fr S ltac:(cbn [size_chunk]; unfold mscl; lia)) as F'; clear Fr S end end.
 Lemma sma_real : forall m a v m', Mem.load Mint32 m bmp 0 = Some (Vptr bms Ptrofs.zero) ->
   calls G MC._set_mario_action [Vptr bms Ptrofs.zero; Vint (Int.repr RD); a] m v m' ->
-  fr MR m m' /\ Mem.load Mint32 m' bms 12 = Some (Vint (Int.repr RD)) /\ Mem.load Mint16unsigned m' bms 24 = Some (Vint (Int.repr 0)).
+  fr MR m m' /\ Mem.load Mint32 m' bms 12 = Some (Vint (Int.repr RD)) /\ Mem.load Mint16unsigned m' bms 24 = Some (Vint (Int.repr 0))
+  /\ Mem.load Mint32 m' bms 128 = Mem.load Mint32 m bms 128.
 Proof.
   intros m a v m' Lp (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_mario lp H12) dm_sma _ _ S F) in H. clear S F bl fd.
-  pose proof (fr_refl MR m) as Fr. unfold RD in *.
+  pose proof (fr_refl MR m) as Fr. pose proof (eq_refl (Mem.load Mint32 m bms 128)) as Lw. unfold RD in *.
   fstart mario.f_set_mario_action.
   apply wp_mid with (R := fun o L mm => o = Out_normal /\ mm = m /\ lsub [(mario._m, Vptr bms Ptrofs.zero); (mario._action, Vint (Int.repr 536875782)); (mario._actionArg, a)] L).
   { apply wp_switch; [ assumption | ]; evs. cmpv. cin. intros n En. cbn in En. injection En as <-.
@@ -672,32 +675,43 @@ Proof.
   intros o L mm (-> & -> & Ls). apply (wp_weak _ _ _ _ _ _ _ Ls). clear Ls L.
   Ltac n2 := first [ msa | mst | msl | stp | gl | ldk; evs | cmpc | notb; cin; evs | casb; evs | lazymatch goal with |- cst _ _ _ _ _ => apply cst_any; intro | |- bop _ _ _ _ _ _ _ _ => apply bop_any; intro end | progress (cin; evs)
     | lazymatch goal with |- forall v, sem_unary_operation _ _ _ _ = Some v -> _ => intros ? _ | |- cond _ _ _ _ _ => apply cond_any end ].
-  repeat n2; (split; [ assumption | split; assumption ]).
+  repeat n2; (split; [ assumption | split; [ assumption | split; assumption ] ]).
 Qed.
 
+(* he waits or reads: so he did at the entry *)
+Lemma act0 : forall m u act st ob rc b, St m u act st ob rc b -> act = A_WAIT \/ act = A_READ -> v_act v0 = A_WAIT \/ v_act v0 = A_READ.
+Proof.
+  intros m u act st ob rc b T H. destruct (s_ms _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as [K | (A & _)]; [ | exact A ].
+  destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (L & R).
+  destruct (st_core lp pool la bco gmo bms bmp bob brc Hp Hl Hms Hob Hrc m0 k0 v0 b0 rs E) as (_ & (L0 & R0) & _).
+  rewrite K, L0 in L. assert (L' : Int.repr (v_act v0) = Int.repr act) by congruence. clear L. rename L' into L. apply (f_equal Int.unsigned) in L. rewrite !Int.unsigned_repr in L by (change Int.max_unsigned with 4294967295; lia). rewrite L. exact H.
+Qed.
 (* a run in Mario's state, his position kept *)
 Lemma st_ms : forall m m' u act st ob rc b act' st', St m u act st ob rc b -> fr MR m m' ->
   Mem.load Mint32 m' bms 12 = Some (Vint (Int.repr act')) -> 0 <= act' <= 4294967295 ->
-  Mem.load Mint16unsigned m' bms 24 = Some (Vint (Int.repr st')) -> 0 <= st' <= 4294967295 -> St m' u act' st' ob rc b.
+  Mem.load Mint16unsigned m' bms 24 = Some (Vint (Int.repr st')) -> 0 <= st' <= 4294967295 ->
+  act = A_WAIT \/ act = A_READ -> act' = A_READ -> Mem.load Mint32 m' bms 128 = Mem.load Mint32 m bms 128 \/ Mem.load Mint32 m' bms 128 = Some (slot_v pool k0) -> St m' u act' st' ob rc b.
 Proof.
-  intros m m' u act st ob rc b act' st' T Fr A1 A2 B1 B2.
+  intros m m' u act st ob rc b act' st' T Fr A1 A2 B1 B2 Ha Ha' Us.
   assert (V : forall id bl, Genv.find_symbol G id = Some bl -> Mem.valid_block m bl) by (intros; eapply st_vb; eassumption).
   assert (KL : forall ch id bl z, Genv.find_symbol G id = Some bl -> id <> level_update._gMarioStates -> Mem.load ch m' bl z = Mem.load ch m bl z).
   { intros ch id bl z Sx N. apply (fr_load _ _ _ ch bl z Fr (V _ _ Sx)). intros i _ (K & _). exact (sym_ne lp _ _ _ _ Sx Hms N K). }
-  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
+  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
   eapply (st_re _ m m' u act st ob rc b u act' st' ob rc T Fr); try assumption.
   - intros bl z (-> & N). right. right. right. split; [ reflexivity | exact N ].
   - intros z (K & _). exact (sym_ne lp _ _ _ _ Hp Hms ltac:(RenderAnim.neq) K).
   - intros bl z Sg (K & _). exact (sym_ne lp _ _ _ _ Sg Hms ltac:(RenderAnim.neq) K).
   - intros bl z Sg (K & _). exact (sym_ne lp _ _ _ _ Sg Hms ltac:(RenderAnim.neq) K).
-  - rewrite (unl_eq lp _ m m' Fr V); [ exact (s_u _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. intros id bl z I Sx (K & _).
+  - rewrite (unl_eq lp _ m m' Fr V); [ exact (s_u _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. intros id bl z I Sx (K & _).
     apply (sym_ne lp _ _ _ _ Sx Hms); [ | exact K ]. destruct I as [<- | [<- | [<- | []]]]; RenderAnim.neq.
   - rewrite (KL _ _ _ _ Hob) by RenderAnim.neq. exact O1.
   - rewrite (KL _ _ _ _ Hrc) by RenderAnim.neq. exact R1.
+  - right. split; [ exact (act0 m u act st ob rc b T Ha) | split; [ exact Ha' | ] ].
+    destruct Us as [Us | Us]; [ | right; exact Us ]. rewrite Us. destruct (s_ms _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as [K | (_ & _ & K)]; [ left; exact (K Mint32 128) | exact K ].
 Qed.
 Lemma st_ptr : forall m u act st ob rc b, St m u act st ob rc b -> Mem.load Mint32 m bmp 0 = Some (Vptr bms Ptrofs.zero).
 Proof.
-  intros m u act st ob rc b T. rewrite <- (gl_ld lp m _ _ _ _ Hmp). erewrite k_gl; [ | eassumption.. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | vm_compute; reflexivity ].
+  intros m u act st ob rc b T. rewrite <- (gl_ld lp m _ _ _ _ Hmp). erewrite k_gl; [ | eassumption.. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | vm_compute; reflexivity ].
   rewrite (gl_ld lp m0 _ _ _ _ Hmp). exact (e_ptr _ _ _ _ _ _ _ _ _ _ _ _ E).
 Qed.
 Lemma lt8 : forall s, 0 <= s <= 8 -> Int.lt (Int.repr s) (Int.repr 8) = (s <? 8).
@@ -709,11 +723,11 @@ Theorem npc0_real : forall m u ob rc b v m', St m u A_READ 8 ob rc b ->
   calls G OB._set_mario_npc_dialog [Vint (Int.repr 0)] m v m' -> St m' u A_READ 9 ob rc b.
 Proof.
   intros m u ob rc b v m' T (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_cut lp H12) dm_npc _ _ S F) in H. clear S F bl fd.
-  pose proof (st_ptr _ _ _ _ _ _ _ T) as Lp. destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (B1 & B2).
-  assert (Hmp' : Genv.find_symbol G MC._gMarioState = Some bmp) by exact Hmp. pose proof (fr_refl MR m) as Fr. unfold A_READ in *.
+  pose proof (st_ptr _ _ _ _ _ _ _ T) as Lp. destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (B1 & B2).
+  assert (Hmp' : Genv.find_symbol G MC._gMarioState = Some bmp) by exact Hmp. pose proof (fr_refl MR m) as Fr. pose proof (eq_refl (Mem.load Mint32 m bms 128)) as Lw. unfold A_READ in *.
   assert (Nm : bmp <> bms) by (apply (sym_ne lp _ _ _ _ Hmp Hms); RenderAnim.neq).
   fstart MC.f_set_mario_npc_dialog. repeat n2.
-  all: unfold Post; evs; apply (st_ms m _ _ _ _ _ _ _ _ _ T); try assumption; lia.
+  all: unfold Post; evs; apply (st_ms m _ _ _ _ _ _ _ _ _ T); first [ assumption | lia | (right; reflexivity) | reflexivity | (left; assumption) ].
 Qed.
 Theorem npc1_real : forall m u act st ob rc b v m', St m u act st ob rc b -> act = A_WAIT \/ act = A_READ /\ st <= 8 ->
   calls G OB._set_mario_npc_dialog [Vint (Int.repr 1)] m v m' ->
@@ -721,7 +735,7 @@ Theorem npc1_real : forall m u act st ob rc b v m', St m u act st ob rc b -> act
   \/ v = Vint (Int.repr 1) /\ (act = A_READ /\ St m' u act st ob rc b \/ act = A_WAIT /\ St m' u A_READ 0 ob rc b).
 Proof.
   intros m u act st ob rc b v m' T Ha (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_cut lp H12) dm_npc _ _ S F) in H. clear S F bl fd.
-  pose proof (st_ptr _ _ _ _ _ _ _ T) as Lp. destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (B1 & B2).
+  pose proof (st_ptr _ _ _ _ _ _ _ T) as Lp. destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (B1 & B2).
   assert (Hmp' : Genv.find_symbol G MC._gMarioState = Some bmp) by exact Hmp. pose proof (fr_refl MR m) as Fr. unfold A_READ, A_WAIT in *.
   assert (Nm : bmp <> bms) by (apply (sym_ne lp _ _ _ _ Hmp Hms); RenderAnim.neq).
   assert (HR : forall m1 w m2, m1 = m -> calls G MC._mario_ready_to_speak [] m1 w m2 -> m2 = m /\ w = Vint (Int.repr (if act =? 4874 then 1 else 0))).
@@ -730,11 +744,15 @@ Proof.
   destruct Ha as [-> | (-> & Hs)].
   - fstart MC.f_set_mario_npc_dialog. repeat n2.
     intros w m1 C. apply (HR m w m1 eq_refl) in C as (-> & ->). cbn [Z.eqb Pos.eqb]. repeat n2.
-    unfold vK at 1; evs. intros bo _. evs. intros vo _. repeat n2.
-    intros w m2 C. match goal with K : Mem.load Mint32 ?mx bmp 0 = Some _, C : calls _ _ _ ?mx _ _ |- _ => destruct (sma_real _ _ _ _ K C) as (F2 & L1 & L2) end.
+    unfold vK at 1; evs. intros bo Sbo. evs. intros vo Lvo.
+    assert (Evo : vo = slot_v pool k0).
+    { assert (bo = bco) as -> by (change MC._gCurrentObject with obj_behaviors._gCurrentObject in Sbo; congruence). rewrite Ptrofs.unsigned_repr in Lvo by (change Ptrofs.max_unsigned with 4294967295; lia).
+      rewrite (proj1 (ltac:(eapply st_rd; eassumption))) in Lvo. injection Lvo as <-. reflexivity. }
+    unfold slot_v in Evo. subst vo. repeat n2.
+    intros w m2 C. match goal with K : Mem.load Mint32 ?mx bmp 0 = Some _, C : calls _ _ _ ?mx _ _ |- _ => destruct (sma_real _ _ _ _ K C) as (F2 & L1 & L2 & L3) end.
     match goal with Fr : fr MR m _ |- _ => pose proof (fr_trans _ _ _ _ Fr F2) as F3 end. unfold RD in *.
     repeat n2. unfold Post; evs. right. split; [ reflexivity | right; split; [ reflexivity | ] ].
-    apply (st_ms m _ _ _ _ _ _ _ _ _ T F3 L1); [ lia | exact L2 | lia ].
+    apply (st_ms m _ _ _ _ _ _ _ _ _ T F3 L1); [ lia | exact L2 | lia | left; reflexivity | reflexivity | right; rewrite L3; assumption ].
   - destruct (Z.eq_dec st 8) as [-> | N8].
     + fstart MC.f_set_mario_npc_dialog. repeat n2. unfold Post; evs. left. split; [ reflexivity | split; [ reflexivity | split; [ reflexivity | exact T ] ] ].
     + assert (E1 : Int.lt (Int.repr st) (Int.repr 8) = true) by (rewrite lt8 by lia; apply Z.ltb_lt; lia).
