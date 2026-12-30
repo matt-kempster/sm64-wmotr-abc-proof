@@ -4,10 +4,10 @@
 (* of the object's position; stores go to vertexData, the data pointer    *)
 (* and the object's throwMatrix / transform.                              *)
 (* ===================================================================== *)
-From Coq Require Import ZArith Lia List Bool.
+From Coq Require Import Reals Lra ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts SurfTurn SurfWind.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -23,7 +23,7 @@ Ltac gor1 := first [ stp | lds | fop | rewrite padd_repr | (split; [ reflexivity
 (* hides a conditional range from lia, which would split on it *)
 Definition later (P : Prop) : Prop := P.
 Ltac hide RR := match type of RR with ?T => change (later T) in RR end.
-Ltac cst2 lo hi E z R := match type of E with sem_cast (Vsingle ?f) _ _ _ = _ => match goal with HH : ?Q -> fin ?a ?b f |- _ => apply (cast_fin2 Q _ _ lo hi a b _) in E as (z & -> & R); [ | .. | exact HH ] end end.
+Ltac cst2 lo hi E z R := match type of E with sem_cast (Vsingle ?f) _ _ _ = _ => match goal with HH : ?Q -> fin ?a ?b f /\ ev ?rv f |- _ => apply (cast_ev2 Q _ _ rv lo hi a b _) in E as (z & -> & R); [ | .. | exact HH ] end end.
 Ltac vtx BB KK ca VSi := let v := fresh in let E := fresh in let z := fresh "z" in let R := fresh "R" in
   intros v E; cst2 (ca - KK) (ca + 1 + KK) E z R;
     [ let RR := fresh "RR" in destruct R as (R & RR); hide RR | clear VSi; lia | clear VSi; lia
@@ -45,18 +45,49 @@ Ltac vtxy BB KK ca VSi tt y HZ := let v := fresh in let E := fresh in let z := f
   let K := fresh "K" in pose proof (Mem.load_store_same _ _ _ _ _ _ S) as K; cbn [Val.load_result] in K; rewrite (sext_small z) in K by lia; evs.
 
 (* the three coordinates of a vertex under an untilted matrix *)
-Lemma dots : forall (c : Z -> Z) s x y zz q q0 q1 q2 q3 q4 q5 q6 q7 t0 t1 t2, 0 <= s <= 8 -> 1 <= c 3 <= 2 -> -20000 <= c 0 <= 20000 -> -20000 <= c 2 <= 20000 -> -20001 <= c 4 -> c 5 <= 20001 ->
+Lemma dots : forall (c : Z -> Z) s g x y zz q q0 q1 q2 q3 q4 q5 q6 q7 t0 t1 t2, 0 <= s <= 8 -> 1 <= c 3 <= 2 -> -20000 <= c 0 <= 20000 -> -20000 <= c 2 <= 20000 -> -20001 <= c 4 -> c 5 <= 20001 ->
   -32768 <= x < 32768 -> -32768 <= y < 32768 -> -32768 <= zz < 32768 ->
   fb (c 3 * s) q -> fb (c 3 * s) q1 -> fb (c 3 * s) q5 -> fb (c 3 * s) q7 ->
   (c 3 <= 1 -> (fb 0 q0 /\ fb 0 q6) /\ (fb 0 q2 /\ fb 0 q4) /\ fin (c 3 * s) (c 3 * s) q3) ->
   fin (c 0) (c 0 + 1) t0 -> fin (c 4) (c 5) t1 -> fin (c 2) (c 2 + 1) t2 ->
-  (c 3 <= 1 -> fin (c 0 - s * (Z.abs x + Z.abs zz)) (c 0 + 1 + s * (Z.abs x + Z.abs zz)) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) q) (Float32.mul (Float32.of_int (Int.repr y)) q2)) (Float32.mul (Float32.of_int (Int.repr zz)) q5)) t0))
-  /\ (c 3 <= 1 -> fin (c 4 + s * y) (c 5 + s * y) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) q0) (Float32.mul (Float32.of_int (Int.repr y)) q3)) (Float32.mul (Float32.of_int (Int.repr zz)) q6)) t1))
-  /\ (c 3 <= 1 -> fin (c 2 - s * (Z.abs x + Z.abs zz)) (c 2 + 1 + s * (Z.abs x + Z.abs zz)) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) q1) (Float32.mul (Float32.of_int (Int.repr y)) q4)) (Float32.mul (Float32.of_int (Int.repr zz)) q7)) t2)).
+  gok s c g -> (c 3 <= 1 -> (ev (t_c g) q /\ ev (Ropp (t_s g)) q1 /\ ev (t_s g) q5 /\ ev (t_c g) q7) /\ ev (t_x g) t0 /\ ev (t_y g) t1 /\ ev (t_z g) t2) ->
+  (c 3 <= 1 -> fin (c 0 - s * (Z.abs x + Z.abs zz)) (c 0 + 1 + s * (Z.abs x + Z.abs zz)) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) q) (Float32.mul (Float32.of_int (Int.repr y)) q2)) (Float32.mul (Float32.of_int (Int.repr zz)) q5)) t0) /\ ev (dt (t_c g) (t_s g) (t_x g) x zz) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) q) (Float32.mul (Float32.of_int (Int.repr y)) q2)) (Float32.mul (Float32.of_int (Int.repr zz)) q5)) t0))
+  /\ (c 3 <= 1 -> fin (c 4 + s * y) (c 5 + s * y) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) q0) (Float32.mul (Float32.of_int (Int.repr y)) q3)) (Float32.mul (Float32.of_int (Int.repr zz)) q6)) t1) /\ ev (dt (IZR s) 0 (t_y g) y 0) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) q0) (Float32.mul (Float32.of_int (Int.repr y)) q3)) (Float32.mul (Float32.of_int (Int.repr zz)) q6)) t1))
+  /\ (c 3 <= 1 -> fin (c 2 - s * (Z.abs x + Z.abs zz)) (c 2 + 1 + s * (Z.abs x + Z.abs zz)) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) q1) (Float32.mul (Float32.of_int (Int.repr y)) q4)) (Float32.mul (Float32.of_int (Int.repr zz)) q7)) t2) /\ ev (dt (Ropp (t_s g)) (t_c g) (t_z g) x zz) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) q1) (Float32.mul (Float32.of_int (Int.repr y)) q4)) (Float32.mul (Float32.of_int (Int.repr zz)) q7)) t2)).
 Proof.
-  intros c s x y zz q q0 q1 q2 q3 q4 q5 q6 q7 t0 t1 t2 Hs Hr C0 C2 H4 H5 SX SY SZ A0 A1 A5 A7 U T0 T1 T2.
+  intros c s g x y zz q q0 q1 q2 q3 q4 q5 q6 q7 t0 t1 t2 Hs Hr C0 C2 H4 H5 SX SY SZ A0 A1 A5 A7 U T0 T1 T2 G SE.
   assert (E : c 3 <= 1 -> c 3 * s = s) by (intros Q; replace (c 3) with 1 by lia; lia).
-  split; [ | split ]; intros Q; destruct (U Q) as ((X0 & X2) & (Y0 & Y2) & B); rewrite (E Q) in *; [ apply dotx_fin | apply doty_fin | apply dotx_fin ]; first [ assumption | lia ].
+  assert (TB : forall a b t, -20001 <= a -> b <= 20001 -> (IZR a <= t <= IZR b)%R -> (Rabs t <= 30000)%R).
+  { intros a b t Ha Hb (L & U'). apply IZR_le in Ha, Hb. apply Rabs_le. split; lra. }
+  split; [ | split ]; intros Q; destruct (U Q) as ((X0 & X2) & (Y0 & Y2) & B); rewrite (E Q) in *;
+    destruct (SE Q) as ((V0 & V1 & V5 & V7) & W0 & W1 & W2); destruct (G Q) as (_ & (AC & AS) & (R0 & R1 & R2)); clear G SE U;
+    (split; [ first [ apply dotx_fin | apply doty_fin ]; first [ assumption | lia ] | ]).
+  - apply (evx _ _ _ _ _ _ s); try assumption. refine (TB _ _ _ _ _ R0); lia.
+  - apply (evy _ _ _ _ s); try assumption. refine (TB _ _ _ _ _ R1); lia.
+  - apply (evx _ _ _ _ _ _ s); try assumption; [ rewrite Rabs_Ropp; exact AS | ]. refine (TB _ _ _ _ _ R2); lia.
+Qed.
+(* the matrix behind g *)
+Definition sees (m : mem) (b : block) (s : Z) (c : Z -> Z) (g : trn) : Prop := c 3 <= 1 -> exists f0 f2 g0 g2 t0 t1 t2,
+  (Mem.load Mfloat32 m b (0 + 16 * 0 + 4 * 0) = Some (Vsingle f0) /\ Mem.load Mfloat32 m b (0 + 16 * 0 + 4 * 2) = Some (Vsingle f2)
+   /\ Mem.load Mfloat32 m b (0 + 16 * 2 + 4 * 0) = Some (Vsingle g0) /\ Mem.load Mfloat32 m b (0 + 16 * 2 + 4 * 2) = Some (Vsingle g2))
+  /\ (Mem.load Mfloat32 m b (0 + 48 + 4 * 0) = Some (Vsingle t0) /\ Mem.load Mfloat32 m b (0 + 48 + 4 * 1) = Some (Vsingle t1) /\ Mem.load Mfloat32 m b (0 + 48 + 4 * 2) = Some (Vsingle t2))
+  /\ (ev (t_c g) f0 /\ ev (Ropp (t_s g)) f2 /\ ev (t_s g) g0 /\ ev (t_c g) g2) /\ ev (t_x g) t0 /\ ev (t_y g) t1 /\ ev (t_z g) t2.
+Lemma sees_of : forall m b s c, 0 <= s -> 1 <= c 3 -> mat m b 0 (c 3 * s) c -> exists g, gok s c g /\ sees m b s c g.
+Proof.
+  intros m b s c Hs H1 (A & T & Z). destruct (Z_le_gt_dec (c 3) 1) as [Q | Q]; [ | exists (Trn 0 0 0 0 0); split; intros Q'; lia ].
+  destruct (Z Q) as (_ & (C & S & f0 & f2 & g0 & g2 & L0 & L1 & L2 & L3 & (V0 & V2 & W0 & W2) & Bg)). assert (E : c 3 * s = s) by (replace (c 3) with 1 by lia; lia). rewrite E in *.
+  destruct (T 0 ltac:(lia)) as (t0 & T0 & (F0 & B0) & _). destruct (T 1 ltac:(lia)) as (t1 & T1 & _ & B1). destruct (T 2 ltac:(lia)) as (t2 & T2 & (F2 & B2) & _). destruct (B1 eq_refl) as (F1 & B1').
+  destruct (A 0 0 ltac:(lia) ltac:(lia)) as (a & La & (_ & Ba)). destruct (A 2 0 ltac:(lia) ltac:(lia)) as (d & Ld & (_ & Bd)).
+  assert (a = f0) by congruence. assert (d = g0) by congruence. subst a d.
+  exists (Trn C S (Binary.B2R 24 128 t0) (Binary.B2R 24 128 t1) (Binary.B2R 24 128 t2)). split; intros _; cbn [t_c t_s t_x t_y t_z].
+  - split; [ exact Bg | split; [ | exact (conj B0 (conj B1' B2)) ] ]. destruct V0 as (_ & <-). destruct W0 as (_ & <-). exact (conj Ba Bd).
+  - exists f0, f2, g0, g2, t0, t1, t2. exact (conj (conj L0 (conj L1 (conj L2 L3))) (conj (conj T0 (conj T1 T2)) (conj (conj V0 (conj V2 (conj W0 W2))) (conj (conj F0 eq_refl) (conj (conj F1 eq_refl) (conj F2 eq_refl)))))).
+Qed.
+Lemma sees_keep : forall F m m' b s c g, fr F m m' -> (forall z, ~ F b z) -> sees m b s c g -> sees m' b s c g.
+Proof.
+  intros F m m' b s c g H N A Q. destruct (A Q) as (f0 & f2 & g0 & g2 & t0 & t1 & t2 & (L0 & L1 & L2 & L3) & (T0 & T1 & T2) & V). exists f0, f2, g0, g2, t0, t1, t2.
+  pose proof (fun z v L => fr_keep _ _ _ Mfloat32 b z v H L (fun i _ => N i)) as K.
+  exact (conj (conj (K _ _ L0) (conj (K _ _ L1) (conj (K _ _ L2) (K _ _ L3)))) (conj (conj (K _ _ T0) (conj (K _ _ T1) (K _ _ T2))) V)).
 Qed.
 Section T.
 Variable ge : genv.
@@ -81,17 +112,17 @@ Definition scales (m : mem) (s : Z) : Prop :=
 Definition vs1 (s x y z : Z) : Prop := 2 * s * (Z.abs x + Z.abs y + Z.abs z) <= 448.
 Definition vsmall (sh : Z -> Z) (nv s : Z) : Prop := forall i, 0 <= i < nv -> vs1 s (sh (2 + 3 * i)) (sh (3 + 3 * i)) (sh (4 + 3 * i)).
 
-(* where a vertex of an untilted mesh ends: x and z within its horizontal reach, y its own scaled y *)
-Definition vb (s : Z) (c : Z -> Z) (vx vy vz x y z : Z) : Prop := c 3 <= 1 ->
-  c 0 - s * (Z.abs vx + Z.abs vz) <= x <= c 0 + 1 + s * (Z.abs vx + Z.abs vz)
-  /\ c 4 + s * vy <= y <= c 5 + s * vy /\ c 2 - s * (Z.abs vx + Z.abs vz) <= z <= c 2 + 1 + s * (Z.abs vx + Z.abs vz).
-Definition vbs (m : mem) (V : block) (nv s : Z) (sh c : Z -> Z) : Prop := forall i, 0 <= i < nv -> exists x y z,
+(* where a vertex of an untilted mesh ends: x and z within its horizontal reach, y its own scaled y; g is one turn for all of them *)
+Definition vb (s : Z) (c : Z -> Z) (g : trn) (vx vy vz x y z : Z) : Prop := c 3 <= 1 ->
+  (c 0 - s * (Z.abs vx + Z.abs vz) <= x <= c 0 + 1 + s * (Z.abs vx + Z.abs vz)
+  /\ c 4 + s * vy <= y <= c 5 + s * vy /\ c 2 - s * (Z.abs vx + Z.abs vz) <= z <= c 2 + 1 + s * (Z.abs vx + Z.abs vz)) /\ gok s c g /\ vt s g vx vy vz x y z.
+Definition vbs (m : mem) (V : block) (nv s : Z) (sh c : Z -> Z) (g : trn) : Prop := forall i, 0 <= i < nv -> exists x y z,
   Mem.load Mint16signed m V (6 * i) = Some (Vint (Int.repr x)) /\ Mem.load Mint16signed m V (6 * i + 2) = Some (Vint (Int.repr y))
   /\ Mem.load Mint16signed m V (6 * i + 4) = Some (Vint (Int.repr z)) /\ s16 x /\ s16 y /\ s16 z
-  /\ vb s c (sh (2 + 3 * i)) (sh (3 + 3 * i)) (sh (4 + 3 * i)) x y z.
-Lemma vbs_keep : forall F m m' V nv s sh c, fr F m m' -> (forall z, ~ F V z) -> vbs m V nv s sh c -> vbs m' V nv s sh c.
+  /\ vb s c g (sh (2 + 3 * i)) (sh (3 + 3 * i)) (sh (4 + 3 * i)) x y z.
+Lemma vbs_keep : forall F m m' V nv s sh c g, fr F m m' -> (forall z, ~ F V z) -> vbs m V nv s sh c g -> vbs m' V nv s sh c g.
 Proof using Type.
-  intros F m m' V nv s sh c H N A i Hi. destruct (A i Hi) as (x & y & z & X & Y & Z & R). exists x, y, z.
+  intros F m m' V nv s sh c g H N A i Hi. destruct (A i Hi) as (x & y & z & X & Y & Z & R). exists x, y, z.
   split; [ | split; [ | split; [ | exact R ] ] ]; (eapply fr_keep; [ exact H | eassumption | intros q _; apply N ]).
 Qed.
 
@@ -114,7 +145,7 @@ Theorem transform_run : forall m t m' vr V C B O len sh nv s c,
   Mem.load Mint32 m bco 0 = Some (Vptr Ob (Ptrofs.repr oo)) -> scales m s -> xf_ok Ob oo m c -> sine_ok ge m -> Mem.valid_block m V ->
   eval_funcall function_entry2 ge m (Internal SL.f_transform_object_vertices) [Vptr C (Ptrofs.repr 0); Vptr V (Ptrofs.repr 0)] t m' vr ->
   fr (Ftov V C nv) m m' /\ Mem.load Mint32 m' C 0 = Some (Vptr B (Ptrofs.repr (O + 2 * (2 + 3 * nv)))) /\ verts m' V nv c (224 * c 3) /\ built m' c
-  /\ (exists Y, s16 Y /\ (c 3 * s <= 1 -> flat sh nv -> one_y m' V nv Y)) /\ vbs m' V nv s sh c.
+  /\ (exists Y, s16 Y /\ (c 3 * s <= 1 -> flat sh nv -> one_y m' V nv Y)) /\ exists g, vbs m' V nv s sh c g.
 Proof.
   intros m t m' vr V C B O len sh nv s c Hs Hnv Hc H4 H5 Hlen Snv HO1 HO2 VS N1 N2 N3 N4 N5 N6 N7 N8 SinL DT LC LO SC XF Sn VV H.
   destruct (SC 0 ltac:(lia)) as (s0 & S0 & Bs0). destruct (SC 1 ltac:(lia)) as (s1 & S1 & Bs1). destruct (SC 2 ltac:(lia)) as (s2 & S2 & Bs2).
@@ -189,10 +220,11 @@ Proof.
   clear S0 S1 S2 s0 s1 s2 Bs0 Bs1 Bs2 SC2 SCb DTb LN2 H H0 K DT2 LO2.
   assert (NOV : forall b z, b <> V -> ~ rng V 0 (6 * nv) b z) by (intros b z Nb (E & _); exact (Nb E)).
   pose proof MB as (_ & TM & ZM). destruct (TM 1 ltac:(lia)) as (ty & Ty & _). clear TM ZM.
+  destruct (sees_of _ _ _ _ (proj1 Hs) (proj1 Hr) MB) as (gt & GO & SEE).
   set (FY := fun (mm : mem) (i : Z) => c 3 * s <= 1 -> flat sh nv -> forall i', 0 <= i' < i -> Mem.load Mint16signed mm V (6 * i' + 2 * 1) = YY ty).
-  apply wp_mid with (R := fun o L mm => o = Out_normal /\ fr (rng V 0 (6 * nv)) m5 mm /\ (verts mm V nv c (224 * c 3) /\ FY mm nv /\ vbs mm V nv s sh c) /\
+  apply wp_mid with (R := fun o L mm => o = Out_normal /\ fr (rng V 0 (6 * nv)) m5 mm /\ (verts mm V nv c (224 * c 3) /\ FY mm nv /\ vbs mm V nv s sh c gt) /\
     lsub [(SL._data, Vptr C (Ptrofs.repr 0)); (SL._vertices, Vptr B (Ptrofs.repr (O + 4 + 6 * nv)))] L).
-  { apply wp_loop with (I := fun L mm => exists i, 0 <= i <= nv /\ fr (rng V 0 (6 * nv)) m5 mm /\ (verts mm V i c (224 * c 3) /\ FY mm i /\ vbs mm V i s sh c) /\
+  { apply wp_loop with (I := fun L mm => exists i, 0 <= i <= nv /\ fr (rng V 0 (6 * nv)) m5 mm /\ (verts mm V i c (224 * c 3) /\ FY mm i /\ vbs mm V i s sh c gt) /\
       lsub [(SL._data, Vptr C (Ptrofs.repr 0)); (SL._vertices, Vptr B (Ptrofs.repr (O + 4 + 6 * i))); (SL._vertexData, Vptr V (Ptrofs.repr (6 * i)));
             (SL._numVertices, Vint (Int.repr (nv - i)))] L).
     { exists 0. split; [ lia | split; [ apply fr_refl | split; [ split; [ intros i j Hi; lia | split; [ intros _ _ i' Hi; lia | intros i' Hi; lia ] ] | ] ] ].
@@ -215,6 +247,10 @@ Proof.
       subst g0 g2 h0 h2 g. exact (conj (conj Z0 Z2) (conj (conj Y0 Y2) Z)). }
     assert (HZ : c 3 * s <= 1 -> fb 0 q0 /\ fb 0 q6).
     { intros Q. destruct (Z_le_gt_dec (c 3) 1) as [Q1 | Q1]; [ exact (proj1 (HZ2 Q1)) | ]. assert (Es : c 3 * s = 0) by (assert (X9 : 2 * s <= c 3 * s) by (apply Z.mul_le_mono_nonneg_r; lia); assert (s0' : s = 0) by (clear - X9 Q Hs; lia); rewrite s0'; apply Z.mul_0_r). rewrite Es in B1, B7. exact (conj B1 B7). }
+    assert (HS : c 3 <= 1 -> (ev (t_c gt) q /\ ev (Ropp (t_s gt)) q1 /\ ev (t_s gt) q5 /\ ev (t_c gt) q7) /\ ev (t_x gt) tt0 /\ ev (t_y gt) ty /\ ev (t_z gt) tt2).
+    { intros Q. destruct (sees_keep _ _ _ _ _ _ _ F4 (fun z => NOV bm z M2) SEE Q) as (f0 & f2 & g0 & g2 & a0 & a1 & a2 & (G0 & G2 & H0 & H2) & (I0 & I1 & I2) & EVs).
+      assert (f0 = q) by congruence. assert (f2 = q1) by congruence. assert (g0 = q5) by congruence. assert (g2 = q7) by congruence.
+      assert (a0 = tt0) by congruence. assert (a1 = ty) by congruence. assert (a2 = tt2) by congruence. subst f0 f2 g0 g2 a0 a1 a2. exact EVs. }
     clear TZ.
     pose proof (dat_keep _ _ _ _ _ _ _ F4 (fun z _ => NOV B z N4) DT5) as DT6.
     assert (Hi' : 0 <= i < nv) by (clear - Hi E0; lia). clear E0 Hi.
@@ -225,7 +261,7 @@ Proof.
     assert (VX : exists x y z, Mem.load Mint16signed mx B (O + 2 * (2 + 3 * i)) = Some (Vint (Int.repr x)) /\
        Mem.load Mint16signed mx B (O + 2 * (3 + 3 * i)) = Some (Vint (Int.repr y)) /\ Mem.load Mint16signed mx B (O + 2 * (4 + 3 * i)) = Some (Vint (Int.repr z)) /\
        s16 x /\ s16 y /\ s16 z /\ vs1 s x y z /\ (sh (3 + 3 * i) = 0 -> y = 0)
-       /\ (forall a b d, vb s c x y z a b d -> vb s c (sh (2 + 3 * i)) (sh (3 + 3 * i)) (sh (4 + 3 * i)) a b d)).
+       /\ (forall a b d, vb s c gt x y z a b d -> vb s c gt (sh (2 + 3 * i)) (sh (3 + 3 * i)) (sh (4 + 3 * i)) a b d)).
     { exists (sh (2 + 3 * i)), (sh (3 + 3 * i)), (sh (4 + 3 * i)). pose proof (DT6 _ I2) as (LX & SX). pose proof (DT6 _ I3) as (LY & SY).
       pose proof (DT6 _ I4) as (LZ & SZ). exact (conj LX (conj LY (conj LZ (conj SX (conj SY (conj SZ (conj (VS i Hi') (conj (fun E => E) (fun _ _ _ K => K))))))))). }
     destruct VX as (x & y & zz & LX & LY & LZ & SX & SY & SZ & VSi & Yz & VBz). clear DT6 I2 I3 I4. unfold s16 in SX, SY, SZ.
@@ -237,17 +273,17 @@ Proof.
       Mem.load Mint16signed mm' V (6 * i) = Some (Vint (Int.repr z0)) /\ Mem.load Mint16signed mm' V (6 * i + 2) = Some (Vint (Int.repr z1))
       /\ Mem.load Mint16signed mm' V (6 * i + 4) = Some (Vint (Int.repr z2))
       /\ c 0 - 224 * c 3 <= z0 <= c 0 + 1 + 224 * c 3 /\ c 1 - 224 * c 3 <= z1 <= c 1 + 1 + 224 * c 3 /\ c 2 - 224 * c 3 <= z2 <= c 2 + 1 + 224 * c 3
-      /\ (c 3 * s <= 1 -> y = 0 -> Some (Vint (Int.repr z1)) = YY ty) /\ vb s c x y zz z0 z1 z2
+      /\ (c 3 * s <= 1 -> y = 0 -> Some (Vint (Int.repr z1)) = YY ty) /\ vb s c gt x y zz z0 z1 z2
       /\ fr (rng V (6 * i) 6) mx mm'
       /\ lsub [(SL._data, Vptr C (Ptrofs.repr 0)); (SL._vertices, Vptr B (Ptrofs.repr (O + 4 + 6 * i + 6))); (SL._vertexData, Vptr V (Ptrofs.repr (6 * i + 6)));
             (SL._numVertices, Vint (Int.repr (nv - i - 1)))] Lt).
     { assert (Hp : 0 <= O + 4 + 6 * i /\ O + 4 + 6 * i + 6 <= 4294967295) by (clear - Hi' HO1 HO2 Hlen; lia).
       assert (Hw : 0 <= 6 * i <= 1200) by (clear - Hi' Hnv; lia).
       pose proof (Hc 0 ltac:(lia)) as C0. pose proof (Hc 1 ltac:(lia)) as C1. pose proof (Hc 2 ltac:(lia)) as C2.
-      clear - Hcenv Hp Hw M2 N4 L L0 L1 L2 L3 L4 L5 L6 L7 B0 B1 B2 B3 B4 B5 B6 B7 B8 T0 T1 T2 Bt0 Bt1 Bt1' Bt2 LX LY LZ SX SY SZ VSi C0 C1 C2 Hs Hr HZ HZ2 H4 H5.
+      clear - Hcenv Hp Hw M2 N4 L L0 L1 L2 L3 L4 L5 L6 L7 B0 B1 B2 B3 B4 B5 B6 B7 B8 T0 T1 T2 Bt0 Bt1 Bt1' Bt2 LX LY LZ SX SY SZ VSi C0 C1 C2 Hs Hr HZ HZ2 H4 H5 HS GO.
       unfold vb.
-      destruct (dots c s x y zz _ _ _ _ _ _ _ _ _ _ _ _ Hs Hr C0 C2 H4 H5 SX SY SZ B0 B2 B6 B8 HZ2 Bt0 Bt1' Bt2) as (E0 & E1 & E2).
-      clear HZ2 Bt1' H4 H5.
+      destruct (dots c s gt x y zz _ _ _ _ _ _ _ _ _ _ _ _ Hs Hr C0 C2 H4 H5 SX SY SZ B0 B2 B6 B8 HZ2 Bt0 Bt1' Bt2 GO HS) as (E0 & E1 & E2).
+      clear HZ2 Bt1' H4 H5 HS.
       assert (HB : 0 <= c 3 * s) by nia. assert (HK : 0 <= 224 * c 3 <= 448) by lia.
       assert (VSk : c 3 * s * (Z.abs x + Z.abs y + Z.abs zz) <= 224 * c 3) by (unfold vs1 in VSi; nia). clear VSi Hr Hs.
       revert HZ HB HK VSk B0 B1 B2 B3 B4 B5 B6 B7 B8. generalize (c 3 * s) as BB. generalize (224 * c 3) as KK. intros KK BB HZ HB HK VSi B0 B1 B2 B3 B4 B5 B6 B7 B8.
@@ -259,7 +295,7 @@ Proof.
       repeat gor1.
       vtx BB KK c2 VSi.
       split; [ reflexivity | ]. exists z, z0, z1.
-      split; [ assumption | split; [ kept | split; [ kept | split; [ assumption | split; [ assumption | split; [ assumption | split; [ assumption | split; [ intros Q; unfold later in *; repeat match goal with K : c 3 <= 1 -> _ |- _ => specialize (K Q) end; split; [ assumption | split; assumption ] | split ] ] ] ] ] ] ] ].
+      split; [ assumption | split; [ kept | split; [ kept | split; [ assumption | split; [ assumption | split; [ assumption | split; [ assumption | split; [ intros Q; unfold later in *; repeat match goal with K : c 3 <= 1 -> _ |- _ => specialize (K Q) end; match goal with Kx : _ /\ z = _, Ky : _ /\ z0 = _, Kz : _ /\ z1 = _ |- _ => exact (conj (conj (proj1 Kx) (conj (proj1 Ky) (proj1 Kz))) (conj GO (conj (proj2 Kx) (conj (proj2 Ky) (proj2 Kz))))) end | split ] ] ] ] ] ] ] ].
       { repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. frs; (split; [ reflexivity | lia ]). }
       change (Int.signed (Int.repr 1)) with 1. replace (p + 2 * 1 + 2 * 1 + 2 * 1) with (p + 6) by lia. replace (w + 2 * 1 + 2 * 1 + 2 * 1) with (w + 6) by lia. known. }
     clear L L0 L1 L2 L3 L4 L5 L6 L7 T0 T1 T2 LX LY LZ HZ HZ2 B0 B1 B2 B3 B4 B5 B6 B7 B8 Bt0 Bt1 Bt1' Bt2 VSi SX SY SZ.
@@ -312,7 +348,7 @@ Proof.
     destruct (VT 0 1 ltac:(lia) ltac:(lia)) as (Y & LY & RY). exists Y. split; [ pose proof (Hc 1 ltac:(lia)) as Hc1; unfold s16; clear - RY Hr Hc1; lia | ]. intros Q FL i Hi. destruct (VT i 1 ltac:(lia) ltac:(lia)) as (z & Lz & _).
     pose proof (FYi Q FL 0 ltac:(lia)) as E0. pose proof (FYi Q FL i Hi) as Ei. rewrite LY in E0. rewrite <- E0, Lz in Ei. rewrite <- Ei.
     eapply fr_keep; [ exact Hf | | intros z' _ I; inb I; congruence ]. eapply fr_keep; [ exact F5 | exact Lz | intros z' _ (E & _); congruence ].
-  - apply (vbs_keep _ _ _ _ _ _ _ _ Hf); [ intros z I; inb I; congruence | ].
-    apply (vbs_keep _ _ _ _ _ _ _ _ F5); [ intros z (E & _); congruence | exact VBi ].
+  - exists gt. apply (vbs_keep _ _ _ _ _ _ _ _ _ Hf); [ intros z I; inb I; congruence | ].
+    apply (vbs_keep _ _ _ _ _ _ _ _ _ F5); [ intros z (E & _); congruence | exact VBi ].
 Qed.
 End T.

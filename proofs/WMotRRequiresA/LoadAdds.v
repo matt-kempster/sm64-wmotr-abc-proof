@@ -15,7 +15,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_helpers object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel ObjWorld FloorList.
-From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLists SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts SurfTov SurfRead SurfObj.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLists SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts SurfWind SurfTov SurfRead SurfObj.
 From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
 From SM64.Proofs.WMotRRequiresA Require Import SurfLocm.
 From SM64.Proofs.WMotRRequiresA Require Import SurfWhich SurfFull SurfPut SurfAdds.
@@ -29,9 +29,9 @@ Ltac inl := unfold ldr; cbn [app In]; tauto.
 Ltac forget := match goal with |- wp _ _ _ _ ?L _ => apply (wp_weak _ _ _ _ _ _ _ (lsub_nil L)) end.
 
 Set Default Timeout 60.
-(* vertex i of the mesh: a flat mesh under an untilted matrix has one y, Y; and SurfTov.vb *)
-Definition YU (sh : Z -> Z) (nv s : Z) (c : Z -> Z) (Y i x y z : Z) : Prop :=
-  (c 3 * s <= 1 -> flat sh nv -> y = Y) /\ vb s c (sh (2 + 3 * i)) (sh (3 + 3 * i)) (sh (4 + 3 * i)) x y z.
+(* vertex i of the mesh: a flat mesh under an untilted matrix has one y, fst Y; and SurfTov.vb of the turn snd Y *)
+Definition YU (sh : Z -> Z) (nv s : Z) (c : Z -> Z) (Y : Z * trn) (i x y z : Z) : Prop :=
+  (c 3 * s <= 1 -> flat sh nv -> y = fst Y) /\ vb s c (snd Y) (sh (2 + 3 * i)) (sh (3 + 3 * i)) (sh (4 + 3 * i)) x y z.
 Section L.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
@@ -231,10 +231,10 @@ Proof.
     pose proof (fr_valid _ _ _ _ Fc VVm) as VV2.
     repeat match goal with K : Mem.load _ m2 _ _ = _ |- _ => first [ constr_eq K LO2; fail 1 | constr_eq K LC2; fail 1 | clear K ] end.
     clear S2. forget. stp. stp. lv. lv. pcast. callee (f_tov F2) mt EV.
-    apply (transform_run ge Hcenv Ob oo Hoo SinO (f_rot F2) (f_bld F2) (f_scl F2) bco Sco coO m2 _ mt _ V C B 0 len sh nv s c) in EV as (F3 & LC3 & VT & BT & (Y & SY & HY) & VBs);
+    apply (transform_run ge Hcenv Ob oo Hoo SinO (f_rot F2) (f_bld F2) (f_scl F2) bco Sco coO m2 _ mt _ V C B 0 len sh nv s c) in EV as (F3 & LC3 & VT & BT & (Y & SY & HY) & (g & VBs));
       [ | exact Hs | exact Hnv | exact Hc | exact H4 | exact H5 | exact P20 | exact M1 | discriminate | exact P21 | exact M5 | congruence | congruence | exact BO | exact NBV | exact NBC | exact VC | exact NcoV | exact NcoC
         | exact SinL | exact DT2 | exact LC2 | exact LO2 | exact SC2 | exact XF2 | exact Sn2 | exact VV2 ].
-    set (U := YU sh nv s c Y).
+    set (U := YU sh nv s c (Y, g)).
     assert (HUt : forall i x y z, 0 <= i < nv -> s16 x -> s16 y -> s16 z -> vat mt V i x y z -> U i x y z).
     { intros i x y z Hi0 Sx' Sy' Sz' (Lx & Ly & Lz).
       assert (Ry : forall p q, Int.repr p = Int.repr q -> s16 p -> s16 q -> p = q) by (intros p q E Sp Sq; apply (f_equal Int.signed) in E; unfold s16 in *; rewrite !Int.signed_repr in E by (change Int.min_signed with (-2147483648); change Int.max_signed with 2147483647; lia); exact E).
@@ -297,7 +297,7 @@ Proof.
       stp. stp. stp. lv. intros v12 E12. change (Mem.load Mint32 mm C 0 = Some v12) in E12. rewrite LC' in E12. injection E12 as <-. evs.
       stp. stp. intros v13 E13. rewrite (Ptrofs.unsigned_repr d2 P12), LT in E13. injection E13 as <-. evs.
       stp. change (negb (Int.eq (Int.repr 65) (Int.repr 65))) with false. evs. stp.
-      split; [ reflexivity | right; split; [ reflexivity | exists n', a', Y; exact (conj Ha' (conj G' (conj BT' AD'))) ] ]. }
+      split; [ reflexivity | right; split; [ reflexivity | exists n', a', (Y, g); exact (conj Ha' (conj G' (conj BT' AD'))) ] ]. }
   clear S1 m1. intros o Lx mm (-> & Hd). forget. clear Lx.
   (* the visibility flag *)
   assert (LOe : Mem.load Mint32 mm bco 0 = Some (Vptr Ob (Ptrofs.repr oo))).

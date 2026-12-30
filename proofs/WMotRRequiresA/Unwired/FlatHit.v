@@ -8,6 +8,7 @@ From SM64.Proofs.WMotRRequiresA Require FloorList.
 From SM64.Proofs.WMotRRequiresA Require SurfFull.
 From Coq Require Import List.
 Local Open Scope R_scope.
+Local Transparent Float32.cmp.
 Notation orig := SurfFull.orig.
 Local Notation R2 := (Binary.B2R 24 128).
 Local Notation F32 := (Binary.is_finite 24 128).
