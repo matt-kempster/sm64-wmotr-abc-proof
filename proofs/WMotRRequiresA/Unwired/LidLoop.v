@@ -1,5 +1,5 @@
-(* LidLoop.v -- LidRow.nat_row at bhv_cannon_closed_init and bhv_cannon_closed_loop: the lid stays (a store of its own cells and   *)
-(* the sound's) or goes (LidStep.removed).  own_pc, val_row, gone_row are the three open pieces.                                    *)
+(* LidLoop.v -- for LidRow.nat_row at bhv_cannon_closed_init and bhv_cannon_closed_loop: a call after which the lid stays       *)
+(* (LidStep.Ro: its own cells and the sound's) keeps LidTurn.JT, from own_pc.                                                      *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Values AST Ctypes Clight ClightBigstep Memory Maps Globalenvs.
 From SM64.Generated Require object_list_processor behavior_data behavior_script obj_behaviors.
@@ -73,7 +73,7 @@ Notation RO := (LidStep.Ro pool oo (LidReal.Qs lp)).
 Definition posk (m m1 : mem) : Prop := forall ch z, oo + 160 <= z -> z + size_chunk ch <= oo + 172 -> Mem.load ch m1 pool z = Mem.load ch m pool z.
 
 (* OPEN.  The invariant across a lid's own stores and the sound's, no pointer stored.  The ghost's cursor is st0: at word 0 the    *)
-(* row slot_tab asks lid_pos of it, so there the place must be kept (it is: an update from word 0 is locked, its action 0 or 1).    *)
+(* row slot_tab asks lid_pos of it, so there the place must be kept (LidHold.lid_ok: a lid that stays from word 0 is locked, action 0).    *)
 Definition own_pc : Prop := forall g h, A g -> BhvStep.Vo lp pool oo g st0 -> XK g -> fr RO g h -> BhvStep.pback g h ->
   BhvStep.nvC (fun _ => False) g h -> ((v_i st0 <= 4)%nat -> posk g h) -> A h.
 
@@ -131,7 +131,7 @@ Proof using All.
       * apply (StepFree.kb_ne G _ pool Hp eq_refl b K). unfold LidStep.Rl, SurfXf.rng in Q. tauto.
       * apply (StepFree.kb_ne G id b S) with (x := b); [ | exact K | reflexivity ]. destruct I as [<- | [<- | []]]; vm_compute; reflexivity.
   - intros (x & y & z & I & H). exists x, y, z. split; [ exact I | ].
-    destruct H as (H1 & H2 & H3). split; [ | split ]; match goal with |- Mem.load ?ch m1 pool ?a = Some ?w => refine (Mem.load_unchanged_on ch m m1 _ pool a w (proj2 F) _ ltac:(assumption)) end;
-      intros i Hi; (split; [ exact (VS _ _ Hp) | ]); intros [Q | Q]; [ unfold LidStep.Rl, SurfXf.rng, OW.O_HOMEX, OW.O_HOMEY, OW.O_HOMEZ, WMotRWorld.RAW_OFF in *; cbn [size_chunk] in Hi; lia | exact (LidView.pool_ps lp pool Hp Q) ].
+    destruct H as (H1 & H2 & H3). split; [ | split ]; match goal with |- Mem.load ?ch m1 pool ?a = Some ?w => refine (Mem.load_unchanged_on _ m m1 ch pool a w (proj2 F) _ ltac:(assumption)) end;
+      intros i Hi; (split; [ exact (VS _ _ Hp) | ]); (intros [Q | Q]; [ unfold LidStep.Rl, SurfXf.rng, OW.O_HOMEX, OW.O_HOMEY, OW.O_HOMEZ, WMotRWorld.RAW_OFF in *; cbn [size_chunk] in Hi; lia | exact (LidView.pool_ps lp pool Hp Q) ]).
 Qed.
 End S.
