@@ -1,8 +1,8 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
-**[The +309.850 route through 1597 and 1591](flight1591.md)** The takeoff road is too low for a first rebound on air update three. Even supplying the later 1591 bounce leaves Mario too far downhill to turn into the tested freefall landing on 1541. The six direct transfers from 1597 skip this bounce and remain open.
+**[The +309.850 route through 1597 and 1591](flight1591.md)** The takeoff road is too low for a first rebound on air update three. Even supplying the later 1591 bounce leaves Mario too far downhill to turn into the tested freefall landing on 1541. The [six direct flights](direct1597.md) skip this bounce but reach the road too soon to switch to freefall for the same target.
 
-**[Which elevated rebounds could lead to 1541?](rebound14.md)** Supplying a bounce on 1601, 1602 or 1606 gives a flight to the box in the calculator. Working backward rules out ordinary access to the tested bounce states under the stated controls. A separate launch from 1597 into freefall remains open.
+**[Which elevated rebounds could lead to 1541?](rebound14.md)** Supplying a bounce on 1601, 1602 or 1606 gives a flight to the box in the calculator. Working backward rules out ordinary access to the tested bounce states under the stated controls.
 
 **[Why a turn on floor 1244 won’t reach Rory’s landing](climb1244.md)** The JP replay reaches +277.784 on 3711, locked in deceleration. Even allowing any incoming speed and heading, an immediate slide launch with at most one ordinary rebound starts at least 19.92 units too low for either current flight to 1541. An extra landing or another source of lift remains open.
 

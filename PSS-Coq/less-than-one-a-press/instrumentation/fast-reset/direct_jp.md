@@ -53,3 +53,19 @@ tail -2 "$pss/build/checkDirect.log"
 ```
 
 The final counts are `frames 408 measuredDiff 0 idealDiff 128 changedBins 16`. Agreement here does not establish that every other input or collision has the same behavior.
+
+## Independent JP ROM check
+
+Mupen64Plus 2.5.9 (dynamic recompiler, Rice video, HLE RSP) ran the JP ROM from stage select with inherited A. Each of 17 sessions played Kieran’s opening to sample 3584 and supplied the local start once. The first twelve used the 34 raw input samples per row in [the schedule file](direct_jp_inputs.txt). The other five used movements 31–35 from the first height in the [landing comparison](direct_tail_jp.md). They cover the unused bounce, spent bounce, just inside the road, just outside the road and already in freefall. No position, action or velocity was supplied after each start.
+
+The [emulator measurements](direct_rom.csv) matched fresh JP Wafel runs on all **433 updates** across ten fields. X, Y, Z, forward speed and vertical speed agree as binary32 values. Facing, floor, action, timer and action state agree as integers. The floor column uses the project's surface IDs after converting the static pool indices. The first 408 updates also have the calculator comparison above. The last 25 include the +37.5 bounce and +285.751495 relaunch. The 65,536-stick branch check was Wafel only.
+
+To compare those saved measurements with fresh Wafel runs, execute from the workspace root in PowerShell.
+
+```powershell
+$repo = 'reference-sm64-wmotr-abc-proof'
+$pss = "$repo/PSS-Coq/less-than-one-a-press"
+& "$repo/SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.exe" -B "$pss/instrumentation/fast-reset/direct_rom.py"
+```
+
+The local stage-select recorder and individual traces are in `build/pss-tyler/direct1597-rom` at workspace level. The comparison needs only the CSV, the usual Wafel dependencies and the opening. These are tests from supplied game states.

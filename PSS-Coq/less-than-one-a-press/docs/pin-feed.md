@@ -1,5 +1,7 @@
 # Can floor 982 deliver the shifted landing?
 
+**[The six direct launches from 1597](direct1597.md)** All six put the road too close for the timed switch into freefall on the tested approach. In a supplied JP comparison, Mario landed and relaunched near (1505, −2786) only after we gave him a spent bounce or started him in freefall.
+
 **[Two independent problems with the 1591 flight](flight1591.md)** The ordinary approach to 1597 fails the height test. Supplying the later bounce allows a fast enough turn, but the forward and backward position ranges are already separate after 26 movements.
 
 **[Fourteen elevated rebounds](rebound14.md)** None of the 4,225 distinct supplied states that reached the box’s hit area in the aligned search passed the ordinary takeoff test. The forward search finds different candidates on 1597, 1599 and 1601.

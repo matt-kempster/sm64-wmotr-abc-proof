@@ -40,6 +40,6 @@ The [backward calculator](../instrumentation/fast-reset/pin_feed_inverse.md) sup
 
 There is a separate distance problem for the 14 candidate rebound floors. They start at Z 4566 or farther, while 1244 ends at Z 779. Even ignoring 750 units near the arch and the ends of the trip, they require 2,850 units of progress. One departure and six more updates at 400 units each give only 2,800. This check depends on that timing and movement allowance.
 
-**[Follow-up on the 14 elevated floors](rebound14.md)** The return from 982 and the supplied bounces that work reach different floors. A separate launch on 1597 still deserves a look. Keep the [finish-room approach](near-finish.md) and the route to 1510 separate.
+**[Follow-up on the 14 elevated floors](rebound14.md)** The return from 982 and the supplied bounces that work reach different floors. The [direct launches from 1597](direct1597.md) miss the freefall window for the current landing. Keep the [finish-room approach](near-finish.md) and the route to 1510 separate.
 
 The selected PSS discipline audit passed for `pss_speed_boundary` and `climb1244_checked`, including assumption checks and integration of 147 modules. Controller observations and calculator sweeps are separate evidence.

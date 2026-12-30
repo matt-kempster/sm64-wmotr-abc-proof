@@ -55,9 +55,9 @@ Rocq checks a separate necessary condition on the final 30 quarters using the JP
 
 The interval searches, including the forward bound and absence of corrective walls, are calculator evidence. Rocq does not verify the C++ search, a controller history or all ways of landing on 1541. The ordinary flight model assumes the static mesh, no wind, no stopped or canceled quarter, no second landing or change of action before the timer transfer, and no change in the velocity rules. The crossing proof uses the local road queries and ordinary last quarter. A different landing region or an extra reset could change the answer.
 
-## What to investigate next
+## Follow-up on the direct transfers
 
-Compare the six [direct transfers from 1597](rebound14.md) together. They start with +330 or +350 on the ground and skip the 1591 rebound. Check both the launch height and the position at matching flight times before looking for controller inputs. Those starts are supplied. None is confirmed from the window.
+The [six direct transfers from 1597](direct1597.md) skip the airborne rebound on 1591. At +330 and +350 they meet a different obstacle. By the time freefall is available, every ordinary approach to the target puts Mario too close to the road. A supplied JP check also found that arriving with an unused bounce changes what happens on 1541.
 
 ## Reproduce
 

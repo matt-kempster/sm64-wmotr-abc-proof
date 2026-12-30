@@ -1,8 +1,8 @@
 # Can one of the fourteen high rebounds feed Rory’s corner?
 
-**[Follow-up on 1597 and 1591](flight1591.md)** The third-update openings below closed once we checked the preceding floor and launch height. The 1591 flight also fails the two-way position check for the current 1541 landing. The six direct transfers from 1597 still deserve a separate check.
+**[Follow-up on 1597 and 1591](flight1591.md)** The third-update openings below closed once we checked the preceding floor and launch height. The 1591 flight also fails the two-way position check for the current 1541 landing. The [six direct transfers](direct1597.md) fail a different test. By the time the air timer allows freefall, the road beneath Mario is too close.
 
-**We found three ways to finish the flight from a supplied bounce. None of the 4,225 distinct bounce states that worked in the calculator connected to an ordinary takeoff under the tested conditions.** The upper-road starts that survived a separate test are on 1597, 1599 and 1601. Floor 1597 is the best place to keep looking, specifically for a transfer to freefall.
+**We found three ways to finish the flight from a supplied bounce. None of the 4,225 distinct bounce states that worked in the calculator connected to an ordinary takeoff under the tested conditions.** The upper-road starts that survived a separate test are on 1597, 1599 and 1601. Only 1597 survived the initial projection check. Both follow-ups above narrow that result.
 
 This is a search for a 0.5× route with A already held. It uses the [aligned target on 1541](../instrumentation/fast-reset/pin_feed_actions.md) and the [earlier inverse timings](../instrumentation/fast-reset/pin_feed_inverse.md). The test ends at geometric overlap with the box. It doesn't run object interactions, prove a pickup or provide controller access to the supplied starts. There was no new emulator run.
 
@@ -79,7 +79,7 @@ If the supplied rebound on 1597 is on air update three, Mario gets +6 upward spe
 
 I also checked the approach to those seven first rebounds. Launching just one or two updates before them fails the ordinary drop test. Five still have a possible predecessor on update three. For the +309.850 example the first two contact quarters survive. The two +329.850 examples need at least four updates under the same assumptions. These are earliest unresolved windows, not demonstrations. A [separate wider search](../instrumentation/fast-reset/prior1597.cpp) for the earlier bounce feeding the seven grounded entries retained 2,618 of 88,312 timing cases on six triangles, 1597, 1599, 1601, 1602, 1606 and 1612.
 
-The other end is open too. From the seven supplied launches, 44,392 of 338,432 sampled steering schedules transferred to freefall. None landed on 1541 with the tested continuations. This counts schedules, including repeats. The search varied two constant steering directions and the time of the change, then tried five freefall directions. A different sequence of inputs or an action change can give a different result.
+The initial forward search alone left the other end open. From the seven supplied launches, 44,392 of 338,432 sampled steering schedules transferred to freefall. None landed on 1541 with the tested continuations. This counts schedules, including repeats. The search varied two constant steering directions and the time of the change, then tried five freefall directions. A different sequence of inputs or an action change can give a different result.
 
 **Follow-up completed.** The [combined test](flight1591.md) rules out those two quarters under the ordinary takeoff assumptions. It also finds a separate obstacle after the 1591 rebound. The projected floor 982 returns don't currently feed this chain.
 

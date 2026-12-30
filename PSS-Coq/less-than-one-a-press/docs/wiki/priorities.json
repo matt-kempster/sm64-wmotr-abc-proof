@@ -116,7 +116,7 @@
         "f1025"
       ],
       "why": "Skipping Rory’s charge works from a supplied freefall. The controller can bypass the rail and steer. In the measured upper crossing, even 25 optimally accelerated ordinary air updates can only reach +122.228432, far short of the two-reset target.",
-      "test": "Check the six direct freefall candidates from 1597 together. They skip 1591. The +309.850 approach needs a higher takeoff, and even granting its bounce on 1591 sends Mario too far downhill for the current 1541 landing."
+      "test": "Work backward from a landing near (1505, −2786) on 1541 with the bounce already used. The six direct flights from 1597 come too close to the road to switch to freefall in time. Try a different earlier rebound than the tested one on 1591."
     },
     {
       "id": "via-1184",
