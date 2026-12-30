@@ -25,6 +25,7 @@ quarter of his first air update, so the required landing test fails.
 """
 import csv
 from itertools import product
+from math import floor
 from pathlib import Path
 import sys
 
@@ -103,6 +104,7 @@ def check_geometry():
           "minimum rise per unit from Z 779", rise)
     print("Smallest height gaps over 6 and 31 units", gap, min_rise(31))
     print("No Z-changing wall in query slab Z", Z_MIN, "through", Z_MAX)
+    return heights
 
 
 def rows(path):
@@ -114,8 +116,32 @@ def key(row):
     return tuple(int(row[c]) for c in ("landing_q","bounce_update","subsequent_moves","floor"))
 
 
+def gaps(c, heights):
+    """Necessary Y loss after each completed quarter, using FourLanding.
+
+    Z is positive throughout. In a fixed launch bin the previous support
+    must be at or uphill of z-39. The required contact is at or below
+    z-70*k. Use the lowest and highest road heights respectively, with
+    the takeoff Y limits applied to the same bin. Ignore X and triangle
+    order. Empty means even the horizontal or support test already fails.
+    """
+    lo, hi = bounds(MESH[key(c)[3]][-1], 2)
+    result = []
+    for k in range(1, 5):
+        loss = []
+        for z in range(floor(float(c["z_lo"])), floor(float(c["z_hi"]))+1):
+            target = min(hi, z-70*k)
+            if target < lo:
+                continue
+            support = max(float(c["y_lo"]), min(heights[z-39]))
+            if support <= float(c["y_hi"]):
+                loss.append(support-max(heights[target]))
+        result.append(min(loss) if loss else None)
+    return tuple(result)
+
+
 def check(path):
-    check_geometry()
+    heights = check_geometry()
     finishes = {key(r):r for r in rows(HERE/"finish_chain.csv")}
     cubes = [c for c in rows(path) if c["reset"] == "4" and c["phase"] == "takeoff"]
     covered = []
@@ -139,6 +165,24 @@ def check(path):
     assert min(dz)-.001 >= -100 and max(dz)+.001 <= -70
     print("Largest raw air quarter Z",max(dz),"rounded displacement at most -70")
     print("Excluded",len(covered),"of",len(cubes),"takeoff rows. Other rows unclassified.")
+    if path.resolve() in (HERE/"four_arch.csv", HERE/"four_extra_cuboids.csv"):
+        for f in sorted(TARGET):
+            group = [gaps(c, heights) for c in cubes if key(c) in covered and key(c)[3]==f]
+            assert len(group)==3 and len(set(group))==1
+            print("Necessary drop by completed quarter", f, group[0])
+            assert all(v is None or v>=.155 for v in group[0])
+            if f==1241:
+                # Earliest possible support is already too high.
+                for c in cubes:
+                    if key(c) in covered and key(c)[3]==f:
+                        assert floor(float(c["z_lo"]))-39 >= 896
+                        assert float(c["y_hi"]) < min(heights[896])
+                assert group[0]==(None,)*4
+            elif f==1242:
+                assert group[0]==(4.853759765625, None, None, None)
+            else:
+                third = None if path.resolve()==HERE/"four_arch.csv" else .8831787109375
+                assert group[0]==(.1600341796875, .5216064453125, third, None)
     if path.resolve() == HERE/"four_arch.csv":
         assert len(cubes) == 9 and set(covered) == set(product((1,2,3),(1,),(20,),TARGET))
     return covered

@@ -52,7 +52,7 @@ def fourth_ceiling(g):
         fr.T = t
 
 
-def seven(g, row, earliest, ceiling):
+def seven(g, row, earliest, ceiling, road):
     _,lo,hi,_,_ = fr.target(row)
     mask,top,rect = g.terminal(row,lo,hi)
     # Continue the three reverse steps in terminal(). Self edges relax
@@ -88,7 +88,12 @@ def seven(g, row, earliest, ceiling):
         # Z budget. At most three aimed quarters precede that support.
         end &= (g.z<=zmax-39)&(g.c<=zmax)
         launch = fr.tile_box(g,end,lo,hi,True,(*rect[:3],min(zmax,rect[3])))
-        verdict = 'misses first rebound'
+        # On the rising strip, earlier support bins are more generous.
+        # Bound the minimum support height at the first launch bin,
+        # then check all eligible contact bins again in local.check().
+        first = int(launch[4])-39
+        assert 779 <= first <= 1846
+        verdict = 'support too high' if min(road[first]) > launch[3] else 'misses first rebound'
     def faces(test):
         return ' '.join(str(f) for f in np.unique(g.f[test]))
     boxes = [[*fr.key(row),4,'landing',*landing,-32768,32767,faces(land)],
@@ -103,9 +108,10 @@ def solve():
     earliest = g.earliest.copy()
     for q in range(4,8):
         earliest = np.maximum(g.y-80*q,np.minimum.reduceat(earliest[g.src],g.back))
+    road = local.check_geometry()
     boxes,results = [],[]
     for row in fr.rows:
-        pair,entry = seven(g,row,earliest,ceiling)
+        pair,entry = seven(g,row,earliest,ceiling,road)
         boxes.extend(pair)
         results.append([*fr.key(row),*entry])
     fr.output(ROWS,CASE+SUMMARY,results)
@@ -118,11 +124,11 @@ def check():
     s = local.rows(HERE/(ROWS+'.csv'))
     boxes = local.rows(HERE/(CUBES+'.csv'))
     assert len(s)==93 and {fr.key(r) for r in s}=={fr.key(r) for r in fr.rows}
-    assert old==new=={fr.key(r) for r in s if r['verdict']=='misses first rebound'}
+    assert old==new=={fr.key(r) for r in s if r['verdict'] in ('misses first rebound','support too high')}
     histogram = Counter(r['verdict'] for r in s)
     print(histogram)
     assert histogram=={'no support':2,'height or adjacency':65,
-                       'short of takeoff':17,'misses first rebound':9}
+                       'short of takeoff':17,'support too high':3,'misses first rebound':6}
     assert len(boxes)==52
     for r in s:
         pair = [c for c in boxes if fr.key(c)==fr.key(r)]

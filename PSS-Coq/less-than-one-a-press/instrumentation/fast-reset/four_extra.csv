@@ -1,5 +1,5 @@
 landing_q,bounce_update,subsequent_moves,floor,landing_tiles,terminal_tiles,target_z_lo,landing_z_hi,max_z_after_extra_and_slide,verdict
-1,1,20,1241,227,8,935.3125,563.0,1119.0,misses first rebound
+1,1,20,1241,227,8,935.3125,563.0,1119.0,support too high
 1,1,20,1242,259,17,851.15234375,563.0,1119.0,misses first rebound
 1,1,20,1247,226,12,950.4296875,563.0,1119.0,misses first rebound
 1,1,21,1252,0,0,,,,height or adjacency
@@ -35,7 +35,7 @@ landing_q,bounce_update,subsequent_moves,floor,landing_tiles,terminal_tiles,targ
 1,7,24,1246,0,0,,,,height or adjacency
 1,7,24,1247,0,0,,,,height or adjacency
 1,8,24,1242,0,0,,,,height or adjacency
-2,1,20,1241,227,8,935.3125,563.0,1119.0,misses first rebound
+2,1,20,1241,227,8,935.3125,563.0,1119.0,support too high
 2,1,20,1242,259,17,851.15234375,563.0,1119.0,misses first rebound
 2,1,20,1246,0,0,,,,height or adjacency
 2,1,20,1247,226,12,950.4296875,563.0,1119.0,misses first rebound
@@ -67,7 +67,7 @@ landing_q,bounce_update,subsequent_moves,floor,landing_tiles,terminal_tiles,targ
 2,6,23,1247,0,0,,,,height or adjacency
 2,8,24,1241,0,0,,,,height or adjacency
 2,8,24,1242,0,0,,,,height or adjacency
-3,1,20,1241,227,8,935.3125,563.0,1119.0,misses first rebound
+3,1,20,1241,227,8,935.3125,563.0,1119.0,support too high
 3,1,20,1242,259,17,851.15234375,563.0,1119.0,misses first rebound
 3,1,20,1246,0,0,,,,height or adjacency
 3,1,20,1247,226,12,950.4296875,563.0,1119.0,misses first rebound

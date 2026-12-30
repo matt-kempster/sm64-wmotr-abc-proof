@@ -6,6 +6,8 @@ Can Mario break the box and take its star with less than one A press?
 
 **[Four immediate relaunches from the upper arch](docs/four-returns.md)** checks all 93 candidate schedules against the preceding landing and takeoff boxes. No schedule connects under the ordinary movement conditions. The last nine miss their takeoff by at least 32.152 units in Z.
 
+**[An extra movement before the fourth takeoff](docs/fourth-landing.md)** tests the same 93 schedules. Prepared backward freefall enables a neutral movement and a fresh launch on the 1231 to 1244 route. It retains negative speed. The extended cuboids also expose a first-rebound height obstruction.
+
 **[Work backward from the pickup](docs/reset-chain.md)** connects the landing cells to possible rebound and launch regions. Under the ordinary flight and timer conditions, Rocq excludes both 1591 and 1592 as the last launch into these cells at every heading. The recorded controller launches fall short in height and speed. The T11 pickup from above uses a different window.
 
 **[Turning before 1591](docs/turn-1591.md)** shows the exact +29456 landing at +311.172 and a +303.512 relaunch in JP from a supplied flight. The ordinary outside approach has a conditional Rocq ceiling of +29234. The new starting flights fail the tested earlier support requirement.
