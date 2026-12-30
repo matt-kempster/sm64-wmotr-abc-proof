@@ -663,7 +663,7 @@ Ltac mst := lazymatch goal with |- forall m1 : mem, Mem.store ?ch ?m ?b ?d ?v = 
 Lemma sma_real : forall m a v m', Mem.load Mint32 m bmp 0 = Some (Vptr bms Ptrofs.zero) ->
   calls G MC._set_mario_action [Vptr bms Ptrofs.zero; Vint (Int.repr RD); a] m v m' ->
   fr MR m m' /\ Mem.load Mint32 m' bms 12 = Some (Vint (Int.repr RD)) /\ Mem.load Mint16unsigned m' bms 24 = Some (Vint (Int.repr 0))
-  /\ Mem.load Mint32 m' bms 128 = Mem.load Mint32 m bms 128.
+  /\ Mem.load Mint32 m' bms 128 = Mem.load Mint32 m bms 128 /\ Mem.load Mint16unsigned m' bms 26 = Some (Vint (Int.repr 0)).
 Proof.
   intros m a v m' Lp (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_mario lp H12) dm_sma _ _ S F) in H. clear S F bl fd.
   pose proof (fr_refl MR m) as Fr. pose proof (eq_refl (Mem.load Mint32 m bms 128)) as Lw. unfold RD in *.
@@ -675,7 +675,7 @@ Proof.
   intros o L mm (-> & -> & Ls). apply (wp_weak _ _ _ _ _ _ _ Ls). clear Ls L.
   Ltac n2 := first [ msa | mst | msl | stp | gl | ldk; evs | cmpc | notb; cin; evs | casb; evs | lazymatch goal with |- cst _ _ _ _ _ => apply cst_any; intro | |- bop _ _ _ _ _ _ _ _ => apply bop_any; intro end | progress (cin; evs)
     | lazymatch goal with |- forall v, sem_unary_operation _ _ _ _ = Some v -> _ => intros ? _ | |- cond _ _ _ _ _ => apply cond_any end ].
-  repeat n2; (split; [ assumption | split; [ assumption | split; assumption ] ]).
+  repeat n2; (split; [ assumption | split; [ assumption | split; [ assumption | split; assumption ] ] ]).
 Qed.
 
 (* he waits or reads: so he did at the entry *)
@@ -690,9 +690,10 @@ Qed.
 Lemma st_ms : forall m m' u act st ob rc b act' st', St m u act st ob rc b -> fr MR m m' ->
   Mem.load Mint32 m' bms 12 = Some (Vint (Int.repr act')) -> 0 <= act' <= 4294967295 ->
   Mem.load Mint16unsigned m' bms 24 = Some (Vint (Int.repr st')) -> 0 <= st' <= 4294967295 ->
-  act = A_WAIT \/ act = A_READ -> act' = A_READ -> Mem.load Mint32 m' bms 128 = Mem.load Mint32 m bms 128 \/ Mem.load Mint32 m' bms 128 = Some (slot_v pool k0) -> St m' u act' st' ob rc b.
+  act = A_WAIT \/ act = A_READ -> act' = A_READ -> Mem.load Mint32 m' bms 128 = Mem.load Mint32 m bms 128 \/ Mem.load Mint32 m' bms 128 = Some (slot_v pool k0) ->
+  Mem.load Mint16unsigned m' bms 26 = Mem.load Mint16unsigned m bms 26 \/ tmv bms m' -> St m' u act' st' ob rc b.
 Proof.
-  intros m m' u act st ob rc b act' st' T Fr A1 A2 B1 B2 Ha Ha' Us.
+  intros m m' u act st ob rc b act' st' T Fr A1 A2 B1 B2 Ha Ha' Us Tm.
   assert (V : forall id bl, Genv.find_symbol G id = Some bl -> Mem.valid_block m bl) by (intros; eapply st_vb; eassumption).
   assert (KL : forall ch id bl z, Genv.find_symbol G id = Some bl -> id <> level_update._gMarioStates -> Mem.load ch m' bl z = Mem.load ch m bl z).
   { intros ch id bl z Sx N. apply (fr_load _ _ _ ch bl z Fr (V _ _ Sx)). intros i _ (K & _). exact (sym_ne lp _ _ _ _ Sx Hms N K). }
@@ -706,8 +707,9 @@ Proof.
     apply (sym_ne lp _ _ _ _ Sx Hms); [ | exact K ]. destruct I as [<- | [<- | [<- | []]]]; RenderAnim.neq.
   - rewrite (KL _ _ _ _ Hob) by RenderAnim.neq. exact O1.
   - rewrite (KL _ _ _ _ Hrc) by RenderAnim.neq. exact R1.
-  - right. split; [ exact (act0 m u act st ob rc b T Ha) | split; [ exact Ha' | ] ].
-    destruct Us as [Us | Us]; [ | right; exact Us ]. rewrite Us. destruct (s_ms _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as [K | (_ & _ & K)]; [ left; exact (K Mint32 128) | exact K ].
+  - right. split; [ exact (act0 m u act st ob rc b T Ha) | split; [ exact Ha' | split ] ].
+    + destruct Us as [Us | Us]; [ | right; exact Us ]. rewrite Us. destruct (s_ms _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as [K | (_ & _ & K & _)]; [ left; exact (K Mint32 128) | exact K ].
+    + intros T0. destruct Tm as [Tm | Tm]; [ | exact Tm ]. unfold tmv in *. rewrite Tm. destruct (s_ms _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as [K | (_ & _ & _ & K)]; [ rewrite K; exact T0 | exact (K T0) ].
 Qed.
 Lemma st_ptr : forall m u act st ob rc b, St m u act st ob rc b -> Mem.load Mint32 m bmp 0 = Some (Vptr bms Ptrofs.zero).
 Proof.
@@ -724,7 +726,7 @@ Theorem npc0_real : forall m u ob rc b v m', St m u A_READ 8 ob rc b ->
 Proof.
   intros m u ob rc b v m' T (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_cut lp H12) dm_npc _ _ S F) in H. clear S F bl fd.
   pose proof (st_ptr _ _ _ _ _ _ _ T) as Lp. destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (B1 & B2).
-  assert (Hmp' : Genv.find_symbol G MC._gMarioState = Some bmp) by exact Hmp. pose proof (fr_refl MR m) as Fr. pose proof (eq_refl (Mem.load Mint32 m bms 128)) as Lw. unfold A_READ in *.
+  assert (Hmp' : Genv.find_symbol G MC._gMarioState = Some bmp) by exact Hmp. pose proof (fr_refl MR m) as Fr. pose proof (eq_refl (Mem.load Mint32 m bms 128)) as Lw. pose proof (eq_refl (Mem.load Mint16unsigned m bms 26)) as Lt. unfold A_READ in *.
   assert (Nm : bmp <> bms) by (apply (sym_ne lp _ _ _ _ Hmp Hms); RenderAnim.neq).
   fstart MC.f_set_mario_npc_dialog. repeat n2.
   all: unfold Post; evs; apply (st_ms m _ _ _ _ _ _ _ _ _ T); first [ assumption | lia | (right; reflexivity) | reflexivity | (left; assumption) ].
@@ -749,10 +751,10 @@ Proof.
     { assert (bo = bco) as -> by (change MC._gCurrentObject with obj_behaviors._gCurrentObject in Sbo; congruence). rewrite Ptrofs.unsigned_repr in Lvo by (change Ptrofs.max_unsigned with 4294967295; lia).
       rewrite (proj1 (ltac:(eapply st_rd; eassumption))) in Lvo. injection Lvo as <-. reflexivity. }
     unfold slot_v in Evo. subst vo. repeat n2.
-    intros w m2 C. match goal with K : Mem.load Mint32 ?mx bmp 0 = Some _, C : calls _ _ _ ?mx _ _ |- _ => destruct (sma_real _ _ _ _ K C) as (F2 & L1 & L2 & L3) end.
+    intros w m2 C. match goal with K : Mem.load Mint32 ?mx bmp 0 = Some _, C : calls _ _ _ ?mx _ _ |- _ => destruct (sma_real _ _ _ _ K C) as (F2 & L1 & L2 & L3 & L4) end.
     match goal with Fr : fr MR m _ |- _ => pose proof (fr_trans _ _ _ _ Fr F2) as F3 end. unfold RD in *.
     repeat n2. unfold Post; evs. right. split; [ reflexivity | right; split; [ reflexivity | ] ].
-    apply (st_ms m _ _ _ _ _ _ _ _ _ T F3 L1); [ lia | exact L2 | lia | left; reflexivity | reflexivity | right; rewrite L3; assumption ].
+    apply (st_ms m _ _ _ _ _ _ _ _ _ T F3 L1); [ lia | exact L2 | lia | left; reflexivity | reflexivity | right; rewrite L3; assumption | right; eexists; exact L4 ].
   - destruct (Z.eq_dec st 8) as [-> | N8].
     + fstart MC.f_set_mario_npc_dialog. repeat n2. unfold Post; evs. left. split; [ reflexivity | split; [ reflexivity | split; [ reflexivity | exact T ] ] ].
     + assert (E1 : Int.lt (Int.repr st) (Int.repr 8) = true) by (rewrite lt8 by lia; apply Z.ltb_lt; lia).

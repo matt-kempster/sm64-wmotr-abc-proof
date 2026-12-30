@@ -1,4 +1,4 @@
-(* CouPerm.v -- a whole cur_obj_update takes no permission away from an old block (RenderKeep.k_all_lvl's PM).           *)
+(* CouPerm.v -- a whole cur_obj_update keeps every permission of an old block (RenderKeep.k_all_lvl's PM).           *)
 (* Everything it calls by name is in the table TB (PermTab.run_kp, one computation); its two calls through a pointer,     *)
 (* the script handler and the native, are resolved by SlotUpd / SlotMore's walk of the script, whose stages carry KP m0.  *)
 (* For another script: add the call graphs of its natives to TB.                                                           *)
@@ -123,7 +123,7 @@ Variable m0 : mem.
 Definition IK (i : nat) (m : mem) : Prop := IST i m /\ KP m0 m.
 Definition XK (i : nat) (m : mem) : Prop := ISTx i m /\ KP m0 m.
 Lemma pb_kp : forall m m', Ple (Mem.nextblock m) (Mem.nextblock m') -> BX.pback m m' -> KP m m'.
-Proof. intros m m' N P. split; [ exact N | ]. intros b o k p V H. exact (proj2 (P b o k p V) H). Qed.
+Proof. intros m m' N P. split; [ exact N | ]. intros b o k p V. symmetry. exact (P b o k p V). Qed.
 Lemma pfr_kp : forall m m', BX.PfrN lp pool oo bcc m m' -> KP m m'.
 Proof. intros m m' (U & (P & _)). exact (pb_kp _ _ (Mem.unchanged_on_nextblock _ _ _ U) P). Qed.
 Lemma pfk_kp : forall m m', BX.PfkN lp pool oo bcc m m' -> KP m m'.
@@ -168,8 +168,8 @@ Proof.
   - intros m R Ak (g1 & (N1 & U1 & (P1 & _)) & (U2 & (P2 & _) & N2)). split; [ exact (I0 m R Ak) | ].
     apply (KP_trans _ g1); apply pb_kp; [ rewrite N2; apply Ple_refl | exact P2 | exact (Mem.unchanged_on_nextblock _ _ _ U1) | exact P1 ].
   - pose proof (KP_trans _ _ _ (proj2 X3) (proj1 ok_run _ _ _ _ _ _ _ _ XT [] (fun x _ => PTree.gempty _ x) post_ok)) as (N6 & P6).
-    destruct RF as (N7 & U7). split; [ exact (Ple_trans _ _ _ N6 N7) | ]. intros b o k p V Hq.
+    destruct RF as (N7 & U7). split; [ exact (Ple_trans _ _ _ N6 N7) | ]. intros b o k p V.
     assert (V6 : Mem.valid_block m6 b) by exact (Plt_Ple_trans _ _ _ V N6).
-    apply (Mem.unchanged_on_perm _ _ _ U7 b o k p); [ split; [ exact V6 | intros ->; exact (NF V) ] | exact V6 | exact (P6 _ _ _ _ V Hq) ].
+    rewrite (P6 b o k p V). apply (Mem.unchanged_on_perm _ _ _ U7 b o k p); [ split; [ exact V6 | intros ->; exact (NF V) ] | exact V6 ].
 Qed.
 End TAB.

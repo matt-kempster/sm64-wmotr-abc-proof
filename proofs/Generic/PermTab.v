@@ -1,4 +1,4 @@
-(* PermTab.v -- a Clight call takes no permission away from an old block, for a call graph closed by a table of names.  *)
+(* PermTab.v -- a Clight call keeps every permission of an old block, for a call graph closed by a table of names.  *)
 (* PermWalk.pk_body does one body at a time and has no switch; here one check of the whole table does all bodies         *)
 (* (s_chk on each, by vm_compute) and the proof is one induction over the run, so recursion is no problem either.        *)
 (* No builtin and no call through a pointer: a caller of a pointer needs a fact about the memory (CouPerm.v).            *)
@@ -11,28 +11,30 @@ Local Open Scope Z_scope.
 
 Definition KP (m m' : mem) : Prop :=
   Ple (Mem.nextblock m) (Mem.nextblock m')
-  /\ forall b o k p, Plt b (Mem.nextblock m) -> Mem.perm m b o k p -> Mem.perm m' b o k p.
+  /\ forall b o k p, Plt b (Mem.nextblock m) -> (Mem.perm m b o k p <-> Mem.perm m' b o k p).
 
 Lemma KP_refl : forall m, KP m m.
-Proof. intros m. split; [ apply Ple_refl | auto ]. Qed.
+Proof. intros m. split; [ apply Ple_refl | tauto ]. Qed.
 Lemma KP_trans : forall m1 m2 m3, KP m1 m2 -> KP m2 m3 -> KP m1 m3.
 Proof.
   intros m1 m2 m3 (N1 & P1) (N2 & P2). split; [ exact (Ple_trans _ _ _ N1 N2) | ].
-  intros b o k p V H. apply P2; [ exact (Plt_Ple_trans _ _ _ V N1) | exact (P1 _ _ _ _ V H) ].
+  intros b o k p V. rewrite (P1 b o k p V). exact (P2 b o k p (Plt_Ple_trans _ _ _ V N1)).
 Qed.
 Lemma KP_PK : forall m m', PK m m' -> KP m m'.
-Proof. intros m m' (N & P & _). split; [ exact N | ]. intros b o k p V H. exact (proj1 (P b o k p V) H). Qed.
+Proof. intros m m' (N & P & _). split; [ exact N | ]. exact P. Qed.
 Lemma KP_store : forall ch m b z v m', Mem.store ch m b z v = Some m' -> KP m m'.
 Proof. intros ch m b z v m' S. exact (KP_PK _ _ (PK_store _ _ _ _ _ _ S)). Qed.
 Lemma KP_alloc : forall m lo hi m' b, Mem.alloc m lo hi = (m', b) -> KP m m'.
 Proof.
   intros m lo hi m' b A. split; [ rewrite (Mem.nextblock_alloc _ _ _ _ _ A); apply Ple_succ | ].
-  intros b' o k p _ H. exact (Mem.perm_alloc_1 _ _ _ _ _ A _ _ _ _ H).
+  intros b' o k p V. split; [ exact (Mem.perm_alloc_1 _ _ _ _ _ A _ _ _ _) | ]. intros H. apply (Mem.perm_alloc_4 _ _ _ _ _ A _ _ _ _ H).
+  intros ->. exact (Mem.fresh_block_alloc _ _ _ _ _ A V).
 Qed.
 Lemma KP_free : forall m0 l m m', KP m0 m -> Mem.free_list m l = Some m' -> (forall b lo hi, In (b, lo, hi) l -> ~ Plt b (Mem.nextblock m0)) -> KP m0 m'.
 Proof.
   intros m0 l m m' (N & P) F H. split; [ rewrite (fl_next _ _ _ F); exact N | ].
-  intros b o k p V Hp. apply (fl_keep _ _ _ _ _ _ _ F); [ | exact (P _ _ _ _ V Hp) ]. intros lo hi I. destruct (H b lo hi I V).
+  intros b o k p V. rewrite (P b o k p V). split; [ | exact (fl_back _ _ _ _ _ _ _ F) ].
+  apply (fl_keep _ _ _ _ _ _ _ F). intros lo hi I. destruct (H b lo hi I V).
 Qed.
 
 Fixpoint s_chk (ids lv : list ident) (s : statement) : bool :=
@@ -99,7 +101,7 @@ Proof.
     match goal with Hav : alloc_variables _ _ _ _ _ _ |- _ => rename Hav into Av end.
     match goal with Hf : Mem.free_list _ _ = Some _ |- _ => rename Hf into Hfr end.
     destruct (av_old ge _ _ _ _ _ Av) as (N1 & P1).
-    assert (K1 : KP m m1) by (split; [ exact N1 | intros b o k p V Hp; exact (proj1 (P1 b o k p V) Hp) ]).
+    assert (K1 : KP m m1) by (split; [ exact N1 | exact P1 ]).
     apply (KP_free _ _ _ _ (KP_trans _ _ _ K1 ltac:(eapply H1; [ | apply Hin; assumption ]; intros x Hx; rewrite (av_unbound ge _ _ _ _ _ Av x (inl_id_notin _ _ Hx)); apply PTree.gempty)) Hfr).
     intros b lo hi I V. destruct (boe_inv ge _ _ _ _ I) as (id & ty & He).
     destruct (av_fresh ge _ _ _ _ _ Av id b ty He) as [E0 | Nv]; [ rewrite PTree.gempty in E0; discriminate E0 | exact (Nv V) ].

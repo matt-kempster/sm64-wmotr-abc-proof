@@ -470,11 +470,13 @@ Definition vcells (mV m : mem) : Prop := (forall ch z, oo + 460 <= z -> z + size
 Definition tcells (mV m : mem) : Prop := forall ch z, oo + 304 <= z /\ z + size_chunk ch <= oo + 308 \/ oo + 400 <= z /\ z + size_chunk ch <= oo + 404 ->
   Mem.load ch m pool z = Mem.load ch mV pool z.
 (* Mario's state is written only by a talk: from waiting or reading, and then he reads *)
+Definition tmv (m : mem) : Prop := exists x, Mem.load Mint16unsigned m bms 26 = Some (Vint x).   (* his actionTimer *)
 Definition msr (m : mem) (act : Z) : Prop := (forall ch z, Mem.load ch m bms z = Mem.load ch m0 bms z)
   \/ (v_act v0 = A_WAIT \/ v_act v0 = A_READ) /\ act = A_READ
-     /\ (Mem.load Mint32 m bms 128 = Mem.load Mint32 m0 bms 128 \/ Mem.load Mint32 m bms 128 = Some (slot_v pool k0)).
+     /\ (Mem.load Mint32 m bms 128 = Mem.load Mint32 m0 bms 128 \/ Mem.load Mint32 m bms 128 = Some (slot_v pool k0))
+     /\ (tmv m0 -> tmv m).
 Lemma msr_k : forall m m' act, (forall ch z, Mem.load ch m' bms z = Mem.load ch m bms z) -> msr m act -> msr m' act.
-Proof. intros m m' act K [A | (A & B & C)]; [ left; intros ch z; rewrite K; apply A | right; rewrite K; exact (conj A (conj B C)) ]. Qed.
+Proof. intros m m' act K [A | (A & B & C & D)]; [ left; intros ch z; rewrite K; apply A | right; unfold tmv; rewrite !K; exact (conj A (conj B (conj C D))) ]. Qed.
 Record Stv (mV m : mem) (u : bool) (act st ob rc : Z) (b : bud) : Prop := {
   s_fr : fr WB m0 m;
   s_u : rd_unl G m = Some u;
