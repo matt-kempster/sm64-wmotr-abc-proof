@@ -575,6 +575,7 @@ proofs/WMotRRequiresA/Unwired/LidRow.v
 proofs/WMotRRequiresA/Unwired/LidHole.v
 proofs/WMotRRequiresA/Unwired/LidLoop.v
 proofs/WMotRRequiresA/Unwired/LidPerm.v
+proofs/WMotRRequiresA/Unwired/LidOpen.v
 proofs/WMotRRequiresA/Unwired/LidStay.v
 proofs/WMotRRequiresA/Unwired/LidWord.v
 proofs/WMotRRequiresA/Unwired/GhostSwap.v

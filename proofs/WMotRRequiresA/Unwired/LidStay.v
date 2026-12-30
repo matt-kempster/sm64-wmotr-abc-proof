@@ -1,5 +1,5 @@
 (* LidStay.v -- LidRow.nat_row's two lid natives, up to the removal: the init of a locked lid changes nothing, the loop keeps JT     *)
-(* (LidLoop.stay) or removes the lid (LidStep.removed: unlocked).                                                                     *)
+(* (LidLoop.stay) or removes the lid (one run of the init, LidOpen.ini: unlocked).                                                                 *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
@@ -7,7 +7,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld LidHold LidStep LidReal LidView LidUpd.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfXf SurfObj.
 From SM64.Proofs.WMotRRequiresA Require SlotUpd BhvStep LidPlace LidMove FpuFloor FpuValue.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPi LidEnt.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPi LidEnt LidOpen.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
@@ -35,18 +35,21 @@ Qed.
 Lemma locked : v_unl v = false -> l_a l = 0.
 Proof using All. intros E. pose proof lid_l as Q. unfold lid_ok in Q. rewrite E in Q. apply andb_prop in Q as (Q & _). apply andb_prop in Q as (_ & Q). apply Z.eqb_eq in Q. exact Q. Qed.
 
-Lemma init_keep : forall m t m1 vr, v_unl v = false -> PI 5%nat m -> eval_funcall function_entry2 G m (Internal OB.f_bhv_cannon_closed_init) [] t m1 vr -> m1 = m.
+Lemma init_keep : forall m t m1 vr, PI 5%nat m -> eval_funcall function_entry2 G m (Internal OB.f_bhv_cannon_closed_init) [] t m1 vr ->
+  (v_unl v = false /\ m1 = m) \/ (Am m /\ v_unl v = true /\ LidOpen.ini G m m1).
 Proof using All.
-  intros m t m1 vr E ((_ & A & _) & _) H. destruct CT.
-  assert (R : (if v_unl v then Rst false 3 (l_p l) (l_t l) m1 else m1 = m) /\ LidUpd.K3 lp pool bco PB no so bcc bnp bsp bsa bdp k0 m0 BL m m1 /\ LidUpd.KDg pool k0 LidUpd.PRd m m1)
-    by (eapply LidUpd.init_st; eassumption).
-  rewrite E in R. exact (proj1 R).
+  intros m t m1 vr ((_ & HA & _) & _) H. pose proof H as H0. destruct CT.
+  assert (Hoo : 0 <= oo /\ oo + 608 <= 4294967295) by (eapply LidUpd.Hoo; eassumption).
+  assert (Un : forall mm, fr RO m mm -> unl_ok G (v_unl v) mm) by (eapply LidUpd.am_unl; eassumption).
+  pose proof (init_run G (Hcs lp H12) pool bco oo c_co Hoo (Npc lp pool bco c_p c_co) (v_unl v) (fun x => x = m) ltac:(eapply LidUpd.am_sp; eassumption) m t m1 vr eq_refl
+    (proj1 ltac:(eapply LidUpd.r_at; exact (proj2 HA))) (Un m (fr_refl _ _)) H) as R.
+  destruct (v_unl v); [ right; exact (conj HA (conj eq_refl (ex_intro _ t (ex_intro _ vr H0)))) | left; exact (conj eq_refl R) ].
 Qed.
 
 (* the loop's call: it stays in Ro, or the lid is removed *)
 Lemma loop_keep : forall m t m1 vr, PI 8%nat m -> eval_funcall function_entry2 G m (Internal OB.f_bhv_cannon_closed_loop) [] t m1 vr ->
   (LidUpd.rm v l = true /\ m1 = m)
-  \/ (LidUpd.rm v l = false /\ Am m /\ v_unl v = true /\ removed G pool bco oo m m1)
+  \/ (LidUpd.rm v l = false /\ Am m /\ v_unl v = true /\ LidOpen.ini G m m1)
   \/ (LidUpd.rm v l = false /\ fr RO m m1 /\ BhvStep.cur bco pool oo m1 /\ (exists a, Mem.load Mint32 m1 pool (oo + 332) = Some (Vint a) /\ 0 <= Int.signed a < 6) /\ (l_off l = 0 -> (forall d, d = 160 \/ d = 164 \/ d = 168 -> Mem.load Mfloat32 m1 pool (oo + d) = Mem.load Mfloat32 m pool (oo + d)))).
 Proof using All.
   intros m t m1 vr ((HA & K & M) & Np & P) H. pose proof lid_l as Ok. pose proof locked as Lk. destruct CT. cbn [v_i LidUpd.Cst] in HA, P.
@@ -83,8 +86,11 @@ Proof using All.
       assert (Vp : Mem.valid_block m pool) by (destruct At as (_ & La0 & _); exact (Mem.perm_valid_block _ _ _ _ _ (proj1 (Mem.load_valid_access _ _ _ _ _ La0) (oo + 332) ltac:(cbn [size_chunk]; lia)))).
       apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 F) Vp). cbn [size_chunk]. intros i Hi. split; [ exact Vp | ].
       intros [Q | Q]; [ unfold Rl, rng in Q; lia | exact (pool_ps lp pool c_p Q) ].
-  - left. split; [ reflexivity | split; [ exact HA | split; [ | exact R ] ] ]. unfold lid_next in Nx.
-    destruct (l_a l =? 0); [ discriminate Nx | ]. destruct (l_a l =? 1); [ discriminate Nx | ]. destruct (l_a l =? 2); [ | discriminate Nx ].
-    destruct (v_unl v); [ reflexivity | rewrite andb_false_r in Nx; discriminate Nx ].
+  - left. split; [ reflexivity | split; [ exact HA | ] ]. clear R.
+    assert (Q : l_a l = 2 /\ l_t l = 80 /\ v_unl v = true).
+    { unfold lid_next in Nx. destruct (l_a l =? 0); [ discriminate Nx | ]. destruct (l_a l =? 1); [ discriminate Nx | ]. destruct (l_a l =? 2) eqn:E2; [ | discriminate Nx ].
+      destruct (l_t l =? 80) eqn:E8; [ | discriminate Nx ]. destruct (v_unl v); [ split; [ lia | split; [ lia | reflexivity ] ] | discriminate Nx ]. }
+    destruct Q as (Q1 & Q2 & Q3). split; [ exact Q3 | ]. rewrite Q1, Q2 in At.
+    exact (LidOpen.loop_ini G Hc pool bco oo c_co Hoo Np' (is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) dm_ini) (is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) dm_act) m t m1 vr At H).
 Qed.
 End S.
