@@ -38,6 +38,7 @@ From PSS.Proofs Require Import AimLaunch.
 From PSS.Proofs Require Import DeckFloor DeckPound.
 From PSS.Proofs Require Import AimWalls AimTurns AimAir AimBoxes.
 From PSS.Proofs Require Import AirLead.
+From PSS.Proofs Require Import ResetChain.
 From PSS.Proofs Require Import Supported1597.
 From PSS.Proofs Require Import Layers.
 From PSS.Proofs Require Import Edge1591.
@@ -215,6 +216,7 @@ Theorem pss_speed_boundary :
   Deep1599.boundary /\
   Supported1597.boundary /\
   AirLead.boundary /\
+  ResetChain.boundary /\
   AimBoxes.boundary /\
   AimWalls.boundary /\
   AimTurns.boundary /\
@@ -339,6 +341,7 @@ Proof.
   split; [exact deep_1599_checked|].
   split; [exact supported_1597_checked|].
   split; [exact air_lead_checked|].
+  split; [exact reset_chain_checked|].
   split; [exact aim_boxes_checked|].
   split; [exact aim_walls_checked|].
   split; [exact aim_turns_checked|].

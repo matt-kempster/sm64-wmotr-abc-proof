@@ -97,7 +97,7 @@ struct Box2 {
     bool airborne(I y){
         if(x.l<0||z.l<0||x.h>8191||z.h>8191||(x.w()+2)*(z.w()+2)>150000)return true;
         constexpr int side=8;
-        static vector<I> floors(1024*1024,nil());
+        static thread_local vector<I> floors(1024*1024,nil());
         I X=nil(),Z=nil();
         for(int i=int(x.l)/side;i<=int(x.h)/side;i++)
         for(int j=int(z.l)/side;j<=int(z.h)/side;j++){
@@ -133,21 +133,25 @@ void initPrices(){
         prices.push_back({w/512.,1.35401+peak+1.01*w/512.});
     }
 }
-bool accepted(Case c,int lo,int top){
+// A partial terminal landing takes an additional steering/speed update,
+// but is already undone in the final position interval of the suffix.
+bool accepts_chain(Case c,int lo,int top,const vector<Step>& path,I endY,
+                   int lastLo,int lastHi,double speedLo,double speedHi,int extra){
     auto [j,n,id,x,X,z,Z,low,high,cells]=c;
     I y(low,high);
     Box2 p({float(x),float(X+1)},{float(z),float(Z+1)});
     for(int i=1;i<=n;i++){
         int k=n-i;
-        int a=max(lo-513*i,-23728-513*k),b=min(top+513*i,-23721+513*k);
+        int rem=k+extra;
+        int a=max(lo-513*i,lastLo-513*rem),b=min(top+513*i,lastHi+513*rem);
         I vx=nil(),vz=nil();
         array<double,N> maxd;maxd.fill(-1e6);
         for(int t=a&~15;t<=b;t+=16){
-            int delta=max({0,t+23721,-23728-t-15});
-            double high=min(2.86*k,3.092*k-7.*delta/4096);
-            for(auto v:prices)high=min(high,v.rate*k-v.w*delta);
-            double low=max(-.16*k,-1.16*k+delta/256.);
-            I speed(float(292.614+low),float(292.616+high));
+            int delta=max({0,t-lastHi,lastLo-t-15});
+            double high=min(2.86*rem,3.092*rem-7.*delta/4096);
+            for(auto v:prices)high=min(high,v.rate*rem-v.w*delta);
+            double low=max(-.16*rem,-1.16*rem+delta/256.);
+            I speed(float(speedLo+low),float(speedHi+high));
             if(speed.l>speed.h)continue;
             I X=speed*sn(t),Z=speed*cs(t);
             vx=hull(vx,X);vz=hull(vz,Z);
@@ -158,20 +162,23 @@ bool accepted(Case c,int lo,int top){
         }
         if(vx.h<vx.l)return false;
         int index=10*(k+1);
-        if(!p.intersect(suffix[index]))return false;
-        if(!p.poll(y+60,50,suffix[--index]))return false;
-        if(!p.poll(y+30,24,suffix[--index]))return false;
+        if(!p.intersect(path[index]))return false;
+        if(!p.poll(y+60,50,path[--index]))return false;
+        if(!p.poll(y+30,24,path[--index]))return false;
         for(int q=0;q<4;q++){
             y=y+vy(j,i-1)*.25f;
             p.x=p.x+vx*.25f;p.z=p.z+vz*.25f;
             for(int r=0;r<N;r++)p.high[r]+=maxd[r]*.25+.02;
-            if(!p.poll(y+150,50,suffix[--index]))return false;
-            if(!p.poll(y+30,50,suffix[--index]))return false;
+            if(!p.poll(y+150,50,path[--index]))return false;
+            if(!p.poll(y+30,50,path[--index]))return false;
             if(i<=5&&!p.airborne(y))return false;
         }
         assert(index==10*k);
     }
-    return y.meets(rangeY);
+    return y.meets(endY);
+}
+bool accepted(Case c,int lo,int top){
+    return accepts_chain(c,lo,top,suffix,rangeY,-23728,-23721,292.614,292.616,0);
 }
 vector<Case> tiles(Case c,int size){
     auto &t=ts[c.id];
@@ -259,6 +266,8 @@ void run(char **argv){
     printf("groups %d of %d bins %d of %d examples %d\n",alive,groups,pass,total,hits);
 }
 }
+#ifndef PSS_LEADPROJECTION_LIBRARY
 int main(int argc,char**argv){
     assert(argc==4);projection::run(argv);
 }
+#endif

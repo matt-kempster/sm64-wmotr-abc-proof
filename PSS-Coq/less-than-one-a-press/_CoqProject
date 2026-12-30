@@ -183,4 +183,5 @@ proofs/Layers.v
 proofs/Edge1591.v
 proofs/Turn1591.v
 proofs/StairAgain.v
+proofs/ResetChain.v
 proofs/MainTheorem.v
