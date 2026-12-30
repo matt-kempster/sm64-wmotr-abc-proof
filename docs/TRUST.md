@@ -218,6 +218,15 @@ those marked †.
     surface node pool (`ObjWorld.SI_SPAN`), and that the camera, buffer and table stay off them.
     That the cells lie there is checked only on the example, at 36 to 308 bytes below, with 4 bytes
     of padding. By reading the allocator, a real entry has 0 to 12 bytes of padding, so 32 to 316.
+  - **Some real entries are excluded by three clauses (found 2026-12-30 by reading the C and simulating the slots; not
+    checked in Coq or an emulator; repair: ask them of objects in use only).** The level load does not wipe free slots, so
+    they keep old data, and these clauses speak of it. The theorems say nothing about a run that starts so. None moves Mario.
+    - `ObjWorld.par_ok`: every slot's parent is NULL or a slot. False after castle lobby, upstairs, WMotR: the upstairs
+      doors leave `gMacroObjectDefaultParent` in slots 46 to 49.
+    - `ObjWorld.rcount_ok`: a stale red-coin star with a count of 1 breaks it, e.g. after one Bob-omb Battlefield red coin.
+    - `ObjWorld.mc2_ok`: Mario's four collision entries are read past their count; no full route is known.
+  - **A and the first frame.** The start asks that A was up at Mario's last castle frame too (`m->input` is not reset). The
+    real first frame has no controller poll after the load; ours has one.
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
     invariant asks that pointers reachable from Mario's data never lead to protected blocks
     (`MWF_real`'s closure clause). Nobody has shown that for the leftovers.
