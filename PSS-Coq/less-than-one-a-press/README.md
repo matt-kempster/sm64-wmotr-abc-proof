@@ -2,6 +2,8 @@
 
 Can Mario break the box and take its star with less than one A press?
 
+**[41 early rebound cuboids on 1601 and 1606](docs/rebound19.md).** All 41 have calculated continuations to box-star geometry. No ordinary entry survives the 164 timing cases under the stated assumptions. The supplied JP pickup on 1601 still needs a controller approach.
+
 **[Which steering actions keep speed?](docs/yaw-costs.md)** A single ordinary ground slide cannot produce exactly +20560 on the fixed 13-turn return from −7498. Twelve other angles in the movement bin pass a table check. New JP comparisons show how the last airborne stick can shift a neutral landing by 70.719 X units without changing facing, although wall 735 still blocks Z travel. The [angle calculator](docs/yaw-costs.py) checks other fixed orders.
 
 **[Movement techniques](docs/techniques.md) and [which headings can reach wall 1201](docs/yaw1201.md).** The new Rocq checks invert ordinary turns and bound steering through an entire wall order. JP inputs reach travel yaw +20560 there while facing −12208 and moving backward at −265.358. The prepared pickup uses positive +329.777 and facing +20560 there, then another supplied change by 1041. The [source index](docs/technique-index.md) and two newly tested slide exits broaden the search.

@@ -2,7 +2,7 @@
 
 **The JP replay collects the box star with inherited A after one supplied start.** At sample 3584 of Kieran’s opening, the test places Mario just after a first rebound on floor 1601. Everything after that change uses [215 fixed controller inputs](../instrumentation/fast-reset/spent1541_jp.csv). Reaching the rebound from ordinary entry is unresolved. All four possible contact quarters of this example fail the ordinary takeoff test.
 
-[Rebound lookup](https://pss-route-wiki.tra38.chatgpt.site/#spot/spent1541) · [Exact setup and replay](../instrumentation/fast-reset/spent1541_jp.md) · [Calculator](../instrumentation/fast-reset/spent1541.md) · [Rocq](../proofs/Spent1541.v) · [Box-star cuboid](box-star.md)
+[41 rebound cuboids and entry results](rebound19.md) · [Rebound lookup](https://pss-route-wiki.tra38.chatgpt.site/#spot/spent1541) · [Exact setup and replay](../instrumentation/fast-reset/spent1541_jp.md) · [Calculator](../instrumentation/fast-reset/spent1541.md) · [Rocq](../proofs/Spent1541.v) · [Box-star cuboid](box-star.md)
 
 ## Two cuboids with different jobs
 
@@ -58,4 +58,4 @@ The [JP pickup on 1601](../instrumentation/fast-reset/spent1541_jp.md) is a sepa
 
 On 1606 the earlier launch would have to move toward increasing Z. Even after allowing 513 yaw units of turning per air update, the smallest difference between facing and travel that permits **any** positive Z velocity ranges from 11,030 to 12,671 yaw units (60.59°–69.60°). The original check allowed 8,192 (45°). This is a necessary direction test in the calculator. It leaves distance, wall response and getting into the action unresolved.
 
-**Next test.** Row 10 needs the smallest turn. Its rebound is at (3824.20044, −529.601868, 6158.38037) with speed +357.965454 and yaw +28952. Check which grounded actions can exceed the 45° allowance while still leaving the road. Row 15 also allows a second contact quarter. No controller arrival or JP pickup from these 18 has been established.
+**[Follow-up on all 41 rebound boxes](rebound19.md).** Even free choice of the final grounded travel angle leaves no ordinary launch into these regions. The 18 on 1606 passed a loose 130-unit support test. Rocq bounds the last attempted ground quarter by 94 units per axis at the requisite speeds. The new check handles wall corrections separately and puts every candidate support for a death-plane launch outside the static mesh. The inverse flight and wall enclosures remain calculator inputs. This supersedes the earlier suggestion to pursue a larger turn on rows 10 and 15.
