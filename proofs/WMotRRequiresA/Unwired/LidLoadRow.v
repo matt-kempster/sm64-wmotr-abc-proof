@@ -31,8 +31,10 @@ Notation A := (ClearKeep.Pobjc lp bm bc oc0 SafeB).
 Variables pool la : block.
 Hypothesis Hp : Genv.find_symbol G object_list_processor._gObjectPool = Some pool.
 Hypothesis Hl : Genv.find_symbol G object_list_processor._gObjectListArray = Some la.
-Hypothesis scrS : forall b, BhvStep.scr_b lp b -> SafeB b.
-Hypothesis gsvS : forall x b, mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
+Lemma scrS : forall b, BhvStep.scr_b lp b -> SafeB b.
+Proof using Hsyms. exact (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)). Qed.
+Lemma gsvS : forall x b, mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
+Proof using Hsyms. exact (NvTab.gsv_safe lp SafeB Hsyms). Qed.
 Hypothesis HM : LoadKeep.holeM.
 Notation XK k0 m0 := (ObjStep.XN lp (ObjStep.XT lp bm ObjLoop.ter_ls m0) (ObjLoop.head_v la 9) pool k0).
 Notation JT bco bcc k0 m0 st0 := (LidTurn.JT lp bm bc oc0 SafeB bco pool bcc k0 m0 st0 (XK k0 m0)).
@@ -157,7 +159,7 @@ Proof using All.
   pose proof (vp g m lo n a Pg U L) as Vp.
   assert (Vh : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block (swap g m1) b) by (intros id b S; exact (Plt_Ple_trans _ _ _ (Vs _ _ S) (proj1 F1))).
   assert (Vph : Mem.valid_block (swap g m1) PB) by exact (Plt_Ple_trans _ _ _ Vp (proj1 F1)).
-  pose proof (ag_un g m Vs Vp U) as AG1. pose proof (ag_un (swap g m1) m1 Vh Vph U1) as AG2.
+  pose proof scrS as scrS0. pose proof gsvS as gsvS0. pose proof (ag_un g m Vs Vp U) as AG1. pose proof (ag_un (swap g m1) m1 Vh Vph U1) as AG2.
   assert (Lg : lstP lo g n a) by exact (LoadSwap.ag_lst G PB no so bnp bsp bna bsa bdp c_np c_sp c_na c_sa c_dp lo m g (ag_s _ _ AG1) n a (conj Vp (fun id bp Q => Vs id bp (proj2 Q))) L).
   assert (VA : LoadSwap.VA G PB (swap g m1)) by exact (conj Vph (fun id bp Q => Vh id bp (proj2 Q))).
   assert (Gg : grew G PB no so bnp bsp bna bsa bdp lo (Sl pool oo) g (swap g m1) n n' a a' (OW.slot_v pool k0) c).

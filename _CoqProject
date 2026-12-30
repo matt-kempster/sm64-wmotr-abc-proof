@@ -597,6 +597,7 @@ proofs/WMotRRequiresA/Unwired/LoadObj.v
 proofs/WMotRRequiresA/Unwired/LoadKeep.v
 proofs/WMotRRequiresA/Unwired/LidRun.v
 proofs/WMotRRequiresA/Unwired/LidLoadRow.v
+proofs/WMotRRequiresA/Unwired/LidLoadTie.v
 proofs/WMotRRequiresA/LidPlat.v
 proofs/WMotRRequiresA/MarioHold.v
 proofs/WMotRRequiresA/MarioTalkWk.v
