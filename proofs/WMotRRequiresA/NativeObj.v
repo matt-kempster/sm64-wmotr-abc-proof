@@ -7,10 +7,10 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   Clightdefs Maps Memory Globalenvs Smallstep Events ClightBigstep Memdata.
 From SM64.Generated Require object_list_processor level_update mario behavior_script audio_external behavior_data.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2.
-From SM64.Proofs Require SpawnBodies FpuFloor.
+From SM64.Proofs Require SpawnInit SpawnBodies FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ClearKeep BhvStep ObjFamily ObjInv NvTab NativeSweep SpawnRow StepFree.
-From SM64.Proofs.WMotRRequiresA Require BubbleNat CanKeep RedRoom RedNat CoinKeep StarInit StarKeep CoinYellow CoinForm TrigNat.
+From SM64.Proofs.WMotRRequiresA Require BubbleNat CanKeep RedRoom RedNat CoinKeep StarInit StarKeep CoinYellow CoinForm TrigNat FormNat UpNat PoleSlot.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.
@@ -32,7 +32,9 @@ Section OBJ.
   Hypothesis HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
   Hypothesis HSafeB_gs : forall x b, CensusV2.mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> SafeB b.
   Hypothesis HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
-  Hypothesis HSafeB_snd : forall b, Genv.find_symbol G audio_external._sSoundRequests = Some b -> ~ SafeB b.
+  Hypothesis HSafeB_syms : SpawnInit.SafeB_syms_ok lp SafeB.
+  Lemma HSafeB_snd : forall b, Genv.find_symbol G SM64.Generated.audio_external._sSoundRequests = Some b -> ~ SafeB b.
+  Proof using HSafeB_syms. intros b Hs Hb. pose proof (proj1 HSafeB_syms _ b Hs Hb) as E. vm_compute in E. discriminate E. Qed.
   Notation Pobjc := (ClearKeep.Pobjc lp bm bc0 oc0 SafeB).
   Variables (go pool bcc : block) (k : Z).
   Hypothesis Hgo : Genv.find_symbol G BS._gCurrentObject = Some go.
@@ -91,9 +93,9 @@ Section OBJ.
   Theorem obj_keep : keep NativeSweep.obj_sites.
   Proof using All.
     assert (E : NativeSweep.obj_sites = BubbleNat.bub_sites ++ CanKeep.can_sites ++ RedRoom.room_sites
-      ++ [(OW.REDS, 7%nat, SM64.Generated.obj_behaviors._bhv_red_coin_init)] ++ CoinKeep.coin_sites ++ StarInit.init_sites ++ StarKeep.loop_sites ++ CoinYellow.yel_sites ++ CoinForm.form_sites ++ TrigNat.trig_sites)
+      ++ [(OW.REDS, 7%nat, SM64.Generated.obj_behaviors._bhv_red_coin_init)] ++ CoinKeep.coin_sites ++ StarInit.init_sites ++ StarKeep.loop_sites ++ CoinYellow.yel_sites ++ CoinForm.form_sites ++ TrigNat.trig_sites ++ FormNat.f5_sites ++ UpNat.up_sites ++ PoleSlot.pole_sites)
       by reflexivity.
-    rewrite E. pose proof red_par as HP20. pose proof form_par as HPM. pose proof mario_bhv as HMB.
+    rewrite E. pose proof red_par as HP20. pose proof HSafeB_snd as HSnd. pose proof form_par as HPM. pose proof mario_bhv as HMB.
     repeat apply keep_app.
     - eapply BubbleNat.bub_keep; eassumption.
     - eapply CanKeep.can_keep; eassumption.
@@ -105,5 +107,8 @@ Section OBJ.
     - eapply CoinYellow.yellow_keep; eassumption.
     - eapply CoinForm.form_keep; eassumption.
     - eapply TrigNat.trig_keep; eassumption.
+    - eapply FormNat.f5_keep; eassumption.
+    - eapply UpNat.up_keep; eassumption.
+    - eapply PoleSlot.pole_keep5; eassumption.
   Qed.
 End OBJ.

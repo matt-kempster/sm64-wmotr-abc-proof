@@ -399,7 +399,7 @@ Section Rows.
       rewrite E2, E3 in Sg.
       destruct (ObjInv.rc_store pool oc g Mint32 _ _ g1 Sg ltac:(left; cbn [size_chunk]; lia)) as (U1 & N1).
       refine (inv_fin_s st Hcp m m1 g1 Hn (nb_st _ _ _ _ _ S) (cur_st _ _ _ _ _ Hc S) (or_intror (or_introl (conj Hwp _))) Hgr1 (Hh _)).
-      refine (ObjInv.win_keep lp bm bc0 oc0 SafeB pool oc st0 X st g g1 Hwp HGs U1 N1 _).
+      refine (ObjInv.win_keep lp bm bc0 oc0 SafeB pool oc st0 X st g g1 Hwp HGs U1 N1 _ (BhvStep.nvB_store_c _ _ _ _ _ _ _ Sg I)).
       right. replace (oc + 304) with (oc + 136 + 4 * 42) by lia.
       rewrite (Mem.load_store_same _ _ _ _ _ _ Sg). reflexivity.
     - gnw HGs g st w Hw Ho Hnw.
@@ -552,7 +552,8 @@ Section Rows.
       destruct (ObjInv.rc_store pool oc g1 Mfloat32 _ _ g2 Sg2 ltac:(right; cbn [size_chunk]; lia)) as (U2 & N2).
       refine (inv_fin_s st Hcp m m2 g2 Hn Nb Cu (or_intror (or_introl (conj Hwp _))) Hgr2 (Hh _)).
       refine (ObjInv.win_keep lp bm bc0 oc0 SafeB pool oc st0 X st g g2 Hwp HGs
-                (Mem.unchanged_on_trans _ _ _ _ U1 U2) (eq_trans N2 N1) _).
+                (Mem.unchanged_on_trans _ _ _ _ U1 U2) (eq_trans N2 N1) _
+                (BhvStep.nvB_store_trans _ _ _ _ _ _ _ _ Sg1 I (BhvStep.nvB_store_c _ _ _ _ _ _ _ Sg2 I))).
       left. rewrite (Mem.load_store_other _ _ _ _ _ _ Sg2) by (right; left; cbn [size_chunk]; lia).
       rewrite (Mem.load_store_other _ _ _ _ _ _ Sg1) by (right; left; cbn [size_chunk]; lia). reflexivity.
     - gnw HGs g st w Hw Ho Hnw.

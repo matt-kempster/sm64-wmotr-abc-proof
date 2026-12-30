@@ -436,5 +436,5 @@ Lemma open_classes :
   (let vt := NvTab.vt_of NvTab.vt0 nat_tab in
    let c := map (fun x => (NativeSweep.reach "allocate_object"%string (snd x), val_in vt (snd x))) NativeSweep.open_sites in
    let n := fun a b => List.length (filter (fun p => Bool.eqb (fst p) a && Bool.eqb (snd p) b) c) in
-   (n true true, n true false, n false true, n false false)) = (3, 10, 1, 3)%nat.
+   (n true true, n true false, n false true, n false false)) = (3, 9, 0, 2)%nat.
 Proof. vm_compute. reflexivity. Qed.

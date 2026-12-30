@@ -691,7 +691,8 @@ Section Inv.
   Definition PPk (g : mem) : Prop :=
     exists g0, GPo g0 /\ Mem.unchanged_on (fun b o => ~ Rc b o) g0 g /\ Mem.nextblock g = Mem.nextblock g0
       /\ (Mem.load Mint32 g pool (oc + 304) = Mem.load Mint32 g0 pool (oc + 304)
-          \/ Mem.load Mint32 g pool (oc + 304) = Some (Vint (Int.repr WMotRWorld.INTERACT_POLE))).
+          \/ Mem.load Mint32 g pool (oc + 304) = Some (Vint (Int.repr WMotRWorld.INTERACT_POLE)))
+      /\ BhvStep.nvB (fun _ => False) g0 g.
 
   (* THE CANNON'S KINDS (2026-11-09; the trajectory, ObjWorld.can_traj).
      - okA: the start-state ghost GPo is a cannon's only in its start
@@ -1062,20 +1063,22 @@ Section Inv.
     Mem.unchanged_on (fun b o => ~ Rc b o) g g1 -> Mem.nextblock g1 = Mem.nextblock g ->
     (Mem.load Mint32 g1 pool (oc + 304) = Mem.load Mint32 g pool (oc + 304)
      \/ Mem.load Mint32 g1 pool (oc + 304) = Some (Vint (Int.repr WMotRWorld.INTERACT_POLE))) ->
-    PPk g1.
+    BhvStep.nvB (fun _ => False) g g1 -> PPk g1.
   Proof using Type. clear Hgo Hbcc Hpool Hpg Hbg Hps.
-    intros s g g1 Hw Hg U1 N1 D1.
+    intros s g g1 Hw Hg U1 N1 D1 V1.
     assert (Nc : v_s s <> OW.CANS) by (destruct Hw as (Ew & _); rewrite Ew; vm_compute; discriminate).
     assert (B : exists g0, GPo g0 /\ Mem.unchanged_on (fun b o => ~ Rc b o) g0 g /\ Mem.nextblock g = Mem.nextblock g0
                 /\ (Mem.load Mint32 g pool (oc + 304) = Mem.load Mint32 g0 pool (oc + 304)
-                    \/ Mem.load Mint32 g pool (oc + 304) = Some (Vint (Int.repr WMotRWorld.INTERACT_POLE)))).
+                    \/ Mem.load Mint32 g pool (oc + 304) = Some (Vint (Int.repr WMotRWorld.INTERACT_POLE)))
+                /\ BhvStep.nvB (fun _ => False) g0 g).
     { destruct Hg as [(_ & HG) | [(_ & Hp) | [(_ & Es & _) | [(_ & (Es & _) & _) | (_ & Es & _)]]]];
         [ | exact Hp | exfalso; subst s; exact (Nc eq_refl) | exfalso; exact (Nc Es) .. ].
-      exists g. split; [ exact HG | split; [ apply Mem.unchanged_on_refl | split; [ reflexivity | left; reflexivity ] ] ]. }
-    destruct B as (g0 & Hg0 & U0 & N0 & D0).
-    exists g0. split; [ exact Hg0 | split; [ exact (Mem.unchanged_on_trans _ _ _ _ U0 U1) | split ] ].
+      exists g. split; [ exact HG | split; [ apply Mem.unchanged_on_refl | split; [ reflexivity | split; [ left; reflexivity | apply BhvStep.nvB_refl ] ] ] ]. }
+    destruct B as (g0 & Hg0 & U0 & N0 & D0 & V0).
+    exists g0. split; [ exact Hg0 | split; [ exact (Mem.unchanged_on_trans _ _ _ _ U0 U1) | split; [ | split ] ] ].
     - rewrite N1. exact N0.
     - destruct D1 as [D1 | D1]; [ rewrite D1; exact D0 | right; exact D1 ].
+    - apply (BhvStep.nvB_trans _ _ _ _ V0 V1). rewrite N0. apply Ple_refl.
   Qed.
 
   (* a store inside the relaxed cells *)

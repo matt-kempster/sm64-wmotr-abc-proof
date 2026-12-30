@@ -1,6 +1,6 @@
 (* MarioDryRow.v -- the statements of the open row about Mario's own update (HeightFrame.Hobj_turns): *)
 (*   mario_dry     the number execute_mario_action returns, called in his own update, asks for no water particle: none of the bits 32, 64, 256, 4096 *)
-(*   turns_other   the whole updates of the other turn scripts keep the invariant *)
+(*   turns_other   the whole updates of the turn scripts outside done_turns keep the invariant *)
 (* MarioTurnW.turns_nt_of proves TurnRow.turns_nt from the two. *)
 From Coq Require Import ZArith List.
 From compcert Require Import Coqlib Integers Values AST Ctypes Clight ClightBigstep Memory Globalenvs.
@@ -12,6 +12,8 @@ Local Open Scope Z_scope.
 
 (* bhvBubbleParticleSpawner, bhvWaterSplash, bhvShallowWaterWave, bhvShallowWaterSplash: the rows of sParticleTypes whose script is no NativeSpawn.kidc *)
 Definition WAT : Z := 32 + 64 + 256 + 4096.
+(* the turn scripts whose whole update MarioTurnW.turns_nt_of takes from a theorem *)
+Definition done_turns : list ident := [ behavior_data._bhvMario; ObjWorld.WSPL ].
 Section S.
 Variable lp : Clight.program.
 Variables (bm bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
@@ -25,7 +27,7 @@ Definition mario_dry : Prop := forall pool la fl gol gmo bco bcc bnp,
   Genv.find_symbol G object_list_processor._gObjectLists = Some gol -> Genv.find_symbol G object_list_processor._gMarioObject = Some gmo -> Genv.find_symbol G object_list_processor._gCurrentObject = Some bco ->
   Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp ->
   PFB pool la fl gol gmo bco bcc bnp.
-Definition turns_other : Prop := TurnRow.at_syms lp (fun pool la => forall L k id m m', In L ObjLists.nt_rings -> In id TurnTab.turn_scripts -> id <> behavior_data._bhvMario ->
+Definition turns_other : Prop := TurnRow.at_syms lp (fun pool la => forall L k id m m', In L ObjLists.nt_rings -> In id TurnTab.turn_scripts -> ~ In id done_turns ->
   NonTerWalk.FS lp bm bc oc0 SafeB pool la (NonTerWalk.si L) m -> NonTerWalk.at_turn lp pool la m L k id -> NonTerWalk.cou lp m m' ->
   @ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off m' /\ exists rs, ObjWorld.rings m' pool la = Some rs /\ In k (nth L rs [])).
 End S.
