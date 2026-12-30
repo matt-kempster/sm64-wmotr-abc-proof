@@ -189,4 +189,5 @@ proofs/FourRise.v
 proofs/FourBridge.v
 proofs/LandingDispatch.v
 proofs/FourLanding.v
+proofs/PickupWindows.v
 proofs/MainTheorem.v
