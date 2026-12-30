@@ -1,7 +1,8 @@
 (* LoadWind.v -- the winding of a loaded lid or box, from SurfWind.vt: the lid's two triangles face up; a box triangle is *)
 (* level, and faces up exactly when it is the mesh's top, or it is a wall (b = 0, so neither floor nor ceiling).           *)
 From Coq Require Import Reals ZArith Lia List Bool.
-From SM64.Proofs.WMotRRequiresA Require Import WMotRLevel SurfTurn SurfWind SurfVerts SurfObj.
+From SM64.Proofs.WMotRRequiresA Require Import WMotRLevel SquishGap SurfTurn SurfWind SurfVerts SurfObj.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld.
 Import ListNotations.
 Local Open Scope Z_scope.
 Section M.
@@ -44,4 +45,9 @@ End M.
 Lemma lid_ok : forallb (fun k => tri_ok (shf (shorts lid_init)) 4 224 0 0 (Z.of_nat k) && (0 <? mk (shf (shorts lid_init)) 4 (Z.of_nat k))) (seq 0 2) = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma box_ok : forallb (fun k => tri_ok (shf (shorts box_init)) 8 52 52 30 (Z.of_nat k)) (seq 0 12) = true.
+Proof. vm_compute. reflexivity. Qed.
+(* a box at home at scale 2, turned by any yaw: its top is in a floor slab and its underside in a ceiling slab, with a unit to spare *)
+Definition cov (S : slab) (x y z R : Z) : bool :=
+  (s_x0 S <=? x - 1 - R) && (x + 2 + R <=? s_x1 S) && (s_z0 S <=? z - 1 - R) && (z + 2 + R <=? s_z1 S) && (s_y0 S <=? y - 1) && (y + 1 <=? s_y1 S).
+Lemma box_cov : forallb (fun p => let '(x, y, z) := p in existsb (fun S => cov S x (y + 104) z 104) dyn_floors && existsb (fun S => cov S x (y + 60) z 104) dyn_ceils) ObjWorld.box_xyz = true.
 Proof. vm_compute. reflexivity. Qed.
