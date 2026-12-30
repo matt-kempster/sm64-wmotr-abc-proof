@@ -231,10 +231,10 @@ Proof.
     pose proof (fr_valid _ _ _ _ Fc VVm) as VV2.
     repeat match goal with K : Mem.load _ m2 _ _ = _ |- _ => first [ constr_eq K LO2; fail 1 | constr_eq K LC2; fail 1 | clear K ] end.
     clear S2. forget. stp. stp. lv. lv. pcast. callee (f_tov F2) mt EV.
-    apply (transform_run ge Hcenv Ob oo Hoo SinO (f_rot F2) (f_bld F2) (f_scl F2) bco Sco coO m2 _ mt _ V C B 0 len sh nv s c) in EV as (F3 & LC3 & VT & BT & (Y & SY & HY) & (g & VBs));
+    apply (transform_run ge Hcenv Ob oo Hoo SinO (f_rot F2) (f_bld F2) (f_scl F2) bco Sco coO m2 _ mt _ V C B 0 len sh nv s c) in EV as (F3 & LC3 & VT & BT & (Y & SY & HY) & (gt & VBs));
       [ | exact Hs | exact Hnv | exact Hc | exact H4 | exact H5 | exact P20 | exact M1 | discriminate | exact P21 | exact M5 | congruence | congruence | exact BO | exact NBV | exact NBC | exact VC | exact NcoV | exact NcoC
         | exact SinL | exact DT2 | exact LC2 | exact LO2 | exact SC2 | exact XF2 | exact Sn2 | exact VV2 ].
-    set (U := YU sh nv s c (Y, g)).
+    set (U := YU sh nv s c (Y, gt)).
     assert (HUt : forall i x y z, 0 <= i < nv -> s16 x -> s16 y -> s16 z -> vat mt V i x y z -> U i x y z).
     { intros i x y z Hi0 Sx' Sy' Sz' (Lx & Ly & Lz).
       assert (Ry : forall p q, Int.repr p = Int.repr q -> s16 p -> s16 q -> p = q) by (intros p q E Sp Sq; apply (f_equal Int.signed) in E; unfold s16 in *; rewrite !Int.signed_repr in E by (change Int.min_signed with (-2147483648); change Int.max_signed with 2147483647; lia); exact E).
@@ -297,7 +297,7 @@ Proof.
       stp. stp. stp. lv. intros v12 E12. change (Mem.load Mint32 mm C 0 = Some v12) in E12. rewrite LC' in E12. injection E12 as <-. evs.
       stp. stp. intros v13 E13. rewrite (Ptrofs.unsigned_repr d2 P12), LT in E13. injection E13 as <-. evs.
       stp. change (negb (Int.eq (Int.repr 65) (Int.repr 65))) with false. evs. stp.
-      split; [ reflexivity | right; split; [ reflexivity | exists n', a', (Y, g); exact (conj Ha' (conj G' (conj BT' AD'))) ] ]. }
+      split; [ reflexivity | right; split; [ reflexivity | exists n', a', (Y, gt); exact (conj Ha' (conj G' (conj BT' AD'))) ] ]. }
   clear S1 m1. intros o Lx mm (-> & Hd). forget. clear Lx.
   (* the visibility flag *)
   assert (LOe : Mem.load Mint32 mm bco 0 = Some (Vptr Ob (Ptrofs.repr oo))).

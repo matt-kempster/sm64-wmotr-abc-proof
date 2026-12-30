@@ -565,6 +565,7 @@ proofs/WMotRRequiresA/LidHold.v
 proofs/WMotRRequiresA/Unwired/LidCensus.v
 proofs/WMotRRequiresA/Unwired/LoadLow.v
 proofs/WMotRRequiresA/Unwired/LoadFlip.v
+proofs/WMotRRequiresA/Unwired/LoadWind.v
 proofs/WMotRRequiresA/Unwired/FlatHit.v
 proofs/WMotRRequiresA/Unwired/LoadFloor.v
 proofs/WMotRRequiresA/Unwired/ChildLow.v

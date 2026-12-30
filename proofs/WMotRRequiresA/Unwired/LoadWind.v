@@ -41,7 +41,7 @@ Proof.
   destruct (Z.ltb_spec 0 (mk k)) as [P | P]; destruct (Z.ltb_spec 0 K) as [Q | Q]; try reflexivity; [ specialize (Up P) | specialize (Dn ltac:(lia)) ]; lia.
 Qed.
 End M.
-Lemma lid_ok : forallb (fun k => tri_ok (shf (shorts lid_init)) 4 223 0 1 (Z.of_nat k) && (0 <? mk (shf (shorts lid_init)) 4 (Z.of_nat k))) (seq 0 2) = true.
+Lemma lid_ok : forallb (fun k => tri_ok (shf (shorts lid_init)) 4 224 0 0 (Z.of_nat k) && (0 <? mk (shf (shorts lid_init)) 4 (Z.of_nat k))) (seq 0 2) = true.
 Proof. vm_compute. reflexivity. Qed.
-Lemma box_ok : forallb (fun k => tri_ok (shf (shorts box_init)) 8 52 52 0 (Z.of_nat k)) (seq 0 12) = true.
+Lemma box_ok : forallb (fun k => tri_ok (shf (shorts box_init)) 8 52 52 30 (Z.of_nat k)) (seq 0 12) = true.
 Proof. vm_compute. reflexivity. Qed.

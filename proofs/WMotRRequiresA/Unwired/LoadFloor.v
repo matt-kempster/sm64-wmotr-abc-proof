@@ -63,9 +63,9 @@ Proof.
   unfold cov in Q. repeat (apply andb_prop in Q as (Q & ?)). repeat match goal with H : (_ <=? _) = true |- _ => apply Z.leb_le in H end.
   pose proof (lid_idx k Hk 0 ltac:(lia)) as J1. pose proof (lid_idx k Hk 1 ltac:(lia)) as J2. pose proof (lid_idx k Hk 2 ltac:(lia)) as J3. rewrite Z.add_0_r in J1.
   set (i1 := LID (2 + 3 * 4 + (2 + 3 * k))) in *. set (i2 := LID (2 + 3 * 4 + (2 + (3 * k + 1)))) in *. set (i3 := LID (2 + 3 * 4 + (2 + (3 * k + 2)))) in *. clearbody i1 i2 i3.
-  assert (V : forall i a b d, 0 <= i < 4 -> YU LID 4 1 c Y i a b d -> x - RCH <= a <= x + 201 + RCH /\ z - RCH <= d <= z + 1 + RCH /\ b = Y /\ y - 15 <= b <= y
+  assert (V : forall i a b d, 0 <= i < 4 -> YU LID 4 1 c Y i a b d -> x - RCH <= a <= x + 201 + RCH /\ z - RCH <= d <= z + 1 + RCH /\ b = fst Y /\ y - 15 <= b <= y
     /\ c 0 - RCH <= a <= c 0 + 1 + RCH).
-  { intros i a b d Hi (F & G). specialize (F ltac:(lia) lid_flat). destruct (G ltac:(lia)) as (Ga & Gb & Gd). pose proof (rch_le i Hi) as R. pose proof (lid_flat i Hi) as Fl. rewrite Fl in Gb. lia. }
+  { intros i a b d Hi (F & G). specialize (F ltac:(lia) lid_flat). destruct (G ltac:(lia)) as ((Ga & Gb & Gd) & _). pose proof (rch_le i Hi) as R. pose proof (lid_flat i Hi) as Fl. rewrite Fl in Gb. lia. }
   destruct (V _ _ _ _ J1 U1) as (A1 & D1 & E1 & F1 & P1). destruct (V _ _ _ _ J2 U2) as (A2 & D2 & E2 & F2 & P2). destruct (V _ _ _ _ J3 U3) as (A3 & D3 & E3 & F3 & P3). clear V U1 U2 U3.
   assert (Ka : ka t = 0) by (unfold ka; rewrite E1, E2, E3; ring). assert (Kc : kc t = 0) by (unfold kc; rewrite E1, E2, E3; ring).
   assert (Kb : B22 (kb t)) by (unfold kb; apply (cross_22 897); lia).
