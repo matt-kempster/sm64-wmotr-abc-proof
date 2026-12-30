@@ -2,6 +2,8 @@
 
 Can Mario break the box and take its star with less than one A press?
 
+**[Remote sliding and vertical speed](docs/variable-lift.md)** The JP game launches from two supplied landings above the slope, but the grounded update clears any incoming lift. Changing the initial vertical speed in the calculator still leaves no entry at the 164 scheduled timings. [A possible Wii VC rounding difference](instrumentation/fast-reset/lift41cast.md) can flip the 100-unit departure test in either direction on floor 1541. It leaves the 164 results unchanged. Neither threshold example has a controller approach.
+
 **[41 early rebound cuboids on 1601 and 1606](docs/rebound19.md).** All 41 have calculated continuations to box-star geometry. No ordinary entry survives the 164 timing cases under the stated assumptions. The supplied JP pickup on 1601 still needs a controller approach.
 
 **[Which steering actions keep speed?](docs/yaw-costs.md)** A single ordinary ground slide cannot produce exactly +20560 on the fixed 13-turn return from −7498. Twelve other angles in the movement bin pass a table check. New JP comparisons show how the last airborne stick can shift a neutral landing by 70.719 X units without changing facing, although wall 735 still blocks Z travel. The [angle calculator](docs/yaw-costs.py) checks other fixed orders.
