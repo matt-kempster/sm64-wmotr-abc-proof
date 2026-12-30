@@ -3,10 +3,8 @@ From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight Memory Maps Globalenvs Errors.
 From SM64.Generated Require level_update mario object_list_processor interaction.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve CensusV2 AGates MWFReal HeightInvariant WMotRWorld NoAImpliesNoFlyLinked.
-From SM64.Proofs Require Import Generic.ClosedMem.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import PermTab.
-From SM64.Proofs.WMotRRequiresA Require Import FfWorld RenderKeep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import BuddyPhi.
+From SM64.Proofs Require Import Generic.ClosedMem Generic.PermTab.
+From SM64.Proofs.WMotRRequiresA Require Import FfWorld RenderKeep BuddyPhi.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ClearKeep ObjWorld PlatformKeep LidHold AudioInv SpawnPc StHole ObjExit.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -116,5 +114,5 @@ Proof.
     + rewrite S in L. exact (Nt v L).
     + rewrite A2 in L. injection L as <-. vm_compute. reflexivity.
   - split; [ exact P2 | split; [ exact (tk_ad M A) | split; [ exact I | split; [ exact (phiw_surf_apart lp bm _ m2 P2) | exact Ow2 ] ] ] ].
-Admitted.
+Qed.
 End TALK.
