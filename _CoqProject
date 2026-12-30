@@ -76,6 +76,7 @@ proofs/Generic/ClosedMem.v
 proofs/Generic/ClightClosed.v
 proofs/Generic/ClosedFrame.v
 proofs/Generic/PermWalk.v
+proofs/Generic/PermTab.v
 proofs/Generic/MaxPerm.v
 proofs/Generic/UnusedParam.v
 
@@ -799,6 +800,7 @@ proofs/WMotRRequiresA/MarioOwn.v
 proofs/WMotRRequiresA/MarioCopyOw.v
 proofs/WMotRRequiresA/MarioGhost.v
 proofs/WMotRRequiresA/MarioCouV.v
+proofs/WMotRRequiresA/CouPerm.v
 proofs/WMotRRequiresA/MarioSpawn.v
 proofs/WMotRRequiresA/MarioUpd.v
 proofs/WMotRRequiresA/Unwired/PfDry.v
