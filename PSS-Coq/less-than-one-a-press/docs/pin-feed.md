@@ -1,5 +1,7 @@
 # Can floor 982 deliver the shifted landing?
 
+**[Two independent problems with the 1591 flight](flight1591.md)** The ordinary approach to 1597 fails the height test. Supplying the later bounce allows a fast enough turn, but the forward and backward position ranges are already separate after 26 movements.
+
 **[Fourteen elevated rebounds](rebound14.md)** None of the 4,225 distinct supplied states that reached the box’s hit area in the aligned search passed the ordinary takeoff test. The forward search finds different candidates on 1597, 1599 and 1601.
 
 **[Floor 1244 follow-up](climb1244.md)** The +282.200 estimate below already grants the full slope boost. At the recorded velocity the best hypothetical slide gives +273.650. A first-update takeoff anywhere on 1244 with at most one ordinary rebound also falls short of both height requirements. The earlier height screen below allows an extra supported quarter.

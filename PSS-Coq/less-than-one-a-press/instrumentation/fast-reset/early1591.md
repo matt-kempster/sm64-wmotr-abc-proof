@@ -1,5 +1,7 @@
 # What happens immediately after 1591?
 
+**[Follow-up with the bidirectional calculator](../../docs/flight1591.md)** The position ranges separate even when we allow continuous steering in the ordinary flight model. The sampled trials below illustrate how Mario can make the turn and still miss.
+
 **Mario can clear 1591 and still make the turn. Every tested freefall that kept the target speed and facing to the right height overshot the corner.** This is a forward calculator search from one supplied rebound in the [fourteen-floor study](../../docs/rebound14.md). It does not establish a controller route or exclude all steering sequences.
 
 ## Clearing the first wall
@@ -10,7 +12,7 @@ Subsequent wall contacts narrow the options. On the 33-choice search, 1,593 of t
 
 ## The timing problem
 
-From this bounce the [freefall target](pin_feed_inverse.md) needs a landing on movement 35, quarter two. The neighboring quarters give unsnapped Y −1936.32 and −1973.82, outside the accepted range −1965…−1940. Quarter two gives −1955.07. On the finest search one branch passed 95.12 horizontal units from (1500, −2776) at timer 32. Mario was still at Y −1767.57 with the slide timer running. The close pass and the best later approach came from different input histories.
+Counting the bounce as movement one, the [freefall target](pin_feed_inverse.md) needs a landing on movement 35, quarter two. This is movement 34 after the bounce. The neighboring quarters give unsnapped Y −1936.32 and −1973.82, outside the accepted range −1965…−1940. Quarter two gives −1955.07. On the finest search one branch passed 95.12 horizontal units from (1500, −2776) at timer 32. Mario was still at Y −1767.57 with the slide timer running. The close pass and the best later approach came from different input histories.
 
 | Full-strength choices per movement | Freefall samples passing the final speed, yaw and sideways checks | Furthest positive Z among those samples | Nearest to (1500, −2776) | Landings there |
 |---:|---:|---:|---:|---:|

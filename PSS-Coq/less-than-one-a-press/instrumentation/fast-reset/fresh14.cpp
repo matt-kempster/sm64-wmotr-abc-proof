@@ -549,6 +549,7 @@ void scan(int id,int density,Row &s){
         }
     }
 }
+#ifndef PSS_FRESH14_LIBRARY
 int main(int argc,char**argv){
     if(argc==2){setup();allContacts(argv[1]);return 0;}
     if(argc==3&&string(argv[2])=="crest"){setup();allContacts(argv[1],true);return 0;}
@@ -590,3 +591,4 @@ int main(int argc,char**argv){
         printf(" dir %d i%d n%d q%d at",e.dir,e.b.age,e.b.n,e.b.q);e.rebound.print();puts("");
     }
 }
+#endif

@@ -1,5 +1,7 @@
 # Can one of the fourteen high rebounds feed Rory’s corner?
 
+**[Follow-up on 1597 and 1591](flight1591.md)** The third-update openings below closed once we checked the preceding floor and launch height. The 1591 flight also fails the two-way position check for the current 1541 landing. The six direct transfers from 1597 still deserve a separate check.
+
 **We found three ways to finish the flight from a supplied bounce. None of the 4,225 distinct bounce states that worked in the calculator connected to an ordinary takeoff under the tested conditions.** The upper-road starts that survived a separate test are on 1597, 1599 and 1601. Floor 1597 is the best place to keep looking, specifically for a transfer to freefall.
 
 This is a search for a 0.5× route with A already held. It uses the [aligned target on 1541](../instrumentation/fast-reset/pin_feed_actions.md) and the [earlier inverse timings](../instrumentation/fast-reset/pin_feed_inverse.md). The test ends at geometric overlap with the box. It doesn't run object interactions, prove a pickup or provide controller access to the supplied starts. There was no new emulator run.
@@ -79,6 +81,6 @@ I also checked the approach to those seven first rebounds. Launching just one or
 
 The other end is open too. From the seven supplied launches, 44,392 of 338,432 sampled steering schedules transferred to freefall. None landed on 1541 with the tested continuations. This counts schedules, including repeats. The search varied two constant steering directions and the time of the change, then tried five freefall directions. A different sequence of inputs or an action change can give a different result.
 
-**Next test.** Check the +309.850 approach on air update three, quarters one and two, against actual launch edges. In parallel, require a concrete 1591 → freefall → 1541 flight before investing in a long controller search. The projected floor 982 returns don't currently feed this chain.
+**Follow-up completed.** The [combined test](flight1591.md) rules out those two quarters under the ordinary takeoff assumptions. It also finds a separate obstacle after the 1591 rebound. The projected floor 982 returns don't currently feed this chain.
 
 The selected PSS discipline audit passed for `pss_speed_boundary` and `rebound14_checked`, with all 148 modules connected and only the allowed foundations. The numeric search results are calculator evidence.
