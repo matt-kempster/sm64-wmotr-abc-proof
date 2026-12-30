@@ -5,7 +5,7 @@ From SM64.Generated Require surface_load surface_collision mario level_update ob
 From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange FloorExec FfWorld AnimData AnimWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
-From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfXf SurfTov SurfObj SurfLocm SurfWhich SurfPut SurfAdds.
+From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfXf SurfTov SurfObj SurfLocm SurfWhich SurfFull SurfPut SurfAdds LidSurf.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LoadWff LoadData LidLoad.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -38,14 +38,14 @@ Hypothesis L : lst ge P no so bnp bsp bna bsa bdp lo m n a.
 Hypothesis Gr : grew ge P no so bnp bsp bna bsa bdp lo (SurfLocm.Sl Ob oo) m m1 n n' a a' obj c.
 
 Lemma Gl : forall x b, Genv.find_symbol ge x = Some b -> b <> P.
-Proof using PG. intros x b S ->. pose proof (Genv.genv_symb_range _ _ S) as R. unfold Plt, Ple in *. lia. Qed.
+Proof using All. intros x b S ->. pose proof (Genv.genv_symb_range _ _ S) as R. unfold Plt, Ple in *. lia. Qed.
 Lemma NXP : forall z, ~ SurfLocm.Sl Ob oo P z.
-Proof using PG Sob. intros z I. pose proof (Gl _ _ Sob) as N. unfold SurfLocm.Sl, SurfLocm.Sq, Fxf, rng in I. destruct I as [[(E & _) | (E & _)] | [(E & _) | (E & _)]]; congruence. Qed.
+Proof using All. intros z I. pose proof (Gl _ _ Sob) as N. unfold SurfLocm.Sl, SurfLocm.Sq, Fxf, rng in I. destruct I as [[(E & _) | (E & _)] | [(E & _) | (E & _)]]; congruence. Qed.
 
 (* the footprint names five blocks *)
 Lemma foot_b : forall b z, SurfObj.Fld P no so bna bsa bdp lo n n' a a' b z \/ SurfLocm.Sl Ob oo b z ->
   b = bna \/ b = bsa \/ b = bdp \/ b = P \/ (b = Ob /\ (oo + 2 <= z < oo + 4 \/ oo + 80 <= z < oo + 84 \/ oo + 412 <= z < oo + 416 \/ oo + 540 <= z < oo + 604)).
-Proof using.
+Proof using All.
   intros b z [F | F].
   - unfold SurfObj.Fld, rng in F. destruct F as [(-> & _) | [(-> & _) | [(-> & _) | [(k & _ & -> & _) | [(-> & _) | (-> & _)]]]]]; tauto.
   - unfold SurfLocm.Sl, SurfLocm.Sq, Fxf, rng in F. do 4 right. destruct F as [[(-> & F) | (-> & F)] | [(-> & F) | (-> & F)]]; (split; [ reflexivity | lia ]).
@@ -54,7 +54,7 @@ Lemma ld_eq : forall ch b z, Mem.valid_block m b -> b <> P -> b <> bna -> b <> b
   (b = Ob -> z + size_chunk ch <= oo + 2 \/ (oo + 4 <= z /\ z + size_chunk ch <= oo + 80) \/ (oo + 84 <= z /\ z + size_chunk ch <= oo + 412)
      \/ (oo + 416 <= z /\ z + size_chunk ch <= oo + 540) \/ oo + 604 <= z) ->
   Mem.load ch m1 b z = Mem.load ch m b z.
-Proof using Gr.
+Proof using All.
   intros ch b z V N1 N2 N3 N4 N5. pose proof (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) as (_ & U).
   apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U V). intros i Hi. split; [ exact V | ]. intros F. apply foot_b in F.
   destruct F as [F | [F | [F | [F | (F & D)]]]]; try congruence. specialize (N5 F). lia.
@@ -62,7 +62,7 @@ Qed.
 Lemma sym_ld : forall x b ch z, Ple (Genv.genv_next ge) (Mem.nextblock m) -> Genv.find_symbol ge x = Some b ->
   forallb (fun y => negb (Pos.eqb x y)) [SL._gSurfaceNodesAllocated; SL._gSurfacesAllocated; SL._gDynamicSurfacePartition; object_list_processor._gObjectPool] = true ->
   Mem.load ch m1 b z = Mem.load ch m b z.
-Proof using Gr PG Sna Ssa Sdp Sob.
+Proof using All.
   intros x b ch z V S E. cbn [forallb] in E. rewrite !andb_true_iff in E. destruct E as (E1 & E2 & E3 & E4 & _).
   assert (D : forall y b', negb (Pos.eqb x y) = true -> Genv.find_symbol ge y = Some b' -> b <> b').
   { intros y b' Ne S' <-. rewrite (Genv.genv_vars_inj _ _ _ S S'), Pos.eqb_refl in Ne. discriminate Ne. }
@@ -73,14 +73,14 @@ Qed.
 (* a range off both pools *)
 Lemma apart_pools : forall ab z k b o, buf_pool ge m -> Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab -> In (z, k) ab_ptrs ->
   Mem.load Mint32 m ab z = Some (Vptr b o) -> b <> P \/ (Ptrofs.unsigned o + k <= N0 \/ N0 + 56000 <= Ptrofs.unsigned o) /\ (Ptrofs.unsigned o + k <= S0 \/ S0 + 110400 <= Ptrofs.unsigned o).
-Proof using Snp Ssp L.
+Proof using All.
   intros ab z k b o B Sa I Lb.
   pose proof (B ab z k b o _ _ bsp P so Sa I Lb (or_introl eq_refl) Ssp (l_sp _ _ _ _ _ _ _ _ _ _ _ _ _ L)) as K1.
   pose proof (B ab z k b o _ _ bnp P no Sa I Lb (or_intror (or_introl eq_refl)) Snp (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ L)) as K2.
   unfold apart_rg in *. destruct K1 as [K1 | K1]; [ left; exact K1 | ]. destruct K2 as [K2 | K2]; [ left; exact K2 | right; split; lia ].
 Qed.
 Lemma rl_off : forall d, buf_pool ge m -> ffw_facts ge bm m d -> pool_off P no so (ff_rl_of bm d).
-Proof using Snp Ssp L PG.
+Proof using All.
   intros d B F b o s I. rewrite ffw_rregs in I. cbn [In] in I.
   repeat (destruct I as [E | I]; [ injection E as <- <- <- | ]); [ .. | destruct I ];
     first [ exact (apart_pools _ 8 BUFSZ _ _ B (ff_S5 _ _ _ _ F) (or_intror (or_introl eq_refl)) (ff_Lb _ _ _ _ F))
@@ -88,7 +88,7 @@ Proof using Snp Ssp L PG.
 Qed.
 Lemma treg_off : forall ab bt ot, buf_pool ge m -> Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab ->
   Mem.load Mint32 m ab 0 = Some (Vptr bt ot) -> pool_off P no so (treg bt ot).
-Proof using Snp Ssp L.
+Proof using All.
   intros ab bt ot B Sa Lb b o s I. destruct I as [E | []]. injection E as <- <- <-.
   exact (apart_pools _ 0 TABSZ _ _ B Sa (or_introl eq_refl) Lb).
 Qed.
@@ -96,22 +96,32 @@ Qed.
 (* the lists after the load *)
 Lemma lists1 : forall hd, part_head ge m1 hd -> exists ns ss, nl P no m1 hd ns ss
   /\ forall s, on_list m1 hd s -> exists i, 0 <= i < 2300 /\ s = Vptr P (Ptrofs.repr (S0 + 48 * i)).
-Proof using LY Gr Ha.
+Proof using All.
   intros hd (id & bp & o & Hi & Hs & Lh). pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) as St.
   destruct (l_ok _ _ _ _ _ _ _ _ _ _ _ _ _ St id bp _ hd (conj Hi Hs) Lh) as (ns & ss & K & _ & J). exists ns, ss. split; [ exact K | ].
   intros s O. destruct (J _ (on_nl _ _ (lay0 no so LY) _ _ _ _ K _ O)) as (i & Hj & E). exists i. split; [ lia | exact E ].
 Qed.
 Theorem part_off1 : forall vs, pool_off P no so vs -> part_off ge m1 vs.
-Proof using LY Gr Ha.
+Proof using All.
   intros vs PO hd H. pose proof (l_vP _ _ _ _ _ _ _ _ _ _ _ _ _ (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr)) as V1.
   destruct (lists1 hd H) as (ns & ss & K & J). split; [ exact (nl_off P no so LY vs hd ns ss m1 PO V1 K) | ].
   intros b o O. destruct (J _ O) as (i & Hi & E). injection E as -> ->. exact (slot_roff P no so LY vs i PO Hi).
 Qed.
 Theorem tab_apart1 : forall b, b <> P -> tab_apart ge m1 b.
-Proof using LY Gr Ha.
+Proof using All.
   intros b N hd H. pose proof (l_vP _ _ _ _ _ _ _ _ _ _ _ _ _ (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr)) as V1.
   destruct (lists1 hd H) as (ns & ss & K & J). split; [ exact (nl_wf P no so LY (fun b' => b' = b) hd ns ss m1 (fun E => N (eq_sym E)) V1 K) | ].
   intros b1 o O. destruct (J _ O) as (i & _ & E). injection E as -> _. congruence.
+Qed.
+Theorem tab_load : forall ab bt ot, buf_pool ge m -> Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab ->
+  Mem.load Mint32 m ab 0 = Some (Vptr bt ot) -> tab_off ge m1 bt ot.
+Proof using All. intros ab bt ot B Sa Lb. exact (part_off1 _ (treg_off ab bt ot B Sa Lb)). Qed.
+Theorem buf_load : Ple (Genv.genv_next ge) (Mem.nextblock m) -> buf_pool ge m -> buf_pool ge m1.
+Proof using All.
+  intros V. apply buf_pool_same.
+  - intros b S z _. exact (sym_ld _ _ _ _ V S eq_refl).
+  - intros id k bs I S. unfold cam_pools in I. cbn [In] in I.
+    repeat (destruct I as [E | I]; [ injection E as <- <-; exact (sym_ld _ _ _ _ V S eq_refl) | ]). destruct I.
 Qed.
 
 Hypothesis Ad : adds ge P no so bdp Tv m m1 a a'.
