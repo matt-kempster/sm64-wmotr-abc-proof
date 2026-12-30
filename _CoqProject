@@ -659,6 +659,7 @@ proofs/WMotRRequiresA/BuddyUpd.v
 proofs/WMotRRequiresA/BuddyEnv.v
 proofs/WMotRRequiresA/BuddyFit.v
 proofs/WMotRRequiresA/BuddyPhi.v
+proofs/WMotRRequiresA/BuddyTurn.v
 proofs/WMotRRequiresA/EnvUnl.v
 proofs/WMotRRequiresA/EnvStage.v
 proofs/WMotRRequiresA/Unwired/ListKeep.v
