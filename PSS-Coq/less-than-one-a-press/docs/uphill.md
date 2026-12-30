@@ -1,6 +1,28 @@
 # Can Mario punch back up the slide?
 
-**We can climb the tunnel with one jump kick and repeated wall contacts.** Two controller replays with inherited A get from the broken box to floor 1409 with its star still waiting. Both use the established castle setup and Kieran’s opening. From the PSS window warp onward they use only controller inputs in the JP game model. Neither demonstrates a climb to the top or a return pickup.
+**Mario can climb 640.390 units after breaking the box.** A single jump kick followed by repeated wall contacts carries him to the turn from 783 to 1067. His star is still waiting when he rolls back. The controller routes use the established castle setup and Kieran’s opening. From the PSS entry onward they use only controller inputs, with A already held. Continuing to the top and collecting the star on a return visit remain open.
+
+## Turning the corner on 1409
+
+The earlier butt slide lost the wall just as Mario reached 1409. The change that fixed it happens **142 updates earlier**, at the end of floor 1389. On sample 6408, aim the raw stick at (−113, −77). Mario misses the wall for one update. That puts him at yaw +15587 instead of +16099 as the alternating contacts start. On 6549 and 6550, use (−119, −21) and (−116, +35). Mario reaches 1409 facing +16099 with slide yaw +32483. He is looking directly into the wall while travelling along it.
+
+With (64, 121) through 6598 and (17, 66) from 6599 through 6698, Mario holds the alignment across 784 and 783. The lighter input changes how far he moves on each quarter-step. It times the first contact with 1067 for the fourth quarter, the one that decides the final wall result. A small timing difference can move that hit to the third quarter, leaving no final hit. The earlier straight climb and the first bend are described below.
+
+| Sample | Wall contacts in order | Stored slide X, Z | Result |
+| --- | --- | --- | --- |
+| 6550 | 784 four times | +0.110, −3.998 | Start the sustained climb on 1409 |
+| 6574 | 783 four times | +0.110, −3.998 | Same direction on the adjoining triangle |
+| 6699 | 783 three times, then 1067 | +1.716, −3.613 | First hit on the new wall |
+| 6700 | 1067 four times | 0, −4 | The second reflection removes the eastward component |
+| 6701 | None | −0.209, −2.895 | Mario starts separating from the wall |
+| 6703 | None | −0.519, −0.695 | Highest observed point at (−5873.668, −3941.066, −2619.040) |
+| 6704 | None | −0.714, +0.401 | Movement reverses downhill |
+
+The climb lasts 2,246 uphill updates from the landing on 4457. The new peak is 47.469 higher than the first two recorded approaches. It is the best result from the tested inputs, including 18,144 five-update continuations on the chosen approach. We have no proof that this is the highest point achievable.
+
+**Why it stops.** Wall 1067 runs east by 137 for every 563 units uphill along Z. Wall 783 moves east by just 23 for every 832. The [stick check](../instrumentation/fast-reset/bend_sticks.py) tries all 65,536 raw stick pairs from each of two fixed states in the JP model, with A held and other buttons up. From the recorded 6699 state every pair keeps the final wall on 6700, but at best leaves +0.018408 stored X. From the recorded 6700 state **zero** pairs keep the final wall on 6701. Even the best X is −0.008760. These are [two separate scans](../instrumentation/fast-reset/bend_sticks.csv), so the second result applies to the recorded reflection, not every outcome of the first scan. A different approach to 1067 or an action change before it remains open.
+
+**Video check.** The local `build/pss-tyler/uphill-film/PSS-Wall-Climb.mp4` plays continuously at 30 fps with game audio and an input overlay. It starts with the existing JP level-select setup for the course entry. The opening footage is shared with the previous T11 pass. Overlapping captures match at the joins. On the final JP emulator pass, action, X/Y/Z, facing and signed speed agree with the model for all 6,700 samples from 34 through 6733. The floor, wall, slide-vector and star observations come from the matched JP model. The silent `PSS-Bend-Detail.mp4` plays the last bend at 1/15 speed.
 
 ## Where the B press helps
 
@@ -35,15 +57,23 @@ On the dry inclines here, `mario.c` sets `INPUT_ABOVE_SLIDE`. Because PSS uses s
 
 [Uphill.v](../proofs/Uphill.v) checks the 0.9 and minimum-four calculation in both JP and US generated Clight, the straight-wall angles and the neutral slide arithmetic on seven triangles (including neighboring 778). It also checks the transverse slope term on 1409 and proves the first run's next X steering operation stays negative for every normalized stick magnitude and lateral sine. These checks assume the specified incoming velocities. They do not establish continued contact, a universal obstruction at 1409 or an unlimited climb. The controller evidence is JP only.
 
-Floor 1393 is still 931.536 higher than either recorded arrival on 1409. The [working prepared return](two-visits.md) lands there at +257.650. We have yet to reach that height with the needed motion and a fresh launch, or find a different way back to the waiting star.
+For the recorded 6700 vector (0, −4), the new `bend_ok` proof covers both components of the stick rotation, renormalization, slope and friction. Floor 1409 contributes about −0.209189 to X. For every input in the normalized stick bounds, the resulting X velocity before any new wall correction is strictly negative. This explains why changing the stick on 6701 cannot accelerate Mario toward the receding wall. The proof takes the vector and ordinary slide calculation as inputs. It does not assert that all 6700 vectors equal (0, −4).
+
+The [interval calculator](../instrumentation/fast-reset/bend_clearance.py) also screens the range covering **all** tested 6700 vectors from the fixed 6699 state, including the slightly positive ones. With the ordinary 1409 slide, loss in [0.95, 1.01], slope contributions in [−0.210, −0.207] and [1.10, 1.11], ground normal Y in [0.98, 1] and no intervening correction, it bounds the next X velocity above by +0.019621 while Z is at most −2.543. The minimum estimated distance to the 1066/1067 plane is 50.116 at the first quarter-step and 50.540 at the fourth, outside the 50-unit contact radius. Those are the only static wall candidates in the checked window. This wider exclusion is a conditional calculation, separate from the Rocq result. The most useful change is at or before the **first** 1067 hit, aiming to come off the second reflection with more eastward velocity.
+
+Floor 1393 is still 884.066 higher than the new peak. The [working prepared return](two-visits.md) lands there at +257.650. We have yet to reach that height with the needed motion and a fresh launch, or find a different way back to the waiting star.
 
 ## Reproduce
 
-[Replay script](../instrumentation/fast-reset/uphill.py) · [selected stomach-slide observations](../instrumentation/fast-reset/uphill.csv) · [butt-slide controller inputs](../instrumentation/fast-reset/uphill_butt.csv). The button column omits inherited A. Run from the PSS project with the existing JP setup.
+[Replay script](../instrumentation/fast-reset/uphill.py) · [selected stomach-slide observations](../instrumentation/fast-reset/uphill.csv) · [butt-slide controller inputs](../instrumentation/fast-reset/uphill_butt.csv). The [extended replay](../instrumentation/fast-reset/uphill_bend.py) uses the butt-slide sequence through 6407, then [these inputs](../instrumentation/fast-reset/uphill_bend.csv) and checks [this trace](../instrumentation/fast-reset/uphill_bend_trace.csv). The input files omit inherited A. The trace includes it. Run from the PSS project with the existing JP setup.
 
 ```powershell
 $py = '../../SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.exe'
 & $py -B instrumentation/fast-reset/uphill.py ../../../build/pss-tyler/into1044/fast44.m64
+& $py -B instrumentation/fast-reset/uphill_bend.py ../../../build/pss-tyler/into1044/fast44.m64
+& $py -B instrumentation/fast-reset/bend_sticks.py ../../../build/pss-tyler/into1044/fast44.m64 --grid-only
+& $py -B instrumentation/fast-reset/bend_sticks.py ../../../build/pss-tyler/into1044/fast44.m64
+& $py -B instrumentation/fast-reset/bend_clearance.py ../../../build/pss-tyler/corner-study/surfaces
 ```
 
 The selected audit passed the build, proof-hole, link, assumption and integration checks (187/187 modules at this revision).
