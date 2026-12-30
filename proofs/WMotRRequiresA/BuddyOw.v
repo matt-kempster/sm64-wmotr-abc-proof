@@ -200,7 +200,7 @@ Proof.
   - intros gmo S H k Hk L i Hi. rewrite (Gl _ gmo S ltac:(vm_compute; discriminate)) in L. destruct (H k Hk L i Hi) as (v & Lv & Sv). exists v. split; [ | exact Sv ].
     rewrite <- Lv, <- !Z.add_assoc. change ObjVmSwap.OW.O_COLLS with 120. apply LP; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ].
   - intros gmo _. apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. change OW.O_COLLS with 120. apply LP; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ].
-  - intros k. apply LP; [ vm_compute; discriminate | vm_compute; discriminate | right; left; vm_compute; discriminate ].
+  - intros k. split; [ | split ]; (apply LP; [ vm_compute; discriminate | vm_compute; discriminate | right; left; vm_compute; discriminate ]).
   - intros k _. apply LP; [ vm_compute; discriminate | vm_compute; discriminate | right; left; vm_compute; discriminate ].
 Qed.
 
