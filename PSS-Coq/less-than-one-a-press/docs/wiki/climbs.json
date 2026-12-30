@@ -1,0 +1,109 @@
+[
+  {
+    "id": "w784",
+    "title": "Back beside the charging rail at 784",
+    "author": "Pip",
+    "group": "finish",
+    "verdict": "reachable",
+    "intro": "Keep A lit after the box breaks. Give Mario one extra step on 4447 with the stick at (72, 30), then press B on 4448. Watch how he lands. You want him on his stomach, sliding uphill.",
+    "need": "Stop at sample 6400. You’re beside wall 784 on floor 1389, facing +16099. If Mario were in freefall here, even a small downhill movement could put his feet above the road while the game checks for a ledge.",
+    "found": "The controller gets him to X −5893.846, Y −4028.622, Z −1820.446 at +2.729 forward speed. Try (70, 0) on 6401. He keeps sliding. Give the calculator that same stick direction but switch to freefall with vertical speed −1. Now there’s 0.134 of space under his feet and the ledge check finds floor 982.",
+    "gap": "We still need a way to get into the air. The normal drop off the road won’t work inside this bend. Look back toward the last contact with wall 770. Even a grab would leave us the job of starting the charge and getting back to the star.",
+    "talk": "Leave the A light on and watch his hands at 6401. The stick is already pointing the right way. If you see him reach for the rail, back up one update and check the action. Ours still says stomach slide.",
+    "refs": [
+      "docs/rail-783.md",
+      "instrumentation/fast-reset/rail783.py",
+      "instrumentation/fast-reset/rail783_pads.csv",
+      "instrumentation/fast-reset/rail783_trace.csv",
+      "instrumentation/fast-reset/rail783.cpp",
+      "proofs/RailApproach.v"
+    ],
+    "moves": [
+      "kick",
+      "slidewall",
+      "aircontrol",
+      "east"
+    ],
+    "links": [
+      [
+        "w783",
+        "reachable",
+        "Keep sliding uphill. On 6703 Mario is beside 783, one update before 1067."
+      ],
+      [
+        "charge982",
+        "open",
+        "A freefall calculation can grab 982 directly. Reaching it from this climb and starting the charge still need a replay."
+      ]
+    ]
+  },
+  {
+    "id": "w783",
+    "title": "The last contact with 783",
+    "author": "Kit",
+    "group": "finish",
+    "verdict": "reachable",
+    "intro": "Five updates separate the two arrivals. Mario reaches wall 783 on his backside in one replay and on his stomach in the other. The box has already broken in both.",
+    "need": "Use sample 6698 on the butt slide or 6703 on the stomach slide. Both put Mario at the same floor lookup, X −5872 and Z −2607. The ledge check requires a freefall or another action that actually checks for ledges, with Mario’s feet still above the road.",
+    "found": "Both runs have exactly zero space under Mario’s feet. The next update brings the first hit on 1067. Both reach Y −3940.996 on floor 1412 before turning back. The Japanese game model kept Mario grounded for all 262,144 single-update stick trials across the two approaches and two updates.",
+    "gap": "On the stomach slide, (84, −33) produces the right direction for a hypothetical grab on 981. At vertical speed −4 the calculation needs roughly 0.89 to 4.02 units of initial clearance. The actual input carries Mario into 1067.",
+    "talk": "Kieran’s opening is common to both lines. The useful comparison comes much later, when the floor under Mario’s feet is the same down to the last stored digit. Only the stomach slide would go straight into freefall if he slid off an edge.",
+    "refs": [
+      "docs/rail-783.md",
+      "docs/climb-height.md",
+      "instrumentation/fast-reset/rail783_trace.csv",
+      "instrumentation/fast-reset/rail783_quarters.csv",
+      "proofs/RailApproach.v",
+      "proofs/ClimbLedge.v",
+      "proofs/ClimbPeak.v"
+    ],
+    "moves": [
+      "slidewall",
+      "kick",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "charge982",
+        "open",
+        "If Mario catches 981 this late, the calculated climb still ends on 981. He would need another move to reach 982."
+      ],
+      [
+        "rollout",
+        "reachable",
+        "The butt-slide run returns through the finish room for another rollout under the star."
+      ]
+    ]
+  },
+  {
+    "id": "w785",
+    "title": "The opposite wall at 785",
+    "author": "Scout",
+    "group": "finish",
+    "verdict": "reachable",
+    "intro": "I nearly crossed the west climb off the list. It turns back 85 units lower than the east climb. Then I looked at what’s on the other side of the wall.",
+    "need": "Follow the stomach slide to floor 1408. On 6731, a push still restores four units of speed. Two glancing contacts later Mario is about to slip back down.",
+    "found": "The west line reaches Y −4026.228 on 6733. Every one of the 65,536 sticks tested from there led to a lower position. Over by wall 785, a separate geometry test found a ledge on 1133 with just under three units of room for Mario’s feet above the road.",
+    "gap": "The controller run stays on the ground. Can we come in from above and catch the far side? Getting from that rail to the west charge on 1131 would be another experiment.",
+    "talk": "I’d race the climbs to the first real grab. East wins on height, but the whole point of going back up is to get another shot at building speed. An earlier exit on the west side could do more for us than another inch on 1412.",
+    "refs": [
+      "docs/climb-height.md",
+      "instrumentation/fast-reset/west_climb.py",
+      "instrumentation/fast-reset/west_crest.csv",
+      "proofs/ClimbLedge.v",
+      "proofs/ClimbRoad.v"
+    ],
+    "moves": [
+      "kick",
+      "slidewall",
+      "west"
+    ],
+    "links": [
+      [
+        "west",
+        "open",
+        "A ledge query on 1133 fits with airborne clearance. Reaching 1131 and rebuilding speed after the box break remain open."
+      ]
+    ]
+  }
+]

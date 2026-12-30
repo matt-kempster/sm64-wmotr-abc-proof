@@ -127,11 +127,11 @@ The longer supported approach to the +315.642700 exit narrows to 1041 or 1045 un
 
 ### 10. The finish room · 1–2%
 
-A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.
+Mario can leave the box open, climb uphill and come back beneath its star. Both east slides stay grounded beside the charging rail. A separate supplied descent onto the pillar leads to a pickup. One visit also works from a supplied freefall 85 units east of center and 60 above the platform.
 
-**Next test**  The stair punch gives rising freefall too far from the star. Look for a different source of lift nearer the center or a higher approach that delivers a real bounce on 1585.
+**Next test**  Try to enter the air before wall 770 gives way to 784. At sample 6400 on the stomach slide, a freefall calculation with vertical speed −1 and stick (70, 0) finds 982 directly. The controller still has to supply that action. A separate option is to reach 1585 from above for the rebound.
 
-[The finish platform](https://pss-route-wiki.tra38.chatgpt.site/#spot/rollout) · [The platform lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/stored) · [One ground pound beside the box](https://pss-route-wiki.tra38.chatgpt.site/#spot/onez) · [A second pound from the box top](https://pss-route-wiki.tra38.chatgpt.site/#spot/twoz) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [A slide kick after the break](https://pss-route-wiki.tra38.chatgpt.site/#spot/rebound) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star) · [Break the box and leave](https://pss-route-wiki.tra38.chatgpt.site/#spot/firstvisit) · [Come back for the exposed star](https://pss-route-wiki.tra38.chatgpt.site/#spot/returnstar)
+[The finish platform](https://pss-route-wiki.tra38.chatgpt.site/#spot/rollout) · [The platform lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/stored) · [One ground pound beside the box](https://pss-route-wiki.tra38.chatgpt.site/#spot/onez) · [A second pound from the box top](https://pss-route-wiki.tra38.chatgpt.site/#spot/twoz) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [A slide kick after the break](https://pss-route-wiki.tra38.chatgpt.site/#spot/rebound) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star) · [Break the box and leave](https://pss-route-wiki.tra38.chatgpt.site/#spot/firstvisit) · [Back beside the charging rail at 784](https://pss-route-wiki.tra38.chatgpt.site/#spot/w784) · [The last contact with 783](https://pss-route-wiki.tra38.chatgpt.site/#spot/w783) · [The opposite wall at 785](https://pss-route-wiki.tra38.chatgpt.site/#spot/w785) · [Come back for the exposed star](https://pss-route-wiki.tra38.chatgpt.site/#spot/returnstar)
 
 ### 11. Brake on floor 1507 · 1–2%
 

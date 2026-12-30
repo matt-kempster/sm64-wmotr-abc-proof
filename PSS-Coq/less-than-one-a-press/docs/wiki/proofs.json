@@ -1452,5 +1452,23 @@
     "open": "This leaves out a larger push, an unusual floor choice or a second source of lift. The separate one-bounce calculation also has travel limits.",
     "spots": ["stored", "returnstar", "rollout"],
     "refs": ["docs/return-freefall.md", "proofs/ReturnStar.v", "proofs/ReturnDrop.v", "proofs/ReturnFlight.v", "proofs/DeckFloor.v"]
+  },
+  {
+    "author": "Tess",
+    "title": "Why the road won’t drop away at 783",
+    "claim": "Imagine crossing this entire strip downhill in one step. The road can drop by at most 93.940 units. Mario needs more than 100 to start falling from a ground step. A wall can push him sideways, but the floor is still there.",
+    "scope": "Rocq checks 95 possible integer X values across 833 Z values on both maps. The bound uses the corrected position, the incoming road-height band, at most 600 units uphill in Z per quarter and ordinary static floor selection. On 1409 a separate calculation rules out even a first quarter dropping 0.99 or more from road level when the lookup moves at most six cells west and six downhill.",
+    "open": "Mario could arrive above the road from outside the strip or change action another way. In the earlier 784 calculation a single unit of downward speed still leaves about 0.134 units of air under his feet.",
+    "spots": ["w784", "w783", "firstvisit", "charge982"],
+    "refs": ["docs/rail-783.md", "proofs/RailApproach.v", "proofs/ClimbLedge.v", "instrumentation/fast-reset/rail783.cpp"]
+  },
+  {
+    "author": "Jules",
+    "title": "Landing on a rail and catching its edge",
+    "claim": "I’d keep the two tests separate. A direct landing has to put Mario on top of the rail. For a grab, the game can look 60 units beyond him while he’s still over the road. A failed landing calculation leaves that second possibility alive.",
+    "scope": "For 54 road triangles and eight rails, Rocq excludes a direct flight starting with zero lift, ordinary gravity, no bounce and displacement along each axis of at most 32 times the movement count plus two. On both maps it also checks the height comparison for two ledge examples. The east example has 3.135 units of usable space above the road and the west example has 2.878.",
+    "open": "The calculations give the ledge check an airborne Mario. The controllers still have to get him there, leave space overhead, complete the climb and reach a useful charge.",
+    "spots": ["w783", "w785", "w784", "west"],
+    "refs": ["docs/climb-height.md", "proofs/ClimbRoad.v", "proofs/ClimbLedge.v", "instrumentation/fast-reset/climb_ledge.cpp"]
   }
 ]

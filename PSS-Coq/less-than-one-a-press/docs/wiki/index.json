@@ -7,7 +7,8 @@
     "timers.json",
     "rebounds.json",
     "landings.json",
-    "visits.json"
+    "visits.json",
+    "climbs.json"
   ],
   "groups": {
     "start": "Entrance",
@@ -356,6 +357,24 @@
       "returnstar",
       "conditional",
       "Check the airborne approach after the box has gone."
+    ],
+    [
+      "firstvisit",
+      "w784",
+      "reachable",
+      "Keep A held after the box break and take the extra walking step before the jump kick."
+    ],
+    [
+      "firstvisit",
+      "w785",
+      "reachable",
+      "Use the opposite wall for the climb to floor 1408."
+    ],
+    [
+      "firstvisit",
+      "w783",
+      "reachable",
+      "Both east-wall slides travel to 783 before the turn at 1067."
     ]
   ],
   "notes": [
@@ -968,6 +987,26 @@
       "returnstar",
       "Jules",
       "We can finally retire the objection that the stored punch is imaginary. Both corners work. The awkward comparison is between the closest roll and the closest high freefall. The roll misses center by less than half a unit. The freefall misses by more than 471."
+    ],
+    [
+      "w784",
+      "Scout",
+      "I’d stop the replay 303 updates early. Right here the ledge check can put Mario straight onto 982. Wait for 783 and even a successful climb in the late test leaves him one rail triangle short."
+    ],
+    [
+      "w783",
+      "Jules",
+      "The stick sweep covers two decisions, each made from its recorded starting point. Changing both in succession is a different test. The stronger result is the road underneath Mario. As long as the corrected steps stay inside the proved strip and satisfy its height limits, extra steering won’t open a hole."
+    ],
+    [
+      "returnstar",
+      "Kit",
+      "The new stomach slide tied the east climb at Y −3940.996. The star was still there when Mario turned around. The replay that collected it from the pillar started its final flight hundreds of units higher."
+    ],
+    [
+      "charge982",
+      "Pip",
+      "Check which visit you’re watching. If the box is already gone, you’re on the uphill return. We can slide alongside 982 this time. Getting back on top of it is the part we still need."
     ]
   ],
   "proofs": [
@@ -1214,9 +1253,12 @@
         "rebound",
         "star",
         "firstvisit",
+        "w784",
+        "w783",
+        "w785",
         "returnstar"
       ],
-      "Try for the star on the first visit, or leave it spinning and return through 1585. The top landing uses two Z presses on a single visit."
+      "After Mario breaks the box, he can climb beside 784 and 783 on the east or 785 on the west. The grabs are still missing. The other choices here include collecting on the first visit and a separate prepared flight back through 1585."
     ],
     [
       "The 1184 return to floor 1509",

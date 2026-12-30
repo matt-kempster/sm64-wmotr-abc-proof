@@ -166,10 +166,13 @@
         "twoz",
         "rebound",
         "firstvisit",
+        "w784",
+        "w783",
+        "w785",
         "returnstar"
       ],
-      "why": "A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.",
-      "test": "The stair punch gives rising freefall too far from the star. Look for a different source of lift nearer the center or a higher approach that delivers a real bounce on 1585."
+      "why": "Mario can leave the box open, climb uphill and come back beneath its star. Both east slides stay grounded beside the charging rail. A separate supplied descent onto the pillar leads to a pickup. One visit also works from a supplied freefall 85 units east of center and 60 above the platform.",
+      "test": "Try to enter the air before wall 770 gives way to 784. At sample 6400 on the stomach slide, a freefall calculation with vertical speed −1 and stick (70, 0) finds 982 directly. The controller still has to supply that action. A separate option is to reach 1585 from above for the rebound."
     },
     {
       "id": "brake-1507",
@@ -394,7 +397,7 @@
   "overview": {
     "title": "How close are we to deciding PSS?",
     "author": "Kit",
-    "lead": "Still open for 0.5× (A held from before entry) and 0× (A up). Mario can reach the box platform from the castle window. He can also collect the box’s star in replays with a supplied setup. We have yet to join those two parts in one uninterrupted run.",
+    "lead": "All 29 route families remain open. Mario can break the box from the castle window with A already held (0.5×) or up throughout (0×). The successful pickups still need a supplied change. The exclusions below rule out specific ways of joining the two halves.",
     "example": "Look at floor 1541 on sample 3689. On the controller run Mario is faster and just 1/8192 of a unit away in X. Y and Z match exactly. Watch what he does next and the resemblance vanishes.",
     "compare": [
       [
@@ -518,18 +521,21 @@
         "spot": "brakes"
       },
       {
-        "title": "At the yellow box",
-        "done": "Mario breaks the box and gets back to 1585 with either A history. He can climb to 1412 with inherited A, release A on the return and punch off either stair corner into rising freefall.",
-        "limit": "The roll directly under the star is 31 too low. The punch reaches the right height too far away for ordinary steering. A separate supplied flight onto 1393 collects in 675 tests with inherited A. With A up all 675 miss.",
-        "gap": "Find lift closer to the waiting star or approach 1585 from above. At the western rebound position the controller slide has vertical speed zero where the working flight is rising at +37.5.",
+        "title": "Break the box and come back uphill",
+        "done": "Mario leaves the star waiting and reaches 1585 with either A history. With A held, two slides climb to Y −3940.996 on 1412. On a separate return from a supplied flight onto 1393, all 675 tested starts collected with inherited A and all missed with A released.",
+        "limit": "The rollout falls 31 units short of direct pickup and ignores Z in flight. The stair punch rises high enough too far away for ordinary steering. The road beside 784 and 783 stays continuous across 79,135 floor queries. Under the checked conditions the usual ground step cannot start freefall there.",
+        "gap": "Get airborne before the bend. In a calculation at sample 6400, Mario can catch floor 982 directly from wall 784. The replay stays grounded. Another way back needs a bounce on 1585 at +37.5 vertical speed where the controller run currently slides along the floor.",
         "routes": [
           "finish-room"
         ],
-        "spot": "firstvisit"
+        "spot": "w784"
       }
     ],
     "refs": [
       "docs/box-star-overview.md",
+      "docs/rail-783.md",
+      "docs/climb-height.md",
+      "proofs/RailApproach.v",
       "docs/return-freefall.md",
       "docs/two-visits.md",
       "proofs/RolloutExit.v",
