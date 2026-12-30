@@ -1586,9 +1586,16 @@ Definition cam_si (G : genv) (m : mem) (cb : block) (co : ptrofs) : Prop :=
   si_off G m cb (Ptrofs.unsigned co) CAM_SZ.
 (* gMarioAnimsBuf's two pool pointers: the table's (0) and the buffer's (8) *)
 Definition ab_ptrs : list (Z * Z) := [(0, TABSZ); (8, BUFSZ)].
+Definition apart_rg (b1 : block) (z1 n1 : Z) (b2 : block) (z2 n2 : Z) : Prop :=
+  b1 <> b2 \/ z1 + n1 <= z2 \/ z2 + n2 <= z1.
+(* REPAIRED (2026-12-30): the second half.  Wff keeps only the LISTED surfaces
+   off the buffer; without the whole pools (unused slots included) the
+   collision loader could hand out a surface inside it. *)
 Definition buf_si (G : genv) (m : mem) : Prop :=
   forall ab z n b o, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab -> In (z, n) ab_ptrs ->
-    Mem.load Mint32 m ab z = Some (Vptr b o) -> si_off G m b (Ptrofs.unsigned o) n.
+    Mem.load Mint32 m ab z = Some (Vptr b o) -> si_off G m b (Ptrofs.unsigned o) n
+    /\ (forall id k bs bp op, In (id, k) cam_pools -> Genv.find_symbol G id = Some bs ->
+          Mem.load Mint32 m bs 0 = Some (Vptr bp op) -> apart_rg b (Ptrofs.unsigned o) n bp (Ptrofs.unsigned op) k).
 
 (* gMarioAnimsBuf's two pool pointers are unchanged *)
 Definition ab_same (G : genv) (m m' : mem) : Prop :=
@@ -1991,10 +1998,17 @@ Proof.
     + intros b Hs bb oo.
       rewrite (US camera._gSecondCameraFocus b Mint32 0 ltac:(cam_in) eq_refl Hs).
       exact (P3 b Hs bb oo).
-  - intros ab z n b o Sa Hin La bs bp op Hs Hl.
-    rewrite (UA ab Sa z (ab_ptrs_z z n Hin)) in La.
-    rewrite (US surface_load._sSurfaceNodePool bs Mint32 0 ltac:(cam_in) eq_refl Hs) in Hl.
-    exact (BS ab z n b o Sa Hin La bs bp op Hs Hl).
+  - intros ab z n b o Sa Hin La. rewrite (UA ab Sa z (ab_ptrs_z z n Hin)) in La.
+    destruct (BS ab z n b o Sa Hin La) as (B1 & B2). split.
+    + intros bs bp op Hs Hl.
+      rewrite (US surface_load._sSurfaceNodePool bs Mint32 0 ltac:(cam_in) eq_refl Hs) in Hl.
+      exact (B1 bs bp op Hs Hl).
+    + intros id k bs bp op J Hs Hl.
+      assert (Hid : In id cam_ids /\ Pos.eqb id camera._sObjectCutscene = false).
+      { unfold cam_pools in J. cbn [In] in J.
+        destruct J as [E | [E | []]]; injection E as <- _; (split; [cam_in | reflexivity]). }
+      rewrite (US _ bs Mint32 0 (proj1 Hid) (proj2 Hid) Hs) in Hl.
+      exact (B2 id k bs bp op J Hs Hl).
 Qed.
 
 Lemma cam_w_unch_c : forall (G : genv) m m',

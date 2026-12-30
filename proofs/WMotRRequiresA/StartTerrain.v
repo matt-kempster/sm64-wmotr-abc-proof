@@ -821,11 +821,33 @@ Proof.
   - right; right. apply Z.leb_le in E. exact E.
 Qed.
 
+(* n bytes at (b, o) miss the k bytes at (bp, op) (FfWorld.apart_rg) *)
+Definition rgb (n k : Z) (b : block) (o : ptrofs) (bp : block) (op : ptrofs) : bool :=
+  negb (Pos.eqb b bp) || (Ptrofs.unsigned o + n <=? Ptrofs.unsigned op)
+  || (Ptrofs.unsigned op + k <=? Ptrofs.unsigned o).
+Definition pool_b (ge : genv) (m : mem) (n : Z) (b : block) (o : ptrofs) : bool :=
+  forallb (fun x => let '(id, k) := x in
+    match Genv.find_symbol ge id with
+    | Some bs => ptr_is (CM.load Mint32 m bs 0) (rgb n k b o)
+    | None => false
+    end) cam_pools.
+Lemma pool_b_sound : forall ge m n b o, pool_b ge m n b o = true ->
+  forall id k bs bp op, In (id, k) cam_pools -> Genv.find_symbol ge id = Some bs ->
+    Mem.load Mint32 m bs 0 = Some (Vptr bp op) -> apart_rg b (Ptrofs.unsigned o) n bp (Ptrofs.unsigned op) k.
+Proof.
+  intros ge m n b o H id k bs bp op J Hs L. pose proof (proj1 (forallb_forall _ _) H _ J) as Q. cbn beta iota in Q.
+  rewrite Hs, CM.load_eq, L in Q. cbn [ptr_is] in Q. unfold rgb in Q.
+  apply orb_true_iff in Q as [E | E]; [ apply orb_true_iff in E as [E | E] | ].
+  - left. apply negb_true_iff, Pos.eqb_neq in E. exact E.
+  - right; left. apply Z.leb_le in E. exact E.
+  - right; right. apply Z.leb_le in E. exact E.
+Qed.
+
 Definition buf_si_b (ge : genv) (m : mem) : bool :=
   match Genv.find_symbol ge mario._gMarioAnimsBuf, Genv.find_symbol ge surface_load._sSurfaceNodePool with
   | Some ab, Some bnp =>
       forallb (fun x => let '(z, n) := x in
-                 ptr_is (CM.load Mint32 m ab z) (fun b o => ptr_is (CM.load Mint32 m bnp 0) (sib n b o))) ab_ptrs
+                 ptr_is (CM.load Mint32 m ab z) (fun b o => ptr_is (CM.load Mint32 m bnp 0) (sib n b o) && pool_b ge m n b o)) ab_ptrs
   | _, _ => false
   end.
 
@@ -834,7 +856,8 @@ Proof.
   intros ge m H ab z n b o Sa Hin La. unfold buf_si_b in H. rewrite Sa in H.
   destruct (Genv.find_symbol ge surface_load._sSurfaceNodePool) as [bnp|] eqn:S7; [ | discriminate H ].
   pose proof (proj1 (forallb_forall _ _) H _ Hin) as Q. cbn beta iota in Q.
-  rewrite !CM.load_eq, La in Q. cbn [ptr_is] in Q. exact (sib_sound ge m n b o bnp S7 Q).
+  rewrite CM.load_eq, La in Q. cbn [ptr_is] in Q. apply andb_prop in Q as [Q R]. rewrite CM.load_eq in Q.
+  exact (conj (sib_sound ge m n b o bnp S7 Q) (pool_b_sound ge m n b o R)).
 Qed.
 
 (* gTimeStopState = 0 (object_list_processor.c's boot zero) *)
