@@ -336,7 +336,8 @@ Proof using All.
     { intros ch i. apply t3_ld; intros E; exfalso.
       - rewrite E in Sb. pose proof (Genv.genv_vars_inj _ _ _ Sb Hpb) as Q. vm_compute in Q. discriminate Q.
       - refine (sym_neq _ b Sb _ E). intros Q. vm_compute in Q. discriminate Q. }
-    split; [ intros i v L; rewrite E in L; exact (S1 i v L) | rewrite !E; exact S2 ].
+    destruct S2 as (S2 & S3 & S4). split; [ intros i v L; rewrite E in L; exact (S1 i v L) | rewrite !E; split; [ exact S2 | split; [ exact S3 | ] ] ].
+    intros i f g Hi L1 L2. rewrite E in L1, L2. exact (S4 i f g Hi L1 L2).
   - exists r1. split; [ apply Lp; [ cbn [size_chunk]; lia | exact A8 ] | exact B8 ].
   - exists r2. split; [ apply Lp; [ cbn [size_chunk]; lia | exact A9 ] | exact B9 ].
   - exists bx. split; [ apply Lp; [ cbn [size_chunk]; lia | exact A10 ] | exact B10 ].
