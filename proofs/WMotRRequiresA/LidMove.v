@@ -85,20 +85,23 @@ Qed.
 End M.
 
 (* half a unit down is exact *)
+#[local] Transparent Float32.add.
 Lemma half_R : F32 HALF = true /\ R2 HALF = (- / 2)%R.
 Proof.
-  split; [ vm_compute; reflexivity | ]. vm_compute HALF. unfold Binary.B2R, Defs.F2R. cbn [Defs.Fnum Defs.Fexp Zaux.cond_Zopp].
-  change (Raux.bpow Zaux.radix2 (-24)) with (/ IZR 16777216)%R. field.
+  split; [ vm_compute; reflexivity | ]. rewrite <- Binary.FF2R_B2FF.
+  assert (E : Binary.B2FF 24 128 HALF = Binary.F754_finite true 8388608 (-24)) by (vm_compute; reflexivity). rewrite E.
+  unfold Binary.FF2R, Defs.F2R. cbn [Defs.Fnum Defs.Fexp SpecFloat.cond_Zopp Z.opp].
+  replace (Raux.bpow Zaux.radix2 (-24)) with (/ IZR 16777216)%R by reflexivity. lra.
 Qed.
 Lemma add_half : forall m f, Z.abs m <= 1000000 -> F32 f = true -> R2 f = (IZR m / 2)%R -> F32 (Float32.add f HALF) = true /\ R2 (Float32.add f HALF) = (IZR (m - 1) / 2)%R.
 Proof.
   intros m f Hm Ff Ef. destruct half_R as (Fh & Eh). unfold Float32.add.
   pose proof (Binary.Bplus_correct 24 128 eq_refl eq_refl Float32.binop_nan BinarySingleNaN.mode_NE f HALF Ff Fh) as C.
   assert (E : (R2 f + R2 HALF)%R = Defs.F2R (Defs.Float Zaux.radix2 (m - 1) (-1))).
-  { rewrite Ef, Eh. unfold Defs.F2R. cbn [Defs.Fnum Defs.Fexp]. change (Raux.bpow Zaux.radix2 (-1)) with (/ 2)%R. rewrite minus_IZR. lra. }
-  assert (E2 : Defs.F2R (Defs.Float Zaux.radix2 (m - 1) (-1)) = (IZR (m - 1) / 2)%R) by (unfold Defs.F2R; cbn [Defs.Fnum Defs.Fexp]; change (Raux.bpow Zaux.radix2 (-1)) with (/ 2)%R; lra).
+  { rewrite Ef, Eh. unfold Defs.F2R. cbn [Defs.Fnum Defs.Fexp]. replace (Raux.bpow Zaux.radix2 (-1)) with (/ 2)%R by reflexivity. rewrite minus_IZR. lra. }
+  assert (E2 : Defs.F2R (Defs.Float Zaux.radix2 (m - 1) (-1)) = (IZR (m - 1) / 2)%R) by (unfold Defs.F2R; cbn [Defs.Fnum Defs.Fexp]; replace (Raux.bpow Zaux.radix2 (-1)) with (/ 2)%R by reflexivity; lra).
   rewrite E in C. rewrite Generic_fmt.round_generic in C; [ | apply BinarySingleNaN.valid_rnd_round_mode | ].
-  2: { apply FLT.generic_format_FLT. exists (Defs.Float Zaux.radix2 (m - 1) (-1)); [ reflexivity | cbn [Defs.Fnum]; change (Zaux.radix2 ^ 24) with 16777216; lia | cbn; lia ]. }
+  2: { apply FLT.generic_format_FLT. eapply FLT.FLT_spec with (f := Defs.Float Zaux.radix2 (m - 1) (-1)); [ reflexivity | cbn [Defs.Fnum]; change (Zaux.radix_val Zaux.radix2 ^ 24) with 16777216; lia | cbn; lia ]. }
   rewrite E2 in C. rewrite Raux.Rlt_bool_true in C.
   2: { apply Rle_lt_trans with (IZR 1000000); [ | change (Raux.bpow Zaux.radix2 128) with (IZR (2 ^ 128)); apply IZR_lt; reflexivity ].
     assert (IZR (- 1000001) <= IZR (m - 1) <= IZR 1000000)%R by (split; apply IZR_le; lia). apply Rabs_le. change (IZR (- 1000001)) with (- 1000001)%R in *. lra. }

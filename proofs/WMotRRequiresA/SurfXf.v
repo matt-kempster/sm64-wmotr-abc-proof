@@ -87,7 +87,7 @@ Definition rng (b0 : block) (o n : Z) : reg := fun b z => b = b0 /\ o <= z < o +
 (* Matrices.                                                                *)
 (* ---------------------------------------------------------------------- *)
 (* no tilt: the y row and the y column are 0 but for the scale B on the diagonal *)
-Definition up (m : mem) (b : block) (o B : Z) : Prop :=
+Definition upright (m : mem) (b : block) (o B : Z) : Prop :=
   (forall i, i = 0 \/ i = 2 -> exists f, Mem.load Mfloat32 m b (o + 16 * i + 4) = Some (Vsingle f) /\ fb 0 f)
   /\ (forall j, j = 0 \/ j = 2 -> exists f, Mem.load Mfloat32 m b (o + 16 + 4 * j) = Some (Vsingle f) /\ fb 0 f)
   /\ exists f, Mem.load Mfloat32 m b (o + 20) = Some (Vsingle f) /\ fin B B f.
@@ -95,7 +95,7 @@ Definition up (m : mem) (b : block) (o B : Z) : Prop :=
 Definition mat (m : mem) (b : block) (o B : Z) (c : Z -> Z) : Prop :=
   (forall i j, 0 <= i < 3 -> 0 <= j < 3 -> exists f, Mem.load Mfloat32 m b (o + 16 * i + 4 * j) = Some (Vsingle f) /\ fb B f)
   /\ (forall j, 0 <= j < 3 -> exists f, Mem.load Mfloat32 m b (o + 48 + 4 * j) = Some (Vsingle f) /\ fin (c j) (c j + 1) f /\ (j = 1 -> fin (c 4) (c 5) f))
-  /\ (c 3 <= 1 -> up m b o B).
+  /\ (c 3 <= 1 -> upright m b o B).
 Lemma mat_keep : forall F m m' b o B c, fr F m m' -> mat m b o B c -> (forall i, o <= i < o + 64 -> ~ F b i) -> mat m' b o B c.
 Proof.
   intros F m m' b o B c H (A1 & A2 & A3) N. split; [ | split ].
