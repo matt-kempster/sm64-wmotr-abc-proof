@@ -48,12 +48,15 @@ void scan(int a,int b,int maxD){
     int cnt=0,total=0,mask=0;
     I X=nil,Z=nil,Y=nil,A=nil,V=nil;
     puts("x,z,y,quarter_mask,min_yaw,max_yaw,min_speed,max_speed,angle_bins");
-    for(int x=5016;x<5112;x++)for(int z=5424;z<5549;z++){
+    // Include every 1597 query, even outside the supported-entry hull.
+    int checked=0;
+    for(int x=5016;x<5279;x++)for(int z=5424;z<5630;z++){
         auto &t=ts[1597];if(!t.contains(x,z))continue;
         float h=t.floor(x,z),y=h;
         if(h< -299.165466309f||h> -284.806152344f)continue;
         for(int i=0;i<32;i++)for(int k=0;k<4;k++)y+=max(-75.f,2.f-4*i)*.25f;
         if(y< -1919.165771484375f||y> -1904.8060302734375f)continue;
+        checked++;
         I yaw=nil,vel=nil;
         int qs=0,bins=0;
         for(int t=a&~15;t<=b;t+=16){
@@ -77,6 +80,7 @@ void scan(int a,int b,int maxD){
         printf("%d,%d,%.9f,%d,%.0f,%.0f,%.9f,%.9f,%d\n",x,z,h,qs,yaw.l,yaw.h,vel.l,vel.h,bins);
         cnt++;total+=bins;mask|=qs;X=hull(X,x);Z=hull(Z,z);Y=hull(Y,h);A=hull(A,yaw);V=hull(V,vel);
     }
+    assert(checked==21489);
     fprintf(stderr,"%d cells %d cell-bins qmask %d x %.0f %.0f z %.0f %.0f y %.9f %.9f yaw %.0f %.0f speed %.9f %.9f\n",cnt,total,mask,X.l,X.h,Z.l,Z.h,Y.l,Y.h,A.l,A.h,V.l,V.h);
 }
 }

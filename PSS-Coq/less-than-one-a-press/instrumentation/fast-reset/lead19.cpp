@@ -57,7 +57,7 @@ I prior(int i,int k){
         s=hull(s,heights[u][v].surface);
     return memo.emplace(key,s+I(-1,1)).first->second;
 }
-bool clear(Step &p,int extra){
+bool clear(Step &p,int extra,bool requirePrior=true){
     assert(p.x.l>0&&p.z.l>0&&p.y.h<0);
     Step a=none;
     for(int i=int(p.x.l)/side;i<=min(int(p.x.h),8191)/side;i++)
@@ -66,7 +66,7 @@ bool clear(Step &p,int extra){
         if(int(p.y.l)>=y.h-78.f)r.l=max(p.y.l,nextafterf(y.l+extra,INFINITY));
         if(p.y.h<=y.l+extra)r.h=min(r.h,y.h-78.f);
         if(r.l>r.h)continue;
-        if(extra){
+        if(extra&&requirePrior){
             assert(p.y.l>=-799&&p.y.h<=-201);
             r=lift::clip(r,prior(i,k));
             if(int(r.l)>=y.h-78.f)r.l=max(r.l,nextafterf(y.l+extra,INFINITY));
@@ -206,8 +206,8 @@ struct Vectors {
         }
     }
 };
-int check(Step &p,const Vectors &vs,int age,int q,bool edge){
-    p.y=p.y+I(-79.05f,.02f);
+int check(Step &p,const Vectors &vs,int age,int q,bool edge,bool remote=false){
+    if(!remote)p.y=p.y+I(-79.05f,.02f);
     for(int j=age;j>=1;j--){
         int k=age-j;
         if(vs.dx[k].l>vs.dx[k].h)return 0;
@@ -221,8 +221,8 @@ int check(Step &p,const Vectors &vs,int age,int q,bool edge){
         pre(p,30,24);if(edge)nonpositive(p);
         pre(p,60,50);if(edge)nonpositive(p);
     }
-    if(!clear(p,100))return 2;
-    if(!supported(p))return 3;
+    if(!clear(p,100,!remote))return 2;
+    if(!remote&&!supported(p))return 3;
     return 4;
 }
 struct Result {
@@ -280,6 +280,7 @@ void solve(Group &g,int span,int batch,int depth){
     }
 }
 }
+#ifndef PSS_LEAD19_LIBRARY
 int main(int argc,char **argv){
     assert(argc>=5);setup();
     using namespace cover;
@@ -305,3 +306,4 @@ int main(int argc,char **argv){
     for(int i=0;i<int(all.size());i++)if(argc<=6||all[i].id==atoi(argv[6]))
         solve(all[i],atoi(argv[3]),atoi(argv[4]),argc>=6?atoi(argv[5]):(all[i].j==4?13:6));
 }
+#endif
