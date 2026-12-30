@@ -122,6 +122,15 @@ Proof.
 Qed.
 Lemma ten_int : forall p, Int.mul (Int.and (Int.shr p (Int.repr 16)) (Int.repr 255)) (Int.repr 10) = Int.repr (Z.land (Z.shiftr (Int.unsigned p) 16) 255 * 10).
 Proof. intros p. unfold Int.mul. rewrite byte2_int. reflexivity. Qed.
+(* the same with nothing known of the parameter word *)
+Theorem init_run0 : forall gB pool z m t m' vr, Genv.find_symbol G BA._gCurrentObject = Some gB -> 0 <= z -> z + 608 <= 4294967295 ->
+  Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr z)) ->
+  eval_funcall function_entry2 G m (Internal BA.f_bhv_pole_init) [] t m' vr -> exists v, Mem.store Mfloat32 m pool (z + 508) v = Some m'.
+Proof.
+  intros gB pool z m t m' vr Sg Z0 Z1 Lg H.
+  fstart BA.f_bhv_pole_init. repeat first [ stp | gl; evs | ldk; evs | un1; evs | lazymatch goal with |- bop _ _ _ _ _ _ _ _ => apply bop_any; intro; evs end ].
+  apply cst_any. intros w m1 S. ofs S. unfold Post. evs. exists w. exact S.
+Qed.
 Theorem init_run : forall gB pool z p m t m' vr, Genv.find_symbol G BA._gCurrentObject = Some gB -> 0 <= z -> z + 608 <= 4294967295 ->
   Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr z)) -> Mem.load Mint32 m pool (z + 392) = Some (Vint p) ->
   eval_funcall function_entry2 G m (Internal BA.f_bhv_pole_init) [] t m' vr ->
