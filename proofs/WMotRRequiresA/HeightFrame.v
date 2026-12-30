@@ -942,7 +942,7 @@ Section HeightLinked12.
      memory where cur_obj_update starts, with the invariant and the lid rule's facts there. Why not
      per native call: those facts are not known there, and the per-call rows were FALSE without
      them. Box and lid also give ObjStep.ter_abd. The pinned scripts (ObjWorld.sink_at:
-     spawner, two 1-Ups, wing cap) are here because obj_w fixes their height; the splash's turn is
+     spawner, two 1-Ups, wing cap) are here because obj_w fixes their height; the splash's and the buddy's turns are
      proved (MarioDryRow.done_turns). Mario's own turn is proved from mario_dry (MarioDryRow):
      without A his action code asks for no water particle.
      Counts: TurnRow.turn_counts. *)
