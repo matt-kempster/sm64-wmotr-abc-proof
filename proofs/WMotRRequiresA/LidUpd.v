@@ -153,6 +153,22 @@ Lemma stl_kd : forall D m m', KDg D m m' -> (forall d, 140 <= d < 144 -> D d) ->
 Proof. intros D m m' K H (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ]. Qed.
 Lemma psf_kd : forall D m m' j lo hi, KDg D m m' -> (forall d, 160 + 4 * j <= d < 164 + 4 * j -> D d) -> LP.posf m pool oo j lo hi -> LP.posf m' pool oo j lo hi.
 Proof. intros D m m' j lo hi K H (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ]. Qed.
+Lemma psh_kd : forall D m m' r, KDg D m m' -> (forall d, 164 <= d < 168 -> D d) -> LP.posh m pool oo r -> LP.posh m' pool oo r.
+Proof. intros D m m' r K H (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ]. Qed.
+Lemma pos_kd : forall D m m' c, KDg D m m' -> (forall d, 160 <= d < 172 -> D d) -> pos_ok pool oo m c -> pos_ok pool oo m' c.
+Proof. intros D m m' c K H PO j Hj. destruct (PO j Hj) as (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ]. Qed.
+Lemma pos_f : forall m c j, pos_ok pool oo m c -> 0 <= j < 3 -> LP.posf m pool oo j (c j) (c j + 1).
+Proof. intros m c j PO Hj. destruct (PO j Hj) as (f & L & B & _). exists f. auto. Qed.
+Lemma mat_kd : forall D m m' B c, KDg D m m' -> (forall d, 540 <= d < 604 -> D d) -> mat m pool (oo + 540) B c -> mat m' pool (oo + 540) B c.
+Proof.
+  intros D m m' B c K H (M1 & M2 & M3). split; [ | split ].
+  - intros i j Hi Hj. destruct (M1 i j Hi Hj) as (f & L & Q). exists f. split; [ | exact Q ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
+  - intros j Hj. destruct (M2 j Hj) as (f & L & Q). exists f. split; [ | exact Q ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
+  - intros HB. destruct (M3 HB) as (U1 & U2 & (g & Lg & Qg)). split; [ | split ].
+    + intros j Hj. destruct (U1 j Hj) as (f & L & Q). exists f. split; [ | exact Q ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
+    + intros j Hj. destruct (U2 j Hj) as (f & L & Q). exists f. split; [ | exact Q ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
+    + exists g. split; [ | exact Qg ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact Lg ].
+Qed.
 Lemma ang_kd : forall D m m' c, KDg D m m' -> (forall d, 208 <= d < 212 \/ 216 <= d < 220 -> D d) -> ang_ok pool oo m c -> ang_ok pool oo m' c.
 Proof.
   intros D m m' c K H [E | (E & A)]; [ left; exact E | right; split; [ exact E | ] ]. intros i Hi. pose proof (A i Hi) as L.
@@ -163,12 +179,9 @@ Definition Thr (W : (Z -> Z) -> Prop) (m : mem) : Prop := Mem.load Mint32 m pool
   \/ exists tb to c, Mem.load Mint32 m pool (oo + 80) = Some (Vptr tb to) /\ W c /\ mat m pool (oo + 540) (c 3) c.
 Lemma thr_kd : forall D m m' W, KDg D m m' -> (forall d, 80 <= d < 84 \/ 540 <= d < 604 -> D d) -> Thr W m -> Thr W m'.
 Proof.
-  intros D m m' W K H [T | (tb & to & c & T & Wc & M1 & M2 & M3)].
+  intros D m m' W K H [T | (tb & to & c & T & Wc & M1)].
   - left. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact T ].
-  - right. exists tb, to, c. split; [ apply (kd_ld D m m' _ _ _ K); [ kdw H | exact T ] | split; [ exact Wc | split; [ | split ] ] ].
-    + intros i j Hi Hj. destruct (M1 i j Hi Hj) as (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
-    + intros j Hj. destruct (M2 j Hj) as (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
-    + intros HB j Hj. destruct (M3 HB j Hj) as (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
+  - right. exists tb, to, c. split; [ apply (kd_ld D m m' _ _ _ K); [ kdw H | exact T ] | split; [ exact Wc | exact (mat_kd D m m' _ _ K ltac:(intros; apply H; lia) M1) ] ].
 Qed.
 Lemma nd_kd : forall D m m', KDg D m m' -> (forall d, 304 <= d < 308 -> D d) -> LP.nodoor m pool oo -> LP.nodoor m' pool oo.
 Proof. intros D m m' K H (f & L & B). exists f. split; [ exact (K Mint32 304 _ H L) | exact B ]. Qed.
@@ -182,29 +195,29 @@ Proof.
 Qed.
 (* the place of a lid with home x y z; o = its clock (None once removed) *)
 Definition Plcg (x y z : Z) (o : option Z) (m : mem) : Prop :=
-  LP.placed m pool oo (LP.lidW x y z) /\ scales pool oo m 1 /\ (LP.still m pool oo /\ LP.nodoor m pool oo)
+  LP.placed m pool oo (LP.lidW x y z) (LP.lidW x y z) /\ scales pool oo m 1 /\ (LP.still m pool oo /\ LP.nodoor m pool oo)
   /\ match o with Some n => LP.prog m pool oo x y n | None => True end.
 Lemma plc_kd2 : forall D x y z o m m', KDg D m m' -> (forall d, PRd d -> ~ 140 <= d < 144 -> D d) -> (LP.still m pool oo -> LP.still m' pool oo) ->
   Plcg x y z o m -> Plcg x y z o m'.
 Proof.
   intros D x y z o m m' K H St ([(c & Wc & PO & AN) TH] & SC & ST & PG). unfold PRd in H. split; [ constructor | split; [ | split ] ].
   - exists c. split; [ exact Wc | split; [ | apply (ang_kd D m m' _ K); [ intros; apply H; lia | exact AN ] ] ].
-    intros j Hj. exact (psf_kd D m m' j _ _ K ltac:(intros; apply H; lia) (PO j Hj)).
+    exact (pos_kd D m m' _ K ltac:(intros; apply H; lia) PO).
   - apply (thr_kd D m m' _ K); [ intros; apply H; lia | exact TH ].
   - apply (scl_kd D m m' _ K); [ intros; apply H; lia | exact SC ].
   - split; [ exact (St (proj1 ST)) | apply (nd_kd D m m' K); [ intros; apply H; lia | exact (proj2 ST) ] ].
   - destruct o as [n|]; [ | exact I ]. destruct PG as (P0 & P1).
-    split; [ exact (psf_kd D m m' 0 _ _ K ltac:(intros; apply H; lia) P0) | exact (psf_kd D m m' 1 _ _ K ltac:(intros; apply H; lia) P1) ].
+    split; [ exact (psf_kd D m m' 0 _ _ K ltac:(intros; apply H; lia) P0) | exact (psh_kd D m m' _ K ltac:(intros; apply H; lia) P1) ].
 Qed.
 Lemma plc_kd : forall x y z o m m', KDg PRd m m' -> Plcg x y z o m -> Plcg x y z o m'.
 Proof. intros x y z o m m' K. apply (plc_kd2 PRd _ _ _ _ _ _ K); [ auto | ]. apply (stl_kd PRd m m' K). unfold PRd. intros. lia. Qed.
 Lemma plc_none : forall x y z o m, Plcg x y z o m -> Plcg x y z None m.
 Proof. intros x y z o m (A & B & C & _). exact (conj A (conj B (conj C I))). Qed.
-Lemma plw_kd : forall D W m m', KDg D m m' -> (forall d, PRd d -> D d) -> LP.placed m pool oo W -> LP.placed m' pool oo W.
+Lemma plw_kd : forall D W T m m', KDg D m m' -> (forall d, PRd d -> D d) -> LP.placed m pool oo W T -> LP.placed m' pool oo W T.
 Proof.
-  intros D W m m' K H [(c & Wc & PO & AN) TH]. unfold PRd in H. constructor.
+  intros D W T m m' K H [(c & Wc & PO & AN) TH]. unfold PRd in H. constructor.
   - exists c. split; [ exact Wc | split; [ | apply (ang_kd D m m' _ K); [ intros; apply H; lia | exact AN ] ] ].
-    intros j Hj. exact (psf_kd D m m' j _ _ K ltac:(intros; apply H; lia) (PO j Hj)).
+    exact (pos_kd D m m' _ K ltac:(intros; apply H; lia) PO).
   - apply (thr_kd D m m' _ K); [ intros; apply H; lia | exact TH ].
 Qed.
 (* a box's cells beside its place *)
@@ -240,6 +253,10 @@ Arguments scl_kd {pool k0}.
 Arguments stl_kd {pool k0}.
 Arguments stf_kd {pool k0}.
 Arguments psf_kd {pool k0}.
+Arguments psh_kd {pool k0}.
+Arguments pos_kd {pool k0}.
+Arguments pos_f {pool k0}.
+Arguments mat_kd {pool k0}.
 Arguments ang_kd {pool k0}.
 Arguments thr_kd {pool k0}.
 Arguments plc_kd2 {pool k0}.
@@ -837,7 +854,7 @@ Proof.
   { apply (kd_fr _ _ _ _ F). intros d (D & N) [Q1 | Q1]; [ unfold PRd in D; unfold Rl, rng in Q1; lia | exact (pool_ps lp pool Hp Q1) ]. }
   split; [ constructor | split; [ | split ] ].
   - apply (LM.prog_pos m1 pool oo x y z (LP.lt_of a2 t2) Bn Q).
-    + apply (psf_kd _ m m1 2 _ _ KL); [ unfold PRd; intros; lia | ]. pose proof (PO 2 ltac:(lia)) as P2. replace (c0 2) with z in P2 by (unfold LP.lidW in Wc; lia). exact P2.
+    + apply (psf_kd _ m m1 2 _ _ KL); [ unfold PRd; intros; lia | ]. pose proof (pos_f _ _ 2 PO ltac:(lia)) as P2. replace (c0 2) with z in P2 by (unfold LP.lidW in Wc; lia). exact P2.
     + destruct AN as [E2 | (_ & AN)]; [ unfold LP.lidW in Wc; lia | ]. intros i Hi. pose proof (AN i Hi) as L.
       apply (kd_ld _ m m1 _ _ _ KL); [ unfold PRd; cbn [size_chunk]; intros; lia | exact L ].
   - apply (thr_kd _ m m1 _ KL); [ unfold PRd; intros; lia | exact TH ].
@@ -946,7 +963,7 @@ Proof.
     - exact (mesh_dat _ _ _ _ _ Mm SBL (proj2 meshes_s16)).
     - change D_LID with 2. lia.
     - change D_LID with 2. lia.
-    - unfold LP.lidW in Wc. apply cases3; lia.
+    - unfold LP.lidW in Wc. split; [ apply cases3; lia | lia ].
     - intros T. destruct (LS T) as (_ & (L1 & _) & L2). exact (conj L1 (conj SC (conj XF L2))). }
   destruct EN as (lo & n & a & Hlo & EN & LS).
   destruct (lid_run G (Hcs lp H12) sq_real sqv_real PB no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Hco Gl lo Hlo fns_real fns2_real pool oo Hp Hoo BL SBL m t m1 vr n a c EN H)
@@ -965,7 +982,7 @@ Proof.
       pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) as Ga. pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) as Gn.
       assert (NX : forall i, ~ Sl pool oo PB i) by (intros i [[(Q & _) | (Q & _)] | [(Q & _) | (Q & _)]]; exact (Gl _ _ Hp (eq_sym Q))).
       assert (Cy : -20000 <= c 1 <= 20000) by (destruct Wc as (_ & W1 & _); lia).
-      destruct Wc as (W0 & _ & W2 & W3).
+      destruct Wc as (W0 & _ & W2 & W3 & _).
       assert (Rc : -20000 <= c 0 <= 20000 /\ -20000 <= c 2 <= 20000 /\ 1 <= c 3 <= 2) by lia.
       exists lo, n', a'. split; [ lia | split; [ unfold NP_CAP; lia | split; [ unfold SP_CAP; lia | split; [ exact (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) | split; [ | split ] ] ] ] ].
       - intros D. apply (LidSurf.lid_ds G PB no so bnp bsp bna bsa bdp lo LY Sna Ssa Sdp Gl (Sl pool oo) m m1 n n' a a' _ c NX ltac:(lia) ltac:(lia) Rc Ls Gr x y z I9 W0 W2 W3). exact (D1 D).
@@ -986,13 +1003,13 @@ Proof.
       - unfold rng in Q; lia. }
     destruct PL as [(c0 & Wc0 & PO & AN) _]. split; [ constructor | split; [ | split ] ].
     + exists c0. split; [ exact Wc0 | split ].
-      * intros j Hj. exact (psf_kd _ m m1 j _ _ KL ltac:(unfold PRd; intros; lia) (PO j Hj)).
+      * exact (pos_kd _ m m1 _ KL ltac:(unfold PRd; intros; lia) PO).
       * exact (ang_kd _ m m1 _ KL ltac:(unfold PRd; intros; lia) AN).
     + right. destruct Bu as (tb & to & Tb & Mt). exists tb, to, c. exact (conj Tb (conj Wc Mt)).
     + exact (scl_kd _ m m1 _ KL ltac:(unfold PRd; intros; lia) SC).
     + exact (conj (stl_kd _ m m1 KL ltac:(unfold PRd; intros; lia) (proj1 ST)) (nd_kd _ m m1 KL ltac:(unfold PRd; intros; lia) (proj2 ST))).
     + destruct o as [k|]; [ | exact I ]. destruct PG as (P0 & P1).
-      split; [ exact (psf_kd _ m m1 0 _ _ KL ltac:(unfold PRd; intros; lia) P0) | exact (psf_kd _ m m1 1 _ _ KL ltac:(unfold PRd; intros; lia) P1) ].
+      split; [ exact (psf_kd _ m m1 0 _ _ KL ltac:(unfold PRd; intros; lia) P0) | exact (psh_kd _ m m1 _ KL ltac:(unfold PRd; intros; lia) P1) ].
 Qed.
 Lemma load_st : forall m t m1 vr o, Rend m -> KK m -> MS m -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> Pn o m ->
   eval_funcall function_entry2 G m (Internal SL.f_load_object_collision_model) [] t m1 vr ->
@@ -1548,16 +1565,16 @@ Proof. unfold PRd, Dk. intros. lia. Qed.
 Lemma home_lid : forall k m m' j, kp (OFF lp pool PB no so Noff k0 k) m m' -> 0 <= j < NSLOT -> j <> k -> j <> k0 -> LP.lid_at_home m pool j -> LP.lid_at_home m' pool j.
 Proof.
   intros k m m' j K Hj N1 N2 (x & y & z & l1 & I & Rl & PL & (SC & ST) & PG). pose proof (kp_kd k m m' j K Hj N1 N2) as KJ.
-  exists x, y, z, l1. split; [ exact I | split; [ eapply rd_lid_kp; eassumption | split; [ exact (plw_kd Dk _ m m' KJ prd_dk PL) | split; [ split | ] ] ] ].
+  exists x, y, z, l1. split; [ exact I | split; [ eapply rd_lid_kp; eassumption | split; [ exact (plw_kd Dk _ _ m m' KJ prd_dk PL) | split; [ split | ] ] ] ].
   - exact (scl_kd Dk m m' _ KJ ltac:(unfold Dk; intros; lia) SC).
   - exact (stf_kd Dk m m' KJ ltac:(unfold Dk; intros; lia) ST).
   - intros Lv1. destruct (PG Lv1) as (P0 & P1).
-    split; [ exact (psf_kd Dk m m' 0 _ _ KJ ltac:(unfold Dk; intros; lia) P0) | exact (psf_kd Dk m m' 1 _ _ KJ ltac:(unfold Dk; intros; lia) P1) ].
+    split; [ exact (psf_kd Dk m m' 0 _ _ KJ ltac:(unfold Dk; intros; lia) P0) | exact (psh_kd Dk m m' _ KJ ltac:(unfold Dk; intros; lia) P1) ].
 Qed.
 Lemma home_box : forall k m m' j, kp (OFF lp pool PB no so Noff k0 k) m m' -> 0 <= j < NSLOT -> j <> k -> j <> k0 -> LP.box_at_home m pool j -> LP.box_at_home m' pool j.
 Proof.
   intros k m m' j K Hj N1 N2 (x & y & z & l1 & I & Rl & PL & SC & BB). pose proof (kp_kd k m m' j K Hj N1 N2) as KJ.
-  exists x, y, z, l1. split; [ exact I | split; [ eapply rd_lid_kp; eassumption | split; [ exact (plw_kd Dk _ m m' KJ prd_dk PL) | split ] ] ].
+  exists x, y, z, l1. split; [ exact I | split; [ eapply rd_lid_kp; eassumption | split; [ exact (plw_kd Dk _ _ m m' KJ prd_dk PL) | split ] ] ].
   - intros A T. exact (scl_kd Dk m m' _ KJ ltac:(unfold Dk; intros; lia) (SC A T)).
   - exact (bxs_kd Dk m m' _ _ KJ ltac:(unfold Dk, PRb; intros; lia) BB).
 Qed.

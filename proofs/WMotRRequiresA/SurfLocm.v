@@ -150,7 +150,7 @@ Record ent (m : mem) (n a : Z) (c : Z -> Z) : Prop := {
   e_mesh : dat m B 0 (Zlength l) (shf l);
   e_n : lo <= n /\ n + 4 * nt <= OW.NP_CAP;
   e_a : 0 <= a /\ a + nt <= OW.SP_CAP;
-  e_pos : forall j, 0 <= j < 3 -> -20000 <= c j <= 20000;
+  e_pos : (forall j, 0 <= j < 3 -> -20000 <= c j <= 20000) /\ -20001 <= c 4 /\ c 5 <= 20001;
   e_ld : OW.tsa ge m = false -> entl m n a c }.
 
 (* the slot's own cells: oDrawingDistance (412) and the node flags (2) on
@@ -165,7 +165,7 @@ Theorem load_run : forall m t m' vr n a c, ent m n a c ->
   fr Sq m m' \/
   (OW.tsa ge m = false /\ exists n' a', a' <= a + nt /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo)) c /\ built Ob oo m' c).
 Proof.
-  intros m t m' vr n a c [GV LO LC DT (Hn1 & Hn2) (Ha1 & Ha2) Hc EL] H.
+  intros m t m' vr n a c [GV LO LC DT (Hn1 & Hn2) (Ha1 & Ha2) (Hc & H4 & H5) EL] H.
   destruct Hsz as (Hs & Hnv & Hnt). unfold OW.NP_CAP, OW.SP_CAP in *.
   (* the mesh, as facts *)
   assert (MB : shf l 1 = nv /\ shf l (2 + 3 * nv) = 0 /\ shf l (3 + 3 * nv) = nt /\ shf l (4 + 3 * nv + 3 * nt) = 65
@@ -311,7 +311,7 @@ Proof.
     repeat match goal with K : Mem.load _ m2 _ _ = _ |- _ => first [ constr_eq K LO2; fail 1 | constr_eq K LC2; fail 1 | clear K ] end.
     clear S2. forget. stp. stp. lv. lv. pcast. callee (f_tov F2) mt EV.
     apply (transform_run ge Hcenv Ob oo Hoo SinO (f_rot F2) (f_bld F2) (f_scl F2) bco Sco coO m2 _ mt _ V C B 0 len sh nv s c) in EV as (F3 & LC3 & VT & BT & _);
-      [ | exact Hs | exact Hnv | exact Hc | exact P20 | exact M1 | discriminate | exact P21 | exact M5 | congruence | congruence | exact BO | exact NBV | exact NBC | exact VC | exact NcoV | exact NcoC
+      [ | exact Hs | exact Hnv | exact Hc | exact H4 | exact H5 | exact P20 | exact M1 | discriminate | exact P21 | exact M5 | congruence | congruence | exact BO | exact NBV | exact NBC | exact VC | exact NcoV | exact NcoC
         | exact SinL | exact DT2 | exact LC2 | exact LO2 | exact SC2 | exact XF2 | exact Sn2 | exact VV2 ].
     assert (F4 : fr BX m mt).
     { eapply fr_trans; [ eapply fr_impl; [ intros b z _; exact (BqX b z) | exact Fm ] | ].

@@ -461,13 +461,13 @@ Proof.
   exists pool, la, (filter act lk), (filter act bk). repeat (split; [ assumption | ]).
   split; intros j Ij; [ pose proof (KL j Ij) as S | pose proof (KB j Ij) as S ]; pose proof (ks_kd m j S) as KJ; apply filter_In in Ij as [Ij _].
   - destruct (HL j Ij) as (x & y & z & l1 & I & Rl & Pd & (Sc & St) & PG). exists x, y, z, l1. rewrite (lid_ks j S).
-    split; [ exact I | split; [ exact Rl | split; [ exact (LU.plw_kd SdK _ m0 m KJ ltac:(unfold SdK, LU.PRd; intros; lia) Pd) | split; [ split | ] ] ] ].
+    split; [ exact I | split; [ exact Rl | split; [ exact (LU.plw_kd SdK _ _ m0 m KJ ltac:(unfold SdK, LU.PRd; intros; lia) Pd) | split; [ split | ] ] ] ].
     + exact (LU.scl_kd SdK m0 m _ KJ ltac:(unfold SdK; intros; lia) Sc).
     + exact (LU.stf_kd SdK m0 m KJ ltac:(unfold SdK; intros; lia) St).
     + intros Lv1. destruct (PG Lv1) as (P0 & P1).
-      split; [ exact (LU.psf_kd SdK m0 m 0 _ _ KJ ltac:(unfold SdK; intros; lia) P0) | exact (LU.psf_kd SdK m0 m 1 _ _ KJ ltac:(unfold SdK; intros; lia) P1) ].
+      split; [ exact (LU.psf_kd SdK m0 m 0 _ _ KJ ltac:(unfold SdK; intros; lia) P0) | exact (LU.psh_kd SdK m0 m _ KJ ltac:(unfold SdK; intros; lia) P1) ].
   - destruct (HB j Ij) as (x & y & z & l1 & I & Rl & Pd & Sc & BB). exists x, y, z, l1. rewrite (lid_ks j S).
-    split; [ exact I | split; [ exact Rl | split; [ exact (LU.plw_kd SdK _ m0 m KJ ltac:(unfold SdK, LU.PRd; intros; lia) Pd) | split ] ] ].
+    split; [ exact I | split; [ exact Rl | split; [ exact (LU.plw_kd SdK _ _ m0 m KJ ltac:(unfold SdK, LU.PRd; intros; lia) Pd) | split ] ] ].
     + intros A T. exact (LU.scl_kd SdK m0 m _ KJ ltac:(unfold SdK; intros; lia) (Sc A T)).
     + exact (LU.bxs_kd SdK m0 m _ _ KJ ltac:(unfold SdK, LU.PRb; intros; lia) BB).
 Qed.

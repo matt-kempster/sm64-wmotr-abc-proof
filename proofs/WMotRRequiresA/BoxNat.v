@@ -329,21 +329,21 @@ Proof.
   destruct P as [P1 P2 P3 P4 (BL & _ & _ & Sn & W) [A1 A2 A3 A4 A5] [C1 C2 C3 C4 C5 C6 C7 C8]].
   destruct (C7 eq_refl) as (T7 & V & Gv). change (LP.by_n 3 t) with t in C5. destruct (box_rng _ _ _ Bxyz) as (Rx & Ry & Rz).
   destruct C1 as [(c & Wc & PO & AN) TH]. pose proof Wc as (W0 & _ & W2 & _).
-  assert (X0 : cel m pool (oo + 160) x (x + 1)) by (pose proof (PO 0 ltac:(lia)) as Q; rewrite W0 in Q; replace (oo + 160 + 4 * 0) with (oo + 160) in Q by lia; exact Q).
-  assert (Z0 : cel m pool (oo + 168) z (z + 1)) by (pose proof (PO 2 ltac:(lia)) as Q; rewrite W2 in Q; replace (oo + 160 + 4 * 2) with (oo + 168) in Q by lia; exact Q).
+  assert (X0 : cel m pool (oo + 160) x (x + 1)) by (pose proof (LU.pos_f _ _ 0 PO ltac:(lia)) as Q; unfold LP.posf in Q; rewrite W0 in Q; replace (oo + 160 + 4 * 0) with (oo + 160) in Q by lia; exact Q).
+  assert (Z0 : cel m pool (oo + 168) z (z + 1)) by (pose proof (LU.pos_f _ _ 2 PO ltac:(lia)) as Q; unfold LP.posf in Q; rewrite W2 in Q; replace (oo + 160 + 4 * 2) with (oo + 168) in Q by lia; exact Q).
   destruct (act3_run G (Hcs lp H12) pool bco oo Hco Hoo' Nbp' ltac:(intros b Sb; ne Sb Hp)
     ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
     m t0 m' vr x (y - 8 * t) (y + 30 * t) z t Rx ltac:(lia) ltac:(lia) Rz AT ltac:(lia) Sn X0 C5 Z0 C4 V Gv Ev) as (R & (_ & La & Lt) & X1 & Y1 & Z1 & F1 & V1 & G1).
   destruct (bz_rg BoxUpd.P3 m m' R (bz_of m BL)) as (BZ' & S').
   assert (K : KD (fun d => ~ BoxUpd.P3 d) m m') by (apply (kd_rg _ _ m m' R); auto).
   pose proof Y1 as (fy & Ly & By). destruct (LidMove.fin_floor _ _ fy By) as (c1 & Bc & Fc).
-  assert (PL' : LP.placed m' pool oo (LP.boxW x y z)).
+  assert (PL' : LP.placed m' pool oo (LP.boxW x y z) (LP.boxT x y z)).
   { assert (ANc : ang_ok pool oo m' (LP.cof x c1 z 1)) by (pose proof (LU.ang_kd _ m m' _ K ltac:(unfold BoxUpd.P3; intros; lia) AN) as [Q | (_ & Q)]; [ destruct Wc as (_ & _ & _ & W3); lia | right; split; [ reflexivity | exact Q ] ]).
     constructor.
-    - exists (LP.cof x c1 z 1). split; [ unfold LP.boxW, LP.cof; cbn; lia | split; [ | exact ANc ] ]. unfold pos_ok. apply cases3.
-      + destruct X1 as (f & L & B). exists f. split; [ replace (oo + 160 + 4 * 0) with (oo + 160) by lia; exact L | exact B ].
-      + exists fy. split; [ replace (oo + 160 + 4 * 1) with (oo + 164) by lia; exact Ly | exact Fc ].
-      + destruct Z1 as (f & L & B). exists f. split; [ replace (oo + 160 + 4 * 2) with (oo + 168) by lia; exact L | exact B ].
+    - exists (LP.cof x c1 z 1). split; [ unfold LP.boxW, LP.cof, LP.cofe; cbn; lia | split; [ | exact ANc ] ]. unfold pos_ok. apply cases3.
+      + destruct X1 as (f & L & B). exists f. split; [ replace (oo + 160 + 4 * 0) with (oo + 160) by lia; exact L | split; [ exact B | intros J; discriminate J ] ].
+      + exists fy. split; [ replace (oo + 160 + 4 * 1) with (oo + 164) by lia; exact Ly | split; [ exact Fc | intros _; exact Fc ] ].
+      + destruct Z1 as (f & L & B). exists f. split; [ replace (oo + 160 + 4 * 2) with (oo + 168) by lia; exact L | split; [ exact B | intros J; discriminate J ] ].
     - exact (LU.thr_kd _ m m' _ K ltac:(unfold BoxUpd.P3; intros; lia) TH). }
   assert (Go : forall a2 t2, a2 = 3 /\ t2 = t + 1 /\ t2 <= 7 \/ a2 = 4 /\ t = 7 -> CB a2 t2 m').
   { intros a2 t2 Q. constructor.
@@ -575,8 +575,7 @@ Proof.
         | exact (LU.blv_kd pool k0 _ m mm _ K ltac:(unfold Psc; intros; lia) A5) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; unfold Psc; intros; lia | eassumption ]).
     - constructor.
       + destruct C1 as [(c & Wc & PO & AN) TH]. constructor.
-        * exists c. split; [ exact Wc | split; [ | exact (LU.ang_kd _ m mm _ K ltac:(unfold Psc; intros; lia) AN) ] ]. intros j Hj.
-          exact (LU.psf_kd _ m mm j _ _ K ltac:(unfold Psc; intros; lia) (PO j Hj)).
+        * exists c. split; [ exact Wc | split; [ | exact (LU.ang_kd _ m mm _ K ltac:(unfold Psc; intros; lia) AN) ] ]. exact (LU.pos_kd _ m mm _ K ltac:(unfold Psc; intros; lia) PO).
         * exact (LU.thr_kd _ m mm _ K ltac:(unfold Psc; intros; lia) TH).
       + intros _ _. exact SC.
       + exact (LU.bst_kd _ m mm K ltac:(unfold Psc; intros; lia) C3).

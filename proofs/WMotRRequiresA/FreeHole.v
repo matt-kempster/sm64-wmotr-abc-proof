@@ -50,8 +50,11 @@ Section GK.
   Hypothesis Rs : forall s, In s OW.sink_ids -> OW.runs ge pool m k0 s = false.
   Definition ty_new (t : int) : Prop := In (Int.unsigned t) wmotr_interact_types /\ Int.unsigned t <> INTERACT_POLE
     /\ Int.unsigned t <> INTERACT_CANNON_BASE /\ Int.unsigned t <> INTERACT_TEXT.
+  (* the buddy's own first words set INTERACT_TEXT *)
+  Definition ty_nw (t : int) : Prop := In (Int.unsigned t) wmotr_interact_types /\ Int.unsigned t <> INTERACT_POLE
+    /\ Int.unsigned t <> INTERACT_CANNON_BASE /\ (Int.unsigned t = INTERACT_TEXT -> OW.runs ge pool m k0 OW.TEXTS = true).
   Hypothesis HTy : Mem.load Mint32 m' pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Mem.load Mint32 m pool (k0 * OW.OSZ + O_INTERACT_TYPE)
-    \/ exists t, Mem.load Mint32 m' pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) /\ ty_new t.
+    \/ exists t, Mem.load Mint32 m' pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) /\ ty_nw t.
   Hypothesis HBh : Mem.load Mint32 m' pool (k0 * OW.OSZ + OW.O_BHV) = Mem.load Mint32 m pool (k0 * OW.OSZ + OW.O_BHV)
     \/ OW.is_bhv ge pool m' k0 YC.
 
@@ -67,7 +70,7 @@ Section GK.
   Proof. intros k off A B C. unfold OW.ld32. rewrite !CM.load_eq. apply Kd; assumption. Qed.
 
   Lemma ty_d : forall k t, Mem.load Mint32 m' pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) ->
-    Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) \/ (k = k0 /\ ty_new t).
+    Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) \/ (k = k0 /\ ty_nw t).
   Proof.
     intros k t L. destruct (Z.eq_dec k k0) as [-> | N]; [ | left; rewrite Kd in L by sd; exact L ].
     destruct HTy as [E | (t' & E & H)]; [ left; rewrite <- E; exact L | right ]. rewrite E in L. injection L as <-. exact (conj eq_refl H).
@@ -287,7 +290,7 @@ Section GK.
     - destruct H as (T & P & D & Tr & Tb).
       split; [ | split; [ | exact (conj (can_pin_d k0 D) (conj (can_traj_d k0 Tr) (tab_d k0 Tb))) ] ].
       + intros t L. rewrite !runs_d. destruct (ty_d _ _ L) as [L0 | (_ & (_ & N1 & N2 & N3))];
-          [ clear L; rename L0 into L | split; [ | split; [ | split ] ]; intros E; try contradiction; rewrite (R0 OW.CANS ltac:(k6)) in E; discriminate E ].
+          [ clear L; rename L0 into L | split; [ | split; [ | split ] ]; intros E; try contradiction; try exact (N3 E); rewrite (R0 OW.CANS ltac:(k6)) in E; discriminate E ].
         destruct (T t L) as (T1 & T2 & _ & T4).
         split; [ exact T1 | split; [ exact T2 | split; [ | exact T4 ] ] ]. intros E. rewrite (R0 OW.CANS ltac:(k6)) in E. discriminate E.
       + rewrite runs_d. intros E. rewrite (R0 OW.POLES ltac:(k6)) in E. discriminate E.
@@ -333,21 +336,23 @@ Section GK.
 
   (* THE KEEPER: PollKeep.obj_w_slots_h's hypotheses, the pool frame with
      the hole; the trajectory, lid and collision clauses read no flags *)
-  Theorem obj_w_free : forall bm,
+  Theorem obj_w_free_b : forall bm,
     (forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol ge id = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     (OW.surf_obj_ok ge pool m -> OW.cls_surf_at ge pool m m -> OW.surf_obj_ok ge pool m') ->
     (forall mv, OW.cls_surf_at ge pool m mv -> OW.cls_surf_at ge pool m' mv) ->
     (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
-    (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
-       Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
+    (forall z, z = MARIOOBJ_OFF \/ In z [96; 100; 104] -> Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
+    (forall z, In z [120; 124; 128; 132] -> Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z \/ exists v, Mem.load Mint32 m' bm z = Some v /\ OW.slot_ptr pool v) ->
+    (forall a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
+       Mem.load Mint32 m bm 12 = Some (Vint a) /\ Mem.load Mint32 m' bm USED_OFF = Mem.load Mint32 m bm USED_OFF) ->
     (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     (forall la rs, Genv.find_symbol ge object_list_processor._gObjectListArray = Some la ->
        OW.rings m pool la = Some rs -> In k0 (concat rs)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros bm K KS KS2 KC Kbm KSc Hin0
+    intros bm K KS KS2 KC Kbm K4 K12 KSc Hin0
       (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
     assert (Kl := K object_list_processor._gObjectListArray la ltac:(iow) ltac:(vm_compute; reflexivity) S2).
@@ -392,8 +397,7 @@ Section GK.
     - destruct Cdb as (Cd1 & Cd2). split; [ rewrite Ks; exact Cd1 | ].
       apply (OW.dflags_ok_ext ge m m'); [ | exact Cd2 ]. intros b Sb.
       exact (K debug._gDebugInfoFlags b PK.dflags_in_ow ltac:(vm_compute; reflexivity) Sb _ _).
-    - intros z Hz. assert (Hz' := ObjVmSwap.in4_in8 z Hz).
-      rewrite (Kbm z (or_intror Hz')). exact (Cst z Hz).
+    - intros z Hz. destruct (K4 z Hz) as [E | E]; [ rewrite E; exact (Cst z Hz) | exact E ].
     - destruct Co as (b & Sb & L). exists b. split; [ exact Sb | ].
       intros j Hj. rewrite (K object_list_processor._sObjectListUpdateOrder b ltac:(iow) ltac:(vm_compute; reflexivity) Sb). exact (L j Hj).
     - intros k Hk. exact (script12_d k (Cd12 k Hk)).
@@ -452,7 +456,7 @@ Section GK.
       + intros k Hk. destruct (G1 k Hk) as (P1 & P2 & P3).
         unfold OW.G_PAR, OW.G_PREV, OW.G_NEXT in *. rewrite !Kd by sd. exact (conj P1 (conj P2 P3)).
       + rewrite !Kb. exact G2.
-    - intros z v Hz L. assert (Hz' := ObjVmSwap.msurf_in8 z Hz).
+    - intros z v Hz L. assert (Hz' : In z [96; 100; 104]) by (unfold OW.MSURF, WALL_OFF, CEIL_OFF, FLOOR_OFF in Hz; cbn [In] in Hz |- *; tauto).
       rewrite (Kbm z (or_intror Hz')) in L.
       destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
       exists b, o. split; [ exact E | ]. intros P so (s & Ss & Ls). apply (Hs P so). exists s. split; [ exact Ss | ].
@@ -484,9 +488,9 @@ Section GK.
       exists v1. rewrite <- !Z.add_assoc in Lv |- *. rewrite Kd by sd. exact (conj Lv Sv).
     - destruct Ctie as (T1 & T3). split.
       + intros k bh Hk Hb Hi. exact (sp_vm_d k (T1 k bh Hk Hb (is_bhv_d' k bh (tie_ne bh Hb) Hi))).
-      + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
+      + intros a La Ha. destruct (K12 a La Ha) as (La0 & Lu0). clear La. rename La0 into La.
         destruct (T3 a La Ha) as (k & Rk & Lu & Sk & Ik & Pk). exists k. split; [ exact Rk | split; [ | split; [ | split; [ exact Ik | ] ] ] ].
-        * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
+        * rewrite Lu0. exact Lu.
         * exact (sp_vm_d k Sk).
         * exact (OW.pc_run_ext ge pool m m' k (fun id _ => runs_d k id) Pk).
     - intros k Hk. exact (pin_d k (Cpin k Hk)).
@@ -557,6 +561,25 @@ Section GK.
       + intros _. unfold OW.O_SCALEY. apply Kd; sd.
       + apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s Hs R; split; [ | split ]; apply Kd; sd ].
   Qed.
+  Theorem obj_w_free : forall bm,
+    (forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol ge id = Some b ->
+       forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+    (OW.surf_obj_ok ge pool m -> OW.cls_surf_at ge pool m m -> OW.surf_obj_ok ge pool m') ->
+    (forall mv, OW.cls_surf_at ge pool m mv -> OW.cls_surf_at ge pool m' mv) ->
+    (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
+    (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
+       Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
+       forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+    (forall la rs, Genv.find_symbol ge object_list_processor._gObjectListArray = Some la ->
+       OW.rings m pool la = Some rs -> In k0 (concat rs)) ->
+    OW.obj_w ge bm m -> OW.obj_w ge bm m'.
+  Proof.
+    intros bm K KS KS2 KC Kbm KSc Hin0 H. refine (obj_w_free_b bm K KS KS2 KC _ _ _ KSc Hin0 H).
+    - intros z Hz. apply Kbm. destruct Hz as [Hz | Hz]; [ left; exact Hz | right; cbn [In] in Hz |- *; tauto ].
+    - intros z Hz. left. apply Kbm. right. exact (ObjVmSwap.in4_in8 z Hz).
+    - intros a La _. rewrite Kbm in La by (right; cbn [In]; tauto). split; [ exact La | apply Kbm; right; unfold USED_OFF; cbn [In]; tauto ].
+  Qed.
 End GK.
 
 
@@ -575,6 +598,12 @@ Proof.
 Qed.
 Lemma aw_good : SK.ws_good ObjFrame.allow_n = true.
 Proof. vm_compute. reflexivity. Qed.
+
+Lemma ty_nw_of : forall g ge pool k0 (g1 : mem), (Mem.load Mint32 g1 pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Mem.load Mint32 g pool (k0 * OW.OSZ + O_INTERACT_TYPE)
+    \/ exists t, Mem.load Mint32 g1 pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) /\ ty_new t) ->
+  Mem.load Mint32 g1 pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Mem.load Mint32 g pool (k0 * OW.OSZ + O_INTERACT_TYPE)
+    \/ exists t, Mem.load Mint32 g1 pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) /\ ty_nw g ge pool k0 t.
+Proof. intros g ge pool k0 g1 [E | (t & L & A & B & C & D)]; [ left; exact E | right ]. exists t. split; [ exact L | split; [ exact A | split; [ exact B | split; [ exact C | intros E; contradiction ] ] ] ]. Qed.
 
 Section FREE.
   Variable lp : Clight.program.
@@ -649,7 +678,7 @@ Section FREE.
   Lemma f_how : OW.obj_w G bm g1.
   Proof using All.
     pose proof HP as (_ & _ & _ & _ & _ & How). destruct (SK.ws_off WS HWS) as (W1 & W2 & W3 & W4).
-    refine (obj_w_free g g1 G pool k0 LKw Rr rx_sp Rk HTy HBh Hpool bm _ _ _ _ _ _ Hring How).
+    refine (obj_w_free g g1 G pool k0 LKw Rr rx_sp Rk (ty_nw_of g G pool k0 g1 HTy) HBh Hpool bm _ _ _ _ _ _ Hring How).
     - intros id b Hin Hn Hs. apply (f_sym id b Hs (SK.apart_in _ _ W1 id Hin)). intros ->. vm_compute in Hn. discriminate Hn.
     - assert (Sg : forall id b, In id OW.surf_gids -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch g1 b z = Mem.load ch g b z).
       { assert (A : forallb (fun x => existsb (Pos.eqb x) PK.ow_ids && negb (Pos.eqb x OLP._gObjectPool)) OW.surf_gids = true) by (vm_compute; reflexivity).

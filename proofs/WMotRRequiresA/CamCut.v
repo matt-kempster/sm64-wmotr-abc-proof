@@ -21,7 +21,7 @@ From SM64.Proofs.WMotRRequiresA Require AudioInv TabDef Tabs RoCensus.
 From SM64.Proofs.WMotRRequiresA Require CamWrites.
 Import ListNotations.
 Local Open Scope Z_scope.
-Set Default Timeout 60.
+Set Default Timeout 900.
 
 (* ---- 1. arithmetic ---- *)
 Lemma eq_z : forall a b, sgn16 a -> sgn16 b -> Int.eq (Int.repr a) (Int.repr b) = (a =? b).

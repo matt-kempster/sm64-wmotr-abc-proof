@@ -527,7 +527,7 @@ Section OWH.
         exists f'. split; [ exact L' | ]. assert (H' : Int.and f Int.one = Int.and f' Int.one) by congruence.
         rewrite <- H'. exact Ef.
     -       intros k Hk.
-      apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | intros sv Hsv Rv; split; apply Kd; sd | exact (Cfl k Hk) ].
+      apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | intros sv Hsv Rv; pose proof (ne_of_runs k sv Rv ltac:(intros ->; cbv in Hsv; repeat (destruct Hsv as [Hsv | Hsv]; [ discriminate Hsv | ]); exact Hsv)) as Nk; split; apply Kd; sd | exact (Cfl k Hk) ].
       intros s _ R. rewrite (runs_d k s) in R. exact R.
     -       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
     -       intros k Hk P. apply (act_f k _). apply (Cpca k Hk).

@@ -129,7 +129,74 @@ Proof.
   pose proof (mul_fb (Z.abs z) 0 _ _ ltac:(lia) (int_fb z Hz) Hc) as M3. rewrite Z.mul_0_r in M1, M3. change (Z.abs 0 * B)%Z with 0%Z in M2.
   destruct (add_z0 _ t (add_fb 0 0 _ _ ltac:(lia) (add_fb 0 0 _ _ ltac:(lia) M1 M2) M3) Ft) as (F & E). exact (to_int_R _ _ F Ft E).
 Qed.
+(* exact values: fin a a *)
+Lemma fin_fb : forall s f, fin s s f -> (0 <= s)%Z -> fb s f.
+Proof. intros s f (F & A & B) H. apply fb_fin. split; [ exact F | split; [ | exact B ] ]. eapply Rle_trans; [ apply IZR_le | exact A ]. lia. Qed.
+Lemma fb0_fin : forall f, fb 0 f <-> fin 0 0 f.
+Proof. intros f. exact (fb_fin 0 f). Qed.
+Lemma mul_fin : forall a b f g, (-16777216 <= a * b <= 16777216)%Z -> fin a a f -> fin b b g -> fin (a * b) (a * b) (Float32.mul f g).
+Proof.
+  intros a b f g H (Ff & A1 & A2) (Fg & B1 & B2). assert (Ea : R2 f = IZR a) by lra. assert (Eb : R2 g = IZR b) by lra.
+  assert (S : IZR (a * b) <= R2 f * R2 g <= IZR (a * b)) by (rewrite Ea, Eb, mult_IZR; lra).
+  pose proof (rnd_in _ (a * b) (a * b) ltac:(lia) ltac:(lia) ltac:(lia) S) as S'. unfold Float32.mul.
+  match goal with |- context [Binary.Bmult ?p ?e ?g1 ?g2 ?nan ?md f g] => pose proof (Binary.Bmult_correct p e g1 g2 nan md f g) as HB end.
+  rewrite (lt_128 _ (in_abs _ (a * b) (a * b) ltac:(lia) ltac:(lia) S')) in HB. destruct HB as (V & F & _).
+  split; [ rewrite F, Ff, Fg; reflexivity | rewrite V; exact S' ].
+Qed.
+Lemma int_fin : forall z, (-32768 <= z < 32768)%Z -> fin z z (Float32.of_int (Int.repr z)).
+Proof.
+  intros z H. destruct (of_int_val (Int.repr z)) as (A & B).
+  { rewrite Int.signed_repr by (cbn; lia). rewrite <- abs_IZR. apply IZR_le. clear - H. lia. }
+  rewrite Int.signed_repr in A by (cbn; lia). split; [ exact B | rewrite A; split; apply Rle_refl ].
+Qed.
+Lemma one_fin : fin 1 1 (Float32.of_bits (Int.repr 1065353216)).
+Proof.
+  split; [ reflexivity | ]. replace (R2 (Float32.of_bits (Int.repr 1065353216))) with 1%R; [ split; apply Rle_refl | ].
+  symmetry. vm_compute (Float32.of_bits (Int.repr 1065353216)). unfold Binary.B2R, Defs.F2R. cbn [Defs.Fnum Defs.Fexp Zaux.cond_Zopp].
+  change (Raux.bpow Zaux.radix2 (-23)) with (/ IZR 8388608)%R. field.
+Qed.
+(* a coordinate of a turned vertex: x and z of an untilted matrix do not see the vertex's y *)
+Lemma dotx_fin : forall x y z s lo hi a b c t, (0 <= s <= 8)%Z -> (-100000 <= lo)%Z -> (hi <= 100000)%Z ->
+  (-32768 <= x < 32768)%Z -> (-32768 <= y < 32768)%Z -> (-32768 <= z < 32768)%Z ->
+  fb s a -> fb 0 b -> fb s c -> fin lo hi t ->
+  fin (lo - s * (Z.abs x + Z.abs z)) (hi + s * (Z.abs x + Z.abs z)) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) a) (Float32.mul (Float32.of_int (Int.repr y)) b))
+     (Float32.mul (Float32.of_int (Int.repr z)) c)) t).
+Proof.
+  intros x y z s lo hi a b c t Hs Hlo Hhi Hx Hy Hz A1 A2 A3 T.
+  assert (0 <= Z.abs x * s <= 262144)%Z by nia. assert (0 <= Z.abs z * s <= 262144)%Z by nia.
+  pose proof (mul_fb (Z.abs x) s _ _ ltac:(lia) (int_fb x Hx) A1) as M1. pose proof (mul_fb (Z.abs y) 0 _ _ ltac:(lia) (int_fb y Hy) A2) as M2.
+  pose proof (mul_fb (Z.abs z) s _ _ ltac:(lia) (int_fb z Hz) A3) as M3. rewrite Z.mul_0_r in M2.
+  pose proof (add_fb (Z.abs x * s + 0) (Z.abs z * s) _ _ ltac:(lia) (add_fb (Z.abs x * s) 0 _ _ ltac:(lia) M1 M2) M3) as S.
+  apply fb_fin in S. replace (lo - s * (Z.abs x + Z.abs z))%Z with (- (Z.abs x * s + 0 + Z.abs z * s) + lo)%Z by ring.
+  replace (hi + s * (Z.abs x + Z.abs z))%Z with (Z.abs x * s + 0 + Z.abs z * s + hi)%Z by ring.
+  apply add_fin; [ lia | lia | exact S | exact T ].
+Qed.
+(* and its y is the scaled y of the vertex, moved *)
+Lemma doty_fin : forall x y z s lo hi a b c t, (0 <= s <= 8)%Z -> (-100000 <= lo)%Z -> (hi <= 100000)%Z ->
+  (-32768 <= x < 32768)%Z -> (-32768 <= y < 32768)%Z -> (-32768 <= z < 32768)%Z ->
+  fb 0 a -> fin s s b -> fb 0 c -> fin lo hi t ->
+  fin (lo + s * y) (hi + s * y) (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) a) (Float32.mul (Float32.of_int (Int.repr y)) b))
+     (Float32.mul (Float32.of_int (Int.repr z)) c)) t).
+Proof.
+  intros x y z s lo hi a b c t Hs Hlo Hhi Hx Hy Hz A1 A2 A3 T.
+  assert (-262144 <= y * s <= 262144)%Z by nia.
+  pose proof (mul_fb (Z.abs x) 0 _ _ ltac:(lia) (int_fb x Hx) A1) as M1. pose proof (mul_fin y s _ _ ltac:(lia) (int_fin y Hy) A2) as M2.
+  pose proof (mul_fb (Z.abs z) 0 _ _ ltac:(lia) (int_fb z Hz) A3) as M3. rewrite Z.mul_0_r in M1, M3. apply fb0_fin in M1, M3.
+  replace (lo + s * y)%Z with (0 + y * s + 0 + lo)%Z by ring. replace (hi + s * y)%Z with (0 + y * s + 0 + hi)%Z by ring.
+  apply add_fin; [ lia | lia | | exact T ]. apply add_fin; [ lia | lia | | exact M3 ]. apply add_fin; [ lia | lia | exact M1 | exact M2 ].
+Qed.
 Local Open Scope Z_scope.
+Lemma cast_fin2 : forall (Q : Prop) ge_m f lo hi lo2 hi2 v, -32768 <= lo -> hi < 32768 -> fin lo hi f -> (Q -> fin lo2 hi2 f) ->
+  sem_cast (Vsingle f) Ctypesdefs.tfloat Ctypesdefs.tshort ge_m = Some v ->
+  exists z, v = Vint (Int.repr z) /\ lo <= z <= hi /\ (Q -> lo2 <= z <= hi2).
+Proof.
+  intros Q m f lo hi lo2 hi2 v Hl Hh B B2 H. destruct (cast_fin m f lo hi v Hl Hh B H) as (z & E & R). exists z. split; [ exact E | split; [ exact R | ] ].
+  intros q. destruct B as (F & L1 & U1). destruct (B2 q) as (_ & L2 & U2).
+  assert (B3 : fin (Z.max lo lo2) (Z.min hi hi2) f).
+  { split; [ exact F | ]. split; [ destruct (Z.max_spec lo lo2) as [(_ & ->) | (_ & ->)] | destruct (Z.min_spec hi hi2) as [(_ & ->) | (_ & ->)] ]; assumption. }
+  destruct (cast_fin m f (Z.max lo lo2) (Z.min hi hi2) v ltac:(lia) ltac:(lia) B3 H) as (z' & E' & R'). rewrite E in E'. assert (E0 : Int.repr z = Int.repr z') by congruence. clear E'. rename E0 into E'.
+  assert (z = z'); [ | lia ]. apply (f_equal Int.signed) in E'. rewrite !Int.signed_repr in E' by (cbn; lia). exact E'.
+Qed.
 Definition z0b (f : float32) : bool := match f with Binary.B754_zero _ _ _ => true | _ => false end.
 Lemma z0b_fb : forall f, z0b f = true -> fb 0 f.
 Proof. intros f H. destruct f; try discriminate H. split; [ reflexivity | cbn; rewrite Rabs_R0; lra ]. Qed.

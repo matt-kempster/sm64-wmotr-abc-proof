@@ -292,19 +292,13 @@ Proof.
   intros m0 m k S ch d x W L. rewrite (proj1 (s0_p _ _ S)); [ exact L | ]. exact (pd_K d _ W (Z.gt_lt _ _ (size_chunk_pos ch))).
 Qed.
 (* LidPlace.placed, whose throwMatrix clause also allows NULL *)
-Lemma sv_plw : forall m0 m k W, SV0 m0 m -> LP.placed m0 pool (k * OW.OSZ) W -> LP.placed m pool (k * OW.OSZ) W.
+Lemma sv_plw : forall m0 m k W W', SV0 m0 m -> LP.placed m0 pool (k * OW.OSZ) W W' -> LP.placed m pool (k * OW.OSZ) W W'.
 Proof.
-  intros m0 m k W S [(c & Wc & PO & AN) TH]. pose proof (sv_kd m0 m k S) as K. constructor.
+  intros m0 m k W W' S [(c & Wc & PO & AN) TH]. pose proof (sv_kd m0 m k S) as K. constructor.
   - exists c. split; [ exact Wc | split; [ | exact (LU.ang_kd PdK m0 m _ K ltac:(unfold PdK; intros; lia) AN) ] ].
-    intros j Hj. exact (LU.psf_kd PdK m0 m j _ _ K ltac:(unfold PdK; intros; lia) (PO j Hj)).
-  - destruct (proj2 (s0_p _ _ S) k) as [E | E]; [ | left; exact E ]. rewrite E. destruct TH as [T | (tb & to & c1 & T & Wd & M1 & M2 & M3)]; [ left; exact T | right ].
-    exists tb, to, c1. split; [ exact T | split; [ exact Wd | split; [ | split ] ] ].
-    + intros i j Hi Hj. destruct (M1 i j Hi Hj) as (f & L & B). exists f. split; [ | exact B ].
-      apply (LU.kd_ld PdK m0 m _ _ _ K); [ cbn [size_chunk]; unfold PdK, OW.OSZ in *; intros; lia | exact L ].
-    + intros j Hj. destruct (M2 j Hj) as (f & L & B). exists f. split; [ | exact B ].
-      apply (LU.kd_ld PdK m0 m _ _ _ K); [ cbn [size_chunk]; unfold PdK, OW.OSZ in *; intros; lia | exact L ].
-    + intros HB j Hj. destruct (M3 HB j Hj) as (f & L & B). exists f. split; [ | exact B ].
-      apply (LU.kd_ld PdK m0 m _ _ _ K); [ cbn [size_chunk]; unfold PdK, OW.OSZ in *; intros; lia | exact L ].
+    exact (LU.pos_kd PdK m0 m _ K ltac:(unfold PdK; intros; lia) PO).
+  - destruct (proj2 (s0_p _ _ S) k) as [E | E]; [ | left; exact E ]. rewrite E. destruct TH as [T | (tb & to & c1 & T & Wd & M1)]; [ left; exact T | right ].
+    exists tb, to, c1. split; [ exact T | split; [ exact Wd | exact (LU.mat_kd PdK m0 m _ _ K ltac:(unfold PdK; intros; lia) M1) ] ].
 Qed.
 Lemma sv_places : forall m0 m, SV0 m0 m -> LP.places G m0 -> LP.places G m.
 Proof.
@@ -312,13 +306,13 @@ Proof.
   rewrite Hp in Sp2. injection Sp2 as <-. rewrite Hl in Sl2. injection Sl2 as <-. exists pool, la, lk, bk.
   rewrite !(rr_same m0 m _ _ S). repeat (split; [ assumption | ]). split; intros j Ij; pose proof (sv_kd m0 m j S) as KJ.
   - destruct (HL j Ij) as (x & y & z & l1 & I & Rl & Pd & (Sc & St) & PG). exists x, y, z, l1. rewrite (lid_same m0 m j S).
-    split; [ exact I | split; [ exact Rl | split; [ exact (sv_plw m0 m j _ S Pd) | split; [ split | ] ] ] ].
+    split; [ exact I | split; [ exact Rl | split; [ exact (sv_plw m0 m j _ _ S Pd) | split; [ split | ] ] ] ].
     + exact (LU.scl_kd PdK m0 m _ KJ ltac:(unfold PdK; intros; lia) Sc).
     + exact (LU.stf_kd PdK m0 m KJ ltac:(unfold PdK; intros; lia) St).
     + intros Lv1. destruct (PG Lv1) as (P0 & P1).
-      split; [ exact (LU.psf_kd PdK m0 m 0 _ _ KJ ltac:(unfold PdK; intros; lia) P0) | exact (LU.psf_kd PdK m0 m 1 _ _ KJ ltac:(unfold PdK; intros; lia) P1) ].
+      split; [ exact (LU.psf_kd PdK m0 m 0 _ _ KJ ltac:(unfold PdK; intros; lia) P0) | exact (LU.psh_kd PdK m0 m _ KJ ltac:(unfold PdK; intros; lia) P1) ].
   - destruct (HB j Ij) as (x & y & z & l1 & I & Rl & Pd & Sc & BB). exists x, y, z, l1. rewrite (lid_same m0 m j S).
-    split; [ exact I | split; [ exact Rl | split; [ exact (sv_plw m0 m j _ S Pd) | split ] ] ].
+    split; [ exact I | split; [ exact Rl | split; [ exact (sv_plw m0 m j _ _ S Pd) | split ] ] ].
     + intros A T. exact (LU.scl_kd PdK m0 m _ KJ ltac:(unfold PdK; intros; lia) (Sc A T)).
     + exact (LU.bxs_kd PdK m0 m _ _ KJ ltac:(unfold PdK, LU.PRb; intros; lia) BB).
 Qed.

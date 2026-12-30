@@ -55,16 +55,16 @@ Proof. unfold LU.PRd, Dn. intros. lia. Qed.
 Lemma dn_home : forall j, KD j Dn m m' -> LP.lid_at_home m pool j -> LP.lid_at_home m' pool j.
 Proof.
   intros j KJ (x & y & z & l1 & I & Rl & PL & (SC & ST) & PG).
-  exists x, y, z, l1. split; [ exact I | split; [ exact (dn_lid j l1 KJ Rl) | split; [ exact (LU.plw_kd Dn _ m m' KJ prd_dn PL) | split; [ split | ] ] ] ].
+  exists x, y, z, l1. split; [ exact I | split; [ exact (dn_lid j l1 KJ Rl) | split; [ exact (LU.plw_kd Dn _ _ m m' KJ prd_dn PL) | split; [ split | ] ] ] ].
   - exact (LU.scl_kd Dn m m' _ KJ ltac:(unfold Dn; intros; lia) SC).
   - exact (LU.stf_kd Dn m m' KJ ltac:(unfold Dn; intros; lia) ST).
   - intros Lv1. destruct (PG Lv1) as (P0 & P1).
-    split; [ exact (LU.psf_kd Dn m m' 0 _ _ KJ ltac:(unfold Dn; intros; lia) P0) | exact (LU.psf_kd Dn m m' 1 _ _ KJ ltac:(unfold Dn; intros; lia) P1) ].
+    split; [ exact (LU.psf_kd Dn m m' 0 _ _ KJ ltac:(unfold Dn; intros; lia) P0) | exact (LU.psh_kd Dn m m' _ KJ ltac:(unfold Dn; intros; lia) P1) ].
 Qed.
 Lemma dn_box : forall j, KD j Dn m m' -> LP.box_at_home m pool j -> LP.box_at_home m' pool j.
 Proof.
   intros j KJ (x & y & z & l1 & I & Rl & PL & SC & BB).
-  exists x, y, z, l1. split; [ exact I | split; [ exact (dn_lid j l1 KJ Rl) | split; [ exact (LU.plw_kd Dn _ m m' KJ prd_dn PL) | split ] ] ].
+  exists x, y, z, l1. split; [ exact I | split; [ exact (dn_lid j l1 KJ Rl) | split; [ exact (LU.plw_kd Dn _ _ m m' KJ prd_dn PL) | split ] ] ].
   - intros A T. exact (LU.scl_kd Dn m m' _ KJ ltac:(unfold Dn; intros; lia) (SC A T)).
   - exact (LU.bxs_kd Dn m m' _ _ KJ ltac:(unfold Dn, LU.PRb; intros; lia) BB).
 Qed.

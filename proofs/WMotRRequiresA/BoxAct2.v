@@ -55,8 +55,8 @@ Lemma f30 : fin 0 30 (Float32.of_bits (Int.repr 1106247680)).
 Proof. apply finb_ok. vm_compute. reflexivity. Qed.
 Lemma fm8 : fin (-8) 0 (Float32.neg (Float32.of_bits (Int.repr 1090519040))).
 Proof. apply finb_ok. vm_compute. reflexivity. Qed.
-Lemma f2 : fb 2 (Float32.of_bits (Int.repr 1073741824)).
-Proof. apply fb_fin. apply finb_ok. vm_compute. reflexivity. Qed.
+Lemma f2 : fin 2 2 (Float32.of_bits (Int.repr 1073741824)).
+Proof. apply finb_ok. vm_compute. reflexivity. Qed.
 Lemma or30 : forall f, Int.and f (Int.repr 2582) = Int.zero -> Int.and (Int.or f (Int.shl (Int.repr 1) (Int.repr 30))) (Int.repr 2582) = Int.zero.
 Proof.
   intros f H. rewrite Int.and_or_distrib_l. rewrite H.

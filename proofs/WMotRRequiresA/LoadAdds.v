@@ -29,8 +29,9 @@ Ltac inl := unfold ldr; cbn [app In]; tauto.
 Ltac forget := match goal with |- wp _ _ _ _ ?L _ => apply (wp_weak _ _ _ _ _ _ _ (lsub_nil L)) end.
 
 Set Default Timeout 60.
-(* the vertices of a flat mesh under an untilted matrix have one y, Y *)
-Definition YU (sh : Z -> Z) (nv q Y : Z) (_ _ y _ : Z) : Prop := q <= 1 -> flat sh nv -> y = Y.
+(* vertex i of the mesh: a flat mesh under an untilted matrix has one y, Y; and SurfTov.vb *)
+Definition YU (sh : Z -> Z) (nv s : Z) (c : Z -> Z) (Y i x y z : Z) : Prop :=
+  (c 3 * s <= 1 -> flat sh nv -> y = Y) /\ vb s c (sh (2 + 3 * i)) (sh (3 + 3 * i)) (sh (4 + 3 * i)) x y z.
 Section L.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
@@ -83,9 +84,9 @@ Proof. tauto. Qed.
 Theorem load_adds : forall m t m' vr n a c, ent m n a c -> (OW.tsa ge m = false -> sepP m) ->
   eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr ->
   fr Sq m m' \/
-  (OW.tsa ge m = false /\ exists n' a' Y, a' <= a + nt /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo)) c /\ built Ob oo m' c /\ addsP (TU c (YU (shf l) nv (c 3 * s) Y) nt (fun i => shf l (2 + 3 * nv + i))) m m' a a').
+  (OW.tsa ge m = false /\ exists n' a' Y, a' <= a + nt /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo)) c /\ built Ob oo m' c /\ addsP (TU c (YU (shf l) nv s c Y) nt (fun i => shf l (2 + 3 * nv + i))) m m' a a').
 Proof.
-  intros m t m' vr n a c [GV LO LC DT (Hn1 & Hn2) (Ha1 & Ha2) Hc EL] SPm H.
+  intros m t m' vr n a c [GV LO LC DT (Hn1 & Hn2) (Ha1 & Ha2) (Hc & H4 & H5) EL] SPm H.
   destruct Hsz as (Hs & Hnv & Hnt). unfold OW.NP_CAP, OW.SP_CAP in *.
   (* the mesh, as facts *)
   assert (MB : shf l 1 = nv /\ shf l (2 + 3 * nv) = 0 /\ shf l (3 + 3 * nv) = nt /\ shf l (4 + 3 * nv + 3 * nt) = 65
@@ -190,7 +191,7 @@ Proof.
     - rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact LCm | left; congruence ]. }
   clear S1 m1. intros o Lx m1 (-> & S1). forget. clear Lx.
   (* load, or not *)
-  apply wp_mid with (R := fun o L mm => o = Out_normal /\ (fr Bq m mm \/ (OW.tsa ge m = false /\ exists n' a' Y, a' <= a + nt /\ Gr BX m mm n n' a a' obj c /\ built Ob oo mm c /\ addsP (TU c (YU sh nv (c 3 * s) Y) nt (fun i => sh (2 + 3 * nv + i))) m mm a a'))).
+  apply wp_mid with (R := fun o L mm => o = Out_normal /\ (fr Bq m mm \/ (OW.tsa ge m = false /\ exists n' a' Y, a' <= a + nt /\ Gr BX m mm n n' a a' obj c /\ built Ob oo mm c /\ addsP (TU c (YU sh nv s c Y) nt (fun i => sh (2 + 3 * nv + i))) m mm a a'))).
   { apply wp_mid with (R := fun o L mm => o = Out_normal /\ mm = m1 /\ (OW.tsa ge m = true -> lsub [(SL._t'3, Vint (Int.repr 0))] L)).
     { destruct (OW.tsa ge m) eqn:TS.
       - unfold OW.tsa in TS. change surface_load._gTimeStopState with SL._gTimeStopState in TS.
@@ -230,14 +231,18 @@ Proof.
     pose proof (fr_valid _ _ _ _ Fc VVm) as VV2.
     repeat match goal with K : Mem.load _ m2 _ _ = _ |- _ => first [ constr_eq K LO2; fail 1 | constr_eq K LC2; fail 1 | clear K ] end.
     clear S2. forget. stp. stp. lv. lv. pcast. callee (f_tov F2) mt EV.
-    apply (transform_run ge Hcenv Ob oo Hoo SinO (f_rot F2) (f_bld F2) (f_scl F2) bco Sco coO m2 _ mt _ V C B 0 len sh nv s c) in EV as (F3 & LC3 & VT & BT & (Y & SY & HY));
-      [ | exact Hs | exact Hnv | exact Hc | exact P20 | exact M1 | discriminate | exact P21 | exact M5 | congruence | congruence | exact BO | exact NBV | exact NBC | exact VC | exact NcoV | exact NcoC
+    apply (transform_run ge Hcenv Ob oo Hoo SinO (f_rot F2) (f_bld F2) (f_scl F2) bco Sco coO m2 _ mt _ V C B 0 len sh nv s c) in EV as (F3 & LC3 & VT & BT & (Y & SY & HY) & VBs);
+      [ | exact Hs | exact Hnv | exact Hc | exact H4 | exact H5 | exact P20 | exact M1 | discriminate | exact P21 | exact M5 | congruence | congruence | exact BO | exact NBV | exact NBC | exact VC | exact NcoV | exact NcoC
         | exact SinL | exact DT2 | exact LC2 | exact LO2 | exact SC2 | exact XF2 | exact Sn2 | exact VV2 ].
-    set (U := YU sh nv (c 3 * s) Y).
+    set (U := YU sh nv s c Y).
     assert (HUt : forall i x y z, 0 <= i < nv -> s16 x -> s16 y -> s16 z -> vat mt V i x y z -> U i x y z).
-    { intros i x y z Hi0 _ Sy' _ (_ & Ly & _) Q FL. pose proof (HY Q FL i Hi0) as LY1.
+    { intros i x y z Hi0 Sx' Sy' Sz' (Lx & Ly & Lz).
       assert (Ry : forall p q, Int.repr p = Int.repr q -> s16 p -> s16 q -> p = q) by (intros p q E Sp Sq; apply (f_equal Int.signed) in E; unfold s16 in *; rewrite !Int.signed_repr in E by (change Int.min_signed with (-2147483648); change Int.max_signed with 2147483647; lia); exact E).
-      assert (EY : Int.repr y = Int.repr Y) by congruence. exact (Ry _ _ EY Sy' SY). }
+      unfold U, YU. split; [ intros Q FL; pose proof (HY Q FL i Hi0) as LY1; assert (EY : Int.repr y = Int.repr Y) by congruence; exact (Ry _ _ EY Sy' SY) | ].
+      destruct (VBs i Hi0) as (x' & y' & z' & Lx' & Ly' & Lz' & Sx2 & Sy2 & Sz2 & Q).
+      replace (6 * i + 2 * 0) with (6 * i) in Lx by lia. replace (6 * i + 2 * 1) with (6 * i + 2) in Ly by lia. replace (6 * i + 2 * 2) with (6 * i + 4) in Lz by lia.
+      assert (Ex : Int.repr x = Int.repr x') by congruence. assert (Ey : Int.repr y = Int.repr y') by congruence. assert (Ez : Int.repr z = Int.repr z') by congruence.
+      rewrite (Ry _ _ Ex Sx' Sx2), (Ry _ _ Ey Sy' Sy2), (Ry _ _ Ez Sz' Sz2). exact Q. }
     assert (F4 : fr BX m mt).
     { eapply fr_trans; [ eapply fr_impl; [ intros b z _; exact (BqX b z) | exact Fm ] | ].
       eapply fr_trans; [ eapply fr_impl; [ | exact Fc ]; intros b z _ (-> & _); left; right; right; reflexivity | ].
@@ -323,7 +328,7 @@ Proof.
     { eapply fr_trans; [ eapply fr_impl; [ | exact Fz ]; intros b z _ I; right; left; exact I | eapply fr_impl; [ | exact Fl2 ]; intros b z _ I; left; exact I ]. }
     pose proof (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo BX mm mf n' a' obj c Hn3 ApX Ls1 Fe) as G2.
     assert (Hn4 : 0 <= n') by (clear - P1 Gn1 Ga1; lia). assert (Ha3 : 0 <= a <= a') by (clear - Ha1 Ga1; lia).
-    pose proof (quiet_adds ge P no so LY bnp bsp bna bsa bdp lo (TU c (YU sh nv (c 3 * s) Y) nt (fun i => sh (2 + 3 * nv + i))) BX mm mf n' a' ApX Ls1 Fe (ad_sep _ _ _ _ _ _ _ _ _ _ AD')) as AE.
+    pose proof (quiet_adds ge P no so LY bnp bsp bna bsa bdp lo (TU c (YU sh nv s c Y) nt (fun i => sh (2 + 3 * nv + i))) BX mm mf n' a' ApX Ls1 Fe (ad_sep _ _ _ _ _ _ _ _ _ _ AD')) as AE.
     pose proof (trans_adds ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo _ BX m mm mf n' n' a a' a' obj c ApX Hn4 Hn3 Ha3 (Z.le_refl a') Q2 Ls1 G2 AD' AE) as AF.
     split; [ | exact AF ].
     assert (G3 : Gr BX m mf n n' a a' obj c)

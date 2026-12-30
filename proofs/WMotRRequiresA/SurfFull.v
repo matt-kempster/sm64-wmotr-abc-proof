@@ -6,7 +6,7 @@
 (*   read_full  read_surface_data returns NULL or fills a slot with the tri  *)
 (*              of its three vertices (SurfRead.read_run tracks only x, z    *)
 (*              and a zero normal y)                                         *)
-(* The proof is read_run's, with nothing forgotten but originOffset.         *)
+(* The proof is read_run's, with nothing forgotten.                          *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
@@ -25,6 +25,9 @@ Definition nmx (t : vx) : float32 := nrm (ka t) (kb t) (kc t) (ka t).
 Definition nmy (t : vx) : float32 := nrm (ka t) (kb t) (kc t) (kb t).
 Definition nmz (t : vx) : float32 := nrm (ka t) (kb t) (kc t) (kc t).
 Definition big (t : vx) : Prop := Float.cmp Clt (Float.of_single (Float32.sqrt (sumsq (ka t) (kb t) (kc t)))) dtiny = false.
+(* originOffset as read_surface_data computes it *)
+Definition orig (x y z : Z) (nx ny nz : float32) : float32 :=
+  Float32.neg (Float32.add (Float32.add (Float32.mul nx (si x)) (Float32.mul ny (si y))) (Float32.mul nz (si z))).
 (* its nine coordinates are near the object's position c *)
 Definition nears (c : Z -> Z) (t : vx) : Prop := (near c 0 (tx1 t) /\ near c 1 (ty1 t) /\ near c 2 (tz1 t))
   /\ (near c 0 (tx2 t) /\ near c 1 (ty2 t) /\ near c 2 (tz2 t)) /\ (near c 0 (tx3 t) /\ near c 1 (ty3 t) /\ near c 2 (tz3 t)).
@@ -58,8 +61,7 @@ Record tri (m : mem) (a : Z) (t : vx) (f : val) : Prop := {
   t_lh : exists l h, wd m a 6 (l - 5) /\ wd m a 8 (h + 5) /\ (l = ty1 t \/ l = ty2 t \/ l = ty3 t) /\ (h = ty1 t \/ h = ty2 t \/ h = ty3 t)
            /\ (l <= ty1 t <= h /\ l <= ty2 t <= h /\ l <= ty3 t <= h);
   t_fl : Mem.load Mint8signed m P (S0 + 48 * a + 4) = Some f;
-  (* originOffset: some float, its value not kept *)
-  t_oo : exists oo, Mem.load Mfloat32 m P (S0 + 48 * a + 40) = Some (Vsingle oo) }.
+  t_oo : Mem.load Mfloat32 m P (S0 + 48 * a + 40) = Some (Vsingle (orig (tx1 t) (ty1 t) (tz1 t) (nmx t) (nmy t) (nmz t))) }.
 (* vertex i of the buffer V *)
 Definition vat (m : mem) (V : block) (i x y z : Z) : Prop := Mem.load Mint16signed m V (6 * i + 2 * 0) = Some (Vint (Int.repr x))
   /\ Mem.load Mint16signed m V (6 * i + 2 * 1) = Some (Vint (Int.repr y)) /\ Mem.load Mint16signed m V (6 * i + 2 * 2) = Some (Vint (Int.repr z)).
@@ -163,6 +165,5 @@ Proof.
   split; [ exact V1 | split; [ exact V2 | split; [ exact V3 | split; [ exact (conj (conj Rx1 (conj Ry1 Rz1)) (conj (conj Rx2 (conj Ry2 Rz2)) (conj Rx3 (conj Ry3 Rz3)))) | ] ] ] ].
   constructor; unfold wd; cbn [tx1 ty1 tz1 tx2 ty2 tz2 tx3 ty3 tz3]; unfold T; cbn [tx1 ty1 tz1 tx2 ty2 tz2 tx3 ty3 tz3]; fold T; rewrite <- ?N1, <- ?N2, <- ?N3; try kept; try exact BG.
   - exists l0, h0. split; [ kept | split; [ kept | ] ]. split; [ exact Rl | split; [ exact Rh | lia ] ].
-  - eexists. kept.
 Qed.
 End R.

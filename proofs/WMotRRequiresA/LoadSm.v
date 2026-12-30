@@ -53,7 +53,7 @@ Hypothesis GB : forallb (fun g => negb (Pos.eqb gB g)) (object_list_processor._g
 Hypothesis Hmb : mesh_b l nv nt s = true.
 Hypothesis Hln : 5 + 3 * nv + 3 * nt <= Zlength l <= 1000000.
 Hypothesis Hsz : 0 <= s <= 8 /\ 0 <= nv <= 200 /\ 0 <= nt.
-Theorem load_wr : forall m t m' vr n n' a a' obj c, (forall Y t0, TU c (YU (shf l) nv (c 3 * s) Y) nt (fun i => shf l (2 + 3 * nv + i)) t0 -> GEO t0) -> a + nt <= 2300 -> n' <= 7000 -> a' <= 2300 ->
+Theorem load_wr : forall m t m' vr n n' a a' obj c, (forall Y t0, TU c (YU (shf l) nv s c Y) nt (fun i => shf l (2 + 3 * nv + i)) t0 -> GEO t0) -> a + nt <= 2300 -> n' <= 7000 -> a' <= 2300 ->
   ent ge P no so bnp bsp bna bsa bdp bco lo Ob oo B l nt s m n a c -> lst ge P no so bnp bsp bna bsa bdp lo m n a ->
   grew ge P no so bnp bsp bna bsa bdp lo (Sl Ob oo) m m' n n' a a' obj c ->
   eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr -> SEP ge m -> SEP ge m' /\ WR ge m m'.
@@ -96,7 +96,7 @@ Theorem lid_wr : forall B, Genv.find_symbol ge OW.LIDM = Some B -> forall x y z,
 Proof.
   intros B SB x y z I9 m t m' vr n n' a a' obj c C0 C1 C2 C3 Ra. destruct meshes_side as (_ & G1 & _ & M1 & _ & Z1).
   apply (load_wr B OW.LIDM _ 4 2 1 SB G1 M1 ltac:(rewrite Z1; lia) ltac:(lia)); [ | exact Ra ].
-  intros Y t0 (N & k & _ & U1 & U2 & U3). unfold YU in U1, U2, U3. rewrite C3 in U1, U2, U3.
+  intros Y t0 (N & k & _ & (U1 & _) & (U2 & _) & (U3 & _)). rewrite C3 in U1, U2, U3.
   assert (FL : flat (shf (WMotRLevel.shorts WMotRLevel.lid_init)) 4).
   { intros i Hi. assert (E : i = 0 \/ i = 1 \/ i = 2 \/ i = 3) by lia. destruct E as [-> | [-> | [-> | ->]]]; vm_compute; reflexivity. }
   specialize (U1 ltac:(lia) FL). specialize (U2 ltac:(lia) FL). specialize (U3 ltac:(lia) FL).
