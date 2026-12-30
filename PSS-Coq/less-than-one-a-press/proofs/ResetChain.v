@@ -142,9 +142,14 @@ Local Open Scope Z_scope.
 Definition gain_test (f:Z->nat->bool) :=
  forallb (fun a=>let j:=Z.of_nat a in
     forallb (f j)
-      (seq 0 41)) (seq 1 19).
-Definition small j m := Spent1541.sum j m - 2*Direct1597.dist (4*j-3) <=? 24.
-Lemma from_gain f j m : gain_test f=true -> 1<=j<=19 -> (m<=40)%nat -> f j m=true.
+      (seq 0 65)) (seq 1 19).
+(** Use m+3 rather than rounding up the final partial update. This
+    relaxation lets each subsequent quarter pay for its own duration. *)
+Definition small j m :=
+ let v:=Spent1541.sum j m-2*Direct1597.dist (4*j-3) in
+ let t:=4*j+Z.of_nat m+3 in
+ (v<=?24) && (v+32*t<=?1592) && (v+40*t<=?2304).
+Lemma from_gain f j m : gain_test f=true -> 1<=j<=19 -> (m<=64)%nat -> f j m=true.
 Proof.
  intros F J T. unfold gain_test in F. rewrite forallb_forall in F.
  specialize (F (Z.to_nat j) ltac:(apply in_seq;lia)).
@@ -153,42 +158,82 @@ Proof.
 Qed.
 Lemma rise_table : gain_test small=true.
 Proof. vm_compute. reflexivity. Qed.
-Lemma short_rise j m k : 1<=j -> 4*j-3<=k -> (m<=40)%nat ->
- Spent1541.sum j m-2*Direct1597.dist k<=24.
+Definition price j m k :=
+ let v:=Spent1541.sum j m-2*Direct1597.dist k in
+ let t:=4*j+Z.of_nat m+3 in
+ v<=24 /\ v+32*t<=1592 /\ v+40*t<=2304.
+Lemma short_rise j m k : 1<=j -> 4*j-3<=k -> (m<=64)%nat -> price j m k.
 Proof.
  intros J K T. pose proof (from_gain small (Z.min j 19) m rise_table ltac:(lia) T) as F.
- unfold small in F. apply Z.leb_le in F.
+ unfold small in F. repeat rewrite andb_true_iff in F. rewrite !Z.leb_le in F.
  assert (U:forall r, Spent1541.sum j r=Spent1541.sum (Z.min j 19) r).
  { intro r. induction r as [|r H];[reflexivity|].
    cbn [Spent1541.sum]. rewrite H. unfold Spent1541.vel,Spent1541.lift.
    replace (Z.min 75 (4*j)) with (Z.min 75 (4*Z.min j 19)) by lia. reflexivity. }
- pose proof (Spent1541.mono (4*Z.min j 19-3) k ltac:(lia)).
- rewrite U. lia.
+ assert (D:Direct1597.dist (4*Z.min j 19-3)+80*(j-Z.min j 19)<=Direct1597.dist k).
+ { destruct (Z_le_gt_dec j 19) as [A|A].
+   - rewrite Z.min_l by lia. pose proof (Spent1541.mono (4*j-3) k ltac:(lia)). lia.
+   - rewrite Z.min_r by lia.
+     change (2520+80*(j-19)<=Direct1597.dist k).
+     unfold Direct1597.dist. rewrite (proj2 (Z.ltb_ge k 76) ltac:(lia)). lia. }
+ unfold price. rewrite U. lia.
 Qed.
-Lemma rise j m k : 1<=j -> 4*j-3<=k ->
- Spent1541.sum j m-2*Direct1597.dist k<=24.
+Lemma rise j m k : 1<=j -> 4*j-3<=k -> price j m k.
 Proof.
  intros J K. induction m as [|m IH].
  - apply short_rise;lia.
- - destruct (Nat.leb_spec0 40 m) as [L|L];[|apply short_rise;lia].
-   cbn [Spent1541.sum]. assert (P:10<=Z.of_nat m/4) by (apply Z.div_le_lower_bound;lia).
+ - destruct (Nat.leb_spec0 64 m) as [L|L];[|apply short_rise;lia].
+   unfold price in *. cbn [Spent1541.sum].
+   assert (P:16<=Z.of_nat m/4) by (apply Z.div_le_lower_bound;lia).
    unfold Spent1541.vel,Spent1541.lift. lia.
 Qed.
 
 Local Open Scope R_scope.
 (** There can be two air snaps and at most three more supported ground
     quarters before the next departure. Each can add at most 80. *)
-Definition cycle s u := exists j k m h b w,
- (1<=j /\ 4*j-3<=k<=4*j /\ k+Z.of_nat m<=2048)%Z /\
+Definition timed s u t := exists j k m h b w,
+ (1<=j /\ 4*j-3<=k<=4*j /\ k+Z.of_nat m<=2048 /\
+   t=j+(Z.of_nat m+3)/4)%Z /\
  Direct1597.ordinary s k h /\ real32 b<=real32 h+80 /\ Spent1541.arc j b m w /\
  real32 u<=real32 w+4*80.
-Lemma climb s u : cycle s u -> real32 u<=real32 s+404.
+Definition budget := forall s u t, timed s u t ->
+ real32 u<=real32 s+404 /\
+ real32 u+16*IZR t<=real32 s+600 /\
+ real32 u+20*IZR t<=real32 s+689.
+Lemma budget_ok : budget.
 Proof.
- intros (j&k&m&h&b&w&[J [[K _] Q]]&A&B&C&E).
- pose proof (rise j m k J K) as R.
+ intros s u t (j&k&m&h&b&w&[J [[K _] [Q T]]]&A&B&C&E).
+ destruct (rise j m k J K) as [R [R1 R2]].
+ assert (P:(4*t<=4*j+Z.of_nat m+3)%Z).
+ { rewrite T. pose proof (Z.div_mod (Z.of_nat m+3) 4 ltac:(lia)).
+   pose proof (Z.mod_pos_bound (Z.of_nat m+3) 4 ltac:(lia)). lia. }
  destruct (Direct1597.height _ _ _ A) as [_ V]. pose proof (Spent1541.height _ _ _ _ C).
- apply IZR_le in Q,R. rewrite plus_IZR in Q.
- rewrite minus_IZR,mult_IZR in R. lra.
+ apply IZR_le in Q,R,R1,R2,P.
+ rewrite plus_IZR in Q. rewrite minus_IZR,mult_IZR in R.
+ repeat first [rewrite plus_IZR in R1 | rewrite minus_IZR in R1 | rewrite mult_IZR in R1].
+ repeat first [rewrite plus_IZR in R2 | rewrite minus_IZR in R2 | rewrite mult_IZR in R2].
+ rewrite !plus_IZR,!mult_IZR in P. split;[lra|]. split;lra.
+Qed.
+Definition cycle s u := exists t, timed s u t.
+Lemma climb s u : cycle s u -> real32 u<=real32 s+404.
+Proof. intros [t H]. exact (proj1 (budget_ok s u t H)). Qed.
+Definition two_limit := forall s t u a b, timed s t a -> timed t u b ->
+ real32 s+560 < real32 u -> (a+b<=39)%Z.
+Lemma two_ok : two_limit.
+Proof.
+ intros s t u a b A B H. pose proof (budget_ok _ _ _ A) as [_ [L _]].
+ pose proof (budget_ok _ _ _ B) as [_ [R _]].
+ assert (U:IZR (a+b)<IZR 40) by (rewrite plus_IZR;lra).
+ apply lt_IZR in U. lia.
+Qed.
+Definition three_limit := forall s t u v a b c, timed s t a -> timed t u b -> timed u v c ->
+ real32 s+560 < real32 v -> (a+b+c<=75)%Z.
+Lemma three_ok : three_limit.
+Proof.
+ intros s t u v a b c A B C H. pose proof (budget_ok _ _ _ A) as [_ [_ L]].
+ pose proof (budget_ok _ _ _ B) as [_ [_ R]]. pose proof (budget_ok _ _ _ C) as [_ [_ M]].
+ assert (U:IZR (a+b+c)<IZR 76) by (rewrite !plus_IZR;lra).
+ apply lt_IZR in U. lia.
 Qed.
 Inductive chain (s:float32) : nat -> float32 -> Prop :=
 | begin : chain s O s
@@ -203,10 +248,12 @@ Proof.
    rewrite Nat2Z.inj_succ,succ_IZR. lra.
 Qed.
 Definition checked_for d := ceiling d /\ road d /\ excluded d.
-Definition boundary := climb_limit /\ checked_for EarlyGround.jp /\ checked_for EarlyGround.us.
+Definition boundary := climb_limit /\ budget /\ two_limit /\ three_limit /\
+ checked_for EarlyGround.jp /\ checked_for EarlyGround.us.
 Theorem checked : boundary.
 Proof.
  split;[exact climb_ok|].
+ split;[exact budget_ok|]. split;[exact two_ok|]. split;[exact three_ok|].
  destruct Late1541.checked as [_ [_ [_ [_ [J [U _]]]]]].
  destruct Edge1591.meshes as [A B]. destruct Plane32.checked as [P Q].
  pose proof (upper _ J) as C. pose proof (upper _ U) as D0.

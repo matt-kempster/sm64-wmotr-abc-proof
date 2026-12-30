@@ -13,6 +13,9 @@ from pathlib import Path
 import sys
 
 HERE = Path(__file__).resolve().parent
+# RorySteering.speed_estimate is tighter than the rounded 0.16 in
+# RorySteering.costs. The cosine times magnitude is at most one.
+AIR_GAIN=.153
 
 
 def read(name):
@@ -77,13 +80,16 @@ def cycle_costs(tiers,top,speed):
             if low-top>560.001 and i in (2,3):
                 assert air <= {2:39,3:75}[i]
             goal=float(row['min_launch_speed_bound'])
-            required=goal-speed-.16*air
+            required=goal-speed-AIR_GAIN*air
             # Either all landings are fast, or restart at the last slow
             # landing and give it all earlier air and ground updates too.
-            possible=goal<=max(speed-.229*i,250+1.966*i)+.16*air
+            possible=goal<=max(speed-.229*i,250+1.966*i)+AIR_GAIN*air
             row[f'air_updates_{i}']=air
             row[f'ground_gain_needed_{i}']=f'{required:.6f}'
             row[f'measured_rates_{i}']='open' if possible else 'short'
+            if i==3:
+                loose=290-speed-.16*(air+int(row['bounce_update'])+int(row['subsequent_moves'])+1)
+                row['loose_gain_needed_3']=f'{loose:.6f}'
             costs.append((air,required,possible))
         if costs:
             print(i,'cycles, rows passing height',len(costs),'max earlier air updates',
@@ -178,7 +184,7 @@ def calculate():
         b=clocks[q,j,n]
         # From a zero-lift fresh launch to the last landing there are
         # j + n + 1 speed updates. The last one may land on quarter one.
-        speed=290-.16*(j+n+1)
+        speed=290-AIR_GAIN*(j+n+1)
         y=float(r['launch_y_lo'])
         assert float(r['launch_y_hi']) < -246.75
         assert all(float(a['highest_y'])<y and float(a['fastest'])<speed for a in charges)
@@ -232,6 +238,7 @@ def calculate():
     tiers=defaultdict(list)
     top=max(float(a['highest_y']) for a in banks['posts'])
     for row in result:
+        row['loose_gain_needed_3']=''
         for i in range(2,5):
             row[f'air_updates_{i}']=''
             row[f'ground_gain_needed_{i}']=''
@@ -254,12 +261,40 @@ def calculate():
     return result
 
 
+def refinement(rows,generate):
+    """Repeat the no-ground-loss three-cycle cases at half the tile width."""
+    keys=('landing_q','bounce_update','subsequent_moves','floor')
+    cases=index([r for r in rows if r['loose_gain_needed_3']!='' and
+                 float(r['loose_gain_needed_3'])<=0],*keys)
+    assert len(cases)==14
+    assert min(float(r['ground_gain_needed_3']) for r in cases.values())>.1525
+    if generate:
+        inputs=index(read('resetfaces'),*keys)
+        writer=csv.DictWriter(sys.stdout,fieldnames=list(next(iter(inputs.values()))),lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(inputs[key] for key in cases)
+        return
+    fine=index(read('resetentry14'),*keys)
+    assert set(fine)==set(cases)
+    for key,r in fine.items():
+        assert int(r['uncached_mask'])==0 and int(r['quarter_mask'])==15
+        assert -1225.478<=float(r['y_lo'])<=float(r['y_hi'])<=-1115.935
+        for axis in ('x','y','z','launch_yaw'):
+            assert max(float(cases[key]['cached_'+axis+'_lo']),float(r[axis+'_lo'])) <= min(
+                float(cases[key]['cached_'+axis+'_hi']),float(r[axis+'_hi']))
+    print('Refined three-cycle cases',len(fine),'all four first-contact quarters still open')
+
+
 if __name__ == '__main__':
     if not __debug__:
         raise RuntimeError('Checks require Python assertions.')
+    if sys.argv[1:]==['--refine-input']:
+        refinement(read('finish_chain'),True)
+        sys.exit()
     if sys.argv[1:] not in ([], ['--check'], ['--write']):
-        raise SystemExit('Use no arguments, --check, or --write')
+        raise SystemExit('Use no arguments, --check, --write or --refine-input')
     rows=calculate()
+    refinement(rows,False)
     stream=io.StringIO()
     out=csv.DictWriter(stream,fieldnames=list(rows[0]),lineterminator='\n')
     out.writeheader()
