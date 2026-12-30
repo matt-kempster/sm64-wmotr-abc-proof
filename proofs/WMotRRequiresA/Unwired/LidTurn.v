@@ -15,6 +15,7 @@ Set Default Timeout 120.
 #[local] Existing Instance ClearKeep.pf_on.
 Module OW := ObjWorld.
 Module TW := Unwired.TurnWalk.
+Module BX := BhvStep.
 Notation NoP := (fun _ : block => False).
 Notation PH := PreKeep.PreHole.
 
