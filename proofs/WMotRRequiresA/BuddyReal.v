@@ -131,7 +131,7 @@ Proof.
   assert (R : ((3700 <=? x) && (x <=? 7000) || (-8000 <=? x) && (x <=? 2000)) && (-7000 <=? y) && (y <=? 7000) && (-7000 <=? z) && (z <=? 7000) = true).
   { assert (A : forallb (fun p => let '(x, y, z) := p in ((3700 <=? x) && (x <=? 7000) || (-8000 <=? x) && (x <=? 2000)) && (-7000 <=? y) && (y <=? 7000) && (-7000 <=? z) && (z <=? 7000)) cannon_lid_xyz = true)
       by (vm_compute; reflexivity). exact (proj1 (forallb_forall _ _) A _ I). }
-  repeat (apply andb_prop in R as (R & ?)). destruct (PO 0 ltac:(lia)) as (f0 & L0 & F0). destruct (PO 1 ltac:(lia)) as (f1 & L1 & F1). destruct (PO 2 ltac:(lia)) as (f2 & L2 & F2).
+  repeat (apply andb_prop in R as (R & ?)). destruct (PO 0 ltac:(lia)) as (f0 & L0 & F0 & _). destruct (PO 1 ltac:(lia)) as (f1 & L1 & F1 & _). destruct (PO 2 ltac:(lia)) as (f2 & L2 & F2 & _).
   exists f0, f1, f2. unfold ldfl. replace (k * OSZ + 160 + 4 * 0) with (k * OSZ + 160) in L0 by lia. replace (k * OSZ + 160 + 4 * 1) with (k * OSZ + 164) in L1 by lia.
   replace (k * OSZ + 160 + 4 * 2) with (k * OSZ + 168) in L2 by lia. repeat (split; [ assumption | ]).
   assert (W : forall lo hi lo' hi' f, lo' <= lo -> hi <= hi' -> SurfFloat.fin lo hi f -> SurfFloat.fin lo' hi' f).

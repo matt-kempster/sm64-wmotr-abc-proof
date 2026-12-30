@@ -86,11 +86,16 @@ Definition rng (b0 : block) (o n : Z) : reg := fun b z => b = b0 /\ o <= z < o +
 (* ---------------------------------------------------------------------- *)
 (* Matrices.                                                                *)
 (* ---------------------------------------------------------------------- *)
+(* no tilt: the y row and the y column are 0 but for the scale B on the diagonal *)
+Definition up (m : mem) (b : block) (o B : Z) : Prop :=
+  (forall i, i = 0 \/ i = 2 -> exists f, Mem.load Mfloat32 m b (o + 16 * i + 4) = Some (Vsingle f) /\ fb 0 f)
+  /\ (forall j, j = 0 \/ j = 2 -> exists f, Mem.load Mfloat32 m b (o + 16 + 4 * j) = Some (Vsingle f) /\ fb 0 f)
+  /\ exists f, Mem.load Mfloat32 m b (o + 20) = Some (Vsingle f) /\ fin B B f.
+(* the translation: whole-unit c 0, c 1, c 2, and its y also within c 4 .. c 5; c 3 = 1 is pitch and roll 0 *)
 Definition mat (m : mem) (b : block) (o B : Z) (c : Z -> Z) : Prop :=
   (forall i j, 0 <= i < 3 -> 0 <= j < 3 -> exists f, Mem.load Mfloat32 m b (o + 16 * i + 4 * j) = Some (Vsingle f) /\ fb B f)
-  /\ (forall j, 0 <= j < 3 -> exists f, Mem.load Mfloat32 m b (o + 48 + 4 * j) = Some (Vsingle f) /\ fin (c j) (c j + 1) f)
-  (* 2026-12-27: entries of at most 1 come from pitch and roll 0: the y column has no tilt *)
-  /\ (B <= 1 -> forall i, i = 0 \/ i = 2 -> exists f, Mem.load Mfloat32 m b (o + 16 * i + 4) = Some (Vsingle f) /\ fb 0 f).
+  /\ (forall j, 0 <= j < 3 -> exists f, Mem.load Mfloat32 m b (o + 48 + 4 * j) = Some (Vsingle f) /\ fin (c j) (c j + 1) f /\ (j = 1 -> fin (c 4) (c 5) f))
+  /\ (c 3 <= 1 -> up m b o B).
 Lemma mat_keep : forall F m m' b o B c, fr F m m' -> mat m b o B c -> (forall i, o <= i < o + 64 -> ~ F b i) -> mat m' b o B c.
 Proof.
   intros F m m' b o B c H (A1 & A2 & A3) N. split; [ | split ].
@@ -98,8 +103,13 @@ Proof.
     apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
   - intros j Hj. destruct (A2 j Hj) as (f & L & K). exists f. split; [ | exact K ].
     apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
-  - intros HB i Hi. destruct (A3 HB i Hi) as (f & L & K). exists f. split; [ | exact K ].
-    apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
+  - intros HB. destruct (A3 HB) as (U1 & U2 & U3). split; [ | split ].
+    + intros i Hi. destruct (U1 i Hi) as (f & L & K). exists f. split; [ | exact K ].
+      apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
+    + intros i Hi. destruct (U2 i Hi) as (f & L & K). exists f. split; [ | exact K ].
+      apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
+    + destruct U3 as (f & L & K). exists f. split; [ | exact K ].
+      apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
 Qed.
 Lemma cases3 : forall (P : Z -> Prop), P 0 -> P 1 -> P 2 -> forall j, 0 <= j < 3 -> P j.
 Proof. intros P A B C j H. assert (E : j = 0 \/ j = 1 \/ j = 2) by lia. destruct E as [-> | [-> | ->]]; assumption. Qed.
@@ -133,6 +143,9 @@ Ltac fb0 := first [ assumption | apply (mul_fb 0 1); [ discriminate | fb0 | fb1 
   | apply (add_fb 0 0); [ discriminate | fb0 | fb0 ] | apply neg_fb; fb0 | apply z0b_fb; reflexivity ]
 with fb1 := first [ assumption | apply (add_fb 1 0); [ discriminate | fb1 | fb0 ] | apply (add_fb 0 1); [ discriminate | fb0 | fb1 ]
   | apply (mul_fb 1 1); [ discriminate | fb1 | fb1 ] | apply neg_fb; fb1 | apply sb1_fb; vm_compute; reflexivity | apply (fb_le 0 1); [ discriminate | fb0 ] ].
+(* exactly 1 *)
+Ltac fin1 := first [ exact one_fin | apply (add_fin 1 1 0 0); [ discriminate | discriminate | fin1 | apply fb0_fin; fb0 ]
+  | apply (add_fin 0 0 1 1); [ discriminate | discriminate | apply fb0_fin; fb0 | fin1 ] | apply (mul_fin 1 1); [ lia | fin1 | fin1 ] ].
 Ltac fbt := first [ assumption
   | apply (add_fb 1 1); [ discriminate | fbt | fbt ] | apply (mul_fb 1 1); [ discriminate | fbt | fbt ]
   | apply (add_fb 1 0); [ discriminate | fbt | fbt ]
@@ -177,12 +190,12 @@ Qed.
 (* dest[j][3] = translate; the rest is at most 2 *)
 Theorem rotate_run : forall m t m' vr D d T0 rb ro c f0 f1 f2, 0 <= d -> d + 64 <= 4294967295 -> D <> T0 -> sine_ok m ->
   Mem.load Mfloat32 m T0 0 = Some (Vsingle f0) -> Mem.load Mfloat32 m T0 4 = Some (Vsingle f1) -> Mem.load Mfloat32 m T0 8 = Some (Vsingle f2) ->
-  fin (c 0) (c 0 + 1) f0 -> fin (c 1) (c 1 + 1) f1 -> fin (c 2) (c 2 + 1) f2 ->
+  fin (c 0) (c 0 + 1) f0 -> fin (c 1) (c 1 + 1) f1 /\ fin (c 4) (c 5) f1 -> fin (c 2) (c 2 + 1) f2 ->
   eval_funcall function_entry2 ge m (Internal MU.f_mtxf_rotate_zxy_and_translate)
-    [Vptr D (Ptrofs.repr d); Vptr T0 (Ptrofs.repr 0); Vptr rb ro] t m' vr ->
+    [Vptr D (Ptrofs.repr d); Vptr T0 (Ptrofs.repr 0); Vptr rb ro] t m' vr -> c 3 = 2 ->
   fr (rng D d 64) m m' /\ mat m' D d 2 c.
 Proof.
-  intros m t m' vr D d T0 rb ro c f0 f1 f2 Hd1 Hd2 Ne Sn L0 L1 L2 B0 B1 B2 H.
+  intros m t m' vr D d T0 rb ro c f0 f1 f2 Hd1 Hd2 Ne Sn L0 L1 L2 B0 (B1 & B1') B2 H C3.
   fstart MU.f_mtxf_rotate_zxy_and_translate.
   Ltac sinr Sn := stp; stp; stp; intros ? _; stp; let b0 := fresh "b0" in let Eb := fresh "Eb" in intros b0 Eb; evs; apply cst_any; intros; apply bop_any; intros;
     repeat (apply bop_ptr; [ first [ left; reflexivity | right; reflexivity ] | intros ? ]); evs;
@@ -194,7 +207,7 @@ Proof.
     repeat (eapply fr_trans; [ eapply fr_store; [ eassumption | cbn [size_chunk]; intros ? ?; split; [ reflexivity | lia ] ] | ]). apply fr_refl.
   - split.
     + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | fbt ]).
-    + split; [ apply cases3; eexists; (split; [ kept | assumption ]) | intros Q; clear - Q; lia ].
+    + split; [ apply cases3; eexists; (split; [ kept | split; [ assumption | intros J; first [ discriminate J | assumption ] ] ]) | intros Q; clear - Q C3; lia ].
 Qed.
 
 (* the same with pitch and roll 0 (any yaw): entries at most 1, no tilt *)
@@ -221,12 +234,12 @@ Qed.
 Theorem rotate_run0 : forall m t m' vr D d T0 RB c f0 f1 f2, 0 <= d -> d + 64 <= 4294967295 -> D <> T0 -> sine_ok m ->
   Mem.load Mint16signed m RB 0 = Some (Vint Int.zero) -> Mem.load Mint16signed m RB 4 = Some (Vint Int.zero) ->
   Mem.load Mfloat32 m T0 0 = Some (Vsingle f0) -> Mem.load Mfloat32 m T0 4 = Some (Vsingle f1) -> Mem.load Mfloat32 m T0 8 = Some (Vsingle f2) ->
-  fin (c 0) (c 0 + 1) f0 -> fin (c 1) (c 1 + 1) f1 -> fin (c 2) (c 2 + 1) f2 ->
+  fin (c 0) (c 0 + 1) f0 -> fin (c 1) (c 1 + 1) f1 /\ fin (c 4) (c 5) f1 -> fin (c 2) (c 2 + 1) f2 ->
   eval_funcall function_entry2 ge m (Internal MU.f_mtxf_rotate_zxy_and_translate)
-    [Vptr D (Ptrofs.repr d); Vptr T0 (Ptrofs.repr 0); Vptr RB (Ptrofs.repr 0)] t m' vr ->
+    [Vptr D (Ptrofs.repr d); Vptr T0 (Ptrofs.repr 0); Vptr RB (Ptrofs.repr 0)] t m' vr -> c 3 = 1 ->
   fr (rng D d 64) m m' /\ mat m' D d 1 c.
 Proof.
-  intros m t m' vr D d T0 RB c f0 f1 f2 Hd1 Hd2 Ne Sn R0 R2 L0 L1 L2 B0 B1 B2 H.
+  intros m t m' vr D d T0 RB c f0 f1 f2 Hd1 Hd2 Ne Sn R0 R2 L0 L1 L2 B0 (B1 & B1') B2 H C3.
   fstart MU.f_mtxf_rotate_zxy_and_translate.
   Ltac sinz Sn SZ SO := stp; stp; stp; ldk; evs; stp; let b0 := fresh "b0" in let Eb := fresh "Eb" in intros b0 Eb;
     pose proof (proj1 (proj2 (proj2 (Sn _ Eb)))) as SZ; pose proof (proj2 (proj2 (proj2 (Sn _ Eb)))) as SO; evs; repeat stp;
@@ -239,7 +252,8 @@ Proof.
     repeat (eapply fr_trans; [ eapply fr_store; [ eassumption | cbn [size_chunk]; intros ? ?; split; [ reflexivity | lia ] ] | ]). apply fr_refl.
   - split.
     + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | fb1 ]).
-    + split; [ apply cases3; eexists; (split; [ kept | assumption ]) | ].
-      intros _ i [-> | ->]; eexists; (split; [ kept | fb0 ]).
+    + split; [ apply cases3; eexists; (split; [ kept | split; [ assumption | intros J; first [ discriminate J | assumption ] ] ]) | ].
+      intros _. split; [ intros i [-> | ->]; eexists; (split; [ kept | fb0 ]) | split; [ intros i [-> | ->]; eexists; (split; [ kept | fb0 ]) | ] ].
+      eexists; split; [ kept | fin1 ].
 Qed.
 End XF.

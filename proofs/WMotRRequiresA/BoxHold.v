@@ -112,7 +112,7 @@ Record Ac (a p t : Z) (m : mem) : Prop := {
   ac_g : LP.calm m pool oo;
   ac_l : LP.blv m pool oo a }.
 Record Cb (H : Prop) (a t : Z) (m : mem) : Prop := {
-  c_pl : LP.placed m pool oo (LP.boxW x y z);
+  c_pl : LP.placed m pool oo (LP.boxW x y z) (LP.boxT x y z);
   c_sc : a = 2 -> t <> 0 -> scales pool oo m 2;
   c_fl : LP.bstill m pool oo;
   c_fv : LP.cl m pool (oo + 184) 0 0;
@@ -128,7 +128,7 @@ Proof.
     by (intros d lo hi Hd; apply (LU.cl_kd Dn m m' _ _ _ K); unfold Dn; intros; lia).
   constructor; [ constructor | | exact B | apply Kc; auto | apply Kc; auto | exact HY | | exact (LU.nd_kd Dn m m' K ltac:(unfold Dn; intros; lia) C8) ].
   - exists c. split; [ exact Wc | split; [ | exact (LU.ang_kd Dn m m' _ K ltac:(unfold Dn; intros; lia) AN) ] ].
-    intros j Hj. exact (LU.psf_kd Dn m m' j _ _ K ltac:(unfold Dn; intros; lia) (PO j Hj)).
+    exact (LU.pos_kd Dn m m' _ K ltac:(unfold Dn; intros; lia) PO).
   - apply (LU.thr_kd Dn m m' _ K); [ unfold Dn; intros; lia | exact TH ].
   - intros A T. exact (LU.scl_kd Dn m m' _ K ltac:(unfold Dn; intros; lia) (C2 A T)).
   - intros A. destruct (C7 A) as (T & V & Gv). split; [ exact T | split; apply Kc; auto ].
@@ -498,7 +498,7 @@ Hypothesis Bw0 : BW lp pool bco k0 m0.
 Hypothesis Gs0 : GLs m0.
 Hypothesis Bxyz : In (x, y, z) box_xyz.
 Theorem box_core : forall l t m' vr, rd_lid m0 pool k0 = Some l -> l_a l = a0 -> l_t l = t0 -> (l_off l = 32 -> MS m0) ->
-  LP.placed m0 pool oo (LP.boxW x y z) -> (l_a l = 2 -> l_t l <> 0 -> scales pool oo m0 2) -> LP.boxs m0 pool oo y l ->
+  LP.placed m0 pool oo (LP.boxW x y z) (LP.boxT x y z) -> (l_a l = 2 -> l_t l <> 0 -> scales pool oo m0 2) -> LP.boxs m0 pool oo y l ->
   eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->
   HK m0 m' /\ SD m0 m' /\ same_scr pool k0 m0 m' /\ LP.box_at_home m' pool k0 /\ (lbit pool k0 m' \/ forall obj, SurfMore.SM G obj m0 m') /\ GLx m'.
 Proof.

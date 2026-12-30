@@ -260,16 +260,16 @@ Definition SDk (m1 m2 : mem) : Prop := (ds G m1 -> ds G m2) /\ (forall k, 0 <= k
 Lemma lid_kd : forall m' j, KD j LU.Dk m m' -> LP.lid_at_home m pool j -> LP.lid_at_home m' pool j.
 Proof.
   intros m' j KJ (x & y & z & l1 & I & Rl & PL & (SC & ST) & PG).
-  exists x, y, z, l1. split; [ exact I | split; [ exact (rd_lid_kd m' j l1 KJ Rl) | split; [ exact (LU.plw_kd LU.Dk _ m m' KJ LU.prd_dk PL) | split; [ split | ] ] ] ].
+  exists x, y, z, l1. split; [ exact I | split; [ exact (rd_lid_kd m' j l1 KJ Rl) | split; [ exact (LU.plw_kd LU.Dk _ _ m m' KJ LU.prd_dk PL) | split; [ split | ] ] ] ].
   - exact (LU.scl_kd LU.Dk m m' _ KJ ltac:(unfold LU.Dk; intros; lia) SC).
   - exact (LU.stf_kd LU.Dk m m' KJ ltac:(unfold LU.Dk; intros; lia) ST).
   - intros Lv1. destruct (PG Lv1) as (P0 & P1).
-    split; [ exact (LU.psf_kd LU.Dk m m' 0 _ _ KJ ltac:(unfold LU.Dk; intros; lia) P0) | exact (LU.psf_kd LU.Dk m m' 1 _ _ KJ ltac:(unfold LU.Dk; intros; lia) P1) ].
+    split; [ exact (LU.psf_kd LU.Dk m m' 0 _ _ KJ ltac:(unfold LU.Dk; intros; lia) P0) | exact (LU.psh_kd LU.Dk m m' _ KJ ltac:(unfold LU.Dk; intros; lia) P1) ].
 Qed.
 Lemma box_kd : forall m' j, KD j LU.Dk m m' -> LP.box_at_home m pool j -> LP.box_at_home m' pool j.
 Proof.
   intros m' j KJ (x & y & z & l1 & I & Rl & PL & SC & BB).
-  exists x, y, z, l1. split; [ exact I | split; [ exact (rd_lid_kd m' j l1 KJ Rl) | split; [ exact (LU.plw_kd LU.Dk _ m m' KJ LU.prd_dk PL) | split ] ] ].
+  exists x, y, z, l1. split; [ exact I | split; [ exact (rd_lid_kd m' j l1 KJ Rl) | split; [ exact (LU.plw_kd LU.Dk _ _ m m' KJ LU.prd_dk PL) | split ] ] ].
   - intros A T. exact (LU.scl_kd LU.Dk m m' _ KJ ltac:(unfold LU.Dk; intros; lia) (SC A T)).
   - exact (LU.bxs_kd LU.Dk m m' _ _ KJ ltac:(unfold LU.Dk, LU.PRb; intros; lia) BB).
 Qed.

@@ -17,6 +17,8 @@ From Coq Require Import Lra.
 Import ListNotations.
 Local Open Scope Z_scope.
 
+Local Notation R2 := (Binary.B2R 24 128).
+Local Notation F32 := (Binary.is_finite 24 128).
 Definition HALF : float32 := Float32.neg (Float32.of_bits (Int.repr 1056964608)).  (* -0.5 *)
 Definition FOUR : float32 := Float32.of_bits (Int.repr 1082130432).
 Definition nx (a t : Z) (f : float32) : float32 := if a =? 2 then if t <? 30 then f else Float32.add f FOUR else f.
@@ -82,7 +84,26 @@ Proof.
 Qed.
 End M.
 
-Lemma half_fin : fin (-1) 0 HALF. Proof. apply finb_ok. vm_compute. reflexivity. Qed.
+(* half a unit down is exact *)
+Lemma half_R : F32 HALF = true /\ R2 HALF = (- / 2)%R.
+Proof.
+  split; [ vm_compute; reflexivity | ]. vm_compute HALF. unfold Binary.B2R, Defs.F2R. cbn [Defs.Fnum Defs.Fexp Zaux.cond_Zopp].
+  change (Raux.bpow Zaux.radix2 (-24)) with (/ IZR 16777216)%R. field.
+Qed.
+Lemma add_half : forall m f, Z.abs m <= 1000000 -> F32 f = true -> R2 f = (IZR m / 2)%R -> F32 (Float32.add f HALF) = true /\ R2 (Float32.add f HALF) = (IZR (m - 1) / 2)%R.
+Proof.
+  intros m f Hm Ff Ef. destruct half_R as (Fh & Eh). unfold Float32.add.
+  pose proof (Binary.Bplus_correct 24 128 eq_refl eq_refl Float32.binop_nan BinarySingleNaN.mode_NE f HALF Ff Fh) as C.
+  assert (E : (R2 f + R2 HALF)%R = Defs.F2R (Defs.Float Zaux.radix2 (m - 1) (-1))).
+  { rewrite Ef, Eh. unfold Defs.F2R. cbn [Defs.Fnum Defs.Fexp]. change (Raux.bpow Zaux.radix2 (-1)) with (/ 2)%R. rewrite minus_IZR. lra. }
+  assert (E2 : Defs.F2R (Defs.Float Zaux.radix2 (m - 1) (-1)) = (IZR (m - 1) / 2)%R) by (unfold Defs.F2R; cbn [Defs.Fnum Defs.Fexp]; change (Raux.bpow Zaux.radix2 (-1)) with (/ 2)%R; lra).
+  rewrite E in C. rewrite Generic_fmt.round_generic in C; [ | apply BinarySingleNaN.valid_rnd_round_mode | ].
+  2: { apply FLT.generic_format_FLT. exists (Defs.Float Zaux.radix2 (m - 1) (-1)); [ reflexivity | cbn [Defs.Fnum]; change (Zaux.radix2 ^ 24) with 16777216; lia | cbn; lia ]. }
+  rewrite E2 in C. rewrite Raux.Rlt_bool_true in C.
+  2: { apply Rle_lt_trans with (IZR 1000000); [ | change (Raux.bpow Zaux.radix2 128) with (IZR (2 ^ 128)); apply IZR_lt; reflexivity ].
+    assert (IZR (- 1000001) <= IZR (m - 1) <= IZR 1000000)%R by (split; apply IZR_le; lia). apply Rabs_le. change (IZR (- 1000001)) with (- 1000001)%R in *. lra. }
+  destruct C as (C1 & C2 & _). exact (conj C2 C1).
+Qed.
 Lemma four_fin : fin 4 4 FOUR. Proof. apply finb_ok. vm_compute. reflexivity. Qed.
 
 (* the clock after the update; t < 80 while the lid stays *)
@@ -94,7 +115,7 @@ Proof.
   intros m m' Ob oo x y u a p t a' f0 f1 Hx Hy H1 H2 Ha N (L0 & L1) (M0 & M1) ((g0 & G0 & B0) & (g1 & G1 & B1)).
   replace (oo + 160 + 4 * 0) with (oo + 160) in G0 by lia. replace (oo + 160 + 4 * 1) with (oo + 164) in G1 by lia.
   rewrite L0 in G0. injection G0 as <-. rewrite L1 in G1. injection G1 as <-.
-  assert (P : forall n h0 h1, h0 = nx a t f0 -> h1 = ny a t f1 -> fin (x + 4 * Z.max 0 (n - 30)) (x + 4 * Z.max 0 (n - 30)) h0 -> fin (y - Z.min 30 n) y h1 -> prog m' Ob oo x y n).
+  assert (P : forall n h0 h1, h0 = nx a t f0 -> h1 = ny a t f1 -> fin (x + 4 * Z.max 0 (n - 30)) (x + 4 * Z.max 0 (n - 30)) h0 -> F32 h1 = true /\ R2 h1 = (IZR y - IZR (Z.min 30 n) / 2)%R -> prog m' Ob oo x y n).
   { intros n h0 h1 -> -> P0 P1. split; [ exists (nx a t f0) | exists (ny a t f1) ]; (split; [ | assumption ]);
       [ replace (oo + 160 + 4 * 0) with (oo + 160) by lia; exact M0 | replace (oo + 160 + 4 * 1) with (oo + 164) by lia; exact M1 ]. }
   assert (C : a = 0 \/ a = 1 \/ a = 2) by lia. destruct C as [-> | [-> | ->]].
@@ -108,7 +129,9 @@ Proof.
     apply (P (t + 1) _ _ eq_refl eq_refl); unfold nx, ny; change (2 =? 2) with true; cbv iota; destruct (t <? 30) eqn:E; [ apply Z.ltb_lt in E | apply Z.ltb_ge in E | apply Z.ltb_lt in E | apply Z.ltb_ge in E ].
     + replace (Z.max 0 (t + 1 - 30)) with (Z.max 0 (t - 30)) by lia. exact B0.
     + replace (x + 4 * Z.max 0 (t + 1 - 30)) with (x + 4 * Z.max 0 (t - 30) + 4) by lia. apply add_fin; [ lia | lia | exact B0 | exact four_fin ].
-    + replace (y - Z.min 30 (t + 1)) with (y - Z.min 30 t + -1) by lia. replace y with (y + 0) at 2 by lia. apply add_fin; [ lia | lia | exact B1 | exact half_fin ].
+    + replace (Z.min 30 (t + 1)) with (t + 1) by lia. replace (Z.min 30 t) with t in B1 by lia. destruct B1 as (F1 & V1).
+      destruct (add_half (2 * y - t) f1 ltac:(lia) F1 ltac:(rewrite V1, minus_IZR, mult_IZR; lra)) as (F2 & V2). split; [ exact F2 | ].
+      rewrite V2, !minus_IZR, mult_IZR, plus_IZR. lra.
     + replace (Z.min 30 (t + 1)) with (Z.min 30 t) by lia. exact B1.
 Qed.
 
@@ -131,10 +154,12 @@ Lemma prog_pos : forall m Ob oo x y z n, 0 <= n <= 80 -> prog m Ob oo x y n -> p
   (forall i, i = 0 \/ i = 2 -> Mem.load Mint32 m Ob (oo + 208 + 4 * i) = Some (Vint Int.zero)) ->
   exists c, lidW x y z c /\ pos_ok Ob oo m c /\ ang_ok Ob oo m c.
 Proof.
-  intros m Ob oo x y z n Hn ((f0 & L0 & B0) & (f1 & L1 & B1)) (f2 & L2 & B2) A.
+  intros m Ob oo x y z n Hn ((f0 & L0 & B0) & (f1 & L1 & F1 & V1)) (f2 & L2 & B2) A.
+  assert (B1 : fin (y - 15) y f1).
+  { split; [ exact F1 | ]. rewrite V1, minus_IZR. assert (IZR 0 <= IZR (Z.min 30 n) <= IZR 30)%R by (split; apply IZR_le; lia). lra. }
   destruct (fin_floor _ _ _ B1) as (c1 & R1 & C1). destruct (fin_floor _ _ _ B0) as (c0 & R0 & C0).
-  exists (cof c0 c1 z 1). split; [ | split ].
-  - unfold lidW, cof. cbn [Z.eqb Pos.eqb]. lia.
-  - unfold pos_ok. apply cases3; [ exists f0 | exists f1 | exists f2 ]; (split; [ assumption | ]); assumption.
+  exists (cofe c0 c1 z 1 (y - 15) y). split; [ | split ].
+  - unfold lidW, cofe. cbn [Z.eqb Pos.eqb]. lia.
+  - unfold pos_ok. apply cases3; [ exists f0 | exists f1 | exists f2 ]; (split; [ assumption | ]); (split; [ assumption | intros J; first [ discriminate J | exact B1 ] ]).
   - right. split; [ reflexivity | exact A ].
 Qed.
