@@ -59,6 +59,10 @@ From the proposed switch through the landing, allow a new facing between −2363
 
 Rocq bounds the fall with binary32 rounding. An approach to the rectangle has fewer than 132 completed quarters immediately before contact. This leaves at most twelve quarters for freefall. Each can move at most 63.55 units west, so even the wider calculation puts the switch at X no greater than 2274.6. Rocq checks coverage by the two road triangles, floor acceptance and the failed binary32 comparison against 500. The tighter table, wall search, entry counts and JP action outcomes are separate evidence. The theorem does not establish floor selection for arbitrary game states or exclude all routes through the corner.
 
+## Follow-up
+
+The [rebound cuboids](spent1541.md) led to a verified JP pickup from a supplied bounce on 1601. The six starts above cannot reach the target via one ordinary rebound under the combined timing and calculator assumptions.
+
 ## Decision
 
 Retire the six direct freefall lines for this patch. The more useful question is whether another earlier rebound can **use up the bounce** and still leave Mario descending toward 1541 at the right time. Work backward from a grounded contact near (1505, −2786) with the bounce spent. Recompute the vertical history after each proposed rebound. Changing that one action flag in a supplied test leaves the timing unchanged, whereas a real bounce changes both height and fall time. The [specific 1591 rebound](flight1591.md) already failed a separate position check.

@@ -1224,5 +1224,43 @@
       "proofs/ReturnAir.v",
       "docs/turn1187.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why do 60 units work when 59 miss?",
+    "claim": "Start 60 units above the platform. Mario’s feet are at −4484 + 60 = −4424. The ground pound lifts him by 20, then 18, then 16. That brings his feet to −4370, just high enough to hit the box. Give up one unit and he needs a fourth rise. The star then becomes collectible after he’s started falling.",
+    "scope": "BBMaths suggested a cuboid around the finish. Just before Z, take X from −6467.7314453125 through −6302.2685546875 and Z from 5687.2685546875 through 5852.7314453125. Include Y −4424 and go up to, but exclude, −4370. Rocq checks that every point passes both tests for the low, stationary ground pound under the stated timing. Each side extends 169434/2048 units from center. Add one grid step to both half-widths and a corner fails. This is the largest centered square aligned with the axes on that grid.",
+    "open": "Outside that square, check the game’s rounded horizontal distance from (−6385, 5770). Anything below 117 still fits at the same heights. The proof assumes a legal ground pound, the full Mario hitbox, free space to rise and the usual box and star timing. Reaching the volume with the right action from normal entry remains open.",
+    "spots": [
+      "box",
+      "star",
+      "onez",
+      "rail1033"
+    ],
+    "refs": [
+      "proofs/BoxStar.v",
+      "docs/box-star.md",
+      "docs/near-finish.md",
+      "instrumentation/fast-reset/box_star.cpp"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why 135 quarters are too few",
+    "claim": "Count four quarter-steps per air movement. The last landing window in the broad calculator search ends on movement 34, quarter 3. That’s 33 × 4 + 3 = 135. Rocq puts the earliest ordinary one-bounce crossing from our six 1597 launches at 138 or later. So even the most generous surviving window shuts too soon.",
+    "scope": "Rocq bounds the vertical travel on both sides of the rebound using the game’s rounded arithmetic. With a fresh zero-lift start between Y −220 and −205, a real bounce and an ordinary crossing of the targeted road from above, at least 21 quarters must follow the bounce. Reaching the crossing by quarter 135 would require leaving from below Y −263. The calculator separately checks walls, time, steering and static floor cells to produce the cuboids.",
+    "open": "The timing proof covers the ordinary fall and the final approach range. The 135-quarter cutoff comes from the calculator. Extra lift, lost movement, another action or another landing may change the comparison. The successful JP example begins with the rebound already supplied.",
+    "spots": [
+      "f1597",
+      "spent1541",
+      "f1601",
+      "landing"
+    ],
+    "refs": [
+      "proofs/Spent1541.v",
+      "proofs/Direct1597.v",
+      "docs/spent1541.md",
+      "instrumentation/fast-reset/spent1541.md"
+    ]
   }
 ]

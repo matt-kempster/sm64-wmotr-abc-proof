@@ -9,10 +9,10 @@
     "need": "Follow Kieran’s opening through 476. Use (40, 65) through 490 and (−127, 60) through 507. Tap B on 508 with (127, 10) and keep that stick through 518. Tap Z with (−10, −70) on 519. Use (58, 15) through 535, (57, 0) on 536 and (−127, 0) on 537. Start with A held or leave it up throughout.",
     "found": "He lands on 1541 at +52.533, facing −28708. From there 11,911 stick pairs put Mario in an airborne butt slide. All hit wall 894 twice. Every input that caught the side wall 1050 kept him on the road. Both ways of handling A gave the same counts. A later search raised the landing to +68.083 on 1541. Mario stayed on the road. The +95.234 freefall overshot the corner and landed on 895.",
     "gap": "The fast example landed at +307.181. From this slow landing no stick by itself on 538 gives an airborne slide with a push from 1050. Some successful prepared launches also miss 1050, so the wall order alone cannot rule a finish in or out.",
-      "talk": "At sample 538 the stick was at (−127, −30). The next input could have gone 65,536 ways. Every one ended with the wall knocking Mario backward on 539. To avoid that hit, the replay has to change earlier.",
+    "talk": "At sample 538 the stick was at (−127, −30). The next input could have gone 65,536 ways. Every one ended with the wall knocking Mario backward on 539. To avoid that hit, the replay has to change earlier.",
     "refs": [
       "instrumentation/fast-reset/rory_upper.md",
-        "instrumentation/fast-reset/upperfast.md",
+      "instrumentation/fast-reset/upperfast.md",
       "instrumentation/fast-reset/rory_upper.py"
     ],
     "moves": [
@@ -47,10 +47,10 @@
     "refs": [
       "instrumentation/fast-reset/rory-origin.md",
       "instrumentation/fast-reset/rory_short.py",
-        "instrumentation/fast-reset/rory-bounces.md",
+      "instrumentation/fast-reset/rory-bounces.md",
       "instrumentation/fast-reset/rory_quick.cpp",
       "instrumentation/fast-reset/rory_1188.py",
-        "instrumentation/fast-reset/west1193_rory.md",
+      "instrumentation/fast-reset/west1193_rory.md",
       "proofs/RoryApproach.v"
     ],
     "moves": [
@@ -210,15 +210,19 @@
     "author": "Kit",
     "group": "finish",
     "verdict": "conditional",
-    "intro": "The yellow box shatters in both recordings. Only one of them ends with Mario taking the star. The difference is easiest to see after the pieces have vanished.",
-    "need": "The box sits at (−6385, −4200, 5770). Its active lower edge is 274 units above the platform. Check the attack the game actually registers when Mario reaches it. A fast slide by itself is not an eligible hit.",
-    "found": "Rory’s recorded ground pound breaks it. So do two prepared freefalls starting a single unit apart. Only the higher of those two puts Mario in range when the star appears.",
-    "gap": "No continuous controller replay here starts at the normal window and ends with the box’s own star. Even a complete exclusion of T11 would leave other approaches.",
+    "intro": "Two Japanese replays show the yellow box shattering. In one, Mario starts a ground pound 60 units above the platform. In the other, he starts just 59 units up. Only the first ends with the star. BBMaths suggested marking out the whole region where that finish could work.",
+    "need": "Pause one update before Z. For a low ground pound from below, put Mario’s feet inside this cuboid. At whole coordinates use X −6467 to −6303, Y −4424 to −4371 and Z 5688 to 5852, including both ends. Mario must be airborne in an action that lets him ground pound, with room to rise and no sideways drift during the move.",
+    "found": "The cuboid holds 1,470,150 whole-coordinate positions that pass both height and distance checks under the usual timing. There’s more room along the sides. The box is at X −6385, Z 5770. Both replays started 85 units east of that center. That’s outside the cuboid but inside the game’s circular reach. The extra unit of height let Mario touch the box on his third rise instead of his fourth.",
+    "gap": "The replays began in supplied freefall. On the run from the window, Mario passes within 8.097 units of center on the map. He’s sliding on the platform at Y −4484, 60 units below the lowest start, and he can’t start an airborne ground pound there.",
     "talk": "A report of a broken box still needs one more frame. Where were Mario’s feet when the star first became collectible? A photograph of the break catches him too early.",
     "refs": [
       "README.md",
       "docs/yaw-costs.md",
-      "docs/rory-pin.md"
+      "docs/rory-pin.md",
+      "docs/box-star.md",
+      "docs/near-finish.md",
+      "proofs/BoxStar.v",
+      "instrumentation/fast-reset/box_star.cpp"
     ],
     "moves": [
       "attack",
@@ -245,15 +249,18 @@
     "group": "finish",
     "verdict": "conditional",
     "intro": "Two different stars can turn up at the finish. One rewards a fast trip down the slide. The one this investigation follows starts inside the yellow box.",
-    "need": "Follow the new star back to its parent box. Verify that Mario touches that very object after it becomes collectible. For the settled star and standard hitbox, horizontal separation must be below 117 and Mario’s feet between Y −4325 and −4115.",
-    "found": "The one-pound setup uses the box’s own star on tick 157. The two-pound setup succeeds on 181. In Rory’s JP recording the count rises from eight to nine on sample 336. In the prepared double relaunch through nim’s T11, the box breaks 62 updates after the first launch, its star appears in the record at +71 and Mario collects it at +174. These clocks start at different places.",
-    "gap": "One uninterrupted replay from ordinary PSS entry with a documented A history would answer the gameplay question. The proof of impossibility would have to cover alternative finishes too.",
+    "need": "Find the first moment the star can be collected after its appearance cutscene. For this box’s settled star and Mario’s standard hitbox, the horizontal distance must be strictly below 117 and his feet must be at Y −4325 through −4115. BBMaths’s cuboid measures an earlier moment, just before Mario presses Z.",
+    "found": "The low ground pound gets the star on tick 157. At the higher of the two starting heights, Mario is still at the top of his rise when the star becomes collectible. Start one unit lower and he’s already falling. A separate two-pound setup succeeds on tick 181. In Rory Coughlan’s JP recording the count rises from eight to nine on sample 336. In the prepared double relaunch through nim’s T11, the box breaks 62 updates after the first launch, its star appears at +71 and Mario collects it at +174. These clocks start at different places.",
+    "gap": "The low cuboid only covers an immediate pickup from below. A second ground pound or a later catch has a different clock. We still need a continuous run from the ordinary window to the box’s star, with the A history intact.",
     "talk": "Rory’s counter turns from eight to nine on sample 336. The object record supplies the other half of the story. The star Mario touches is the one the box just released. A new claim needs both pieces of evidence.",
     "refs": [
       "README.md",
       "docs/rory-pin.md",
       "docs/timer-routes.md",
-      "docs/t11-routes.md"
+      "docs/t11-routes.md",
+      "docs/box-star.md",
+      "docs/pin-landing.md",
+      "proofs/BoxStar.v"
     ],
     "moves": [
       "attack",
@@ -271,11 +278,12 @@
     "intro": "In two Japanese tests a single unit of starting height separated a pickup from a miss. Mario broke the box both times. The pause as the star appeared caught him at different points in his fall.",
     "need": "In the Japanese test Mario starts in freefall 85 units east of the box center. His feet are 60 units above the platform. He is dropping at 16 with no horizontal motion. Press Z once.",
     "found": "The startup lifts him. The star’s appearance holds him in place long enough for collection on tick 157. Start at 59 units instead and the break comes one update later. Mario has already fallen by the time he can collect.",
-    "gap": "This is a timing comparison at one position. Getting into freefall here with the right height and speed is still open.",
+    "gap": "The location is one example inside the 117-unit reach. For a low stationary ground pound, BBMaths’s cuboid gives a whole range of working positions. We still need to reach one in a suitable action from the window.",
     "talk": "Both tests began 85 units east of the box center. That detail belongs alongside the 60 units of starting height. Move sideways and the box might break at a different instant, which leaves lower starts worth a second look.",
     "refs": [
       "README.md",
-      "verify.py"
+      "verify.py",
+      "docs/box-star.md"
     ],
     "moves": [
       "onez",

@@ -4,7 +4,8 @@
     "scout.json",
     "jules.json",
     "kit.json",
-    "timers.json"
+    "timers.json",
+    "rebounds.json"
   ],
   "groups": {
     "start": "Entrance",
@@ -305,6 +306,18 @@
       "f1025",
       "reachable",
       "After 1039, the flight over the outside of the rail comes back onto 1028 and continues to 1025."
+    ],
+    [
+      "upper",
+      "spent1541",
+      "open",
+      "The earlier launch needs a ledge, enough speed and the right direction at once."
+    ],
+    [
+      "upper",
+      "f1597",
+      "open",
+      "The six high-speed slide starts on 1597 are supplied."
     ]
   ],
   "notes": [
@@ -792,6 +805,36 @@
       "brakes",
       "Jules",
       "Check the sign of the sideways velocity. Mario goes west on the closest braking pass by 840 and 852. The charge needs eastward motion. The calculator’s travel limit assumes the same direction throughout the approach. A turn or a different action before braking would deserve a fresh check."
+    ],
+    [
+      "box",
+      "Pip",
+      "Freeze the 1033 run on sample 3977. From above you’d swear he had it. Switch to the side and look at the gap above his head. It’s 114 units. A ground pound gives you 54 of those in the first three rises, so you’d need the other 60 before pressing Z. Try the same pause with A held from entry or with A released. Either way, Mario’s feet are still on the platform."
+    ],
+    [
+      "star",
+      "Kit",
+      "One JP recording starts in supplied freefall with A already held. Mario presses Z at +66. The box reacts at +70 and the star appears at +79. It takes until +182 for Mario to enter the star grab. That gap in the recording includes the cutscene. Counting every frame as another step in Mario’s fall would put him nowhere near the star."
+    ],
+    [
+      "f1601",
+      "Pip",
+      "Pause on +56 and check the floor gap. It reads 500.796. That fraction buys the switch to freefall one movement later. Leave A down. At +65, check Mario’s feet against BBMaths’s cuboid. On +66, add Z with a centered stick."
+    ],
+    [
+      "spent1541",
+      "Jules",
+      "The X 1505 example shows how to relaunch. The X 1494 example reaches the box. We sampled the same continuation after both landings and only the second group hit the box. That says something about those inputs. A different continuation from X 1505 still deserves its own test."
+    ],
+    [
+      "landing",
+      "Scout",
+      "I’d rewind past the pin. On the new run he barely stops there. The part I want to see is a takeoff that sends him toward 1601 at over 300 speed while the road drops out under him. The obvious ledge doesn’t give us the drop."
+    ],
+    [
+      "box",
+      "Kit",
+      "On the 1601 replay, Mario enters this cuboid at X −6400.984, Y −4417.564, Z 5770.740. His feet are 6.436 units above its lower face. The replay begins with a supplied rebound and ends with the box’s star."
     ]
   ],
   "proofs": [
@@ -986,6 +1029,9 @@
       "Skip the pin",
       [
         "upper",
+        "f1597",
+        "spent1541",
+        "f1601",
         "landing",
         "flight",
         "f1584",
@@ -998,7 +1044,7 @@
         "box",
         "star"
       ],
-      "After the bypass Mario can land on 1494, bounce over it to 1173 or stay on the inner rail to 1033. None of the three branches has delivered the box star."
+      "A supplied rebound on 1601 now leads through 1541 and 1585 to a JP box-star pickup. The ordinary approach to that rebound fails the takeoff drop test. Other entries remain open."
     ],
     [
       "The slow landing",

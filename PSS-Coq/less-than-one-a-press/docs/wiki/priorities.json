@@ -103,6 +103,9 @@
       "name": "Skip the pin",
       "chance": "1–2%",
       "focus": [
+        "f1597",
+        "spent1541",
+        "f1601",
         "landing",
         "flight",
         "w894",
@@ -115,8 +118,8 @@
         "rail1173",
         "f1025"
       ],
-      "why": "Skipping Rory’s charge works from a supplied freefall. The controller can bypass the rail and steer. In the measured upper crossing, even 25 optimally accelerated ordinary air updates can only reach +122.228432, far short of the two-reset target.",
-      "test": "Work backward from a landing near (1505, −2786) on 1541 with the bounce already used. The six direct flights from 1597 come too close to the road to switch to freefall in time. Try a different earlier rebound than the tested one on 1591."
+      "why": "After a supplied first bounce on 1601, 215 JP inputs collect the box star with A held. The missing takeoff needs a drop greater than 100. All 1,181 sampled matches for the two landing targets miss at least one ordinary entry requirement.",
+      "test": "Intersect the 1601, 1602 and 1606 rebound cuboids with reachable takeoffs before optimizing the flight. Look for a change of action or stored slide direction that can clear the road and still head downhill."
     },
     {
       "id": "via-1184",

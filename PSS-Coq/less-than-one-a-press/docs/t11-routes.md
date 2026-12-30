@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[A JP pickup from a supplied first bounce on 1601](spent1541.md)** After the supplied state, 215 controller inputs reach 1541, relaunch over the corner, rebound on 1585 and collect the box star. This skips T11. Ordinary entry to the supplied state fails the earlier drop check. The new timing result also excludes adding one ordinary rebound to the six direct 1597 launches under the combined assumptions.
+
 **[The +309.850 route through 1597 and 1591](flight1591.md)** The takeoff road is too low for a first rebound on air update three. Even supplying the later 1591 bounce leaves Mario too far downhill to turn into the tested freefall landing on 1541. The [six direct flights](direct1597.md) skip this bounce but reach the road too soon to switch to freefall for the same target.
 
 **[Which elevated rebounds could lead to 1541?](rebound14.md)** Supplying a bounce on 1601, 1602 or 1606 gives a flight to the box in the calculator. Working backward rules out ordinary access to the tested bounce states under the stated controls.

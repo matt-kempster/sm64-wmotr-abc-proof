@@ -1,0 +1,120 @@
+[
+  {
+    "id": "spent1541",
+    "title": "Where to spend the first bounce",
+    "author": "Tess",
+    "group": "approach",
+    "verdict": "restricted",
+    "intro": "Watch Mario touch the road at Rory’s corner. If he still has his first bounce, he springs up at +37.5. Use it earlier and his feet can stay down long enough to steer off the edge. Where could that earlier bounce happen?",
+    "need": "Try floor 1601. Suppose Mario bounces on air update 2, flies another 31 full updates, then lands on the second quarter of the next one. That puts him on 1541 on update 34. For the landing near X 1494, the calculator puts the earlier bounce at X 4502 to 4701, Y about −416.511 to −398.849, Z 5913 to 6118.",
+    "found": "There are 20,487 integer floor queries in that example with the right triangle and height. We supplied a rebound above one of them, then played 215 controller inputs and collected the box star. The successful replay landed at X 1494.016. Pick the wider target below to include the small difference from the calculator’s X 1494.",
+    "gap": "These are outer cuboids. Miss every cuboid for a given landing and timing, and the ordinary approach fails the calculator test. Inside one, you still have to match the floor, speed, facing and bounce. By contrast, every point inside BBMaths’s inner cuboid passes the finish geometry under its assumptions.",
+    "talk": "Why keep the time alongside X, Y and Z? Give the same bounce one more update before landing and Mario can fall another 75 units. A floor that looked ideal a moment ago may now be far above the required height.",
+    "refs": [
+      "docs/spent1541.md",
+      "proofs/Spent1541.v",
+      "instrumentation/fast-reset/spent1541.cpp",
+      "instrumentation/fast-reset/spent1541.csv",
+      "instrumentation/fast-reset/spent1541.md",
+      "instrumentation/fast-reset/spentExact.md"
+    ],
+    "moves": [
+      "bounce",
+      "buttair",
+      "timerreset"
+    ],
+    "links": [
+      [
+        "f1601",
+        "conditional",
+        "The JP test begins just after this rebound. It ends with the box star."
+      ],
+      [
+        "landing",
+        "restricted",
+        "The six ordinary direct launches from 1597 arrive too late when we add a first bounce."
+      ],
+      [
+        "box",
+        "conditional",
+        "The successful supplied flight arrives inside BBMaths’s cuboid just before Z."
+      ]
+    ]
+  },
+  {
+    "id": "f1601",
+    "title": "Floor 1601 to the box star",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "conditional",
+    "intro": "A rebound high on the slide puts Mario on course for the yellow box. He touches down at Rory Coughlan’s corner, leaves it immediately and flies across the finish room. The JP test ends with the star that came out of the box.",
+    "need": "The replay follows Kieran’s opening to sample 3584. That’s where the test places Mario just after a bounce on 1601. His feet are at (4573.796, −403.502, 5935.431). He’s two updates into airborne butt slide, rising at +4, with speed +305.363312. His facing and stored slide angle are both +32573. A is already held.",
+    "found": "The next 215 inputs steer him onto 1541 at +291.265, then send him off on the very next movement. Call that relaunch zero. He rebounds on 1585 at +40, enters freefall at +57 and presses Z at +66. The box breaks at +70. Its star appears at +79 and Mario collects it at +182. Mupen64Plus and Wafel agree on all 215 updates.",
+    "gap": "Nobody has connected the opening to the supplied rebound in this test. All four possible contact quarters fail the ordinary takeoff check. The road has to drop by more than 100 units under Mario on departure. At this starting point the earlier approach runs out of drop before facing even comes into play.",
+    "talk": "You can tell which star he grabbed from the object record. Wafel tracked the star back to its parent, the yellow box. Mario’s grab used that same object. The slide’s time reward is a separate star.",
+    "refs": [
+      "instrumentation/fast-reset/spent1541_jp.md",
+      "instrumentation/fast-reset/spent1541_jp.csv",
+      "instrumentation/fast-reset/spent1541_jp.py",
+      "instrumentation/fast-reset/spent1541entry.cpp",
+      "docs/spent1541.md"
+    ],
+    "moves": [
+      "carrya",
+      "buttair",
+      "bounce",
+      "timerreset",
+      "onez"
+    ],
+    "links": [
+      [
+        "landing",
+        "conditional",
+        "The supplied descent reaches 1541 at X 1494.016 and Z −2785.979 with the first bounce already used."
+      ],
+      [
+        "box",
+        "conditional",
+        "When Z is pressed, Mario has 6.436 units of height to spare in the low ground-pound test."
+      ],
+      [
+        "star",
+        "conditional",
+        "One continuous sequence after the supplied rebound collects the box’s own star with A held."
+      ]
+    ]
+  },
+  {
+    "id": "f1597",
+    "title": "Why the six launches from 1597 miss",
+    "author": "Jules",
+    "group": "approach",
+    "verdict": "restricted",
+    "intro": "A fast flight over 1541 looks promising until you check when Mario is high enough to change actions. At the first possible switch into freefall, the ordinary approach gives him at most 171 units of clearance. He needs more than 500.",
+    "need": "The test supplies two grounded starts at +330 and four at +350. All six use 1591 for the final supported part of the slide. They skip the airborne rebound there. The destination is X 1489 to 1512 and Z −2788 to −2765 on 1541.",
+    "found": "All twelve JP flight replays missed. The next comparison gave Mario the correct position for the last three movements. There he bounced instead of grounding. From that one bounce in Wafel, every one of the 65,536 stick pairs with A held led to knockback on the next movement.",
+    "gap": "Adding a real bounce to these six starts costs too much time for the tested landing. Changing the terrain under takeoff or changing the action earlier would change the question. The 1601 pickup begins much lower.",
+    "talk": "Changing the spent-bounce flag in the comparison leaves Mario’s height untouched. A real bounce sends him back up. Counting the extra fall is what rules out the tempting shortcut here.",
+    "refs": [
+      "docs/direct1597.md",
+      "docs/flight1591.md",
+      "docs/spent1541.md",
+      "proofs/Direct1597.v",
+      "proofs/Spent1541.v",
+      "instrumentation/fast-reset/direct_jp.md",
+      "instrumentation/fast-reset/direct_tail_jp.md"
+    ],
+    "moves": [
+      "bounce",
+      "timerreset",
+      "buttair"
+    ],
+    "links": [
+      [
+        "spent1541",
+        "restricted",
+        "A fresh launch at these heights needs at least movement 35 quarter two for the one-bounce crossing. The calculator’s last remaining window ends on movement 34 quarter three."
+      ]
+    ]
+  }
+]

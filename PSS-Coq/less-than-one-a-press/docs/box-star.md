@@ -1,5 +1,7 @@
 # Where should Mario start the ground pound?
 
+**[JP example from a supplied rebound on 1601](spent1541.md)** At the last update before Z, Mario is inside BBMaths’s cuboid with 6.435546875 units of height to spare. The replay collects the box star. Reaching the earlier rebound is open.
+
 **BBMaths suggested working backward from a volume near the box.** That gives us a way to compare every approach, including [Rory’s corner](pin-feed.md) and [nim’s T11](t11-routes.md), without demanding that they finish at the same point. Use Mario’s feet on the update **just before pressing Z**. The following target is for an airborne Mario approaching from below with the box still intact.
 
 | Coordinate | Low, stationary ground-pound target | Convenient integer range |
