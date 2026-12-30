@@ -39,6 +39,9 @@ From PSS.Proofs Require Import DeckFloor DeckPound.
 From PSS.Proofs Require Import AimWalls AimTurns AimAir AimBoxes.
 From PSS.Proofs Require Import AirLead.
 From PSS.Proofs Require Import Supported1597.
+From PSS.Proofs Require Import Layers.
+From PSS.Proofs Require Import Edge1591.
+From PSS.Proofs Require Import StairAgain.
 From PSS.Proofs Require Import Deep1599.
 From PSS.Proofs Require Import BoxStar.
 Import PSSGround.
@@ -204,6 +207,9 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  Layers.boundary /\
+  Edge1591.boundary /\
+  StairAgain.boundary /\
   Deep1599.boundary /\
   Supported1597.boundary /\
   AirLead.boundary /\
@@ -324,6 +330,9 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact layers_checked|].
+  split; [exact edge_1591_checked|].
+  split; [exact stair_again_checked|].
   split; [exact deep_1599_checked|].
   split; [exact supported_1597_checked|].
   split; [exact air_lead_checked|].

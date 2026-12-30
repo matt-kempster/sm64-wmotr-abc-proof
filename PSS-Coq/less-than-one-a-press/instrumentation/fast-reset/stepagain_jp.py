@@ -57,6 +57,40 @@ def main():
             tick()
             d=tick()
             assert (d['floor'],d['y'],d['vy'])==(1796,-4587.,6.)
+    # Descending comparison. The preceding air position is supplied.
+    for act,spent in ((FREEFALL,0),(AIR,1)):
+        start=prepare(g,s,root,act,spent,x=-6178.5,z=5321.5,y=-4664.5,
+                      vy=-48.,facing=128,speed=321.35)
+        print("descending",start)
+        a,b,c=[tick((8,0,0) if act==FREEFALL else CENTER) for _ in range(3)]
+        assert (a['floor'],a['speed'],a['y'],a['vy'])==(1786,320.,-4587.,-52.)
+        if act==FREEFALL:
+            assert (b['floor'],b['y'],b['speed'])==(1813,-4510.,0.)
+            assert (c['floor'],c['y'],c['speed'])==(1803,-4484.,0.)
+        else:
+            assert b['floor']==1653 and b['y']==-4587 and b['speed']>307
+    # Start on live support behind the platform. The fourth and fifth
+    # updates simply show what happens after the bounce.
+    for speed,z,want in [(428.125,6140.125,1786),(420.,6139.5,1784)]:
+        initial(g,root,s,(-6178.5,-4587.,z,speed,-32768))
+        floor=next(p for p,i in s.items() if i==1796)
+        for field,value in [('action',0x00840452),('prevAction',AIR),('floor',floor),
+                            ('floorHeight',-4587.),('peakHeight',-4587.),
+                            ('vel[0]',0.),('vel[1]',0.),('vel[2]',-speed),
+                            ('slideVelX',0.),('slideVelZ',-speed)]:
+            g.write('gMarioState.'+field,value)
+        g.write('gCameraMovementFlags',0)
+        print("from behind",speed,z)
+        a,b,c=tick(),tick(),tick()
+        assert a['action']==b['action']==c['action']=='butt slide air'
+        assert a['floor']==b['floor']==1653 and c['floor']==want
+        assert c['speed']>400 and c['vy']==4 and c['y']==-4587.
+        if want==1786:
+            assert a['z']==6037.375 and b['z']==5627.724609375
+            assert (c['x'],c['z'],c['speed'])==(-6178.5,5321.4990234375,408.29998779296875)
+            assert not (a['pushes'] or b['pushes'] or c['pushes'])
+        tick()
+        tick()
 
 if __name__=='__main__':
     main()
