@@ -883,7 +883,7 @@ Section RL.
     { intros gmo _. apply OW.lst_same. intros k i _ Hi. unfold OW.O_COLLS. rewrite <- !Z.add_assoc.
       apply LPs; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]. }
     assert (KFl : forall k, OW.flg_same pool g m2 k).
-    { intros k. unfold OW.flg_same, OW.O_OFLAGS. split; [ | split ]; apply LPs; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]. }
+    { intros k. unfold OW.flg_same, OW.O_OFLAGS. split; [ | split ]; (apply LPs; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]). }
     assert (Hy0 : forall ch, Mem.load ch m2 pool (k0 * OW.OSZ + O_POSY) = Mem.load ch g pool (k0 * OW.OSZ + O_POSY)).
     { intros ch. pose proof (size_chunk_pos ch). assert (size_chunk ch <= 8) by (destruct ch; cbn; lia).
       apply LPs; unfold O_POSY, RAW_OFF, OW.OSZ; lia. }
