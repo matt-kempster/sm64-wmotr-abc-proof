@@ -12,12 +12,13 @@ The floor numbers identify individual triangles. The game computes height at Mar
 | --- | --- | ---: | ---: |
 | East, original sample 6704 | Butt slide on 1412 | −3940.995850 | 0 |
 | East, new sample 6704 | Butt slide on 1412 | −3940.995850 | 0 |
+| East, sample 6709 | [Stomach slide on 1412](rail-783.md) | −3940.995850 | 0 |
 | West, sample 6733 | Stomach slide on 1408 | −4026.227539 | −85.232 |
 | High vertex of 1408 | Geometry only | −3890 | +50.996 |
 | Earlier parallel approach along 1067 | Supplied motion, reaches 1420 | −3915.356 | +25.640 |
 | Pillar return on 1393 | Supplied landing | −3057 | +883.996 |
 
-Both controller tests start with Kieran’s opening and the existing setup outside PSS. A stays down from before entry. The box breaks on 4245 and the same child star is still waiting. The new results are JP game-model replays. The original 1412 line has the [separate emulator comparison](uphill.md#crossing-onto-1412).
+The controller tests start with Kieran’s opening and the existing setup outside PSS. A stays down from before entry. The box breaks on 4245 and the same child star is still waiting. The new results are JP game-model replays. The original 1412 line has the [separate emulator comparison](uphill.md#crossing-onto-1412).
 
 ### East
 
@@ -67,7 +68,7 @@ At heights of at least 3.137 and 2.880 respectively the comparison fails up to r
 
 **When would the east grab have to begin?** The [timing calculation](../instrumentation/fast-reset/climb_boxes.py) grants ordinary freefall directly from the original 6704 peak. Starting with zero lift and allowing 0.5 extra height, Mario can stay above this particular 1409 cell for only one full movement and one more quarter. Keeping facing +25315 and the recorded forward speed, the normal air update gives forward magnitude bounds of 2.62 and 3.78, plus sideways speed at most 10. Grant one more unit for net positive Z corrections and rounding. He can cover at most 11.9594 in Z before he gets too low. He needs **more than 12.1582** to truncate to Z −2607. This calculator result only excludes returning to the specified cell under those conditions. The earlier approach, a nearby cell, extra lift and other actions remain separate.
 
-**Next test.** Look for a way to arrive in descending freefall beside 783 before the 1067 turn. Even grabbing 981 would still require a transition onto the charging line and a separate return to the child star. The higher road alone gives no such transition.
+**[What happened before 1067?](rail-783.md)** A stomach slide reaches the same 783 cell five updates later. Both climbs stay grounded. Rocq rules out the ordinary ground drop across the 79,135-cell strip under the documented floor-selection and movement conditions. A different airborne approach to wall 784 could let Mario grab 982 directly, 303 updates before the stomach slide reaches the 783 target. The air action, rail charge and return to the child star are still missing.
 
 ## Reproduce
 

@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Returning to floor 982](rail-783.md)** after the box break still requires a way into the air. Both east slides reach wall 783. The road under the bend prevents an ordinary drop into freefall under the verified conditions. At the earlier sample 6400 a ledge query could reach 982 directly from wall 784 if we could enter suitable freefall.
+
 **[Wall-assisted climb after the box break](climb-height.md)** reaches Y −3940.996 on the east and −4026.228 on the west. Even a climb to Y −3815 stays within the ordinary return bounds on the road. A ledge grab onto 981 or 1133 passes the local height test in two cells. Neither climb reaches those cells in the required airborne action.
 
 **[Rising freefall after 1412](return-freefall.md)** works at both corners of the top stair. A punch releases +26 after inherited A is let go. Z works and Mario clears the star’s lower Y threshold. The horizontal gap rules out ordinary punch steering under the verified bounds. The closest tested high freefall is 471.472 from the center.

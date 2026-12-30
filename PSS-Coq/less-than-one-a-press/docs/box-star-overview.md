@@ -6,7 +6,7 @@ The central issue is getting **position, velocity, facing and action on the same
 
 ## How close are we?
 
-**[The climb and the rails](climb-height.md).** The controller peak remains Y −3940.996 after the box break. The ordinary return-flight limits apply to road positions through Y −3815. A clean zero-lift flight from that road cannot land directly on any of eight nearby rail triangles under the stated movement bounds. A separate ledge query beside wall 783 can pass the height check with Mario’s feet just over the road. Both tested climbs are still grounded there.
+**[The climb and the rails](climb-height.md).** The controller peak remains Y −3940.996 after the box break. The ordinary return-flight limits apply to road positions through Y −3815. A clean zero-lift flight from that road cannot land directly on any of eight nearby rail triangles under the stated movement bounds. Both east slides reach wall 783 with zero clearance. The [rail approach proof](rail-783.md) excludes an ordinary ground drop in the observed corridor. An earlier grab directly onto 982 would fit the geometry beside wall 784, but the controller has yet to produce freefall there.
 
 **[After the climb, Mario can use Z while rising](return-freefall.md).** Both stair corners give a controller-only punch into freefall with +26 vertical speed. Releasing inherited A before the punch is essential on this line. Even with freely changing headings, the ordinary release needs over 201 units of inward travel on one axis and can cover at most 199.1 under the stated bounds. The new JP/US map check also rules out an ordinary drop from the lower road onto live support within the corrected quarter-step limit. Reaching the waiting star by a different mechanism remains open.
 
