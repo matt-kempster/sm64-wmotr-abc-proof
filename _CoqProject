@@ -571,6 +571,7 @@ proofs/WMotRRequiresA/Unwired/TurnWalk.v
 proofs/WMotRRequiresA/Unwired/LidTurn.v
 proofs/WMotRRequiresA/Unwired/LidPi.v
 proofs/WMotRRequiresA/Unwired/LidEnt.v
+proofs/WMotRRequiresA/Unwired/LidRow.v
 proofs/WMotRRequiresA/LidPlat.v
 proofs/WMotRRequiresA/MarioHold.v
 proofs/WMotRRequiresA/MarioTalkWk.v

@@ -307,7 +307,7 @@ Qed.
 (* ---- the whole update ---- *)
 Variable Y : mem -> Prop.   (* what the caller wants beside the invariant *)
 Hypothesis x_y : forall st' g m', v_s st' = S0 -> GP g -> Mem.unchanged_on Pfr g m' -> Pobjc m' -> Vo m' st' -> Y m'.
-Hypothesis y_free : forall m m' b, Y m -> Pobjc m -> Pobjc m' -> ~ SafeB b -> SurfXf.fr (fun b' _ => b' = b) m m' -> Y m'.
+Hypothesis y_free : forall m m' b, Y m -> Pobjc m -> Pobjc m' -> ~ Mem.valid_block m0 b -> SurfXf.fr (fun b' _ => b' = b) m m' -> Y m'.
 Hypothesis p_free : forall m m' b, Pobjc m -> ObjPhase.noref G b m -> ~ SafeB b -> SurfXf.fr (fun b' _ => b' = b) m m' -> Pobjc m'.
 Lemma lid_op : forall st l st', In st vm_tab -> v_s st = S0 -> succs st = Some l -> In st' l -> v_s st' = S0.
 Proof using Type. intros st l st' I E Hs Hin. exact (proj1 (lo_at st l st' I E Hs Hin)). Qed.
@@ -339,6 +339,6 @@ Proof using All.
     split; apply Q; intros E; try reflexivity; [ discriminate E | destruct (E eq_refl) ]. }
   pose proof HP as (_ & Ph & _). pose proof Ph as (_ & _ & _ & (_ & (d & FWF) & _) & _).
   pose proof (p_free m6 m' bF P7 (PV _ (FfWorld.ff_HC _ _ _ _ FWF) (FfWorld.ff_HS _ _ _ _ FWF)) NV RF) as P8.
-  split; [ exact P8 | ]. exact (y_free m6 m' bF (x_y st' g m6 E' HG U6 P7 V6) P7 P8 NV RF).
+  split; [ exact P8 | ]. exact (y_free m6 m' bF (x_y st' g m6 E' HG U6 P7 V6) P7 P8 NF RF).
 Qed.
 End S.
