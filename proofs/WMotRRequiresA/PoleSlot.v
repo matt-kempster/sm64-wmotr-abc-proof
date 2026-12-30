@@ -114,7 +114,7 @@ Section POLE.
   Lemma low_new : OW.pole_pin g pool (k0 * OW.OSZ) ->
     (forall b, In b [3564; 3359; 3154; 4048; 3636] -> Mem.load Mfloat32 g pool (k0 * OW.OSZ + O_POSY) <> Some (f32z b)) ->
     coll_pole_ok g1 pool (k0 * OW.OSZ).
-  Proof using HC HHt.
+  Proof using HC HHt HTy Hk0.
     intros (x & z & base & top & p & I & _ & Ly & _ & Ld0 & Lp & E) N. pose proof (HHt p Lp) as Lh. unfold ten in Lh. rewrite E in Lh.
     exists base, top. split; [ | split; [ | split; [ | exact Lh ] ] ].
     - apply WMotRLevel.pole_xz_in_list in I. rewrite WMotRLevel.pole_list_value in I. cbn [In] in I.
@@ -125,7 +125,7 @@ Section POLE.
   Qed.
 
   Lemma p_phi : phiw lp bm g1.
-  Proof using HC HP Hpool Hring HR HTy HHt Hbm_sym.
+  Proof using HC HP Hpool Hring HR HTy HHt Hbm_sym Hk0.
     pose proof HP as (_ & Hphi & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C)).
     rewrite Hpool in S1. injection S1 as <-.
     destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (km & Hkm & Lg & Lb & _).
@@ -157,7 +157,7 @@ Section POLE.
     - rewrite NB. apply Ple_refl.
     - intros b o k p Hb Hp. exact (proj2 (proj1 NV b o k p Hb) Hp).
     - intros ch b z N. exact (Lo ch b z N).
-    - intros ch z A B. apply (Rd _ _ _ Smo); unfold OW.OSZ; lia.
+    - intros ch z A B. pose proof (size_chunk_pos ch). apply (Rd _ (Ptrofs.repr (km * OW.OSZ)) _ Smo); unfold OW.OSZ in *; lia.
     - intros ch o z S R. apply (Rd _ _ _ S); unfold SH.RDn, OW.OSZ in *; lia.
     - intros i co Hi L. rewrite (Uj km Rkm) in L.
       destruct (OW.ow_mcoll _ _ _ _ _ _ _ _ _ _ _ _ C km Rkm Lg i Hi) as (v & Lv & Sv).
