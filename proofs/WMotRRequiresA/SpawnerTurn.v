@@ -342,16 +342,21 @@ Lemma h_out : forall st w l st' m, In st vm_tab -> QN st -> word_at (v_s st) (v_
   succs st = Some l -> In st' l -> BhvStep.ncn0 st -> INV st m -> INV st' m.
 Proof using All. intros st w l st' m _ _ _ _ _ _ _ I. exact I. Qed.
 Notation row op := (BhvStep.cmd_row_op lp pool oo bcc INV INV QN op).
+(* applied to their arguments: comparing the two statements whole unfolds vm_tab and never ends *)
+Notation e_succ := (fun s l s' m A B C D E I0 => h_succ s l s' m A B C D E I0).
+Notation e_out := (fun s w l s' m A B C D E F I0 => h_out s w l s' m A B C D E F I0).
+Lemma ctl89 : In 8 BhvStep.ctl_ops /\ In 9 BhvStep.ctl_ops.
+Proof using. split; unfold BhvStep.ctl_ops; cbn [In]; auto 12. Qed.
 Lemma rows : forall op, row op.
 Proof using All.
   intros op m st w id hb fd t m' vr Hst HQ HV HI Hw Ho. pose proof (proj1 (tk st w tab_ok Hst HQ Hw)) as I. cbv zeta in I. rewrite Ho in I.
   assert (R : row op); [ | exact (R m st w id hb fd t m' vr Hst HQ HV HI Hw Ho) ].
   cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | []]]]]].
-  - exact (BhvStep.row_begin lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg INV INV QN h_cur h_fr h_succ k_begin).
-  - exact (BhvStep.ctl_rows lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg (SlotUpd.scr_pool lp pool Hp) bco Npg INV INV QN h_scr h_cur h_fr h_succ h_out 8 ltac:(unfold BhvStep.ctl_ops; cbn [In]; auto 12)).
-  - exact (BhvStep.ctl_rows lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg (SlotUpd.scr_pool lp pool Hp) bco Npg INV INV QN h_scr h_cur h_fr h_succ h_out 9 ltac:(unfold BhvStep.ctl_ops; cbn [In]; auto 12)).
-  - exact (BhvStep.row_call_native lp H12 bco pool oo Hoc Npg bcc Hcc Nbp Nbg bco Npg INV INV QN h_scr h_fr k_nat).
-  - exact (BhvStep.row_or_int lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg INV INV QN h_scr h_cur h_fr h_succ k_ori).
+  - pose proof (BhvStep.row_begin lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg INV INV QN h_cur h_fr e_succ k_begin) as Z1. exact Z1.
+  - pose proof (BhvStep.ctl_rows lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg (SlotUpd.scr_pool lp pool Hp) bco Npg INV INV QN h_scr h_cur h_fr e_succ e_out) as Z1. exact (Z1 8 (proj1 ctl89)).
+  - pose proof (BhvStep.ctl_rows lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg (SlotUpd.scr_pool lp pool Hp) bco Npg INV INV QN h_scr h_cur h_fr e_succ e_out) as Z1. exact (Z1 9 (proj2 ctl89)).
+  - pose proof (BhvStep.row_call_native lp H12 bco pool oo Hoc Npg bcc Hcc Nbp Nbg bco Npg INV INV QN h_scr h_fr k_nat) as Z1. exact Z1.
+  - pose proof (BhvStep.row_or_int lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg INV INV QN h_scr h_cur h_fr e_succ k_ori) as Z1. exact Z1.
 Qed.
 Lemma tab_s : forall st l st', In st vm_tab -> v_s st = HS -> succs st = Some l -> In st' l -> v_s st' = HS.
 Proof. intros st l st' I E S Ix. exact (suc vm_tab st l st' tab_ok I E S Ix). Qed.
