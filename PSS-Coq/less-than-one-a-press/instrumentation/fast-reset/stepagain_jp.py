@@ -69,6 +69,30 @@ def main():
             assert (c['floor'],c['y'],c['speed'])==(1803,-4484.,0.)
         else:
             assert b['floor']==1653 and b['y']==-4587 and b['speed']>307
+    # Matched starts for the staircase video. Sample 0 is the supplied
+    # deceleration pose. The tap number labels the resulting game picture.
+    for tap in (None,2,3,4):
+        speed=412.
+        initial(g,root,s,(-6178.5,-4587.,6140.125,speed,-32768))
+        floor=next(p for p,i in s.items() if i==1796)
+        for field,value in [('action',0x0400044A),('prevAction',0x04000440),
+                            ('floor',floor),('floorHeight',-4587.),('peakHeight',-4587.),
+                            ('vel[0]',0.),('vel[1]',0.),('vel[2]',-speed),
+                            ('slideVelX',0.),('slideVelZ',-speed)]:
+            g.write('gMarioState.'+field,value)
+        g.write('gCameraMovementFlags',0)
+        print('rear approach, C-up on',tap)
+        a,b,c,e,f=[tick((8,0,0) if i==tap else CENTER) for i in range(1,6)]
+        assert [r['action'] for r in (a,b,c)]==['freefall','freefall','freefall land']
+        assert [r['floor'] for r in (a,b,c)]==[1653,1653,1786]
+        assert (c['x'],c['y'],c['z'],c['speed'])==(-6178.5,-4587.,5321.4990234375,408.29998779296875)
+        if tap==3:
+            assert (e['floor'],e['y'],f['floor'],f['y'])==(1813,-4510.,1803,-4484.)
+            assert all((r['x'],r['z'],r['action'],r['speed'])==
+                       (c['x'],c['z'],'first person',0.) for r in (e,f))
+        else:
+            assert (e['floor'],e['x'],e['z'],f['floor'],f['y'])==(1783,-6154.,4914.5986328125,1783,-4587.)
+            assert f['speed']==(0. if tap==4 else 405.5)
     # Start on live support behind the platform. The fourth and fifth
     # updates simply show what happens after the bounce.
     for speed,z,want in [(428.125,6140.125,1786),(420.,6139.5,1784)]:
