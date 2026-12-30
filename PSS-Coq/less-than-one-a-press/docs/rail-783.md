@@ -75,7 +75,7 @@ We also probed one point per unit along the rail, half a unit into wall contact 
 | −2193 through −2607 | 783 | 1409 | 981 | 981 |
 | −2608 through −2609 | 783 | 1409 | 981 | 983 |
 
-**The best next target is sample 6400 of the stomach slide.** The controller reaches (−5893.846, −4028.622, −1820.446) at +2.729463 facing +16099. Stick (70, 0) on 6401 selects exactly −16384 relative yaw at full magnitude. In the real replay Mario keeps sliding. In freefall at vertical speed −1 the same direction would give 0.134033 road clearance, grab floor 982 directly at Y −3926.698 and finish the climb over 982. Level and −0.5 also pass. The ordinary grounded drop is excluded here too. Look for an airborne entry **before** the 770 → 784 seam, or a transition independent of that drop. Even a successful climb would still need to connect to the charge and return to the exposed star.
+**The original target was sample 6400 of the stomach slide.** The controller reaches (−5893.846, −4028.622, −1820.446) at +2.729463 facing +16099. Stick (70, 0) on 6401 selects exactly −16384 relative yaw at full magnitude. In the real replay Mario keeps sliding. In freefall at vertical speed −1 the same direction would give 0.134033 road clearance, grab floor 982 directly at Y −3926.698 and finish the climb over 982. Level and −0.5 also pass. The ordinary grounded drop is excluded here too. The [follow-up at the seam](seam-770.md) rules out a simple drop across the straight and a level or descending flight from it into the nearby grab under the stated conditions. Even a successful climb would still need to connect to the charge and return to the exposed star.
 
 ## Reproduce
 

@@ -1,6 +1,6 @@
 # Can Mario punch back up the slide?
 
-**[Two ways to reach the same bend](rail-783.md)** now work with inherited A. One more walking update before the jump kick lets Mario climb on his stomach and tie the butt-slide peak. The two actions would leave the road differently, but neither takes off at wall 783. The earlier wall 784 offers a direct ledge query onto the charging rail if we can arrive airborne.
+**[Two ways to reach the same bend](rail-783.md)** now work with inherited A. One more walking update before the jump kick lets Mario climb on his stomach and tie the butt-slide peak. The two actions would leave the road differently, but neither takes off at wall 783. At the [earlier 770 → 784 crossing](seam-770.md) Mario needs extra height or a different action. The road stays beneath both slides across the seam.
 
 **[How high can we get?](climb-height.md)** The new west-wall stomach slide reaches Y −4026.228 on floor 1408, still 85.232 below the east-wall peak. The ordinary two-stretch east approach has a conditional upper bound of −3939.062. Even reaching −3815 on the road would leave the earlier return-flight restrictions in force. A descending ledge grab would use a different test. Its height comparison passes near both climbs, but getting airborne there remains open.
 

@@ -42,6 +42,43 @@ def sequence(g, s, start, action):
     return trials
 
 
+def extended(g, s, controls, seam, action):
+    # Hold or repeatedly tap across the entire possible departure
+    # distance for a +30 ordinary arc to the first target cell.
+    start = g.save_state()
+    z = g.read('gMarioState.pos[2]')
+    assert z > -1314
+    outcomes = Counter()
+    for release, pattern, b in product((0, 1, 2), ('hold', 'tap'), BUTTONS):
+        g.load_state(start)
+        release_at = (seam-176, seam-1, seam+21)[release]
+        for n in range(seam-176, seam+21):
+            btn = b if pattern == 'hold' or (n-seam) % 2 == 0 else 0
+            tick(g, (btn, *controls[n][1:]), n < release_at)
+            check(g, s, action)
+        outcomes[observation(g, s)[3]] += 1
+    g.load_state(start)
+    print('extended', seam-177, z, outcomes, flush=True)
+
+
+def reversal(g, s, start, action):
+    # Two steering inputs from the hypothetical airborne crossing.
+    # This replay branches from the ground, with no action or lift supplied.
+    outcomes = Counter()
+    for release, b, c in product((0, 1, 2), BUTTONS, BUTTONS):
+        g.load_state(start)
+        for i, (buttons, stick) in enumerate(((b, -70), (c, 70))):
+            tick(g, (buttons, stick, 0), i < release)
+            f, w = check(g, s, action)
+            if release == 2 and b == c == 0:
+                assert g.read('gMarioState.intendedMag') == 32
+                rel = (g.read('gMarioState.intendedYaw')-16099+32768) % 65536-32768
+                print('reversal', i+1, rel, f, w, tuple(g.read('gMarioState.pos')))
+                assert rel == (16384, -16496)[i]
+        outcomes[f, w] += 1
+    print('reversal outcomes', outcomes, flush=True)
+
+
 def sweep(g, s, start, action):
     counts = Counter()
     for x, y in product(range(-128, 128), repeat=2):
@@ -61,10 +98,13 @@ def replay(movie, belly, args):
     trail = []
     for n in range(3585, seam + 22):
         pad = controls[n]
+        if args.extended and n == seam-176:
+            extended(g, s, controls, seam, g.read('gMarioState.action'))
         buttons = args.buttons and first <= n < seam
         block = args.sequence and seam-30 <= n <= seam+16
         grid = args.grid and seam-1 <= n <= seam
-        if buttons or block or grid:
+        reverse = args.reversal and n == seam
+        if buttons or block or grid or reverse:
             base = g.save_state()
             tick(g, pad, True)
             expected = observation(g, s)
@@ -75,6 +115,8 @@ def replay(movie, belly, args):
                 multi += sequence(g, s, base, expected[0])
             if grid:
                 print(label, n, sweep(g, s, base, expected[0]), flush=True)
+            if reverse:
+                reversal(g, s, base, expected[0])
             g.load_state(base)
         tick(g, pad, True)
         if n < 4245:
@@ -111,7 +153,7 @@ def replay(movie, belly, args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('movie', type=Path)
-    for flag in ('buttons', 'sequence', 'grid', 'record'):
+    for flag in ('buttons', 'sequence', 'grid', 'record', 'reversal', 'extended'):
         parser.add_argument('--'+flag, action='store_true')
     args = parser.parse_args()
     data = [r for belly in (False, True) for r in replay(args.movie, belly, args)]
