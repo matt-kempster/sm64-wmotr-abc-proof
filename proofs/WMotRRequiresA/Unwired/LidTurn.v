@@ -86,6 +86,15 @@ Proof using Type. intros i j x y A B N ->. rewrite (Genv.genv_vars_inj G _ _ A B
 Lemma jcp : bcc <> pool. Proof using Hp Hcc. exact (sne _ _ _ _ Hcc Hp eq_refl). Qed.
 Lemma jpg : pool <> bco. Proof using Hp Hco. exact (not_eq_sym (sne _ _ _ _ Hco Hp eq_refl)). Qed.
 Lemma jcg : bcc <> bco. Proof using Hcc Hco. exact (not_eq_sym (sne _ _ _ _ Hco Hcc eq_refl)). Qed.
+Lemma nwp : forall st, v_s st = S0 -> ~ ObjInv.Wp st.
+Proof using Type. intros st E (Y & _). rewrite E in Y. discriminate Y. Qed.
+Lemma fam : forall st, v_s st = S0 -> ObjFamily.Qfam (v_s st0) st.
+Proof using E0.
+  intros st E. rewrite E0. unfold ObjFamily.Qfam. rewrite E. split; [ reflexivity | split; [ | split; [ | apply ObjFamily.nsink_b; vm_compute; reflexivity ] ] ].
+  - assert (B : existsb (Pos.eqb S0) OW.live_bhvs = true) by (vm_compute; reflexivity).
+    apply existsb_exists in B as (x & I & Q). apply Pos.eqb_eq in Q. rewrite Q. exact I.
+  - intros N. exact N.
+Qed.
 (* ---- the ghost as ObjInv's, at a word where the place is known ---- *)
 Lemma jt_inv : forall m st, JT m -> ObjInv.HLk st0 pool oo st m -> v_s st = OW.LIDS -> ObjInv.INVk lp bm bc oc0 SafeB bco pool oo bcc st0 nb0 X st m.
 Proof using E0.
@@ -116,37 +125,79 @@ Variables PI PX : nat -> mem -> Prop.
 Notation row P Q := (BhvStep.cmd_row_op lp pool oo bcc (fun st m => P (v_i st) m) (fun st m => Q (v_i st) m) (fun st => v_s st = S0)).
 Hypothesis Pcu : forall i m m', BhvStep.PfkN lp pool oo bcc m m' -> PI i m -> PI i m'.
 Hypothesis Ppf : forall i m m', BhvStep.PfrN lp pool oo bcc m m' -> PX i m -> PX i m'.
-Hypothesis Phm : forall i m, PX i m -> OW.lid_home m pool oo.
 Hypothesis Pstep : forall st w m m1 l st', In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> succs st = Some l -> In st' l ->
   EFF (v_i st) w m m1 -> PI (v_i st) m -> if Z.shiftr w 24 =? 9 then PX (v_i st') m1 else PI (v_i st') m1.
 Hypothesis Pnat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = S0 -> word_at S0 (v_i s0) = Some w -> Z.shiftr w 24 = 12 -> PI (v_i s0) m ->
   nth_error (words S0) (v_i s0 + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn ->
   Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> forall st, In st vm_tab -> VM m st -> VM m1 st.
-(* the three natives, each where it is called, keep the ghost *)
+(* the three natives, each where it is called, keep the ghost and the home *)
 Hypothesis Hnat : forall st w fid bfn fd m t m1 vr, In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
   nth_error (words S0) (v_i st + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
-  PI (v_i st) m -> JT m -> eval_funcall function_entry2 G m fd [] t m1 vr -> JT m1.
-Definition SJ (i : nat) (m : mem) : Prop := JT m /\ ((i <= 4)%nat -> (v_i st0 <= 4)%nat).
+  PI (v_i st) m -> JT m -> eval_funcall function_entry2 G m fd [] t m1 vr -> JT m1 /\ (OW.lid_home m pool oo -> OW.lid_home m1 pool oo).
+Definition HJ (i : nat) (m : mem) : Prop := ((i <= 4)%nat -> (v_i st0 <= 4)%nat) /\ ((v_i st0 <= 4)%nat -> (4 < i)%nat -> OW.lid_home m pool oo).
+Definition SJ (i : nat) (m : mem) : Prop := JT m /\ HJ i m.
+Notation HLk := (ObjInv.HLk st0 pool oo).
+Lemma hj_1 : forall st m, HJ (v_i st) m -> HLk st m. Proof using Type. intros st m H _. exact H. Qed.
+Lemma hj_2 : forall st m, HLk st m -> HJ (v_i st) m. Proof using E0. intros st m H. exact (H E0). Qed.
+Lemma hj_pf : forall i m m', BhvStep.PfrN lp pool oo bcc m m' -> HJ i m -> HJ i m'.
+Proof using E0 Hp Hcc.
+  intros i m m' (U & _) (A & B). split; [ exact A | intros C D ]. apply (ObjInv.lid_home_unch _ m m' pool oo U); [ | exact (B C D) ].
+  intros j Hj. unfold OW.O_HOMEX, OW.O_HOMEZ, WMotRWorld.RAW_OFF in Hj. split; [ exact (not_eq_sym jcp) | intros (_ & Y); unfold OW.O_CMD, OW.O_STK in Y; lia ].
+Qed.
+(* before SET_HOME the lid stands at its place *)
+Lemma jt_pos : forall m, JT m -> (v_i st0 <= 4)%nat -> OW.lid_pos m pool oo.
+Proof using E0 Hp Hl Hcc Hk0 x_r.
+  intros m J L4. destruct (jt_val m J) as (g & HG & U & Va). pose proof HG as (HP & V & HX).
+  assert (LP : OW.lid_pos g pool oo).
+  { pose proof HP as (_ & _ & _ & _ & _ & (pool' & la' & fl & gol & gmo' & sdp & gdi & rs & fs & E1 & E2 & _ & _ & _ & _ & _ & W)).
+    rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+    destruct (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ W k0 (proj1 (x_r g la rs HX Hl (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W)))) as (_ & _ & _ & _ & TB). pose proof (OW.tab_lid G pool g k0 TB) as T.
+    destruct V as ((b & S & L) & _). rewrite E0 in S.
+    refine (proj1 (OW.lid_at_off G pool g k0 b (Ptrofs.repr (4 * Z.of_nat (v_i st0))) T S _) _).
+    - unfold OW.ld32. rewrite Interp.CMem.load_eq. exact L.
+    - rewrite Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia). unfold OW.LID_OFF. lia. }
+  assert (LD : forall d, 160 <= d < 172 -> Mem.load Mfloat32 m pool (oo + d) = Mem.load Mfloat32 g pool (oo + d)).
+  { intros d Hd. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (Va _ _ Hp)). intros i Hi. cbn [size_chunk] in Hi.
+    split; [ exact (not_eq_sym jcp) | intros (_ & Y); unfold OW.O_CMD, OW.O_STK in Y; lia ]. }
+  destruct LP as (x & y & z & I & P1 & P2 & P3). exists x, y, z. split; [ exact I | split; [ | split ] ];
+    (rewrite LD; [ assumption | unfold WMotRWorld.O_POSX, WMotRWorld.O_POSY, WMotRWorld.O_POSZ, WMotRWorld.RAW_OFF; lia ]).
+Qed.
 Definition IJ (i : nat) (m : mem) : Prop := PI i m /\ SJ i m.
 Definition XJ (i : nat) (m : mem) : Prop := PX i m /\ SJ i m.
 Lemma pfk_pf : forall m m', BhvStep.PfkN lp pool oo bcc m m' -> BhvStep.PfrN lp pool oo bcc m m'.
 Proof using Hco Hp Hcc. intros m m' H. eapply BhvStep.pfk_n; [ exact jpg | exact jcp | exact jcg | exact H ]. Qed.
 Lemma ij_cu : forall i m m', BhvStep.PfkN lp pool oo bcc m m' -> IJ i m -> IJ i m'.
-Proof using Pcu E0 Hco Hp Hcc jt_pf. intros i m m' R (A & J & Lo). split; [ exact (Pcu i m m' R A) | exact (conj (jt_pf m m' (pfk_pf m m' R) J) Lo) ]. Qed.
+Proof using Pcu E0 Hco Hp Hcc jt_pf. intros i m m' R (A & J & Lo). split; [ exact (Pcu i m m' R A) | exact (conj (jt_pf m m' (pfk_pf m m' R) J) (hj_pf i m m' (pfk_pf m m' R) Lo)) ]. Qed.
 Lemma xj_pf : forall i m m', BhvStep.PfrN lp pool oo bcc m m' -> XJ i m -> XJ i m'.
-Proof using Ppf E0 Hco Hp Hcc jt_pf. intros i m m' R (A & J & Lo). split; [ exact (Ppf i m m' R A) | exact (conj (jt_pf m m' R J) Lo) ]. Qed.
+Proof using Ppf E0 Hco Hp Hcc jt_pf. intros i m m' R (A & J & Lo). split; [ exact (Ppf i m m' R A) | exact (conj (jt_pf m m' R J) (hj_pf i m m' R Lo)) ]. Qed.
 Lemma ij_bw : forall i m, IJ i m -> SlotUpd.BW lp pool bco k0 m.
 Proof using E0 Hco Hp Hl Hcc Hk0 x_r. intros i m (_ & J & _). exact (jt_bw m J). Qed.
 Lemma sj_step : forall st w m m1 l st', In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> succs st = Some l -> In st' l ->
   EFF (v_i st) w m m1 -> IJ (v_i st) m -> SJ (v_i st') m1.
 Proof using All.
-  intros st w m m1 l st' I E W Hs Hin Q (P & J & Lo). destruct (lo_at st l st' I E Hs Hin) as (_ & Lo'). split; [ | intros K; exact (Lo (Lo' K)) ].
+  intros st w m m1 l st' I E W Hs Hin Q (P & J & Lo). pose proof (hj_1 st m Lo) as HL. pose proof (fam st E) as Fm. pose proof W as W1. rewrite <- E in W1.
   destruct (Z.eq_dec (Z.shiftr w 24) 12) as [O | N12].
   - unfold SlotUpd.EFF in Q. cbv zeta in Q. rewrite O in Q.
     destruct Q as [([K | [K | K]] & _) | [(K & _) | [(K & _) | [(K & _) | [(K & _) | (_ & fid & bfn & fd & t & vr & Hn & Sf & Ff & Ev)]]]]]; try discriminate K.
-    exact (Hnat st w fid bfn fd m t m1 vr I E W O Hn Sf Ff P J Ev).
-  - refine (jt_eff st w m m1 I E W (ex_intro _ l (ex_intro _ st' (conj Hs Hin))) _ N12 Q J).
-    intros O _. exact (Lo (op45 st w I E W O)).
+    destruct (Hnat st w fid bfn fd m t m1 vr I E W O Hn Sf Ff P J Ev) as (J1 & Hh). split; [ exact J1 | apply hj_2 ].
+    refine (ObjInv.hl_succ st0 pool oo st l st' m1 I Fm Hs Hin _ (ObjInv.hl_mem st0 pool oo st m m1 Hh HL)).
+    intros w' W'. rewrite W1 in W'. injection W' as <-. rewrite O. discriminate.
+  - split.
+    + refine (jt_eff st w m m1 I E W (ex_intro _ l (ex_intro _ st' (conj Hs Hin))) _ N12 Q J). intros O _. exact (proj1 Lo (op45 st w I E W O)).
+    + destruct (Z.eq_dec (Z.shiftr w 24) 45) as [O | N45].
+      * split; [ intros K; exact (proj1 Lo (proj2 (lo_at st l st' I E Hs Hin) K)) | intros K _ ]. destruct (jt_pos m J K) as (x & y & z & Ix & P1 & P2 & P3).
+        unfold SlotUpd.EFF in Q. cbv zeta in Q. rewrite O in Q.
+        destruct Q as [([K1 | [K1 | K1]] & _) | [(K1 & _) | [(K1 & _) | [(K1 & _) | [(_ & f1 & f2 & f3 & a1 & a2 & L1 & S1 & L2 & S2 & L3 & S3) | (K1 & _)]]]]]; try discriminate K1.
+        apply (ObjRows.home_lid bco pool oo bcc jpg jcp m x y z f1 f2 f3 a1 a2 m1 Ix P1 P2 P3).
+        -- replace (oo + 136 + 4 * 6) with (oo + 160) by lia. exact L1.
+        -- replace (oo + 136 + 4 * 55) with (oo + 356) by lia. exact S1.
+        -- replace (oo + 136 + 4 * 7) with (oo + 164) by lia. exact L2.
+        -- replace (oo + 136 + 4 * 56) with (oo + 360) by lia. exact S2.
+        -- replace (oo + 136 + 4 * 8) with (oo + 168) by lia. exact L3.
+        -- replace (oo + 136 + 4 * 57) with (oo + 364) by lia. exact S3.
+      * apply hj_2. apply (ObjInv.hl_succ st0 pool oo st l st' m1 I Fm Hs Hin); [ intros w' W'; rewrite W1 in W'; injection W' as <-; exact N45 | ].
+        destruct Q as [(_ & ->) | Q]; [ exact HL | ]. apply (ObjInv.hl_same st0 pool oo st w m m1 I Fm W1); [ | exact HL ].
+        destruct Q as [(O & _) | [(O & _) | [(O & _) | [(O & _) | (O & _)]]]]; try (rewrite O; reflexivity); destruct (N12 O).
 Qed.
 Lemma ij_step : forall st w m m1 l st', In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> succs st = Some l -> In st' l ->
   EFF (v_i st) w m m1 -> IJ (v_i st) m -> if Z.shiftr w 24 =? 9 then XJ (v_i st') m1 else IJ (v_i st') m1.
@@ -236,23 +287,14 @@ Proof using E0 I0' Hbm Hbc Hp Hk0 H12 x_s x_r Hl.
     + exact HX.
 Qed.
 (* ---- the exit ---- *)
-Lemma nwp : forall st, v_s st = S0 -> ~ ObjInv.Wp st.
-Proof using Type. intros st E (Y & _). rewrite E in Y. discriminate Y. Qed.
-Lemma fam : forall st, v_s st = S0 -> ObjFamily.Qfam (v_s st0) st.
-Proof using E0.
-  intros st E. rewrite E0. unfold ObjFamily.Qfam. rewrite E. split; [ reflexivity | split; [ | split; [ | apply ObjFamily.nsink_b; vm_compute; reflexivity ] ] ].
-  - assert (B : existsb (Pos.eqb S0) OW.live_bhvs = true) by (vm_compute; reflexivity).
-    apply existsb_exists in B as (x & I & Q). apply Pos.eqb_eq in Q. rewrite Q. exact I.
-  - intros N. exact N.
-Qed.
-Lemma jt_tail : forall m st' le t le' m' out, JT m -> OW.lid_home m pool oo -> ((v_i st' <= 4)%nat -> (v_i st0 <= 4)%nat) -> In st' vm_tab -> v_s st' = S0 -> Vo m st' -> BhvStep.ext st' ->
+Lemma jt_tail : forall m st' le t le' m' out, JT m -> HJ (v_i st') m -> In st' vm_tab -> v_s st' = S0 -> Vo m st' -> BhvStep.ext st' ->
   exec_stmt function_entry2 G empty_env le m BhvStep.COU_POST t le' m' out ->
   Vo m' st' /\ (OW.coll_set G pool m' k0 -> Pobjc m') /\ exists g, GP g /\ Mem.unchanged_on Pfr g m'.
 Proof using All.
-  intros m st' le t le' m' out J Hh Lo I' E' V' Xt XE.
+  intros m st' le t le' m' out J Lo I' E' V' Xt XE.
   assert (Nc : v_s st0 <> OW.CANS) by (rewrite E0; discriminate).
   assert (HX : ObjInv.INVxk lp bm bc oc0 SafeB bco pool oo bcc st0 nb0 X st' m).
-  { split; [ intros E; destruct (Nc E) | intros _ ]. apply (jt_inv m st' J); [ intros _; exact (conj Lo (fun _ _ => Hh)) | exact E' ]. }
+  { split; [ intros E; destruct (Nc E) | intros _ ]. exact (jt_inv m st' J (hj_1 st' m Lo) E'). }
   apply (EnvSwap.exec_swap behavior_script._filler G (BhvStep.cou_env bcc)) with (3 := PostWalk.post_nofv) in XE; [ | intros y N; symmetry; exact (BhvStep.cou_ag bcc y N) ].
   assert (Nsk : ~ In (v_s st0) OW.sink_ids) by (rewrite E0; apply ObjFamily.nsink_b; vm_compute; reflexivity).
   destruct (PostKeep.post_keep_flg lp H12 Hsq bm Hbm bc oc0 SafeB Hbc Hoc0 scr_s (NvTab.gsv_safe lp SafeB Hsyms) bco pool bcc k0 Hco Hp Hcc Hk0 st0 nb0 X I0 Nsk
@@ -278,10 +320,10 @@ Proof using All.
   assert (Va : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) by (intros id b S; exact (ObjInv.sym_valid lp bm bc oc0 SafeB m0 id b HP S)).
   destruct (MarioCouV.slot_run_t lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 S0 IJ XJ ij_cu xj_pf (fun i m H => proj1 (proj2 (proj1 (proj2 H)))) ij_bw lid_op ij_rows
     m0 t m' vr st0 Ev I0 E0 V C Va) as (st' & bF & le & m3 & t3 & le3 & m6 & out & I' & E' & HI & V' & XT & NF & RF & Xt & PV).
-  { intros m R _ Pm T0. split; [ exact (Ini m R T0) | split; [ | exact (fun h => h) ] ]. apply (jt_pre m HP V HX); [ exact (proj1 R) | | exact Pm ].
+  { intros m R _ Pm T0. split; [ exact (Ini m R T0) | split; [ | split; [ exact (fun h => h) | intros A B; lia ] ] ]. apply (jt_pre m HP V HX); [ exact (proj1 R) | | exact Pm ].
     apply (SurfXf.fr_keep _ _ _ _ _ _ _ R C). intros i _ (Eb & _). exact (jpg (eq_sym Eb)). }
   destruct HI as (PXi & J3 & Lo).
-  destruct (jt_tail m3 st' le t3 le3 m6 out J3 (Phm _ _ PXi) Lo I' E' V' Xt XT) as (V6 & P6 & g & HG & U6).
+  destruct (jt_tail m3 st' le t3 le3 m6 out J3 Lo I' E' V' Xt XT) as (V6 & P6 & g & HG & U6).
   assert (NV : ~ SafeB bF). { pose proof HP as ((_ & _ & HM) & _). intros S. exact (NF (mwf_real_safe_valid lp bm bc oc0 SafeB m0 HM _ S)). }
   pose proof (proj2 (CtrCall.call_ctr lp H12 Hsq bm bc oc0 SafeB bco pool k0 m0 t m' vr Hco Hp Hk0 HP
     (ex_intro _ la (ex_intro _ rs (ex_intro _ 9%nat (conj Hl (conj Rr (conj (or_introl eq_refl) R9)))))) C Ev) OW.LIDS OW.LIDM (or_intror (conj eq_refl eq_refl))
