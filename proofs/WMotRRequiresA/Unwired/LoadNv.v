@@ -5,6 +5,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require surface_load object_helpers math_util memory mario level_update object_list_processor.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked Generic.PermWalk Generic.PermTab.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase FpuFloor FpuValue BuddyCalls BhvStep NvTab SpawnNv NvWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LoadWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
@@ -26,13 +27,13 @@ Proof. vm_compute. reflexivity. Qed.
 Definition ent : Type := (nat * ident * bool * list nat)%type.
 Definition prg (n : nat) : Clight.program := match nth_error TB n with Some p => fst p | None => memory.prog end.
 Definition GS : list ident := SL._sSurfaceNodePool :: SL._sSurfacePool :: SL._gSurfaceNodesAllocated :: SL._gSurfacesAllocated :: SL._gStaticSurfacePartition :: SL._gDynamicSurfacePartition :: NvTab.gsv.
-Definition ok (vt : list NvWalk.went) (f : function) (r : bool) (gl : list nat) : bool := NvWalk.nyc GS [] vt r gl f.
+Definition ok (vt : list NvWalk.went) (f : function) (r : bool) (gl : list nat) : bool := LoadWalk.nyc SL._collisionData GS [] vt r gl f.
 Definition raise (vt : list NvWalk.went) (f : function) (r : bool) (gl : list nat) : list nat :=
   fold_left (fun g k => let q := firstn k g ++ 1%nat :: skipn (S k) g in if ok vt f r q then q else g) (seq 0 (List.length gl)) gl.
 Definition add (r : bool) (a : list NvWalk.went * list ent) (x : nat * ident) : list NvWalk.went * list ent :=
   let '(n, i) := x in
   match (prog_defmap (prg n)) ! i with
-  | Some (Gfun (Internal f)) => let z := map (fun _ => 0%nat) (fn_params f) in if ok (fst a) f r z then let gl := raise (fst a) f r z in ((i, r, gl) :: fst a, (n, i, r, gl) :: snd a) else a
+  | Some (Gfun (Internal f)) => let z := map (fun _ => 0%nat) (fn_params f) in if ok (fst a) f r z then let gl := let q := 2%nat :: tl z in if ok (fst a) f r q then raise (fst a) f r q else raise (fst a) f r z in ((i, r, gl) :: fst a, (n, i, r, gl) :: snd a) else a
   | _ => a
   end.
 Definition fids : list (nat * ident) := flat_map (fun n => map (pair n) (match nth_error TB n with Some p => snd p | None => [] end)) (seq 0 (List.length TB)).
