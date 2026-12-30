@@ -582,7 +582,7 @@ Section POST.
           rewrite Hpool in S1. injection S1 as <-.
           pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as Hr.
           destruct (OW.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ C k0 (proj1 (Xr g0 la rs HX0 S2 Hr)) (v_s st0) Hfl
-                      (proj2 (OF.runs_vo lp pool k0 g0 sg _ HV) Es)) as (f' & L' & E').
+                      (proj2 (OF.runs_vo lp pool k0 g0 sg _ HV) Es)) as ((f' & L' & E') & _).
           unfold OW.O_OFLAGS in L'.
           rewrite <- (TR.un_ld pool oc PO.TH g0 g Mint32 140 (proj1 C0) V0) in L' by (unfold PO.TH; cbn [size_chunk]; intros; lia).
           rewrite <- (st_lg m g Mint32 140 Hgr Vg) in L' by (unfold OW.O_CMD; cbn [size_chunk]; lia).

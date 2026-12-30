@@ -328,7 +328,7 @@ Section SR.
       split; [ | split; [ | split; [ exists id, bh; exact (conj I1 (conj I2 (conj I3 H3'))) | ] ] ]; clear H3 H3'; revert H1 H2 H; intros H1 H2 H;
         [ clear H H2; rename H1 into H | clear H H1; rename H2 into H | ].
       all:      rewrite !tslot in H by (first [ left; exact Ne | unfold OW.O_CMD, OW.O_SIDX, OW.O_BHV, O_INTERACT_TYPE, RAW_OFF, OW.O_RTYPE, OW.O_NCOLL,
-        OW.O_PARENT; cbn [size_chunk]; lia ]). exact H.
+        OW.O_PARENT; cbn [size_chunk]; lia ]); exact H.
     Qed.
 
     Lemma t_fresh : forall k, SpawnOw.no_surf_at G pool b k -> SpawnOw.no_surf_at G pool a k.
