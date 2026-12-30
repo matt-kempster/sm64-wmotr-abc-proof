@@ -52,7 +52,7 @@ The [next-quarter calculation](../instrumentation/fast-reset/lead1597.cpp) check
 
 From the observed rebound the calculator tried 2,359,296 schedules with two full-stick directions on a 128-unit grid and a switch after updates 1 through 9. Of these, 339,881 failed a necessary speed or heading test. The airborne continuation stopped on update +1 for 1,829,376 plans, +6 for 189,983 and +7 for 56. None survived ten updates with the required budget. This finite test leaves other schedules and starting states open.
 
-**Next decision.** Before trying to obtain the uphill slide from normal entry, check whether any of the 449 cells can avoid or delay selection of 1348 and 1349. Steering into the same early collision cannot fix it.
+**[Follow-up on all 449 cells](deep-1599.md#what-happens-at-the-1597-bend).** By air update +7, quarter 3, all paths compatible with the specified uninterrupted flight either land or encounter knockback. A deliberate landing and fresh launch can instead reach 1591 above +309. The new timing lies outside this exclusion.
 
 ## Reproduction
 
