@@ -21,11 +21,11 @@ This review follows the SSL atlas’s convention for low-confidence estimates. I
 | ---: | --- | ---: |
 | 1 | [Two resets at T11](https://pss-route-wiki.tra38.chatgpt.site/#route/two-resets) | 1–3% |
 | 2 | [Rory’s pin](https://pss-route-wiki.tra38.chatgpt.site/#route/rory-brake) | 1–3% |
-| 3 | [Three braking corners](https://pss-route-wiki.tra38.chatgpt.site/#route/three-brakes) | 1–2% |
-| 4 | [Steer in a slide](https://pss-route-wiki.tra38.chatgpt.site/#route/slide) | 1–2% |
-| 5 | [The final turn](https://pss-route-wiki.tra38.chatgpt.site/#route/last-turn) | 1–2% |
-| 6 | [The upper arch](https://pss-route-wiki.tra38.chatgpt.site/#route/upper-arch) | 1–2% |
-| 7 | [Skip the pin](https://pss-route-wiki.tra38.chatgpt.site/#route/skip-pin) | 1–2% |
+| 3 | [Skip the pin](https://pss-route-wiki.tra38.chatgpt.site/#route/skip-pin) | 1–2% |
+| 4 | [Three braking corners](https://pss-route-wiki.tra38.chatgpt.site/#route/three-brakes) | 1–2% |
+| 5 | [Steer in a slide](https://pss-route-wiki.tra38.chatgpt.site/#route/slide) | 1–2% |
+| 6 | [The final turn](https://pss-route-wiki.tra38.chatgpt.site/#route/last-turn) | 1–2% |
+| 7 | [The upper arch](https://pss-route-wiki.tra38.chatgpt.site/#route/upper-arch) | 1–2% |
 | 8 | [The 1184 return to floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#route/via-1184) | 1–2% |
 | 9 | [Join at 1041](https://pss-route-wiki.tra38.chatgpt.site/#route/via-1041) | 1–2% |
 | 10 | [The finish room](https://pss-route-wiki.tra38.chatgpt.site/#route/finish-room) | 1–2% |
@@ -69,7 +69,15 @@ From Rory Coughlan’s supplied start, one release sends Mario airborne at +305.
 
 [Through the castle window](https://pss-route-wiki.tra38.chatgpt.site/#spot/entry) · [The downhill run to 1541](https://pss-route-wiki.tra38.chatgpt.site/#spot/downhill) · [Rory’s guardrail pin](https://pss-route-wiki.tra38.chatgpt.site/#spot/rory) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
-### 3. Three braking corners · 1–2%
+### 3. Skip the pin · 1–2%
+
+The 982 return reaches 1541 only 1/8192 of a unit from a successful landing. Mario is faster, but facing 104.44° away and decelerating. Supplied earlier rebounds can lead through 1541 or 1220 to a real JP pickup.
+
+**Next test**  Turn before the 1194 and 1188 contacts or change the landing action. Look for a westward, downhill first slide at 1541 or 1220. Check that it leaves the road immediately. A match in position alone has already failed.
+
+[The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [Why the six launches from 1597 miss](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1597) · [Where to spend the first bounce](https://pss-route-wiki.tra38.chatgpt.site/#spot/spent1541) · [Floor 1601 to the box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1601) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [Past the end of the rail on 544](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1584) · [Back in the air after one landing on 1040](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1040) · [A second bounce before wall 1191](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1502) · [The long flight to 1494](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1494) · [Over 1494 and onto the outer rail](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1173) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033) · [Turning in the air off 1025](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1025) · [The two arrivals on 1541](https://pss-route-wiki.tra38.chatgpt.site/#spot/join1541) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
+
+### 4. Three braking corners · 1–2%
 
 All three corners build more than +378 from supplied starts in the calculator. The closest braking pass at 840 and 852 goes the wrong way. A fast pass near 1155 and 1195 reaches the area in deceleration.
 
@@ -77,7 +85,7 @@ All three corners build more than +378 from supplied starts in the calculator. T
 
 [Through the castle window](https://pss-route-wiki.tra38.chatgpt.site/#spot/entry) · [Three corners where the brakes could build speed](https://pss-route-wiki.tra38.chatgpt.site/#spot/brakes) · [The east charge on floor 982](https://pss-route-wiki.tra38.chatgpt.site/#spot/charge982) · [The steep face above the tunnel](https://pss-route-wiki.tra38.chatgpt.site/#spot/f868)
 
-### 4. Steer in a slide · 1–2%
+### 5. Steer in a slide · 1–2%
 
 An immediate relaunch buys another stretch of airborne steering. The arch replay reaches the finish room this way. At +304.384 on the 982 return, Mario drops in freefall. The 1188 line faces downhill but stays on the road at +298.884.
 
@@ -85,29 +93,21 @@ An immediate relaunch buys another stretch of airborne steering. The arch replay
 
 [The east charge on floor 982](https://pss-route-wiki.tra38.chatgpt.site/#spot/charge982) · [A second walk on the flat lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/lip) · [Three exits from 1136](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1136) · [A bounce too early on 1187](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1187) · [Downhill at 1188, still on the road](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1188) · [Steer off the lip on 984](https://pss-route-wiki.tra38.chatgpt.site/#spot/f984) · [The one-step landing on 985](https://pss-route-wiki.tra38.chatgpt.site/#spot/f985)
 
-### 5. The final turn · 1–2%
+### 6. The final turn · 1–2%
 
-The jump kick gets the exact facing before 1008 with the wrong speed sign. On a different run the first turn on 1135 buys eleven more updates in the travel check. The 896 positions before 1041 fail the local grounded approach.
+The −314.473 run hits 1187. Changing only facing from −24158 to −7553 at sample 3670 gives 1189, T11 and the pickup with A held. A different −314.211 line needs a position change too.
 
-**Next test**  Match the faster 1135 timing with a different departure before 3649. Try for the narrow 1044 exit feeding the 890 starts before 1186. Measure the signed speed, including the fraction, at the turn.
+**Next test**  Work backward from the first run. Find an earlier controller turn that survives the walls without changing the speed sign or consuming a ground slide. Replay past the box to identify the star.
 
 [The last turn at 1189](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1189) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033)
 
-### 6. The upper arch · 1–2%
+### 7. The upper arch · 1–2%
 
-The left post leads to a real reset at +209.188 on 985 and another launch beyond the box. The right hold reaches +272.872070. Its ordinary two-wall limit is +272.877533, too low for the tested 30-update flight to T11.
+The left post leads to a real reset at +209.188 on 985. Both posts can build speed. The 93 checked four-relaunch cases from the fast archived starts still fail even with an extra controlled movement.
 
-**Next test**  Look for a later rebound or a nearer edge that allows the second launch before passing the box. A charge above +303 at the posts would need a different way of holding Mario against the walls.
+**Next test**  Test a different first rebound or a trajectory that starts falling earlier. For the 1247 return the most generous first-quarter check still needs 0.160034 more drop. More horizontal speed alone would not supply it.
 
-[Through the castle window](https://pss-route-wiki.tra38.chatgpt.site/#spot/entry) · [The upper arch pin](https://pss-route-wiki.tra38.chatgpt.site/#spot/arch1220) · [The one-step landing on 985](https://pss-route-wiki.tra38.chatgpt.site/#spot/f985) · [The right post at the upper arch](https://pss-route-wiki.tra38.chatgpt.site/#spot/right1541) · [The west turn on the side of the post](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1662) · [The road bounce into the finish room](https://pss-route-wiki.tra38.chatgpt.site/#spot/archroad) · [The two rails above the tunnel](https://pss-route-wiki.tra38.chatgpt.site/#spot/archrails) · [Under the roof from 1395](https://pss-route-wiki.tra38.chatgpt.site/#spot/archplatform) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
-
-### 7. Skip the pin · 1–2%
-
-A supplied rebound on 1601 leads to the box star in 215 JP inputs with A held. Ordinary takeoffs miss the scheduled landing. In 987 later timings Mario loses steering, and the wall pushes leave him at least 249.163 units too far west.
-
-**Next test**  Try to reach one of the eight surviving landing boxes on 1220 and get a later or higher bounce on 1585 from the same flight. The best tested bounce still needs 240.4 more units along Z to reach BBMaths’s inner pickup box.
-
-[The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [Why the six launches from 1597 miss](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1597) · [Where to spend the first bounce](https://pss-route-wiki.tra38.chatgpt.site/#spot/spent1541) · [Floor 1601 to the box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1601) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [Past the end of the rail on 544](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1584) · [Back in the air after one landing on 1040](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1040) · [A second bounce before wall 1191](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1502) · [The long flight to 1494](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1494) · [Over 1494 and onto the outer rail](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1173) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033) · [Turning in the air off 1025](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1025) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
+[Through the castle window](https://pss-route-wiki.tra38.chatgpt.site/#spot/entry) · [The upper arch pin](https://pss-route-wiki.tra38.chatgpt.site/#spot/arch1220) · [The one-step landing on 985](https://pss-route-wiki.tra38.chatgpt.site/#spot/f985) · [The right post at the upper arch](https://pss-route-wiki.tra38.chatgpt.site/#spot/right1541) · [The west turn on the side of the post](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1662) · [The road bounce into the finish room](https://pss-route-wiki.tra38.chatgpt.site/#spot/archroad) · [The two rails above the tunnel](https://pss-route-wiki.tra38.chatgpt.site/#spot/archrails) · [Under the roof from 1395](https://pss-route-wiki.tra38.chatgpt.site/#spot/archplatform) · [An extra step from 1231 to 1244](https://pss-route-wiki.tra38.chatgpt.site/#spot/fourth) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
 ### 8. The 1184 return to floor 1509 · 1–2%
 

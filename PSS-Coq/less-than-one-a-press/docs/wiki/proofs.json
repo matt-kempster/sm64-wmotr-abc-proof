@@ -1299,5 +1299,87 @@
       "instrumentation/fast-reset/latefirst.md",
       "instrumentation/fast-reset/latealt.md"
     ]
+  },
+  {
+    "author": "Jules",
+    "title": "How far does the 1541 comparison go?",
+    "claim": "Give the controller run the point for position. It gets within 1/8192 of the successful landing’s X coordinate, with matching Y and Z and more than five speed units to spare. It still faces 19,013 yaw units away and is in deceleration. The successful landing leads straight into a fresh slide.",
+    "scope": "The calculator screened 855 visits per A history and the JP replays checked them. After 1188, Rocq bounds the local reflection model from −4196. The turn needs at least 38 ordinary reflections with at most 14 available under the speed assumptions.",
+    "open": "Change how Mario gets there. The earlier airborne approach and the launches off other floors have their own conditions. A turn made before the local segment could bypass this particular count.",
+    "spots": [
+      "join1541",
+      "w1188",
+      "spent1541"
+    ],
+    "refs": [
+      "docs/aim-boxes.md",
+      "docs/aim-launch.md",
+      "proofs/AimTurns.v",
+      "proofs/AimWalls.v"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "What does one more reset buy?",
+    "claim": "A rebound sends Mario up, but the clock keeps ticking. Touching down and sliding off again gives him a new clock. For these landings he needs to climb over 560 units. Two resets buy at most 39 air updates at that height gain. Three buy at most 75. Even the best three-reset timing still needs speed gained on the ground.",
+    "scope": "Those are ordinary cycle bounds for the selected arch starts and pickup windows. In the separate backward search, 19 groups survived a first test of distance. Checking ordinary entry and the flight together ruled out those 19 groups. The starts below the road on 1600 are supplied examples.",
+    "open": "A supplied flight found all 2,249 missing yaw units and left 1591 at +303.512. The issue for those 15 landing cells is height. Neither 1591 nor 1592 works as the last ordinary launch on that schedule. Another reset changes the question.",
+    "spots": [
+      "f985",
+      "f1597",
+      "f1601",
+      "spent1541",
+      "fourth"
+    ],
+    "refs": [
+      "docs/reset-chain.md",
+      "docs/deep-1599.md",
+      "docs/edge-1591.md",
+      "proofs/ResetChain.v",
+      "proofs/Edge1591.v",
+      "proofs/Deep1599.v",
+      "docs/turn-1591.md",
+      "proofs/Turn1591.v"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why an extra movement still misses all 93 schedules",
+    "claim": "Start at Z 563. Give Mario four quarters of up to 100 each in any direction. Once he has to aim for the finish, the yaw and speed limits let him add at most 39 per quarter. He reaches at most 1119. The nearest of the 17 later rebounds needs 1135.875. He is still 16.875 short.",
+    "scope": "For 1,826 fast recorded arch launches the calculator checked the same 93 finish schedules again. Two lack a support, 65 miss the height or ground connections and 17 run out of Z. Three need a support too high for the 1241 takeoff. The last six fly above 1242 or 1247. Rocq checks the speed, timing and travel limits under explicit assumptions. The calculator supplies the position boxes and road profile.",
+    "open": "For 1247 the smallest first-quarter height gap is 0.160034. That is a lower bound on the drop needed with this horizontal motion. It does not show Mario can start falling that soon. A different starting height, landing action or number of resets needs a fresh check.",
+    "spots": [
+      "fourth",
+      "arch1220",
+      "right1541",
+      "join1541"
+    ],
+    "refs": [
+      "docs/fourth-landing.md",
+      "docs/four-returns.md",
+      "proofs/FourReturns.v",
+      "proofs/FourLanding.v",
+      "proofs/LandingDispatch.v",
+      "instrumentation/fast-reset/four_extra.py",
+      "instrumentation/fast-reset/four_recontact.py"
+    ]
+  },
+  {
+    "author": "Jules",
+    "title": "Can the backward launch change sign in time?",
+    "claim": "The facing is right. Now check which direction Mario travels. Give him the most generous backward start in this comparison, −250. Let him gain 3.853 on each of 25 updates. Even then he finishes at or below −153.675. The working finish needs positive speed.",
+    "scope": "Rocq covers starts from −512 through −250 under the ordinary negative airborne speed update. For a second ordinary ground slide, the first slide has already capped the stored vector. The next launch stays below +118 under the carry assumptions. Those are two separate branches.",
+    "open": "An intervening action that rewrites the velocity would need its own check. The ledge grab on 1242 looked promising at +296.078. Staying on the ledge stopped Mario. Releasing with Z gave −8.",
+    "spots": [
+      "fourth",
+      "f1240",
+      "f985"
+    ],
+    "refs": [
+      "docs/fourth-landing.md",
+      "proofs/FourLanding.v",
+      "proofs/SlideCarry.v",
+      "proofs/LandingDispatch.v"
+    ]
   }
 ]

@@ -4,6 +4,12 @@
 
 The central issue is getting **position, velocity, facing and action on the same update**. A backward speed of −401 on a lower rail, a useful facing on a slow approach and an airborne landing at the right spot cannot be combined without showing how the game gets between them.
 
+## How close are we?
+
+The [private wiki overview](https://pss-route-wiki.tra38.chatgpt.site/#verdict) groups all [29 tracked routes](route-priorities.md) by what still has to happen. They share walls, techniques and endings. Their estimates cannot be added, and they do not exhaust the possible input histories. One uninterrupted pickup would settle the positive question for its A history. A negative answer would require excluding every reachable way of breaking the box and collecting its star, including pickups outside the known cuboids.
+
+The [1541 comparison](aim-boxes.md) shows how little positional error can matter. At sample 3689 the controller run is only 1/8192 unit away in X, identical in Y and Z, and faster (+297.087 versus +291.265). Mario is decelerating and faces −4196. In the supplied continuation he faces −23209 in a fresh butt slide. That 104.44° difference and the action change have to come from actual inputs. This is why the 1541/1220 bypass now ranks third behind the two resets at nim’s T11 and Rory Coughlan’s corner.
+
 ## What has actually worked?
 
 The [backward search from the pickup](reset-chain.md) includes nine prepared finishes. Eight use BBMaths’s low inner cuboid. The higher T11 finish works outside it. On 1541 and 1220, all 300 supplied landing probes collected, including many with a different rebound on 1585. Rocq rules out 1591 and 1592 as the last ordinary launch into these cells under the checked timer and flight conditions. The highest recorded controller launch is too low, and the fastest airborne slide is too slow for this particular return.
@@ -13,6 +19,8 @@ The [reset-chain calculation](reset-chain.md#how-many-airborne-updates-can-those
 **All 93 [four-relaunch candidates](four-returns.md) fall short under the tested conditions.** Rocq requires more than +1.422 net ground gain and one grounded climb of more than 27 units. From the 1,826 fast recorded post departures, two cases lack the last support, 82 miss the first landing height and nine run out of road on the fourth movement. In those nine, Z can reach at most 819 before takeoff and needs to reach at least 851.152. The 276 slower starts fail even with +100 total ground gain. This applies to these ordinary airborne butt-slide chains into the 1541 and 1220 windows. Other movement actions and starts remain open.
 
 **[One extra landing movement](fourth-landing.md) works locally but still leaves all 93 cases excluded under the extended assumptions.** In prepared JP tests, a backward freefall onto 1231 allowed a neutral movement to 1244, followed by a fresh airborne butt slide at −293.540 facing −32513. Mario needs positive speed there. The incoming ordinary flight is too short to time out into freefall. Even granting the extra movement and a fresh aimed slide, 17 newly admitted cases need more Z than the 1119 ceiling. Of the original nine, three require a support too high for their takeoff box and six pass above the rebound floor. This combines conditional Rocq results, a static geometry calculation and separate supplied-state checks.
+
+The +1.422 result assumes a start at or below +273.630. A separate [right pillar release](charge-maxima.md) reached +273.701141 and falls outside that speed premise. The extended landing check concerns the 1,826 fast starts. It does not assign arbitrary extra speed to the 276 slower ones.
 
 The [1591 turn](turn-1591.md) works from a prepared flight above 1602. Five air movements with A held reproduce the old landing position and +311.171692 speed with yaw +29456. Mario launches again at +303.512, then takes knockback. The calculator excludes an ordinary level takeoff into that flight under the stated timing and speed assumptions. The original approach crossing back onto 1597 has a conditional Rocq ceiling of +29234 for the short schedule.
 

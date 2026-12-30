@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**Both A histories remain open.** The [wiki overview](https://pss-route-wiki.tra38.chatgpt.site/#verdict) groups all 29 tracked routes and separates prepared pickups from controller arrivals. The [93 excluded schedules](fourth-landing.md) concern four relaunches from the fast arch archive, even with one extra controlled movement under the stated conditions. They do not count as 93 independent routes through PSS.
+
 **[Current box-star overview](box-star-overview.md)** compares T11 with the other finishes. The [new launch area on 1220](aim-launch.md) near Rory’s corner is separate from the eight upper-arch regions below.
 
 **[Taking 1220 toward the box without T11](back1585.md)** The arch route enters one of the eight regions in braking. Floor 982 gives 89,494 projected grounded visits to the eight boxes, but even the fastest lacks 2.507 speed and the heading misses on every visit. Starting directly in a fast slide can reach 1585. Every sampled rebound from the main search fails the ordinary timer and direction constraints. The working JP comparison comes from an earlier supplied bounce on 1601 and a launch on 1541.

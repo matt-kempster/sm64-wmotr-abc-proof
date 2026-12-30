@@ -1,5 +1,7 @@
 # Editing the PSS Route Wiki
 
+Keep the [course overview](https://pss-route-wiki.tra38.chatgpt.site/#verdict) in `priorities.json` aligned with [the local overview](../box-star-overview.md). Give each ranked route one home in `overview.sections` even when it shares an ending with another family. Keep controller evidence, supplied states and conditional exclusions separate.
+
 Read the [private wiki](https://pss-route-wiki.tra38.chatgpt.site) or the [local route report](../t11-routes.md). The editable records live here in the proof repository. Authorized agents can work on separate files in the same branch. The reading site is owner-only. It has no public edit form.
 
 ## Pick a voice before drafting

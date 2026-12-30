@@ -5,7 +5,8 @@
     "jules.json",
     "kit.json",
     "timers.json",
-    "rebounds.json"
+    "rebounds.json",
+    "landings.json"
   ],
   "groups": {
     "start": "Entrance",
@@ -318,6 +319,30 @@
       "f1597",
       "open",
       "The six high-speed slide starts on 1597 are supplied."
+    ],
+    [
+      "w1188",
+      "join1541",
+      "restricted",
+      "The fast 982 return reaches 1541 heading uphill."
+    ],
+    [
+      "spent1541",
+      "join1541",
+      "conditional",
+      "Compare the successful landing with the controller arrival."
+    ],
+    [
+      "f1240",
+      "fourth",
+      "conditional",
+      "A supplied backward freefall changes which slide Mario gets."
+    ],
+    [
+      "arch1220",
+      "fourth",
+      "restricted",
+      "Grant an extra step before relaunch four and check all 93 schedules."
     ]
   ],
   "notes": [
@@ -855,6 +880,31 @@
       "f1601",
       "Kit",
       "Changing the first bounce changed the ending. In the calculator Mario started on 1597 at +376, bounced on 1591 and kept steering until he landed on 1175. He left immediately at +329.543. Five updates later he was outside the course. We supplied the start, and we still need a turn that takes him back toward the box."
+    ],
+    [
+      "f1240",
+      "Scout",
+      "I’d keep the ugly backward landing. We finally got that extra step, and in 77 input schedules Mario slid off the edge backward on his seat. What could flip the speed sign before the next bounce? Ordinary air steering can’t."
+    ],
+    [
+      "w1189",
+      "Jules",
+      "There are two comparisons at sample 3670. On the −314.211 line it takes both a turn and one unit of Z. On the −314.473 line the facing change to −7553 alone works. Both still need somebody to make the turn from the controller."
+    ],
+    [
+      "spent1541",
+      "Kit",
+      "The eight regions on 1220 belonged to a particular approach from the arch. A later pickup came through 1220 after a supplied rebound on 1601. That landing is outside the eight. It gives us another destination to aim for."
+    ],
+    [
+      "arch1220",
+      "Tess",
+      "Could we just use the faster post? The right-post release at +273.701141 exceeds the +273.630 starting assumption of the four-reset speed proof. It lies outside that bound. We would have to check the position and direction of that release as well."
+    ],
+    [
+      "f1601",
+      "Kit",
+      "The landing on 1591 changed when the stick changed earlier in the supplied flight. Mario gained all 2,249 missing yaw units and launched at +303.512. The next obstacle was height. Even with that turn, the 15 tested landings were out of reach in the time left."
     ]
   ],
   "proofs": [
@@ -1061,10 +1111,11 @@
         "rail1173",
         "rail1033",
         "f1025",
+        "join1541",
         "box",
         "star"
       ],
-      "A supplied rebound on 1601 now leads through 1541 and 1585 to a JP box-star pickup. The ordinary approach to that rebound fails the takeoff drop test. Other entries remain open."
+      "The 982 return reaches 1541 only 1/8192 of a unit from a successful landing. Mario is faster, but facing 104.44° away and decelerating. Supplied earlier rebounds can lead through 1541 or 1220 to a real JP pickup."
     ],
     [
       "The slow landing",
@@ -1181,10 +1232,11 @@
         "archroad",
         "archrails",
         "archplatform",
+        "fourth",
         "box",
         "star"
       ],
-      "From the left post, the 985 relaunch leads into the room and past the box. The right post has a faster hold and a different route back to the road."
+      "The left post leads to a real reset at +209.188 on 985. Both posts can build speed. The 93 checked four-relaunch cases from the fast archived starts still fail even with an extra controlled movement."
     ],
     [
       "Two resets at T11",

@@ -1,0 +1,88 @@
+[
+  {
+    "id": "join1541",
+    "title": "The two arrivals on 1541",
+    "verdict": "restricted",
+    "author": "Kit",
+    "group": "approach",
+    "intro": "On sample 3689 Mario arrives on 1541 going faster than he does in a replay that collects the star. The positions differ by the smallest step the game can store in X there. The faster run ends up going uphill.",
+    "need": "In the winning comparison we supplied a rebound on 1601. At the last grounded sample Mario reaches X 1476.830444, Y −1942.306030, Z −2783.900146 in a fresh butt slide. He has +291.265 speed and faces −23209. He can use his first sliding movement to take off again.",
+    "found": "From the window, floor 982 supplies +297.087 at X 1476.830566 with the same Y and Z. Mario faces −4196 and is slowing down on his feet. The 855 projected visits checked in JP for each A history represent 316 distinct positions. Every one arrives in deceleration.",
+    "gap": "The controller approach misses the direction by 104.44°. From that heading the ordinary local reflection calculation needs at least 38 turns. The speed budget allows at most 14. A different arrival before 1188 or a different landing action remains open.",
+    "talk": "On sample 3690 the controller run from 982 loses the road. The camera flags clear one update later. In the successful replay from 1601, Mario could already steer on his first movement after landing.",
+    "refs": [
+      "docs/aim-boxes.md",
+      "docs/aim-launch.md",
+      "docs/airlead.md",
+      "docs/deep-1599.md",
+      "docs/reset-chain.md",
+      "proofs/AimBoxes.v",
+      "proofs/AimTurns.v"
+    ],
+    "moves": [
+      "clear",
+      "first",
+      "neutral",
+      "timerreset",
+      "buttair"
+    ],
+    "links": [
+      [
+        "spent1541",
+        "conditional",
+        "A supplied first rebound gives a slide landing here."
+      ],
+      [
+        "w894",
+        "conditional",
+        "The first slide can leave the road here on the way to 1585."
+      ],
+      [
+        "landing",
+        "open",
+        "Can a different arrival skip both the long brake and the uphill approach?"
+      ]
+    ]
+  },
+  {
+    "id": "fourth",
+    "title": "An extra step from 1231 to 1244",
+    "verdict": "restricted",
+    "author": "Pip",
+    "group": "approach",
+    "intro": "Give Mario one neutral input just after his feet touch 1231. Watch the floor number change to 1244. He’s still in his landing action and he’s still going backward at −297.65.",
+    "need": "This JP example starts with supplied freefall at X 2233, Y −1470, Z 100. Set the comparison at −300 speed, yaw −32768 and vertical speed −75. Keep A held from before the test, or leave it up. Touch down with stick (120, 0), center it for one update, then use (0, −120).",
+    "found": "Pause on takeoff. The airborne butt slide has a fresh timer, an unused bounce and yaw −32513. The speed reads −293.540. In 77 of 1,225 schedules per A condition the neutral movement led to an immediate relaunch. Every one of those launches had negative speed.",
+    "gap": "Check the sign before you celebrate the heading. Mario goes uphill. The best example also needs another 31.083 units of height and 125.749 in Z. The preceding ordinary flight lasts at most 22 updates here. The automatic switch to freefall needs at least 31 and a drop of over 500.",
+    "talk": "Advance one more update and Z jumps from 725 to 1017. Looks close, right? Back up. The takeoff test belongs on the update where the timer reads zero. The next update is already in flight.",
+    "refs": [
+      "docs/fourth-landing.md",
+      "docs/four-returns.md",
+      "docs/edge-1591.md",
+      "proofs/LandingDispatch.v",
+      "proofs/FourLanding.v",
+      "instrumentation/fast-reset/four_extra.csv",
+      "instrumentation/fast-reset/four_extra_cuboids.csv",
+      "instrumentation/fast-reset/four_landing_jp.py"
+    ],
+    "moves": [
+      "neutral",
+      "buttair",
+      "timerreset",
+      "bounce",
+      "first"
+    ],
+    "links": [
+      [
+        "join1541",
+        "restricted",
+        "The four-reset approach cannot feed the tested landing through the required rebound."
+      ],
+      [
+        "f1240",
+        "conditional",
+        "Compare the positive arrival that leads to stomach slide."
+      ]
+    ]
+  }
+]
