@@ -7,9 +7,10 @@
 (* load: a frame that did not render leaves throwMatrix set).             *)
 (* ===================================================================== *)
 From Coq Require Import ZArith Lia List Bool.
+From Coq Require Rdefinitions.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfAdd SurfFloat SurfXf.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfAdd SurfFloat SurfTurn SurfXf.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -213,7 +214,7 @@ Proof.
   ent A 0 0. ent A 0 1. ent A 0 2. ent A 1 0. ent A 1 1. ent A 1 2. ent A 2 0. ent A 2 1. ent A 2 2.
   destruct (T 0 ltac:(lia)) as (t0 & T0 & Bt0). destruct (T 1 ltac:(lia)) as (t1 & T1 & Bt1). destruct (T 2 ltac:(lia)) as (t2 & T2 & Bt2). clear A T.
   assert (Q0 : c 3 <= 1 -> (fb 0 (Float32.mul q0 sf0) /\ fb 0 (Float32.mul q6 sf2)) /\ (fb 0 (Float32.mul q2 sf1) /\ fb 0 (Float32.mul q4 sf1)) /\ fin (c 3 * s) (c 3 * s) (Float32.mul q3 sf1)).
-  { intros Q. assert (E3 : c 3 = 1) by lia. destruct (A0 Q) as (U1 & U2 & (g & G & Z)). clear A0.
+  { intros Q. assert (E3 : c 3 = 1) by lia. destruct (A0 Q) as ((U1 & U2 & (g & G & Z)) & _). clear A0.
     destruct (U1 0 (or_introl eq_refl)) as (g0 & G0 & Z0). destruct (U1 2 (or_intror eq_refl)) as (g2 & G2 & Z2).
     destruct (U2 0 (or_introl eq_refl)) as (h0 & H0 & Y0). destruct (U2 2 (or_intror eq_refl)) as (h2 & H2 & Y2). clear U1 U2.
     replace (oo + 540 + 16 * 0 + 4) with (oo + 540 + 16 * 0 + 4 * 1) in G0 by lia. replace (oo + 540 + 16 * 2 + 4) with (oo + 540 + 16 * 2 + 4 * 1) in G2 by lia.
@@ -224,6 +225,10 @@ Proof.
     - split; (apply (fb_le (0 * s) 0); [ lia | ]); [ exact (mul_fb 0 s _ _ ltac:(lia) Z0 S0) | exact (mul_fb 0 s _ _ ltac:(lia) Z2 S2) ].
     - split; (apply (fb_le (0 * s) 0); [ lia | ]); [ exact (mul_fb 0 s _ _ ltac:(lia) Y0 S1) | exact (mul_fb 0 s _ _ ltac:(lia) Y2 S1) ].
     - apply mul_fin; [ nia | exact Z | exact E1 ]. }
+  assert (Q1 : c 3 <= 1 -> exists C S, (ev C (Float32.mul q sf0) /\ ev (Rdefinitions.Ropp S) (Float32.mul q1 sf0) /\ ev S (Float32.mul q5 sf2) /\ ev C (Float32.mul q7 sf2)) /\ (big C (c 3 * s) \/ big S (c 3 * s))).
+  { intros Q. destruct (A0 Q) as (_ & (C & S & g0 & g2 & h0 & h2 & G0 & G2 & H0 & H2 & V)).
+    assert (Eg0 : g0 = q) by congruence. assert (Eg2 : g2 = q1) by congruence. assert (Eh0 : h0 = q5) by congruence. assert (Eh2 : h2 = q7) by congruence. subst g0 g2 h0 h2.
+    apply (turn_scale C S); try assumption; [ lia | lia | nia ]. }
   clear A0. fstart OH.f_obj_apply_scale_to_matrix.
   fauto. do 11 (stof; fauto). stof.
   do 4 (fauto; intros ? _; fauto; apply cst_any; intro; stou).
@@ -232,7 +237,7 @@ Proof.
   - split.
     + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | apply mul_fb; [ nia | assumption | assumption ] ]).
     + split; [ apply cases3; eexists; (split; [ kept | assumption ]) | ].
-      intros Q. destruct (Q0 Q) as ((X1 & X2) & (X3 & X4) & X5). split; [ intros i [-> | ->]; eexists; (split; [ kept | assumption ]) | split; [ intros i [-> | ->]; eexists; (split; [ kept | assumption ]) | ] ].
+      intros Q. split; [ | destruct (Q1 Q) as (Cx & Sx & V); exists Cx, Sx; do 4 eexists; do 4 (split; [ kept | ]); exact V ]. destruct (Q0 Q) as ((X1 & X2) & (X3 & X4) & X5). split; [ intros i [-> | ->]; eexists; (split; [ kept | assumption ]) | split; [ intros i [-> | ->]; eexists; (split; [ kept | assumption ]) | ] ].
       eexists; split; [ kept | assumption ].
 Qed.
 End V.

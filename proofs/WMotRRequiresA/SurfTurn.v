@@ -1,7 +1,7 @@
 (* SurfTurn.v -- a transform's horizontal part is a turn: (C, -S; S, C) with |C| or |S| at least 11/16 of the scale.        *)
 (* Without it a mirrored matrix passes, and an object's floors load as ceilings (Unwired/LoadFlip).                        *)
 (*   ev r f   f is finite with value r *)
-From Coq Require Import ZArith Reals Lra Lia.
+From Coq Require Import ZArith Reals Lra Lia Bool.
 From compcert Require Import Coqlib Floats Integers Values AST Memory IEEE754_extra.
 From Flocq Require Import Binary Bits Defs Raux Zaux Generic_fmt FLT Float_prop Round_NE.
 From SM64.Proofs Require Import HeightInvariant.
@@ -71,6 +71,17 @@ Proof.
   exact (Rle_trans _ _ _ (rnd_mono _ _ M) A).
 Qed.
 
+Lemma turn_scale : forall C S B s f0 f2 g0 g2 s0 s2, (0 <= B)%Z -> (0 <= s)%Z -> (B * s <= 16)%Z -> fb B f0 -> fb B f2 -> fb B g0 -> fb B g2 -> fin s s s0 -> fin s s s2 ->
+  (ev C f0 /\ ev (- S) f2 /\ ev S g0 /\ ev C g2) /\ (big C B \/ big S B) ->
+  exists C' S', (ev C' (Float32.mul f0 s0) /\ ev (- S') (Float32.mul f2 s0) /\ ev S' (Float32.mul g0 s2) /\ ev C' (Float32.mul g2 s2)) /\ (big C' (B * s) \/ big S' (B * s)).
+Proof.
+  intros C S B s f0 f2 g0 g2 s0 s2 HB Hs H B0 B2 D0 D2 Z0 Z2 ((V0 & V2 & W0 & W2) & Bg). assert (R : (0 <= B * s <= 16)%Z) by nia.
+  exists (rnd (C * IZR s)), (rnd (S * IZR s)). split.
+  - split; [ exact (ev_scale _ _ _ _ _ R Hs B0 V0 Z0) | split; [ | split; [ exact (ev_scale _ _ _ _ _ R Hs D0 W0 Z2) | exact (ev_scale _ _ _ _ _ R Hs D2 W2 Z2) ] ] ].
+    rewrite <- rnd_opp, Ropp_mult_distr_l. exact (ev_scale _ _ _ _ _ R Hs B2 V2 Z0).
+  - destruct Bg as [K | K]; [ left | right ]; exact (big_scale _ _ _ HB Hs H K).
+Qed.
+
 (* the four entries, and the table's test for |f| >= 11/16 *)
 Definition turnm (m : mem) (b : block) (o B : Z) : Prop := exists C S f0 f2 g0 g2,
   Mem.load Mfloat32 m b (o + 16 * 0 + 4 * 0) = Some (Vsingle f0) /\ Mem.load Mfloat32 m b (o + 16 * 0 + 4 * 2) = Some (Vsingle f2)
@@ -88,4 +99,22 @@ Proof.
   apply orb_prop in H as [H | H].
   - destruct (Rcompare_spec (R2 f) (11 / 16)) as [L | L | L]; try discriminate H; (eapply Rle_trans; [ | apply Rle_abs ]; lra).
   - destruct (Rcompare_spec (R2 f) (- (11 / 16))) as [L | L | L]; try discriminate H; (rewrite <- Rabs_Ropp; eapply Rle_trans; [ | apply Rle_abs ]; lra).
+Qed.
+(* turnm by computation, at scale 1 *)
+Definition turnb (f0 f2 g0 g2 : float32) : bool := (F32 f0 && F32 f2 && F32 g0 && F32 g2)
+  && (Float32.cmp Ceq f0 g2 && Float32.cmp Ceq f2 (Float32.neg g0)) && (far f0 || far g0).
+Lemma feq : forall a b, F32 a = true -> F32 b = true -> Float32.cmp Ceq a b = true -> R2 a = R2 b.
+Proof.
+  intros a b Fa Fb H. unfold Float32.cmp, Float32.compare in H. rewrite Binary.Bcompare_correct in H by assumption.
+  destruct (Rcompare_spec (R2 a) (R2 b)) as [L | L | L]; try discriminate H. exact L.
+Qed.
+Lemma turnb_ok : forall m b o f0 f2 g0 g2, turnb f0 f2 g0 g2 = true ->
+  Mem.load Mfloat32 m b (o + 16 * 0 + 4 * 0) = Some (Vsingle f0) -> Mem.load Mfloat32 m b (o + 16 * 0 + 4 * 2) = Some (Vsingle f2) ->
+  Mem.load Mfloat32 m b (o + 16 * 2 + 4 * 0) = Some (Vsingle g0) -> Mem.load Mfloat32 m b (o + 16 * 2 + 4 * 2) = Some (Vsingle g2) -> turnm m b o 1.
+Proof.
+  intros m b o f0 f2 g0 g2 H L1 L2 L3 L4. unfold turnb in H. rewrite !andb_true_iff in H. destruct H as (((((F0 & F2) & G0) & G2) & (E1 & E2)) & Fa).
+  exists (R2 f0), (R2 g0), f0, f2, g0, g2. do 4 (split; [ assumption | ]). split.
+  - split; [ exact (conj F0 eq_refl) | split; [ | split; [ exact (conj G0 eq_refl) | exact (conj G2 (eq_sym (feq _ _ F0 G2 E1))) ] ] ].
+    destruct (ev_neg _ _ (conj G0 eq_refl : ev (R2 g0) g0)) as (Fn & Vn). split; [ exact F2 | rewrite <- Vn; exact (feq _ _ F2 Fn E2) ].
+  - apply orb_prop in Fa as [K | K]; [ left | right ]; exact (far_big _ K).
 Qed.

@@ -18,6 +18,7 @@ From Coq Require Import ZArith Lia List Bool Reals Lra.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
 From SM64.Generated Require object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
+From SM64.Proofs.WMotRRequiresA Require SurfTurn.
 From SM64.Proofs.WMotRRequiresA Require Import FloorBound SurfFloat SurfXf SurfVerts SurfTov.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold.
 From SM64.Proofs.WMotRRequiresA Require LidPlat.
@@ -176,13 +177,23 @@ Proof.
   intros m b o c T T1 j Hj. destruct (posfb_ok _ _ _ _ _ (all3_ok _ T j Hj)) as (f & L & F). exists f. split; [ exact L | split; [ exact F | ] ].
   intros ->. destruct (posfb_ok _ _ _ _ _ T1) as (g & Lg & G). rewrite L in Lg. injection Lg as ->. exact G.
 Qed.
+Definition turnmb (m : mem) (b : block) (o B : Z) : bool := (B =? 1) &&
+  match fld32 m b (o + 16 * 0 + 4 * 0), fld32 m b (o + 16 * 0 + 4 * 2), fld32 m b (o + 16 * 2 + 4 * 0), fld32 m b (o + 16 * 2 + 4 * 2) with
+  | Some f0, Some f2, Some g0, Some g2 => SurfTurn.turnb f0 f2 g0 g2 | _, _, _, _ => false end.
+Lemma turnmb_ok : forall m b o B, turnmb m b o B = true -> SurfTurn.turnm m b o B.
+Proof.
+  intros m b o B H. unfold turnmb in H. apply andb_prop in H as (E & H). apply Z.eqb_eq in E. subst B.
+  destruct (fld32 m b (o + 16 * 0 + 4 * 0)) as [f0 |] eqn:L1; [ | discriminate H ]. destruct (fld32 m b (o + 16 * 0 + 4 * 2)) as [f2 |] eqn:L2; [ | discriminate H ].
+  destruct (fld32 m b (o + 16 * 2 + 4 * 0)) as [g0 |] eqn:L3; [ | discriminate H ]. destruct (fld32 m b (o + 16 * 2 + 4 * 2)) as [g2 |] eqn:L4; [ | discriminate H ].
+  exact (SurfTurn.turnb_ok m b o _ _ _ _ H (fld32_ok _ _ _ _ L1) (fld32_ok _ _ _ _ L2) (fld32_ok _ _ _ _ L3) (fld32_ok _ _ _ _ L4)).
+Qed.
 Definition matb (m : mem) (b : block) (o B : Z) (c : Z -> Z) : bool :=
   all3 (fun i => all3 (fun j => posfb m b (o + 16 * i + 4 * j) (- B) B)) && (all3 (fun j => posfb m b (o + 48 + 4 * j) (c j) (c j + 1)) && posfb m b (o + 48 + 4 * 1) (c 4) (c 5))
-  && ((2 <=? c 3) || (posfb m b (o + 16 * 0 + 4) 0 0 && posfb m b (o + 16 * 2 + 4) 0 0) && ((posfb m b (o + 16 + 4 * 0) 0 0 && posfb m b (o + 16 + 4 * 2) 0 0) && posfb m b (o + 20) B B)).
+  && ((2 <=? c 3) || turnmb m b o B && (posfb m b (o + 16 * 0 + 4) 0 0 && posfb m b (o + 16 * 2 + 4) 0 0) && ((posfb m b (o + 16 + 4 * 0) 0 0 && posfb m b (o + 16 + 4 * 2) 0 0) && posfb m b (o + 20) B B)).
 Lemma matb_ok : forall m b o B c, matb m b o B c = true -> mat m b o B c.
 Proof.
   intros m b o B c H. unfold matb in H. apply andb_prop in H as (H & U). apply andb_prop in H as (A & T). apply andb_prop in T as (T & T1). split; [ | split ].
-  3: { intros HB. apply orb_prop in U as [U | U]; [ apply Z.leb_le in U; lia | ]. apply andb_prop in U as (U1 & U2). apply andb_prop in U1 as (U0 & U1). apply andb_prop in U2 as (U2 & U4). apply andb_prop in U2 as (U2 & U3).
+  3: { intros HB. apply orb_prop in U as [U | U]; [ apply Z.leb_le in U; lia | ]. apply andb_prop in U as (U1 & U2). apply andb_prop in U1 as (UT & U1). split; [ | exact (turnmb_ok _ _ _ _ UT) ]. apply andb_prop in U1 as (U0 & U1). apply andb_prop in U2 as (U2 & U4). apply andb_prop in U2 as (U2 & U3).
     split; [ | split; [ | exact (posfb_ok _ _ _ _ _ U4) ] ]; intros i [-> | ->]; match goal with
       | |- exists f, Mem.load _ _ _ ?z = _ /\ _ => match goal with K : posfb _ _ z _ _ = true |- _ => destruct (posfb_ok _ _ _ _ _ K) as (f & L & F); exists f; (split; [ exact L | exact (proj2 (fb_fin 0 f) F) ]) end end. }
   - intros i j Hi Hj. pose proof (all3_ok _ A i Hi) as Q. cbv beta in Q. pose proof (all3_ok _ Q j Hj) as Q2. cbv beta in Q2.
