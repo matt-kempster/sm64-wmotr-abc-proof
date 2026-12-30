@@ -219,7 +219,7 @@ Theorem nat_10 : forall fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m
 Proof using All.
   intros fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT Sep Bf P0 _ T0 Bd I0 E0 _ _ bfn fd m t m1 vr Sf Ff HPI J _ Ev.
   pose proof (LoadNv.load_pb lp H12 Hsq bfn fd m m1 t vr Sf Ff Ev) as B.
-  pose proof Ev as Ev'. rewrite (LoadNv.fd_eq lp H12 bfn fd Sf Ff) in Ev'.
+  pose proof Ev as Ev'. rewrite (LoadNv.fd_eq lp H12 Hsq bfn fd m m1 t vr Sf Ff Ev) in Ev'.
   destruct (LidRun.lid_run lp H12 Hsq Hsv pool la fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL CT T0 Sep m t m1 vr HPI Ev')
     as (LY & lo & n & n' & a & a' & c & x & y & z & Y & B1 & B2 & B3 & B4 & B5 & B6 & Cv & Ixyz & Wc & L & Gr & Ad).
   pose proof CT as [c_p c_l c_f c_b c_gl c_co c_Gl c_cc c_np c_sp c_na c_sa c_dp c_k c_v0 c_e0 c_sv c_lc c_rv c_hh c_rl c_lv c_bl c_mh c_9 c_kk c_vk c_ms].
@@ -240,14 +240,14 @@ Proof using All.
     destruct K as [-> | (-> & K)]; [ eapply fr_sym; [ exact CT | exact c_cc | reflexivity ] | ].
     intros Q. eapply fr_pool in Q; [ unfold OW.O_CMD in K; lia | exact CT ]. }
   assert (Hst : (List.length (v_k st0) <= 8)%nat) by (exact (PollKeep.vm_depth st0 I0)).
-  assert (Cu1 : BhvStep.cur lp bco pool (k0 * OW.OSZ) m1).
+  assert (Cu1 : BhvStep.cur bco pool (k0 * OW.OSZ) m1).
   { unfold BhvStep.cur in *. rewrite <- Cu. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 F) (VS _ _ c_co)). intros i _. split; [ exact (VS _ _ c_co) | ].
     eapply fr_sym; [ exact CT | exact c_co | reflexivity ]. }
   refine (LidNat.jt_nat lp bm bc oc0 SafeB bco pool bcc Hp c_cc k0 m0 st0 (XK k0 m0) Hst m m1 J Uc B Cu1 _).
   intros g (Pg & Vg & Xg) U NVs U2 U1.
   assert (Vk : OW.sp_vm G pool g k0) by (exists st0; split; [ exact I0 | split; [ rewrite E0; exact lid_sp | exact Vg ] ]).
   assert (Rl : OW.runs G pool g k0 OW.LIDS = true) by exact (proj2 (CtrCall.runs_Vo lp pool k0 g st0 OW.LIDS Vg) E0).
-  clear I0 Vg. eapply ghost with (Tv := TU c (YU LidRun.LID 4 1 c Y) 2 (fun i => LidRun.LID (2 + 3 * 4 + i))); try eassumption.
+  clear I0 Vg. eapply ghost with (lo := lo) (n := n) (n' := n') (a := a) (a' := a') (c := c) (Tv := TU c (YU LidRun.LID 4 1 c Y) 2 (fun i => LidRun.LID (2 + 3 * 4 + i))); try eassumption.
   - exact (LoadData.lid_floor x y z c Y Ixyz Wc).
   - exact (LoadData.lid_ceil x y z c Y Ixyz Wc).
 Qed.
