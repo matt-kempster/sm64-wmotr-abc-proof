@@ -413,7 +413,7 @@ Section CS.
         assert (E : OW.slot_v pool j1 = OW.slot_v pool j) by congruence.
         apply (OW.slot_v_inj pool j1 j Hj1 Hj) in E. subst j1. exact Nc.
       - (* FLG: oFlags [140, 144) is no collision cell *)
-        intros pool' k' Hs'. rewrite Sp in Hs'. injection Hs' as <-. unfold OW.O_OFLAGS. apply LPd.
+        intros pool' k' Hs'. rewrite Sp in Hs'. injection Hs' as <-. unfold OW.flg_same, OW.O_OFLAGS. split; [ | split ]; apply LPd;
         destruct Hc as [(-> & ->) | [(-> & ->) | [(i & Hi & -> & ->) | [(-> & ->) | (-> & ->)]]]];
           cbn [size_chunk]; unfold OW.OSZ; lia.
       - (* FIX: scale[1] [48, 52) is no collision cell *)

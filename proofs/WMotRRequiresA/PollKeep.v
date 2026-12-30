@@ -787,7 +787,7 @@ Section OWK.
       + intros k. unfold OW.O_PARENT, OW.O_BHV. apply Kp; sk_side.
       + intros k. unfold OW.O_PARENT, OW.O_BHV. apply Kp; sk_side.
       + exact (KRs pool S1).
-      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; exact (runs_eq ge pool Kp k s) | intros s _ _; split; [ | split; [ | split; [ | split ] ] ]; apply Kp; sk_side ].
+      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; exact (runs_eq ge pool Kp k s) | intros s _ _; split; [ | split ]; apply Kp; sk_side ].
   Qed.
 
   Theorem obj_w_slots_c : forall (ge : genv) bm,
@@ -810,7 +810,7 @@ Section OWK.
        Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo -> OW.lst_keep ge pool gmo m m') ->
     (* FLG (2026-12-25): oFlags is a script-written field, off SKc *)
     (forall pool k, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
-       Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 m pool (k * OW.OSZ + OW.O_OFLAGS)) ->
+       OW.flg_same pool m m' k) ->
     (* FIX (2026-12-28): a red coin's gfx.scale[1] (@48) is below SKp's 96 *)
     (forall pool, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool -> forall k,
        OW.runs ge pool m k OW.REDS = true ->
@@ -819,7 +819,7 @@ Section OWK.
   Proof.
     intros ge bm K KP KS KC Kbm KSc KNC KMC KLS KFl KRs.
     refine (obj_w_slots_h ge bm K (fun pool Hs => SKc_h pool (KP pool Hs)) _ _ KS KC Kbm KSc KNC KMC KLS _ KRs).
-    3: { intros pool k S1. apply OW.flg_at_ext; [ | exact (KFl pool k S1) ].
+    3: { intros pool k S1. apply OW.flg_at_same; [ | exact (KFl pool k S1) ].
          intros s _ R. rewrite (runs_eq ge pool (SKc_h pool (KP pool S1)) k s) in R. exact R. }
     2: { intros pool k S1. apply (OW.lid_at_eq ge pool m m' k).
          - unfold OW.ld32. rewrite !CM.load_eq. apply (KP pool S1); sk_side.
@@ -860,7 +860,7 @@ Section OWK.
       rewrite (KP pool S1) by (cbn [size_chunk]; unfold OW.OSZ; lia). exact (conj Lv Sv).
     - intros pool gmo S1 _. apply OW.lst_same. intros k i _ Hi. unfold OW.O_COLLS. rewrite <- !Z.add_assoc.
       apply (KP pool S1); cbn [size_chunk]; unfold OW.OSZ; lia.
-    - intros pool k S1. unfold OW.O_OFLAGS. apply (KP pool S1); cbn [size_chunk]; unfold OW.OSZ; lia.
+    - intros pool k S1. unfold OW.flg_same, OW.O_OFLAGS. split; [ | split ]; apply (KP pool S1); cbn [size_chunk]; unfold OW.OSZ; lia.
     - exact KRs.
   Qed.
 

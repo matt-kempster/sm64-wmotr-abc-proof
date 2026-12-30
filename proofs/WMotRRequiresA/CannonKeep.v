@@ -612,8 +612,8 @@ Section CK.
     assert (KLS : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo -> OW.lst_keep G pool gmo g m1).
     { intros gmo _. apply OW.lst_same. intros k i _ Hi. unfold OW.O_COLLS. rewrite <- !Z.add_assoc.
       apply LPlo; cbn [size_chunk]; lia. }
-    assert (KFl : forall k, Mem.load Mint32 m1 pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 g pool (k * OW.OSZ + OW.O_OFLAGS)).
-    { intros k. unfold OW.O_OFLAGS. apply LPs; unfold OW.OSZ; cbn [size_chunk]; lia. }
+    assert (KFl : forall k, OW.flg_same pool g m1 k).
+    { intros k. unfold OW.flg_same, OW.O_OFLAGS. split; [ | split ]; apply LPs; unfold OW.OSZ; cbn [size_chunk]; lia. }
     assert (HQ : ObjFamily.Qfam (v_s st) st').
     { apply (ObjFamily.Qfam_start (v_s st) st' (eq_trans Ecs' (eq_sym Ecs))); rewrite Ecs.
       - apply (proj1 (ObjFamily.memi_in _ _)). vm_compute. reflexivity.

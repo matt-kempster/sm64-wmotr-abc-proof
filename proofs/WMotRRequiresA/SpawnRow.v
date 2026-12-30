@@ -320,10 +320,14 @@ Section SR.
         rewrite !tslot in H0 by (unfold OW.G_PAR, OW.G_PREV, OW.G_NEXT; cbn [size_chunk]; lia). exact H0.
       - rewrite !(tsym _ _ Hx eq_refl) in H2. exact H2.
     Qed.
-    Lemma t_spawned : forall k bsc, k <> kc -> SpawnOw.spawned pool b k bsc -> SpawnOw.spawned pool a k bsc.
+    Lemma t_spawned : forall k bsc, k <> kc -> SpawnOw.spawned_w G pool b k bsc -> SpawnOw.spawned_w G pool a k bsc.
     Proof.
-      intros k bsc Ne H. unfold SpawnOw.spawned in *.
-      rewrite !tslot in H by (first [ left; exact Ne | unfold OW.O_CMD, OW.O_SIDX, OW.O_BHV, O_INTERACT_TYPE, RAW_OFF, OW.O_RTYPE, OW.O_NCOLL,
+      intros k bsc Ne H. unfold SpawnOw.spawned_w, SpawnOw.bhv_child in *. destruct H as (H1 & H2 & (id & bh & I1 & I2 & I3 & H3) & H).
+      cut (Mem.load Mint32 a pool (k * OW.OSZ + OW.O_BHV) = Some (Vptr bh Ptrofs.zero)); [ intros H3' | clear H ].
+      2: { rewrite tslot in H3 by (first [ left; exact Ne | unfold OW.O_BHV; cbn [size_chunk]; lia ]). exact H3. }
+      split; [ | split; [ | split; [ exists id, bh; exact (conj I1 (conj I2 (conj I3 H3'))) | ] ] ]; clear H3 H3'; revert H1 H2 H; intros H1 H2 H;
+        [ clear H H2; rename H1 into H | clear H H1; rename H2 into H | ].
+      all:      rewrite !tslot in H by (first [ left; exact Ne | unfold OW.O_CMD, OW.O_SIDX, OW.O_BHV, O_INTERACT_TYPE, RAW_OFF, OW.O_RTYPE, OW.O_NCOLL,
         OW.O_PARENT; cbn [size_chunk]; lia ]). exact H.
     Qed.
 
@@ -377,7 +381,7 @@ Section SR.
   Hypothesis Hbsc : Genv.find_symbol G c = Some bsc.
   Hypothesis Hr1 : OW.rings m' pool la = Some (ObjRing.upd rs0 i (nth i rs0 [] ++ [k])).
   Hypothesis Hg1 : OW.gfx_ok G pool m'.
-  Hypothesis Hsp : SpawnOw.spawned pool m' k bsc.
+  Hypothesis Hsp : SpawnOw.spawned_w G pool m' k bsc.
   Hypothesis Hav : forall a, In a OW.ANGV -> Mem.load Mint32 m' pool (k * OW.OSZ + (136 + 4 * a)) = Some (Vint Int.zero).
 
   Notation g1 := (ov g m' pool (oc + 460) 42).
@@ -529,7 +533,7 @@ Section SR.
 
   Lemma rings_g1 : OW.rings g1 pool la = Some (ObjRing.upd rs0 i (nth i rs0 [] ++ [k])).
   Proof. rewrite <- (t_rings g1 m' u_g1m vsym1). exact Hr1. Qed.
-  Lemma spawned_g1 : SpawnOw.spawned pool g1 k bsc.
+  Lemma spawned_g1 : SpawnOw.spawned_w G pool g1 k bsc.
   Proof. exact (t_spawned g1 m' u_g1m vsym1 k bsc k_kc Hsp). Qed.
 
   Lemma cat_g1 : SpawnOw.child_at G pool g g1 k c i.
@@ -781,7 +785,7 @@ Section TK.
   Hypothesis Hcw : In BS._gCurBhvCommand ws.
   Hypothesis Hwu : forallb (fun x => negb (existsb (Pos.eqb x) LsContract.ls_ids)) ws = true.
 
-  Theorem took_ghost : forall g m m1 m', Pobjc g -> Ple (Mem.nextblock g) (Mem.nextblock m) ->
+  Theorem took_ghost_w : forall g m m1 m', Pobjc g -> Ple (Mem.nextblock g) (Mem.nextblock m) ->
     Mem.unchanged_on Pfr g m -> BhvStep.nvB scr g m ->
     (exists b o, scr b /\ Mem.load Mint32 m bcc 0 = Some (Vptr b o)) ->
     (forall S : block -> Prop, (forall x b, mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> S b) ->
@@ -793,7 +797,7 @@ Section TK.
     (i < OW.NLIST)%nat -> SpawnOw.child_at G pool g m' k c i -> Genv.find_symbol G c = Some bsc ->
     (fs = k :: fs1 -> SpawnOw.no_surf_at G pool m k) ->
     OW.rings m' pool la = Some (ObjRing.upd rs1 i (nth i rs1 [] ++ [k])) -> OW.free_list m' pool fl = Some fs1 ->
-    OW.gfx_ok G pool m' -> SpawnOw.spawned pool m' k bsc ->
+    OW.gfx_ok G pool m' -> SpawnOw.spawned_w G pool m' k bsc ->
     (forall a, In a OW.ANGV -> Mem.load Mint32 m' pool (k * OW.OSZ + (136 + 4 * a)) = Some (Vint Int.zero)) ->
     ghost_out lp bm bc0 oc0 SafeB pool bcc kc g m'.
   Proof.
@@ -844,6 +848,26 @@ Section TK.
         [ | right; exists l; exact (conj E12 Er) | ].
       + eapply pobjc_evict with (mm := m1) (l := l); try eassumption. intros b N. exact (proj2 (Su b N)).
       + eapply k_new_e with (mm := m1) (l := l); eassumption.
+  Qed.
+  Theorem took_ghost : forall g m m1 m', Pobjc g -> Ple (Mem.nextblock g) (Mem.nextblock m) ->
+    Mem.unchanged_on Pfr g m -> BhvStep.nvB scr g m ->
+    (exists b o, scr b /\ Mem.load Mint32 m bcc 0 = Some (Vptr b o)) ->
+    (forall S : block -> Prop, (forall x b, mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> S b) ->
+      (forall b, scr b -> S b) ->
+      SpawnNv.RC lp S m -> SpawnNv.NI S m m') ->
+    forall rs fs rs1 k fs1 i c bsc, FullPool.took lp pool la fl bpg m rs fs m1 rs1 k fs1 ->
+    Mem.unchanged_on (KW lp pool la fl bpg ws k) m1 m' ->
+    OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs -> k <> kc -> 0 <= k < OW.NSLOT ->
+    (i < OW.NLIST)%nat -> SpawnOw.child_at G pool g m' k c i -> Genv.find_symbol G c = Some bsc ->
+    (fs = k :: fs1 -> SpawnOw.no_surf_at G pool m k) ->
+    OW.rings m' pool la = Some (ObjRing.upd rs1 i (nth i rs1 [] ++ [k])) -> OW.free_list m' pool fl = Some fs1 ->
+    OW.gfx_ok G pool m' -> SpawnOw.spawned pool m' k bsc ->
+    (forall a, In a OW.ANGV -> Mem.load Mint32 m' pool (k * OW.OSZ + (136 + 4 * a)) = Some (Vint Int.zero)) ->
+    ghost_out lp bm bc0 oc0 SafeB pool bcc kc g m'.
+  Proof.
+    intros g m m1 m' HP Hle Ug Ng Hcur HN rs fs rs1 k fs1 i c bsc Tk U Hr Hfl Nk Hk Hi Hc Hbsc Hfresh Hr1 Hf1 Hg1 Hsp Hav.
+    refine (took_ghost_w g m m1 m' HP Hle Ug Ng Hcur HN rs fs rs1 k fs1 i c bsc Tk U Hr Hfl Nk Hk Hi Hc Hbsc Hfresh Hr1 Hf1 Hg1 _ Hav).
+    pose proof Hc as ((_ & Ib & _ & Np & _) & _). exact (SpawnOw.spawned_weak G pool m' k c bsc Ib Np Hbsc Hsp).
   Qed.
 End TK.
 

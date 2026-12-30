@@ -466,12 +466,14 @@ Section FLD.
   Proof. intros Hdh. exact (fld_pc_t (kt_win Hdh) (kl_win Hdh)). Qed.
 
   (* a store off field 1 *)
-  Lemma flg_win : n <= 140 \/ 144 <= d -> forall k, OW.flg_at G pool g k -> OW.flg_at G pool m1 k.
+  Lemma flg_win : n <= 140 \/ 144 <= d ->
+    (forall s, In s OW.vel_ids -> OW.runs G pool g k0 s = true -> (n <= 176 \/ 180 <= d) /\ (n <= 228 \/ 232 <= d)) -> forall k, OW.flg_at G pool g k -> OW.flg_at G pool m1 k.
   Proof.
-    intros N k. destruct Hdn as (D1 & D2 & _). apply OW.flg_at_ext.
+    intros N NV k. destruct Hdn as (D1 & D2 & _). apply OW.flg_at_ext.
     - intros s _ R. unfold OW.runs, OW.ld32 in *. rewrite !CM.load_eq in *.
       rewrite LPs in R by (unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia). exact R.
     - unfold OW.O_OFLAGS. apply LPs; unfold OW.OSZ; cbn [size_chunk]; lia.
+    - intros s Iv Rs. destruct (Z.eq_dec k k0) as [-> | Nk]; [ destruct (NV s Iv Rs) | ]; split; apply LPs; unfold OW.OSZ; cbn [size_chunk]; lia.
   Qed.
 
   (* the ring links (96 / 100) and the list heads stay *)

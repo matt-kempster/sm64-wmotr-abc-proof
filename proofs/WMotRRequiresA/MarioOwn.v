@@ -209,7 +209,7 @@ Proof.
     + intros k I. exact (ObjWorld.bhv_at_eq G pool m m' k (lbhv k (rk k I)) (proj1 Cbh k I)).
     + apply (ObjWorld.bh3_ok_ext G m m'); [ | exact (proj2 Cbh) ]. intros s b Is S. apply (Kg s b); [ | exact S ].
       assert (A : forallb EmaPost.gk_ok ObjWorld.BH3 = true) by (vm_compute; reflexivity). exact (proj1 (forallb_forall _ _) A s Is).
-  - intros k I N. apply (ObjWorld.flg_at_ext G pool m m' k); [ intros s _ R; rewrite (run k s I) in R; exact R | apply (SK k I N); ks | exact (Cfl k I) ].
+  - intros k I N. apply (ObjWorld.flg_at_ext G pool m m' k); [ intros s _ R; rewrite (run k s I) in R; exact R | apply (SK k I N); ks | intros s _ _; split; apply (SK k I N); ks | exact (Cfl k I) ].
   - intros k R N. pose proof (Ko k 0 Mint16signed R N ltac:(ks)) as E. rewrite Z.add_0_r in E. rewrite E. exact (Cn24 k R).
   - apply (ObjWorld.pca_ok_ext G pool m m' rs rs); [ | exact Cpca ]. intros k I P. split; [ exact I | split; [ | exact (lflg k (rk k I)) ] ].
     exact (ObjWorld.pc_run_ext G pool m' m k (fun id _ => eq_sym (run k id I)) P).
@@ -231,7 +231,7 @@ Proof.
       * intros R j Rj L. rewrite (lpar k (rk k I)) in L. rewrite !(RA j _ Rj). exact (F3 R j Rj L).
       * intros R. rewrite (SK k I N) by ks. exact (F4 R).
       * apply (ObjWorld.sink_at_ext G pool m m' k); [ intros s _; exact (run k s I) | | exact F5 ].
-        intros s _ _. split; [ | split; [ | split; [ | split ] ] ]; apply (SK k I N); ks.
+        intros s _ _. split; [ | split ]; apply (SK k I N); ks.
 Qed.
 End OWN.
 
@@ -460,7 +460,7 @@ Proof.
   assert (Rg0 : ObjWorld.runs G pool g k0 s = true).
   { destruct (proj1 (ObjWorld.vm_ok_at G pool g k0) (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k0 I)) as (st & _ & ((b & _ & L1) & _)). change ObjWorld.O_CMD with 460 in L1.
     unfold ObjWorld.runs, ObjWorld.ld32 in *. rewrite ObjWorld.CM.load_eq in *. change ObjWorld.O_CMD with 460 in *. rewrite (Vx 460 _ (or_introl eq_refl) L1) in R. rewrite L1. exact R. }
-  destruct (ObjWorld.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ W k0 I s Is Rg0) as (f & L & Ef). exists f. split; [ rewrite <- L; exact x_140 | exact Ef ].
+  destruct (ObjWorld.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ W k0 I s Is Rg0) as ((f & L & Ef) & Fv). split; [ exists f; split; [ rewrite <- L; exact x_140 | exact Ef ] | intros Iv; exact (False_ind _ (his_nv s Iv Rg0)) ].
 Qed.
 
 (* the caller's: the frame world after the action, red_live (H5 at Sn0), and his object's y *)

@@ -552,7 +552,7 @@ Section TPB.
         destruct F0 as (f0 & L0 & A0). rewrite L1 in L0. injection L0 as <-.
         rewrite A1 in A0. discriminate A0.
     - (* FLG (2026-12-25): oFlags, field 1 *)
-      intros k Hk. apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
+      intros k Hk. apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | intros sv Hsv Rv; split; apply Kd; sd | exact (Cfl k Hk) ].
       intros s _ R. rewrite (runs_d k s) in R. exact R.
     - (* NODE24 (2026-12-26): bytes 0-1 *)
       apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
@@ -567,7 +567,7 @@ Section TPB.
       + intros k. apply Kd; sd.
       + intros k _. unfold OW.O_SCALEY. apply Kd; sd.
       + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s Hs R ].
-        assert (Nk : k <> k0) by (intros ->; rewrite (Hns s Hs) in R; discriminate R). split; [ | split; [ | split; [ | split ] ] ]; apply Kd; sd.
+        assert (Nk : k <> k0) by (intros ->; rewrite (Hns s Hs) in R; discriminate R). split; [ | split ]; apply Kd; sd.
   Qed.
 End TPB.
 (* ---------------------------------------------------------------------- *)

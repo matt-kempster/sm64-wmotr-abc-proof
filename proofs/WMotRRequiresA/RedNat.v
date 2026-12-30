@@ -90,7 +90,7 @@ Section RED7.
       destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (km & Hkm & Lg & _ & Kd0).
       destruct (Kd0 k Hin (fun E => Mne ltac:(rewrite E; exact Lg))) as (t & Lt & _). exists t. exact Lt. }
     destruct Tp as (t & Lt).
-    destruct (OW.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ C k Hin OW.REDS (or_introl eq_refl) HRD) as (f & Lf & _).
+    destruct (OW.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ C k Hin OW.REDS (or_introl eq_refl) HRD) as ((f & Lf & _) & _).
     pose proof (proj1 (proj2 (proj2 (proj2 (proj1 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C) k Hin)))) HRD) as Lsc.
     exists f, t. split; [ | split; [ intros; exact I | exact Lf ] ].
     destruct Hgr as (_ & Ug & _).

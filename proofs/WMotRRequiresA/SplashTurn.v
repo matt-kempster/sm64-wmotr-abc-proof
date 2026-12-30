@@ -191,7 +191,7 @@ Qed.
 Lemma k_pbc : BhvStep.pbc_keep pool oo INV QN.
 Proof using All.
   intros m st w po a old m1 I It Q Hw Ho Lp Hpo Hd Ha L S. rewrite (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (tk st w tab_ok It (proj1 Q) Hw)))))) Ho) in S. refine (ist_s _ m m1 _ _ I).
-  - exact (AT SinkTurn.dw_pbc m po 22 _ m1 (proj1 I) Lp Hpo w22 ltac:(discriminate) S).
+  - exact (AT SinkTurn.dw_pbc m po 22 _ m1 (proj1 I) Lp Hpo w22 ltac:(cbn [In]; lia) S).
   - apply (same_st _ _ _ _ _ S). cbn [In size_chunk]. intros x Ix. lia.
 Qed.
 Lemma k_par : BhvStep.par51_ok pool oo INV QN.
@@ -303,8 +303,8 @@ Proof using All.
   assert (Ic : In k (concat rs)) by (apply in_concat; exists (nth L rs []); split; [ destruct (nth_in_or_default L rs []) as [Hn | E]; [ exact Hn | rewrite E in Ik; destruct Ik ] | exact Ik ]).
   destruct (BhvStep.vm_ok_Vo lp pool (k * ObjWorld.OSZ) m k eq_refl (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic)) as (st & It & V).
   assert (E : v_s st = WS) by exact (proj1 (ObjStep.runs_Vo lp pool k m st WS V) Run).
-  destruct (proj1 (ObjWorld.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ W) k Ic) as (_ & _ & _ & _ & (_ & Y & _)). specialize (Y Run).
-  destruct (ObjWorld.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ W k Ic WS wf_in Run) as (f & Lf & Bf).
+  destruct (proj1 (ObjWorld.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ W) k Ic) as (_ & _ & _ & _ & (_ & Y)). specialize (Y Run).
+  destruct (ObjWorld.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ W k Ic WS wf_in Run) as ((f & Lf & Bf) & _).
   assert (In1 : ObjLoop.in_ring_l G bm [L] m (ObjLoop.head_v la L) (ObjWorld.slot_v pool k)) by exact (TurnRow.inr_of lp bm pool la Hp Hl [L] m L k rs Ow R HLn (or_introl eq_refl) Ik).
   assert (S1m : HoldFrame.S1 lp pool la m).
   { destruct H5 as (Hh & _). unfold NonTerWalk.si in Hh. destruct (Nat.eqb L 10 || Nat.eqb L 0); exact (proj2 (proj2 Hh)). }

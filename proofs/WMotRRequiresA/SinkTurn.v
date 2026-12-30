@@ -369,21 +369,20 @@ Qed.
 Definition YP (m : mem) : Prop :=
   (S0 <> ObjWorld.WSPL -> exists f, Mem.load Mfloat32 m pool (oo + O_POSY) = Some (Vsingle f) /\ ObjWorld.low_ok S0 f = true)
   /\ (S0 = ObjWorld.WSPL -> Mem.load Mfloat32 m pool (oo + O_POSY) = Some (WMotRWorld.f32z (-11000)))
-  /\ (In S0 ObjWorld.vel_ids -> ObjWorld.fin_at pool m (oo + 176) /\ ObjWorld.fin_at pool m (oo + 228))
+  /\ (In S0 ObjWorld.vel_ids -> ObjWorld.vel_at pool m k0)
   /\ exists f, Mem.load Mint32 m pool (oo + 140) = Some (Vint f) /\ Int.and f (ObjWorld.msk S0) = Int.zero.
 Definition ycell (a : Z) : Prop := a = O_POSY \/ a = 140 \/ a = 176 \/ a = 228.
 Lemma yp_pins : forall m st, Vo m st -> v_s st = S0 -> YP m -> ObjWorld.sink_at G pool m k0 /\ ObjWorld.flg_at G pool m k0.
 Proof.
   intros m st V E (Y1 & Y2 & Y3 & Fl). assert (R : forall s, ObjWorld.runs G pool m k0 s = true -> s = S0) by (intros s Rs; rewrite <- E; symmetry; exact (proj1 (ObjStep.runs_Vo lp pool k0 m st s V) Rs)).
-  split; [ split; [ | split ] | ].
+  split; [ split | ].
   - intros s Hs N Rs. rewrite (R s Rs) in N |- *. exact (Y1 N).
   - intros Rs. left. exact (Y2 (eq_sym (R _ Rs))).
-  - intros s Hs Rs. rewrite (R s Rs) in Hs. exact (Y3 Hs).
-  - intros s Hs Rs. rewrite (R s Rs). exact Fl.
+  - intros s Hs Rs. rewrite (R s Rs). exact (conj Fl Y3).
 Qed.
 Lemma yp_ld : forall m m1, (forall ch a, ycell a -> size_chunk ch = 4 -> Mem.load ch m1 pool (oo + a) = Mem.load ch m pool (oo + a)) -> YP m -> YP m1.
 Proof.
-  intros m m1 K. unfold YP, ObjWorld.fin_at, ycell in *.
+  intros m m1 K. unfold YP, ObjWorld.vel_at, ObjWorld.fin_at, ycell in *.
   rewrite (K Mfloat32 O_POSY), (K Mint32 140), (K Mfloat32 176), (K Mfloat32 228) by (cbn [size_chunk]; auto 6). exact (fun H => H).
 Qed.
 Lemma Npg : pool <> bco. Proof. exact (ne _ _ _ _ Hp Hco eq_refl). Qed.
@@ -479,14 +478,14 @@ Lemma dw_win : forall m ch f v m', DW m -> In f FieldWinCensus.win_fields_ow -> 
   Mem.store ch m pool (oo + 136 + 4 * f) v = Some m' -> DW m'.
 Proof using All.
   intros m ch f v m1 D If Sz Cv S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG _ Sg. destruct (ObjFld.field_dn f If) as (F1 & F2 & _).
-  refine (ObjStep.fld_win_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd g g1 ch f v Hp Hk0 tsd If Sz Cv HG Sg _).
+  refine (ObjStep.fld_win_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 sd g g1 ch f v Hp Hk0 tsd If Sz Cv HG Sg _ (fun I => Nsk (ObjWorld.vel_sink _ I))).
   intros _. apply (flg_own g g1 ch f v (proj1 (proj2 HG)) Sg Sz). lia.
 Qed.
 Lemma dw_f5 : forall m v m', DW m -> Mem.store Mint32 m pool (oo + 156) (Vint v) = Some m' -> DW m'.
 Proof using All.
   intros m v m1 D S. replace (oo + 156) with (oo + 136 + 4 * 5) in S by lia. apply (dw_st m _ _ _ m1 D S). intros g g1 HG _ Sg.
   refine (ObjStep.fld_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 k0 sd g g1 _ _ _ 156 160 Hp Hk0 Hk0 (PollKeep.vm_depth sd tsd) _ _ _ HG Sg _);
-    [ | cbn [size_chunk]; lia | exact I | exact (ObjFlags.flg_st G pool g g1 _ k0 5 _ Sg ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(discriminate E))) ].
+    [ | cbn [size_chunk]; lia | exact I | exact (ObjFlags.flg_st G pool g g1 _ k0 5 _ Sg ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(discriminate E)) (fun E => ltac:(exfalso; lia))) ].
   split; [ lia | split; [ lia | ] ]. intros off e A _ _. exact A.
 Qed.
 Lemma dw_deact : forall m m', DW m -> Mem.store Mint16signed m pool (oo + ObjWorld.O_FLAGS) (Vint Int.zero) = Some m' -> DW m'.
@@ -522,14 +521,14 @@ Proof using Hp Hk0.
     rewrite !Ptrofs.unsigned_repr in Lj by (change Ptrofs.max_unsigned with 4294967295; unfold ObjWorld.OSZ, ObjWorld.NSLOT in *; lia). exact Lj.
 Qed.
 Lemma dw_pbc : forall m po f i m', DW m -> Mem.load Mint32 m pool (oo + 104) = Some (Vptr pool (Ptrofs.repr po)) -> 0 <= po <= 145312 ->
-  In f FieldWinCensus.win_fields_ow -> f <> 1 -> Mem.store Mint32 m pool (po + 136 + 4 * f) (Vint i) = Some m' -> DW m'.
+  In f FieldWinCensus.win_fields_ow -> ~ In f [1; 10; 23] -> Mem.store Mint32 m pool (po + 136 + 4 * f) (Vint i) = Some m' -> DW m'.
 Proof using All.
   intros m po f i m1 D Lp Hpo If N1 S. apply (dw_st m _ _ _ m1 D S). intros g g1 HG K Sg. pose proof (ObjFld.field_dn f If) as Hd. pose proof Hd as (F1 & F2 & _).
   rewrite (K Mint32 k0 104 ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(right; left; cbn [size_chunk]; lia)) in Lp.
   destruct (par_slot g po HG Lp Hpo) as (j & Hj & ->).
   refine (ObjStep.fld_g lp bm Hbm bc oc0 SafeB Hbc XF xst pool hd k0 j sd g g1 _ _ _ (136 + 4 * f) (140 + 4 * f) Hp Hk0 Hj (PollKeep.vm_depth sd tsd) Hd _ _ HG Sg _);
     [ cbn [size_chunk]; lia | exact I | ].
-  exact (ObjFlags.flg_st G pool g g1 _ j f _ Sg ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => False_ind _ (N1 E))).
+  exact (ObjFlags.flg_st G pool g g1 _ j f _ Sg ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => False_ind _ (N1 ltac:(cbn [In]; lia))) (fun E => False_ind _ (N1 ltac:(cbn [In]; lia)))).
 Qed.
 Lemma dw_par51 : In S0 ObjWorld.pbc_ids -> forall m, DW m -> exists po, Mem.load Mint32 m pool (oo + 104) = Some (Vptr pool (Ptrofs.repr po))
   /\ 0 <= po <= 145312 /\ (po = oo \/ po + 608 <= oo \/ oo + 608 <= po).
