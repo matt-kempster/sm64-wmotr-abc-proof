@@ -845,6 +845,16 @@
       "spent1541",
       "Jules",
       "I’d take the 224.869 figure off the shopping list. The only flights that could use all three pairs of triangles need at least 931.851 east. The cheap flight misses the third pair entirely. We need a different place to land."
+    ],
+    [
+      "spent1541",
+      "Scout",
+      "I tried starting on 1220 to see what we’d get for our trouble. Nice surprise, Mario can bounce on 1585. The catch is where he is when he does it. Even if I give him every remaining step straight toward the stairs, the best of those bounces still comes up 240.4 units short of BBMaths’s little box. I’d try hitting 1585 later or higher and check the flight into 1220 at the same time."
+    ],
+    [
+      "f1601",
+      "Kit",
+      "Changing the first bounce changed the ending. In the calculator Mario started on 1597 at +376, bounced on 1591 and kept steering until he landed on 1175. He left immediately at +329.543. Five updates later he was outside the course. We supplied the start, and we still need a turn that takes him back toward the box."
     ]
   ],
   "proofs": [

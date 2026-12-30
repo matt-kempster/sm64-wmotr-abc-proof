@@ -1281,5 +1281,23 @@
       "instrumentation/fast-reset/latepush.md",
       "instrumentation/fast-reset/latepush.csv"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Eight chances to keep steering",
+    "claim": "Look straight down on air update 31. In one calculated flight the road is 481.598 units below Mario. That leaves just 18.402 units to spare before the game switches him to freefall. The next seven checks get enough road too. For each one we drew a little box around Mario and checked that the nearby floor still works throughout the box.",
+    "scope": "Rocq checks eight separate boxes in the JP and US geometry, assuming the floor lookup gives the supporting surface its usual priority. The calculator supplies the flight through them, from a slide on 1597 via a bounce on 1591 to a landing on 1175. The proof also identifies stretches east of the road where Mario is too far above the floor to steer.",
+    "open": "We still have to get Mario to the start with a controller and point the relaunch toward the box. You can pass all eight checks and fly off the course. That’s what happened here.",
+    "spots": [
+      "spent1541",
+      "f1601",
+      "landing"
+    ],
+    "refs": [
+      "proofs/RoadPoll.v",
+      "docs/road-polls.md",
+      "instrumentation/fast-reset/latefirst.md",
+      "instrumentation/fast-reset/latealt.md"
+    ]
   }
 ]

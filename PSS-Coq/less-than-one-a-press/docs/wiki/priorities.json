@@ -119,7 +119,7 @@
         "f1025"
       ],
       "why": "A supplied rebound on 1601 leads to the box star in 215 JP inputs with A held. Ordinary takeoffs miss the scheduled landing. In 987 later timings Mario loses steering, and the wall pushes leave him at least 249.163 units too far west.",
-      "test": "Look for stretches of road within 500 units below Mario after air update 30. Keep only landings that let him leave the edge again with enough speed and a useful heading toward the box."
+      "test": "Try to reach one of the eight surviving landing boxes on 1220 and get a later or higher bounce on 1585 from the same flight. The best tested bounce still needs 240.4 more units along Z to reach BBMaths’s inner pickup box."
     },
     {
       "id": "via-1184",

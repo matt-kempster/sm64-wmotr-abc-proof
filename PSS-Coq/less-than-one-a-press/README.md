@@ -2,6 +2,8 @@
 
 Can Mario break the box and take its star with less than one A press?
 
+**[Keeping airborne steering past update 30](docs/road-polls.md)** From a supplied slide on 1597, Mario bounces on 1591, lands on 1175 and immediately leaves at +329.543. Rocq checks eight regions where a nearby floor permits continued steering. The launch goes out of bounds. Of 2,187 alternative landing boxes, 995 pass the original timing test. Eight are on 1220. The tested flights from there rebound on 1585 but still fall at least 240.4 units short along Z of BBMaths’s inner pickup region under ordinary flight. No controller route to the star has been established.
+
 **[Delayed landings and Wii VC rounding](docs/late-1541.md)** All 86 delayed approaches to the tested 1541 region run out of airborne steering. Switching to ordinary freefall on update 31 leaves Mario at least **249.163 units too far west** across 987 timings. The [wall calculation](instrumentation/fast-reset/latepush.md) allows repeated pushes. The closest case needs 452.653 units east and allows at most 203.490. A separate rounding comparison found no departure change in 99,614,720 one-update stick trials. The floor 788 comparison is ready for a future Wii VC measurement.
 
 **[Remote sliding and vertical speed](docs/variable-lift.md)** The JP game launches from two supplied landings above the slope, but the grounded update clears any incoming lift. Changing the initial vertical speed in the calculator still leaves no entry at the 164 scheduled timings. [A possible Wii VC rounding difference](instrumentation/fast-reset/lift41cast.md) can flip the 100-unit departure test in either direction on floor 1541. It leaves the 164 results unchanged. Neither threshold example has a controller approach.

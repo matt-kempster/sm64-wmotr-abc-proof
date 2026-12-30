@@ -8,7 +8,7 @@
     "intro": "Watch Mario touch the road at Rory’s corner. If he still has his first bounce, he springs up at +37.5. Use it earlier and his feet can stay down long enough to steer off the edge. Where could that earlier bounce happen?",
     "need": "Try floor 1601. Suppose Mario bounces on air update 2, flies another 31 full updates, then lands on the second quarter of the next one. That puts him on 1541 on update 34. For the landing near X 1494, the calculator puts the earlier bounce at X 4502 to 4701, Y about −416.511 to −398.849, Z 5913 to 6118.",
     "found": "There are 20,487 integer floor queries in that example with the right triangle and height. We supplied a rebound above one of them, then played 215 controller inputs and collected the box star. The successful replay landed at X 1494.016. Pick the wider target below to include the small difference from the calculator’s X 1494.",
-    "gap": "Think of this cuboid as a box around the places worth checking. Miss it and that timing is out. Hit it and we still have to check the floor, the bounce and the direction Mario travels. Giving him longer in the air costs him steering. Even with wall pushes, the closest of 987 delayed timings leaves him at least 249.163 units too far west.",
+    "gap": "Think of this cuboid as a box around the places worth checking. Miss it and that timing is out. Hit it and we still have to check the floor, the bounce and the direction Mario travels. Giving him longer in the air costs him steering. Even with wall pushes, the closest of 987 delayed timings leaves him at least 249.163 units too far west. Try the landing lookup below. At the original heading, 995 of 2,187 boxes pass the timing test. None on 1541 do. Eight on 1220 still could. Those eight are places to aim for. We haven’t flown into them yet.",
     "talk": "Why keep the time alongside X, Y and Z? Give the same bounce one more update before landing and Mario can fall another 75 units. A floor that looked ideal a moment ago may now be far above the required height.",
     "refs": [
       "docs/spent1541.md",
@@ -21,7 +21,13 @@
       "docs/late-1541.md",
       "instrumentation/fast-reset/latepush.md",
       "instrumentation/fast-reset/latepush.csv",
-      "proofs/LatePush.v"
+      "proofs/LatePush.v",
+      "docs/road-polls.md",
+      "instrumentation/fast-reset/latealt.md",
+      "instrumentation/fast-reset/late1220.md",
+      "proofs/RoadPoll.v",
+      "instrumentation/fast-reset/latefirst.md",
+      "instrumentation/fast-reset/lateinterrupt.md"
     ],
     "moves": [
       "bounce",
