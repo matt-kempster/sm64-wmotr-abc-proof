@@ -455,3 +455,32 @@ Section STEP.
     - exists g2. split; [ exact (conj HP2 (conj V2 X2)) | split; [ | exact (conj U2 NV2) ] ]. change (Mem.nextblock g2) with (Mem.nextblock g1). rewrite En. exact Hgn.
   Qed.
 End STEP.
+
+(* the stand-in: bhvOrangeNumber, a plain script of list 6 as bhvCannon is *)
+Notation SD := behavior_data._bhvOrangeNumber.
+Definition W0 : int := match nth_error (BhvVM.words OW.CANS) 0 with Some (Init_int32 w) => w | _ => Int.zero end.
+Definition at0 (c : ident) (s : vst) : bool := Pos.eqb (v_s s) c && Nat.eqb (v_i s) 0 && match v_k s with [] => true | _ => false end.
+(* over a variable table (docs/coq-traps.md, vm_tab) *)
+Lemma at0_ex : forall c tab, existsb (at0 c) tab = true -> exists st, In st tab /\ v_s st = c /\ v_i st = 0%nat /\ v_k st = [].
+Proof.
+  intros c tab E. apply existsb_exists in E as (s & I & Q). exists s. unfold at0 in Q. apply andb_prop in Q as (Q & Qk). apply andb_prop in Q as (Qs & Qi).
+  apply Pos.eqb_eq in Qs. apply Nat.eqb_eq in Qi. split; [ exact I | split; [ exact Qs | split; [ exact Qi | ] ] ]. destruct (v_k s); [ reflexivity | discriminate Qk ].
+Qed.
+Lemma nmemb : forall x l, existsb (Pos.eqb x) l = false -> ~ In x l.
+Proof. intros x l H I. assert (E : existsb (Pos.eqb x) l = true) by (apply existsb_exists; exists x; exact (conj I (Pos.eqb_refl x))). rewrite H in E. discriminate E. Qed.
+Lemma sd_w : nth_error (BhvVM.words OW.CANS) 0 = Some (Init_int32 W0) /\ ObjMake.bhv_list W0 = 6.
+Proof. split; vm_compute; reflexivity. Qed.
+Lemma sd_tab : existsb (at0 SD) vm_tab = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_cls : SpawnOw.child_cls SD (Z.to_nat (ObjMake.bhv_list W0)).
+Proof.
+  rewrite (proj2 sd_w). split; [ | split; [ | split; [ | split; [ | split; [ | split ] ] ] ] ].
+  - apply LidCan.memb. vm_compute. reflexivity.
+  - apply LidCan.memb. vm_compute. reflexivity.
+  - exact (at0_ex SD vm_tab sd_tab).
+  - apply nmemb. vm_compute. reflexivity.
+  - intros E. vm_compute in E. discriminate E.
+  - intros E. vm_compute in E. discriminate E.
+  - intros E. vm_compute in E. discriminate E.
+Qed.
+Lemma sd_nm : (In SD OW.bhv_ids /\ ~ In SD SpawnOw.pins9) /\ ~ In SD (OW.CANS :: CanSwap.nmd).
+Proof. split; [ split; [ apply LidCan.memb | apply nmemb ] | apply nmemb ]; vm_compute; reflexivity. Qed.
