@@ -460,7 +460,8 @@ Proof.
   assert (Rg0 : ObjWorld.runs G pool g k0 s = true).
   { destruct (proj1 (ObjWorld.vm_ok_at G pool g k0) (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k0 I)) as (st & _ & ((b & _ & L1) & _)). change ObjWorld.O_CMD with 460 in L1.
     unfold ObjWorld.runs, ObjWorld.ld32 in *. rewrite ObjWorld.CM.load_eq in *. change ObjWorld.O_CMD with 460 in *. rewrite (Vx 460 _ (or_introl eq_refl) L1) in R. rewrite L1. exact R. }
-  destruct (ObjWorld.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ W k0 I s Is Rg0) as ((f & L & Ef) & Fv). split; [ exists f; split; [ rewrite <- L; exact x_140 | exact Ef ] | intros Iv; exact (False_ind _ (his_nv s Iv Rg0)) ].
+  destruct (ObjWorld.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ W k0 I s Is Rg0) as ((f & L & Ef) & Fv). split; [ exists f; split; [ rewrite <- L; exact x_140 | exact Ef ] | intros Iv; exfalso; assert (Nm : s <> bhvM) by (intros ->; repeat (destruct Iv as [Iv | Iv]; [ discriminate Iv | ]); exact Iv);
+    assert (E0 : ObjWorld.runs G pool x k0 s = false) by (eapply his_run; first [ exact xrun | exact Nm | eassumption ]); rewrite E0 in R; discriminate R ].
 Qed.
 
 (* the caller's: the frame world after the action, red_live (H5 at Sn0), and his object's y *)

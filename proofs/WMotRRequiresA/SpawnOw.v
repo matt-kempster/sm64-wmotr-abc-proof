@@ -324,7 +324,7 @@ Definition spawned_w (ge : genv) (pool : block) (m : mem) (k : Z) (bsc : block) 
   /\ Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_NCOLL) = Some (Vint Int.zero)
   /\ OW.slot_node pool (Mem.load Mint32 m pool (k * OW.OSZ + OW.O_PARENT)).
 
-Lemma spawned_weak : forall ge pool m k c bsc, In c OW.bhv_ids -> ~ In c pins1 -> Genv.find_symbol ge c = Some bsc ->
+Lemma spawned_weak : forall (ge : genv) pool m k c bsc, In c OW.bhv_ids -> ~ In c pins1 -> Genv.find_symbol ge c = Some bsc ->
   spawned pool m k bsc -> spawned_w ge pool m k bsc.
 Proof.
   intros ge pool m k c bsc I N S (A & B & C & D). split; [ exact A | split; [ exact B | split; [ | exact D ] ] ].
