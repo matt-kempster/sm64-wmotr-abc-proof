@@ -164,10 +164,12 @@
         "stored",
         "onez",
         "twoz",
-        "rebound"
+        "rebound",
+        "firstvisit",
+        "returnstar"
       ],
       "why": "A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.",
-      "test": "Look upstream for an action change that puts Mario in freefall while he is still moving toward the box. The edge and timer checks rule out the ordinary +26 punch release under the modeled steering limits. A closer release, a new collision or a different source of lift would reopen this approach."
+      "test": "Check the rollout first. If Mario breaks the box, can he get far enough uphill to start a new flight with a fast rebound on 1585? A second-visit ground pound needs 49 units of height. The +26 edge release still falls short on movement 12."
     },
     {
       "id": "brake-1507",
@@ -518,12 +520,12 @@
       {
         "title": "At the yellow box",
         "done": "The 1190, 1037, 1190 return passes just 8.097 units from the box in a top view. BBMaths suggested working backward from a volume where a ground pound can lead to an immediate pickup.",
-        "limit": "Mario is grounded at Y −4484. The low stationary pickup needs at least Y −4424 and an airborne action that accepts Z. The tested rollout can hit the box but finishes 31 units below the settled star.",
-        "gap": "Bring the right airborne action and at least 60 more height to that particular pickup, or find a different way to break the box and catch the star.",
+        "limit": "Mario is grounded at Y −4484. A ground pound needs 60 extra units for the intact box, or 49 when the star is waiting. Two Z presses from a supplied top approach collect in one visit.",
+        "gap": "The return calculation reaches a waiting star from a +188.018 rebound. Still missing are a controller break and the uphill journey needed to get that bounce.",
         "routes": [
           "finish-room"
         ],
-        "spot": "box"
+        "spot": "firstvisit"
       }
     ],
     "refs": [
@@ -540,7 +542,8 @@
       "docs/timer-routes.md",
       "instrumentation/even-1189/README.md",
       "docs/four-returns.md",
-      "docs/pin-sustain.md"
+      "docs/pin-sustain.md",
+      "docs/pickup-windows.md"
     ]
   }
 }

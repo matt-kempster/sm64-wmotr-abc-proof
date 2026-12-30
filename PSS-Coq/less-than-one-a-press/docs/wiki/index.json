@@ -6,7 +6,8 @@
     "kit.json",
     "timers.json",
     "rebounds.json",
-    "landings.json"
+    "landings.json",
+    "visits.json"
   ],
   "groups": {
     "start": "Entrance",
@@ -343,6 +344,18 @@
       "fourth",
       "restricted",
       "Grant an extra step before relaunch four and check all 93 schedules."
+    ],
+    [
+      "rollout",
+      "firstvisit",
+      "open",
+      "Try to break the box with a rollout and return later."
+    ],
+    [
+      "star",
+      "returnstar",
+      "conditional",
+      "Check the airborne approach after the box has gone."
     ]
   ],
   "notes": [
@@ -905,6 +918,21 @@
       "f1601",
       "Kit",
       "The landing on 1591 changed when the stick changed earlier in the supplied flight. Mario gained all 2,249 missing yaw units and launched at +303.512. The next obstacle was height. Even with that turn, the 15 tested landings were out of reach in the time left."
+    ],
+    [
+      "stored",
+      "Tess",
+      "A waiting star saves 11 units on a fresh ground pound. Does that buy an extra steering update? On movement 12 the +26 punch release still gives 48 units. We need 49."
+    ],
+    [
+      "twoz",
+      "Kit",
+      "At tick 172 the star is ready. Mario’s feet are too high until tick 180. The next tick records the grab. The neutral comparison has already put him back on the deck by 172."
+    ],
+    [
+      "returnstar",
+      "Jules",
+      "The first speed I’d check is vertical. A +37.5 bounce needs an incoming fall. Simply walking to the same point on 1585 gives us no such fall."
     ]
   ],
   "proofs": [
@@ -1149,9 +1177,11 @@
         "twoz",
         "box",
         "rebound",
-        "star"
+        "star",
+        "firstvisit",
+        "returnstar"
       ],
-      "Consider a direct finish even if every T11 approach fails. The two Z setups are alternatives."
+      "Try for the star on the first visit, or leave it spinning and return through 1585. The top landing uses two Z presses on a single visit."
     ],
     [
       "The 1184 return to floor 1509",

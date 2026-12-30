@@ -1381,5 +1381,40 @@
       "proofs/SlideCarry.v",
       "proofs/LandingDispatch.v"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why a return saves eleven units of height",
+    "claim": "The star needs Mario’s feet at least 159 units above the platform. The ground pound adds at most 110. Subtract and you get 49. The intact box costs 60 because Mario has to hit it on one of the first three rises.",
+    "scope": "Rocq checks the four heights from the end of startup through the first three falling steps. For a second press at a fixed horizontal position inside the disk, Y from −4435 to −4096 works if the full rise is available and the star is live by the end of startup.",
+    "open": "A lower press helps only if Mario can reach it in an action that accepts Z. Staying in the airborne slide would let him take an exposed star directly.",
+    "spots": [
+      "firstvisit",
+      "returnstar",
+      "star",
+      "stored"
+    ],
+    "refs": [
+      "docs/pickup-windows.md",
+      "proofs/PickupWindows.v",
+      "instrumentation/fast-reset/pickup_windows.csv"
+    ]
+  },
+  {
+    "author": "Jules",
+    "title": "Does a waiting star rescue the old 1220 flights?",
+    "claim": "Give Mario the entire width of the entrance and perfect aim. Even so, from Z −833 or farther uphill on 1585 he needs a speed allowance above +254.131 for a direct pickup. The fastest of the 865,362 recorded rebounds in those two searches had +250.104.",
+    "scope": "The Rocq comparison allows the +37.5 rebound, 29 movements, 0.16 speed gain per movement and 358 extra units along Z. The two searches used supplied landings. Their counts include repeats.",
+    "open": "Change where he bounces. At +191 or below, the same calculation requires Z above 1829. Reaching that part of the road with the right fall is a separate problem.",
+    "spots": [
+      "returnstar",
+      "arch1220"
+    ],
+    "refs": [
+      "docs/pickup-windows.md",
+      "proofs/PickupWindows.v",
+      "instrumentation/fast-reset/via1220counts.csv",
+      "instrumentation/fast-reset/via1220tiles.csv"
+    ]
   }
 ]

@@ -1,0 +1,68 @@
+[
+  {
+    "id": "firstvisit",
+    "title": "Break the box and leave",
+    "author": "Kit",
+    "group": "finish",
+    "verdict": "open",
+    "intro": "The two-visit idea starts with Mario leaving a star behind. He can afford to miss the pickup if he can get out of the room and come back higher.",
+    "need": "From a dive on the platform, try a rollout that meets the box from below. Then follow Mario past the appearance of the star and out toward the stairs. We need the box’s own star to stay in the course.",
+    "found": "The normal entry replay comes within 8.097 units of the center in a top view. Mario is sliding on his backside. A separate calculation puts the box within reach of a rollout. The two observations leave an input change to find.",
+    "gap": "A high enough rollout still leaves Mario 31 units below the settled star. We need to see him break the box, get back uphill and launch again in a single run.",
+    "talk": "On tick 181 Mario takes the star in the second ground pound from the top. He never leaves the box area. We’re asking him to leave and come back.",
+    "refs": [
+      "docs/pickup-windows.md",
+      "docs/near-finish.md",
+      "docs/box-star.md",
+      "instrumentation/fast-reset/near-pound.md"
+    ],
+    "moves": [
+      "diveair",
+      "attack",
+      "onez"
+    ],
+    "links": [
+      [
+        "returnstar",
+        "open",
+        "Leave a live star and return with a fresh airborne slide."
+      ],
+      [
+        "twoz",
+        "conditional",
+        "Compare two Z presses in one visit."
+      ]
+    ]
+  },
+  {
+    "id": "returnstar",
+    "title": "Come back for the exposed star",
+    "author": "Pip",
+    "group": "finish",
+    "verdict": "conditional",
+    "intro": "Take the yellow box out of the picture for a moment. The star is spinning there already. Can Mario fly straight through it without pressing Z?",
+    "need": "Start the calculator on floor 1585 after the first bounce. Give Mario +37.5 upward speed in airborne butt slide and point him downhill. We’re supplying that whole start, including the waiting star.",
+    "found": "Watch movement 14. At +188.017868 he gets inside by one step of the Z coordinate. At +197 to +201 we have more room. All 222,345 tested combinations of position, speed and facing touch the star’s hitbox in the calculator.",
+    "gap": "The return needs a much later bounce. At +191 or less, the checked flight needs Z above 1829 on 1585. The earlier eight regions on 1220 gave us rebounds no farther down than Z −833.",
+    "talk": "Try pausing the calculation one movement early. Mario is already high enough, yet he’s still 307 units from the star along Z. Move forward once. He’s falling, and just barely inside.",
+    "refs": [
+      "docs/pickup-windows.md",
+      "proofs/PickupWindows.v",
+      "instrumentation/fast-reset/pickup_return.csv",
+      "instrumentation/fast-reset/pickup_return.cpp",
+      "instrumentation/fast-reset/pickup1585.csv"
+    ],
+    "moves": [
+      "bounce",
+      "buttair",
+      "timerreset"
+    ],
+    "links": [
+      [
+        "star",
+        "conditional",
+        "The calculated overlap presumes that the star is already available."
+      ]
+    ]
+  }
+]
