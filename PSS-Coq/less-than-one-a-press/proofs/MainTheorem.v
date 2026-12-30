@@ -31,7 +31,7 @@ From PSS.Proofs Require Import Landing1494 SkipPin SkipCorrection SkipGround Ski
 From PSS.Proofs Require Import Relaunch Incoming1510 FreshSlide FreshAir SlideCarry ReturnAir.
 From PSS.Proofs Require Import BrakePeaks PillarSpeed PinSpeed ChargeMax BendSpeed LowerPeaks.
 From PSS.Proofs Require Import Turn1187 PinEntry PinGap PinSustain Before1050 PinLastWall PinLanding PinLate PinShift PinFeed.
-From PSS.Proofs Require Import Climb1244 Rebound14 Launch1597 Flight1591 Direct1597 Spent1541 Rebound19.
+From PSS.Proofs Require Import Climb1244 Rebound14 Launch1597 Flight1591 Direct1597 Spent1541 Rebound19 RemoteSlide RemotePush.
 From PSS.Proofs Require Import NearFinish.
 From PSS.Proofs Require Import BoxStar.
 Import PSSGround.
@@ -197,6 +197,7 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  RemotePush.boundary /\
   Rebound19.boundary /\
   Spent1541.boundary /\
   Direct1597.boundary /\
@@ -299,6 +300,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact remote_push_checked|].
   split; [exact rebound19_checked|].
   split; [exact spent1541_checked|].
   split; [exact direct1597_checked|].

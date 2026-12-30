@@ -159,4 +159,6 @@ proofs/Direct1597.v
 proofs/Spent1541.v
 proofs/Rebound19Cells.v
 proofs/Rebound19.v
+proofs/RemoteSlide.v
+proofs/RemotePush.v
 proofs/MainTheorem.v

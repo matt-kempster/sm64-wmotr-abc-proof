@@ -7,7 +7,7 @@
 | 1606 | 72 | 63 | 9 | 0 |
 | 1601 | 92 | 0 | 92 | 0 |
 
-The original test used the drop before testing for prior support. Its 70 possible drops reappear in the `loose_drop` column of the [per-quarter table](remote19air.csv). The new test requires Mario to **stay airborne** through every earlier quarter. The maximum available drop among the remaining intervals is 28.58304, at row 41, quarter 4. None reaches a death-plane query at takeoff.
+The original test used the drop before testing for prior support. Its 70 possible drops reappear in the `loose_drop` column of the [per-quarter table](remote19air.csv). The new test requires Mario to **stay airborne** through every earlier quarter. Of the original 70, 63 now force an earlier landing and the other seven have a maximum estimated drop of 1.982 units at row 29, quarter 4. Across all 164 cases the maximum remaining drop is 28.58304, at row 41, quarter 4. None reaches a death-plane query at takeoff.
 
 ## Why checking the earlier quarters matters
 
