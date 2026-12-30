@@ -60,6 +60,8 @@ Notation dwp := (SinkTurn.DW lp bm bc oc0 SafeB bco pool bcc k0 Sd ls hd).
 Notation GG := (SinkTurn.GG lp bm bc oc0 SafeB pool k0 Sd ls hd).
 Notation INV nb := (ObjInv.INVk lp bm bc oc0 SafeB bco pool oo bcc sd nb XS sd).
 Notation ghk := (SinkTurn.ghk lp bm bc oc0 SafeB bco pool bcc k0 Sd ls hd).
+Lemma sd_nf : Sd <> ObjWorld.COINF.
+Proof using Pd. intros E. apply (proj2 Pd). rewrite E. clear. unfold SF.named. cbn [In app]. auto 20. Qed.
 Lemma sd_tab : In sd vm_tab.
 Proof using Tsd. destruct Tsd as (s & -> & I). exact I. Qed.
 Lemma sd_nsp : existsb (Pos.eqb Sd) BhvStep.sp_scripts = false.
@@ -77,7 +79,7 @@ Proof using Ld Nsk. split; [ reflexivity | split; [ exact Ld | split; [ intros E
 Section GSF.
 Variable X : mem -> Prop.
 Notation GG' := (fun g => Pobjc g /\ Vo g sd /\ X g).
-Hypothesis sd_nf : Sd <> ObjWorld.COINF.
+Hypothesis Ncf : Sd <> ObjWorld.COINF.
 Hypothesis K : ObjRows.gsfr_keep lp bm bc oc0 SafeB bco pool oo sd X.
 Hypothesis Npg : pool <> bco.
 Hypothesis Nbp : bcc <> pool.
@@ -91,7 +93,7 @@ Proof.
   destruct (K g (ObjRows.fol g m1 pool bcc (oo + ObjWorld.O_CMD) 40) sd HG sd_tab sd_fam sd_nsp
     (ObjRows.sfr_fol lp bc SafeB bco pool oo bcc bcc Npg Nbp sd nb X Nbg Ho Lk g m m1 HR U (proj1 N))
     (ObjRows.sfr_nv lp bc SafeB bco pool oo bcc bcc Npg Nbp sd nb X Nbg Ho Lk g m m1 HR N)
-    (fun E => False_ind _ (sd_nf E)) (ObjRows.fol_nb _ _ _ _ _ _)) as (Kp & Kx).
+    (fun E => False_ind _ (Ncf E)) (ObjRows.fol_nb _ _ _ _ _ _)) as (Kp & Kx).
   exists (ObjRows.fol g m1 pool bcc (oo + ObjWorld.O_CMD) 40). split.
   - split; [ exact Kp | split; [ | exact Kx ] ].
     exact (ObjRows.vo_fol lp bc SafeB bco pool oo bcc bcc Npg Nbp sd nb X Nbg Ho Lk g m m1 V HR (proj1 N) Vp).
@@ -102,11 +104,11 @@ End GSF.
 Lemma dw_sfr : forall m m1, dwp m -> Mem.unchanged_on (BhvStep.SFPn lp bco pool oo m) m m1 -> BhvStep.nvB (NvTab.PVr lp m) m m1 -> dwp m1.
 Proof using All.
   intros m m1 D U N. destruct (ghk m D) as (nb & g & L & C & HG & HR & Va).
-  assert (NC : Sd <> ObjWorld.COINF) by (intros E; apply (proj2 Pd); rewrite E; unfold SF.named; cbn [app In]; auto 20).
+  pose proof sd_nf as NC.
   assert (Kg : ObjRows.gsfr_keep lp bm bc oc0 SafeB bco pool oo sd XS)
     by exact (ObjStep.gsfr_g lp H12 bm Hbm bc oc0 SafeB Hbc (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)) (NvTab.gsv_safe lp SafeB Hsyms) _
       (ObjStep.xn_st lp bm bc oc0 SafeB _ (ObjStep.xr_st lp bm bc oc0 SafeB ls)) (ObjStep.xn_ring lp _ (ObjStep.xr_ring lp bm ls))
-      (ObjStep.xn_ter lp _ (ObjStep.xr_ter lp bm ls (fun E => ltac:(discriminate E)))) bco pool hd k0 sd Hp Hk0).
+      (ObjStep.xn_ter lp _ (ObjStep.xr_ter lp bm ls (fun E => False_ind _ (Bool.diff_false_true E)))) bco pool hd k0 sd Hp Hk0).
   destruct (gsf XS NC Kg (SinkTurn.Npg lp bco pool Hco Hp) (SinkTurn.Nbp lp pool bcc Hp Hcc) (SinkTurn.Nbg lp bco bcc Hco Hcc) nb g m m1 HG HR (Va _ _ Hp) (Va _ _ Hcc) U N) as (g1 & HG1 & HR1).
   exists nb. split; [ exact (Ple_trans _ _ _ L (Mem.unchanged_on_nextblock _ _ _ U)) | split; [ exact (ObjRows.cur_sfr lp bco pool oo m m1 C U) | exists g1; split; [ exact HG1 | exact HR1 ] ] ].
 Qed.
