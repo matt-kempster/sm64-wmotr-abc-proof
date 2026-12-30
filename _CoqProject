@@ -588,6 +588,7 @@ proofs/WMotRRequiresA/Unwired/LoadSurf.v
 proofs/WMotRRequiresA/Unwired/LoadWalk.v
 proofs/WMotRRequiresA/Unwired/LoadNv.v
 proofs/WMotRRequiresA/Unwired/LoadPhi.v
+proofs/WMotRRequiresA/Unwired/LoadSwap.v
 proofs/WMotRRequiresA/LidPlat.v
 proofs/WMotRRequiresA/MarioHold.v
 proofs/WMotRRequiresA/MarioTalkWk.v
