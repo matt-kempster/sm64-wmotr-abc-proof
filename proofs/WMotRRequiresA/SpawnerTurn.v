@@ -93,7 +93,8 @@ Proof.
   intros c I. destruct (kid_get _ _ _ _ _ _ _ _ _ _ _ (SinkPick.fb_at _ _ _ kids_ok I)) as ((Pc & Ps) & (Lc & Ls) & (I12 & Ipb) & (Bc & N9 & Bs & Np) & Tc & (st & Est & Ist)).
   split; [ exact Tc | split; [ | split; [ exact (conj Bc N9) | exact (conj Ps (conj Pc (conj Lc (conj I12 Ipb)))) ] ] ].
   assert (El : Z.to_nat (ObjMake.bhv_list W0) = 6%nat) by (vm_compute; reflexivity). rewrite El.
-  split; [ exact Ls | split; [ exact Bs | split; [ exists st; subst st; repeat split; exact Ist | split; [ exact Np | repeat split; intros Q; discriminate Q ] ] ] ].
+  split; [ exact Ls | split; [ exact Bs | split; [ | split; [ exact Np | split; [ intros Q; discriminate Q | split; intros Q; discriminate Q ] ] ] ] ].
+  exists st. split; [ exact Ist | ]. clear Ist. subst st. exact (conj eq_refl (conj eq_refl eq_refl)).
 Qed.
 Lemma trg_out : ~ In TRG ObjWorld.sink_ids /\ ~ In TRG ObjWorld.flg_ids.
 Proof. split; apply SinkPick.nmem; vm_compute; reflexivity. Qed.
@@ -167,7 +168,7 @@ Lemma f_nk : ~ In Sd ObjWorld.sink_ids. Proof. exact (proj1 (proj2 (proj2 (proj2
 Lemma f_nf : ~ In Sd ObjWorld.flg_ids. Proof. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 facts)))))))). Qed.
 Lemma f_st : exists s, s = sd /\ In s vm_tab. Proof. exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 facts)))))))). Qed.
 Lemma w1 : In 1 FieldWinCensus.win_fields_ow. Proof. rewrite FieldWinCensus.win_fields_ow_value. cbn [In]. auto 30. Qed.
-Lemma sym_b : forall s, existsb (Pos.eqb s) (map fst (prog_defs behavior_data.prog)) = true -> exists b, Genv.find_symbol G s = Some b.
+Lemma sym_b : forall s, (match (prog_defmap (Ctypes.program_of_program behavior_data.prog)) ! s with Some _ => true | None => false end) = true -> exists b, Genv.find_symbol G s = Some b.
 Proof using H12. intros s E. exact (BuddyFit.sym_ex lp behavior_data.prog s (linked12_LO_behavior_data lp H12) E). Qed.
 Lemma sd_ex : exists b, Genv.find_symbol G Sd = Some b.
 Proof using H12. exact (BuddyFit.sym_ex lp behavior_data.prog Sd (linked12_LO_behavior_data lp H12) ltac:(vm_compute; reflexivity)). Qed.
@@ -181,10 +182,10 @@ Lemma js_dw : forall nb m st, JS nb st m -> DW m /\ BhvStep.vmc G bcc pool oo m 
 Proof using All. intros nb m st (L & C & V & g & HG & R1 & R2 & R3). split; [ exists nb; exact (conj L (conj C (ex_intro _ g (conj HG (conj R1 (conj R2 R3)))))) | exact V ]. Qed.
 Lemma sine : forall m, DW m -> SurfXf.sine_ok G m.
 Proof using All.
-  intros m D. destruct (AT SinkTurn.ghk m D) as (nb & g & _ & _ & ((_ & Ph & _) & _) & HR & Va).
+  intros m D. destruct (SinkTurn.ghk lp bm bc oc0 SafeB bco pool bcc k0 Sd ls hd m D) as (nb & g & _ & _ & ((_ & Ph & _) & _) & HR & Va).
   pose proof (BuddyFit.sine_tab G g (FfWorld.lvl_w_tabs _ _ (BuddyFit.phi_lvl lp bm g Ph))) as Sg.
   intros b Sb. destruct (Sg b Sb) as (V & L & Z0 & Z1).
-  assert (E : forall ch z, Mem.load ch m b z = Mem.load ch g b z) by exact (AT SinkTurn.ld_gm g m nb _ b HR Va Sb eq_refl eq_refl).
+  assert (E : forall ch z, Mem.load ch m b z = Mem.load ch g b z) by exact (SinkTurn.ld_gm lp pool bcc k0 Hp Hcc g m nb _ b HR Va Sb eq_refl eq_refl).
   split; [ exact (Plt_Ple_trans _ _ _ V (Mem.unchanged_on_nextblock _ _ _ (proj1 (proj2 HR)))) | split; [ intros z v; rewrite E; apply L | rewrite !E; exact (conj Z0 Z1) ] ].
 Qed.
 
@@ -210,11 +211,11 @@ Proof using All.
       /\ (forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block ms x)
       /\ Ple (Mem.nextblock m) (Mem.nextblock ms)
       /\ forall m', SurfXf.fr (SpawnerRun.chr pool (k * ObjWorld.OSZ)) ms m' -> SpawnerRun.NIA lp m m' -> ObjWorld.sink_at G pool m' k -> ObjWorld.flg_at G pool m' k -> JS nb st m').
-  { intros ts ms vs Ev. pose proof (AT SinkTurn.xs_r) as Xr.
+  { intros ts ms vs Ev. pose proof (SinkTurn.xs_r lp bm pool k0 Hp Hk0 ls hd) as Xr.
     eapply (KidPin.pin_step lp H12 bm Hbm bc oc0 SafeB Hbc (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)) (NvTab.gsv_safe lp SafeB Hsyms) bco pool bcc k0 Hco Hp Hcc Hk0 sd nb XS st
       (ex_intro _ st (conj eq_refl Ist)) (ObjStep.xn_spawn lp bm bc oc0 SafeB _ (ObjStep.xr_spawn lp bm bc oc0 SafeB ls) pool hd k0 Hp Hk0)
       (fun g la0 rs X Sl R => proj1 (Xr g la0 rs X Sl R))
-      (fun g g1 U HV => PostKeep.vo_un lp pool oo g g1 sd (Nat.le_0_l _) U HV) (fun g X => proj1 (proj2 X)) (AT SinkTurn.xs_st) sd_12
+      (fun g g1 U HV => PostKeep.vo_un lp pool oo g g1 sd (Nat.le_0_l _) U HV) (fun g X => proj1 (proj2 X)) (SinkTurn.xs_st lp bm bc oc0 SafeB pool k0 Hp ls hd) sd_12
       c (stand c) W0 bsc Tc Sc (kid_w c Ic) ltac:(vm_compute; intuition discriminate) Es Cl Bc Qc m mdl ts ms vs J Ev). }
   destruct (SpawnerRun.rel_run lp H12 bco pool oo Hco Hoc m p px py pz mdl bsc t m' vr (SinkTurn.dw_cur lp bm bc oc0 SafeB bco pool bcc k0 Sd ls hd m D) Scr) as (k & ms & ts & Ev & Hk & (Fk & Nk) & YK).
   { intros ts ms vs Ev. destruct (PS _ _ _ Ev) as (k & E & Hk & _ & _ & _ & Va & Nx & _). exists k. exact (conj E (conj Hk (conj (Va _ _ Hp) Nx))). }
