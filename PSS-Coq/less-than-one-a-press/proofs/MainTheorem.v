@@ -42,6 +42,8 @@ From PSS.Proofs Require Import ResetChain.
 From PSS.Proofs Require Import FourReturns.
 From PSS.Proofs Require Import FourRise.
 From PSS.Proofs Require Import FourBridge.
+From PSS.Proofs Require Import LandingDispatch.
+From PSS.Proofs Require Import FourLanding.
 From PSS.Proofs Require Import Supported1597.
 From PSS.Proofs Require Import Layers.
 From PSS.Proofs Require Import Edge1591.
@@ -223,6 +225,8 @@ Theorem pss_speed_boundary :
   FourReturns.boundary /\
   FourRise.boundary /\
   FourBridge.boundary /\
+  LandingDispatch.boundary /\
+  FourLanding.boundary /\
   AimBoxes.boundary /\
   AimWalls.boundary /\
   AimTurns.boundary /\
@@ -351,6 +355,8 @@ Proof.
   split; [exact four_returns_checked|].
   split; [exact four_rise_checked|].
   split; [exact four_bridge_checked|].
+  split; [exact landing_dispatch_checked|].
+  split; [exact four_landing_checked|].
   split; [exact aim_boxes_checked|].
   split; [exact aim_walls_checked|].
   split; [exact aim_turns_checked|].

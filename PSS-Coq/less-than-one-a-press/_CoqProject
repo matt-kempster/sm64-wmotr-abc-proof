@@ -187,4 +187,6 @@ proofs/ResetChain.v
 proofs/FourReturns.v
 proofs/FourRise.v
 proofs/FourBridge.v
+proofs/LandingDispatch.v
+proofs/FourLanding.v
 proofs/MainTheorem.v
