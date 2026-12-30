@@ -13,7 +13,7 @@ Local Open Scope Z_scope.
 (* bhvBubbleParticleSpawner, bhvWaterSplash, bhvShallowWaterWave, bhvShallowWaterSplash: the rows of sParticleTypes whose script is no NativeSpawn.kidc *)
 Definition WAT : Z := 32 + 64 + 256 + 4096.
 (* the turn scripts whose whole update MarioTurnW.turns_nt_of takes from a theorem *)
-Definition done_turns : list ident := [ behavior_data._bhvMario; ObjWorld.WSPL; ObjWorld.TEXTS ].
+Definition done_turns : list ident := [ behavior_data._bhvMario; ObjWorld.WSPL; ObjWorld.TEXTS; ObjWorld.H1SP ].
 Section S.
 Variable lp : Clight.program.
 Variables (bm bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
