@@ -191,4 +191,5 @@ proofs/LandingDispatch.v
 proofs/FourLanding.v
 proofs/PickupWindows.v
 proofs/TwoVisits.v
+proofs/Uphill.v
 proofs/MainTheorem.v

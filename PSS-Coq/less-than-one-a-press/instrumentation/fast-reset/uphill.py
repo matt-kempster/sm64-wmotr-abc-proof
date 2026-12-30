@@ -87,6 +87,30 @@ def replay(movie,held,mode='bend'):
     return rows
 
 
+def replay_butt(movie):
+    """Check the second climb using only recorded pad runs after 4410."""
+    g,s=start(movie,True)
+    sample=4410
+    with (HERE/'uphill_butt.csv').open(newline='') as f:
+        for entry in csv.DictReader(f):
+            first,last,b,x,y=map(int,entry.values())
+            assert first==sample+1 and last>=first
+            for sample in range(first,last+1):
+                assert b==(B if sample==4447 else 0)
+                tick(g,(b,x,y),True)
+                p=row(g,s,sample)
+                assert 'child' in p['events'] and 'pickup' not in p['events']
+                if sample==4457:
+                    assert (p['floor'],p['yaw'],p['x'])==(782,16099,-5895)
+                if sample>=4458:
+                    assert p['action']=='butt slide' and p['z']<prev_z
+                if sample in (4457,4458,6408,6550):
+                    print('Second climb',p)
+                prev_z=p['z']
+    assert sample==6550 and p['floor']==1409 and p['yaw']==16099
+    assert -2194.51<p['z']<-2194.49 and -3988.55<p['y']<-3988.53
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('movie',type=Path)
@@ -105,6 +129,7 @@ def main():
     assert rows==replay(args.movie,True,'tap')
     print('Identical movement and events when tapping B on alternate sliding updates.')
     replay(args.movie,False)
+    replay_butt(args.movie)
     samples={4437,4446,4447,4456,4457,4458,4461,4462,4702,4770,4902,6385,6386,
              6387,6388,6389,6424,6425,6429,6568,6569}
     trace=[r for i,r in enumerate(rows) if r['sample'] in samples or not i or

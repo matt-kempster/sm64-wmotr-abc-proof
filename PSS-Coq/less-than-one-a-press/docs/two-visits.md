@@ -6,6 +6,8 @@ The [first replay](../instrumentation/fast-reset/first_visit.py) follows the est
 
 ## Visit one, from the stairs to the box
 
+The [wall climb](uphill.md) branches after sample 4410, before the dive below. Two inherited-A controller lines reach floor 1409 with the star waiting. The prepared second visit still uses the original dive branch.
+
 On the 1190 → 1037 → 1190 route keep the [existing approach](near-finish.md) through sample 3959. Slow down, turn around on the platform, dive uphill with B on 4076 and let the slope reverse Mario. He slides backwards up the stairs. Use B again on 4238 and center the stick. See the [pad runs from 3585](../instrumentation/fast-reset/first_visit.csv) and [selected observations](../instrumentation/fast-reset/first_visit_trace.csv).
 
 | Sample | Result |
