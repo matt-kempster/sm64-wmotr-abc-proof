@@ -4,9 +4,8 @@
 #if defined(NDEBUG) || defined(__FAST_MATH__)
 #error "Requires checked assertions and ordinary binary32."
 #endif
-#define PSS_PIN_AIR_TAIL_LIBRARY
-#include "pin_air_tail.cpp"
-#include "first_slide.h"
+#define PSS_FRESH14_LIBRARY
+#include "fresh14.cpp"
 namespace remote {
 struct Goal {int t,j,n;M m;int k,d,e;float Y;};
 bool same(M a,M b){
@@ -112,11 +111,11 @@ void band(const Goal& g,const Plan& p){
 }
 }
 int main(int argc,char **argv){
-    init();indexCeilings();assert(argc==2);
+    setup();indexCeilings();assert(argc==2);
     ifstream src(argv[1]);assert(src);string s;
     map<tuple<int,int,int>,int> n,yes;
     set<tuple<int,int,float,float,float,int>> hits;
-    int joins=0,support=0,live=0;bool saved=false;
+    int joins=0,support=0,live=0,prior=0;bool saved=false;
     while(getline(src,s)){
         remote::Goal g;
         if(s.rfind("target,",0)==0)saved=true;
@@ -141,6 +140,11 @@ int main(int argc,char **argv){
                 if(t.id!=1652&&t.id!=1653&&int(p.start.y)>=h-78.f)accepted=true;
             }
             support+=on;live+=accepted;
+            // A spent-bounce landing can leave butt slide active. Grant
+            // both intervening body pushes and one unit of Y slack.
+            Step from{p.start.x,{p.start.y-1,p.start.y+1},p.start.z};
+            pre(from,30,24);pre(from,60,50);
+            prior+=!supports(from,false).empty();
         }
     }
     int total=0;
@@ -150,5 +154,6 @@ int main(int argc,char **argv){
     }
     printf("schedules %d distinct rebounds %zu support %d eligible live %d\n",joins,hits.size(),support,live);
     assert(!support&&!live);
+    printf("possible prior support before body pushes %d\n",prior);
     assert((total==4414&&joins==726&&hits.size()==726)||(total==3&&joins==1));
 }
