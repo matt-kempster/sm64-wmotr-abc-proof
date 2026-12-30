@@ -297,4 +297,6 @@ void run(){
     }
 }
 }
+#ifndef PSS_EDGE1591_LIBRARY
 int main(){edge::run();}
+#endif
