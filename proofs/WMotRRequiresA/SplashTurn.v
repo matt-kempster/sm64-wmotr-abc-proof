@@ -61,6 +61,8 @@ Lemma bnd : forall tab st, forallb (fun st => negb (Pos.eqb (v_s st) WS) || Nat.
 Proof. intros tab st A I E. pose proof (proj1 (forallb_forall _ _) A st I) as Q. cbv beta in Q. rewrite E, Pos.eqb_refl in Q. apply Nat.ltb_lt. exact Q. Qed.
 Lemma pick_b : exists w, word_at (SinkPick.pick WS) 0 = Some w /\ Z.shiftr w 24 = 0.
 Proof. eexists. split; [ vm_compute; reflexivity | reflexivity ]. Qed.
+Lemma novel : ~ In WS ObjWorld.vel_ids.
+Proof. unfold ObjWorld.vel_ids. cbn [In]. intros [E | [E | [E | []]]]; discriminate E. Qed.
 Lemma wf_in : In WS ObjWorld.flg_ids. Proof. apply ObjFamily.memi_in. vm_compute. reflexivity. Qed.
 Lemma dm_sdp : (prog_defmap (Ctypes.program_of_program behavior_actions.prog)) ! SDP = Some (Gfun (Ctypes.Internal SplashRun.SPR)).
 Proof. vm_compute. reflexivity. Qed.
@@ -279,7 +281,7 @@ Theorem splash_run : forall m0 m' st, NonTerWalk.cou lp m0 m' -> An m0 -> In st 
 Proof using All.
   intros m0 m' st C HP It E V Lc X (f & Lf & Bf) Y0.
   refine (AT SinkTurn.sink_run IST ISTx ist_pf istx_pf (fun i m I => proj1 I) _ tab_s rows m0 m' st C HP It E V Lc X _).
-  - intros i m (D & Fl & Y). split; [ exact D | split; [ intros N; destruct (N eq_refl) | split; [ intros _; exact Y | exact Fl ] ] ].
+  - intros i m (D & Fl & Y). split; [ exact D | split; [ intros N; destruct (N eq_refl) | split; [ intros _; exact Y | split; [ intros Q; exfalso; revert Q; apply novel | exact Fl ] ] ] ].
   - intros m R T0 D. split; [ exact D | split ].
     + exists f. split; [ | exact Bf ]. apply (SurfXf.fr_keep _ _ _ _ _ _ _ R Lf). cbn [size_chunk]. intros i Hi (_ & Z). lia.
     + destruct Y0 as [Y | (Z0 & E0)]; [ left | right; split; [ exact (T0 Z0) | rewrite E0; lia ] ].
@@ -301,7 +303,7 @@ Proof using All.
   assert (Ic : In k (concat rs)) by (apply in_concat; exists (nth L rs []); split; [ destruct (nth_in_or_default L rs []) as [Hn | E]; [ exact Hn | rewrite E in Ik; destruct Ik ] | exact Ik ]).
   destruct (BhvStep.vm_ok_Vo lp pool (k * ObjWorld.OSZ) m k eq_refl (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic)) as (st & It & V).
   assert (E : v_s st = WS) by exact (proj1 (ObjStep.runs_Vo lp pool k m st WS V) Run).
-  destruct (proj1 (ObjWorld.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ W) k Ic) as (_ & _ & _ & _ & (_ & Y)). specialize (Y Run).
+  destruct (proj1 (ObjWorld.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ W) k Ic) as (_ & _ & _ & _ & (_ & Y & _)). specialize (Y Run).
   destruct (ObjWorld.ow_flg _ _ _ _ _ _ _ _ _ _ _ _ W k Ic WS wf_in Run) as (f & Lf & Bf).
   assert (In1 : ObjLoop.in_ring_l G bm [L] m (ObjLoop.head_v la L) (ObjWorld.slot_v pool k)) by exact (TurnRow.inr_of lp bm pool la Hp Hl [L] m L k rs Ow R HLn (or_introl eq_refl) Ik).
   assert (S1m : HoldFrame.S1 lp pool la m).

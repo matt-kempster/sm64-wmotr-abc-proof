@@ -2886,6 +2886,8 @@ Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in
 (*       most 50 below it (the offset (0, 50, 0) turned by its angles).   *)
 (*       A droplet or a bubble in list 12 breaks ow_dry12.  The bound     *)
 (*       excludes NaN and -infinity; +infinity is allowed (harmless).     *)
+(*       oVelY and oGravity of the three that call object_step are finite *)
+(*       (vel_ids): else the sum could be NaN, which no floor test snaps. *)
 (*   P20 (star_par): at most one listed slot runs bhvHiddenRedCoinStar,   *)
 (*       and a listed red coin whose parentObj slot runs it has a LISTED  *)
 (*       parent: else the coin counts in a freed slot that a spawn in the *)
@@ -2898,26 +2900,37 @@ Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in
 (* ---------------------------------------------------------------------- *)
 Definition sink_lo (s : ident) : Z := if Pos.eqb s H1SP then -8191 else -9000.
 Definition low_ok (s : ident) (f : float32) : bool := Float32.cmp Cge f (Float32.of_int (Int.repr (sink_lo s))).
+Definition vel_ids : list ident :=
+  [behavior_data._bhv1UpWalking; behavior_data._bhvWingCap; behavior_data._bhvHidden1UpInPole].
+Definition fin_at (pool : block) (m : mem) (o : Z) : Prop :=
+  exists f, Mem.load Mfloat32 m pool o = Some (Vsingle f) /\ Binary.is_finite 24 128 f = true.
 Definition sink_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   (forall s, In s sink_ids -> s <> WSPL -> runs ge pool m k s = true ->
      exists f, Mem.load Mfloat32 m pool (k * OSZ + O_POSY) = Some (Vsingle f) /\ low_ok s f = true)
   /\ (runs ge pool m k WSPL = true ->
        Mem.load Mfloat32 m pool (k * OSZ + O_POSY) = Some (f32z (-11000))
        \/ (Mem.load Mint32 m pool (k * OSZ + O_TIMER) = Some (Vint Int.zero)
-           /\ exists b, Mem.load Mint32 m pool (k * OSZ + O_CMD) = Some (Vptr b Ptrofs.zero))).
+           /\ exists b, Mem.load Mint32 m pool (k * OSZ + O_CMD) = Some (Vptr b Ptrofs.zero)))
+  /\ (forall s, In s vel_ids -> runs ge pool m k s = true ->
+       fin_at pool m (k * OSZ + 176) /\ fin_at pool m (k * OSZ + 228)).   (* oVelY, oGravity *)
 (* the cells sink_at reads are kept, if the slot runs one of its scripts *)
 Definition sink_same (ge : genv) (pool : block) (m m' : mem) (k : Z) : Prop :=
   forall s, In s sink_ids -> runs ge pool m k s = true ->
     Mem.load Mfloat32 m' pool (k * OSZ + O_POSY) = Mem.load Mfloat32 m pool (k * OSZ + O_POSY)
     /\ Mem.load Mint32 m' pool (k * OSZ + O_TIMER) = Mem.load Mint32 m pool (k * OSZ + O_TIMER)
-    /\ Mem.load Mint32 m' pool (k * OSZ + O_CMD) = Mem.load Mint32 m pool (k * OSZ + O_CMD).
+    /\ Mem.load Mint32 m' pool (k * OSZ + O_CMD) = Mem.load Mint32 m pool (k * OSZ + O_CMD)
+    /\ Mem.load Mfloat32 m' pool (k * OSZ + 176) = Mem.load Mfloat32 m pool (k * OSZ + 176)
+    /\ Mem.load Mfloat32 m' pool (k * OSZ + 228) = Mem.load Mfloat32 m pool (k * OSZ + 228).
 Lemma wspl_sink : In WSPL sink_ids.
 Proof. do 4 right. left. reflexivity. Qed.
+Lemma vel_sink : forall s, In s vel_ids -> In s sink_ids.
+Proof. intros s H. exact (in_or_app vel_ids [H1SP; WSPL] s (or_introl H)). Qed.
 Lemma sink_other : forall (ge : genv) pool m k, (forall s, In s sink_ids -> runs ge pool m k s = false) -> sink_at ge pool m k.
 Proof.
-  intros ge pool m k N. split.
+  intros ge pool m k N. split; [ | split ].
   - intros s Hs _ R. rewrite (N s Hs) in R. discriminate R.
   - intros R. rewrite (N WSPL wspl_sink) in R. discriminate R.
+  - intros s Hs R. rewrite (N s (vel_sink s Hs)) in R. discriminate R.
 Qed.
 Lemma sink_none : forall (ge : genv) pool m m' k, (forall s, In s sink_ids -> runs ge pool m k s = false) -> sink_same ge pool m m' k.
 Proof. intros ge pool m m' k N s Hs R. rewrite (N s Hs) in R. discriminate R. Qed.
@@ -2925,10 +2938,12 @@ Lemma sink_at_ext : forall (ge : genv) pool m m' k,
   (forall s, In s sink_ids -> runs ge pool m' k s = runs ge pool m k s) ->
   sink_same ge pool m m' k -> sink_at ge pool m k -> sink_at ge pool m' k.
 Proof.
-  intros ge pool m m' k R E (S1 & S2). split.
+  intros ge pool m m' k R E (S1 & S2 & S3). split; [ | split ].
   - intros s Hs Ns Rs. rewrite (R s Hs) in Rs. rewrite (proj1 (E s Hs Rs)). exact (S1 s Hs Ns Rs).
-  - intros Rs. rewrite (R WSPL wspl_sink) in Rs. destruct (E WSPL wspl_sink Rs) as (E1 & E2 & E3).
+  - intros Rs. rewrite (R WSPL wspl_sink) in Rs. destruct (E WSPL wspl_sink Rs) as (E1 & E2 & E3 & _).
     rewrite E1, E2, E3. exact (S2 Rs).
+  - intros s Hs Rs. rewrite (R s (vel_sink s Hs)) in Rs. destruct (E s (vel_sink s Hs) Rs) as (_ & _ & _ & E4 & E5).
+    unfold fin_at. rewrite E4, E5. exact (S3 s Hs Rs).
 Qed.
 Definition COINFS : ident := behavior_data._bhvCoinFormationSpawn.
 Definition O_SCALEY : Z := 48.   (* header.gfx.scale[1] *)
@@ -4786,18 +4801,28 @@ Section ChkFix.
   Variable ge : genv.
   Variable pool : block.
   Variable m : mem.
+  Definition fin_b (o : Z) : bool :=
+    match CM.load Mfloat32 m pool o with Some (Vsingle f) => Binary.is_finite 24 128 f | _ => false end.
+  Lemma fin_b_sound : forall o, fin_b o = true -> fin_at pool m o.
+  Proof.
+    intros o H. unfold fin_b in H. rewrite CM.load_eq in H.
+    destruct (Mem.load Mfloat32 m pool o) as [[| | | | f |]|] eqn:E; try discriminate H. exists f. exact (conj E H).
+  Qed.
   Definition sink_b (k : Z) : bool :=
     forallb (fun s => negb (runs ge pool m k s) || Pos.eqb s WSPL
        || match CM.load Mfloat32 m pool (k * OSZ + O_POSY) with Some (Vsingle f) => low_ok s f | _ => false end) sink_ids
-    && negb (runs ge pool m k WSPL).
+    && negb (runs ge pool m k WSPL)
+    && forallb (fun s => negb (runs ge pool m k s) || fin_b (k * OSZ + 176) && fin_b (k * OSZ + 228)) vel_ids.
   Lemma sink_b_sound : forall k, sink_b k = true -> sink_at ge pool m k.
   Proof.
-    intros k H. apply andb_prop in H as [H1 H2]. split.
+    intros k H. apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2]. split; [ | split ].
     - intros s Hs Ns R. pose proof (proj1 (forallb_forall _ _) H1 s Hs) as E. cbv beta in E.
       rewrite R, (proj2 (Pos.eqb_neq s WSPL) Ns), CM.load_eq in E. cbn [negb orb] in E.
       destruct (Mem.load Mfloat32 m pool (k * OSZ + O_POSY)) as [[| | | | f |]|]; try discriminate E.
       exists f. exact (conj eq_refl E).
     - intros R. rewrite R in H2. discriminate H2.
+    - intros s Hs R. pose proof (proj1 (forallb_forall _ _) H3 s Hs) as E. cbv beta in E. rewrite R in E. cbn [negb orb] in E.
+      apply andb_prop in E as [E1 E2]. exact (conj (fin_b_sound _ E1) (fin_b_sound _ E2)).
   Qed.
   Definition star_par_b (rs : list (list Z)) : bool :=
     match filter (fun j => runs ge pool m j HSTARS) (concat rs) with [] | [_] => true | _ => false end

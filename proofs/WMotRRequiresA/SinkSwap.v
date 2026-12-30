@@ -460,7 +460,7 @@ Section VS.
     - intros H j Hj L. rewrite KP in L. destruct (F3 H j Hj L) as (E & Em). rewrite !runs_p by auto 8. exact (conj E Em).
     - intros H. rewrite (KRs k H). exact (F4 H).
     - destruct (Z.eq_dec k k0) as [-> | Ne]; [ exact Hsk | ].
-      apply (OW.sink_at_ext ge pool m m' k); [ intros s Hs; exact (runs_ne k Ne s) | intros s Hs R; split; [ | split ]; apply Kv; sv | exact F5 ].
+      apply (OW.sink_at_ext ge pool m m' k); [ intros s Hs; exact (runs_ne k Ne s) | intros s Hs R; split; [ | split; [ | split; [ | split ] ] ]; apply Kv; sv | exact F5 ].
   Qed.
 
   (* ---- THE KEEPER ---- *)
@@ -826,7 +826,7 @@ Section RL.
   Lemma runs2 : forall id, OW.runs G pool m2 k0 id = OW.runs G pool m' k0 id.
   Proof. intros id. unfold OW.runs. rewrite m2_ld32. reflexivity. Qed.
   Lemma sk2 : OW.sink_at G pool m2 k0.
-  Proof. apply (OW.sink_at_ext G pool m' m2 k0); [ intros s _; apply runs2 | intros s _ _; split; [ | split ]; apply LM' | exact Hsk ]. Qed.
+  Proof. apply (OW.sink_at_ext G pool m' m2 k0); [ intros s _; apply runs2 | intros s _ _; split; [ | split; [ | split; [ | split ] ] ]; apply LM' | exact Hsk ]. Qed.
   Lemma fl2 : OW.flg_at G pool m2 k0.
   Proof. intros s Hs R. rewrite runs2 in R. rewrite LM'. exact (Hfl0 s Hs R). Qed.
   Lemma ow2 : OW.obj_w G bm m2.

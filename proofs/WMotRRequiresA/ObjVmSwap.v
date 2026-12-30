@@ -799,6 +799,6 @@ Section VS.
       + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s Hs; exact (runs_fix k s (OW.sink_fix s Hs)) | intros s Hs R ].
         assert (Ne : k <> k0).
         { intros ->. rewrite (runs_vm_at ge pool m k0 st0 s V0) in R. apply Pos.eqb_eq in R. subst s. exact (OF.Qfam_ns0 _ _ HQ Hs). }
-        split; [ | split ]; apply Kv; sv.
+        split; [ | split; [ | split; [ | split ] ] ]; apply Kv; sv.
   Qed.
 End VS.

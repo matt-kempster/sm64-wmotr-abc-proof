@@ -623,5 +623,5 @@ Proof.
     + apply (SK pool k m m' Ku j Nj); ks.
     + intros _. exact (KRs j Nj).
     + apply (OW.sink_at_ext ge pool m m' j); [ intros s _; exact (runs_u ge pool k m m' Ku j Nj s) | ].
-      intros s _ _. split; [ | split ]; apply (SK pool k m m' Ku j Nj); ks.
+      intros s _ _. split; [ | split; [ | split; [ | split ] ] ]; apply (SK pool k m m' Ku j Nj); ks.
 Qed.

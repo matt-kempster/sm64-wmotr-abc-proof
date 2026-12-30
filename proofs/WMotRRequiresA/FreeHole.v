@@ -555,7 +555,7 @@ Section GK.
       + apply Kd; sd.
       + apply Kd; sd.
       + intros _. unfold OW.O_SCALEY. apply Kd; sd.
-      + apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s Hs R; split; [ | split ]; apply Kd; sd ].
+      + apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s Hs R; split; [ | split; [ | split; [ | split ] ] ]; apply Kd; sd ].
   Qed.
 End GK.
 

@@ -567,7 +567,7 @@ Section TPB.
       + intros k. apply Kd; sd.
       + intros k _. unfold OW.O_SCALEY. apply Kd; sd.
       + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s Hs R ].
-        assert (Nk : k <> k0) by (intros ->; rewrite (Hns s Hs) in R; discriminate R). split; [ | split ]; apply Kd; sd.
+        assert (Nk : k <> k0) by (intros ->; rewrite (Hns s Hs) in R; discriminate R). split; [ | split; [ | split; [ | split ] ] ]; apply Kd; sd.
   Qed.
 End TPB.
 (* ---------------------------------------------------------------------- *)

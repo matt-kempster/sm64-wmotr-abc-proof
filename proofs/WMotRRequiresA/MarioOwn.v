@@ -231,7 +231,7 @@ Proof.
       * intros R j Rj L. rewrite (lpar k (rk k I)) in L. rewrite !(RA j _ Rj). exact (F3 R j Rj L).
       * intros R. rewrite (SK k I N) by ks. exact (F4 R).
       * apply (ObjWorld.sink_at_ext G pool m m' k); [ intros s _; exact (run k s I) | | exact F5 ].
-        intros s _ _. split; [ | split ]; apply (SK k I N); ks.
+        intros s _ _. split; [ | split; [ | split; [ | split ] ] ]; apply (SK k I N); ks.
 Qed.
 End OWN.
 

@@ -595,7 +595,7 @@ Section DB.
       + intros k. apply Kd; sd.
       + intros k. apply Kd; sd.
       + intros k _. unfold OW.O_SCALEY. apply Kd; sd.
-      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s _ _; split; [ | split ]; apply Kd; sd ].
+      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; apply runs_d | intros s _ _; split; [ | split; [ | split; [ | split ] ] ]; apply Kd; sd ].
   Qed.
 End DB.
 

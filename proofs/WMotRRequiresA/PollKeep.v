@@ -787,7 +787,7 @@ Section OWK.
       + intros k. unfold OW.O_PARENT, OW.O_BHV. apply Kp; sk_side.
       + intros k. unfold OW.O_PARENT, OW.O_BHV. apply Kp; sk_side.
       + exact (KRs pool S1).
-      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; exact (runs_eq ge pool Kp k s) | intros s _ _; split; [ | split ]; apply Kp; sk_side ].
+      + intros k _. apply (OW.sink_at_ext ge pool m m' k); [ intros s _; exact (runs_eq ge pool Kp k s) | intros s _ _; split; [ | split; [ | split; [ | split ] ] ]; apply Kp; sk_side ].
   Qed.
 
   Theorem obj_w_slots_c : forall (ge : genv) bm,

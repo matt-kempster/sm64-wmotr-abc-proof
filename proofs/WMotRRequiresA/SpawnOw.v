@@ -801,5 +801,5 @@ Proof.
       * apply (SK j Nj); ks.
       * intros _. exact (KRs j Nj).
       * apply (OW.sink_at_ext ge pool m m' j); [ intros s _; exact (runs_u ge pool m m' j (SK j Nj) s) | ].
-        intros s _ _. split; [ | split ]; apply (SK j Nj); ks.
+        intros s _ _. split; [ | split; [ | split; [ | split ] ] ]; apply (SK j Nj); ks.
 Qed.
