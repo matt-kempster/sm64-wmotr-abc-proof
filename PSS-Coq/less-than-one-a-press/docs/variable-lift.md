@@ -49,7 +49,7 @@ Even allowing ±16 yaw around each of the 41 post-bounce facings, reaching −23
 
 ## Next test and verification
 
-A useful new search would work backward from **later** contact with 1541, allowing a stronger rebound and checking the 30-update air timer and 500-unit gap at each step. It would also need a way to start descending without a fresh ground slide erasing the descent. The quicker Wii-specific test is to compare a known slope height at the same integer cell on Wii VC before searching for threshold crossings.
+The [later landing search](late-1541.md) has now tested all 86 remaining cases. None stays in airborne butt slide to the target. An ordinary freefall transfer needs at least 452.653 units of net eastward correction. The same report covers the controller comparisons and proposed Wii test.
 
 The PSS audit passed with all 158 modules connected. The main boundary and `lift_entry_checked` use six allowed foundations, and `bounce_lift_checked` uses four. This is a local proof and calculator result. A controller-only box-star route and an unrestricted impossibility proof both remain open.
 

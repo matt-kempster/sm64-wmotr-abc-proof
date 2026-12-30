@@ -2,6 +2,8 @@
 
 Can Mario break the box and take its star with less than one A press?
 
+**[Delayed landings and Wii VC rounding](docs/late-1541.md)** All 86 delayed approaches to the tested 1541 region run out of airborne steering. Freefall would need at least 452.653 units of net eastward correction. The surface rounding comparison found no departure change in 99,614,720 one-update stick trials. The floor 788 comparison is ready for a future Wii VC measurement.
+
 **[Remote sliding and vertical speed](docs/variable-lift.md)** The JP game launches from two supplied landings above the slope, but the grounded update clears any incoming lift. Changing the initial vertical speed in the calculator still leaves no entry at the 164 scheduled timings. [A possible Wii VC rounding difference](instrumentation/fast-reset/lift41cast.md) can flip the 100-unit departure test in either direction on floor 1541. It leaves the 164 results unchanged. Neither threshold example has a controller approach.
 
 **[41 early rebound cuboids on 1601 and 1606](docs/rebound19.md).** All 41 have calculated continuations to box-star geometry. No ordinary entry survives the 164 timing cases under the stated assumptions. The supplied JP pickup on 1601 still needs a controller approach.
