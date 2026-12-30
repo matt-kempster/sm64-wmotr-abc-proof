@@ -76,7 +76,6 @@ proofs/Generic/ClosedMem.v
 proofs/Generic/ClightClosed.v
 proofs/Generic/ClosedFrame.v
 proofs/Generic/PermWalk.v
-proofs/Generic/PermTab.v
 proofs/Generic/MaxPerm.v
 proofs/Generic/UnusedParam.v
 
@@ -468,6 +467,8 @@ proofs/WMotRRequiresA/SurfLists.v
 proofs/WMotRRequiresA/SurfLeaves.v
 proofs/WMotRRequiresA/SurfAdd.v
 proofs/WMotRRequiresA/SurfFloat.v
+proofs/WMotRRequiresA/SurfTurn.v
+proofs/WMotRRequiresA/SurfWind.v
 proofs/WMotRRequiresA/SurfXf.v
 proofs/WMotRRequiresA/SurfVerts.v
 proofs/WMotRRequiresA/SurfTov.v
@@ -562,6 +563,8 @@ proofs/WMotRRequiresA/Unwired/SpinFree.v
 proofs/WMotRRequiresA/LidHold.v
 proofs/WMotRRequiresA/Unwired/LidCensus.v
 proofs/WMotRRequiresA/Unwired/LoadLow.v
+proofs/WMotRRequiresA/Unwired/LoadFlip.v
+proofs/WMotRRequiresA/Unwired/LoadWind.v
 proofs/WMotRRequiresA/Unwired/FlatHit.v
 proofs/WMotRRequiresA/Unwired/LoadFloor.v
 proofs/WMotRRequiresA/Unwired/TurnWalk.v
@@ -659,9 +662,17 @@ proofs/WMotRRequiresA/BuddyDrop.v
 proofs/WMotRRequiresA/BuddyUpd.v
 proofs/WMotRRequiresA/BuddyEnv.v
 proofs/WMotRRequiresA/BuddyFit.v
+proofs/Generic/PermTab.v
+proofs/WMotRRequiresA/CouPerm.v
 proofs/WMotRRequiresA/BuddyPhi.v
 proofs/WMotRRequiresA/BuddyTalk.v
+proofs/WMotRRequiresA/NvWalk.v
+proofs/WMotRRequiresA/CouNv.v
+proofs/WMotRRequiresA/BuddyOw.v
+proofs/WMotRRequiresA/BuddyCut.v
 proofs/WMotRRequiresA/BuddyTurn.v
+proofs/WMotRRequiresA/BuddyPc.v
+proofs/WMotRRequiresA/BuddyRow.v
 proofs/WMotRRequiresA/EnvUnl.v
 proofs/WMotRRequiresA/EnvStage.v
 proofs/WMotRRequiresA/Unwired/ListKeep.v
@@ -804,7 +815,6 @@ proofs/WMotRRequiresA/MarioOwn.v
 proofs/WMotRRequiresA/MarioCopyOw.v
 proofs/WMotRRequiresA/MarioGhost.v
 proofs/WMotRRequiresA/MarioCouV.v
-proofs/WMotRRequiresA/CouPerm.v
 proofs/WMotRRequiresA/MarioSpawn.v
 proofs/WMotRRequiresA/MarioUpd.v
 proofs/WMotRRequiresA/Unwired/PfDry.v

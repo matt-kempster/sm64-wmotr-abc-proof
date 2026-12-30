@@ -114,5 +114,5 @@ Proof.
     + rewrite S in L. exact (Nt v L).
     + rewrite A2 in L. injection L as <-. vm_compute. reflexivity.
   - split; [ exact P2 | split; [ exact (tk_ad M A) | split; [ exact I | split; [ exact (phiw_surf_apart lp bm _ m2 P2) | exact Ow2 ] ] ] ].
-Admitted.
+Qed.
 End TALK.

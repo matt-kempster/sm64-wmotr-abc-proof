@@ -184,9 +184,10 @@ Lemma sine : forall m, DW m -> SurfXf.sine_ok G m.
 Proof using All.
   intros m D. destruct (SinkTurn.ghk lp bm bc oc0 SafeB bco pool bcc k0 Sd ls hd m D) as (nb & g & _ & _ & ((_ & Ph & _) & _) & HR & Va).
   pose proof (BuddyFit.sine_tab G g (FfWorld.lvl_w_tabs _ _ (BuddyFit.phi_lvl lp bm g Ph))) as Sg.
-  intros b Sb. destruct (Sg b Sb) as (V & L & Z0 & Z1).
+  intros b Sb. destruct (Sg b Sb) as (V & L & Z0 & Z1 & SC).
   assert (E : forall ch z, Mem.load ch m b z = Mem.load ch g b z) by exact (SinkTurn.ld_gm lp pool bcc k0 Hp Hcc g m nb _ b HR Va Sb eq_refl eq_refl).
-  split; [ exact (Plt_Ple_trans _ _ _ V (Mem.unchanged_on_nextblock _ _ _ (proj1 (proj2 HR)))) | split; [ intros z v; rewrite E; apply L | rewrite !E; exact (conj Z0 Z1) ] ].
+  split; [ exact (Plt_Ple_trans _ _ _ V (Mem.unchanged_on_nextblock _ _ _ (proj1 (proj2 HR)))) | split; [ intros z v; rewrite E; apply L | rewrite !E; split; [ exact Z0 | split; [ exact Z1 | ] ] ] ].
+  intros i f1 f2 Hi L1 L2. rewrite E in L1, L2. exact (SC i f1 f2 Hi L1 L2).
 Qed.
 
 (* one spawn_object_relative of the spawner's native *)

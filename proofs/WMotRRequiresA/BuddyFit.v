@@ -18,7 +18,7 @@ From SM64.Proofs.WMotRRequiresA Require FfWorld FloorExec AirMatch FloorLow FfCo
 From SM64.Proofs.WMotRRequiresA Require Import SurfXf.
 From SM64.Proofs.WMotRRequiresA Require SurfFloat.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold LidView BuddyStep BuddyPlace BuddyReal BuddyDrop BuddyEnv.
-From SM64.Proofs.WMotRRequiresA Require WallOff LidPlat LidPlace HoldMore HoldFrame HoldSame SurfMore SlotUpd BuddyCalls BuddyGeo BuddyUpd.
+From SM64.Proofs.WMotRRequiresA Require TabsSine WallOff LidPlat LidPlace HoldMore HoldFrame HoldSame SurfMore SlotUpd BuddyCalls BuddyGeo BuddyUpd.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module HF := HoldFrame.
@@ -28,42 +28,8 @@ Local Notation F32 := (Binary.is_finite 24 128).
 Local Notation R2 := (Binary.B2R 24 128).
 
 (* ---- 1. gSineTable, from its initializer (TABS) ---- *)
-Definition sin_b (d : init_data) : bool := match d with Init_float32 f => btw (-1) 1 f | _ => false end.
-Definition sin_l : list init_data := gvar_init math_util.v_gSineTable.
-Lemma sin_l_ok : forallb sin_b sin_l = true /\ Z.of_nat (length sin_l) = 5120
-  /\ nth_error sin_l 0 = Some (Init_float32 Float32.zero) /\ nth_error sin_l 1024 = Some (Init_float32 (Float32.of_bits (Int.repr 1065353216))).
-Proof. vm_compute. repeat split; reflexivity. Qed.
-Lemma sin_nth : forall (ge : genv) m b l p, forallb sin_b l = true -> Genv.load_store_init_data ge m b p l ->
-  forall i d, nth_error l i = Some d -> exists f, d = Init_float32 f /\ btw (-1) 1 f = true /\ Mem.load Mfloat32 m b (p + 4 * Z.of_nat i) = Some (Vsingle f).
-Proof.
-  intros ge m b. induction l as [| x l IH]; intros p C L i d N; [ destruct i; discriminate N | ].
-  cbn [forallb] in C. apply andb_prop in C as (C0 & C). destruct x; try discriminate C0. cbn [Genv.load_store_init_data] in L. destruct L as (L0 & L).
-  destruct i as [| i].
-  - injection N as <-. exists f. split; [ reflexivity | split; [ exact C0 | ] ]. rewrite Z.add_0_r. exact L0.
-  - destruct (IH (p + 4) C L i d N) as (g & A & B & K). exists g. split; [ exact A | split; [ exact B | ] ].
-    replace (p + 4 * Z.of_nat (S i)) with (p + 4 + 4 * Z.of_nat i) by lia. exact K.
-Qed.
-Lemma sin_size : forall l, forallb sin_b l = true -> init_data_list_size l = 4 * Z.of_nat (length l).
-Proof.
-  induction l as [| x l IH]; intros C; [ reflexivity | ]. cbn [forallb] in C. apply andb_prop in C as (C0 & C). destruct x; try discriminate C0.
-  cbn [init_data_list_size init_data_size length]. rewrite (IH C). lia.
-Qed.
-Lemma sin_in : In math_util._gSineTable TabDef.tab_ids /\ TabDef.tini math_util._gSineTable = sin_l.
-Proof. apply Tabs.tini_in. unfold TabDef.tini_tab. repeat (first [ left; reflexivity | right ]). Qed.
-Local Opaque sin_l.
 Lemma sine_tab : forall (ge : genv) m, TabDef.TABS ge m -> sine_ok ge m.
-Proof.
-  intros ge m T b S. destruct sin_in as (I & E). destruct (T _ b I S) as (L & R). rewrite E in L, R. destruct sin_l_ok as (C & N & Z0 & Z1).
-  destruct (sin_nth _ _ _ _ _ C L _ _ Z0) as (f0 & E0 & _ & L0). destruct (sin_nth _ _ _ _ _ C L _ _ Z1) as (f1 & E1 & _ & L1).
-  injection E0 as <-. injection E1 as <-. cbn [Z.of_nat] in L0. change (0 + 4 * 0) with 0 in L0. change (0 + 4 * Z.of_nat 1024) with 4096 in L1.
-  split; [ exact (load_valid _ _ _ _ _ L0) | split; [ | split; assumption ] ].
-  intros z v K. destruct (R _ _ _ K) as (R1 & R2'). rewrite (sin_size _ C), N in R2'. cbn [size_chunk] in R2'.
-  destruct (Mem.load_valid_access _ _ _ _ _ K) as (_ & (q & Al)). cbn [align_chunk] in Al.
-  destruct (nth_error sin_l (Z.to_nat q)) as [d|] eqn:Q; [ | apply nth_error_None in Q; lia ].
-  destruct (sin_nth _ _ _ _ _ C L _ _ Q) as (f & _ & B & Lf). replace (0 + 4 * Z.of_nat (Z.to_nat q)) with z in Lf by lia.
-  rewrite K in Lf. injection Lf as ->. exists f. split; [ reflexivity | ]. destruct (WallOff.one_bk f B) as (F & A). split; [ exact F | exact A ].
-Qed.
-Local Transparent sin_l.
+Proof. exact TabsSine.read_sine. Qed.
 
 (* ---- 1b. what his update leaves of the stage facts on the view ---- *)
 Section VIEW.
