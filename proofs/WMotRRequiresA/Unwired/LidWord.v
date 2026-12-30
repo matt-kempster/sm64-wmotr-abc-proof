@@ -98,13 +98,13 @@ Proof using All.
   - exact (conj J (fun h => h)).
   - exact (HR fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT HA HP Ts Bd I0 E0 V X0 U m m1 Q J Hm R Nv).
   - refine (w_stay fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT (ex_intro _ st0 (conj eq_refl I0)) E0 m m1 J F (proj1 Nv) C (proj2 Nv) Ac _).
-    intros L. apply PK. destruct (LE.word0 lp pool la fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL CT st0 I0 E0 V) as (O & [E | E]); rewrite E in O, L; [ exact O | lia ].
+    intros L. refine (PK _). destruct (LE.word0 lp H12 pool la fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL CT st0 I0 E0 V) as (O & [E | E]); rewrite E in O, L; [ exact O | lia ].
 Qed.
 Theorem nat_5 : open_row -> nat_rowH 5 OB._bhv_cannon_closed_init.
 Proof using All.
   intros HR fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT HA HP Ts Bd I0 E0 V X0 bfn fd m t m1 vr Sf Ff HI J Hm Ev.
   pose proof (w_nv fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT (ex_intro _ st0 (conj eq_refl I0)) E0 m _ bfn fd t m1 vr J LidLoop.init_vt Sf Ff Ev) as Nv.
-  rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) LidUpd.dm_ini _ _ Sf Ff) in Ev.
+  rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) LidReal.dm_ini _ _ Sf Ff) in Ev.
   destruct (LidStay.init_keep lp H12 Hsq Hsv pool la fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL CT m t m1 vr HI Ev) as [(_ & ->) | (Q & U & R)].
   - exact (conj J (fun h => h)).
   - exact (HR fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT HA HP Ts Bd I0 E0 V X0 U m m1 Q J Hm R Nv).

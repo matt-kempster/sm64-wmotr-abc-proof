@@ -574,7 +574,6 @@ proofs/WMotRRequiresA/Unwired/LidEnt.v
 proofs/WMotRRequiresA/Unwired/LidRow.v
 proofs/WMotRRequiresA/Unwired/LidHole.v
 proofs/WMotRRequiresA/Unwired/LidLoop.v
-proofs/WMotRRequiresA/Unwired/LidPerm.v
 proofs/WMotRRequiresA/Unwired/LidOpen.v
 proofs/WMotRRequiresA/Unwired/LidStay.v
 proofs/WMotRRequiresA/Unwired/LidWord.v
@@ -588,6 +587,7 @@ proofs/WMotRRequiresA/Unwired/LoadFfw.v
 proofs/WMotRRequiresA/Unwired/LoadSurf.v
 proofs/WMotRRequiresA/Unwired/LoadWalk.v
 proofs/WMotRRequiresA/Unwired/LoadNv.v
+proofs/WMotRRequiresA/Unwired/LoadPhi.v
 proofs/WMotRRequiresA/LidPlat.v
 proofs/WMotRRequiresA/MarioHold.v
 proofs/WMotRRequiresA/MarioTalkWk.v
