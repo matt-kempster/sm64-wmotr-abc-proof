@@ -662,6 +662,7 @@ proofs/WMotRRequiresA/BuddyPhi.v
 proofs/WMotRRequiresA/BuddyTalk.v
 proofs/WMotRRequiresA/NvWalk.v
 proofs/WMotRRequiresA/CouNv.v
+proofs/WMotRRequiresA/BuddyOw.v
 proofs/WMotRRequiresA/BuddyCut.v
 proofs/WMotRRequiresA/BuddyTurn.v
 proofs/WMotRRequiresA/EnvUnl.v
