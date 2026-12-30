@@ -108,6 +108,8 @@ Hypothesis SV : sqrtf_value.
 Hypothesis Hsq : FpuFloor.sqrtf_spec.
 Lemma dm_ini : (prog_defmap BA.prog) ! BA._bhv_pole_init = Some (Gfun (Internal BA.f_bhv_pole_init)).
 Proof. vm_compute. reflexivity. Qed.
+Lemma Some_inj : forall (A : Type) (a b : A), Some a = Some b -> b = a.
+Proof. intros A a b E. injection E as E. exact (eq_sym E). Qed.
 Lemma byte2_int : forall p, Int.unsigned (Int.and (Int.shr p (Int.repr 16)) (Int.repr 255)) = Z.land (Z.shiftr (Int.unsigned p) 16) 255.
 Proof.
   intros p. apply Z.bits_inj'. intros n Hn. rewrite Z.land_spec, Z.shiftr_spec by exact Hn. change 255 with (Z.ones 8). rewrite Z.testbit_ones_nonneg by lia.
@@ -126,8 +128,16 @@ Theorem init_run : forall gB pool z p m t m' vr, Genv.find_symbol G BA._gCurrent
   Mem.store Mfloat32 m pool (z + 508) (f32z (Z.land (Z.shiftr (Int.unsigned p) 16) 255 * 10)) = Some m'.
 Proof.
   intros gB pool z p m t m' vr Sg Z0 Z1 Lg Lp H.
-  fstart BA.f_bhv_pole_init. repeat first [ stp | gl; evs | ldk; evs ].
-  intros w m1 S. ofs S. unfold Post. evs. unfold f32z. rewrite <- ten_int. exact S.
+  fstart BA.f_bhv_pole_init. repeat first [ stp | gl; evs | ldk; evs
+    | lazymatch goal with
+      | |- bop _ _ _ _ _ _ _ _ => unfold bop; cbn [classify_add]
+      | |- forall v, sem_binary_operation _ Oshr (Vint ?a) _ (Vint ?b) _ _ = Some v -> _ => intros v E; change (Some (Vint (Int.shr a b)) = Some v) in E; apply Some_inj in E; subst v; evs
+      | |- forall v, sem_binary_operation _ Oand (Vint ?a) _ (Vint ?b) _ _ = Some v -> _ => intros v E; change (Some (Vint (Int.and a b)) = Some v) in E; apply Some_inj in E; subst v; evs
+      | |- forall v, sem_binary_operation _ Omul (Vint ?a) _ (Vint ?b) _ _ = Some v -> _ => intros v E; change (Some (Vint (Int.mul a b)) = Some v) in E; apply Some_inj in E; subst v; evs
+      end | fop ].
+  split; [ reflexivity | ]. intros v E m1 S.
+  change (Some (Vsingle (Float32.of_int (Int.mul (Int.and (Int.shr p (Int.repr 16)) (Int.repr 255)) (Int.repr 10)))) = Some v) in E.
+  apply Some_inj in E. subst v. ofs S. unfold Post. evs. unfold f32z. rewrite <- ten_int. exact S.
 Qed.
 
 Section PUSH.

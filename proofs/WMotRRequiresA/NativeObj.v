@@ -10,7 +10,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Cen
 From SM64.Proofs Require SpawnInit SpawnBodies FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ClearKeep BhvStep ObjFamily ObjInv NvTab NativeSweep SpawnRow StepFree.
-From SM64.Proofs.WMotRRequiresA Require BubbleNat CanKeep RedRoom RedNat CoinKeep StarInit StarKeep CoinYellow CoinForm TrigNat FormNat UpNat.
+From SM64.Proofs.WMotRRequiresA Require BubbleNat CanKeep RedRoom RedNat CoinKeep StarInit StarKeep CoinYellow CoinForm TrigNat FormNat UpNat PoleSlot.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.
@@ -93,7 +93,7 @@ Section OBJ.
   Theorem obj_keep : keep NativeSweep.obj_sites.
   Proof using All.
     assert (E : NativeSweep.obj_sites = BubbleNat.bub_sites ++ CanKeep.can_sites ++ RedRoom.room_sites
-      ++ [(OW.REDS, 7%nat, SM64.Generated.obj_behaviors._bhv_red_coin_init)] ++ CoinKeep.coin_sites ++ StarInit.init_sites ++ StarKeep.loop_sites ++ CoinYellow.yel_sites ++ CoinForm.form_sites ++ TrigNat.trig_sites ++ FormNat.f5_sites ++ UpNat.up_sites)
+      ++ [(OW.REDS, 7%nat, SM64.Generated.obj_behaviors._bhv_red_coin_init)] ++ CoinKeep.coin_sites ++ StarInit.init_sites ++ StarKeep.loop_sites ++ CoinYellow.yel_sites ++ CoinForm.form_sites ++ TrigNat.trig_sites ++ FormNat.f5_sites ++ UpNat.up_sites ++ PoleSlot.pole_sites)
       by reflexivity.
     rewrite E. pose proof red_par as HP20. pose proof HSafeB_snd as HSnd. pose proof form_par as HPM. pose proof mario_bhv as HMB.
     repeat apply keep_app.
@@ -109,5 +109,6 @@ Section OBJ.
     - eapply TrigNat.trig_keep; eassumption.
     - eapply FormNat.f5_keep; eassumption.
     - eapply UpNat.up_keep; eassumption.
+    - eapply PoleSlot.pole_keep5; eassumption.
   Qed.
 End OBJ.

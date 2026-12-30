@@ -1577,7 +1577,8 @@ Section HeightLinked12.
      listed slot runs (TurnTab.never_scripts, P10); counts: TurnRow.turn_counts.
      NativeObj.obj_keep proves the calls of the red coin, the hidden star, the
      cannon and the object bubble, the yellow coin's init, the formation coin's
-     loop and the hidden 1-Up trigger's.  P19, P20: a red
+     loop, the hidden 1-Up trigger's, the coin formation's loop, the 1-Up's
+     and the pole's init (no call site is left).  P19, P20: a red
      coin's init reads a script word obj_w did not pin, and its count goes to
      its parent, so obj_w has bh3_ok's word and star_par.
      P14, P15: the splash, the spawner, the two 1-Ups and the cap are there
