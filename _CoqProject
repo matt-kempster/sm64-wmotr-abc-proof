@@ -561,6 +561,7 @@ proofs/WMotRRequiresA/Unwired/SpinFree.v
 proofs/WMotRRequiresA/LidHold.v
 proofs/WMotRRequiresA/Unwired/LidCensus.v
 proofs/WMotRRequiresA/Unwired/LoadLow.v
+proofs/WMotRRequiresA/Unwired/ChildLow.v
 proofs/WMotRRequiresA/Unwired/TurnWalk.v
 proofs/WMotRRequiresA/LidPlat.v
 proofs/WMotRRequiresA/MarioHold.v
