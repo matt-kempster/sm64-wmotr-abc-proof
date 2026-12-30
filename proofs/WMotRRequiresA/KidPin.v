@@ -252,7 +252,7 @@ Section STEP.
     assert (Vp' : Mem.valid_block ms pool) by exact (Vs _ _ Hp).
     assert (LP : forall ch d v, 0 <= d -> (forall i, d <= i < d + size_chunk ch -> ~ (160 <= i < 172 \/ 312 <= i < 328 \/ 392 <= i < 396 \/ 540 <= i < 604)) ->
               Mem.load ch ms pool (ko + d) = Some v -> Mem.load ch m' pool (ko + d) = Some v).
-    { intros ch d v D N L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ Um); [ | exact L ]. intros i Hi (_ & R). apply (N (i - ko)); lia. }
+    { intros ch d v D N L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ Um); [ | exact L ]. intros i Hi. split; [ exact Vp' | ]. intros (_ & R). apply (N (i - ko)); [ lia | ]. unfold SpawnerRun.chr in R. lia. }
     assert (LO : forall ch d v, d + size_chunk ch <= 460 \/ 468 <= d -> Mem.load ch m' pool (ko + d) = Some v -> Mem.load ch mo pool (ko + d) = Some v).
     { intros ch d v D L. unfold mo. rewrite ST.pk_load by lia. exact L. }
     destruct (SR.cells_spawned ms pool k kc bsc _ Hkc (SR.sc_cells _ _ _) HF) as (Hsp & Hav).
@@ -271,8 +271,8 @@ Section STEP.
         apply LO; [ cbn [size_chunk]; lia | ]. apply LP; [ lia | cbn [size_chunk]; lia | exact L4 ].
       - apply LO; [ unfold OW.O_RTYPE; cbn [size_chunk]; lia | ]. apply LP; [ unfold OW.O_RTYPE; lia | unfold OW.O_RTYPE; cbn [size_chunk]; lia | exact L5 ].
       - apply LO; [ unfold OW.O_NCOLL; cbn [size_chunk]; lia | ]. apply LP; [ unfold OW.O_NCOLL; lia | unfold OW.O_NCOLL; cbn [size_chunk]; lia | exact L6 ].
-      - pose proof (SR.cells_parent ms pool k kc bsc _ (SR.sc_cells _ _ _) HF) as Lp. fold ko in Lp. rewrite Lp in L7.
-        replace (Mem.load Mint32 mo pool (ko + OW.O_PARENT)) with (Some (OW.slot_v pool kc)); [ exact L7 | symmetry ].
+      - pose proof (SR.cells_parent ms pool k kc bsc _ (SR.sc_cells _ _ _) HF) as Lp. fold ko in Lp.
+        exists kc. split; [ exact Hkc | ].
         apply LO; [ unfold OW.O_PARENT; cbn [size_chunk]; lia | ]. apply LP; [ unfold OW.O_PARENT; lia | unfold OW.O_PARENT; cbn [size_chunk]; lia | exact Lp ]. }
     assert (Hav' : forall a, In a OW.ANGV -> Mem.load Mint32 mo pool (k * OW.OSZ + (136 + 4 * a)) = Some (Vint Int.zero)).
     { intros a Ha. fold ko. specialize (Hav a Ha). fold ko in Hav. unfold OW.ANGV in Ha. cbn [In] in Ha.
@@ -280,7 +280,7 @@ Section STEP.
     (* mo follows ms off the child *)
     assert (Umo : Mem.unchanged_on (ObjCreate.KP pool ko) ms mo).
     { refine (Mem.unchanged_on_trans _ _ m' _ (Mem.unchanged_on_implies _ _ _ _ Um _) _).
-      - intros b z K _ (E & R). unfold ObjCreate.KP, OW.OSZ in K. lia.
+      - intros b z K Vb. split; [ exact Vb | ]. intros (E & R). unfold ObjCreate.KP, OW.OSZ in K. lia.
       - unfold mo. constructor; [ apply Ple_refl | | ].
         + intros b o kk p _ _. symmetry. apply ST.pk_perm.
         + intros b o K _. apply ST.pk_out. intros (E & R). unfold ObjCreate.KP, OW.OSZ in K. lia. }
@@ -337,7 +337,7 @@ Section STEP.
         (pb_unch pool ko m' g1 _ Nc)
         (pb_nv pool ko m' g1 _ (ST.old_ok lp pool ko m' bsc Ptrofs.zero Int.zero c_scr Lc' Ls')) scst cst Tc A1 A2 HQc).
       - apply (OW.sink_at_ext G pool m' g2 k); [ intros s _; exact (Rn s) | | exact Hsk ].
-        intros s _ _. fold ko. split; [ | split ]; symmetry; apply Q2; unfold O_POSY, RAW_OFF, OW.O_TIMER, OW.O_CMD; cbn [size_chunk]; lia.
+        intros s _ _. fold ko. split; [ | split ]; symmetry; apply Q2; first [ vm_compute; discriminate | vm_compute; reflexivity | idtac ].
       - apply (OW.flg_at_same G pool m' g2 k); [ intros s _ R; rewrite Rn in R; exact R | | exact Hfl ].
         unfold OW.flg_same. fold ko. split; [ | split ]; symmetry; apply Q2; unfold OW.O_OFLAGS; cbn [size_chunk]; lia. }
     (* off the child's two cells g2 is g1 *)
@@ -355,7 +355,7 @@ Section STEP.
     (* the real memory's own cells *)
     assert (Um' : Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool ko b z /\ ~ LsContract.gblk G UnloadObj.ws_u b) m m').
     { refine (Mem.unchanged_on_trans _ _ _ _ Uc (Mem.unchanged_on_implies _ _ _ _ Um _)).
-      intros b z (_ & K & _) _ (E & R). unfold ObjCreate.KP, OW.OSZ in K. lia. }
+      intros b z (_ & K & _) Vb. split; [ exact Vb | ]. intros (E & R). unfold ObjCreate.KP, OW.OSZ in K. lia. }
     assert (LG : forall id x ch z v, Genv.find_symbol G id = Some x -> x <> pool -> x <> la -> x <> fl -> x <> bpg ->
               ~ LsContract.gblk G UnloadObj.ws_u x -> Mem.load ch m x z = Some v -> Mem.load ch m' x z = Some v).
     { intros id x ch z v Hs N1 N2 N3 N4 N5 L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ Um'); [ | exact L ]. intros i _.
@@ -364,7 +364,7 @@ Section STEP.
       - intros [(K & _) | [K | K]]; [ exact (N1 K) | exact (N2 K) | exact (N3 K) ]. }
     assert (LO' : forall ch d, 104 <= d -> d + size_chunk ch <= OW.OSZ -> Mem.load ch m' pool (oc + d) = Mem.load ch m pool (oc + d)).
     { intros ch d D1 D2. rewrite <- (LE ch kc d Hkc (fun E => Nk (eq_sym E)) D1 D2). apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ Um Vp').
-      intros i Hi (_ & R). unfold ko, OW.OSZ in *. lia. }
+      intros i Hi. split; [ exact Vp' | ]. intros (_ & R). unfold ko, OW.OSZ in *. lia. }
     split; [ exact (Ple_trans _ _ _ Hn (Mem.unchanged_on_nextblock _ _ _ Um')) | split; [ | split ] ].
     - unfold BhvStep.cur in *.
       apply (LG _ go _ _ _ Hgo (VE _ _ _ _ Hgo Hp eq_refl) (VE _ _ _ _ Hgo Hl eq_refl) (VE _ _ _ _ Hgo Hf eq_refl) (VE _ _ _ _ Hgo Hb eq_refl)
