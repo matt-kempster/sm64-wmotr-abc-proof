@@ -2,6 +2,8 @@
 
 Can Mario break the box and take its star with less than one A press?
 
+**[Where can the +259.493 rebound come from?](docs/aim-launch.md)** A new strip on 1220 can reproduce the recorded 1585 rebound via 894 alone. Nine whole cells work with a supplied slide. On 1541, 855 projected fast visits match working positions but face −4196. Even granting a fresh aligned slide and immediate takeoff leaves them over 361 units past the target Z by air movement 16. The controller-only pickup remains open.
+
 **[Can 1220 feed a working rebound on 1585?](docs/back1585.md)** The left arch already reaches one of the eight boxes with controller inputs. Mario is braking there at +272.800. Five boxes yield calculated bounces from supplied slides. All 865,362 sampled bounces in the main sweep fall in a range where Rocq excludes a timer switch over a non-void floor under the checked motion bounds. The independent wall and distance calculation also leaves at least 49.895 units along Z to the full pickup disk. The successful supplied 1601 route passes the same backward test.
 
 **[Keeping airborne steering past update 30](docs/road-polls.md)** From a supplied slide on 1597, Mario bounces on 1591, lands on 1175 and immediately leaves at +329.543. Rocq checks eight regions where a nearby floor permits continued steering. The launch goes out of bounds. Of 2,187 alternative landing boxes, 995 pass the original timing test. Eight are on 1220. The tested flights from there rebound on 1585 but still fall at least 240.4 units short along Z of BBMaths’s inner pickup region under ordinary flight. No controller route to the star has been established.

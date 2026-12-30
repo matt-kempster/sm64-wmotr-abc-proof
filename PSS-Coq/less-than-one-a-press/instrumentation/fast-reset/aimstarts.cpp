@@ -17,7 +17,7 @@ const StartBox east{{2303,2304},{-1945,-1938},{-2732,-2731},{303,305},7900,8050}
 // Only update 40 or 41 can reach the target after a valid floor test.
 // Even granting the later update, no unwrapped endpoint differing by a
 // whole turn is accessible. Bound heading from the two ends together.
-bool reject(StartBox b,int n){
+bool reject(StartBox b,int n,int limit=16){
   Step p{b.x,b.y,b.z};
   for(int j=1;j<=n;j++){
     int lo=max(b.lo-513*j,-4384-513*(n-j));
@@ -29,7 +29,7 @@ bool reject(StartBox b,int n){
        dx=hull(dx,speed*sn(a)*.25f);dz=hull(dz,speed*cs(a)*.25f);
     }
     assert(dz.l>0);
-    if(j>16)continue;
+    if(j>limit)continue;
     pushBox(p,60,50);pushBox(p,30,24);
     for(int q=0;q<4;q++){
        p.x=p.x+dx;p.z=p.z+dz;p.y=p.y+max(-18.75f,1.f-j);
@@ -97,7 +97,45 @@ void verify(const string& dir){
       assert(cnt==(i?143051:41));
    }
 }
+// Enclose slide303 for the entire fast return interval. Use all
+// normalized side controls and independently grant the full loss
+// interval. Keep the two rounded operations in the normalization.
+void first1541(){
+   auto mul=[](I a,I b){return hull(a*b.l,a*b.h);};
+   auto len=[&](I x,I z){
+       assert(x.h<0&&z.l>0);
+       I d=mul(x,x)+mul(z,z);return I(sqrtf(d.l),sqrtf(d.h));
+   };
+   auto div=[](I a,I b){
+       assert(b.l>0);
+       return hull({a.l/b.l,a.h/b.l},{a.l/b.h,a.h/b.h});
+   };
+   auto &t=ts[1541];
+   float g=10.f*sqrtf(t.x*t.x+t.z*t.z);
+   for(int i=0;i<8;i++)for(int j=0;j<64;j++){
+       I v(296.5f+i*.125f,296.5f+(i+1)*.125f);
+       I side(-1.f+j/32.f,-1.f+(j+1)/32.f);
+       I u=v*sn(-4196),w=v*cs(-4196),n=len(u,w);
+       u=u+mul(w,side)*.05f;
+       w=w-mul(u,side)*.05f;
+       I d=len(u,w),loss(.9399f,1.00001f);
+       I x=mul(div(mul(u,n),d)+g*sn(t.ang),loss);
+       I z=mul(div(mul(w,n),d)+g*cs(t.ang),loss);
+       I speed=len(x,z),dx=x*.25f*t.y,dz=z*.25f*t.y;
+       assert(speed.l>=272&&speed.h<=304);
+       assert(dx.l>=-36&&dx.h<=-21&&dz.l>=55&&dz.h<=75);
+   }
+}
 int main(int argc,char**argv){
    assert(argc==2);setup();verify(argv[1]);barrier(-2200,-497);barrier(-700,3000);
    for(auto b:{west,east})for(int n:{40,41})assert(reject(b,n));
+   // Grant all 855 fast 1541 matches an aligned fresh slide.
+   first1541();
+   Step s{{1476-36,1477-21},{-1943,-1942},{-2789+55,-2783+75}};
+   pushBox(s,30,24);pushBox(s,60,50);
+   printf("new release ");s.show();puts("");
+   for(int v=272;v<=300;v+=4){
+       StartBox near{s.x,s.y,s.z,{float(v),float(v+4)},-4708,-3684};
+       assert(reject(near,40,16));
+   }
 }

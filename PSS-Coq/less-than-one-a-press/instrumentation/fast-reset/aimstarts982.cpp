@@ -22,6 +22,7 @@ struct Item{
 };
 using Counts=map<string,Item>;
 Counts total;
+vector<string> nearby1541;
 void aim(int b,const vector<Seed>& rows){
     constexpr double required=291.2647399902344;
     #pragma omp parallel
@@ -69,6 +70,12 @@ void aim(int b,const vector<Seed>& rows){
                     break;
                 }
                 if(m.s>0){count("positive",-dist);count("nine-positive",-nine);}
+                if(m.x>=1469&&m.x<1489&&m.z> -2789&&m.z<= -2783){
+                    ostringstream line;
+                    line<<setprecision(12)<<b<<","<<r.batch<<","<<r.id<<","<<t<<","<<m.x<<","<<m.y<<","<<m.z<<","<<m.s<<","<<m.a<<","<<m.f;
+                    #pragma omp critical
+                    nearby1541.push_back(line.str());
+                }
                 count("nine-either",-nine);
                 if(m.f!=1220)continue;
                 count("floor",-dist);count("nine-floor",-nine);
@@ -93,7 +100,7 @@ void aim(int b,const vector<Seed>& rows){
     cerr<<b<<" "<<rows.size()<<endl;
 }
 int main(int argc,char** argv){
-    assert(argc==2);init();
+    assert(argc==2||argc==3);init();
     string dir=argv[1],line;
     ifstream g(dir+"/pinReturn.pads");
     while(getline(g,line)){
@@ -109,6 +116,11 @@ int main(int argc,char** argv){
     aim(4,walks("../sweep1184/east-seeds",0));
     aim(5,walks("../sweep1184/tune-seeds",0));
     assert(total.at("replay-drop").n==22);
+    if(argc==3){
+        sort(nearby1541.begin(),nearby1541.end());
+        ofstream out(argv[2]);assert(out);
+        for(auto& r:nearby1541)out<<r<<'\n';
+    }
     cout<<"test,rows,max_score,bank,batch,id,sample,x,y,z,speed,yaw,floor,tile\n";
     for(auto& [name,a]:total)cout<<name<<","<<a.n<<","<<setprecision(12)<<a.best<<","<<a.record<<"\n";
 }

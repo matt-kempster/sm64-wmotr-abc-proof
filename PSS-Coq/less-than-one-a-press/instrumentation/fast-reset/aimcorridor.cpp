@@ -99,7 +99,16 @@ void scan(int stride){
     }
 }
 
-void grounded(int stride,const char *dest){
+void grounded(int stride,const char *dest,const char *cover){
+    set<tuple<int,int,int>> kept;
+    if(cover){
+        ifstream in(cover);string row;assert(in&&getline(in,row));
+        while(getline(in,row)){
+            replace(row.begin(),row.end(),',',' ');istringstream s(row);
+            int q,f,z,l,h;assert(s>>q>>f>>z>>l>>h);
+            for(int x=l;x<=h;x++)kept.insert({f,x,z});
+        }
+    }
     ofstream lines(dest);assert(lines);
     lines<<"start,edge,quarter,z,x_low,x_high,count\n";
     map<tuple<int,int,int,int>,vector<int>> runs;
@@ -115,6 +124,7 @@ void grounded(int stride,const char *dest){
         Contacts c;Exit out;
         if(!roll(e,motion,c,out))continue;
         tests++;if(fly(out.end)!=3)continue;
+        if(cover)assert(kept.count({out.edge,int(out.preX),int(out.preZ)}));
         auto k=make_tuple(id,out.edge,out.q);
         if(!hits[k].n){
             printf("example from %d through %d q%d %.9g %.9g %.9g (%s) ",id,out.edge,out.q,x,h,z,c.list(true).c_str());
@@ -219,10 +229,71 @@ void shift(){
     for(auto &[k,v]:by){auto [first,last,q]=k;printf("shifted %d %d q%d",first,last,q);v.show();puts("");}
 }
 
+// One concrete example per last-support query if possible. A fresh,
+// clear landing is preferable to a bare last-quarter example.
+void witnesses(const char*cover,const char*dest){
+    ifstream in(cover);ofstream result(dest);string row;
+    assert(in&&result&&getline(in,row));
+    result<<"floor,ix,iz,last_only_or_better,clear_fresh,x,z,exit_x,exit_y,exit_z\n"<<setprecision(10);
+    while(getline(in,row)){
+        replace(row.begin(),row.end(),',',' ');istringstream s(row);
+        int q,f,z,l,h;assert(s>>q>>f>>z>>l>>h);
+        if(f==1584)continue; // Separate mandatory wall and floor test
+        assert(q==2&&(f==1220||f==1541));
+        for(int x=l;x<=h;x++){
+            float u=0,v=0;M air{};bool seen=false,clear=false;
+            for(int i=0;i<32&&!clear;i++)for(int j=0;j<32&&!clear;j++){
+                float a=x+i/32.f,b=z-j/32.f;
+                M p;if(last(f,a,b,p)!=4)continue;
+                Entry e{};Contacts c;Exit out;
+                clear=startPoint(f,a,b,e)&&e.airClear&&!e.prior.size&&
+                      roll(e,motion,c,out)&&out.q==1&&fly(out.end)==3;
+                if(!seen||clear){seen=true;u=a;v=b;air=p;}
+            }
+            result<<f<<','<<x<<','<<z<<','<<seen<<','<<clear;
+            if(seen)result<<','<<u<<','<<v<<','<<air.x<<','<<air.y<<','<<air.z;
+            else result<<",,,,,";
+            result<<'\n';
+        }
+    }
+}
+void returns(const char *src,const char *dest){
+    ifstream in(src);ofstream result(dest);string line;
+    assert(in&&result);
+    result<<"bank,batch,id,sample,x,y,z,speed,yaw,floor,same_position,unchanged_slide\n";
+    while(getline(in,line)){
+        result<<line;
+        replace(line.begin(),line.end(),',',' ');istringstream s(line);
+        int b,k,i,t;M m;
+        assert(s>>b>>k>>i>>t>>m.x>>m.y>>m.z>>m.s>>m.a>>m.f);
+        Entry e{};Contacts c;Exit out;
+        bool ok=startPoint(m.f,m.x,m.z,e)&&e.airClear&&!e.prior.size&&e.input.y==m.y;
+        bool same=ok&&roll(e,motion,c,out)&&out.q==1&&fly(out.end)==3;
+        bool actual=false;
+        if(ok&&m.s>0){
+            auto slide=slide303(m,-3376,1.f);
+            if(roll(e,slide,c,out)){
+                Air r{out.end};
+                for(int n=1;n<=40;n++){
+                    int u=r.test(n<=18?13344:11760);
+                    if(u==1)continue;
+                    actual=u==2&&n==40&&r.m.f==1585&&r.m.x==a[40].x&&r.m.y==a[40].y&&
+                           r.m.z==a[40].z&&r.m.a==a[40].a&&r.m.s==a[40].s;
+                    break;
+                }
+            }
+        }
+        result<<','<<same<<','<<actual<<'\n';
+    }
+}
 int main(int argc,char**argv){
-    assert(argc==3||argc==4);
+    if(argc==5&&string(argv[2])=="returns"){
+        setup();indexCeilings();load(argv[1]);reference();returns(argv[3],argv[4]);return 0;
+    }
+    assert(argc>=3&&argc<=6);
     setup();indexCeilings();load(argv[1]);reference();backwardSupport();
-    scan(2);grounded(2,argv[2]);shift();
-    if(argc==4 && string(argv[3])=="dense")
+    scan(2);grounded(2,argv[2],argc>=5?argv[4]:nullptr);shift();
+    if(argc==6)witnesses(argv[4],argv[5]);
+    if(argc>=4 && string(argv[3])=="dense")
         for(int x=1470;x<=1472;x++)for(int z=-2787;z<=-2783;z++)if(ts[1220].contains(x,z))denseCell(x,z);
 }
