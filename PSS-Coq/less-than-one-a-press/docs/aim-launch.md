@@ -1,5 +1,7 @@
 # Where can the +259.493 rebound on 1585 come from?
 
+**Follow-up.** [Earlier steering into 1541 and 1220](aim-boxes.md) confirms both finishes with JP inputs after a supplied rebound and checks all 855 projected visits from 982 in JP. The results below describe the original calculator search.
+
 **There is a second way in.** Mario can begin the fresh butt slide on **1220** and leave in the first quarter, touching only wall **894**. In the calculator he reaches the same first rebound as the [JP pickup from a supplied 1601 start](../instrumentation/fast-reset/spent1541_jp.md). The old line starts on 1541, hits both 894 and 1050 and leaves in its second quarter. We still need a controller history that brings the right movement state to one of these launches.
 
 The target after the bounce is X −6819, Y −4155.064453125, Z −497.40478515625, speed +259.492950439453125, facing −4384, vertical speed +37.5, first bounce spent, timer 40. The recorded continuation [reaches the pickup region](back1585.md). Merely reaching that floor at the right speed would not establish the continuation.

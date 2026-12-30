@@ -286,6 +286,7 @@ void returns(const char *src,const char *dest){
         result<<','<<same<<','<<actual<<'\n';
     }
 }
+#ifndef PSS_AIMCORRIDOR_LIBRARY
 int main(int argc,char**argv){
     if(argc==5&&string(argv[2])=="returns"){
         setup();indexCeilings();load(argv[1]);reference();returns(argv[3],argv[4]);return 0;
@@ -296,4 +297,6 @@ int main(int argc,char**argv){
     if(argc==6)witnesses(argv[4],argv[5]);
     if(argc>=4 && string(argv[3])=="dense")
         for(int x=1470;x<=1472;x++)for(int z=-2787;z<=-2783;z++)if(ts[1220].contains(x,z))denseCell(x,z);
+    return 0;
 }
+#endif

@@ -171,4 +171,9 @@ proofs/Back1585.v
 proofs/AimLaunch.v
 proofs/DeckFloor.v
 proofs/DeckPound.v
+proofs/AimWalls.v
+proofs/AimTurns.v
+proofs/AimAir.v
+proofs/AimVisitData.v
+proofs/AimBoxes.v
 proofs/MainTheorem.v
