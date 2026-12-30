@@ -5,14 +5,12 @@ From Flocq Require Import Binary Bits Defs Raux Zaux Generic_fmt FLT Float_prop 
 From SM64.Proofs Require Import HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require Import HeightFloatSteps FloorBound PoleFloat SurfFloat SurfNy WallProj.
 From SM64.Proofs.WMotRRequiresA Require FloorList.
+From SM64.Proofs.WMotRRequiresA Require SurfFull.
 Local Open Scope R_scope.
+Notation orig := SurfFull.orig.
 Local Notation R2 := (Binary.B2R 24 128).
 Local Notation F32 := (Binary.is_finite 24 128).
 #[local] Transparent Float32.add Float32.mul Float32.div Float32.neg Float.cmp Float.compare Float32.sqrt.
-
-(* originOffset as read_surface_data computes it *)
-Definition orig (x y z : Z) (nx ny nz : float32) : float32 :=
-  Float32.neg (Float32.add (Float32.add (Float32.mul nx (si x)) (Float32.mul ny (si y))) (Float32.mul nz (si z))).
 
 Notation BIG := (IZR 1152921504606846976).
 Lemma lt_big : forall x, Rabs x <= BIG -> Rlt_bool (Rabs x) (bpow radix2 128) = true.
@@ -74,7 +72,7 @@ Proof.
   assert (Iq : rnd q = q).
   { destruct (mul_v ny (si y) Fn Fy) as (_ & W); [ rewrite Vy; exact Bq | ]. rewrite Vy in W. change (rnd (R2 ny * IZR y)) with q in W. rewrite <- W. exact (rnd_R2 _). }
   assert (RO : F32 (orig x y z nx ny nz) = true /\ R2 (orig x y z nx ny nz) = - q).
-  { unfold orig. destruct (V x Hx) as (F1 & _). destruct (V z Hz) as (F3 & _).
+  { unfold SurfFull.orig. destruct (V x Hx) as (F1 & _). destruct (V z Hz) as (F3 & _).
     destruct (mul_0 _ _ Fx F1 (or_introl Zx)) as (G1 & W1). destruct (mul_0 _ _ Fz F3 (or_introl Zz)) as (G3 & W3).
     destruct (mul_v ny (si y) Fn Fy) as (G2 & W2); [ rewrite Vy; exact Bq | ]. rewrite Vy in W2. change (rnd (R2 ny * IZR y)) with q in W2.
     destruct (add_v _ _ G1 G2) as (G4 & W4); [ rewrite W1, W2, Rplus_0_l, Iq; exact Bq | ]. rewrite W1, W2, Rplus_0_l, Iq in W4.

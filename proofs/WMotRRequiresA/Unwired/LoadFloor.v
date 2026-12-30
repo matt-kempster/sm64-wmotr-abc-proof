@@ -17,7 +17,7 @@ Definition RCH : Z := Z.max (Z.max (rch 0) (rch 1)) (Z.max (rch 2) (rch 3)).
 Definition met (X Z : int) (t : vx) : Prop :=
   let r := Int.repr in edge_ok X Z (r (tx1 t)) (r (tz1 t)) (r (tx2 t)) (r (tz2 t)) = true
   /\ edge_ok X Z (r (tx2 t)) (r (tz2 t)) (r (tx3 t)) (r (tz3 t)) = true /\ edge_ok X Z (r (tx3 t)) (r (tz3 t)) (r (tx1 t)) (r (tz1 t)) = true.
-Definition hgt (X Z : int) (t : vx) : float32 := plane_h X Z (nmx t) (nmy t) (nmz t) (FlatHit.orig (tx1 t) (ty1 t) (tz1 t) (nmx t) (nmy t) (nmz t)).
+Definition hgt (X Z : int) (t : vx) : float32 := plane_h X Z (nmx t) (nmy t) (nmz t) (orig (tx1 t) (ty1 t) (tz1 t) (nmx t) (nmy t) (nmz t)).
 
 Lemma met_box : forall X Z t M, Z.abs (Int.signed X) <= 32768 -> Z.abs (Int.signed Z) <= 32768 -> 0 <= M <= 1000 ->
   (forall a, a = tx1 t \/ a = tx2 t \/ a = tx3 t -> Z.abs a <= 15000) -> (forall a, a = tz1 t \/ a = tz2 t \/ a = tz3 t -> Z.abs a <= 15000) ->

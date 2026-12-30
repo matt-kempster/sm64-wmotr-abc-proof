@@ -75,10 +75,9 @@ Record adds (Tv : vx -> Prop) (m m' : mem) (a a' : Z) : Prop := {
 Lemma tri_ext : forall m m' i t f, (forall ch d, 6 <= d -> d + size_chunk ch <= 44 -> Mem.load ch m' P (S0 + 48 * i + d) = Mem.load ch m P (S0 + 48 * i + d)) ->
   forall f', Mem.load Mint8signed m' P (S0 + 48 * i + 4) = Some f' -> triP m i t f -> triP m' i t f'.
 Proof.
-  intros m m' i t f K f' Lf [A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 (l & h & Q1 & Q2 & Q3) _ (oo & Q4)]. unfold wd in *.
+  intros m m' i t f K f' Lf [A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 (l & h & Q1 & Q2 & Q3) _ Q4]. unfold wd in *.
   constructor; unfold wd; try (rewrite K by (cbn [size_chunk]; lia); assumption); try assumption.
   - exists l, h. rewrite !K by (cbn [size_chunk]; lia). exact (conj Q1 (conj Q2 Q3)).
-  - exists oo. rewrite K by (cbn [size_chunk]; lia). exact Q4.
 Qed.
 Lemma tri_same : forall m m' i t f, (forall ch d, 4 <= d -> d + size_chunk ch <= 44 -> Mem.load ch m' P (S0 + 48 * i + d) = Mem.load ch m P (S0 + 48 * i + d)) ->
   triP m i t f -> triP m' i t f.

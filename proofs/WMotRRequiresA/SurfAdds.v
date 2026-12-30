@@ -270,7 +270,7 @@ Proof.
       { split; [ exact Nt | ]. exists k. destruct Ek3 as (<- & <- & <-). destruct (nears_s16 c tr Hc Hr Nt) as ((S1' & S2' & S3') & (S4' & S5' & S6') & (S7' & S8' & S9')).
         split; [ lia | split; [ exact (HUk _ _ _ _ K1 S1' S2' S3' V1) | split; [ exact (HUk _ _ _ _ K2 S4' S5' S6' V2) | exact (HUk _ _ _ _ K3 S7' S8' S9' V3) ] ] ]. }
       clear V1 V2 V3 HUk Ek3. pose proof (t_fl _ _ _ _ _ _ TR) as Lfl.
-      destruct TR as [R1' R2' R3' R4' R5' R6' R7' R8' R9' R10' R11' R12' R13' (l & h & L6 & L8 & Rlh) _ (oof & L40)]. unfold wd in *.
+      destruct TR as [R1' R2' R3' R4' R5' R6' R7' R8' R9' R10' R11' R12' R13' (l & h & L6 & L8 & Rlh) _ L40]. unfold wd in *.
       pose proof (lay no so LY) as Hl. unfold obj in *. assert (F5 : fr (fun b z => rng bsa 0 4 b z \/ rng P (S0 + 48 * a1) 48 b z \/ none b z) mk m2).
       { eapply fr_chain; [ exact Ch | ]. intros ? ? ? ? i [(-> & -> & -> & _) | (-> & I1 & I2)] Hi; [ left | right; left ]; (split; [ reflexivity | cbn [size_chunk] in Hi; lia ]). }
       assert (LO2 : Mem.load Mint32 m2 bco 0 = Some (Vptr Ob oo)).
@@ -290,9 +290,9 @@ Proof.
       assert (AA : addsP (TU c nt sh) mk m3 a1 (a1 + 1)).
       { eapply (surf_add none mk mq m3 _ _ n1 a1 c tr (TU c nt sh) none_apart ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) (Hc 0 ltac:(lia)) (Hc 2 ltac:(lia)) Hr Ls F6 SPk HT Nt);
           [ | exact EV2 ].
-        constructor; unfold wd; unfold fl8; cbv iota; try kk; [ exact R13' | | exists oof; kk ].
+        constructor; unfold wd; unfold fl8; cbv iota; try kk; [ exact R13' | ].
         exists l, h. split; [ kk | split; [ kk | exact Rlh ] ]. }
-      repeat match goal with K : Mem.load _ _ _ _ = Some ?v |- _ => lazymatch v with context [tr] => clear K | context [l] => clear K | context [h] => clear K | context [oof] => clear K end end.
+      repeat match goal with K : Mem.load _ _ _ _ = Some ?v |- _ => lazymatch v with context [tr] => clear K | context [l] => clear K | context [h] => clear K end end.
       clear R13' Rlh HT Nt.
       assert (G2 : exists n2, grew none mk m3 n1 n2 a1 (a1 + 1) (Vptr Ob oo) c).
       { eapply (surf_step none mk mq m3 _ _ n1 a1 c (Vptr Ob oo) none_apart ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) (Hc 0 ltac:(lia)) (Hc 2 ltac:(lia)) Hr Ls F6);

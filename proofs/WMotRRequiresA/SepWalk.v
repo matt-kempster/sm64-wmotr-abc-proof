@@ -40,7 +40,7 @@ Proof.
   assert (EU : Ptrofs.unsigned (Ptrofs.repr (Ptrofs.unsigned so + 48 * i)) = Ptrofs.unsigned so + 48 * i) by (apply Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; lia).
   revert EU. generalize (Ptrofs.repr (Ptrofs.unsigned so + 48 * i)) as p. intros p EU b0 o E. inversion E; subst b0 o. clear E. rewrite EU.
   split; [ change Ptrofs.max_unsigned with 4294967295; lia | ].
-  destruct T as [A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 _ (l & h & Q1 & Q2 & Ql & Qh & Q3) Q4 (oo & Q5)]. unfold wd in *.
+  destruct T as [A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 _ (l & h & Q1 & Q2 & Ql & Qh & Q3) Q4 Q5]. unfold wd in *.
   unfold WallOff.rd_wf. rewrite !CM.load_eq. rewrite A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, Q1, Q2, Q4, Q5. unfold fl8.
   eexists. split; [ reflexivity | ]. unfold WallOff.rej. cbn [WallOff.w_hi WallOff.w_lo].
   assert (Hh : -20000 - 460 <= h + 5 <= c 1 + 6 + 224 * c 3) by (unfold nears, near in N; lia).
