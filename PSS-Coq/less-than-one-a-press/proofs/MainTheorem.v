@@ -60,6 +60,7 @@ From PSS.Proofs Require Import ClimbRoad.
 From PSS.Proofs Require Import ClimbPeak.
 From PSS.Proofs Require Import ClimbLedge.
 From PSS.Proofs Require Import RailApproach.
+From PSS.Proofs Require Import Seam770.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -268,6 +269,7 @@ Theorem pss_speed_boundary :
   ClimbPeak.boundary /\
   ClimbLedge.boundary /\
   RailApproach.boundary /\
+  Seam770.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -408,6 +410,7 @@ Proof.
   split; [exact climb_peak_checked|].
   split; [exact climb_ledge_checked|].
   split; [exact rail_approach_checked|].
+  split; [exact seam770_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].

@@ -200,4 +200,5 @@ proofs/ClimbRoad.v
 proofs/ClimbPeak.v
 proofs/ClimbLedge.v
 proofs/RailApproach.v
+proofs/Seam770.v
 proofs/MainTheorem.v
