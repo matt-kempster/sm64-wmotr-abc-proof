@@ -313,14 +313,14 @@ Lemma lid_op : forall st l st', In st vm_tab -> v_s st = S0 -> succs st = Some l
 Proof using Type. intros st l st' I E Hs Hin. exact (proj1 (lo_at st l st' I E Hs Hin)). Qed.
 Theorem lid_run : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BhvStep.BS.f_cur_obj_update) [] t m' vr -> Pobjc m0 -> Vo m0 st0 -> cur m0 -> X m0 ->
   (exists rs, OW.rings m0 pool la = Some rs /\ In k0 (nth 9 rs [])) ->
-  (forall m, SurfXf.fr (SlotUpd.PRg pool k0) m0 m -> MarioCouV.tm0 pool k0 m0 m -> PI (v_i st0) m) ->
+  (forall m, SurfXf.fr (SlotUpd.PRg pool k0) m0 m -> SlotUpd.act_kept pool k0 m0 m -> PI (v_i st0) m) ->
   Pobjc m' /\ Y m'.
 Proof using All.
   intros t m' vr Ev HP V C HX (rs & Rr & R9) Ini.
   assert (Va : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b) by (intros id b S; exact (ObjInv.sym_valid lp bm bc oc0 SafeB m0 id b HP S)).
   destruct (MarioCouV.slot_run_t lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 S0 IJ XJ ij_cu xj_pf (fun i m H => proj1 (proj2 (proj1 (proj2 H)))) ij_bw lid_op ij_rows
     m0 t m' vr st0 Ev I0 E0 V C Va) as (st' & bF & le & m3 & t3 & le3 & m6 & out & I' & E' & HI & V' & XT & NF & RF & Xt & PV).
-  { intros m R _ Pm T0. split; [ exact (Ini m R T0) | split; [ | split; [ exact (fun h => h) | intros A B; lia ] ] ]. apply (jt_pre m HP V HX); [ exact (proj1 R) | | exact Pm ].
+  { intros m R Ak Pm _. split; [ exact (Ini m R Ak) | split; [ | split; [ exact (fun h => h) | intros A B; lia ] ] ]. apply (jt_pre m HP V HX); [ exact (proj1 R) | | exact Pm ].
     apply (SurfXf.fr_keep _ _ _ _ _ _ _ R C). intros i _ (Eb & _). exact (jpg (eq_sym Eb)). }
   destruct HI as (PXi & J3 & Lo).
   destruct (jt_tail m3 st' le t3 le3 m6 out J3 Lo I' E' V' Xt XT) as (V6 & P6 & g & HG & U6).
