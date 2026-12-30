@@ -41,6 +41,7 @@ From PSS.Proofs Require Import AirLead.
 From PSS.Proofs Require Import Supported1597.
 From PSS.Proofs Require Import Layers.
 From PSS.Proofs Require Import Edge1591.
+From PSS.Proofs Require Import Turn1591.
 From PSS.Proofs Require Import StairAgain.
 From PSS.Proofs Require Import Deep1599.
 From PSS.Proofs Require Import BoxStar.
@@ -209,6 +210,7 @@ End T11Cost.
 Theorem pss_speed_boundary :
   Layers.boundary /\
   Edge1591.boundary /\
+  Turn1591.boundary /\
   StairAgain.boundary /\
   Deep1599.boundary /\
   Supported1597.boundary /\
@@ -332,6 +334,7 @@ Theorem pss_speed_boundary :
 Proof.
   split; [exact layers_checked|].
   split; [exact edge_1591_checked|].
+  split; [exact turn_1591_checked|].
   split; [exact stair_again_checked|].
   split; [exact deep_1599_checked|].
   split; [exact supported_1597_checked|].
