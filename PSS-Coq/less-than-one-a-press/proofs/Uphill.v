@@ -50,7 +50,8 @@ Definition check d arc dirs id :=
       match nth_error dirs (RoryCosine.bin a) with
       | Some (Init_float32 sx,Init_float32 cz) =>
         let gx:=Float32.mul gain sx in let gz:=Float32.mul gain cz in
-        if id=?1409 then FrontData.same gx (word 3193320837) &&
+        if id=?1412 then FrontData.same gz (word 1069205018)
+        else if id=?1409 then FrontData.same gx (word 3193320837) &&
             Float32.cmp Clt gx (Float32.div (single_int (-1)) (single_int 5))
         else
           let v:=LipBound.apply_loss (single_int (-4)) gz Oblique982.base in
@@ -64,7 +65,7 @@ Definition check d arc dirs id :=
  | _ => false end.
 Definition geometry d arc table :=
  let dirs:=T11Facing.dirs table in
- forallb (check d arc dirs) (1409::floors) &&
+ forallb (check d arc dirs) (1412::1409::floors) &&
  match EastTurn.yaw d arc 758, EastTurn.yaw d arc 770,
        nth_error dirs (RoryCosine.bin 32768) with
  | Some a, Some b, Some (Init_float32 sx,Init_float32 cz) =>
@@ -194,11 +195,115 @@ Proof.
  clear - B F D E. nra.
 Qed.
 
+(** The positive signed glancing test, conditional on the last upper
+    quarter-step contact. Its return constant and both inclusive bounds
+    are checked in the generated ground-step functions by EastTurn. *)
+Local Open Scope Z_scope.
+Definition gap (a : Z) := Int.signed (Int.sign_ext 16 (Int.repr (-18872-a))).
+Definition glances a := 10922 <= gap a <= 21845.
+Definition angles :=
+ EastTurn.JP.code=true /\ EastTurn.US.code=true /\
+ EastTurn.yaw EarlyGround.jp (gvar_init jp_math_util.v_gArctanTable) 1067=Some (-18872) /\
+ EastTurn.yaw EarlyGround.us (gvar_init us_math_util.v_gArctanTable) 1067=Some (-18872) /\
+ gap 24803=21861 /\ gap 25315=21349 /\ ~ glances 24803 /\ glances 25315.
+Lemma angles_ok : angles.
+Proof.
+ assert (A:gap 24803=21861) by (vm_compute;reflexivity).
+ assert (B:gap 25315=21349) by (vm_compute;reflexivity).
+ unfold angles. do 4 (split;[vm_compute;reflexivity|]).
+ unfold glances. rewrite A,B. lia.
+Qed.
+
+(** The third hit reaches floor 1412 briefly. Enclose the next post-slope
+    Z component in a whole rectangle of incoming vectors. Positions, floor
+    admission and any later wall corrections are separate questions. *)
+Local Open Scope R_scope.
+Definition lipZ := word 1069205018.
+Definition lip_box x z := finite32 x /\ finite32 z /\
+ -15/10<=real32 x<= -12/10 /\ -7/10<=real32 z<=0.
+
+Lemma turn_lip x z m t f : lip_box x z -> O.stick m t f ->
+ let a:=O.rot x z m t in let b:=PinShift.second x z m t in
+ finite32 b /\ -8/10<=real32 b<=1/10 /\
+ 0<real32 (speed32 x z)<=174/100 /\ 103/100<=real32 (speed32 a b).
+Proof.
+ intros [X [Z0 [U V]]] H a b.
+ destruct (PinShift.term z m t f (7/10) H Z0 ltac:(lra) ltac:(lra)) as [I Q].
+ destruct (T.plus13 _ _ X I ltac:(lra)) as [A [_ W]].
+ change (finite32 a) in A.
+ assert (M: -155/100<=real32 a<= -115/100) by
+   (unfold a,O.rot;unfold PinShift.turn_term in *;lra).
+ destruct (PinShift.term a m t f (155/100) H A ltac:(lra) ltac:(lra)) as [J R].
+ set (d:=PinShift.turn_term a m t) in *.
+ pose proof (T.round13 (real32 z-real32 d) ltac:(lra)) as B0.
+ pose proof (Bminus_correct 24 128 eq_refl eq_refl Float32.binop_nan mode_NE z d Z0 J) as E.
+ assert (Bound:Rabs (rn (real32 z-real32 d))<huge) by (apply Rabs_lt;pose proof huge_size;lra).
+ fold rn in E. rewrite Rlt_bool_true in E by exact Bound.
+ destruct E as [G0 [F0 _]]. change (real32 b=rn (real32 z-real32 d)) in G0.
+ change (finite32 b) in F0.
+ assert (N: -8/10<=real32 b<=1/10) by lra.
+ split;[exact F0|]. split;[exact N|]. split.
+ - assert (Sx:small_speed x) by (split;[exact X|lra]).
+   assert (Sz:small_speed z) by (split;[exact Z0|lra]).
+   pose proof (PinShift.positive _ _ Sx Sz) as P.
+   destruct (C.speed_err _ _ Sx Sz) as [_ D]. unfold C.squares in D.
+   clear - P D U V. nra.
+ - assert (Sa:small_speed a) by (split;[exact A|lra]).
+   assert (Sb:small_speed b) by (split;[exact F0|lra]).
+   pose proof (PinShift.positive _ _ Sa Sb) as P.
+   destruct (C.speed_err _ _ Sa Sb) as [_ D]. unfold C.squares in D.
+   clear - P D M N. nra.
+Qed.
+
+Lemma norm_lip b old new : finite32 b -> -8/10<=real32 b<=1/10 ->
+ 0<real32 old<=174/100 -> 103/100<=real32 new ->
+ finite32 (C.normed old new b) /\ -136/100<=real32 (C.normed old new b)<=1.
+Proof.
+ intros F B H N.
+ destruct (T.mul13 b old F (C.notzero old ltac:(lra)) ltac:(nra)) as [P [_ D]].
+ set (p:=Float32.mul b old) in *.
+ assert (L:real32 new<>0) by lra.
+ set (q:=real32 p/real32 new).
+ assert (E:q*real32 new=real32 p) by (unfold q;field;assumption).
+ assert (U: -1393/1000<=real32 p<=18/100) by nra.
+ assert (K: -1359/1000<=q<=1/2) by nra.
+ pose proof (C.r10 q ltac:(lra)) as W.
+ pose proof (Bdiv_correct 24 128 eq_refl eq_refl Float32.binop_nan mode_NE p new L) as J.
+ fold rn in J. fold real32 in J. fold q in J.
+ assert (R:Rabs (rn q)<huge) by (apply Rabs_lt;pose proof huge_size;lra).
+ rewrite Rlt_bool_true in J by exact R. destruct J as [I [G _]].
+ change (real32 (C.normed old new b)=rn q) in I.
+ split;[exact (eq_trans G P)|lra].
+Qed.
+
+Definition nextZ x z m t f :=
+ let a:=O.rot x z m t in let b:=PinShift.second x z m t in
+ LipBound.apply_loss (C.normed (speed32 x z) (speed32 a b) b) lipZ (O.factor m f).
+Definition reversal := lip_box (word 3215569661) (word 3206219801) /\
+ forall x z m t f, lip_box x z -> O.stick m t f -> 9/100<real32 (nextZ x z m t f).
+Lemma reversal_ok : reversal.
+Proof.
+ split.
+ - unfold lip_box. split;[vm_compute;reflexivity|]. split;[vm_compute;reflexivity|].
+   assert (X:real32 (word 3215569661)= -11121405/8388608) by reflexivity.
+   assert (Z:real32 (word 3206219801)= -10160153/16777216) by reflexivity.
+   rewrite X,Z. lra.
+ - intros x z m t f L H.
+   destruct (turn_lip x z m t f L H) as [F [B [P N]]].
+   destruct (norm_lip _ _ _ F B P N) as [J K].
+   pose proof (O.friction _ _ _ H) as E.
+   assert (M:95/100<=real32 (O.factor m f)<=1000002/1000000) by nra.
+   assert (D:real32 lipZ=12240410/8388608) by reflexivity.
+   destruct (LipBound.after_loss _ lipZ (O.factor m f) J ltac:(lra)
+     ltac:(vm_compute;reflexivity) ltac:(lra) (C.notzero (O.factor m f) ltac:(lra)) ltac:(lra))
+     as [_ W].
+   unfold nextZ. clear - K D M W. nra.
+Qed.
 Definition boundary := source=true /\ maps=true /\ Oblique982.code=true /\ steering /\
- C.source=true /\ bend.
+ C.source=true /\ bend /\ angles /\ reversal.
 Lemma checked : boundary.
 Proof. exact (conj source_ok (conj maps_ok (conj Oblique982.code_checked
- (conj away (conj C.source_checked bend_ok))))). Qed.
+ (conj away (conj C.source_checked (conj bend_ok (conj angles_ok reversal_ok))))))). Qed.
 End Uphill.
 Theorem uphill_checked : Uphill.boundary.
 Proof. exact Uphill.checked. Qed.
