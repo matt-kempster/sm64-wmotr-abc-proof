@@ -660,6 +660,7 @@ proofs/WMotRRequiresA/BuddyEnv.v
 proofs/WMotRRequiresA/BuddyFit.v
 proofs/WMotRRequiresA/BuddyPhi.v
 proofs/WMotRRequiresA/BuddyTalk.v
+proofs/WMotRRequiresA/BuddyCut.v
 proofs/WMotRRequiresA/BuddyTurn.v
 proofs/WMotRRequiresA/EnvUnl.v
 proofs/WMotRRequiresA/EnvStage.v
