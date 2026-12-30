@@ -85,7 +85,7 @@ int main(int argc,char **argv){
             assert(y< -4424&&moved<34);
             best=max<double>(best,Z);
             printf("%d,%.9g,%.9g,%.9g,%.9g,%d,%d,%d,%.9g,%d,%d,%d,%d,%.9g,%.9g,%.9g,%.9g,%d,%d,%.3f\n",
-                i,p.input.x,p.input.y,p.input.z,p.input.s,yaw,d,e.q,e.end.s,
+                i,p.input.x,p.input.y,p.input.z,p.input.s,p.input.a,d,e.q,e.end.s,
                 a,k,b,r.t,r.m.x,r.m.y,r.m.z,r.m.s,r.m.a,moved,ceil(Z*1000)/1000);
         }
     }
