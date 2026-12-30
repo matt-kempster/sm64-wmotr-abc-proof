@@ -211,12 +211,23 @@ Proof using All.
       /\ (forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block ms x)
       /\ Ple (Mem.nextblock m) (Mem.nextblock ms)
       /\ forall m', SurfXf.fr (SpawnerRun.chr pool (k * ObjWorld.OSZ)) ms m' -> SpawnerRun.NIA lp m m' -> ObjWorld.sink_at G pool m' k -> ObjWorld.flg_at G pool m' k -> JS nb st m').
-  { intros ts ms vs Ev. pose proof (SinkTurn.xs_r lp bm pool k0 Hp Hk0 ls hd) as Xr.
-    eapply (KidPin.pin_step lp H12 bm Hbm bc oc0 SafeB Hbc (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)) (NvTab.gsv_safe lp SafeB Hsyms) bco pool bcc k0 Hco Hp Hcc Hk0 sd nb XS st
-      (ex_intro _ st (conj eq_refl Ist)) (ObjStep.xn_spawn lp bm bc oc0 SafeB _ (ObjStep.xr_spawn lp bm bc oc0 SafeB ls) pool hd k0 Hp Hk0)
-      (fun g la0 rs X Sl R => proj1 (Xr g la0 rs X Sl R))
-      (fun g g1 U HV => PostKeep.vo_un lp pool oo g g1 sd (Nat.le_0_l _) U HV) (fun g X => proj1 (proj2 X)) (SinkTurn.xs_st lp bm bc oc0 SafeB pool k0 Hp ls hd) sd_12
-      c (stand c) W0 bsc Tc Sc (kid_w c Ic) ltac:(vm_compute; intuition discriminate) Es Cl Bc Qc m mdl ts ms vs J Ev). }
+  { clear H HK. intros ts ms vs Ev. pose proof (SinkTurn.xs_r lp bm pool k0 Hp Hk0 ls hd) as Xr.
+    assert (Bw : 0 <= ObjMake.bhv_list W0 < 13 /\ ObjMake.bhv_list W0 <> 4 /\ ObjMake.bhv_list W0 <> 5 /\ ObjMake.bhv_list W0 <> 10)
+      by (assert (E6 : ObjMake.bhv_list W0 = 6) by (vm_compute; reflexivity); rewrite E6; lia).
+    assert (Gs : forall x b, mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> SafeB b)
+      by (intros x b Hx Hs; exact (NvTab.gsv_safe lp SafeB Hsyms x b (NvTab.gsv_ptr x (SpawnBodies.sb_gs_sub x Hx)) Hs)).
+    pose proof (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)) as Ss.
+    pose proof (ObjStep.xn_spawn lp bm bc oc0 SafeB _ (ObjStep.xr_spawn lp bm bc oc0 SafeB ls) pool hd k0 Hp Hk0) as Xp.
+    assert (Xc : forall g la0 rs, XS g -> Genv.find_symbol G object_list_processor._gObjectListArray = Some la0 -> ObjWorld.rings g pool la0 = Some rs -> In k0 (concat rs))
+      by (intros g la0 rs X Sl R; exact (proj1 (Xr g la0 rs X Sl R))).
+    pose proof (SinkTurn.xs_st lp bm bc oc0 SafeB pool k0 Hp ls hd) as Xt.
+    pose proof (kid_w c Ic) as Kw.
+    assert (Tt : exists s, s = st /\ In s vm_tab) by (exists st; exact (conj eq_refl Ist)).
+    assert (Hv : forall g g1, Mem.unchanged_on (fun b o => b = pool /\ oo + ObjWorld.O_CMD <= o < oo + ObjWorld.O_CMD + 40) g g1 -> BhvStep.Vo lp pool oo g sd -> BhvStep.Vo lp pool oo g1 sd)
+      by (intros g g1 U HV; exact (PostKeep.vo_un lp pool oo g g1 sd (Nat.le_0_l _) U HV)).
+    assert (Hn : forall g, XS g -> StepFree.nr9 G g) by (intros g X; exact (proj1 (proj2 X))).
+    pose proof (KidPin.pin_step lp H12 bm Hbm bc oc0 SafeB Hbc Ss Gs bco pool bcc k0 Hco Hp Hcc Hk0 sd nb XS st Tt Xp Xc Hv Hn Xt sd_12
+      c (stand c) W0 bsc Tc Sc Kw Bw Es Cl Bc Qc m mdl ts ms vs J Ev) as Z1. exact Z1. }
   destruct (SpawnerRun.rel_run lp H12 bco pool oo Hco Hoc m p px py pz mdl bsc t m' vr (SinkTurn.dw_cur lp bm bc oc0 SafeB bco pool bcc k0 Sd ls hd m D) Scr) as (k & ms & ts & Ev & Hk & (Fk & Nk) & YK).
   { intros ts ms vs Ev. destruct (PS _ _ _ Ev) as (k & E & Hk & _ & _ & _ & Va & Nx & _). exists k. exact (conj E (conj Hk (conj (Va _ _ Hp) Nx))). }
   { intros b Sb. exact (SinkTurn.ne lp _ _ _ _ Sb Hp eq_refl). }
@@ -246,18 +257,19 @@ Proof using All.
     { intros ch d v Hd L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ Fx L). intros i Hi (_ & R). lia. }
     assert (Rx : forall s, ObjWorld.runs G pool mx k s = true -> s = c).
     { intros s R. destruct (Pos.eq_dec s c) as [E | N]; [ exact E | exfalso ].
-      rewrite (SpawnOw.runs_child G pool mx k c bsc s Sc (Kx _ _ _ ltac:(right; right; unfold ObjWorld.O_CMD; cbn [size_chunk]; lia) Lc) N) in R. discriminate R. }
+      rewrite (SpawnOw.runs_child G pool mx k c bsc s Sc (Kx Mint32 ObjWorld.O_CMD _ ltac:(right; right; unfold ObjWorld.O_CMD; cbn [size_chunk]; lia) Lc) N) in R. discriminate R. }
     destruct kid_ne as (N1 & N2 & N3 & N4). destruct trg_out as (T1 & T2).
     split; [ split | ].
-    - intros s Hs _ R. rewrite (Rx s R) in *. destruct Ic as [E | [E | []]]; [ rewrite <- E; exact (Yx (eq_sym E)) | rewrite <- E in Hs; destruct (T1 Hs) ].
-    - intros R. exfalso. apply Rx in R. destruct Ic as [E | [E | []]]; congruence.
-    - intros s Hs R. rewrite (Rx s R) in *. split.
+    - intros s Hs _ R. pose proof (Rx s R) as Es. clear R Rx Kx. subst s. destruct Ic as [E | [E | []]]; [ | rewrite <- E in Hs; destruct (T1 Hs) ].
+      rewrite <- E. exact (Yx (eq_sym E)).
+    - intros R. exfalso. apply Rx in R. destruct Ic as [E | [E | []]]; [ exact (N2 (eq_trans E (eq_sym R))) | exact (N3 (eq_trans E (eq_sym R))) ].
+    - intros s Hs R. clear R Hs. split.
       + exists Int.zero. split; [ exact (Kx Mint32 140 _ ltac:(cbn [size_chunk]; lia) Z1) | apply Int.and_zero_l ].
       + intros _. split; exists Float32.zero; (split; [ apply Kx; [ cbn [size_chunk]; lia | assumption ] | reflexivity ]). }
   destruct Y as (y & Ly & By).
   assert (Lys : Mem.load Mfloat32 ms pool (k * ObjWorld.OSZ + 164) = Some (Vsingle y)).
   { pose proof (linked12_LO_object_helpers lp H12) as LO.
-    refine (SpawnerRun.so_y G (SurfVerts.Hcs lp H12) pool oo (k * ObjWorld.OSZ) Hoc ltac:(unfold ObjWorld.OSZ, ObjWorld.NSLOT in *; lia) Kc
+    refine (SpawnerRun.so_y G (LidReal.Hcs lp H12) pool oo (k * ObjWorld.OSZ) Hoc ltac:(unfold ObjWorld.OSZ, ObjWorld.NSLOT in *; lia) Kc
       (LidReal.is_fn_of lp _ _ _ LO ObjChild.dm_cp) (LidReal.is_fn_of lp _ _ _ LO ObjChild.dm_ca) (LidReal.is_fn_of lp _ _ _ LO ObjChild.dm_soo) (LidReal.is_fn_of lp _ _ _ LO ObjChild.dm_cpa) _ _ _ _ _ _ Ev _).
     rewrite (Ow Mfloat32 164 ltac:(lia) ltac:(cbn [size_chunk]; unfold ObjWorld.OSZ; lia)). exact Ly. }
   assert (Js1 : JS nb st ms).
@@ -291,7 +303,7 @@ Proof using All.
   destruct (sym_b KID ltac:(vm_compute; reflexivity)) as (b1 & S1). destruct (sym_b TRG ltac:(vm_compute; reflexivity)) as (bt & St).
   assert (Hoc : 0 <= oo /\ oo + 608 <= 4294967295) by (unfold ObjWorld.OSZ, ObjWorld.NSLOT in *; lia).
   assert (R : IST 0 m1 /\ V m1 st).
-  { refine (SpawnerRun.loop_run G (SurfVerts.Hcs lp H12) bco pool oo Hco Hoc (BuddyCalls.rad_real lp H12) (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) CoinRun.dm_rel)
+  { refine (SpawnerRun.loop_run G (LidReal.Hcs lp H12) bco pool oo Hco Hoc (BuddyCalls.rad_real lp H12) (LidReal.is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) CoinRun.dm_rel)
       (fun mx => IST 0 mx /\ V mx st) b1 bt S1 St _ _ _ _ m t m1 vr (conj I Vm) Hev).
     - intros mx ((D & _) & _). exact (SinkTurn.dw_cur lp bm bc oc0 SafeB bco pool bcc k0 Sd ls hd mx D).
     - intros mx p mdl tx my vx Ix Ex. exact (kid_step KID b1 st mx p _ _ _ mdl tx my vx (or_introl eq_refl) S1 It (fun _ => conj eq_refl (conj eq_refl eq_refl)) Ix Ex).
