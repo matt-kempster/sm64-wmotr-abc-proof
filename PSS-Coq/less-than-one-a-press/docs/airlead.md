@@ -72,7 +72,7 @@ The highest of the 1,233,412 positive drops at ≥291.264 in the survey was Y �
 
 [JP controller replays](../instrumentation/fast-reset/beforepads.md) matched all 41 selected observations with inherited A and 40 with A released. These use 28 distinct histories. One route through 1140 → 1000 → 1015 → 1199 → 1192 → 1042 → 1187 reached floor 1513 at +295.784, yaw −9043, in deceleration. A second through 1140 → 1002 → 1015 → 1199 → 1192 bypassed both groups but arrived facing +1481. Neither yielded the incoming flight. The 13,350 short controller variations per A history on seven lines include camera changes, kicks, braking and neutral controls. No fast visit in the checked region had the required heading or slide action.
 
-**Priority.** Test ordinary entry into the 19 wider groups before selecting more individual stick schedules. Work forward from actual supported takeoffs and compare height, speed and facing at the bounce. For 982, require a way to gain height or reset into a different trajectory before spending more trials on the final reflection.
+**Follow-up.** The [full-region support check](supported-1597.md) now excludes 18 of the 19 groups in the ordinary model. The one demonstrated entry is an uphill slide over the inner edge of 1597. It has no known continuation to the box or controller history from entry. For 982, require a way to gain height or reset into a different trajectory before spending more trials on the final reflection.
 
 ## Reproduction
 

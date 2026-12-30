@@ -17,6 +17,37 @@ struct Group {
     int matched=0;
 };
 vector<Group> groups;
+// Vary two full-magnitude steering directions from the one supplied
+// entry. Keep the current heading and speed within the earlier necessary
+// bounds for reaching the target after 32 subsequent air movements.
+void variations(Air start){
+    int total=0,cost=0,stopped[11]{},ok=0;
+    for(int split=1;split<10;split++)
+    for(int d=0;d<65536;d+=128)
+    for(int e=0;e<65536;e+=128){
+        Air m=start;total++;
+        bool pass=true;
+        for(int i=1;i<=10;i++){
+            int result=m.test(i<=split?d:e);
+            if(result!=1){stopped[i]++;pass=false;break;}
+            int k=32-i,b=m.m.a>0?m.m.a-65536:m.m.a;
+            int delta=max({0,b+23721,-23728-b});
+            float s=m.m.s;
+            if(delta>513*k||s<292.614f+max(-.16f*k,-1.16f*k+delta/256.f)
+                ||s>292.616f+min(2.86f*k,3.092f*k-7.f*delta/4096.f)){
+                cost++;pass=false;break;
+            }
+        }
+        if(pass&&!ok++){
+            printf("first +10 split %d dir %d then %d",split,d,e);
+            m.m.print();puts("");
+        }
+    }
+    printf("plans %d fail budget %d survive %d stopped by update",total,cost,ok);
+    for(int i=1;i<=10;i++)printf(" %d",stopped[i]);
+    puts("");
+    assert(total==cost+ok+accumulate(stopped,stopped+11,0));
+}
 // A stronger test for 1597. Invert a pair of air directions, then
 // verify exact target speed and yaw in free space after the rebound.
 // This last part deliberately does not certify position, floor or timer.
@@ -66,6 +97,7 @@ bool terminal(){
             out.end.print();printf(" air -16384 rebound");m.m.print();
             printf(" walls %s\n",c.list(true).c_str());
             printf("free space %d x %d then %d x %d: yaw %d speed %.9g height %.9g\n",count,d,32-count,e,b,t,h);
+            variations(m);
             bool stopped=false;
             for(int i=0;i<32;i++) {
                 int result=m.test(dir(i));

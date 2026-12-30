@@ -4,7 +4,7 @@ Can Mario break the box and take its star with less than one A press?
 
 **[Box-star evidence overview](docs/box-star-overview.md)** compares controller routes, pickups from supplied states, Rocq exclusions and calculator bounds. Both A histories remain open.
 
-**[Alternative first rebounds and earlier turns from 982](docs/airlead.md)** adds JP pickups from three supplied rebounds, a 33-update clock bound and a height check. The five exact-height cells fail the ordinary supported-entry calculation. Nineteen wider floor and timing groups remain open.
+**[Ordinary entry to the 19 wider rebound regions](docs/supported-1597.md)** leaves one group. A JP replay starts in a supplied uphill slide, leaves the inside edge of 1597 and rebounds on 1597. Six updates later Mario hits 1348. The calculator excludes the other 18 groups for the specified ordinary flight. The [earlier 982 search and supplied finishes](docs/airlead.md) have no controller-only connection to that entry.
 
 **[Earlier steering into 1541 and 1220](docs/aim-boxes.md)** gives 15 landing cuboids, 855 replayed visits from floor 982 and three JP pickups after a supplied rebound on 1601. The closest controller approach matches the successful Y and Z and misses X by 1/8192. It arrives in the wrong action and direction.
 

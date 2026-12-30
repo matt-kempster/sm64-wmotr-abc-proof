@@ -6,7 +6,8 @@
 From Coq Require Import List Bool ZArith Lia.
 From compcert Require Import AST Floats Integers.
 From PSS.Proofs Require Import Mesh RailGate Source EarlyGround Brake868
-  Plane32 StaticGap Headroom PinLastWall PinShift AimBoxes AirLead T11Facing.
+  Plane32 StaticGap Headroom PinLastWall PinShift AimBoxes AirLead T11Facing
+  InsideRail EastTurn SecondTurn WallOrders AirLip RorySteering.
 Import ListNotations PSSMesh.
 Module Supported1597.
 Local Open Scope Z_scope.
@@ -71,12 +72,41 @@ Definition turns dirs :=
  let '(r,v):=fold_left tick (repeat 12032 3 ++ repeat 12240 29)
       (26697,word 1134466180) in
  (r=? -23728) && (bits v=?1133661872).
+(** The next bend. A push on a triangle does not necessarily mean the
+    game selects it for the angle test. If it selects 1348 or 1349,
+    no ordinary steering schedule in this sector passes that test in
+    the first eight updates. The recorded entry also fails on nine. *)
+Definition bend d atan :=
+ EastTurn.yaw d atan 1348=Some (-9410) /\
+ EastTurn.yaw d atan 1349=Some (-9410).
+Lemma bends : bend InsideRail.jp WallOrders.jp_atan /\
+              bend InsideRail.us WallOrders.us_atan.
+Proof. split;split;vm_compute;reflexivity. Qed.
+Definition turn_budget dirs := forall a s n b v,
+ AirLip.flight (RorySteering.tick dirs) a s n b v ->
+ 26224<=a<=27167 ->
+ (n<=8 \/ (a=26697 /\ n<=9)) ->
+ b<=31314 /\ 24576<Z.abs (SecondTurn.short (-9410-b)).
+Lemma budget dirs : AirLip.result dirs -> turn_budget dirs.
+Proof.
+ intros [_ [_ [F _]]] a s n b v H P Q.
+ destruct (F _ _ _ _ _ H) as [L _].
+ unfold SecondTurn.short.
+ pose proof (Z.mod_pos_bound (-9410-b+32768) 65536 ltac:(lia)).
+ pose proof (Z.div_mod (-9410-b+32768) 65536 ltac:(lia)).
+ split;lia.
+Qed.
 Definition boundary :=
+ bend InsideRail.jp WallOrders.jp_atan /\ bend InsideRail.us WallOrders.us_atan /\
+ turn_budget T11Facing.jp /\ turn_budget T11Facing.us /\
  mesh EarlyGround.jp /\ mesh EarlyGround.us /\
  entry EarlyGround.jp T11Facing.jp=true /\ entry EarlyGround.us T11Facing.us=true /\
  turns T11Facing.jp=true /\ turns T11Facing.us=true.
 Theorem checked : boundary.
 Proof.
+ destruct AirLip.checked as [_ [_ [J U]]].
+ split;[exact (proj1 bends)|]. split;[exact (proj2 bends)|].
+ split;[exact (budget _ J)|]. split;[exact (budget _ U)|].
  split;[exact (proj1 meshes)|]. split;[exact (proj2 meshes)|].
  split;[vm_compute;reflexivity|]. split;[vm_compute;reflexivity|].
  split;vm_compute;reflexivity.

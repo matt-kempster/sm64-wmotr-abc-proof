@@ -1,0 +1,20 @@
+floor,bounce_update,subsequent_moves,cells,original_bins,remaining_flight_bins,speed_reject,early_reject,drop_or_support_reject,support_reject,open_leaves,ordinary_entry
+1597,1,32,21489,64,62,182,0,1308,9,1049,conditional JP example
+1599,1,32,42807,55,23,0,1,1762,1,0,excluded in calculator
+1601,1,30,3155,45,39,0,0,168,0,0,excluded in calculator
+1601,1,31,32671,58,52,0,0,1664,0,0,excluded in calculator
+1601,2,31,16928,54,49,0,0,784,0,0,excluded in calculator
+1602,1,30,15441,45,39,0,0,696,0,0,excluded in calculator
+1602,1,31,27747,56,26,0,0,1013,4,0,excluded in calculator
+1602,2,31,50435,53,31,3,96,1852,58,0,excluded in calculator
+1606,1,29,14770,22,0,0,0,252,0,0,excluded in calculator
+1606,1,30,31529,45,37,0,0,1152,0,0,excluded in calculator
+1606,2,30,29528,42,37,0,3,973,8,0,excluded in calculator
+1606,3,30,12237,40,35,0,29,338,5,0,excluded in calculator
+1612,1,30,11517,21,0,0,0,240,0,0,excluded in calculator
+1612,2,30,32472,40,17,0,0,919,2,0,excluded in calculator
+1612,3,30,50747,40,32,0,74,1442,48,0,excluded in calculator
+1614,3,29,21550,21,0,0,0,396,0,0,excluded in calculator
+1614,4,29,2044,19,0,0,0,63,21,0,excluded in calculator
+1615,4,29,11985,19,0,0,0,224,111,0,excluded in calculator
+1619,4,29,36198,18,0,0,0,531,526,0,excluded in calculator
