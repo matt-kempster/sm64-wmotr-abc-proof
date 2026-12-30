@@ -1,15 +1,13 @@
-Chars 0 - 36 [From~Coq~Require~Import~List~S...] 0.393 secs (0.247u,0.083s)
-Chars 37 - 73 [From~Coq~Require~Import~Bool~P...] 0.032 secs (0.03u,0.001s)
-Chars 74 - 133 [From~SM64.Proofs.WMotRRequires...] 4.373 secs (2.716u,1.196s)
-Chars 134 - 191 [From~SM64.Proofs.WMotRRequires...] 0.022 secs (0.017u,0.002s)
-Chars 192 - 213 [Import~ListNotations.] 0. secs (0.u,0.s)
-Chars 214 - 238 [Set~Printing~Depth~2000.] 0. secs (0.u,0.s)
+Chars 0 - 36 [From~Coq~Require~Import~List~S...] 0.287 secs (0.239u,0.047s)
+Chars 37 - 73 [From~Coq~Require~Import~Bool~P...] 0.033 secs (0.033u,0.s)
+Chars 74 - 133 [From~SM64.Proofs.WMotRRequires...] 3.213 secs (2.684u,0.523s)
+Chars 134 - 176 [From~SM64.Generated~Require~be...] 0. secs (0.u,0.s)
+Chars 177 - 237 [From~SM64.Proofs.WMotRRequires...] 43.436 secs (38.153u,5.263s)
+Chars 238 - 259 [Import~ListNotations.] 0. secs (0.u,0.s)
+Chars 260 - 284 [Set~Printing~Depth~2000.] 0. secs (0.u,0.s)
+Chars 352 - 476 [Definition~proved_turns~:=~~~f...] 0. secs (0.u,0.s)
      = [("bhvHidden1UpInPole"%string, 11,
          "bhv_1up_hidden_in_pole_loop"%string);
-        ("bhvHidden1UpInPoleSpawner"%string, 3,
-         "bhv_1up_hidden_in_pole_spawner_loop"%string);
-        ("bhvBobombBuddyOpensCannon"%string, 16,
-         "bhv_bobomb_buddy_loop"%string);
         ("bhv1UpWalking"%string, 10, "bhv_1up_walking_loop"%string);
         ("bhvCannonClosed"%string, 10, "load_object_collision_model"%string);
         ("bhvCannonClosed"%string, 8, "bhv_cannon_closed_loop"%string);
@@ -18,7 +16,7 @@ Chars 214 - 238 [Set~Printing~Depth~2000.] 0. secs (0.u,0.s)
         ("bhvExclamationBox"%string, 8, "bhv_exclamation_box_loop"%string);
         ("bhvMario"%string, 9, "bhv_mario_update"%string)]
      : list (string * nat * string)
-Chars 239 - 383 [Eval~vm_compute~in~~~map~sname...] 90.972 secs (89.767u,1.174s)
+Chars 477 - 618 [Eval~vm_compute~in~~~map~sname...] 92.234 secs (91.534u,0.676s)
      = [("bhvMario"%string, 7, "try_print_debug_mario_level_info"%string);
         ("bhvMario"%string, 11, "try_do_mario_debug_object_spawn"%string);
         ("bhvPoleGrabbing"%string, 9, "bhv_pole_base_loop"%string);
@@ -69,4 +67,4 @@ Chars 239 - 383 [Eval~vm_compute~in~~~map~sname...] 90.972 secs (89.767u,1.174s)
         ("bhv1Up"%string, 11, "bhv_1up_loop"%string);
         ("bhvPoleGrabbing"%string, 5, "bhv_pole_init"%string)]
      : list (string * nat * string)
-Chars 384 - 426 [Eval~vm_compute~in~map~sname~d...] 0.042 secs (0.042u,0.s)
+Chars 619 - 661 [Eval~vm_compute~in~map~sname~d...] 0.052 secs (0.052u,0.s)
