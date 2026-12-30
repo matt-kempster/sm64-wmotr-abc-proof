@@ -941,12 +941,13 @@ Section HeightLinked12.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
   Lemma HSafeB_snd : forall b, Genv.find_symbol (lp_ge lp) SM64.Generated.audio_external._sSoundRequests = Some b -> ~ SafeB b.
   Proof. intros b Hs Hb. pose proof (proj1 HSafeB_syms _ b Hs Hb) as E. vm_compute in E. discriminate E. Qed.
-  (* OPEN, THE TURNS: for TurnTab.turn_scripts but Mario's, the WHOLE update is assumed, from the
+  (* OPEN, THE TURNS: for TurnTab.turn_scripts outside MarioDryRow.done_turns, the WHOLE update is assumed, from the
      memory where cur_obj_update starts, with the invariant and the lid rule's facts there. Why not
      per native call: those facts are not known there, and the per-call rows were FALSE without
-     them. Box and lid also give ObjStep.ter_abd. The pinned scripts (ObjWorld.sink_at: splash,
-     spawner, two 1-Ups, wing cap) are here because obj_w fixes their height. Mario's own turn is
-     proved from mario_dry (MarioDryRow): without A his action code asks for no water particle.
+     them. Box and lid also give ObjStep.ter_abd. The pinned scripts (ObjWorld.sink_at:
+     spawner, two 1-Ups, wing cap) are here because obj_w fixes their height; the splash's turn is
+     proved (MarioDryRow.done_turns). Mario's own turn is proved from mario_dry (MarioDryRow):
+     without A his action code asks for no water particle.
      Counts: TurnRow.turn_counts. *)
   Hypothesis Hobj_turns : TurnRow.turns_ter lp bm bc oc0 SafeB
     /\ (mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB /\ MarioDryRow.turns_other lp bm bc oc0 SafeB).

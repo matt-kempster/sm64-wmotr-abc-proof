@@ -798,11 +798,11 @@ proofs/WMotRRequiresA/MarioSpawn.v
 proofs/WMotRRequiresA/MarioUpd.v
 proofs/WMotRRequiresA/Unwired/PfDry.v
 proofs/WMotRRequiresA/Unwired/BitSat.v
-proofs/WMotRRequiresA/Unwired/SinkSwap.v
-proofs/WMotRRequiresA/Unwired/SinkPick.v
-proofs/WMotRRequiresA/Unwired/SinkTurn.v
-proofs/WMotRRequiresA/Unwired/SplashRun.v
-proofs/WMotRRequiresA/Unwired/SplashTurn.v
+proofs/WMotRRequiresA/SinkSwap.v
+proofs/WMotRRequiresA/SinkPick.v
+proofs/WMotRRequiresA/SinkTurn.v
+proofs/WMotRRequiresA/SplashRun.v
+proofs/WMotRRequiresA/SplashTurn.v
 proofs/WMotRRequiresA/MarioDryRow.v
 proofs/WMotRRequiresA/MarioLoopJ.v
 proofs/WMotRRequiresA/MarioCall.v
