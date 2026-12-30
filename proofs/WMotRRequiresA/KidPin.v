@@ -11,7 +11,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Cen
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjOrigin ObjCopy PollKeep ClearKeep BhvStep
   ObjFamily ObjInv ObjRows ObjCensus ObjChild ObjDroplet SpawnOw SpawnNv SpawnPc FullPool UnloadObj AudioInv LsContract FfWorld UnloadRows SpawnRow StepFree FloorList
-  ObjStep ObjExit SurfXf SurfVerts NativeSpawn SinkSwap SinkTurn.
+  ObjStep ObjExit SurfXf SurfVerts NativeSpawn SinkSwap SinkTurn SpawnerRun.
 From SM64.Proofs Require SpawnBodies.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -95,10 +95,6 @@ Proof.
   - intros b o k p Hb. rewrite ST.pk_perm. exact (PB b o k p Hb).
 Qed.
 
-(* the cells of the child the caller's stores after spawn_object may change *)
-Definition chr (pool : block) (ko : Z) : SurfXf.reg := fun b z => b = pool
-  /\ (ko + 160 <= z < ko + 172 \/ ko + 312 <= z < ko + 328 \/ ko + 392 <= z < ko + 396 \/ ko + 540 <= z < ko + 604).
-
 Section STEP.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.
@@ -171,7 +167,7 @@ Section STEP.
       /\ (forall ch d, 104 <= d -> d + size_chunk ch <= OW.OSZ -> Mem.load ch ms pool (oc + d) = Mem.load ch m pool (oc + d))
       /\ (forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block ms x)
       /\ Ple (Mem.nextblock m) (Mem.nextblock ms)
-      /\ forall m', SurfXf.fr (chr pool (k * OW.OSZ)) ms m' ->
+      /\ forall m', SurfXf.fr (SpawnerRun.chr pool (k * OW.OSZ)) ms m' ->
            (forall S : block -> Prop, (forall x b, mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> S b) ->
               (forall b, BhvStep.scr_b lp b -> S b) -> SpawnNv.RC lp S m -> SpawnNv.NI S m m') ->
            OW.sink_at G pool m' k -> OW.flg_at G pool m' k -> JS m'.

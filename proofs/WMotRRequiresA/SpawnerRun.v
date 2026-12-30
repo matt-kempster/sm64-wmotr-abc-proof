@@ -1,7 +1,7 @@
 (* SpawnerRun.v -- the runs of bhvHidden1UpInPoleSpawner's native.                                                             *)
 (*   nia_so     spawn_object stores no pointer to a new block (NIA, KidPin.pin_step's premise)                                  *)
 (*   so_y       the child starts at the parent's height                                                                        *)
-(*   rel_run    spawn_object_relative: spawn_object, then stores into the child's cells KidPin.chr; the child's height by brt_y *)
+(*   rel_run    spawn_object_relative: spawn_object, then stores into the child's cells chr; the child's height by brt_y *)
 (*   loop_run   bhv_1up_hidden_in_pole_spawner_loop, for any predicate the two spawns and the deactivation keep                *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
@@ -9,7 +9,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require surface_load object_list_processor behavior_script object_helpers obj_behaviors math_util behavior_data.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2.
 From SM64.Proofs Require SpawnBodies.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjChild ObjDroplet BhvStep SpawnNv NativeBulk NativeXf CoinRun KidPin ChildLow.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjChild ObjDroplet BhvStep SpawnNv NativeBulk NativeXf CoinRun ChildLow.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts SurfTov SurfRead CtrTov LidReal.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -46,6 +46,10 @@ Proof.
     destruct (XF.so_join ge _ _ _ _ _ _ _ _ _ _ _ _ N1 N2 X1 W X2) as (ws1 & wp & w0 & wm & wb & ww & tj & Ev & -> & -> & -> & _ & _ & Run); clear X1 X2 W end.
   exists wp, w0, wm, wb, ww, tj. do 2 eexists. split; [ exact Ev | split; [ exact Run | eassumption ] ].
 Qed.
+
+(* the cells of the child the caller's stores after spawn_object may change *)
+Definition chr (pool : block) (ko : Z) : SurfXf.reg := fun b z => b = pool
+  /\ (ko + 160 <= z < ko + 172 \/ ko + 312 <= z < ko + 328 \/ ko + 392 <= z < ko + 396 \/ ko + 540 <= z < ko + 604).
 
 Section CP.
   Variable G : genv.
@@ -198,7 +202,7 @@ Section RUN.
   Hypothesis Vp : Mem.valid_block ms pool.
   Hypothesis Ls : Ple (Mem.nextblock m0) (Mem.nextblock ms).
   Definition NEW (b : block) : Prop := ~ Mem.valid_block ms b.
-  Definition KR (m : mem) : Prop := fr (fun b z => NEW b \/ KidPin.chr pool ko b z) ms m /\ NIA m0 m.
+  Definition KR (m : mem) : Prop := fr (fun b z => NEW b \/ chr pool ko b z) ms m /\ NIA m0 m.
   Lemma new_n0 : forall b, NEW b -> ~ Plt b (Mem.nextblock m0).
   Proof using Ls. intros b N H. apply N. exact (Plt_Ple_trans _ _ _ H Ls). Qed.
   Lemma ni_st : forall S m ch b z v m1, SpawnNv.NI S m0 m -> (~ Plt b (Mem.nextblock m0) \/ BhvStep.cvok S ch v) -> Mem.store ch m b z v = Some m1 -> SpawnNv.NI S m0 m1.
@@ -206,7 +210,7 @@ Section RUN.
     intros S m ch b z v m1 (C & P) Hv St. split; [ exact (SpawnNv.CV_store _ _ _ _ _ _ _ _ St Hv C) | ].
     intros b1 o k1 p Hb. rewrite <- (P b1 o k1 p Hb). split; [ exact (Mem.perm_store_2 _ _ _ _ _ _ St _ _ _ _) | exact (Mem.perm_store_1 _ _ _ _ _ _ St _ _ _ _) ].
   Qed.
-  Lemma kr_st : forall m z ch v m1, KR m -> KidPin.chr pool ko pool z -> KidPin.chr pool ko pool (z + size_chunk ch - 1) -> size_chunk ch = 4 -> NativeBulk.nptr ch v ->
+  Lemma kr_st : forall m z ch v m1, KR m -> chr pool ko pool z -> chr pool ko pool (z + size_chunk ch - 1) -> size_chunk ch = 4 -> NativeBulk.nptr ch v ->
     Mem.store ch m pool z v = Some m1 -> KR m1.
   Proof using Ls.
     intros m z ch v m1 (F & N) (_ & Z1) (_ & Z2) Sz Nv S. split.

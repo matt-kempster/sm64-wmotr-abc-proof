@@ -154,7 +154,7 @@ Section GD.
   Lemma drop1 : forall e a b le m t le' m' v, exec_stmt function_entry2 ge e le m (Ssequence a b) t le' m' (Out_return (Some v)) -> noret a = true ->
     exists le1 m1 t1, exec_stmt function_entry2 ge e le1 m1 b t1 le' m' (Out_return (Some v)).
   Proof.
-    intros e a b le m t le' m' v H N. inv H; [ do 3 eexists; eassumption | exfalso ].
+    intros e a b le m t le' m' (w & ty) H N. inv H; [ do 3 eexists; eassumption | exfalso ].
     match goal with Hb : exec_stmt _ _ _ _ _ a _ _ _ _ |- _ =>
       pose proof (proj2 (proj2 (sw_walk ge e (fun _ => True) (fun _ => True) (fun _ => False) (fun _ _ => true) (fun _ _ => true) any_call (fun _ => false)
         ltac:(intros; exact I) ltac:(intros; exact I) ltac:(intros; split; exact I) ltac:(intros; discriminate) _ _ _ _ _ _ _ _ Hb eq_refl N I I))) as Q end.
@@ -188,7 +188,7 @@ Section GD.
     assert (K : forall (IV : mem -> Prop), (forall m1 m2, (forall b lo hi, GB b lo hi m1 -> GB b lo hi m2) -> IV m1 -> IV m2) -> IV m -> IV m' /\ w = v).
     { intros IV Hiv I0.
       destruct (sw_walk ge empty_env IV (fun le => le ! obj = Some v) (fun x => x = v) (fun x _ => negb (Pos.eqb x obj)) st_ok (no_o obj ids) (is_o obj)
-        ltac:(intros id a leA mA u Hs HP _ _; apply negb_true_iff, Pos.eqb_neq in Hs; rewrite PTree.gso by congruence; exact HP)
+        ltac:(intros id a leA mA u Hs HP _ _; apply negb_true_iff, Pos.eqb_neq in Hs; cbv beta in HP |- *; rewrite PTree.gso by congruence; exact HP)
         ltac:(intros l r leA mA tA leB mB outA Hs _ Hx; apply Hiv; intros b lo hi; exact (gb_assign _ _ _ _ _ _ _ _ _ _ _ _ _ Hx Hs))
         ltac:(intros optid a al leA mA tA leB mB outA Hs HP Hx G2; unfold no_o in Hs; apply andb_prop in Hs as (Hs1 & Hs2); split;
               [ refine (Hiv _ _ _ G2); intros b lo hi; exact (gd_call _ _ 1%positive _ Hids (lv0 _) _ _ _ _ _ _ _ _ _ Hs2 Hx b lo hi)
@@ -216,17 +216,17 @@ Section GD.
     match goal with Ho : outcome_result_value ?o _ _ _ |- _ => rename Ho into Hor; destruct o as [ | | | [[w ty]|] ]; cbn in Hor; try contradiction Hor;
       try (destruct (fn_return f); try contradiction Hor; discriminate Hor) end.
     destruct Hor as (_ & Hc). unfold OW.slot_v in Hc. apply ptr_cast in Hc.
-    match goal with Hb : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => destruct (drop_n _ _ _ _ _ _ _ _ _ Dn Hb) as (le1 & m1 & t1 & H1); clear Hb end.
+    match goal with Hb : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => destruct (drop_n _ _ _ _ _ _ _ _ _ Dn Hb) as (lq & mq & tq & HR); clear Hb end.
     assert (Es : exists a, OC.sdrop n (fn_body f) = Ssequence a (OC.sdrop (S n) (fn_body f)) /\ hd_call x t g (Ssequence a Sskip) = true).
     { clear - Hd. revert Hd. generalize (fn_body f). induction n as [| n IH]; intros s Hd.
       - cbn [OC.sdrop] in *. destruct s; try discriminate Hd. exists s1. split; [ reflexivity | exact Hd ].
       - destruct s; try (exfalso; cbn in Hd; discriminate Hd). cbn [OC.sdrop] in Hd. exact (IH _ Hd). }
-    destruct Es as (a & Es & Ha). rewrite Es in H1. unfold hd_call in Ha.
+    destruct Es as (a & Es & Ha). rewrite Es in HR. unfold hd_call in Ha.
     destruct a as [| | | | | a1 a2 | | | | | | | |]; try discriminate Ha. destruct a1 as [| | | [t1'|] c al | | | | | | | | | |]; try discriminate Ha.
     destruct c as [ | | | | fid fty | | | | | | | | | ]; try discriminate Ha. destruct fty as [ | | | | | | targs tres tcc | | ]; try discriminate Ha.
     destruct a2 as [| | x1 r | | | | | | | | | | |]; try discriminate Ha. destruct r as [ | | | | | t2 ty2 | | | | | | | | ]; try discriminate Ha.
     rewrite !andb_true_iff in Ha. destruct Ha as (((E1 & E2) & E3) & E4). apply Pos.eqb_eq in E1, E2, E3, E4. subst t1' t2 fid x1.
-    apply RA.seq_inv in H1 as [(ta & lea & ma & tb & HA & HB) | (HA & _)].
+    apply RA.seq_inv in HR as [(ta & lea & ma & tb & HA & HB) | (HA & _)].
     2: { apply RA.seq_inv in HA as [(? & ? & ? & ? & _ & HA) | (HA & _)]; inv HA. }
     apply RA.seq_inv in HA as [(tc & lec & mc & td & HC & HD) | (_ & N)]; [ | destruct (N eq_refl) ].
     destruct (NV.call_inv ge [] 1%positive _ _ _ _ _ _ _ _ _ _ _ _ _ (lv0 _) eq_refl HC) as (bf & fd & va & v & S1 & S2 & _ & S3 & ->).
@@ -253,8 +253,8 @@ Section GD.
     out = Out_normal /\ le' ! SO._obj = Some ov /\ FG k m'.
   Proof.
     intros le m t le' m' out H. remember (Sloop ZB ZI) as s eqn:Es. remember empty_env as e0 eqn:Ee.
-    pose proof (OC.zbody ge pool gB Hpool HgB OC.CE Hce SO._obj k Hk SO._i OC.RAW_ARR OC.RAW_D ltac:(vm_compute; reflexivity) eq_refl ltac:(vm_compute; reflexivity)) as ZBD.
-    pose proof (OC.zinc ge SO._i) as ZIN.
+    pose proof (OC.zbody ge pool gB Hpool HgB OC.CE Hce SO._obj k Hk SO._i n_ix OC.RAW_ARR OC.RAW_D ltac:(vm_compute; reflexivity) eq_refl ltac:(vm_compute; reflexivity)) as ZBD.
+    pose proof (OC.zinc ge SO._obj SO._i n_ix) as ZIN.
     induction H; try discriminate Es; injection Es as E1 E2; subst; intros n Hi Hn Hx HG.
     - destruct (ZBD _ _ _ _ _ _ n H Hi Hn Hx) as [(_ & -> & _) | (-> & -> & -> & ->)]; [ inv H0 | ].
       inv H0. split; [ reflexivity | split; [ exact Hx | ] ]. destruct HG as [HG | HG]; [ discriminate HG | ]. replace (k * OW.OSZ + 456) with (k * OW.OSZ + 136 + 4 * 80) by lia. exact HG.
@@ -262,13 +262,13 @@ Section GD.
       destruct (ZIN _ _ _ _ _ _ n H1 Hi ltac:(lia)) as (_ & _ & ->). inv H2.
     - destruct (ZBD _ _ _ _ _ _ n H Hi Hn Hx) as [(Hn' & -> & -> & Hs) | (_ & -> & _)]; [ | inv H0 ].
       destruct (ZIN _ _ _ _ _ _ n H1 Hi ltac:(lia)) as (-> & -> & _).
-      apply (IHexec_stmt3 eq_refl eq_refl ZBD ZIN (n + 1)).
+      apply (IHexec_stmt3 eq_refl eq_refl (n + 1)).
       + apply PTree.gss.
       + lia.
       + rewrite PTree.gso by (apply not_eq_sym; exact n_ix). exact Hx.
       + right. pose proof (gb_new _ _ _ _ _ Hs) as (V1 & N1). split; [ exact V1 | ]. intros o Ho. unfold OC.RAW_D in *.
         destruct (Z_lt_le_dec o (k * OW.OSZ + 136 + 4 * n)) as [L | L]; [ | apply N1; lia ].
-        destruct HG as [-> | HG]; [ lia | ]. exact (proj2 (gb_store _ _ _ _ _ _ _ _ _ I Hs HG) o ltac:(lia)).
+        destruct HG as [-> | HG]; [ lia | ]. exact (proj2 (gb_store _ _ _ _ _ _ _ _ _ (I : nomany Mint32) Hs HG) o ltac:(lia)).
   Qed.
   End AL.
   (* the body up to the loop, the loop, the rest *)
@@ -277,37 +277,36 @@ Section GD.
   Theorem al_fresh : forall gB, Genv.find_symbol ge ObjSelf.POOL = Some pool -> Genv.find_symbol ge ObjSelf.GCO = Some gB -> ObjSelf.cext ge OC.CE ->
     gds SO._mtxf_identity -> FRS (Internal SO.f_allocate_object).
   Proof.
-    intros gB Hpool HgB Hce Hmid m vargs t0 m' vres Hev k Hk Ev. inv Hev.
+    intros gB Hpool HgB Hce Hmid m vargs t0 m' vres Hev k Hk Ev. assert (D7 : drops 7 (fn_body SO.f_allocate_object) = true) by (vm_compute; reflexivity). inv Hev.
     match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
     match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ => change (fn_vars SO.f_allocate_object) with (@nil (ident * type)) in Ha; inv Ha end.
     match goal with Hf : Mem.free_list _ _ = Some _ |- _ => cbn in Hf; injection Hf as <- end.
     match goal with Ho : outcome_result_value ?o _ _ _ |- _ => rename Ho into Hor; destruct o as [ | | | [[w ty]|] ]; cbn in Hor; try contradiction Hor; try discriminate Hor end.
     destruct Hor as (_ & Hc). unfold OW.slot_v in Hc. apply ptr_cast in Hc. subst w.
-    match goal with Hb : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => destruct (drop_n 7 _ _ _ _ _ _ _ _ ltac:(vm_compute; reflexivity) Hb) as (le1 & m1 & t1 & H1); clear Hb end.
-    rewrite al_split in H1.
-    destruct (drop1 _ _ _ _ _ _ _ _ _ H1 ltac:(vm_compute; reflexivity)) as (leX & mX & tX & HX). clear leX mX tX HX.
-    apply RA.seq_inv in H1 as [(ta & lea & ma & tb & HA & HB) | (HA & _)].
+    match goal with Hb : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => destruct (drop_n 7 _ _ _ _ _ _ _ _ D7 Hb) as (lq & mq & tq & HR); clear Hb end.
+    rewrite al_split in HR.
+    apply RA.seq_inv in HR as [(ta & lea & ma & tb & HA & HB) | (HA & _)].
     2: { exfalso. revert HA. intros HA.
       refine (proj2 (proj2 (sw_walk ge empty_env (fun _ => True) (fun _ => True) (fun _ => False) (fun _ _ => true) (fun _ _ => true) any_call (fun _ => false)
         ltac:(intros; exact I) ltac:(intros; exact I) ltac:(intros; split; exact I) ltac:(intros; discriminate) _ _ _ _ _ _ _ _ HA eq_refl _ I I))). vm_compute. reflexivity. }
     (* the object at the loop's start *)
     assert (T2 : tl_chk SO._obj [SO._mtxf_identity] OC.AR2 = true) by (vm_compute; reflexivity).
     pose proof (gds_cons _ _ Hmid gds_nil) as Hids.
-    assert (Ox : lea ! SO._obj = le1 ! SO._obj).
-    { exact (proj1 (proj2 (sw_walk ge empty_env (fun _ => True) (fun le => le ! SO._obj = le1 ! SO._obj) (fun _ => True) (fun x _ => negb (Pos.eqb x SO._obj)) (fun _ _ => true) (fun _ _ _ => false) (fun _ => true)
-        ltac:(intros id a leA mA u Hs HP _ _; apply negb_true_iff, Pos.eqb_neq in Hs; rewrite PTree.gso by congruence; exact HP)
+    assert (Ox : lea ! SO._obj = lq ! SO._obj).
+    { exact (proj1 (proj2 (sw_walk ge empty_env (fun _ => True) (fun le => le ! SO._obj = lq ! SO._obj) (fun _ => True) (fun x _ => negb (Pos.eqb x SO._obj)) (fun _ _ => true) (fun _ _ _ => false) (fun _ => true)
+        ltac:(intros id a leA mA u Hs HP _ _; apply negb_true_iff, Pos.eqb_neq in Hs; cbv beta in HP |- *; rewrite PTree.gso by congruence; exact HP)
         ltac:(intros; exact I) ltac:(intros; discriminate) ltac:(intros; exact I) _ _ _ _ _ _ _ _ HA eq_refl ltac:(vm_compute; reflexivity) eq_refl I))). }
-    destruct (le1 ! SO._obj) as [v |] eqn:Lv.
+    destruct (lq ! SO._obj) as [v |] eqn:Lv.
     2: { exfalso. (* an unset object cannot be returned *)
       refine (proj2 (proj2 (sw_walk ge empty_env (fun _ => True) (fun le => le ! SO._obj = None) (fun _ => False) (fun x _ => negb (Pos.eqb x SO._obj)) (fun _ _ => true) (fun o _ _ => match o with Some _ => false | None => true end) (is_o SO._obj)
-        ltac:(intros id a leA mA u Hs HP _ _; apply negb_true_iff, Pos.eqb_neq in Hs; rewrite PTree.gso by congruence; exact HP)
+        ltac:(intros id a leA mA u Hs HP _ _; apply negb_true_iff, Pos.eqb_neq in Hs; cbv beta in HP |- *; rewrite PTree.gso by congruence; exact HP)
         ltac:(intros; exact I)
         ltac:(intros optid a al leA mA tA leB mB outA Hs HP Hx _; destruct optid; [ discriminate Hs | ]; inv Hx; split; [ exact I | exact HP ])
         ltac:(intros a leA mA u Hs HP _ He; unfold is_o in Hs; destruct a; try discriminate Hs; apply Pos.eqb_eq in Hs; subst; apply RA.ev_temp in He; congruence)
         _ _ _ _ _ _ _ _ HB eq_refl _ Ox I))). vm_compute. reflexivity. }
-    destruct (tail_ok SO._obj [SO._mtxf_identity] OC.AR2 lea ma tb _ m' _ _ v Hids T2 HB Ox) as (Ew & K). subst v. apply K.
+    destruct (tail_ok SO._obj [SO._mtxf_identity] OC.AR2 lea ma tb _ _ _ _ v Hids T2 HB Ox) as (Ew & K). subst v. apply K.
     unfold OC.ZLOOP in HA. apply RA.seq_inv in HA as [(tc & lec & mc & td & HC & HD) | (HA & N)]; [ | apply RA.set_inv in HA as (? & _ & _ & _ & E); destruct (N E) ].
-    apply RA.set_inv in HC as (v & Hv & -> & -> & _). apply RA.ev_const in Hv. subst v.
+    apply RA.set_inv in HC as (vi & Hvi & -> & -> & _). apply RA.ev_const in Hvi. subst vi.
     refine (proj2 (proj2 (zl gB Hpool HgB Hce k Hk _ _ _ _ _ _ HD 0 _ _ _ (or_introl eq_refl)))); [ apply PTree.gss | lia | rewrite PTree.gso by (apply not_eq_sym; exact n_ix); exact Lv ].
   Qed.
 End GD.
@@ -330,16 +329,16 @@ Section TREE.
   Notation c0 := (gds_cons G _ _).
   Notation n0 := (gds_nil G).
   Ltac gd LO l := refine (gds_of _ _ _ LO _ (gd_body G _ _ l _)); vm_compute; reflexivity.
-  Lemma g_v3fset : gds G math_util._vec3f_set. Proof. gd LO_mu n0. Qed.
-  Lemma g_v3fcopy : gds G math_util._vec3f_copy. Proof. gd LO_mu n0. Qed.
-  Lemma g_v3scopy : gds G math_util._vec3s_copy. Proof. gd LO_mu n0. Qed.
-  Lemma g_mid : gds G SO._mtxf_identity. Proof. gd LO_mu n0. Qed.
-  Lemma g_s2v : gds G OH._segmented_to_virtual. Proof. gd LO_mem n0. Qed.
-  Lemma g_ffl : gds G SC._find_floor_from_list. Proof. gd LO_sc n0. Qed.
+  Lemma g_v3fset : gds G math_util._vec3f_set. Proof. gd LO_mu (gds_nil G). Qed.
+  Lemma g_v3fcopy : gds G math_util._vec3f_copy. Proof. gd LO_mu (gds_nil G). Qed.
+  Lemma g_v3scopy : gds G math_util._vec3s_copy. Proof. gd LO_mu (gds_nil G). Qed.
+  Lemma g_mid : gds G SO._mtxf_identity. Proof. gd LO_mu (gds_nil G). Qed.
+  Lemma g_s2v : gds G OH._segmented_to_virtual. Proof. gd LO_mem (gds_nil G). Qed.
+  Lemma g_ffl : gds G SC._find_floor_from_list. Proof. gd LO_sc (gds_nil G). Qed.
   Lemma g_ff : gds G SC._find_floor. Proof. gd LO_sc (c0 g_ffl n0). Qed.
   Lemma g_snap : gds G SO._snap_object_to_floor. Proof. gd LO_so (c0 g_ff n0). Qed.
-  Lemma g_ocp : gds G OH._obj_copy_pos. Proof. gd LO_oh n0. Qed.
-  Lemma g_oca : gds G OH._obj_copy_angle. Proof. gd LO_oh n0. Qed.
+  Lemma g_ocp : gds G OH._obj_copy_pos. Proof. gd LO_oh (gds_nil G). Qed.
+  Lemma g_oca : gds G OH._obj_copy_angle. Proof. gd LO_oh (gds_nil G). Qed.
   Lemma g_ocpa : gds G OH._obj_copy_pos_and_angle. Proof. gd LO_oh (c0 g_ocp (c0 g_oca n0)). Qed.
   Lemma g_goi : gds G OH._geo_obj_init. Proof. gd LO_gn (c0 g_v3fset (c0 g_v3fcopy (c0 g_v3scopy n0))). Qed.
 

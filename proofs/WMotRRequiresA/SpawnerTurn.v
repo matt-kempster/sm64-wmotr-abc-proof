@@ -209,7 +209,7 @@ Proof using All.
       /\ (forall ch d, 104 <= d -> d + size_chunk ch <= ObjWorld.OSZ -> Mem.load ch ms pool (oo + d) = Mem.load ch m pool (oo + d))
       /\ (forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block ms x)
       /\ Ple (Mem.nextblock m) (Mem.nextblock ms)
-      /\ forall m', SurfXf.fr (KidPin.chr pool (k * ObjWorld.OSZ)) ms m' -> SpawnerRun.NIA lp m m' -> ObjWorld.sink_at G pool m' k -> ObjWorld.flg_at G pool m' k -> JS nb st m').
+      /\ forall m', SurfXf.fr (SpawnerRun.chr pool (k * ObjWorld.OSZ)) ms m' -> SpawnerRun.NIA lp m m' -> ObjWorld.sink_at G pool m' k -> ObjWorld.flg_at G pool m' k -> JS nb st m').
   { intros ts ms vs Ev. pose proof (AT SinkTurn.xs_r) as Xr.
     eapply (KidPin.pin_step lp H12 bm Hbm bc oc0 SafeB Hbc (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)) (NvTab.gsv_safe lp SafeB Hsyms) bco pool bcc k0 Hco Hp Hcc Hk0 sd nb XS st
       (ex_intro _ st (conj eq_refl Ist)) (ObjStep.xn_spawn lp bm bc oc0 SafeB _ (ObjStep.xr_spawn lp bm bc oc0 SafeB ls) pool hd k0 Hp Hk0)
@@ -226,7 +226,7 @@ Proof using All.
     rewrite !Ptrofs.unsigned_repr in E1 by (change Ptrofs.max_unsigned with 4294967295; lia). lia. }
   subst k1. clear E1 Hk1.
   assert (Kc : k * ObjWorld.OSZ + 608 <= oo \/ oo + 608 <= k * ObjWorld.OSZ) by (unfold ObjWorld.OSZ; lia).
-  assert (Fk' : SurfXf.fr (KidPin.chr pool (k * ObjWorld.OSZ)) ms m').
+  assert (Fk' : SurfXf.fr (SpawnerRun.chr pool (k * ObjWorld.OSZ)) ms m').
   { apply SurfVerts.fr_new. eapply SurfXf.fr_impl; [ | exact Fk ]. intros b z _ [N | N]; [ right; exact N | left; exact N ]. }
   assert (Own : forall ch d v, 104 <= d -> d + size_chunk ch <= 608 -> Mem.load ch m pool (oo + d) = Some v -> Mem.load ch m' pool (oo + d) = Some v).
   { intros ch d v D1 D2 L. rewrite <- (Ow ch d D1 D2) in L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ Fk' L). intros i Hi (_ & R). lia. }
@@ -238,7 +238,7 @@ Proof using All.
   { intros d Hd L. apply FreshFlt.gb_zero; [ | exact L ]. destruct Gb as (Vb & B). split; [ exact Vb | intros o Ho; apply B; lia ]. }
   apply Gz in Z2; [ | lia ]. apply Gz in Z3; [ | lia ].
   (* the child's pins hold after spawn_object and after the caller's stores *)
-  assert (Pins : forall mx, SurfXf.fr (KidPin.chr pool (k * ObjWorld.OSZ)) ms mx -> (c = KID -> exists y, Mem.load Mfloat32 mx pool (k * ObjWorld.OSZ + 164) = Some (Vsingle y) /\ ObjWorld.low_ok KID y = true) ->
+  assert (Pins : forall mx, SurfXf.fr (SpawnerRun.chr pool (k * ObjWorld.OSZ)) ms mx -> (c = KID -> exists y, Mem.load Mfloat32 mx pool (k * ObjWorld.OSZ + 164) = Some (Vsingle y) /\ ObjWorld.low_ok KID y = true) ->
     ObjWorld.sink_at G pool mx k /\ ObjWorld.flg_at G pool mx k).
   { intros mx Fx Yx.
     assert (Kx : forall ch d v, d + size_chunk ch <= 160 \/ (172 <= d /\ d + size_chunk ch <= 312) \/ (396 <= d /\ d + size_chunk ch <= 540) -> Mem.load ch ms pool (k * ObjWorld.OSZ + d) = Some v -> Mem.load ch mx pool (k * ObjWorld.OSZ + d) = Some v).
