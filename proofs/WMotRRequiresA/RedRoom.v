@@ -257,7 +257,7 @@ Section SLOT.
     OW.rings g pool la = Some rs -> In k0 (concat rs).
   Hypothesis Rx0 : forall s, In s OW.sp_scripts -> OW.runs G pool g k0 s = false.
   Hypothesis Rw : OW.runs G pool g k0 OW.WSPL = false.
-  Hypothesis HF : forall i, 116 <= i < 118 \/ 140 <= i < 144 -> ~ Hole i.
+  Hypothesis HF : forall i, 116 <= i < 118 \/ (140 <= i < 144 \/ 176 <= i < 180 \/ 228 <= i < 232) -> ~ Hole i.
 
   Theorem hg_pc : Pobjc g1
     /\ (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la)
@@ -401,7 +401,7 @@ Section EXIT.
   Hypothesis HB : forall i, Hole i -> 0 <= i < OW.OSZ.
   Hypothesis HR : forall a b i, SlotHole.RDn a b -> a <= i < b -> ~ Hole i.
   Hypothesis HS : forall a b i, SlotHole.SPW a b -> a <= i < b -> ~ Hole i.
-  Hypothesis HF : forall i, 116 <= i < 118 \/ 140 <= i < 144 -> ~ Hole i.
+  Hypothesis HF : forall i, 116 <= i < 118 \/ (140 <= i < 144 \/ 176 <= i < 180 \/ 228 <= i < 232) -> ~ Hole i.
   Notation KHm := (KH lp pool k Hole).
 
   Lemma hole_sfpn : forall m m1, Mem.unchanged_on (KHm m) m m1 -> Mem.unchanged_on (BhvStep.SFPn lp go pool oc m) m m1.
