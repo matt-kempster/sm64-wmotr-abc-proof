@@ -6,6 +6,8 @@ The central issue is getting **position, velocity, facing and action on the same
 
 ## How close are we?
 
+**[After the climb, Mario can use Z while rising](return-freefall.md).** Both stair corners give a controller-only punch into freefall with +26 vertical speed. Releasing inherited A before the punch is essential on this line. Even with freely changing headings, the ordinary release needs over 201 units of inward travel on one axis and can cover at most 199.1 under the stated bounds. The new JP/US map check also rules out an ordinary drop from the lower road onto live support within the corrected quarter-step limit. Reaching the waiting star by a different mechanism remains open.
+
 The [private wiki overview](https://pss-route-wiki.tra38.chatgpt.site/#verdict) groups all [29 tracked routes](route-priorities.md) by what still has to happen. They share walls, techniques and endings. Their estimates cannot be added, and they do not exhaust the possible input histories. One uninterrupted pickup would settle the positive question for its A history. A negative answer would require excluding every reachable way of breaking the box and collecting its star, including pickups outside the known cuboids.
 
 The [1541 comparison](aim-boxes.md) shows how little positional error can matter. At sample 3689 the controller run is only 1/8192 unit away in X, identical in Y and Z, and faster (+297.087 versus +291.265). Mario is decelerating and faces −4196. In the supplied continuation he faces −23209 in a fresh butt slide. That 104.44° difference and the action change have to come from actual inputs. This is why the 1541/1220 bypass now ranks third behind the two resets at nim’s T11 and Rory Coughlan’s corner.

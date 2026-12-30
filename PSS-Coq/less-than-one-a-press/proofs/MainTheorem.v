@@ -55,6 +55,7 @@ From PSS.Proofs Require Import PickupWindows.
 From PSS.Proofs Require Import TwoVisits.
 From PSS.Proofs Require Import Uphill.
 From PSS.Proofs Require Import RolloutExit.
+From PSS.Proofs Require Import ReturnStar.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -258,6 +259,7 @@ Theorem pss_speed_boundary :
   TwoVisits.boundary /\
   Uphill.boundary /\
   RolloutExit.boundary /\
+  ReturnStar.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -393,6 +395,7 @@ Proof.
   split; [exact two_visits_checked|].
   split; [exact uphill_checked|].
   split; [exact rollout_exit_checked|].
+  split; [exact return_star_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].

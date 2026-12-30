@@ -193,4 +193,7 @@ proofs/PickupWindows.v
 proofs/TwoVisits.v
 proofs/Uphill.v
 proofs/RolloutExit.v
+proofs/ReturnDrop.v
+proofs/ReturnFlight.v
+proofs/ReturnStar.v
 proofs/MainTheorem.v

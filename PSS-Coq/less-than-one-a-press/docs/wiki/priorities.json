@@ -169,7 +169,7 @@
         "returnstar"
       ],
       "why": "A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.",
-      "test": "After breaking the box, aim for freefall at least 49 above the deck or a fresh rebound on 1585. The ordinary second rollout stays in its action until landing. Can the climb supply the fall onto 1393 at +257.65?"
+      "test": "The stair punch gives rising freefall too far from the star. Look for a different source of lift nearer the center or a higher approach that delivers a real bounce on 1585."
     },
     {
       "id": "brake-1507",
@@ -519,9 +519,9 @@
       },
       {
         "title": "At the yellow box",
-        "done": "Mario breaks the box and gets back to 1585 with either A history. With A held he climbs to 1412 and rolls back under the star. The second roll peaks 0.484 units from center and 31 too low.",
-        "limit": "The ordinary rollout cannot switch to a ground pound while high. A separate flight supplied above 1393 collects in 675 tests with inherited A. With A up all 675 miss.",
-        "gap": "Reach the star in freefall at least 49 units above the deck, or arrive falling onto 1585 with a bounce left. The climb matches the bounce position with zero vertical speed.",
+        "done": "Mario breaks the box and gets back to 1585 with either A history. He can climb to 1412 with inherited A, release A on the return and punch off either stair corner into rising freefall.",
+        "limit": "The roll directly under the star is 31 too low. The punch reaches the right height too far away for ordinary steering. A separate supplied flight onto 1393 collects in 675 tests with inherited A. With A up all 675 miss.",
+        "gap": "Find lift closer to the waiting star or approach 1585 from above. At the western rebound position the controller slide has vertical speed zero where the working flight is rising at +37.5.",
         "routes": [
           "finish-room"
         ],
@@ -530,6 +530,7 @@
     ],
     "refs": [
       "docs/box-star-overview.md",
+      "docs/return-freefall.md",
       "docs/two-visits.md",
       "proofs/RolloutExit.v",
       "docs/t11-routes.md",

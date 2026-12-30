@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Rising freefall after 1412](return-freefall.md)** works at both corners of the top stair. A punch releases +26 after inherited A is let go. Z works and Mario clears the star’s lower Y threshold. The horizontal gap rules out ordinary punch steering under the verified bounds. The closest tested high freefall is 471.472 from the center.
+
 **[The second rollout after the climb](two-visits.md#can-the-rollout-turn-into-a-ground-pound)** reaches the horizontal target and clears ground-pound startup height. Both JP and US ordinary rollout handlers keep Mario rolling until he lands. The local landing loses the height needed to use Z. All 14,976 fresh Z trials on the two JP returns kept the rollout action. A separate flight into the waiting star remains open.
 
 **Both A histories remain open.** The [wiki overview](https://pss-route-wiki.tra38.chatgpt.site/#verdict) groups all 29 tracked routes and separates prepared pickups from controller arrivals. The [93 excluded schedules](fourth-landing.md) concern four relaunches from the fast arch archive, even with one extra controlled movement under the stated conditions. They do not count as 93 independent routes through PSS.

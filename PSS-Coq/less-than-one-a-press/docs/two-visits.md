@@ -35,6 +35,8 @@ All 20 hits are in the strip. The [Rocq proof](../proofs/TwoVisits.v) checks bot
 
 ## Returning from the wall climb
 
+**[The stair punch](return-freefall.md)** supplies the missing freefall and enough lift without a new A press, but starts too far away. Both sides of the stairs work. The new proof covers movement after an ordinary punch even if the heading can change every update. The closest tested qualifying Z start was 471.472 from the center. The older roll directly under the star is still a different route.
+
 **The climb gets Mario back underneath his star, and he can do a second rollout. The rollout is 31 units too low.** We used BBMaths's exposed-star cuboid, with feet X −6467…−6303, Y −4325…−4115 and Z 5688…5852. We also checked the game's larger rounded radius-117 disk at (−6385, 5770). The spawned child was tangible at (−6385, −4165, 5770) throughout the returns. No run reached the pickup volume.
 
 The [JP replay](../instrumentation/fast-reset/return1412.py) plays Kieran's opening, the box break and the climb with inherited A. The external castle setup is the same as before. The [raw return inputs](../instrumentation/fast-reset/return1412.csv) continue from 6704 on the [1412 route](uphill.md), except for the forward rollout, which branches from the earlier stomach slide on 6569. The [selected trace](../instrumentation/fast-reset/return1412_trace.csv) records the action and tests the horizontal square, complete cuboid and full overlap separately.

@@ -54,10 +54,11 @@
     "intro": "That little pillar works. Land on 1393 with the first bounce already used, slide off immediately and you get a fresh bounce for the trip home. We had to put Mario in the air just before the pillar.",
     "need": "Break the box first. Keep its star alive. Our Japanese test then supplies an airborne butt slide at X −4670, Y −2990, Z −3358, speed +257.5 and yaw −10240. Mario is falling at −75. He has one movement left before the timer would send him into freefall over the gap.",
     "found": "At 29 he bounces on 1585. Turn for three movements, straighten out and watch 44. His feet are inside the star. At 45 the game awards the box’s own star. One stick sequence worked from all 675 tested starts with A held. Release A and all 675 miss.",
-    "gap": "On the climb back down, pause at 6807 on the western line. Check vertical speed. Zero means Mario slid there. You need the +37.5 rebound for these last 16 inputs to work. The other return rolls right under the star and misses by 31.",
+    "gap": "On the way back down, pause at 6807 on the western line. Check vertical speed. Zero means Mario slid there. You need the +37.5 rebound for these last 16 inputs to work. The stair punch gets him off the ground far past 1585.",
     "talk": "Pause after the bounce. Both versions get +37.5. Advance one update. With A held it’s +33.5. Let go and it’s +9.375. That’s where the two flights part company.",
     "refs": [
       "docs/two-visits.md",
+      "docs/return-freefall.md",
       "instrumentation/fast-reset/return1412_trace.csv",
       "proofs/RolloutExit.v",
       "proofs/TwoVisits.v",

@@ -1486,20 +1486,20 @@
   {
     "id": "stored",
     "group": "finish",
-    "evidence": "model",
-    "a": "x",
+    "evidence": "replay",
+    "a": "h",
     "fast": false,
-    "precise": false,
+    "precise": true,
     "name": "Stored upward velocity",
     "setup": "Rising landing → punch off edge",
     "yaw": "Needs inward travel",
-    "pace": "+26 Y hypothesis",
-    "how": "A landing during a rising dive recovery may retain upward velocity. A walking punch off an edge could release it into ordinary freefall, where a ground pound is allowed. This is a proposed application to the finish platform.",
-    "turn": "The nearest platform lip is 319 from center. After leaving it, Mario still needs more than 202 horizontal units inward to get inside the settled star radius.",
-    "speed": "With stored vertical speed +26, an unobstructed arc stays at least 60 above launch height only on air frames 3–11.",
-    "limit": "There is no demonstrated PSS path that stores, releases and redirects this velocity in range of the box. A different release point or inward momentum is needed.",
+    "pace": "+26 vertical, +10 forward",
+    "how": "Aim the returning dive slide at a stair corner. Start a rollout on 7076 as Mario reaches the top step. Center the stick and release A and B on 7077. Tap B on 7078. The punch steps off the corner, preserving upward speed into freefall. Keeping A held gives a jump kick instead.",
+    "turn": "The ordinary punch cannot return to the star in time, even with a fresh heading every update under the verified speed and displacement bounds.",
+    "speed": "Freefall rises 98 units. Movements 3–11 are high enough to start a ground pound for the waiting star.",
+    "limit": "Both ends of the top stair work in the controller replay. The nearest tested high freefall is 471.472 from the center of the radius-117 disk.",
     "refs": [
-      "../README.md"
+      "return-freefall.md"
     ]
   },
   {

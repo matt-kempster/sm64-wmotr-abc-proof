@@ -366,8 +366,8 @@
       ],
       [
         "stored",
-        "open",
-        "Can an edge preserve upward speed long enough to switch to freefall?"
+        "reachable",
+        "Start the roll one step below the deck. Landing early preserves the upward speed for a punch off the corner."
       ],
       [
         "star",
@@ -386,14 +386,21 @@
     "title": "The platform lip",
     "author": "Kit",
     "group": "finish",
-    "verdict": "open",
-    "intro": "Mario can land with some upward speed still stored by the game. A proposed finish would carry that lift to the edge of the platform and use it on the way back.",
-    "need": "The proposed sequence uses a walking punch at a drop, then freefall and Z. With +26 vertical speed an unobstructed arc reaches at least 60 units above launch during air updates three through eleven.",
-    "found": "The nearest lip is 319 units from the box center. Getting within the settled star’s horizontal reach would require over 202 units inward. That leaves very little time to turn.",
-    "gap": "There is no replay joining the storage, the release and the inward motion in this room.",
+    "verdict": "reachable",
+    "intro": "Mario gets to the top step and stops. A punch takes him over the side. He goes up. The first movement of his roll ended on the step, leaving him with +26 vertical speed for the fall.",
+    "need": "Return from floor 1412 after breaking the box. Angle the dive slide toward the end of the stair. Roll on 7076, release A and B on 7077, then tap B with the stick centered. Holding A through the punch gives a jump kick.",
+    "found": "The Japanese controller replay works at both ends of the step. Mario rises 98 units in freefall. A ground pound can carry him past the height of the waiting star. The closest of 2,304 tested starts was still 471.472 units from center.",
+    "gap": "The star’s reach ends just short of 117. Steering alone cannot get the ordinary punch back inside in time. We would need a different boost, launch point or way of getting there.",
     "talk": "Where exactly does the punch carry Mario into the air? From the platform lip, the shortest way to the box leads straight back over the ground he just left.",
     "refs": [
-      "README.md"
+      "docs/return-freefall.md",
+      "proofs/ReturnStar.v",
+      "proofs/ReturnDrop.v",
+      "proofs/ReturnFlight.v",
+      "instrumentation/fast-reset/return_freefall.py",
+      "instrumentation/fast-reset/return_freefall_edge.csv",
+      "instrumentation/fast-reset/return_freefall_corners.csv",
+      "instrumentation/fast-reset/return_freefall_shots.csv"
     ],
     "moves": [
       "stored",
@@ -403,8 +410,13 @@
     "links": [
       [
         "onez",
-        "open",
-        "Releasing upward motion might bring Mario within ground-pound range."
+        "restricted",
+        "Z works, but ordinary punch steering falls short of the star’s disk even if we grant a new heading every update."
+      ],
+      [
+        "star",
+        "restricted",
+        "The +26 release alone gains 98 units. A direct pickup needs 159."
       ]
     ]
   },

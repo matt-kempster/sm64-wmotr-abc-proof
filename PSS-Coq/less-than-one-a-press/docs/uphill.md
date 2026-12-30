@@ -4,6 +4,8 @@
 
 ## Can we collect the star from here?
 
+**[A rising freefall from the top stair](return-freefall.md)** now works with controller inputs after climbing to 1412. Release inherited A on 7077. A punch preserves +26 vertical speed as Mario steps off a corner, so he can rise and use Z. The nearest tested high freefall still misses by over 354 horizontal units beyond the disk. The ordinary punch cannot cover the distance even with a fresh heading each update under the proved movement bounds.
+
 [We tried the return](two-visits.md#returning-from-the-wall-climb). Mario passes under the waiting star and can make another backward rollout after a new dive. On the best measured rollout his feet are 0.484 units from the center horizontally and 31 below the bottom of the exposed-star cuboid. He can also reach both 1585 rebound regions on the ground, including the exact western position. He lacks the fall that supplied the successful bounce.
 
 ## Crossing onto 1412

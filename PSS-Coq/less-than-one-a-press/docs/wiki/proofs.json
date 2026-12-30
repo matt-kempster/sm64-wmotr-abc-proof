@@ -1443,5 +1443,14 @@
     "open": "The proof assumes no outside interruption. An interaction that changes the action in the air, a higher moving support or a separate source of lift needs a different check.",
     "spots": ["rollout", "returnstar"],
     "refs": ["proofs/RolloutExit.v", "docs/two-visits.md", "proofs/PickupWindows.v", "instrumentation/fast-reset/rollout_exit.csv"]
+  },
+  {
+    "author": "Tess",
+    "title": "What if Mario could turn every time?",
+    "claim": "Movement twelve gives 48 units of height. A waiting star needs 49 before Z. So the last useful movement is eleven. Even with a new heading each time, Mario gets at most 199.1 units inward along a chosen axis. The drop leaves him more than 201 away along at least one axis.",
+    "scope": "Start with the punch’s 10 forward and +26 vertical. Rocq allows a little less drag than the game, couples forward and sideways stick and grants another 1.9 units for corrections. The static drop check uses both maps and at most 500 units of positive Z on the quarter-step. It covers the full pickup disk, including the edges outside BBMaths’s cuboid.",
+    "open": "This leaves out a larger push, an unusual floor choice or a second source of lift. The separate one-bounce calculation also has travel limits.",
+    "spots": ["stored", "returnstar", "rollout"],
+    "refs": ["docs/return-freefall.md", "proofs/ReturnStar.v", "proofs/ReturnDrop.v", "proofs/ReturnFlight.v", "proofs/DeckFloor.v"]
   }
 ]
