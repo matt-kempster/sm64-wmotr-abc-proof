@@ -6,7 +6,7 @@ From SM64.Proofs Require Import RealFrameLinked LinkedTwelve MWFReal CensusV2 Sp
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjStep ObjLoop ClearKeep BhvStep FpuFloor FpuValue PollKeep HoldTer NvTab RedRoom SurfXf.
 From SM64.Proofs.WMotRRequiresA Require LidHold LidStep LidReal LidView LidUpd.
-From SM64.Proofs.WMotRRequiresA.Unwired Require TurnWalk LidPi LidTurn LidEnt LidLoop LidStay LidOpen.
+From SM64.Proofs.WMotRRequiresA.Unwired Require TurnWalk LidPi LidTurn LidRow LidEnt LidLoop LidStay LidOpen.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
@@ -32,18 +32,6 @@ Hypothesis Hl : Genv.find_symbol G object_list_processor._gObjectListArray = Som
 Notation XK k0 m0 := (ObjStep.XN lp (ObjStep.XT lp bm ObjLoop.ter_ls m0) (ObjLoop.head_v la 9) pool k0).
 Notation JT bco bcc k0 m0 st0 := (LidTurn.JT lp bm bc oc0 SafeB bco pool bcc k0 m0 st0 (XK k0 m0)).
 
-(* LidRow.nat_row with the fact it lacks: an update begun at word 0 has set the lid's home (LidTurn.HJ).  Without it the row is
-   false at word 5: JT's ghost is still at word 0 and pins the place only, and the init puts the cannon at the lid's home.    *)
-Definition nat_rowH (i : nat) (f : ident) : Prop :=
-  forall fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0,
-  LE.CTX lp pool la fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL ->
-  A m0 -> HoldTer.PW lp pool la m0 -> OW.tsa G m0 = false -> OW.ctrv G m0 + 2 <= OW.NS + OW.DS ->
-  In st0 vm_tab -> v_s st0 = OW.LIDS -> BhvStep.Vo lp pool (k0 * OW.OSZ) m0 st0 -> XK k0 m0 m0 ->
-  forall bfn fd m t m1 vr, Genv.find_symbol G f = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
-  LidPi.PI lp pool la bco PB no so bcc bnp bsp bna bsa bdp k0 m0 rs v l BL i m -> JT bco bcc k0 m0 st0 m ->
-  ((v_i st0 <= 4)%nat -> OW.lid_home m pool (k0 * OW.OSZ)) ->
-  eval_funcall function_entry2 G m fd [] t m1 vr ->
-  JT bco bcc k0 m0 st0 m1 /\ (OW.lid_home m pool (k0 * OW.OSZ) -> OW.lid_home m1 pool (k0 * OW.OSZ)).
 (* OPEN: the unlocked lid's init: a cannon spawned at the lid's home, then the lid's action 3 and flags 0 *)
 Definition open_row : Prop :=
   forall fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0,
@@ -88,7 +76,7 @@ Proof using All.
 Qed.
 End W.
 
-Theorem nat_8 : open_row -> nat_rowH 8 OB._bhv_cannon_closed_loop.
+Theorem nat_8 : open_row -> LidRow.nat_row lp bm bc oc0 SafeB pool la 8 OB._bhv_cannon_closed_loop.
 Proof using All.
   intros HR fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT HA HP Ts Bd I0 E0 V X0 bfn fd m t m1 vr Sf Ff HI J Hm Ev.
   pose proof (w_nv fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT (ex_intro _ st0 (conj eq_refl I0)) E0 m _ bfn fd t m1 vr J LidLoop.loop_vt Sf Ff Ev) as Nv.
@@ -100,7 +88,7 @@ Proof using All.
   - refine (w_stay fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT (ex_intro _ st0 (conj eq_refl I0)) E0 m m1 J F (proj1 Nv) C (proj2 Nv) Ac _).
     intros L. refine (PK _). destruct (LE.word0 lp H12 pool la fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL CT st0 I0 E0 V) as (O & [E | E]); rewrite E in O, L; [ exact O | lia ].
 Qed.
-Theorem nat_5 : open_row -> nat_rowH 5 OB._bhv_cannon_closed_init.
+Theorem nat_5 : open_row -> LidRow.nat_row lp bm bc oc0 SafeB pool la 5 OB._bhv_cannon_closed_init.
 Proof using All.
   intros HR fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT HA HP Ts Bd I0 E0 V X0 bfn fd m t m1 vr Sf Ff HI J Hm Ev.
   pose proof (w_nv fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT (ex_intro _ st0 (conj eq_refl I0)) E0 m _ bfn fd t m1 vr J LidLoop.init_vt Sf Ff Ev) as Nv.

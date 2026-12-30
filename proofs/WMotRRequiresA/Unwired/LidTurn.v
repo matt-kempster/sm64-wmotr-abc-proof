@@ -35,6 +35,12 @@ Lemma op45 : forall st w, In st vm_tab -> v_s st = OW.LIDS -> word_at OW.LIDS (v
 Proof.
   intros st w I E W O. pose proof (proj1 (forallb_forall _ _) o45_tab st I) as Q. unfold o45 in Q. rewrite E, Pos.eqb_refl, W, O in Q. exact (proj1 (Nat.leb_le _ _) Q).
 Qed.
+Definition o12 (st : vst) : bool := negb (Pos.eqb (v_s st) OW.LIDS) || match word_at OW.LIDS (v_i st) with Some w => negb (Z.shiftr w 24 =? 12) || Nat.ltb 4 (v_i st) | None => true end.
+Lemma o12_tab : forallb o12 vm_tab = true. Proof. vm_compute. reflexivity. Qed.
+Lemma op12 : forall st w, In st vm_tab -> v_s st = OW.LIDS -> word_at OW.LIDS (v_i st) = Some w -> Z.shiftr w 24 = 12 -> (4 < v_i st)%nat.
+Proof.
+  intros st w I E W O. pose proof (proj1 (forallb_forall _ _) o12_tab st I) as Q. unfold o12 in Q. rewrite E, Pos.eqb_refl, W, O in Q. exact (proj1 (Nat.ltb_lt _ _) Q).
+Qed.
 
 Section S.
 Variable lp : Clight.program.
@@ -134,7 +140,7 @@ Hypothesis Pnat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = S0 
 (* the three natives, each where it is called, keep the ghost and the home *)
 Hypothesis Hnat : forall st w fid bfn fd m t m1 vr, In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
   nth_error (words S0) (v_i st + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
-  PI (v_i st) m -> JT m -> eval_funcall function_entry2 G m fd [] t m1 vr -> JT m1 /\ (OW.lid_home m pool oo -> OW.lid_home m1 pool oo).
+  PI (v_i st) m -> JT m -> ((v_i st0 <= 4)%nat -> OW.lid_home m pool oo) -> eval_funcall function_entry2 G m fd [] t m1 vr -> JT m1 /\ (OW.lid_home m pool oo -> OW.lid_home m1 pool oo).
 Definition HJ (i : nat) (m : mem) : Prop := ((i <= 4)%nat -> (v_i st0 <= 4)%nat) /\ ((v_i st0 <= 4)%nat -> (4 < i)%nat -> OW.lid_home m pool oo).
 Definition SJ (i : nat) (m : mem) : Prop := JT m /\ HJ i m.
 Notation HLk := (ObjInv.HLk st0 pool oo).
@@ -180,7 +186,7 @@ Proof using All.
   destruct (Z.eq_dec (Z.shiftr w 24) 12) as [O | N12].
   - unfold SlotUpd.EFF in Q. cbv zeta in Q. rewrite O in Q.
     destruct Q as [([K | [K | K]] & _) | [(K & _) | [(K & _) | [(K & _) | [(K & _) | (_ & fid & bfn & fd & t & vr & Hn & Sf & Ff & Ev)]]]]]; try discriminate K.
-    destruct (Hnat st w fid bfn fd m t m1 vr I E W O Hn Sf Ff P J Ev) as (J1 & Hh). split; [ exact J1 | apply hj_2 ].
+    destruct (Hnat st w fid bfn fd m t m1 vr I E W O Hn Sf Ff P J (fun L => proj2 Lo L (op12 st w I E W O)) Ev) as (J1 & Hh). split; [ exact J1 | apply hj_2 ].
     refine (ObjInv.hl_succ st0 pool oo st l st' m1 I Fm Hs Hin _ (ObjInv.hl_mem st0 pool oo st m m1 Hh HL)).
     intros w' W'. rewrite W1 in W'. injection W' as <-. rewrite O. discriminate.
   - split.
