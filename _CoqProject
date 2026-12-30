@@ -812,6 +812,7 @@ proofs/WMotRRequiresA/Unwired/BitSat.v
 proofs/WMotRRequiresA/SinkSwap.v
 proofs/WMotRRequiresA/SinkPick.v
 proofs/WMotRRequiresA/SinkTurn.v
+proofs/WMotRRequiresA/ObjGlob.v
 proofs/WMotRRequiresA/ObjStepRun.v
 proofs/WMotRRequiresA/SplashRun.v
 proofs/WMotRRequiresA/SplashTurn.v
