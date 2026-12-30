@@ -293,14 +293,18 @@ Proof.
   destruct (ts_froz k rs le m t le' m' out HA HP R I D Hv Hx) as ((H1 & H2 & H3) & H4).
   exact (conj (conj H1 (conj (H2 _ (cl_tail k post m HP T HC)) H3)) H4).
 Qed.
+(* slot k is still to run in this frame: if it is a lid, it is live (one is removed only in its own update,
+   and unloaded in the same frame), and outside a time stop no surface names it *)
+Definition to_run (k : Z) (m : mem) : Prop := exists l, In k l /\ CL l m.
 (* ---- 6. THE SPINE'S TERRAIN ROW as the walk asks it ----
    ObjLoop.ter_row, from a memory where the walk's own invariant PW holds, on
    the side b of the time stop its loop runs on, the running slot under its
-   budget by its own number.  PROVED in TurnRow (from Hobj_cou_t and the
+   budget by its own number, and still to run.  PROVED in TurnRow (from Hobj_cou_t and the
    turns of a box and a lid) *)
 Definition ter_sp (b : bool) (f : function) : Prop :=
   forall hd v le m t le' m' out, A m -> PW m -> OW.tsa G m = b -> ObjLoop.in_ring_l G bm ObjLoop.ter_ls m hd v -> ObjLoop.vbud G m v ->
     (forall k, OW.tsa G m = false -> 0 <= k < OW.NSLOT -> v = OW.slot_v pool k -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS) ->
+    (forall k rs, OW.rings m pool la = Some rs -> In k (nth 9 rs []) -> v = OW.slot_v pool k -> to_run k m) ->
     le ! OLP._firstObj = Some v -> le ! OLP._objList = Some hd ->
     exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre f) Sskip) t le' m' out ->
     A m' /\ ObjLoop.in_ring_l G bm ObjLoop.ter_ls m' hd v /\ ObjLoop.ter_post G m m' v.

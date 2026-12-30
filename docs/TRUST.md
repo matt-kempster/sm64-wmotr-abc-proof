@@ -334,6 +334,7 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   and the lid stand at home, the surface counters are in range, `gGfxPoolEnd` points into `gGfxPools`. The
   same scripts' native rows were false on phantom states, because they did not know these facts.
   A box or a lid is asked only outside a time stop (in one it is frozen, proved).
+  Nor is it asked for a lid already removed, or a box or lid a loaded surface already names: the walk proves the slot is still to run (`HoldTer.to_run`).
   The two 1-Ups and the cap must also keep the height the invariant pins for them
   (`ObjWorld.sink_at`).
   The whole updates of the water splash (`SplashTurn.splash_turn_nt`), the pink Bob-omb Buddy
