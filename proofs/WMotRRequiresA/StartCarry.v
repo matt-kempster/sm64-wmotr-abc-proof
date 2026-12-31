@@ -40,9 +40,10 @@
 (* ====================================================================== *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight Clightdefs Memory Maps Globalenvs.
+From compcert Require Linking.
 From SM64.Generated Require level_update mario object_list_processor area platform_displacement
   sound_init game_init wmotr_script level_script.
-From SM64.Generated Require save_file behavior_script camera surface_load surface_collision.
+From SM64.Generated Require buffers save_file behavior_script camera surface_load surface_collision.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal
   SpawnInit ActionValueFrame NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs Require NoAImpliesNoFlyTwelve ObjExtBodies.
@@ -894,4 +895,96 @@ Proof.
   - intros m' Hc. pose proof (conj Hok (conj Hphi (conj Hpl (conj How (conj Hr Hn)))) : start_all lp bm bc SafeB m) as HS.
     destruct (carried_keep lp H12 bm bc SafeB Hbm Hbc Hsy m m' Hc HS) as (A & B & C & D & _).
     exact (conj A (conj B (conj C (conj D (lid_carried lp H12 m0 Hinit bm bc SafeB Hbm Hbc Hsy m Hwit HS m' Hc))))).
+Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* The save's cap flags.  The load reads the flags word in one place that *)
+(* WMotR reaches, init_mario: a lost-cap bit gives m->flags = 0 (else     *)
+(* 0x11), and the cap object is spawned only for capLevel 31, which no    *)
+(* play writes (the cap falls off in SSL, SL and TTM only).  The wing-cap *)
+(* bit is first read by the boxes, in frame 1.                            *)
+(* ---------------------------------------------------------------------- *)
+Definition S_FLAGS : Z := 8.
+Lemma save_flags_pinned : LidHold.fld (prog_comp_env save_file.prog) save_file._SaveFile save_file._flags = Some S_FLAGS.
+Proof. vm_compute. reflexivity. Qed.
+Definition CAP_LOST : int := Int.repr 983040. (* 0xF0000: ON_GROUND, ON_KLEPTO, ON_UKIKI, ON_MR_BLIZZARD *)
+Definition init_flags (w : int) : int := if Int.eq (Int.and w CAP_LOST) Int.zero then Int.repr 17 else Int.zero.
+
+Theorem goal2_start_caps : forall lp, linked12 lp ->
+  exists m bm bc SafeB bs bn f,
+    Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm
+    /\ Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc
+    /\ SafeB_syms_ok lp SafeB
+    /\ HeightFrame.in_wmotr lp m
+    /\ read_cells bm m (WMotREntry.entry_cells StartTerrain.ENTRY_FH)
+    /\ Genv.find_symbol (lp_ge lp) save_file._gSaveBuffer = Some bs
+    /\ Genv.find_symbol (lp_ge lp) save_file._gCurrSaveFileNum = Some bn
+    /\ forall w, exists m', carried lp bm SafeB m m'
+         /\ Mem.load Mint16signed m' bn 0 = Some (Vint f)
+         /\ Mem.load Mint32 m' bs (LidHold.S_FILE * (Int.signed f - 1) + S_FLAGS) = Some (Vint w)
+         /\ Mem.load Mint32 m' bm 4 = Some (Vint (init_flags w))
+         /\ mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero SafeB) m' /\ phiw lp bm m'
+         /\ PlatformKeep.plat_still lp m' /\ ObjWorld.obj_w (lp_ge lp) bm m'
+         /\ HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m'.
+Proof.
+  intros lp H12. destruct (MarioModel.InitMemSat.linked12_init_mem lp H12) as (m0 & Hinit).
+  destruct (spawn_symbols_resolve lp H12) as (bm & bc & Hbm & Hbc).
+  destruct (StartSat.start_sat_lp lp H12 m0 Hinit bm bc Hbm Hbc)
+    as (SafeB & m & Hwit & Hsy & _ & Hok & Hphi & Hpl & Hrc & Hw & _ & _ & _ & How & _).
+  destruct (StartRefs.refs_start lp H12 m0 Hinit m Hwit) as (Hr & Hn & _).
+  destruct (LidStart.hold_start lp H12 m0 Hinit) as (n & n4 & nu & nu4 & Ea & ((_ & _ & (Sav & _)) & v & V & _) & _).
+  rewrite Hwit in Ea. injection Ea as <-. apply view_unl in V.
+  pose proof (TabsStart.wit_keep _ _ _ Hwit) as (Nk & Ak).
+  destruct Sav as (f & Lf & Bf). unfold LidHold.gl in Lf.
+  destruct (Genv.find_symbol (lp_ge lp) save_file._gCurrSaveFileNum) as [bn|] eqn:Sn; [ | discriminate Lf ].
+  rewrite LidHold.CM.load_eq in Lf.
+  destruct (Genv.find_symbol (lp_ge lp) save_file._gSaveBuffer) as [bs|] eqn:Ss;
+    [ | unfold LidHold.rd_unl, LidHold.gl in V; rewrite Ss in V; repeat match type of V with match ?A with _ => _ end = _ => destruct A; try discriminate V end ].
+  exists m, bm, bc, SafeB, bs, bn, f.
+  refine (conj Hbm (conj Hbc (conj Hsy (conj Hw (conj Hrc (conj eq_refl (conj eq_refl _))))))).
+  assert (W : forall q id vq b, Linking.linkorder q lp -> (prog_defmap q) ! id = Some (Gvar vq) -> gvar_readonly vq = false -> gvar_volatile vq = false ->
+    gvar_init vq <> nil -> Genv.find_symbol (lp_ge lp) id = Some b -> Mem.range_perm m b 0 (init_data_list_size (gvar_init vq)) Cur Writable).
+  { intros q id vq b LO D R1 R2 R3 S z Hz. pose proof (StartSat.lo_gvar_writable q lp m0 id b vq LO Hinit D R1 R2 R3 S z Hz) as P.
+    apply (proj2 (InterpFrame.perm_same m m0 b z Cur Writable (Ak b (Genv.find_symbol_not_fresh _ _ Hinit S)))). exact P. }
+  pose proof (W buffers.prog save_file._gSaveBuffer buffers.v_gSaveBuffer bs (linked12_LO_buffers lp H12) ltac:(vm_compute; reflexivity) eq_refl eq_refl ltac:(discriminate) Ss) as Ps.
+  pose proof (W level_update.prog level_update._gMarioStates level_update.v_gMarioStates bm (linked12_LO_lvl lp H12) ltac:(vm_compute; reflexivity) eq_refl eq_refl ltac:(discriminate) Hbm) as Pm.
+  change (init_data_list_size (gvar_init buffers.v_gSaveBuffer)) with 512 in Ps.
+  change (init_data_list_size (gvar_init level_update.v_gMarioStates)) with 200 in Pm. clear W.
+  set (z := LidHold.S_FILE * (Int.signed f - 1) + S_FLAGS). change LidHold.S_FILE with 112 in *. unfold S_FLAGS in z.
+  assert (Bz : 8 <= z <= 344) by (unfold z; lia).
+  assert (Nsn : bn <> bs) by (intros ->; discriminate (Genv.genv_vars_inj _ _ _ Sn Ss)).
+  assert (Nms : bm <> bs) by (intros ->; discriminate (Genv.genv_vars_inj _ _ _ Hbm Ss)).
+  assert (Nmn : bm <> bn) by (intros ->; discriminate (Genv.genv_vars_inj _ _ _ Hbm Sn)).
+  intros w.
+  destruct (Mem.valid_access_store m Mint32 bs z (Vint w)) as (m1 & S1).
+  { split; [ intros x Hx; apply Ps; cbn [size_chunk] in Hx; lia | cbn [align_chunk]; exists (28 * (Int.signed f - 1) + 2); unfold z; lia ]. }
+  destruct (Mem.valid_access_store m1 Mint32 bm 4 (Vint (init_flags w))) as (m2 & S2).
+  { split; [ intros x Hx; apply (Mem.perm_store_1 _ _ _ _ _ _ S1), Pm; cbn [size_chunk] in Hx; lia | exists 1; reflexivity ]. }
+  assert (C : carried lp bm SafeB m m2).
+  { eapply cr_step; [ | eapply cr_step; [ | apply cr_refl ] ].
+    - refine (cs_glob lp bm SafeB _ bs _ _ _ _ _ _ Ss S1). apply ObjPhase.existsb_in. vm_compute. reflexivity.
+    - refine (cs_mario lp bm SafeB _ _ _ _ _ _ _ S2); [ reflexivity | discriminate ]. }
+  assert (Lo : forall ch b x, b <> bm -> b <> bs -> Mem.load ch m2 b x = Mem.load ch m b x).
+  { intros ch b x N1 N2. rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (left; exact N1). apply (Mem.load_store_other _ _ _ _ _ _ S1). left. exact N2. }
+  exists m2. split; [ exact C | ].
+  split; [ rewrite Lo by congruence; exact Lf | ].
+  split; [ rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (left; congruence); exact (Mem.load_store_same _ _ _ _ _ _ S1) | ].
+  split; [ exact (Mem.load_store_same _ _ _ _ _ _ S2) | ].
+  pose proof (conj Hok (conj Hphi (conj Hpl (conj How (conj Hr Hn)))) : start_all lp bm bc SafeB m) as HS.
+  destruct (carried_keep lp H12 bm bc SafeB Hbm Hbc Hsy m m2 C HS) as (A & B & D & E & _).
+  refine (conj A (conj B (conj D (conj E (lid_carried lp H12 m0 Hinit bm bc SafeB Hbm Hbc Hsy m Hwit HS m2 C _))))).
+  split.
+  - refine (SavePin.sav_pin_ld _ m m2 _ (ex_intro _ f (conj _ Bf))).
+    + intros b Sb. rewrite Sn in Sb. injection Sb as <-. apply Lo; congruence.
+    + unfold LidHold.gl. rewrite Sn, LidHold.CM.load_eq. exact Lf.
+  - assert (Q : LidHold.rd_unl (lp_ge lp) m2 = LidHold.rd_unl (lp_ge lp) m); [ | rewrite Q, V; discriminate ].
+    pose proof Hphi as (_ & _ & _ & _ & _ & _ & Hl).
+    unfold LidHold.rd_unl, LidHold.gl. rewrite Sn, Ss, !LidHold.CM.load_eq. rewrite (Lo Mint16signed bn 0) by congruence.
+    destruct (Genv.find_symbol (lp_ge lp) save_file._gCurrCourseNum) as [bC|] eqn:SC; [ | reflexivity ].
+    assert (NC1 : bC <> bm) by (intros ->; discriminate (Genv.genv_vars_inj _ _ _ SC Hbm)).
+    assert (NC2 : bC <> bs) by (intros ->; discriminate (Genv.genv_vars_inj _ _ _ SC Ss)).
+    rewrite !LidHold.CM.load_eq, (Lo Mint16signed bC 0 NC1 NC2), (lvl_w_course _ _ Hl bC SC), Lf.
+    cbn [LidHold.zs]. change (Int.signed (Int.repr WMOTR_COURSE)) with 23. rewrite !LidHold.CM.load_eq.
+    rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (left; congruence).
+    rewrite (Mem.load_store_other _ _ _ _ _ _ S1); [ reflexivity | right; right; cbn [size_chunk]; unfold z; change LidHold.S_FILE with 112; change LidHold.S_STARS with 12; lia ].
 Qed.

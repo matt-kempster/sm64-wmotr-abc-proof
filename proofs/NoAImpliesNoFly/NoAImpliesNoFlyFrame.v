@@ -184,4 +184,23 @@ Section NoAImpliesNoFlyFrame.
                     Hcam_ow_res Hsqrtf_val
                     init is m Hok Hphi Hst How Hh HA Hr)).
   Qed.
+  (* the same for the run as the game does it: init is the memory after the level load, m1 the end of
+     the tick that enters (HeightFrame.entry_frame_step: no poll between them) *)
+  Theorem noA_entry_never_flying_frame_linked12 :
+    forall (init m1 : mem) (is : list mem) (m : mem),
+      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init ->
+      HoldReal.lid_rule lp bm bc oc0 SafeB init ->
+      HeightFrame.entry_frame_step lp bm MWF Phi OWl init m1 ->
+      Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
+      reachable mem mem (HeightFrame.frame_step lp bm MWF Phi OWl) m1 is m ->
+      ~ mem_flying_lp bm m.
+  Proof.
+    intros init m1 is m Hok Hphi Hst How Hh He HA Hr.
+    apply (mem_ok_not_flying_lp bm MWF m).
+    exact (proj1 (proj1 (HeightFrame.entry_run_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
+                    Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
+                    Hcam_phi
+                    Hcam_ow_res Hsqrtf_val
+                    init m1 is m Hok Hphi Hst How Hh He HA Hr))).
+  Qed.
 End NoAImpliesNoFlyFrame.

@@ -181,7 +181,9 @@ those marked †.
     falling with zero speed.
   - Fields carried over from the castle may hold any value the invariant allows, including any act
     number 0 to 6 (`StartCarry.goal2_start_carried`). Mario's stale wall and ceiling pointers are
-    unconstrained. This theorem does not state the lid rule, which reads the save file.
+    unconstrained. It includes the lid rule. `goal2_start_caps`: such a start
+    exists for every save flags word, so with the wing-cap switch pressed or Mario's cap lost too; that the real load ends in those
+    memories is by reading.
   - GOAL 1: `BootMWF.boot_init_ok` proves its start condition after the boot image plus one real
     `init_mario_from_save_file`.
 - **The eight shortcuts** the start memory uses (listed in `StartTerrain.v`'s header). They make the
@@ -218,7 +220,7 @@ those marked †.
     That the pointers a castle visit leaves behind meet this is by reading the C, not proved.
   - **A and the first frame.** The start asks that A was up at Mario's last castle frame too (`m->input` is not reset). The
     real first frame has no controller poll after the load. `HeightFrame.wmotr_noA_entry_height_bound_linked12` and
-    `wmotr_noA_entry_star_linked12` start with that frame (`entry_frame_step`) and add no premise; the older theorems, and GOAL 1's,
+    `wmotr_noA_entry_star_linked12` start with that frame (`entry_frame_step`) and add no premise, and neither does GOAL 1's `noA_entry_never_flying_frame_linked12`; the older theorems
     start with a poll. That `entry_frame_step` runs from the start we build has not been shown.
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
     invariant asks that pointers reachable from Mario's data never lead to protected blocks
