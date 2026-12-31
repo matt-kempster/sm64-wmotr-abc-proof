@@ -42,7 +42,7 @@ Hypothesis Hl : Genv.find_symbol G object_list_processor._gObjectListArray = Som
 Notation XK k0 m0 := (ObjStep.XN lp (ObjStep.XT lp bm ObjLoop.ter_ls m0) (ObjLoop.head_v la 9) pool k0).
 Notation JT bco bcc k0 m0 st0 := (BoxTurn.JT lp bm bc oc0 SafeB bco pool bcc k0 m0 st0 (XK k0 m0)).
 Notation PO oo := (BoxUpd.Rg pool oo BoxHole.Hole).
-Lemma ro_pool : forall oo z, PO oo pool z -> oo + 2 <= z < oo + 4 \/ oo + 44 <= z < oo + 412 \/ oo + 504 <= z < oo + 524.
+Lemma ro_pool : forall oo z, PO oo pool z -> oo + 2 <= z < oo + 4 \/ oo + 20 <= z < oo + 24 \/ oo + 44 <= z < oo + 412 \/ oo + 504 <= z < oo + 524.
 Proof using Type. intros oo z (_ & Q). unfold BoxHole.Hole in Q. lia. Qed.
 (* any store of the box into BoxHole.Hole *)
 Theorem own_w : forall bco bcc k0 m0 st0 rs, Genv.find_symbol G behavior_script._gCurrentObject = Some bco -> Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc ->
@@ -78,7 +78,7 @@ Proof using All.
       { intros i D. apply (GS.pfr_cur pool bcc oo Ncp). intros [E | (_ & D1)]; [ exact (Ncp (eq_sym E)) | unfold OW.O_CMD in D1; cbn [size_chunk] in D; lia ]. }
       split; symmetry; [ exact (Mem.load_unchanged_on_1 _ _ _ _ _ _ U1 (Plt_Ple_trans _ _ _ (Vs _ _ Hp) (proj1 F1)) Nc) | exact (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (Vs _ _ Hp) Nc) ]. }
   split; [ exact P1 | ].
-  assert (KP : forall z, (forall i, z <= i < z + 4 -> ~ (oo + 2 <= i < oo + 4 \/ oo + 44 <= i < oo + 412 \/ oo + 504 <= i < oo + 524)) -> Mem.load Mint32 (GS.swap pool bcc oo g m1) pool z = Mem.load Mint32 g pool z).
+  assert (KP : forall z, (forall i, z <= i < z + 4 -> ~ (oo + 2 <= i < oo + 4 \/ oo + 20 <= i < oo + 24 \/ oo + 44 <= i < oo + 412 \/ oo + 504 <= i < oo + 524)) -> Mem.load Mint32 (GS.swap pool bcc oo g m1) pool z = Mem.load Mint32 g pool z).
   { intros z D. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 F1) (Vs _ _ Hp)). intros i Hi. split; [ exact (Vs _ _ Hp) | intros Q; exact (D i Hi (ro_pool _ i Q)) ]. }
   assert (KS : forall id b z, Genv.find_symbol G id = Some b -> b <> pool -> existsb (Pos.eqb id) SndXc.ps_globals = false -> Mem.load Mint32 (GS.swap pool bcc oo g m1) b z = Mem.load Mint32 g b z).
   { intros id b z S N1 E. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 F1) (Vs _ _ S)). intros i _. split; [ exact (Vs _ _ S) | exact (ro_np b i N1) ]. }
