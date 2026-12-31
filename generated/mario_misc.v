@@ -826,7 +826,7 @@ Definition f_geo_draw_mario_head_goddard := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_gfx, (tptr (Tunion __549 noattr))) :: (_sfx, tshort) ::
                (_asGenerated, (tptr (Tstruct _GraphNodeGenerated noattr))) ::
@@ -848,7 +848,7 @@ Definition f_geo_draw_mario_head_goddard := {|
         (Ecast (Etempvar _node (tptr (Tstruct _GraphNode noattr)))
           (tptr (Tstruct _GraphNodeGenerated noattr))))
       (Ssequence
-        (Sset _transform (Etempvar _c (tptr (tarray (tarray tfloat 4) 4))))
+        (Sset _transform (Etempvar _c (tptr tvoid)))
         (Ssequence
           (Sifthenelse (Ebinop Oeq (Etempvar _callContext tint)
                          (Econst_int (Int.repr 1) tint) tint)
@@ -3072,7 +3072,7 @@ Definition f_geo_mirror_mario_set_alpha := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := ((_filler1, (tarray tuchar 4)) ::
               (_filler2, (tarray tuchar 4)) :: nil);
   fn_temps := ((_gfx, (tptr (Tunion __549 noattr))) ::
@@ -3144,7 +3144,7 @@ Definition f_geo_switch_mario_stand_run := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_switchCase, (tptr (Tstruct _GraphNodeSwitchCase noattr))) ::
                (_bodyState, (tptr (Tstruct _MarioBodyState noattr))) ::
@@ -3193,7 +3193,7 @@ Definition f_geo_switch_mario_eyes := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_switchCase, (tptr (Tstruct _GraphNodeSwitchCase noattr))) ::
                (_bodyState, (tptr (Tstruct _MarioBodyState noattr))) ::
@@ -3290,7 +3290,7 @@ Definition f_geo_mario_tilt_torso := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_asGenerated, (tptr (Tstruct _GraphNodeGenerated noattr))) ::
                (_bodyState, (tptr (Tstruct _MarioBodyState noattr))) ::
@@ -3438,7 +3438,7 @@ Definition f_geo_mario_head_rotation := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_asGenerated, (tptr (Tstruct _GraphNodeGenerated noattr))) ::
                (_bodyState, (tptr (Tstruct _MarioBodyState noattr))) ::
@@ -3652,7 +3652,7 @@ Definition f_geo_switch_mario_hand := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_switchCase, (tptr (Tstruct _GraphNodeSwitchCase noattr))) ::
                (_bodyState, (tptr (Tstruct _MarioBodyState noattr))) ::
@@ -3772,7 +3772,7 @@ Definition f_geo_mario_hand_foot_scaler := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_asGenerated, (tptr (Tstruct _GraphNodeGenerated noattr))) ::
                (_scaleNode, (tptr (Tstruct _GraphNodeScale noattr))) ::
@@ -3917,7 +3917,7 @@ Definition f_geo_switch_mario_cap_effect := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_switchCase, (tptr (Tstruct _GraphNodeSwitchCase noattr))) ::
                (_bodyState, (tptr (Tstruct _MarioBodyState noattr))) ::
@@ -3963,7 +3963,7 @@ Definition f_geo_switch_mario_cap_on_off := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_next, (tptr (Tstruct _GraphNode noattr))) ::
                (_switchCase, (tptr (Tstruct _GraphNodeSwitchCase noattr))) ::
@@ -4077,7 +4077,7 @@ Definition f_geo_mario_rotate_wing_cap_wings := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_rotX, tshort) ::
                (_asGenerated, (tptr (Tstruct _GraphNodeGenerated noattr))) ::
@@ -4207,7 +4207,7 @@ Definition f_geo_switch_mario_hand_grab_pos := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_b, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_asHeldObj, (tptr (Tstruct _GraphNodeHeldObject noattr))) ::
                (_curTransform, (tptr (tarray (tarray tfloat 4) 4))) ::
@@ -4225,7 +4225,7 @@ Definition f_geo_switch_mario_hand_grab_pos := {|
     (Ecast (Etempvar _b (tptr (Tstruct _GraphNode noattr)))
       (tptr (Tstruct _GraphNodeHeldObject noattr))))
   (Ssequence
-    (Sset _curTransform (Etempvar _mtx (tptr (tarray (tarray tfloat 4) 4))))
+    (Sset _curTransform (Etempvar _mtx (tptr tvoid)))
     (Ssequence
       (Ssequence
         (Sset _t'9
@@ -4416,7 +4416,7 @@ Definition f_geo_render_mirror_mario := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_mirroredX, tfloat) ::
                (_mario, (tptr (Tstruct _Object noattr))) ::
@@ -4738,7 +4738,7 @@ Definition f_geo_mirror_mario_backface_culling := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_asGenerated, (tptr (Tstruct _GraphNodeGenerated noattr))) ::
                (_gfx, (tptr (Tunion __549 noattr))) ::

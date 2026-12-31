@@ -37,3 +37,6 @@ experiments/oracle/extract/drv/*.cm*
 experiments/oracle/extract/drv/*.o
 experiments/oracle/extract/drv/introspect
 experiments/oracle/extract/drv/replay
+
+# the patched copy of vendor/sm64 (pipeline/patched_tree.sh)
+build/

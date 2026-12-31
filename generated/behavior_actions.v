@@ -8087,7 +8087,7 @@ Definition f_geo_update_held_mario_pos := {|
   fn_callconv := cc_default;
   fn_params := ((_run, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray tfloat 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := ((_sp20, (tarray (tarray tfloat 4) 4)) :: nil);
   fn_temps := ((_obj, (tptr (Tstruct _Object noattr))) ::
                (_t'6, (tptr (Tstruct _GraphNodeObject noattr))) ::
@@ -8136,7 +8136,7 @@ Definition f_geo_update_held_mario_pos := {|
                                                                 nil) tvoid
                                                                cc_default))
                   ((Evar _sp20 (tarray (tarray tfloat 4) 4)) ::
-                   (Etempvar _mtx (tptr (tarray tfloat 4))) ::
+                   (Etempvar _mtx (tptr tvoid)) ::
                    (Ederef
                      (Etempvar _t'5 (tptr (tarray (tarray tfloat 4) 4)))
                      (tarray (tarray tfloat 4) 4)) :: nil))))
@@ -40269,7 +40269,7 @@ Definition f_geo_move_mario_part_from_parent := {|
   fn_callconv := cc_default;
   fn_params := ((_run, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray tfloat 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := ((_sp20, (tarray (tarray tfloat 4) 4)) :: nil);
   fn_temps := ((_obj, (tptr (Tstruct _Object noattr))) :: (_t'1, tint) ::
                (_t'8, (tptr (Tstruct _GraphNodeObject noattr))) ::
@@ -40329,7 +40329,7 @@ Definition f_geo_move_mario_part_from_parent := {|
                                                                 nil) tvoid
                                                                cc_default))
                   ((Evar _sp20 (tarray (tarray tfloat 4) 4)) ::
-                   (Etempvar _mtx (tptr (tarray tfloat 4))) ::
+                   (Etempvar _mtx (tptr tvoid)) ::
                    (Ederef
                      (Etempvar _t'5 (tptr (tarray (tarray tfloat 4) 4)))
                      (tarray (tarray tfloat 4) 4)) :: nil))))
@@ -58663,7 +58663,7 @@ Definition f_geo_update_body_rot_from_parent := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray tfloat 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := ((_mtx2, (tarray (tarray tfloat 4) 4)) :: nil);
   fn_temps := ((_obj, (tptr (Tstruct _Object noattr))) ::
                (_t'6, (tptr (Tstruct _GraphNodeObject noattr))) ::
@@ -58712,7 +58712,7 @@ Definition f_geo_update_body_rot_from_parent := {|
                                                                 nil) tvoid
                                                                cc_default))
                   ((Evar _mtx2 (tarray (tarray tfloat 4) 4)) ::
-                   (Etempvar _mtx (tptr (tarray tfloat 4))) ::
+                   (Etempvar _mtx (tptr tvoid)) ::
                    (Ederef
                      (Etempvar _t'5 (tptr (tarray (tarray tfloat 4) 4)))
                      (tarray (tarray tfloat 4) 4)) :: nil))))
@@ -59163,7 +59163,7 @@ Definition f_geo_switch_bowser_eyes := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := ((_filler, (tarray tuchar 4)) :: nil);
   fn_temps := ((_eyeShut, tshort) ::
                (_obj, (tptr (Tstruct _Object noattr))) ::
@@ -66327,7 +66327,7 @@ Definition f_geo_scale_bowser_key := {|
   fn_callconv := cc_default;
   fn_params := ((_run, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray tfloat 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_obj, (tptr (Tstruct _Object noattr))) ::
                (_t'3, (tptr (Tstruct _GraphNodeObject noattr))) ::
@@ -67203,7 +67203,7 @@ Definition f_geo_update_projectile_pos_from_parent_copy := {|
   fn_callconv := cc_default;
   fn_params := ((_run, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray tfloat 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := ((_mtx2, (tarray (tarray tfloat 4) 4)) :: nil);
   fn_temps := ((_obj, (tptr (Tstruct _Object noattr))) ::
                (_t'6, (tptr (Tstruct _GraphNodeObject noattr))) ::
@@ -67252,7 +67252,7 @@ Definition f_geo_update_projectile_pos_from_parent_copy := {|
                                                                 nil) tvoid
                                                                cc_default))
                   ((Evar _mtx2 (tarray (tarray tfloat 4) 4)) ::
-                   (Etempvar _mtx (tptr (tarray tfloat 4))) ::
+                   (Etempvar _mtx (tptr tvoid)) ::
                    (Ederef
                      (Etempvar _t'5 (tptr (tarray (tarray tfloat 4) 4)))
                      (tarray (tarray tfloat 4) 4)) :: nil))))
@@ -82546,7 +82546,7 @@ Definition f_geo_switch_tuxie_mother_eyes := {|
   fn_callconv := cc_default;
   fn_params := ((_run, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_obj, (tptr (Tstruct _Object noattr))) ::
                (_switchCase, (tptr (Tstruct _GraphNodeSwitchCase noattr))) ::

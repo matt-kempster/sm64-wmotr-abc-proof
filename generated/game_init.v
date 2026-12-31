@@ -376,7 +376,6 @@ Definition _rawStickY : ident := $"rawStickY".
 Definition _rcp : ident := $"rcp".
 Definition _read_controller_inputs : ident := $"read_controller_inputs".
 Definition _render_init : ident := $"render_init".
-Definition _rspF3DBootEnd : ident := $"rspF3DBootEnd".
 Definition _rspF3DBootStart : ident := $"rspF3DBootStart".
 Definition _rspF3DDataStart : ident := $"rspF3DDataStart".
 Definition _rspF3DStart : ident := $"rspF3DStart".
@@ -537,13 +536,6 @@ Definition v___stringlit_1 := {|
 |}.
 
 Definition v_rspF3DBootStart := {|
-  gvar_info := (tarray tulong 0);
-  gvar_init := nil;
-  gvar_readonly := false;
-  gvar_volatile := false
-|}.
-
-Definition v_rspF3DBootEnd := {|
   gvar_info := (tarray tulong 0);
   gvar_init := nil;
   gvar_readonly := false;
@@ -5407,12 +5399,7 @@ Definition f_create_gfx_task_structure := {|
                         (Etempvar _t'15 (tptr (Tstruct _SPTask noattr)))
                         (Tstruct _SPTask noattr)) _task
                       (Tunion __358 noattr)) _t (Tstruct __356 noattr))
-                  _ucode_boot_size tuint)
-                (Ebinop Osub
-                  (Ecast (Evar _rspF3DBootEnd (tarray tulong 0))
-                    (tptr tuchar))
-                  (Ecast (Evar _rspF3DBootStart (tarray tulong 0))
-                    (tptr tuchar)) tint)))
+                  _ucode_boot_size tuint) (Econst_int (Int.repr 208) tint)))
             (Ssequence
               (Ssequence
                 (Sset _t'14
@@ -8375,7 +8362,6 @@ Definition global_definitions : list (ident * globdef fundef type) :=
                    (mksignature (AST.Xptr :: nil) AST.Xvoid cc_default))
      ((tptr (Tstruct __319 noattr)) :: nil) tvoid cc_default)) ::
  (_rspF3DBootStart, Gvar v_rspF3DBootStart) ::
- (_rspF3DBootEnd, Gvar v_rspF3DBootEnd) ::
  (_rspF3DStart, Gvar v_rspF3DStart) ::
  (_rspF3DDataStart, Gvar v_rspF3DDataStart) ::
  (_osWritebackDCacheAll,
@@ -8579,7 +8565,7 @@ Definition public_idents : list ident :=
  _move_segment_table_to_dmem :: _segmented_to_virtual ::
  _set_segment_base_addr :: _play_music :: _osEepromProbe ::
  _osViSwapBuffer :: _osWritebackDCacheAll :: _rspF3DDataStart ::
- _rspF3DStart :: _rspF3DBootEnd :: _rspF3DBootStart :: _osContGetReadData ::
+ _rspF3DStart :: _rspF3DBootStart :: _osContGetReadData ::
  _osContStartReadData :: _osContInit :: _osRecvMesg :: _osCreateMesgQueue ::
  _sqrtf :: ___builtin_debug :: ___builtin_sync_fetch_and_add ::
  ___builtin_atomic_compare_exchange :: ___builtin_atomic_load ::

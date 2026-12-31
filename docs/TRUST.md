@@ -472,7 +472,7 @@ Every formal proof has these. They cannot be removed.
 | # | Believe | Status |
 |---|---|---|
 | 2.1 | The decompiled C is the game | **TETHERED**: `vendor/sm64` at commit 9921382, built with the original compiler, reproduces the US ROM byte for byte (sha1 `9bef1128…6ce`, checked 2026-09-26). This covers the ROM's own build settings, not ours |
-| 2.2 | Our preprocessing of that C (`NON_MATCHING`, `AVOID_UB`, `pipeline/proof_n64.h`) behaves the same | Every difference is in the register below, found mechanically by `tools/ub_sites.py` ([`ub-sites.txt`](ub-sites.txt)) |
+| 2.2 | Our preprocessing of that C (`NON_MATCHING`, `AVOID_UB`, `pipeline/proof_n64.h`, `pipeline/patches/`) behaves the same | Every difference is in the register below, found mechanically by `tools/ub_sites.py` ([`ub-sites.txt`](ub-sites.txt)) |
 | 2.3 | `clightgen` translates that C faithfully. It is an unverified parser and elaborator | **ASSUMED**, tethered: 600 of 600 recorded real frames match (5.1) |
 | 2.4 | Our edits to the generated files preserve meaning (below) | **ASSUMED**; each is a rename or a size taken from the real definition |
 | 2.5 | Our target setting (32-bit big-endian PowerPC) lays out structs as the N64 build does | **ASSUMED**, partly tethered: the offsets the proofs cite match the decomp's layout comments, and recorded frames match. Not checked mechanically for every struct |
@@ -497,6 +497,9 @@ Every formal proof has these. They cannot be removed.
   touches a global with no storage.
 
 ### 2.2 register: every place the proof's C differs from the ROM's C
+
+The rewrites are in `pipeline/proof_n64.h`, `pipeline/tu/` and `pipeline/patches/`. The patches are applied to a
+copy (`pipeline/patched_tree.sh`), never to `vendor/sm64`.
 
 Classes:
 
@@ -523,6 +526,8 @@ Classes:
 | `chuckya_act_0` (`chuckya.inc.c:108`) | uninitialized local → 0 | picked value. No chuckya behavior is on the WMotR list, but the check in the row above does not name this function |
 | `__osThreadTail` (`libultra_internal.h:11`, used by `osCreateMesgQueue.c:4,5`) | five variables → one struct | same: the assembly gives them the same address |
 | `mtxf_to_mtx` (`math_util.c:577`) | hand-written fixed-point loop → library call `guMtxF2L` | **not checked.** Rendering only. The file is linked but `guMtxF2L` has no body; no capstone walks it |
+| 44 signatures of geo callbacks (`pipeline/patches/geo-callback-void.patch`) | matrix parameter `Mat4 *` or `Mat4` → `void *`, as `GraphNodeFunc` has it | same: the US ROM built with the patch by the original compiler is byte-identical. Without it the call has no execution in CompCert |
+| `create_gfx_task_structure` (`game_init.c:254`, `pipeline/patches/boot-size-avoid-ub.patch`) | `rspF3DBootEnd - rspF3DBootStart` → `0xD0` | same: the difference in the ROM's link map. The value only goes to the graphics chip |
 | `shadow.c:191` | missing `return` → `return waterLevel` | **not checked.** The file is not linked |
 
 ---

@@ -68744,7 +68744,7 @@ Definition f_geo_snufit_move_mask := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_obj, (tptr (Tstruct _Object noattr))) ::
                (_transNode,
@@ -68862,7 +68862,7 @@ Definition f_geo_snufit_scale_body := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_c, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_c, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_obj, (tptr (Tstruct _Object noattr))) ::
                (_scaleNode, (tptr (Tstruct _GraphNodeScale noattr))) ::

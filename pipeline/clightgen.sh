@@ -30,7 +30,13 @@ TMP="$(mktemp --suffix=.v)"
 trap 'rm -f "$TMP"' EXIT
 
 # -normalize: put memory accesses in normalized form, recommended for program proof.
-clightgen -normalize "$@" -o "$TMP" "$INPUT"
+# It reads the PATCHED copy of the vendor tree (pipeline/patched_tree.sh), at the
+# same relative path, so the source paths it records do not change.
+PATCHED="$(dirname "$0")/../build/patched"
+if [ ! -f "$PATCHED/.stamp" ]; then
+  echo "no $PATCHED: run pipeline/patched_tree.sh (or use make)" >&2; exit 1
+fi
+(cd "$PATCHED" && clightgen -normalize "$@" -o "$TMP" "$INPUT")
 
 # Stringlit disambiguation: clightgen names compiler-generated string-literal
 # constants __stringlit_N, numbered PER TU -- so any two TUs containing string

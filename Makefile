@@ -42,6 +42,8 @@ ULTRA_GENERATED := generated/libultra_osEepromLongWrite.v generated/libultra_osE
   generated/libultra_osContInit.v generated/libultra_osInitialize.v \
   generated/libultra_osContStartReadData.v
 
+TEXT_H := $(SM64)/build/us/include/text_strings.h
+ANIM_C := $(SM64)/build/us/assets/mario_anim_data.c
 GENERATED := generated/toy.v generated/shadow.v \
   generated/mario.v generated/mario_actions_airborne.v \
   generated/mario_actions_moving.v generated/level_update.v \
@@ -59,6 +61,14 @@ GENERATED := generated/toy.v generated/shadow.v \
   generated/audio_external.v generated/sound_init.v generated/print.v generated/behavior_script.v generated/platform_displacement.v \
   generated/spawn_sound.v generated/debug.v generated/hud.v generated/level_script.v \
   $(ULTRA_GENERATED)
+
+# clightgen reads a patched copy of vendor/sm64 (pipeline/patches/, TRUST.md 2.2).
+PATCHED := build/patched/.stamp
+VENDOR_C := $(shell find $(SM64)/src $(SM64)/include $(SM64)/lib/src $(SM64)/levels $(SM64)/actors \
+  $(SM64)/data $(SM64)/bin $(SM64)/text -name '*.[ch]' -o -name '*.in' 2>/dev/null)
+$(PATCHED): pipeline/patched_tree.sh $(wildcard pipeline/patches/*.patch) $(VENDOR_C) $(TEXT_H) $(ANIM_C)
+	bash pipeline/patched_tree.sh
+$(GENERATED): $(PATCHED)
 
 .PHONY: all generated proofs regen clean oracle-extract
 
@@ -331,7 +341,6 @@ generated/area.v: $(SM64)/src/game/area.c pipeline/clightgen.sh pipeline/proof_n
 # text strings"): tools/textconv over the preprocessed charmap.txt
 # (text_strings.h.in) and charmap_menu.txt (text_menu_strings.h.in).  Same
 # recipe, US flags.
-TEXT_H := $(SM64)/build/us/include/text_strings.h
 $(TEXT_H): $(SM64)/include/text_strings.h.in $(SM64)/include/text_menu_strings.h.in $(SM64)/charmap.txt $(SM64)/charmap_menu.txt
 	$(MAKE) -C $(SM64)/tools textconv
 	mkdir -p $(SM64)/build/us/include
@@ -378,7 +387,6 @@ generated/rendering_graph_node.v: $(SM64)/src/game/rendering_graph_node.c pipeli
 # execution while it is a size-0 block (oracle difftest: 523/600 real frames
 # stuck).  The anim-data completion in pipeline/clightgen.sh (TRUST 2.4) reads
 # its type off generated/mario_anim_data.v, so game_init.v depends on it.
-ANIM_C := $(SM64)/build/us/assets/mario_anim_data.c
 $(ANIM_C): $(wildcard $(SM64)/assets/anims/*.inc.c)
 	mkdir -p $(dir $@)
 	cd $(SM64) && python3 tools/mario_anims_converter.py > build/us/assets/mario_anim_data.c

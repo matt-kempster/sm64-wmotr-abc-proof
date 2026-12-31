@@ -2053,7 +2053,7 @@ Definition f_geo_obj_transparency_something := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray (tarray tfloat 4) 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := ((_filler, (tarray tuchar 4)) :: nil);
   fn_temps := ((_gfxHead, (tptr (Tunion __549 noattr))) ::
                (_gfx, (tptr (Tunion __549 noattr))) ::

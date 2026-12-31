@@ -1411,7 +1411,7 @@ Definition f_geo_update_projectile_pos_from_parent := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray tfloat 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := ((_sp20, (tarray (tarray tfloat 4) 4)) :: nil);
   fn_temps := ((_obj, (tptr (Tstruct _Object noattr))) ::
                (_t'6, (tptr (Tstruct _GraphNodeObject noattr))) ::
@@ -1457,7 +1457,7 @@ Definition f_geo_update_projectile_pos_from_parent := {|
                                                                 nil) tvoid
                                                                cc_default))
                   ((Evar _sp20 (tarray (tarray tfloat 4) 4)) ::
-                   (Etempvar _mtx (tptr (tarray tfloat 4))) ::
+                   (Etempvar _mtx (tptr tvoid)) ::
                    (Ederef
                      (Etempvar _t'5 (tptr (tarray (tarray tfloat 4) 4)))
                      (tarray (tarray tfloat 4) 4)) :: nil))))
@@ -22459,7 +22459,7 @@ Definition f_geo_offset_klepto_held_object := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray tfloat 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_t'3, (tptr (Tstruct _GraphNode noattr))) ::
                (_t'2, (tptr (Tstruct _GraphNode noattr))) ::
@@ -22530,7 +22530,7 @@ Definition f_geo_offset_klepto_debug := {|
   fn_callconv := cc_default;
   fn_params := ((_callContext, tint) ::
                 (_node, (tptr (Tstruct _GraphNode noattr))) ::
-                (_mtx, (tptr (tarray tfloat 4))) :: nil);
+                (_mtx, (tptr tvoid)) :: nil);
   fn_vars := nil;
   fn_temps := ((_t'12, tshort) ::
                (_t'11, (tptr (Tstruct _GraphNode noattr))) ::
