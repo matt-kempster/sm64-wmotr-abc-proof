@@ -30,7 +30,7 @@
 (*     lvl_init_or_update (init_census).  The level script's 61-entry    *)
 (*     LevelScriptJumpTable is among the exact sites.                     *)
 (* (B) BODIES: every function designator in a body (assignment rhs,       *)
-(*     argument, temp, return, cast) enters at exactly its type: 187      *)
+(*     argument, temp, return, cast) enters at exactly its type: 188      *)
 (*     sites, no exception (body_census) -- so every function-pointer    *)
 (*     struct-field / global store of a designator is type-exact.         *)
 (* (C) RE-ENTRY: the only conversion into a function-pointer type from a  *)
@@ -52,8 +52,9 @@
 (*     or LevelScriptFunc, types no call site of clos has; no union holds *)
 (*     a function pointer (pun_census).                                   *)
 (* (V) every temp is read at its declared type, and every global at its   *)
-(*     defining TU's type, except setup_game_memory's gMarioAnims (no     *)
-(*     function pointer, outside clos) (read_census).                     *)
+(*     defining TU's type, except gMarioAnims and the drawing code's font *)
+(*     and texture tables, display lists and NAN: read outside clos, and  *)
+(*     no function pointer at either type (read_census).                  *)
 (*                                                                        *)
 (* So a function pointer that reaches a call site of type t in clos has   *)
 (* type t, whatever slot it was stored in -- the edges of ActWriterCensus *)
@@ -444,19 +445,20 @@ Definition vtab : PTree.t type :=
 (* an array's declared length may differ between extern and definition *)
 Definition nz (t : type) : type := match t with Tarray e _ a => Tarray e 0 a | _ => t end.
 
-Fixpoint vchk (tl : list (ident * type)) (a : expr) : list ident :=
+(* the reads of an expression at another type than the declared one, with that type *)
+Fixpoint vchk (tl : list (ident * type)) (a : expr) : list (ident * type) :=
   match a with
   | Etempvar x ty => match find (fun '(i, _) => Pos.eqb i x) tl with
-                     | Some (_, t) => if tyb t ty then nil else [x]
-                     | None => [x] end
+                     | Some (_, t) => if tyb t ty then nil else [(x, ty)]
+                     | None => [(x, ty)] end
   | Evar x ty => match ty with Tfunction _ _ _ => nil | _ =>
-                   match vtab ! x with Some t => if tyb (nz t) (nz ty) then nil else [x] | None => nil end end
+                   match vtab ! x with Some t => if tyb (nz t) (nz ty) then nil else [(x, ty)] | None => nil end end
   | Ecast a1 _ | Ederef a1 _ | Efield a1 _ _ | Eaddrof a1 _ | Eunop _ a1 _ => vchk tl a1
   | Ebinop _ a1 a2 _ => vchk tl a1 ++ vchk tl a2
   | _ => nil
   end.
 
-Fixpoint bv (tl : list (ident * type)) (s : statement) : list ident :=
+Fixpoint bv (tl : list (ident * type)) (s : statement) : list (ident * type) :=
   match s with
   | Sassign l r => vchk tl l ++ vchk tl r
   | Sset _ r => vchk tl r
@@ -469,13 +471,23 @@ Fixpoint bv (tl : list (ident * type)) (s : statement) : list ident :=
   | Sreturn (Some a) => vchk tl a
   | _ => nil
   end
-with bv_ls (tl : list (ident * type)) (sl : labeled_statements) : list ident :=
+with bv_ls (tl : list (ident * type)) (sl : labeled_statements) : list (ident * type) :=
   match sl with LSnil => nil | LScons _ s sl' => bv tl s ++ bv_ls tl sl' end.
 
-Definition read_rows : list (string * bool * list string) :=
+Definition read_rows : list (ident * list (ident * type)) :=
   flat_map (fun '(_, h, f) => match bv (fn_params f ++ fn_temps f) (fn_body f) with
     | nil => nil
-    | l => [(string_of_ident h, memi h clos, map string_of_ident l)] end) all_fns.
+    | l => [(h, l)] end) all_fns.
+
+(* neither a value of type t nor what it points to holds a function pointer *)
+Definition ces : list composite_env := map (fun p => prog_comp_env p) lprogs.
+Fixpoint tgt (t : type) : type :=
+  match t with Tarray e _ _ => tgt e | Tpointer d _ => d | _ => Tvoid end.
+Definition no_fp (t : type) : bool :=
+  forallb (fun ce => negb (holds_fp ce 20 t || holds_fp ce 20 (tgt t))) ces.
+(* a global (never a temp) misread, and no function pointer at either type *)
+Definition read_ok (x : ident * type) : bool :=
+  match vtab ! (fst x) with Some t => no_fp t && no_fp (snd x) | None => false end.
 
 (* ---------------------------------------------------------------------- *)
 (* The census, pinned.                                                     *)
@@ -502,7 +514,7 @@ Proof. vm_compute. auto. Qed.
 
 (* (B) *)
 Lemma body_census :
-  forallb (fun '(_, _, c) => is_exact c) B_all = true /\ List.length B_all = 187%nat.
+  forallb (fun '(_, _, c) => is_exact c) B_all = true /\ List.length B_all = 188%nat.
 Proof. vm_compute. auto. Qed.
 
 (* (C) *)
@@ -523,7 +535,16 @@ Lemma pun_census :
      ("geo_switch_anim_state", false); ("geo_switch_area", false); ("geo_camera_main", false);
      ("geo_camera_fov", false); ("geo_process_held_object", false);
      ("geo_process_node_and_siblings", false); ("level_cmd_call", false);
-     ("level_cmd_call_loop", false); ("level_cmd_begin_area", false)]
+     ("level_cmd_call_loop", false); ("level_cmd_begin_area", false);
+     ("geo_draw_mario_head_goddard", false); ("geo_mirror_mario_set_alpha", false);
+     ("geo_switch_mario_stand_run", false); ("geo_switch_mario_eyes", false);
+     ("geo_mario_tilt_torso", false); ("geo_mario_head_rotation", false);
+     ("geo_switch_mario_hand", false); ("geo_mario_hand_foot_scaler", false);
+     ("geo_switch_mario_cap_effect", false); ("geo_switch_mario_cap_on_off", false);
+     ("geo_mario_rotate_wing_cap_wings", false); ("geo_switch_mario_hand_grab_pos", false);
+     ("geo_mirror_mario_backface_culling", false); ("geo_exec_inside_castle_light", false);
+     ("geo_exec_flying_carpet_create", false); ("geo_exec_cake_end_screen", false);
+     ("geo_envfx_main", false); ("geo_skybox_main", false); ("geo_cannon_circle_base", false)]
   /\ List.length pun_fp_tys = 2%nat
   /\ forallb (fun t => negb (existsb (fun u => tyb (Tpointer t noattr) u) clos_icall_tys)) pun_fp_tys = true
   /\ fp_unions = nil.
@@ -531,5 +552,17 @@ Proof. vm_compute. auto. Qed.
 
 (* (V) *)
 Lemma read_census :
-  read_rows = [("setup_game_memory", false, ["gMarioAnims"])].
-Proof. vm_compute. reflexivity. Qed.
+  forallb (fun '(h, l) => negb (memi h clos) && forallb read_ok l) read_rows = true
+  /\ map string_of_ident (inodup (map fst (flat_map snd read_rows))) =
+    ["gMarioAnims"; "main_font_lut"; "dl_ia_text_tex_settings"; "dl_rgba16_load_tex_block";
+     "main_credits_font_lut"; "seg2_dialog_table"; "dl_draw_text_bg_box";
+     "seg2_act_name_table"; "seg2_course_name_table"; "dl_rgba16_text_begin";
+     "dl_rgba16_text_end"; "dl_ia_text_begin"; "dl_ia_text_end"; "dl_draw_triangle";
+     "dl_hud_img_load_tex_block"; "dl_power_meter_base";
+     "dl_power_meter_health_segments_begin"; "dl_power_meter_health_segments_end";
+     "dl_hud_img_begin"; "dl_hud_img_end"; "tiny_bubble_dl_0B006AB0"; "dl_skybox_begin";
+     "dl_skybox_tile_tex_settings"; "dl_skybox_end"; "dl_transition_draw_filled_region";
+     "dl_proj_mtx_fullscreen"; "dl_draw_quad_verts_0123"; "dl_screen_transition_end"; "NAN";
+     "dl_shadow_circle"; "dl_shadow_square"; "dl_shadow_9_verts"; "dl_shadow_4_verts";
+     "dl_shadow_end"].
+Proof. vm_compute. auto. Qed.
