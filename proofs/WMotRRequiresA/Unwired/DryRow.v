@@ -1,6 +1,6 @@
 (* DryRow.v -- MarioDryRow.mario_dry from one statement per call of execute_mario_action (dry_rows), by DryTop.ema_dry. *)
 (* dry (PfDry): particleFlags (bm, 8) has no bit of WAT and terrainSoundAddend (bm, 20) is not the water sound. *)
-(* Until the dispatch `floor_null \/ dry': update_mario_inputs stores the sound only if he has a floor. *)
+(* Until the dispatch (nd) the sound cell counts only if he has a floor: update_mario_inputs stores it only then. *)
 (* The way to the rows: DrySound.run_ok with DryCk's census lists. *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Events Ctypes Clight ClightBigstep Memory Maps Globalenvs.
@@ -32,7 +32,8 @@ Hypothesis Hsqf : sqrtf_float.
 Notation MWF := (MWF_real lp bm bc oc0 SafeB).
 Notation evf := (eval_funcall function_entry2 G).
 Notation dry := (PfDry.dry bm).
-Definition nd (m : mem) : Prop := floor_null bm m \/ dry m.
+Definition nd (m : mem) : Prop := (exists p, Mem.load Mint32 m bm 8 = Some (Vint p) /\ Int.and p (Int.repr PfDry.WAT) = Int.zero) /\
+  (floor_null bm m \/ exists i, Mem.load Mint32 m bm 20 = Some (Vint i) /\ i <> PfDry.WSND).
 Notation kcall := (T.kcall lp bm MWF).
 
 Record dry_rows : Prop := {
@@ -45,7 +46,7 @@ Record dry_rows : Prop := {
   r_blk : forall st le m t le' m' out, In st ema_blks -> MWF m -> fworld lp bm m -> exec_stmt function_entry2 G empty_env le m st t le' m' out -> dry m -> dry m' }.
 
 Lemma nd_dry : forall m, nd m -> fresh bm m -> dry m.
-Proof. intros m [ N | D ] F; [ | exact D ]. destruct (fresh_floor_nn bm m F) as (b & o & L). unfold floor_null in N. rewrite L in N. discriminate N. Qed.
+Proof. intros m (P & [ N | D ]) F; [ | exact (conj P D) ]. destruct (fresh_floor_nn bm m F) as (b & o & L). unfold floor_null in N. rewrite L in N. discriminate N. Qed.
 
 Theorem mario_dry_of : dry_rows -> MarioDryRow.mario_dry lp bm bc oc0 SafeB.
 Proof.

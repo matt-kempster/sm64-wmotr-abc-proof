@@ -141,7 +141,7 @@ Definition vc (a : av) (v : val) : Prop := (forall b o, v = Vptr b o -> pc a b o
 Definition pr (b : block) (z : Z) (b' : block) (o : ptrofs) : Prop :=
   (b = gb -> z = 0 -> b' = bm /\ o = Ptrofs.zero) /\ (b = bm -> In z SROOTS -> SafeB b') /\ (SafeB b -> SafeB b') /\
   (b = bm -> z = 160 -> b' = ab /\ o = Ptrofs.zero) /\ (b = ab -> z = 8 -> SafeB b') /\ (b = tb -> z = 0 -> False).
-Definition PR (m : mem) : Prop := forall b z b' o, Mem.load Mint32 m b z = Some (Vptr b' o) -> pr b z b' o.
+Definition PR (m : mem) : Prop := forall b (z : ptrofs) b' o, Mem.load Mint32 m b (Ptrofs.unsigned z) = Some (Vptr b' o) -> pr b (Ptrofs.unsigned z) b' o.
 Definition VB (m : mem) : Prop := Mem.valid_block m bm /\ Mem.valid_block m gb /\ Mem.valid_block m ab /\ Mem.valid_block m tb /\ (forall b, SafeB b -> Mem.valid_block m b) /\ forall b, QB b -> Mem.valid_block m b.
 Definition dry8 (m : mem) : Prop := exists v, Mem.load Mint32 m bm 8 = Some v /\ DP v.
 Definition Iv (m : mem) : Prop := VB m /\ PR m /\ dry8 m /\ K m /\ AudioInv.AudioInv ge m.
@@ -457,7 +457,7 @@ Proof using All.
   - intros b1 z1 b' o L1. destruct (peq b1 b) as [-> | N].
     + pose proof (Mem.load_alloc_same _ _ _ _ _ A _ _ _ L1) as E. discriminate E.
     + apply P. rewrite <- L1. symmetry. eapply Mem.load_alloc_unchanged; [ exact A | ].
-      pose proof (Mem.load_valid_access _ _ _ _ _ L1) as (R & _). specialize (R z1 ltac:(cbn [size_chunk]; lia)). apply Mem.perm_valid_block in R.
+      pose proof (Mem.load_valid_access _ _ _ _ _ L1) as (R & _). specialize (R (Ptrofs.unsigned z1) ltac:(cbn [size_chunk]; lia)). apply Mem.perm_valid_block in R.
       destruct (Mem.valid_block_alloc_inv _ _ _ _ _ A _ R); [ contradiction | assumption ].
   - exists w. split; [ rewrite (Mem.load_alloc_unchanged _ _ _ _ _ A Mint32 bm 8 V1); exact L | exact D ].
   - exact (K_st m m' (fun c y _ => Mem.load_alloc_unchanged _ _ _ _ _ A c bm y V1) Km).

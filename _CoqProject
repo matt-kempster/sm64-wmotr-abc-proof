@@ -823,6 +823,7 @@ proofs/WMotRRequiresA/Unwired/DryCk.v
 proofs/WMotRRequiresA/Unwired/DrySound.v
 proofs/WMotRRequiresA/Unwired/DryTop.v
 proofs/WMotRRequiresA/Unwired/DryRow.v
+proofs/WMotRRequiresA/Unwired/DryInt.v
 proofs/WMotRRequiresA/Unwired/BitSat.v
 proofs/WMotRRequiresA/SinkSwap.v
 proofs/WMotRRequiresA/SinkPick.v
