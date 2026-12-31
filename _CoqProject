@@ -847,6 +847,7 @@ proofs/WMotRRequiresA/SpawnerTurn.v
 proofs/WMotRRequiresA/DwCell.v
 proofs/WMotRRequiresA/WalkRun.v
 proofs/WMotRRequiresA/WalkTurn.v
+proofs/WMotRRequiresA/WalkNat.v
 proofs/WMotRRequiresA/MarioDryRow.v
 proofs/WMotRRequiresA/MarioLoopJ.v
 proofs/WMotRRequiresA/MarioCall.v
