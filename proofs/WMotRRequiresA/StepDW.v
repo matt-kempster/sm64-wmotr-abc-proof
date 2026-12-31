@@ -96,7 +96,7 @@ Proof using All.
     ltac:(intros h0 Hd; exact (proj1 (FloorSame.wl lp g mm N Ag h0 (proj1 (FloorSame.dyn lp bm g W h0 (FloorSame.ph_g lp g mm Va Ag h0 Hd))))))
     _ _ _ H) as (_ & _ & _ & (U1 & _) & _).
   split; [ exact (Mem.unchanged_on_nextblock _ _ _ U1) | ]. refine (Mem.unchanged_on_implies _ _ _ _ U1 _). intros b z (V & X) _. split; [ exact V | ].
-  change (Ptrofs.unsigned Ptrofs.zero) with 0. intros [(-> & R) | (S & _)]; apply X; [ left; split; [ reflexivity | change (Ptrofs.unsigned Ptrofs.zero) with 0; clear -R; lia ] | right; exact S ].
+  change (Ptrofs.unsigned Ptrofs.zero) with 0. intros [(-> & R) | (S & _)]; apply X; [ left; split; [ reflexivity | change (Ptrofs.unsigned Ptrofs.zero) with 0 in R; clear -R; lia ] | right; exact S ].
 Qed.
 
 (* ---- 2. a call that writes only free cells of the slot and the wall counter ---- *)
@@ -143,7 +143,7 @@ Proof.
   destruct (MoveFoot.wall_fr G Hcenv pool bco oo Hco (sne _ _ _ _ Hco Hp eq_refl) O1 O2 (StepPins.r_surface lp H12) a2 (MplatKeep.cenv_G lp H12) (StepPins.r_fwc lp H12)
     (fun Sc => sne _ _ _ _ Sc Hco eq_refl eq_refl) (fun Sc => Npc _ Sc eq_refl) m x y z vx vz t m' w (p_cu m Pm) (gvm _ _ _ D Hp) (dw_fwcy m D) (fun c Sc => gvm _ _ _ D Sc) H0) as (K & Y).
   split; [ | split; [ | exact (Y Ly) ] ].
-  - refine (slot_call m _ b fd _ t m' w _ Pm (or_introl eq_refl) S Ff H K _). intros c i [(-> & R) | Sc]; [ left; split; [ reflexivity | ] | right; exact Sc ].
+  - refine (slot_call m _ b fd [x; Vsingle y; z; vx; vz] t m' w _ Pm (or_introl eq_refl) S Ff H K _). intros c i [(-> & R) | Sc]; [ left; split; [ reflexivity | ] | right; exact Sc ].
     exists (i - oo). split; [ apply okw; clear -R; lia | clear; lia ].
   - apply (MoveStep.ks_fr pool oo _ _ m m' K (gvm _ _ _ D Hp)). intros i [(_ & R) | Sc]; [ unfold MoveStep.rwl; clear -R; lia | destruct (Npc _ Sc eq_refl) ].
 Qed.
@@ -153,7 +153,7 @@ Proof.
   intros m fl h vx vz w m' Pm C. cal (StepPins.pin lp _ _ _ LO StepPins.do5) C. destruct o_rng as (O1 & O2). pose proof Pm as (D & _).
   destruct (MoveFoot.steep_fr G Hcenv pool bco oo Hco (sne _ _ _ _ Hco Hp eq_refl) O1 O2 (StepPins.r_surface lp H12) a2 m fl h vx vz t m' w (p_cu m Pm) H0) as (K & Y).
   split; [ | split; [ | exact Y ] ].
-  - refine (slot_call m _ b fd _ t m' w _ Pm (or_intror (or_intror (or_intror (or_introl eq_refl)))) S Ff H K _). intros c i (-> & R). left. split; [ reflexivity | ].
+  - refine (slot_call m _ b fd [fl; h; vx; vz] t m' w _ Pm (or_intror (or_intror (or_intror (or_introl eq_refl)))) S Ff H K _). intros c i (-> & R). left. split; [ reflexivity | ].
     exists (i - oo). split; [ apply okw; clear -R; lia | clear; lia ].
   - apply (MoveStep.ks_fr pool oo _ _ m m' K (gvm _ _ _ D Hp)). intros i (_ & R). unfold MoveStep.ryw. clear -R. lia.
 Qed.
@@ -161,7 +161,7 @@ Lemma c_xz : forall m w m', P m -> WpKit.calls G OB._obj_update_pos_vel_xz [] m 
 Proof.
   intros m w m' Pm C. cal (StepPins.pin lp _ _ _ LO StepPins.do8) C. destruct o_rng as (O1 & O2). pose proof Pm as (D & _).
   pose proof (MoveFoot.xz_fr G Hcenv pool bco oo Hco (sne _ _ _ _ Hco Hp eq_refl) O1 O2 m t m' w (p_cu m Pm) H0) as K. split.
-  - refine (slot_call m _ b fd _ t m' w _ Pm (or_intror (or_intror (or_intror (or_intror (or_introl eq_refl))))) S Ff H K _). intros c i (-> & R). left. split; [ reflexivity | ].
+  - refine (slot_call m _ b fd [] t m' w _ Pm (or_intror (or_intror (or_intror (or_intror (or_introl eq_refl))))) S Ff H K _). intros c i (-> & R). left. split; [ reflexivity | ].
     exists (i - oo). split; [ apply okw; clear -R; lia | clear; lia ].
   - apply (MoveStep.ks_fr pool oo _ _ m m' K (gvm _ _ _ D Hp)). intros i (_ & R). unfold MoveStep.rxz. clear -R. lia.
 Qed.
@@ -174,7 +174,7 @@ Lemma c_floor : forall m x y z w m', P m -> WpKit.calls G OB._find_floor [x; y; 
 Proof.
   intros m x y z w m' Pm C. cal (StepPins.pin lp _ _ _ (linked12_LO_surf lp H12) StepPins.ds1) C. destruct Pm as (D & E & Gp).
   destruct (DWA FloorDW.dw_floor m bf x y z t m' w D Hbf H0) as (D' & K & h & fl & Ew & Lf & (_ & Fl)). split; [ split; [ exact D' | ] | split ].
-  - apply (side m m' (fun i => existsb (Pos.eqb i) (obj_behaviors._sObjFloor :: FloorList.ff_statics) = false) E Gp); try (vm_compute; reflexivity).
+  - apply (side m m' (fun i => existsb (Pos.eqb i) (obj_behaviors._sObjFloor :: FloorList.ff_statics) = false) E Gp); [ | reflexivity .. ].
     intros i c Sc Ni ch q v L. rewrite (K i c Sc (nst i Ni) ch q). exact L.
   - intros ch a _. exact (K _ pool Hp (nst object_list_processor._gObjectPool eq_refl) ch (oo + a)).
   - exists h, fl. split; [ exact Ew | split; [ exact Lf | ] ]. destruct Fl as [Fl | (_ & (F & _ & L))]; [ left; exact Fl | right; exact (conj F L) ].
@@ -182,7 +182,7 @@ Qed.
 Lemma c_water : forall m x z w m', P m -> WpKit.calls G OB._find_water_level [x; z] m w m' -> m' = m /\ w = Vsingle (Float32.of_int (Int.repr (-11000))).
 Proof.
   intros m x z w m' (D & _) C. cal (StepPins.pin lp _ _ _ (linked12_LO_surf lp H12) StepPins.ds2) C. split; [ exact (StepCalls.wat_same G _ _ _ _ _ H0) | ].
-  assert (Ec : FloorHeight.c11000 = Float32.of_int (Int.repr (-11000))) by (apply SpawnStay.bits_inj; vm_compute; reflexivity). rewrite <- Ec. exact (GeoVals.wat_val G _ _ _ _ _ (SinkTurn.dw_env lp bm bc oc0 SafeB bco pool bcc k0 Sd ls hd m D) H0).
+  assert (Ec : FloorHeight.c11000 = Float32.of_int (Int.repr (-11000))) by (apply SpawnStay.bits_inj; vm_compute; reflexivity). rewrite <- Ec. exact (GeoVals.wat_val G _ _ _ _ _ (SinkTurn.dw_env lp bm bc oc0 SafeB bco pool bcc k0 Hp Hcc Sd ls hd m D) H0).
 Qed.
 Lemma c_calc : forall m fl h vx vz y v g w m', P m -> fld m 164 y -> fld m 176 v -> fld m 228 g -> F32 y = true -> F32 v = true -> F32 g = true -> MoveCalc.low h ->
   WpKit.calls G OB._calc_new_obj_vel_and_pos_y [fl; Vsingle h; vx; vz] m w m' ->
