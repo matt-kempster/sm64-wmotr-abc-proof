@@ -2,7 +2,7 @@
 (* PauseStep.v -- HeightFrame's step with the real pause code in it, so that *)
 (* a run goes on after an unpause.  To merge into HeightFrame.v.             *)
 (* The Section hypotheses are HeightFrame's own facts under their names      *)
-(* there, and PauseKeep / PauseTail.  OPEN is one: Hobj_mode.                *)
+(* there, and PauseKeep / PauseTail / HoldReal.out_mode.                     *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Bool.
 From compcert Require Import Coqlib Integers Values AST Clight Memory Globalenvs.
@@ -55,10 +55,8 @@ Section PauseStep.
     mode_is 4 m' \/ (fb_ok m' /\ pause_w m' /\ (mode_is 2 m' \/ mode_is 0 m')).
   Hypothesis Hdraw_pause : forall m m', at_cut m -> seg_render_spec lp bm m m' -> pause_w m -> pause_w m'.
   Hypothesis Hpost_pause : forall m m', seg_level_post_spec lp m m' -> at_cut m -> mode_is 0 m -> pause_w m'.
-  (* PauseKeep.pre_mode *)
-  Hypothesis Hpre_mode : forall m m', at_cut m -> seg_level_pre_spec lp m m' -> mode_is 0 m'.
-  (* OPEN: area_update_objects leaves sCurrPlayMode *)
-  Hypothesis Hobj_mode : forall m m', at_cut m -> seg_objects_spec lp m m' -> mode_is 0 m -> mode_is 0 m'.
+  (* HoldReal.out_mode: Le is lid_out *)
+  Hypothesis Hle_mode : forall m, Le m -> mode_is 0 m.
 
   Lemma mode_24 : forall m, (exists b, Genv.find_symbol (lp_ge lp) level_update._sCurrPlayMode = Some b) ->
     mode_is 4 m -> ~ (mode_is 2 m \/ mode_is 0 m).
@@ -88,10 +86,8 @@ Section PauseStep.
     intros i m m' HA (F & P) [(m0 & ma & m3 & m4 & I & Pr & Ob & Po & D & _) | (m0 & m1 & I & C & M & D & _)];
       destruct (Hinput i m m0 HA F I) as (F0 & A0).
     - destruct (Hpre_ok m0 ma F0 A0 Pr) as (Fa & Aa). destruct (Hobj_ok ma m3 Fa Aa Ob) as (K3 & H3 & _ & O3 & L3).
-      pose proof Fa as (Ka & Ha & _ & Oa & _).
-      pose proof (Hobj_mode ma m3 (conj Ka (conj Ha Oa)) Ob (Hpre_mode m0 ma (proj1 (fb_cut m0 F0)) Pr)) as M3.
       destruct (Hpost_cut m3 m4 (conj K3 (conj H3 O3)) L3 Po) as (C4 & L4).
-      exact (draw_ok m4 m' D C4 L4 (Hpost_pause m3 m4 Po (conj K3 (conj H3 O3)) M3)).
+      exact (draw_ok m4 m' D C4 L4 (Hpost_pause m3 m4 Po (conj K3 (conj H3 O3)) (Hle_mode m3 L3))).
     - destruct (Hpause m0 m1 C F0 (Hpoll_pause i m m0 HA F I P)) as [E | (F1 & P1 & _)].
       + destruct (mode_24 m1 Hmode_sym E M).
       + destruct (fb_cut m1 F1) as (C1 & L1). exact (draw_ok m1 m' D C1 L1 P1).

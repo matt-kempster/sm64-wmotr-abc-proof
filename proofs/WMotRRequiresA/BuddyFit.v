@@ -461,6 +461,6 @@ Proof.
     + intros g Sg. apply (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 _ g 0 Sg). vm_compute. reflexivity.
     + intros j Hj N. split; [ apply (t_sl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 j O_CMD Hj) | apply (t_sl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 j 140 Hj) ];
         first [ exact N | vm_compute; discriminate ].
-    + intros b Sb. apply (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint16signed _ b 0 Sb). vm_compute. reflexivity.
+    + intros bp Sbp. apply (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint16signed _ bp 0 Sbp). vm_compute. reflexivity.
 Qed.
 End FIT.

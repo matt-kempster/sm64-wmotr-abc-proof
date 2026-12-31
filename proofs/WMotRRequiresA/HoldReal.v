@@ -13,7 +13,7 @@ From SM64.Proofs.WMotRRequiresA Require HoldTer.
 From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree RenderKeep RenderFlank ClearKeep LevelFlank LevelKeep PollFlank MidKeep AudioInv.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame.
-From SM64.Proofs.WMotRRequiresA Require HoldSteps HoldRend CamEnd NonTerWalk HoldTerX HoldAll HoldExF.
+From SM64.Proofs.WMotRRequiresA Require HoldSteps HoldRend CamEnd NonTerWalk MarioStill HoldTerX HoldAll HoldExF.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module NW := NonTerWalk.
@@ -41,6 +41,7 @@ Notation An := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off).
 Notation MWF := (MWF_real lp bm bc oc0 SafeB).
 Notation EX := (NW.EX lp).
 Notation X5 := (HF.X5 lp bm bc oc0 SafeB pool la EX).
+Notation X5m := (HF.X5 lp bm bc oc0 SafeB pool la (NW.EXm lp true)).
 Notation HBX := (HF.HBX lp bm bc oc0 SafeB pool la EX).
 Notation AA := (HF.AA lp bm bc oc0 SafeB).
 Notation fblk := (HF.fblk lp SafeB).
@@ -89,7 +90,7 @@ Proof.
   exact H3.
 Qed.
 (* 2. the level's first slice *)
-Theorem pre_real : forall m0 ma, Fw m0 -> HBX m0 -> LevelFlank.level_pre_call lp m0 ma -> X5 Sb ma.
+Theorem pre_real : forall m0 ma, Fw m0 -> HBX m0 -> LevelFlank.level_pre_call lp m0 ma -> X5m Sb ma.
 Proof.
   intros m0 ma F0 H3 Pr.
   (* a level that plays is not ending *)
@@ -98,18 +99,18 @@ Proof.
   assert (E0 : EX Sb m0).
   { destruct H3 as [H3 | (b & Sy & L)]; [ exact (proj2 H3) | exfalso ]. destruct Pr as (N & _). pose proof (N b Sy) as L0. cbn [Mem.loadv] in L0.
     change (Ptrofs.unsigned Ptrofs.zero) with 0 in L0. rewrite L in L0. vm_compute in L0. discriminate L0. }
-  assert (Ha : X5 Sb ma) by (split; [ eapply HoldSteps.h_pre with (m := m0); eassumption | eapply HoldExF.ex_pre with (m := m0); eassumption ]).
+  assert (Ha : X5m Sb ma) by (split; [ eapply HoldSteps.h_pre with (m := m0); eassumption | eapply HoldExF.ex_pre with (m := m0); eassumption ]).
   exact Ha.
 Qed.
 (* 3. the objects: the spine's half and H's half together *)
-Theorem objects_real : forall ma m3, A ma -> X5 Sb ma -> OP.objects_call lp ma m3 -> A m3 /\ X5 Se m3.
+Theorem objects_real : forall ma m3, A ma -> X5m Sb ma -> OP.objects_call lp ma m3 -> A m3 /\ X5m Se m3.
 Proof. intros ma m3 HA Ha O. eapply HoldAll.objects_all with (m := ma); eassumption. Qed.
 (* 4. the camera's slice *)
-Theorem post_real : forall m3 m4, Fw m3 -> X5 Se m3 -> LevelFlank.level_post_call lp m3 m4 -> HBX m4.
+Theorem post_real : forall m3 m4, Fw m3 -> X5m Se m3 -> LevelFlank.level_post_call lp m3 m4 -> HBX m4.
 Proof.
   intros m3 m4 Fm3 H4 Po.
   (* the camera's slice *)
-  destruct H4 as (Hh3 & E3).
+  destruct H4 as (Hh3 & (E3 & _)).
   assert (H5 : HBX m4).
   { assert (E : EX Sb m4 \/ HF.endg lp m4) by (eapply HoldExF.ex_post with (m := m3); eassumption). destruct E as [E | E]; [ | right; exact E ].
     assert (B : HF.HB lp bm bc oc0 SafeB pool la m4) by (eapply CamEnd.post_HB with (m := m3); eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
@@ -138,9 +139,13 @@ Definition at_syms (P : block -> block -> Prop) : Prop := forall pool la,
 (* at a frame boundary (also the capstone's start premise): clause H at stage
    Sb with EX, or the level is ending *)
 Definition lid_rule (m : mem) : Prop := at_syms (fun pool la => HF.HBX lp bm bc oc0 SafeB pool la (NW.EX lp) m).
-(* where update_objects starts, and where it ends *)
-Definition lid_in (m : mem) : Prop := at_syms (fun pool la => HF.X5 lp bm bc oc0 SafeB pool la (NW.EX lp) Sb m).
-Definition lid_out (m : mem) : Prop := at_syms (fun pool la => HF.X5 lp bm bc oc0 SafeB pool la (NW.EX lp) Se m).
+(* where update_objects starts, and where it ends: there the play mode is NORMAL too *)
+Definition lid_in (m : mem) : Prop := at_syms (fun pool la => HF.X5 lp bm bc oc0 SafeB pool la (NW.EXm lp true) Sb m).
+Definition lid_out (m : mem) : Prop := at_syms (fun pool la => HF.X5 lp bm bc oc0 SafeB pool la (NW.EXm lp true) Se m).
+(* no object writes the play mode *)
+Lemma out_mode : forall m, (exists pool, Genv.find_symbol (lp_ge lp) OLP._gObjectPool = Some pool) -> (exists la, Genv.find_symbol (lp_ge lp) OLP._gObjectListArray = Some la) ->
+  lid_out m -> MarioStill.mode0 (lp_ge lp) m.
+Proof. intros m (pool & Sp) (la & Sl) H. exact (proj2 (proj2 (H pool la Sp Sl)) eq_refl). Qed.
 (* this file's Section hypothesis, word for word; PROVED: EmaRow.mario_turn_real *)
 Definition mario_turn_row : Prop := at_syms (fun pool la => forall k m m',
   NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> HF.AA lp bm bc oc0 SafeB Sn1 m' -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->

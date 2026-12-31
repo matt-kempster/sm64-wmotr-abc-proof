@@ -238,7 +238,7 @@ Proof.
   - intros p1 g k f E1 _ _ _ L. rewrite Hp in E1. injection E1 as <-. rewrite <- L. apply K2; kd.
 Qed.
 Lemma k_md : MarioStill.mode0 G m -> MarioStill.mode0 G m'.
-Proof. intros H b Sb. rewrite (K1 level_update._sCurrPlayMode b Mint16signed 0 ltac:(vm_compute; tauto) Sb). exact (H b Sb). Qed.
+Proof. intros H b Sb. rewrite (K1 level_update._sCurrPlayMode b Mint16signed 0 (or_intror (or_intror (or_intror (or_intror (or_introl eq_refl))))) Sb). exact (H b Sb). Qed.
 (* and the time word *)
 Hypothesis Kt : forall b ch z, Genv.find_symbol G HoldSame.TS = Some b -> Mem.load ch m' b z = Mem.load ch m b z.
 Lemma k_ts : gl G m' Mint32 HoldSame.TS 0 = gl G m Mint32 HoldSame.TS 0.
