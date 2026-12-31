@@ -198,6 +198,26 @@ Proof using All.
   - exact (UpTurn.glb_s lp bm Hbm bmp bpe bg Hmp Hpe m m1 (WT UpTurn.g_st m _ _ _ _ S) B).
   - refine (UpTurn.own_s WK pool k0 m m1 (UpTurn.same_st pool k0 m _ d v m1 S _) C). intros x Ix. unfold UpTurn.ocell in Ix. cbn [size_chunk]. lia.
 Qed.
+(* the same at any cell, inside a function with locals *)
+Lemma j_cell : forall m ch d v m1, J m -> okw d (size_chunk ch) = true -> CoinRun.okf d (size_chunk ch) = true -> NativeBulk.nptr ch v -> Mem.store ch m pool (oo + d) v = Some m1 -> J m1.
+Proof using All.
+  intros m ch d v m1 ((g & HJ) & B & C) Ok Of Nv S. unfold okw in Ok. apply andb_prop in Ok as (Ok & F). pose proof (proj1 (forallb_forall _ _) F) as F1.
+  destruct (NativeRun.okd_ok _ _ Ok) as (D1 & D2 & _ & D4). split; [ | split ].
+  - pose proof HJ as (_ & _ & _ & (HP & ((b0 & Hb & L) & _) & HX) & _).
+    destruct (CoinStep.jsg_put lp H12 bm bc oc0 SafeB bco pool bcc k0 Hco Hp Hcc Hk0 sd nb XS st (UW UpTurn.f_st) Tst
+      (fun g g1 HP HP1 R _ _ F X0 => SinkTurn.xs_st lp bm bc oc0 SafeB pool k0 Hp ls hd g g1 HP HP1 R F X0) g m ch pool (oo + d) v m1 HJ) as (g1 & _ & J1 & _); [ | | exact S | exists g1; exact J1 ].
+    + left. split; [ reflexivity | exists k0, d ]. repeat split; lia.
+    + intros g1 Sg. exact (FormNat.slot_mid lp H12 bm Hbm bc oc0 SafeB Hbc Hoc0 (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB Hsyms)) gsv gs_s bco pool bcc k0 Hco Hp Hcc Hk0 sd nb XS (UW UpTurn.f_st)
+        (ObjStep.xn_spawn lp bm bc oc0 SafeB _ (ObjStep.xr_spawn lp bm bc oc0 SafeB ls) pool hd k0 Hp Hk0) (SinkTurn.xs_r lp bm pool k0 Hp Hk0 ls hd)
+        (fun g g1 HP HP1 R _ _ F X0 => SinkTurn.xs_st lp bm bc oc0 SafeB pool k0 Hp ls hd g g1 HP HP1 R F X0) xs_n
+        g g1 k0 d ch v (SinkPick.pick WK) b0 _ Hk0 (UW UpTurn.sd_free) Hb L (fun la rs Sl R => proj1 (SinkTurn.xs_r lp bm pool k0 Hp Hk0 ls hd g la rs HX Sl R)) Of Nv Sg HP).
+  - exact (UpTurn.glb_s lp bm Hbm bmp bpe bg Hmp Hpe m m1 (WT UpTurn.g_st m _ _ _ _ S) B).
+  - refine (UpTurn.own_s WK pool k0 m m1 (UpTurn.same_st pool k0 m _ d v m1 S _) C). intros x Ix.
+    assert (Q : (d + size_chunk ch <=? x) || (x + 4 <=? d) = true).
+    { unfold UpTurn.ocell in Ix. destruct Ix as [-> | [-> | [-> | ->]]];
+        [ exact (F1 140 (or_introl eq_refl)) | exact (F1 164 (or_intror (or_introl eq_refl))) | exact (F1 176 (or_intror (or_intror (or_introl eq_refl)))) | exact (F1 228 (or_intror (or_intror (or_intror (or_introl eq_refl))))) ]. }
+    apply orb_prop in Q as [Q | Q]; apply Z.leb_le in Q; lia.
+Qed.
 Lemma j_lives : forall m i m1, J m -> Mem.store Mint8signed m bm 173 (Vint i) = Some m1 -> J m1.
 Proof using All.
   intros m i m1 (A & B & C) S. split; [ exact (UP (@UpNat.u_lives) m i m1 A S) | split ].
@@ -227,19 +247,22 @@ Proof using All.
   - refine (UpTurn.glb_s lp bm Hbm bmp bpe bg Hmp Hpe m m1 _ B). intros b Hb v L. rewrite <- L. destruct Hb as [-> | [-> | ->]]; [ exact (K _ _ _ _ Hmp) | exact (K _ _ _ _ Hbm) | exact (K _ _ _ _ Hpe) ].
   - refine (UpTurn.own_s WK pool k0 m m1 _ C). intros ch a _ _. exact (K _ _ _ _ Hp).
 Qed.
+Lemma j_al : forall m lo hi m1 b, J m -> Mem.alloc m lo hi = (m1, b) -> J m1 /\ Ple nb b.
+Proof using All.
+  intros m lo hi m1 b HJ A. split; [ exact (j_low m m1 HJ (Mem.alloc_unchanged_on _ _ _ _ _ _ A)) | ].
+  rewrite (Mem.alloc_result _ _ _ _ _ A). destruct HJ as ((g & Hn & _) & _). exact Hn.
+Qed.
+Lemma j_fr : forall m b lo hi m1, J m -> Ple nb b -> Mem.free m b lo hi = Some m1 -> J m1.
+Proof using All.
+  intros m b lo hi m1 HJ Hb F. apply (j_low m m1 HJ). apply (Mem.free_unchanged_on _ _ _ _ _ _ F). intros o _ H. unfold Plt, Ple in *. lia.
+Qed.
 Lemma j_int : forall m t m1 vr, J m -> evf m (Ctypes.Internal obj_behaviors.f_bhv_1up_interact) [] t m1 vr -> J m1.
 Proof using All.
-  refine (UpNat.int_run lp H12 bco pool bm oo Hco (conj o1 o2) J (fun b => Ple nb b) j_cu (fun m gb b o Jm => UP (@UpNat.u_ms) m gb b o (proj1 Jm)) j_snd j_own j_lives _ _).
-  - intros m lo hi m1 b HJ A. split; [ exact (j_low m m1 HJ (Mem.alloc_unchanged_on _ _ _ _ _ _ A)) | ].
-    rewrite (Mem.alloc_result _ _ _ _ _ A). destruct HJ as ((g & Hn & _) & _). exact Hn.
-  - intros m b lo hi m1 HJ Hb F. apply (j_low m m1 HJ). apply (Mem.free_unchanged_on _ _ _ _ _ _ F). intros o _ H. unfold Plt, Ple in *. lia.
+  exact (UpNat.int_run lp H12 bco pool bm oo Hco (conj o1 o2) J (fun b => Ple nb b) j_cu (fun m gb b o Jm => UP (@UpNat.u_ms) m gb b o (proj1 Jm)) j_snd j_own j_lives j_al j_fr).
 Qed.
 Lemma j_vis : forall m d t m1 vr, J m -> evf m (Ctypes.Internal obj_behaviors.f_set_object_visibility) [Vptr pool (Ptrofs.repr oo); d] t m1 vr -> J m1.
 Proof using All.
-  refine (UpNat.vis_run lp H12 bco pool bm oo Hco (conj o1 o2) J (fun b => Ple nb b) j_cu (fun m gb b o Jm => UP (@UpNat.u_ms) m gb b o (proj1 Jm)) j_snd j_own j_lives _ _).
-  - intros m lo hi m1 b HJ A. split; [ exact (j_low m m1 HJ (Mem.alloc_unchanged_on _ _ _ _ _ _ A)) | ].
-    rewrite (Mem.alloc_result _ _ _ _ _ A). destruct HJ as ((g & Hn & _) & _). exact Hn.
-  - intros m b lo hi m1 HJ Hb F. apply (j_low m m1 HJ). apply (Mem.free_unchanged_on _ _ _ _ _ _ F). intros o _ H. unfold Plt, Ple in *. lia.
+  exact (UpNat.vis_run lp H12 bco pool bm oo Hco (conj o1 o2) J (fun b => Ple nb b) j_cu (fun m gb b o Jm => UP (@UpNat.u_ms) m gb b o (proj1 Jm)) j_snd j_own j_lives j_al j_fr).
 Qed.
 End SJ.
 Lemma wi_j : forall st m, WI st m -> exists nb, J st nb m.
