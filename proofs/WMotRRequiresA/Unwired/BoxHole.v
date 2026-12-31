@@ -32,7 +32,7 @@ Module BS := SM64.Generated.behavior_script.
 (* the bytes of the slot kept *)
 Definition SPW (a b : Z) : Prop :=
   b <= 2 \/ (4 <= a /\ b <= 20) \/ (24 <= a /\ b <= 44) \/ (56 <= a /\ b <= 140) \/ (184 <= a /\ b <= 220) \/ (256 <= a /\ b <= 300) \/ (312 <= a /\ b <= 332)
-  \/ (336 <= a /\ b <= 380) \/ (392 <= a /\ b <= 408) \/ (412 <= a /\ b <= 504) \/ 524 <= a.
+  \/ (336 <= a /\ b <= 380) \/ (396 <= a /\ b <= 408) \/ (412 <= a /\ b <= 504) \/ 524 <= a.
 (* the interact type and oFlags of the slot at o: kept, or a type no pin and no pole or cannon clause reads, and flags with the box's mask clear *)
 Definition tyk (m m' : mem) (pool : block) (o : Z) : Prop :=
   (Mem.load Mint32 m' pool (o + O_INTERACT_TYPE) = Mem.load Mint32 m pool (o + O_INTERACT_TYPE)
@@ -626,7 +626,7 @@ Section SLOT.
   Hypothesis Hpool : Genv.find_symbol G OLP._gObjectPool = Some pool.
   Hypothesis Hk0 : 0 <= k0 < OW.NSLOT.
   Definition Hole (i : Z) : Prop := 
-    2 <= i < 4 \/ 20 <= i < 24 \/ 44 <= i < 56 \/ 140 <= i < 184 \/ 220 <= i < 256 \/ 300 <= i < 312 \/ 332 <= i < 336 \/ 380 <= i < 392 \/ 408 <= i < 412 \/ 504 <= i < 524.
+    2 <= i < 4 \/ 20 <= i < 24 \/ 44 <= i < 56 \/ 140 <= i < 184 \/ 220 <= i < 256 \/ 300 <= i < 312 \/ 332 <= i < 336 \/ 380 <= i < 396 \/ 408 <= i < 412 \/ 504 <= i < 524.
   Lemma HB : forall i, Hole i -> 0 <= i < OW.OSZ. Proof. unfold Hole, OW.OSZ. lia. Qed.
   Lemma HK : forall a b i, SPW a b -> a <= i < b -> ~ Hole i. Proof. unfold Hole, SPW. lia. Qed.
   Variables g g1 : mem.
