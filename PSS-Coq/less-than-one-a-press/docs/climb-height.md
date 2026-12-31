@@ -28,6 +28,8 @@ An uninterrupted replay from the existing opening with raw sticks (12,72), (−9
 
 ### West
 
+The [follow-up on wall 785](west-bend.md) reaches Z −1833.803 on a different set of controller inputs, still on the same floor row as the original peak. The expanded road check and the wall projection sweep found no new lift.
+
 [Inputs from 4411](../instrumentation/fast-reset/west_climb.csv) omit inherited A. The [selected observations](../instrumentation/fast-reset/west_crest.csv) show a jump kick into the opposite side, a stomach slide, then alternating contacts with walls 779 and 772. Mario reaches triangle 1408 on sample 6711. Its vertices range from Y −4034 to −3890. At sample 6731 the collision with 785 still restores speed four. The next two pushes occur at glancing angles. Speed falls to 2.575 and then 1.176. Mario slips downhill on 6734.
 
 The [west search](../instrumentation/fast-reset/west_climb.py) uses two stomach-slide and two butt-slide entries, 11 × 10 initial steering targets and 10 × 11 pairs of alternating targets per entry. These 48,400 plans use feedback to select raw sticks. Some requests give identical inputs. Each test stops at the first nonnegative stored Z or after 32 movements. None were still climbing at the limit. All 65,536 raw sticks from the selected 6733 peak with inherited A gave a lower next position and Z velocity at least +0.2170. All 175 one-update comparisons of B, Z and C-up on 6709–6733 preserved action, facing, position, floor and slide vector.

@@ -11,10 +11,7 @@ from uphill_bend import write
 from pin_launch_jp import raw_table, aim
 
 
-def play(movie, search, record, controls):
-    g, s = start(movie, True)
-    tab = raw_table(g)
-
+def steering(g, tab):
     def read(name):
         return g.read("gMarioState." + name)
 
@@ -42,6 +39,12 @@ def play(movie, search, record, controls):
             if read("slideVelZ")>=0 or read("pos[2]")<-1773:
                 break
 
+    return read, steer, straight
+
+
+def play(movie, search, record, controls):
+    g, s = start(movie, True)
+    read, steer, straight = steering(g, raw_table(g))
     inputs = []
     def apply(i, pad):
         tick(g,pad,True)
