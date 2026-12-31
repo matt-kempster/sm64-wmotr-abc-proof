@@ -143,10 +143,10 @@ End R.
 Theorem nat_row_of : own_row -> act_row 1 -> act_row 2 -> act_row 4 -> BoxRow.nat_row lp bm bc oc0 SafeB pool la.
 Proof using All.
   intros Ho H1 H2 H4 bco bcc PB BB fl bpg gol no so bnp bsp bna bsa bdp k0 rs x y z m0 a0 t0 st0 CT.
-  assert (Ca : (a0 = 0 \/ a0 = 3 \/ a0 = 5) \/ a0 = 1 \/ a0 = 2 \/ a0 = 4) by (pose proof (proj1 (BoxPi.c_at _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT)); lia).
+  assert (Ca : (a0 = 0 \/ a0 = 3 \/ a0 = 5) \/ a0 = 1 \/ a0 = 2 \/ a0 = 4) by (pose proof CT as CT0; destruct CT0; cbv beta in *; lia).
   intros HA HP Ts Bd I0 E0 V X0 m t m1 vr HI J Ev.
-  destruct Ca as [Ca | [-> | [-> | ->]]]; [ | exact (H1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT HA HP Ts Bd I0 E0 V X0 m t m1 vr HI J Ev) | exact (H2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT HA HP Ts Bd I0 E0 V X0 m t m1 vr HI J Ev) | exact (H4 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT HA HP Ts Bd I0 E0 V X0 m t m1 vr HI J Ev) ].
-  refine (own_keep bco bcc k0 m0 st0 _ _ _ E0 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (ex_intro _ st0 (conj eq_refl I0)) Ho CT Ca m t m1 vr HI J Ev);
-    [ eapply BoxPi.c_co; exact CT | eapply BoxPi.c_cc; exact CT | eapply BoxPi.c_k; exact CT ].
+  destruct Ca as [Ca | [-> | [-> | ->]]]; [ | eapply H1 with (1 := CT) (m := m); [ exact HA | exact HP | exact Ts | exact Bd | exact I0 | exact E0 | exact V | exact X0 | exact HI | exact J | exact Ev ] | eapply H2 with (1 := CT) (m := m); [ exact HA | exact HP | exact Ts | exact Bd | exact I0 | exact E0 | exact V | exact X0 | exact HI | exact J | exact Ev ] | eapply H4 with (1 := CT) (m := m); [ exact HA | exact HP | exact Ts | exact Bd | exact I0 | exact E0 | exact V | exact X0 | exact HI | exact J | exact Ev ] ].
+  pose proof CT as CT'. destruct CT' as [_ _ Q1 Q2 _ _ _ _ _ _ _ _ _ _ _ Q3 _ _ _ _ _ _].
+  eapply own_keep with (m := m); [ exact Q1 | exact Q2 | exact Q3 | exact E0 | exact (ex_intro _ st0 (conj eq_refl I0)) | exact Ho | exact CT | exact Ca | exact HI | exact J | exact Ev ].
 Qed.
 End S.
