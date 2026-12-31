@@ -62,6 +62,7 @@ From PSS.Proofs Require Import ClimbLedge.
 From PSS.Proofs Require Import RailApproach.
 From PSS.Proofs Require Import Seam770.
 From PSS.Proofs Require Import BendWest.
+From PSS.Proofs Require Import TwinLanding.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -272,6 +273,7 @@ Theorem pss_speed_boundary :
   RailApproach.boundary /\
   Seam770.boundary /\
   BendWest.boundary /\
+  TwinLanding.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -414,6 +416,7 @@ Proof.
   split; [exact rail_approach_checked|].
   split; [exact seam770_checked|].
   split; [exact bend_west_checked|].
+  split; [exact twin_landing_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].

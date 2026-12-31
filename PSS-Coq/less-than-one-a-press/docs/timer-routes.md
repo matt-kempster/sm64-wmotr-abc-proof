@@ -25,6 +25,8 @@ The [assisted reference](incoming1510.md) uses corrected yaw −14216 and an ini
 
 These are two particular successful comparison points. Different entries can work. Coordinates use 0.001 horizontal and vertical tolerances, speed uses 0.00001, and the additional slide conditions are exact. The displayed inputs depend on the camera. The full game replay still matters.
 
+[The last quarter before landing](twin1510.md) separates the descent from above and the case where Mario approaches from beneath the road. It also explains why a speed comparison alone can miss the obstruction.
+
 ### How much speed would an earlier airborne start need?
 
 [Rocq](../proofs/FreshAir.v) and the calculator agree on the following inverse results for a final speed of at least +307.640472412109375. Each row optimizes speed alone over the ordinary JP airborne calculation. The adjacent smaller binary32 input tops out at +307.64044189453125 in each case.
