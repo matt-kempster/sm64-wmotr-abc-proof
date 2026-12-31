@@ -65,9 +65,13 @@ Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types thro
 
 ## 4. Linking
 
-- Add to the Makefile: `geo_misc level_geo envfx_snow envfx_bubbles skybox screen_transition profiler`, the `lib/src` files, `exec_display_list`
-  alone (a `pipeline/tu/` wrapper for main.c), and `bin/segment2.c`, which does **not** clightgen yet (extracted textures are missing).
-- `clightgen.sh` already gives storage to `gBodyStates`, so linking `mario_misc` means removing that table entry.
+- Generated and in `tu_rest`: the 7 game files, `mario_misc`, `exec_display_list`, `segment2` (zero textures), 15 `lib/src` files.
+  `python3 tools/link_check.py [unit ...]` checks a longer list in seconds. Regenerate with `make regen`.
+- **`shadow` does not link:** `shadow.c` includes `gbi.h` before `macros.h`, so `IS_BIG_ENDIAN` is undefined and its `Gfx` union lacks 17
+  members; `create_shadow_below_xyz` returns another type than its caller expects. `-include platform_info.h` in its Makefile rule repairs
+  it (checked: no function body changes, no clash left). It changes the C, so it **needs Matt's decision**.
+- Still without storage, and read on a drawn WMotR frame: the sky's `*_skybox_ptrlist` (made from ROM images), `power_meter_health_segments_lut`
+  (`actors/power_meter/model.inc.c`), `gShadowAboveWaterOrLava` and `gMarioOnIceOrCarpet` (defined in `shadow.c`).
 - `linked12` is an equation on one exact list. A longer list keeps its name and text, but **738 of 910 proof files rebuild** [S]. Few need edits:
   5 use the negative direction, about 22 name `tu_rest`, none names a function of the new units [S].
 - A second link lemma beside it does **not** work: another linked program numbers its globals differently, so the two halves of a frame could not share

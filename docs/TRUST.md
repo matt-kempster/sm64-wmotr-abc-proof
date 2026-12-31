@@ -644,12 +644,13 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
 
 ### Row 4.1: code outside the link
 
-- **What is linked:** 53 files (`LinkedTwelve.tu_rest` plus `mario.c`). They include all of Mario's
+- **What is linked:** 78 files (`LinkedTwelve.tu_rest` plus `mario.c`). They include all of Mario's
   code, collision, objects and their behaviors, the camera, menus, save files, the game-thread side
-  of audio, WMotR's level data and script, and seven OS library files. "Twelve" in lemma names is
-  historical.
-- **What is not:** the audio thread and music loader, most of the renderer, geometry layouts, other
-  levels, `main.c`, `mario_misc.c` and `shadow.c`.
+  of audio, WMotR's level data and script, the drawing code except shadows, segment 2, and 22 OS
+  library files. "Twelve" in lemma names is historical.
+- **What is not:** the audio thread and music loader, geometry layouts, other levels, the actors' and
+  skies' display lists and tables, `main.c` except `exec_display_list`, and `shadow.c`: its `Gfx` type
+  differs from the renderer's, because it includes `gbi.h` before `macros.h`, so the two do not link.
 - **Believe:** `load_sequence` (`audio/load.c`), the one unlinked game function a premise names
   (`Hls`, which is `AudioInv.ls_frame_ai`), behaves as follows: if the pointers in audio memory
   point only into audio memory (into `gSequenceChannelNone` only at its start), the call changes
