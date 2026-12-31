@@ -1,5 +1,4 @@
 # Plan: put the real drawing code in the step
-
 Today drawing is a statement inside the step (`HeightFrame.seg_rest_spec`, TRUST 0.5). **[S]** = counted by `tools/draw_census.py`, or a script
 over the same ASTs; everything else is only read. Nothing here is proved. Units missing from `generated/` were clightgen'd into scratch.
 
@@ -17,7 +16,7 @@ over the same ASTs; everything else is only read. Nothing here is proved. Units 
 3. **No cut at Mario's animation call** (known, TRUST 0.5): his `throwMatrix` points into `gMatStack` there. One real call in place of the three
    render segments removes the problem.
 4. **Paused frames draw too**; the paused step has no drawing. The pause menu sets `sTransitionTimer = -1` (ingame_menu.c:2981; 0 again at
-   3009, 3037) and can change a bit of `gCameraMovementFlags` (2673, 2676), so `rest_globals` is false of a paused frame.
+   3009, 3037) and can change a bit of `gCameraMovementFlags` (2673, 2676): `rest_globals` is false there. The pause branch is repairing this.
 5. **A phantom:** if `gMarioObject->prevObj` is not NULL, `geo_move_mario_part_from_parent` (behavior_actions.c:152) writes that object's
    `oPosX..Z`, which are in `slot_cells`. Only Mario's flame sets it, and `R_noA` has no lava or burning action. A clause must say it is NULL.
 6. **True facts nobody carries:** the main pool's free part, and the scene graph's nodes, are off the surface pools, the Camera and the animation
@@ -59,10 +58,10 @@ Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types thro
 ## 3. Display-list pointers
 
 - `gDisplayListHead++` is never checked. `alloc_display_list` checks, and returns NULL when full; callers mostly do not test it (UB).
+  Other UB sites: hole 1; `gMatStack[32]` if the graph is deeper; reads through a bad `curAnim`.
 - In CompCert a pointer stays in its block: these writes stay in `gGfxPools` or the program is stuck. One clause (head and end point into
   `gGfxPools`) is enough; `gfx_ok` has only the end. No clause reads what a write past `buffer[6400]` hits inside the block.
 - The console would write past `gGfxPools`. "A frame fits in 6400 commands" is a new C-versus-N64 line for TRUST, not measured here.
-- Other UB sites: hole 1; `gMatStack[32]` if the graph is deeper; reads through a bad `curAnim`.
 
 ## 4. Linking
 
@@ -75,7 +74,6 @@ Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types thro
   a memory. Instead prove the walks over an abstract genv with `linkorder` hypotheses, **before** the one big rebuild.
 
 ## 5. Order of work
-
 | # | Step | Size [S] | Likely trouble |
 |---|---|---|---|
 | 0 | Decisions: SafeB symbols (hole 2), C edits (hole 1) | none | a premise and TRUST 2.2 change |
