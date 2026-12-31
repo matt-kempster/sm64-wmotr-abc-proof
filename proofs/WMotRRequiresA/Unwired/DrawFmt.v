@@ -224,6 +224,13 @@ Section FMT.
         * intros o L1 m2 (-> & U2 & HL). refine (wp_weak _ _ _ _ _ _ _ HL _). clear HL L1. unfold LI. apply wp_set_any. intros vn. evs. stps.
           split; [ exact U2 | ]. exists (i - 1). split; [ lia | rewrite sub_repr; unfold LI; known ].
   Qed.
+  (* its first test reads n as an int *)
+  Lemma fmt_int : forall m vn vs t m' v, eval_funcall function_entry2 ge m (Internal PR.f_format_integer) (vn :: vs) t m' v -> length vs = 5%nat -> exists n, vn = Vint n.
+  Proof.
+    intros m vn vs t m' v H Lv. do 5 (destruct vs as [ | ? vs ]; [ discriminate Lv | ]). destruct vs; [ | discriminate Lv ].
+    destruct vn; try (eexists; reflexivity).
+    all: fstart PR.f_format_integer; do 6 stp; apply wp_seq; apply wp_if_any; apply wp_set_any; intros vp; evs; do 2 stp; intros ? E2; discriminate E2.
+  Qed.
 End FMT.
 
 (* one step of a run whose ints and offsets are all known: ld loads in the context, blocks apart by hypothesis *)

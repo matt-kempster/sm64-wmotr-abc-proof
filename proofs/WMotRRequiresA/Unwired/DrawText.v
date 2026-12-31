@@ -10,6 +10,8 @@ From Coq Require Import ZArith Lia List Bool Permutation.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require hud print memory.
+From SM64.Proofs Require LocalVarsSurface.
+From SM64.Proofs.WMotRRequiresA Require PollFlank.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit DrawPool DrawFmt.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawHud DrawLabels.
@@ -214,7 +216,8 @@ Section TXT.
     Lemma alloc_st : forall tp tc (Q : post) Lx m L, St m L L (Z.of_nat (length L)) -> Z.of_nat (length L) <= 52 ->
       forallb (fun x => match fnd Lx x with None => true | _ => false end) [tp; tc; PR._t'1; PR._t'2] = true -> Pos.eqb PR._t'2 tc = false ->
       (forall L1 m1, St m1 L L (Z.of_nat (length L)) -> Q (Out_return None) L1 m1) ->
-      (forall L1 m1 a s, lsub Lx L1 -> Z.of_nat (length L) < 52 -> St m1 (L ++ [(a, s)]) (L ++ [(a, s)]) (Z.of_nat (length L)) -> Q Out_normal L1 m1) ->
+      (forall L1 m1 a s, lsub Lx L1 -> Z.of_nat (length L) < 52 -> St m1 (L ++ [(a, s)]) (L ++ [(a, s)]) (Z.of_nat (length L)) ->
+        Mem.unchanged_on (fun b z => ~ SR b z) m m1 -> Q Out_normal L1 m1) ->
       wp ge e (allocs tp tc) Q Lx m.
     Proof.
       intros tp tc Q Lx m L (J & U) Bl Nf Ntc H0 H1. unfold allocs.
@@ -242,7 +245,8 @@ Section TXT.
           + apply Forall_app. split; [ exact (c_len _ _ _ _ _ _ _ _ J) | constructor; [ | constructor ] ]. change (Int.unsigned (asz (Int.repr 60))) with 68 in Hs. exact Hs. }
       assert (U1 : Mem.unchanged_on KP mi m1).
       { apply (Mem.unchanged_on_trans _ _ _ _ U). eapply Mem.unchanged_on_implies; [ exact O | ]. intros b z (_ & Ns) _ X. apply Ns. left. exact X. }
-      destruct J1 as (live' & J1 & R). clear O Res Fr free J U m.
+      assert (O2 : Mem.unchanged_on (fun b z => ~ SR b z) m m1) by (eapply Mem.unchanged_on_implies; [ exact O | intros b z Ns _ X; apply Ns; left; exact X ]).
+      destruct J1 as (live' & J1 & R). clear O Res Fr free J U.
       apply (wp_set ge Hcs). cbn [evP]. rewrite fnd_up, Pos.eqb_refl.
       assert (X : forall w, w = vres -> St m1 live' L (Z.of_nat (length L))) by (intros w _; split; assumption).
       assert (Cv : forall (K : val -> Prop), K vres -> cst m1 vres (tptr tvoid) (tptr TL) K) by (intros K HK; destruct R as [ (-> & _) | (a & s & -> & _) ]; exact HK).
@@ -265,7 +269,8 @@ Section TXT.
         pose proof (nul_i ge _ _ _ _ _ _ _ _ (or_introl eq_refl) E B) as Y. cbn in Y. subst bb. apply wp_ret0. exact (H0 _ _ S1).
       - apply wp_ife. intros le v bb A E B. apply ev_bin in E as (w1 & w2 & E1 & E2 & E). apply ev_tmp in E1. rewrite (A _ _ F2) in E1. injection E1 as <-.
         apply ev_cast in E2 as (w3 & E2 & E3). apply ev_int in E2. subst w3. cbn in E3. injection E3 as <-.
-        pose proof (nul_p ge pb _ _ _ _ _ _ _ _ _ (or_introl eq_refl) E B) as Y. cbn in Y. subst bb. apply wp_skip. exact (H1 _ _ _ _ Sub Bn (S2 _ _ eq_refl)).
+        pose proof (nul_p ge pb _ _ _ _ _ _ _ _ _ (or_introl eq_refl) E B) as Y. cbn in Y. subst bb. apply wp_skip. refine (H1 _ _ _ _ Sub Bn (S2 _ _ eq_refl) _).
+        apply (un_st _ _ _ _ _ _ _ _ O2 W). intros i _ Ns. apply Ns. right. left. exact Sl.
     Qed.
     (* the lvalues of a label's fields *)
     Lemma lvs_f : forall f ty d Lx le m tl z, fo1 (prog_comp_env PR.prog) PR._TextLabel f d = true -> agree Lx le -> fnd Lx tl = Some (ptr z) ->
@@ -330,7 +335,7 @@ Section TXT.
       assert (E0 : forall g, In g GN -> empty_env ! g = None) by (intros g _; apply PTree.gempty). do 2 stp. uca. nrm. do 4 stp.
       apply wp_seq. refine (alloc_st empty_env E0 PR._t'15 PR._t'14 _ _ _ L S0 Bl _ eq_refl _ _); [ reflexivity | | ].
       { intros L1 m1 S1. unfold Post, retQ. evs. destruct S1 as (J1 & U1). split; [ exists L; split; assumption | exact U1 ]. }
-      intros L1 m1 a s Sub Bn S1. assert (Ia : In (a, s) (L ++ [(a, s)])) by (apply in_or_app; right; left; reflexivity).
+      intros L1 m1 a s Sub Bn S1 _. assert (Ia : In (a, s) (L ++ [(a, s)])) by (apply in_or_app; right; left; reflexivity).
       assert (HL : lsub [(PR._str, vs); (PR._length, Vint (Int.repr 0)); (PR._srcIndex, Vint (Int.repr 0))] L1) by wsub.
       refine (wp_weak _ _ _ _ _ _ _ HL _). clear HL Sub L1 S0. pose proof (chunk_in _ _ _ _ _ _ S1 Ia) as Rg.
       apply wp_seq. lab E0 S1 Bn.
@@ -368,5 +373,92 @@ Section TXT.
         rewrite !add_repr. replace (Z.of_nat k + 1) with (Z.of_nat (S k)) by lia. cp. intros w Ew. ofs Ew. change (0 + Z.of_nat (S k)) with (Z.of_nat (S k)) in Ew. rewrite Lc in Ew. injection Ew as <-. evs. stp. uca. rewrite Zc. evs. stp.
         split; [ exact S2 | ]. exists (S k), c1. split; [ exact N1 | unfold LI; known ].
     Qed.
+
+    (* ---- print_text_fmt_int ---- *)
+    Definition STRF : list ident := [hud.___stringlit_3; hud.___stringlit_8; hud.___stringlit_9].
+    Definition VP (b : block) (_ : Z) : Prop := Mem.valid_block mi b.
+    Lemma strf_lit : forall g, In g STRF -> exists l r, In (g, map Int.repr l) LIT /\ In (l, r) PW.
+    Proof.
+      intros g [ <- | [ <- | [ <- | [] ] ] ];
+        [ exists [37; 100; 0], (1, 0, 0) | exists [37; 48; 100; 0], (2, 0, 1) | exists [37; 48; 50; 100; 0], (3, 2, 1) ];
+        (split; [ | cbn; auto ]).
+      - do 2 right. left. vm_compute. reflexivity.
+      - do 7 right. left. vm_compute. reflexivity.
+      - do 8 right. left. vm_compute. reflexivity.
+    Qed.
+    Ltac offP H ::= contradiction.
+    (* run up to the next label operation or call *)
+    Ltac go := repeat (lazymatch goal with
+      | |- wp _ _ (Ssequence (Sset _ (Evar PR._sTextLabelsCount _)) _) _ _ _ => fail
+      | |- wp _ _ (Ssequence (Ssequence (Ssequence (Ssequence (Sset _ (Evar PR._gEffectsMemoryPool _)) _) _) _) _) _ _ _ => fail
+      | |- wp _ _ (Scall _ _ _) _ _ _ => fail | _ => idtac end; cst1).
+    Ltac cm := repeat match goal with m : mem |- _ => clear m | m : Mem.mem' |- _ => clear m end.
+    (* the known loads across U : unchanged_on P m m'; t closes P at a cell *)
+    Ltac cu U t := lazymatch type of U with Mem.unchanged_on _ ?m ?m' => repeat match goal with K : Mem.load ?ch m ?b ?z = Some ?w |- _ =>
+      assert (Mem.load ch m' b z = Some w) by (apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ intros ? _; t K | exact K ]); clear K end end.
+    Ltac agt := match goal with A : agree ?L ?le, K : ?le ! ?x = Some ?v |- _ => let F := fresh in pose proof (A x _ eq_refl) as F; rewrite F in K; clear F; injection K as <- end.
+    Ltac inbd := cbn; auto 10.
+    Theorem fmt_text_ok : forall x y vs vn t m' v, (forall b o, vs = Vptr b o -> o = Ptrofs.zero /\ exists g, In g STRF /\ Genv.find_symbol ge g = Some b) ->
+      JX lp pb pa N mi -> eval_funcall function_entry2 ge mi (Internal PR.f_print_text_fmt_int) [x; y; vs; vn] t m' v -> JX lp pb pa N m' /\ Mem.unchanged_on KP mi m'.
+    Proof.
+      intros x y vs vn t m' v Hs J0 H. destruct (st0 J0) as (L & Bl & S0). clear J0.
+      pattern v, m'. match goal with |- ?Q v m' => refine (fn_wpv ge _ _ _ _ _ _ Q H _) end. clear H v m' t.
+      intros e m1 Al.
+      assert (Fin : forall m2 mf L', Z.of_nat (length L') <= 52 -> St m2 L' L' (Z.of_nat (length L')) -> Mem.free_list m2 (blocks_of_env ge e) = Some mf -> JX lp pb pa N mf /\ Mem.unchanged_on KP mi mf).
+      { intros m2 mf L' B' S' Fr. assert (Sf : St mf L' L' (Z.of_nat (length L'))).
+        { apply (st_new VP _ _ _ _ _ S'); [ | intros b z X; exact X ]. apply (PollFlank.free_env_unch ge e m2 _ _ Fr). intros z b ty Hz i Vb.
+          destruct (LocalVarsSurface.alloc_variables_not_valid _ _ _ _ _ _ Al _ _ _ Hz) as [ (? & X) | X ]; [ rewrite PTree.gempty in X; discriminate X | exact (X Vb) ]. }
+        destruct Sf as (Jf & Uf). split; [ exists L'; split; assumption | exact Uf ]. }
+      cbn [fn_vars PR.f_print_text_fmt_int] in Al. do 4 (inv Al; match goal with X : alloc_variables _ _ _ _ _ _ |- _ => rename X into Al end). inv Al.
+      match goal with A1 : Mem.alloc mi _ _ = (?m1, ?b1), A2 : Mem.alloc ?m1 _ _ = (?m2, ?b2), A3 : Mem.alloc ?m2 _ _ = (?m3, ?b3), A4 : Mem.alloc ?m3 _ _ = (?m4, ?b4) |- _ =>
+        rename b1 into bz; rename b2 into bw; rename b3 into bl; rename b4 into bi; rename m4 into ms;
+        pose proof (Mem.fresh_block_alloc _ _ _ _ _ A1) as Vz; pose proof (Mem.valid_new_block _ _ _ _ _ A1) as Y1; pose proof (Mem.fresh_block_alloc _ _ _ _ _ A2) as X2;
+        pose proof (Mem.valid_new_block _ _ _ _ _ A2) as Y2; pose proof (Mem.fresh_block_alloc _ _ _ _ _ A3) as X3; pose proof (Mem.valid_new_block _ _ _ _ _ A3) as Y3; pose proof (Mem.fresh_block_alloc _ _ _ _ _ A4) as X4;
+        pose proof (Mem.valid_block_alloc _ _ _ _ _ A1) as W1; pose proof (Mem.valid_block_alloc _ _ _ _ _ A2) as W2; pose proof (Mem.valid_block_alloc _ _ _ _ _ A3) as W3;
+        assert (S1 : St ms L L (Z.of_nat (length L))) by
+          (apply (st_new VP _ _ _ _ _ S0); [ | intros b z X; exact X ];
+           apply (Mem.unchanged_on_trans _ _ _ _ (Mem.alloc_unchanged_on _ _ _ _ _ _ A1)); apply (Mem.unchanged_on_trans _ _ _ _ (Mem.alloc_unchanged_on _ _ _ _ _ _ A2));
+           apply (Mem.unchanged_on_trans _ _ _ _ (Mem.alloc_unchanged_on _ _ _ _ _ _ A3)); exact (Mem.alloc_unchanged_on _ _ _ _ _ _ A4)); clear A1 A2 A3 A4 end.
+      assert (Vw : ~ Mem.valid_block mi bw) by auto. assert (Vl : ~ Mem.valid_block mi bl) by auto. assert (Vi : ~ Mem.valid_block mi bi) by auto 10.
+      assert (D1 : bz <> bw) by (intros ->; auto). assert (D2 : bz <> bl) by (intros ->; auto). assert (D3 : bz <> bi) by (intros ->; auto).
+      assert (D4 : bw <> bl) by (intros ->; auto). assert (D5 : bw <> bi) by (intros ->; auto). assert (D6 : bl <> bi) by (intros ->; auto).
+      assert (Q1 : bz <> pb) by (intros ->; auto). assert (Q2 : bw <> pb) by (intros ->; auto). assert (Q3 : bl <> pb) by (intros ->; auto). assert (Q4 : bi <> pb) by (intros ->; auto 10).
+      clear S0 Y1 Y2 Y3 X2 X3 X4 W1 W2 W3.
+      match goal with |- wp _ ?e _ _ _ _ => assert (E0 : forall g, In g GN -> e ! g = None) end.
+      { intros g I. rewrite !PTree.gso by (intros ->; revert I; apply forallb_not_in; vm_compute; reflexivity). apply PTree.gempty. }
+      match goal with |- wp _ ?e _ (retQ _ ?q) _ _ => assert (Fin' : forall o Lz mm L', o = Out_normal \/ o = Out_return None -> Z.of_nat (length L') <= 52 -> St mm L' L' (Z.of_nat (length L')) -> retQ tvoid q o Lz mm) end.
+      { intros o Lz mm L' [ -> | -> ] B' S' mf Fr; exact (Fin mm mf L' B' S' Fr). }
+      clear Fin. change (fn_return PR.f_print_text_fmt_int) with tvoid. set (Post := retQ tvoid _) in *. clearbody Post.
+      unfold PR.f_print_text_fmt_int. cbn [fn_body fn_params]. evs. change Ptrofs.zero with (Ptrofs.repr 0) in Hs.
+      pose proof (Mem.unchanged_on_refl VP ms) as U.
+      go. apply (st_new VP _ _ _ _ _ S1) in U; [ | intros b z X; exact X ]. clear S1. rename U into S1. cm.
+      refine (alloc_st _ E0 PR._t'37 PR._t'36 _ _ _ L S1 Bl _ eq_refl _ _); [ reflexivity | | ].
+      { intros Lz mm Sz. exact (Fin' _ _ _ _ (or_intror eq_refl) Bl Sz). }
+      intros L1 m1 a s Sub Bn S2 Oa. assert (Ia : In (a, s) (L ++ [(a, s)])) by (apply in_or_app; right; left; reflexivity).
+      assert (HL : lsub [(PR._str, vs); (PR._n, vn)] L1) by wsub.
+      unfold kq. refine (wp_weak _ _ _ _ _ _ _ HL _). clear HL Sub L1 S1. pose proof (chunk_in _ _ _ _ _ _ S2 Ia) as Rg.
+      assert (Ns : forall b z, ~ Mem.valid_block mi b -> b <> pb -> ~ SR b z).
+      { intros b z V Q [ (E & _) | [ G | G ] ]; [ exact (Q E) | | ]; apply V; refine (Vg _ _ _ G); [ right; left | right; right; left ]; reflexivity. }
+      cu Oa ltac:(fun _ => first [ exact (Ns _ _ Vz Q1) | exact (Ns _ _ Vw Q2) | exact (Ns _ _ Vl Q3) | exact (Ns _ _ Vi Q4) ]). clear Ns.
+      apply wp_seq. lab E0 S2 Bn.
+      eapply st_f; [ reflexivity | exact FX | reflexivity | lia | ]. intros v1 m2 W1. pose proof (st_lab _ _ _ _ _ _ _ _ _ _ S2 Ia W1 ltac:(lia) ltac:(cbn [size_chunk]; lia)) as S1. carry W1. clm m1. clear S2 W1 Oa m1.
+      apply wp_seq. lab E0 S1 Bn.
+      eapply st_f; [ reflexivity | exact FY | reflexivity | lia | ]. intros v2 m1 W1. pose proof (st_lab _ _ _ _ _ _ _ _ _ _ S1 Ia W1 ltac:(lia) ltac:(cbn [size_chunk]; lia)) as S2. carry W1. clm m2. clear S1 W1 m2.
+      assert (NP : (forall b o, vs <> Vptr b o) \/ exists b, vs = Vptr b (Ptrofs.repr 0) /\ exists g, In g STRF /\ Genv.find_symbol ge g = Some b).
+      { destruct vs as [ | | | | | b o ]; try (left; intros ? ?; discriminate). right. destruct (Hs _ _ eq_refl) as (-> & G). exists b. split; [ reflexivity | exact G ]. }
+      clear Hs. pose proof (Mem.unchanged_on_refl VP m1) as U. unfold Swhile.
+      destruct NP as [ NP | (b & -> & g & G & Sg) ].
+      { go. destruct vs; try (destruct (NP _ _ eq_refl)); evs; intros w Ew; exact (nptr _ _ _ _ NP Ew _). }
+      destruct (strf_lit _ G) as (l & ((i & w) & z) & Il & Pl). pose proof (in_map fst _ _ Il) as Io. cbn [fst] in Io.
+      assert (Og : In g own) by (right; right; right; exact Io). pose proof (Vg _ _ Og Sg) as Vb.
+      assert (R1 : b <> bz) by (intros ->; exact (Vz Vb)). assert (R2 : b <> bw) by (intros ->; exact (Vw Vb)). assert (R3 : b <> bl) by (intros ->; exact (Vl Vb)).
+      assert (R4 : b <> bi) by (intros ->; exact (Vi Vb)). assert (R5 : b <> pb) by (intros ->; exact (Np _ Og Sg)).
+      assert (By : bytes m1 b l) by (intros k c Nt; exact (c_lit _ _ _ _ _ _ _ _ (proj1 S2) _ _ _ _ _ Il Sg (map_nth_error _ _ _ Nt))).
+      clear Il Io Og Sg G g.
+      assert (Fw : 0 <= w <= 2) by (destruct Pl as [ E | [ E | [ E | [] ] ] ]; injection E as _ _ <- _; lia).
+      pose proof Pl as Pl'. destruct Pl as [ E | [ E | [ E | [] ] ] ]; injection E as <- <- <- <-;
+        pose proof (By 0%nat _ eq_refl) as B0; pose proof (By 1%nat _ eq_refl) as B1; pose proof (By 2%nat _ eq_refl) as B2; try pose proof (By 3%nat _ eq_refl) as B3; try pose proof (By 4%nat _ eq_refl) as B4;
+        cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in B0, B1, B2; try (cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in B3); try (cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in B4); clear By; go.
+  Admitted.
   End CALL.
 End TXT.
