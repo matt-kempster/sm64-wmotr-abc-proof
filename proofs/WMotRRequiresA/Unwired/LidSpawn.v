@@ -14,7 +14,9 @@ Ltac ldv := lazymatch goal with |- forall v, Mem.load _ _ _ _ = Some v -> _ => l
 Lemma cast_ii : forall v m v', sem_cast v tint tint m = Some v' -> v' = v.
 Proof. intros [| i | | | | b o] m v' E; unfold sem_cast, tint in E; cbn [classify_cast] in E; change Archi.ptr64 with false in E; cbn iota in E;
   first [ discriminate E | injection E as <-; reflexivity ]. Qed.
-Ltac cii := let v := fresh "v" in let E := fresh "E" in intros v E; apply cast_ii in E; subst v.
+Lemma cst_ii : forall m v (K : val -> Prop), K v -> cst m v tint tint K.
+Proof. intros m v K H. destruct v; cbn [cst tint sint]; try exact H; intros v' E; apply cast_ii in E; subst v'; exact H. Qed.
+Ltac cii := apply cst_ii.
 Ltac gos := repeat (first [ stp | gl | ldk | ldv | (split; [ reflexivity | ]) | sts | fcst | cii ]; rewrite ?add_repr; cbn [Z.add]; evs).
 Section LS.
 Variable ge : genv.
@@ -41,7 +43,9 @@ Proof using All.
   destruct (Hsp _ _ _ HI Lc Ss) as ((Lc1 & co & -> & Co1 & Co2 & Apt) & Hx & Hy & Hz). clear Cs Lc. evs.
   replace (oo + 356) with (oo + 136 + 0 + 4 * 55) in Hx by lia. replace (oo + 360) with (oo + 136 + 0 + 4 * 56) in Hy by lia. replace (oo + 364) with (oo + 136 + 0 + 4 * 57) in Hz by lia.
   gos.
-  unfold Post; evs.
-  idtac.
+  unfold Post; evs. change (Int.sign_ext 16 (Int.repr 0)) with (Int.repr 0) in *.
+  exists m1, co, vb. do 5 eexists. split; [ exact Ss | ]. split; [ lia | ]. split; [ exact Apt | ].
+  repeat (split; [ match goal with |- Mem.load ?c ?m ?b _ = _ => rewrite <- Lb | S : Mem.store _ ?m _ _ _ = _ |- Mem.store _ ?m _ _ _ = _ => rewrite <- S end; f_equal; lia | ]).
+  match goal with S : Mem.store Mint16signed _ _ _ _ = _ |- _ => exact S end.
 Qed.
 End LS.
