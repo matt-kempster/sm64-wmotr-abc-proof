@@ -6,7 +6,7 @@ From SM64.Generated Require memory buffers.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld NoAImpliesNoFlyLinked SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld RenderKeep BhvVM.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ClearKeep FpuFloor SinkPick SinkTurn SurfXf SurfVerts LidHold ObjLoop ObjPhase NativeBulk NativeRun DwCell DwSpawn SpawnerTurn NativeSpawn WalkRun WalkLoop WalkTurn CoinRun UpNat FfWorld BuddyFit PollKeep LidReal.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ClearKeep FpuFloor SinkPick SinkTurn SurfXf SurfVerts LidHold ObjLoop ObjPhase NativeBulk NativeRun DwCell DwSpawn SpawnerTurn NativeSpawn WalkRun WalkLoop WalkTurn CoinRun UpNat StepDW MoveStep NativeObj ObjStep SpawnRow StepFree CoinStep FreeHole SndXc CoinMid FfWorld BuddyFit PollKeep LidReal.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
@@ -151,16 +151,35 @@ Definition snd_ok : Prop := forall st m i b t m1 vr, In st vm_tab -> WI st m -> 
   evf m (Ctypes.Internal audio_external.f_play_sound) [Vint i; Vptr b Ptrofs.zero] t m1 vr -> WI st m1.
 Definition int_ok : Prop := forall st m t m1 vr, In st vm_tab -> WI st m -> evf m (Ctypes.Internal obj_behaviors.f_bhv_1up_interact) [] t m1 vr -> WI st m1.
 Definition vis_ok : Prop := forall st m d t m1 vr, In st vm_tab -> WI st m -> evf m (Ctypes.Internal obj_behaviors.f_set_object_visibility) [Vptr pool (Ptrofs.repr oo); d] t m1 vr -> WI st m1.
-Theorem lop_ok : step_ok -> snd_ok -> int_ok -> vis_ok -> nat_ok obj_behaviors.f_bhv_1up_walking_loop.
+Theorem step_run : step_ok.
 Proof using All.
-  intros Hs Hn Hi Hv st m t m1 vr It I Ev.
+  intros st m t m1 vr It (I & Vm) Ev. pose proof I as (D & (En & Gp) & (fl & Lf & Bf) & (y & Ly & By) & (v & Lv & Fv) & (g & Lg & Fg)). pose proof Vm as ((bs & Sb & Lc) & Li & Lk).
+  destruct (BuddyFit.sym_ex lp obj_behaviors.prog obj_behaviors._sObjFloor (linked12_LO_obj_behaviors lp H12) ltac:(vm_compute; reflexivity)) as (bf & Hbf).
+  destruct (StepDW.dw_step lp H12 Hsq bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 bco pool bcc k0 Hco Hp Hcc Hk0 WK (SinkPick.pick WK) WalkTurn.f_st (WalkTurn.sd_ex lp H12) WalkTurn.f_pw WalkTurn.f_pd WalkTurn.f_lw WalkTurn.f_ld
+    WalkTurn.f_12 WalkTurn.f_pb WalkTurn.f_nk WalkTurn.f_nf ls hd bmp bpe bg Hmp Hpe Hgp _ bf Hbf m y v g t m1 vr (conj D (conj En (conj Gp Lc))) Ly Lv Lg By Fv Fg Ev) as ((D1 & E1 & G1 & Lc1) & K & y1 & v1 & Ly1 & Lv1 & By1 & Fv1).
+  assert (O : forall ch a, 140 <= a /\ a + size_chunk ch <= 160 \/ 204 <= a -> Mem.load ch m1 pool (oo + a) = Mem.load ch m pool (oo + a)).
+  { intros ch a Ha. apply K. intros i Hi R. unfold MoveStep.rgs in R. lia. }
+  split.
+  - split; [ exact D1 | split; [ exact (conj E1 G1) | split; [ | split; [ | split ] ] ] ].
+    + exists fl. split; [ rewrite (O Mint32 140) by (cbn [size_chunk]; lia); exact Lf | exact Bf ].
+    + exists y1. exact (conj Ly1 By1).
+    + exists v1. exact (conj Lv1 Fv1).
+    + exists g. split; [ rewrite (O Mfloat32 228) by lia; exact Lg | exact Fg ].
+  - split; [ exists bs; exact (conj Sb Lc1) | split ].
+    + rewrite <- Li. apply O. unfold ObjWorld.O_SIDX. lia.
+    + intros n f E. pose proof (Lk n f E) as Q. pose proof (proj1 (nth_error_Some (v_k st) n) ltac:(rewrite E; discriminate)) as Ln.
+      rewrite <- !Z.add_assoc in Q |- *. rewrite O; [ exact Q | unfold BhvStep.OW.O_STK, ObjWorld.O_STK; lia ].
+Qed.
+Theorem lop_ok : snd_ok -> int_ok -> vis_ok -> nat_ok obj_behaviors.f_bhv_1up_walking_loop.
+Proof using All.
+  intros Hn Hi Hv st m t m1 vr It I Ev.
   destruct (BuddyFit.sym_ex lp mario.prog mario._gSineTable (linked12_LO_mario lp H12) ltac:(vm_compute; reflexivity)) as (bs & Sb).
   pose proof (linked12_LO_obj_behaviors lp H12) as LO. pose proof (linked12_LO_object_helpers lp H12) as LH.
   exact (WalkLoop.loop_run G (LidReal.Hcs lp H12) pool bco bs oo Hco Sb o1 o2 (WI st) (wi_cu st) (fun m => fun J => sin_w st m bs J Sb) (wi_i st It) (wi_fl st It) (wi_h st It)
     (LidReal.is_fn_of lp _ _ _ LO dm_step) (LidReal.is_fn_of lp _ _ _ LH LidReal.dm_so) (LidReal.is_fn_of lp _ _ _ (linked12_LO_audio_external lp H12) CoinRun.dm_ps)
     (LidReal.is_fn_of lp _ _ _ LO UpNat.dm_upi) (LidReal.is_fn_of lp _ _ _ LO UpNat.dm_vis) (LidReal.is_fn_of lp _ _ _ LO dm_air)
     (LidReal.is_fn_of lp _ _ _ LH dm_tan) (LidReal.is_fn_of lp _ _ _ LO dm_fli)
-    (fun m t m1 vr => Hs st m t m1 vr It) (fun m b t m1 vr => spark_run st m b t m1 vr It) (fun m i b t m1 vr => Hn st m i b t m1 vr It) (fun m t m1 vr => Hi st m t m1 vr It)
+    (fun m t m1 vr => step_run st m t m1 vr It) (fun m b t m1 vr => spark_run st m b t m1 vr It) (fun m i b t m1 vr => Hn st m i b t m1 vr It) (fun m t m1 vr => Hi st m t m1 vr It)
     (fun m d t m1 vr => Hv st m d t m1 vr It) m t m1 vr I Ev).
 Qed.
 End SLOT.
