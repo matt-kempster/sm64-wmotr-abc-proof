@@ -8,7 +8,7 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia Bool.
 From compcert Require Import Coqlib Integers Values AST Memory Globalenvs Clight.
-From SM64.Generated Require object_list_processor.
+From SM64.Generated Require object_list_processor level_update.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld CollWalk.
 From SM64.Proofs.WMotRRequiresA Require LidPlace.
 Local Open Scope Z_scope.
@@ -18,6 +18,8 @@ Module OLP := object_list_processor.
 
 Section MF.
 Variable ge : genv.
+(* sCurrPlayMode is PLAY_MODE_NORMAL *)
+Definition mode0 (m : mem) : Prop := forall b, Genv.find_symbol ge level_update._sCurrPlayMode = Some b -> Mem.load Mint16signed m b 0 = Some (Vint (Int.repr 0)).
 Definition mflg (m : mem) : Prop := forall pool g k, Genv.find_symbol ge OLP._gObjectPool = Some pool -> Genv.find_symbol ge OLP._gMarioObject = Some g ->
   0 <= k < OW.NSLOT -> Mem.load Mint32 m g 0 = Some (OW.slot_v pool k) -> LidPlace.bstill m pool (k * OW.OSZ).
 Lemma mf_same : forall m m', (forall g, Genv.find_symbol ge OLP._gMarioObject = Some g -> Mem.load Mint32 m' g 0 = Mem.load Mint32 m g 0) ->

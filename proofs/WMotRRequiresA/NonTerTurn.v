@@ -270,6 +270,8 @@ Proof.
     + destruct L4 as ([N0 | KO] & _); [ destruct (ne_k0 0%nat k0 ltac:(lia) I1 eq_refl) | ]. apply (KO Mint32 140); [ intros z Hz; cbn [size_chunk] in Hz; unfold DH; lia | exact Lf ].
     + exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' km Mint32 140 _ K I1 N ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(left; cbn [size_chunk]; lia) Lf).
 Qed.
+Lemma t_md : MarioStill.mode0 G m -> MarioStill.mode0 G m'.
+Proof. intros H b Sb. exact (cgb _ level_update._sCurrPlayMode b 0 _ ltac:(vm_compute; reflexivity) Sb (H b Sb)). Qed.
 (* what the detection left for Mario: his cells, the buddies' cells and the rings' members are kept *)
 Lemma t_coll : OW.obj_w G bm m /\ L0 <> 0%nat -> OL.lists_ok G m' -> CollBud.coll_bud G bm m -> CollBud.coll_bud G bm m'.
 Proof.
@@ -308,7 +310,7 @@ Proof.
   { destruct E as (p1 & l1 & g1 & rs1 & E1 & E2 & _ & R1 & _ & Q). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. rewrite Vr in R1. injection R1 as <-. exact (Q L0 k0 Ln Ik). }
   split; [ split; [ split; [ exact H' | split; [ exact (HoldSame.sf_stat lp m m' F St) | refine (t_pins Y _ _ Sv); destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & _) & _); exists v; exact Rv ] ] | ]
     | split; [ exact (t_more B) | split; [ exact (t_place C) | split; [ exact (t_env D) | split; [ exact (t_lists E Rn) | split; [ exact (t_mf Ef) | ] ] ] ] ] ].
-  2: { destruct Hi as [-> | ->]; [ destruct (O0 eq_refl) as (Ow & Lx); assert (Nz : L0 <> 0%nat) by lia; assert (Nx : L0 <> 6%nat /\ L0 <> 12%nat) by lia; exact (conj (t_coll (conj Ow Nz) (t_lists E Rn) (proj1 Cb)) (t_red Nx (proj2 Cb))) | exact I ]. }
+  2: { destruct Cb as (Md & Cb). split; [ exact (t_md Md) | ]. destruct Hi as [-> | ->]; [ destruct (O0 eq_refl) as (Ow & Lx); assert (Nz : L0 <> 0%nat) by lia; assert (Nx : L0 <> 6%nat /\ L0 <> 12%nat) by lia; exact (conj (t_coll (conj Ow Nz) (t_lists E Rn) (proj1 Cb)) (t_red Nx (proj2 Cb))) | exact I ]. }
   destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & Q) & S0); (split; [ exists v; split; [ exact (Vw v Rv) | exact Q ] | exact (t_S1 S0) ]).
 Qed.
 End KEEP.
@@ -421,7 +423,7 @@ Proof.
   - exact (NW.k_env lp m g F K1 D (proj1 (proj2 (proj2 Cg)))).
   - exact (NW.k_lists lp pool la Hp Hl m g S (fun b ch z => K1 OLP._gMarioObject b ch z (or_introl eq_refl)) E).
   - exact (NW.k_mf lp pool Hp m g S (fun b ch z => K1 OLP._gMarioObject b ch z (or_introl eq_refl)) Ef).
-  - destruct Hi as [-> | ->]; [ | exact I ]. refine (conj (CollBud.bud_same G bm m g pool la Hp Hl O _ _ (fun ch k d _ _ => L ch pool _ Np) (proj1 Cb)) (NW.k_red lp pool la Hp Hl m g S (proj2 Cb))).
+  - destruct Cb as (Md & Cb). split; [ exact (NW.k_md lp m g K1 Md) | ]. destruct Hi as [-> | ->]; [ | exact I ]. refine (conj (CollBud.bud_same G bm m g pool la Hp Hl O _ _ (fun ch k d _ _ => L ch pool _ Np) (proj1 Cb)) (NW.k_red lp pool la Hp Hl m g S (proj2 Cb))).
     + exact (NW.k_rg lp pool la Hl m g S).
     + destruct P as (x0 & z0 & m1 & S1 & S2). rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; right; vm_compute; discriminate).
       apply (Mem.load_store_other _ _ _ _ _ _ S1). right; right; vm_compute; discriminate.

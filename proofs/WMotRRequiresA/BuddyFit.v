@@ -391,11 +391,12 @@ Proof.
 Qed.
 End TURN.
 
-(* the rings, gMarioObject and the other slots' script words (ObjLists) *)
+(* the rings, gMarioObject, the other slots' script words (ObjLists) and the play mode *)
 Definition kept_lists (k0 : Z) (m m' : mem) : Prop := rings m' pool la = rings m pool la
   /\ (forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo -> Mem.load Mint32 m' gmo 0 = Mem.load Mint32 m gmo 0)
-  /\ forall j, 0 <= j < NSLOT -> j <> k0 -> Mem.load Mint32 m' pool (j * OSZ + O_CMD) = Mem.load Mint32 m pool (j * OSZ + O_CMD)
-    /\ Mem.load Mint32 m' pool (j * OSZ + 140) = Mem.load Mint32 m pool (j * OSZ + 140).
+  /\ (forall j, 0 <= j < NSLOT -> j <> k0 -> Mem.load Mint32 m' pool (j * OSZ + O_CMD) = Mem.load Mint32 m pool (j * OSZ + O_CMD)
+    /\ Mem.load Mint32 m' pool (j * OSZ + 140) = Mem.load Mint32 m pool (j * OSZ + 140))
+  /\ forall b, Genv.find_symbol G level_update._sCurrPlayMode = Some b -> Mem.load Mint16signed m' b 0 = Mem.load Mint16signed m b 0.
 (* THE BUDDY'S CASE OF HoldFrame.Hnonterrain, before Mario's update (Sn0) or
    after it (Sn1): all of H, HoldMore's clauses, gMarioPlatform's, his place
    and what he asks besides *)
@@ -455,10 +456,11 @@ Proof.
       match goal with Ev : buddy_env G m |- _ => exact (be_rcs _ _ Ev g Sg) end.
   - split; [ exists rs; exact (conj (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E') (e_in _ _ _ _ _ _ _ _ _ _ _ _ E')) | split; [ exact Rn' | ] ].
     unfold gl. rewrite Sco, CM.load_eq. exact (e_cur _ _ _ _ _ _ _ _ _ _ _ _ E').
-  - split; [ | split ].
+  - split; [ | split; [ | split ] ].
     + rewrite (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E), (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E'). reflexivity.
     + intros g Sg. apply (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 _ g 0 Sg). vm_compute. reflexivity.
     + intros j Hj N. split; [ apply (t_sl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 j O_CMD Hj) | apply (t_sl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 j 140 Hj) ];
         first [ exact N | vm_compute; discriminate ].
+    + intros b Sb. apply (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint16signed _ b 0 Sb). vm_compute. reflexivity.
 Qed.
 End FIT.

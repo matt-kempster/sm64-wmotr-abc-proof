@@ -102,7 +102,7 @@ Definition wfree (_ : view) : bool := true.
 Definition H5p (Pn : mem -> Prop) (Wq : view -> bool) (m : mem) : Prop :=
   let _ := (bm, bc, oc0, SafeB) in
   ((LidPlace.holdp G m /\ HF.stat0 lp m /\ Pn m) /\ HF.VW lp m (fun v => Wq v && HF.nod0 v && HF.lead v) /\ HF.S1 lp pool la m)
-  /\ HM.more G m /\ BuddyPlace.bplace G m /\ BuddyEnv.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m /\ True.
+  /\ HM.more G m /\ BuddyPlace.bplace G m /\ BuddyEnv.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m /\ (MarioStill.mode0 G m /\ True).
 Record GSp {Pn : mem -> Prop} {Wq : view -> bool} (rs : list (list Z)) (m : mem) : Prop := {
   gs_h : H5p Pn Wq m;
   gs_k : KB m rs;
@@ -299,12 +299,14 @@ Lemma os_place : BuddyPlace.bplace G m'.
 Proof. exact (NT.t_place lp pool la Hp Hl m m' k0 gmo PB no so rs 0%nat (gs_k _ _ Q) (gs_i _ _ Q) os_l4 (os_hk rs m m' R g_n0 g_r) os_scr (proj1 (proj2 (proj2 (gs_h _ _ Q))))). Qed.
 Lemma os_env : BuddyEnv.buddy_env G m'.
 Proof. exact (NT.t_env lp pool la m m' k0 PB no so rs Gl (os_hk rs m m' R g_n0 g_r) os_sf os_gfp (proj1 (proj2 (proj2 (proj2 (gs_h _ _ Q)))))). Qed.
+Lemma os_md : MarioStill.mode0 G m'.
+Proof. intros b Sb. refine (eq_trans (cg level_update._sCurrPlayMode b Mint16signed 0 ltac:(discriminate) Sb) _). exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (gs_h _ _ Q))))))) b Sb). Qed.
 (* all but what the view says *)
 Lemma os_gs : forall (Pn' : mem -> Prop) (Wq' : view -> bool), LidPlace.holdp G m' -> Pn' m' -> HF.VW lp m' (fun v => Wq' v && HF.nod0 v && HF.lead v) -> HF.S1 lp pool la m' -> HM.more G m' -> @GSp Pn' Wq' rs m'.
 Proof.
   intros Pn' Wq' A1 A2 A3 A4 A5. constructor.
   - split; [ split; [ split; [ exact A1 | split; [ exact (HoldSame.sf_stat lp m m' os_sf (proj1 (proj2 (proj1 (proj1 (gs_h _ _ Q)))))) | exact A2 ] ] | exact (conj A3 A4) ]
-      | exact (conj A5 (conj os_place (conj os_env (conj os_lists (conj (MarioStill.mf_of G m' pool gmo k0 Hp Hmo Hk0 (eq_trans (cg OLP._gMarioObject gmo Mint32 0 ltac:(discriminate) Hmo) (gs_m _ _ Q)) os_still) I))))) ].
+      | exact (conj A5 (conj os_place (conj os_env (conj os_lists (conj (MarioStill.mf_of G m' pool gmo k0 Hp Hmo Hk0 (eq_trans (cg OLP._gMarioObject gmo Mint32 0 ltac:(discriminate) Hmo) (gs_m _ _ Q)) os_still) (conj os_md I)))))) ].
   - exact os_kb.
   - exact (gs_i _ _ Q).
   - refine (eq_trans (cg OLP._gMarioObject gmo Mint32 0 ltac:(discriminate) Hmo) _). exact (gs_m _ _ Q).
