@@ -9,7 +9,7 @@ From SM64.Proofs Require OsDmaFloor ActionValueFrame.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FpuFloor ExtInert FfWorld.
 From SM64.Proofs.WMotRRequiresA Require Import HeightMoveCatalog WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require AudioInv DmaContent MarioFoot MarioEnd EmaCall EmaTurn EmaRow FrameRun MarioDryRow ProRows CollSlots RenderKeep.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry Unwired.DryTop Unwired.DrySound Unwired.DryInt Unwired.DryRestIn Unwired.DryRestPost Unwired.DryActIn Unwired.DryActOne Unwired.DryActDisp Unwired.DryActRed.
+From SM64.Proofs.WMotRRequiresA Require PfDry DryTop DrySound DryInt DryRestIn DryRestPost DryActIn DryActOne DryActDisp DryActRed.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module T := DryTop.

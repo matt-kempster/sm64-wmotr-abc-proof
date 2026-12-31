@@ -7,8 +7,8 @@ From SM64.Generated Require level_update mario interaction mario_step.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require Import FloorBound PoleFloat.
 From SM64.Proofs.WMotRRequiresA Require TabDef TerrainSound FrameSplit SurfXf.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.PfDry.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne.
+From SM64.Proofs.WMotRRequiresA Require Import PfDry.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk DryActSound DryActOne.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation R2 := (Binary.B2R 24 128).

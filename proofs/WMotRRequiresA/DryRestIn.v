@@ -12,8 +12,8 @@ From SM64.Proofs.WMotRRequiresA Require Import GeoSquish.
 From SM64.Proofs Require Import AGates NoAImpliesNoFlyLinked NoAActions.
 From SM64.Proofs Require MarioModel.OutParamSurface.
 From SM64.Proofs.WMotRRequiresA Require UmiRow WMotRWorld HeightInvariant FfWorld AnimKeep FrameSplit RenderAnim UmiSplit AirMatch LtwFrame TabDef ProRows MarioFoot.
-From SM64.Proofs.WMotRRequiresA Require RegRange Unwired.PfDry Unwired.DryActOne Unwired.DryActStep.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryRestCk.
+From SM64.Proofs.WMotRRequiresA Require RegRange PfDry DryActOne DryActStep.
+From SM64.Proofs.WMotRRequiresA Require Import DryRestCk.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

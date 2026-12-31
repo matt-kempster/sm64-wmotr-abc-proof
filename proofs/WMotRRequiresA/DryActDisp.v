@@ -9,8 +9,8 @@ From SM64.Proofs Require CensusV2 OsDmaFloor NoAImpliesNoFlyTwelve.
 From SM64.Proofs Require Import DispatchKit AirborneSurface MovingSurface StationarySurface CutsceneSurface AutomaticSurface ObjectSurface.
 From SM64.Proofs.WMotRRequiresA Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld NoAActions FrameCalls FrameSplit AirSplit AutoSplit FfWorld.
 From SM64.Proofs.WMotRRequiresA Require AudioInv FpuFloor ExtInert MarioFoot ProRows NaSplit MovSplit StatSplit MovLeaves StatLeaves MvCan StCan StaCan.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne Unwired.DryActRed.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry Unwired.DryInt Unwired.DryAct Unwired.DryActIn Unwired.DryActLeaf Unwired.DryActSpawn.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk DryActSound DryActOne DryActRed.
+From SM64.Proofs.WMotRRequiresA Require PfDry DryInt DryAct DryActIn DryActLeaf DryActSpawn.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

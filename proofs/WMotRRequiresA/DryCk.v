@@ -5,7 +5,7 @@ From compcert Require Import Memdata Coqlib Maps Integers AST Ctypes Cop Clight 
 From SM64.Generated Require camera mario mario_step interaction level_update mario_actions_moving.
 From SM64.Proofs.WMotRRequiresA Require LsContract ObjTable NoAActions ParticleBits FrameSplit.
 From SM64.Proofs Require CensusV2 SpawnInit.
-From SM64.Proofs.WMotRRequiresA Require Unwired.DryProbe.
+From SM64.Proofs.WMotRRequiresA Require DryProbe.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module D := DryProbe.

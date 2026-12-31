@@ -1,5 +1,5 @@
 (* MarioLoopJ.v -- bhv_mario_update from the script machine's state at the call (stages 2 to 4): *)
-(* after it NativeSpawn.JS holds, so a ghost has all of Pobjc.  MarioDryRow.PFB is the one premise about the game that is still open here: *)
+(* after it NativeSpawn.JS holds, so a ghost has all of Pobjc.  MarioDryRow.PFB is a hypothesis here (MarioTurnW supplies it from DryRow.mario_dry_ok): *)
 (* execute_mario_action's result is a number with none of the bits of the three water rows (ObjWorld.water_cut). *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Events Ctypes Clight ClightBigstep Memory Maps Globalenvs.

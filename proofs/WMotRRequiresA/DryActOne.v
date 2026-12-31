@@ -7,8 +7,8 @@ From Flocq Require Import Binary.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctypes Cop Clight ClightBigstep Memory Globalenvs Linking.
 From SM64.Generated Require level_update mario interaction.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk DryActSound.
+From SM64.Proofs.WMotRRequiresA Require PfDry.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

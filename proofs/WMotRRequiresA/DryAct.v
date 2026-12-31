@@ -6,7 +6,7 @@ From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctype
 From SM64.Generated Require level_update mario interaction mario_step.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require ObjTable ObjKit.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne Unwired.DryActStep Unwired.DryActRed.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk DryActSound DryActOne DryActStep DryActRed.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 300.

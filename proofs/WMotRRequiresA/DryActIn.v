@@ -6,8 +6,8 @@ From SM64.Generated Require level_update mario interaction camera area object_li
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve AGates SpawnInit MWFReal.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FrameSplit FfWorld PoolData AnimData.
 From SM64.Proofs.WMotRRequiresA Require AudioInv.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry Unwired.DryInt Unwired.DryAct.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk DryActSound DryActOne.
+From SM64.Proofs.WMotRRequiresA Require PfDry DryInt DryAct.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 300.

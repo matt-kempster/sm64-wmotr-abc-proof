@@ -5,8 +5,8 @@ From Coq Require Import ZArith Lia List Bool String.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctypes Cop Clight ClightBigstep Memory Globalenvs Linking.
 From SM64.Generated Require level_update mario interaction.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne Unwired.DryAct.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk DryActSound DryActOne DryAct.
+From SM64.Proofs.WMotRRequiresA Require PfDry.
 From SM64.Proofs Require LptBody.
 Import ListNotations.
 Local Open Scope Z_scope.

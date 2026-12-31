@@ -6,8 +6,8 @@ From SM64.Generated Require level_update mario interaction math_util audio_exter
 From SM64.Proofs Require Import SymbolicLinking ActionValueFrame RealFrameLinked LinkedTwelve SpawnInit MWFReal FrameSplit.
 From SM64.Proofs Require CensusV2 MtxfBody CameraModeBody.
 From SM64.Proofs.WMotRRequiresA Require AudioInv LsContract BodyFrame ObjTable ObjKit FpuFloor FfWorld.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryCk Unwired.DrySound.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry.
+From SM64.Proofs.WMotRRequiresA Require Import DryCk DrySound.
+From SM64.Proofs.WMotRRequiresA Require PfDry.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

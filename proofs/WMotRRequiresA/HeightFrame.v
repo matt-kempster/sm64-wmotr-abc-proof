@@ -39,7 +39,7 @@ From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld Platfor
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
 From SM64.Proofs.WMotRRequiresA Require FpuValue ObjStores.
-From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow TurnRow LidDone MarioDryRow MarioTurnW.
+From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow TurnRow LidDone MarioDryRow MarioTurnW DryRow.
 From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
@@ -974,9 +974,10 @@ Section HeightLinked12.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
     Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
-  (* OPEN: without A, Mario's action code asks for no water particle (MarioDryRow.mario_dry). Everything else about the
-     objects' whole updates is a theorem: LidDone.turns_ter_ok (box, lid), MarioTurnW.turns_nt_of (the rest). *)
-  Hypothesis Hmario_dry : mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB.
+  (* The objects' whole updates: LidDone.turns_ter_ok (box, lid), MarioTurnW.turns_nt_of (the rest). The latter needs that
+     without A Mario's action code asks for no water particle: DryRow.mario_dry_ok. *)
+  Lemma mario_dry_linked12 : MarioDryRow.mario_dry lp bm bc oc0 SafeB.
+  Proof. exact (DryRow.mario_dry_ok lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float). Qed.
   (* THE STEP ROWS, PROVED (ObjStep.step_f / ter_f) for every other script;
      TurnRow.ter_row / nt_row add the turns (objects_linked12 below) *)
   Lemma obj_step_terrain : forall f, ObjStep.two f ->
@@ -1264,7 +1265,7 @@ Section HeightLinked12.
               Pobjl m' /\ HoldFrame.X5 lp bm bc oc0 SafeB pool la (NonTerWalk.EX lp) HoldFrame.Se m').
     { intros pool la Sp Sl.
       pose proof (SqrtIeee.sqrtf_ieee_value Hsqrtf_val) as SV.
-      destruct Hobj_ter_ctr as (C1 & C2). pose proof (Hmario_dry Hh) as Dry.
+      destruct Hobj_ter_ctr as (C1 & C2). pose proof mario_dry_linked12 as Dry.
       pose proof (LidDone.turns_ter_ok lp bm bc oc0 SafeB H12 Hsqrtf SV HSafeB_syms Hbm_sym Hbc_sym Hoc0) as Tt.
       pose proof (MarioTurnW.turns_nt_of lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float Hsqrtf_val Dry) as Tn.
       assert (T1 : HoldTer.ter_sp lp bm bc oc0 SafeB pool la false object_list_processor.f_update_objects_starting_at)
