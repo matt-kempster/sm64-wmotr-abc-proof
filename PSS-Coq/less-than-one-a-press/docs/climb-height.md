@@ -27,7 +27,21 @@ The [new timing search](../instrumentation/fast-reset/climb_seam.py) changes the
 
 An uninterrupted replay from the existing opening with raw sticks (12,72), (−99,53), (−38,104), (−50,123), (−61,119), (−97,121) on 6699–6704 reached (−5875.798828, −3940.995850, −2620.285156). That is 0.127 farther along negative Z. Truncating both horizontal coordinates toward zero gives the original lookup. Rocq checks the triangle inequalities and the binary32 height at that lookup on both maps. Sample 6705 returns to 1409.
 
-### West
+### Can the other wall sustain the same rhythm?
+
+**Yes, up to a point.** With inherited A the continuous [east replay](../instrumentation/fast-reset/east_contact.py) climbs 646.004150 units above the room floor. On 6408–6549 it alternates 71 misses with 71 contacts on wall 784. On each miss Mario faces +15587 and there is no wall push. On contact he faces +16099. He then maintains contact along 784 and 783. The [west climb](west-rhythm.md) ultimately reaches 34.061768 higher.
+
+Changing how long Mario holds the two sticks after 6550 gives 31 of 133 schedules retaining the wall through 6682. For each, applying an alternative stick direction for the first 0–16 movements of the turn gives 527 approaches retaining 783 through 6698. The JP calculator tries each with the recorded input or one of 64 slide-relative directions on 6699, then the original inputs through 6706. **587 of 34,255 trials tie the east record, none beat it.** Counts include repeated inputs. The trials all start from the window history.
+
+The bend is much sharper here. The uphill direction along 1067 is yaw +30280. [An outward-rounded calculator check](../instrumentation/fast-reset/east_drift.py) starts with stored X velocity from +0.07 to +0.111 and Z from −4 to −3.998, covering the 6698 replay and all 6,395 earlier sticks that finished that update on 783. Allow missed contacts and glancing pushes that leave the ordinary velocity update unchanged. Before another reflection, an eastward uphill heading is at least +32300 on the first update and +32178 on the second. That leaves at least **1,898 yaw units** to the tangent. On the third X is westward, and on the fourth Z is downhill. This applies to the stated starting velocities, the [ordinary movement ranges](../proofs/ClimbLimit.v), floors 1409 and 1412, and an arctangent index allowance of 0.51.
+
+The same calculation allows a first reflection on 1067 after those missed contacts while Mario is still moving uphill along the wall. For positive X, the ratio X/−Z before that reflection is less than 0.057. For nonpositive X the incoming direction points farther away from the wall. Either way the first speed-four reflection has at least +0.69 velocity into the wall, allowing 0.03 component error. Splitting that component at +1.45 and applying the [earlier interval recurrence](../instrumentation/fast-reset/glance_interval.py) rules out a third uphill reflection on that plane. After the second reflection the minimum calculated clearance beyond the contact radius exceeds 0.0228 until uphill motion ceases. The recurrence requires positive uphill motion throughout, speed at most 4.001 immediately after reflection, initial plane distance at least 49.98 after the second reflection, the stated steering, slope and rounding bounds, and no extra translations or other walls during separation.
+
+The JP X slope contribution on 1412 is −0.276311, slightly beyond the earlier illustrative value −0.276. The new check encloses it with −0.277 and separately verifies the projected slope bounds for both triangles. The heading and reflection limits here are conditional calculator results. A different approach speed, action, wall or retreat can fall outside them.
+
+Run `east_contact.py` and `east_drift.py` with the JP interpreter in the [west replay instructions](west-rhythm.md#reproduce) after generating the opening CSV.
+
+### Earlier west attempts
 
 The [follow-up on wall 785](west-bend.md) reaches Z −1833.803 on a different set of controller inputs, still on the same floor row as the original peak. The expanded road check and the wall projection sweep found no new lift.
 
