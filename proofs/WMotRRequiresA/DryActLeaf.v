@@ -1,4 +1,4 @@
-(* DryActLeaf.v -- the leaves of DryAct.handler_dry: the vector functions, sqrtf, load_sequence and dma_read keep DryActSound.Iv. *)
+(* DryActLeaf.v -- the leaves of DryAct.disp_dry: the vector functions, sqrtf, load_sequence and dma_read keep DryActSound.Iv. *)
 (* dma_read writes bytes, never pointers, into the animation buffer (OsDmaFloor), and the rest into gDmaIoMesg, gDmaMesgQueue, gMainReceivedMesg. *)
 From Coq Require Import ZArith Lia List Bool String Classical_Prop.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctypes Cop Clight ClightBigstep Memory Globalenvs Linking.
@@ -6,8 +6,8 @@ From SM64.Generated Require level_update mario interaction math_util audio_exter
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit.
 From SM64.Proofs Require OsDmaFloor LptBody MtxfBody MWFReal.
 From SM64.Proofs.WMotRRequiresA Require AudioInv LsContract BodyFrame ObjTable FpuFloor.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne Unwired.DryAct.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry Unwired.DryInt.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk DryActSound DryActOne DryAct.
+From SM64.Proofs.WMotRRequiresA Require PfDry DryInt.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

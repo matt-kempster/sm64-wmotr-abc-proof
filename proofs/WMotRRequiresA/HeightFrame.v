@@ -39,7 +39,7 @@ From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld Platfor
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
 From SM64.Proofs.WMotRRequiresA Require FpuValue ObjStores.
-From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow TurnRow LidDone MarioDryRow MarioTurnW.
+From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow TurnRow LidDone MarioDryRow MarioTurnW DryRow.
 From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
@@ -156,6 +156,19 @@ Section HeightFrame.
 
   Definition frame_step (i m m' : mem) : Prop :=
     play_frame_step i m m' \/ idle_frame_step i m m'.
+
+  (* The tick that enters WMotR. thread5_game_loop polls, then level_script_execute loads the level and,
+     with no pause between CALL and CALL_LOOP (levels/wmotr/script.c), runs the first play_mode_normal.
+     m is the memory after the load, so no poll follows it. *)
+  Definition entry_frame_step (m m' : mem) : Prop :=
+    exists ma m3 m4 m5 m6,
+      seg_level_pre_spec m ma
+      /\ seg_objects_spec ma m3
+      /\ seg_level_post_spec m3 m4
+      /\ seg_rest_spec m4 m5
+      /\ seg_render_spec m5 m6
+      /\ seg_rest_spec m6 m'
+      /\ in_wmotr m'.
 
   Variable YMAX : R.
 
@@ -400,6 +413,15 @@ Section HeightFrame.
       exact (proj1 (input_ok i m m0 HU Hfb Hin)).
   Qed.
 
+  Theorem entry_frame_step_ok : forall m m',
+      a_down_real bm m = false -> fb_ok m -> entry_frame_step m m' -> fb_ok m'.
+  Proof.
+    intros m m' HD Hfb (ma & m3 & m4 & m5 & m6 & Hpre & Hobj & Hpost & Hrest & Hrnd & Hrest2 & _).
+    destruct (pre_ok m ma Hfb HD Hpre) as (Hfa & HDa).
+    destruct (objects_ok ma m3 Hfa HDa Hobj) as (Hok3 & Hphi3 & _ & How3 & Hh3).
+    exact (tail_ok m3 m4 m5 m6 m' Hok3 Hphi3 How3 Hh3 Hpost Hrest Hrnd Hrest2).
+  Qed.
+
   (* ===================================================================== *)
   (* 4. THE RUN: a no-A run keeps y <= YMAX (and GOAL 1's invariant).       *)
   (* ===================================================================== *)
@@ -430,6 +452,20 @@ Section HeightFrame.
                 (fun i s s' Ha Hs Hst => frame_step_ok i s s' Ha Hs Hst)
                 init is m Hr (conj Hok (conj Hphi (conj Hst (conj How Hh)))) HA) as (_ & _ & _ & How' & _).
     exact How'.
+  Qed.
+
+  Theorem entry_run_ok :
+    forall (init m1 : mem) (is : list mem) (m : mem),
+      a_down_real bm init = false -> fb_ok init -> entry_frame_step init m1 ->
+      Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
+      reachable mem mem frame_step m1 is m ->
+      fb_ok m /\ y_le m.
+  Proof.
+    intros init m1 is m HD Hfb He HA Hr.
+    pose proof (reachable_preserves_Phi mem mem (PollFlank.pif_a_real (lp_ge lp)) frame_step fb_ok
+                (fun i s s' Ha Hs Hst => frame_step_ok i s s' Ha Hs Hst)
+                m1 is m Hr (entry_frame_step_ok init m1 HD Hfb He) HA) as H.
+    exact (conj H (Hphi_y m (proj1 (proj2 H)))).
   Qed.
 
 End HeightFrame.
@@ -938,9 +974,10 @@ Section HeightLinked12.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
     Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
-  (* OPEN: without A, Mario's action code asks for no water particle (MarioDryRow.mario_dry). Everything else about the
-     objects' whole updates is a theorem: LidDone.turns_ter_ok (box, lid), MarioTurnW.turns_nt_of (the rest). *)
-  Hypothesis Hmario_dry : mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB.
+  (* The objects' whole updates: LidDone.turns_ter_ok (box, lid), MarioTurnW.turns_nt_of (the rest). The latter needs that
+     without A Mario's action code asks for no water particle: DryRow.mario_dry_ok. *)
+  Lemma mario_dry_linked12 : MarioDryRow.mario_dry lp bm bc oc0 SafeB.
+  Proof. exact (DryRow.mario_dry_ok lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float). Qed.
   (* THE STEP ROWS, PROVED (ObjStep.step_f / ter_f) for every other script;
      TurnRow.ter_row / nt_row add the turns (objects_linked12 below) *)
   Lemma obj_step_terrain : forall f, ObjStep.two f ->
@@ -1228,7 +1265,7 @@ Section HeightLinked12.
               Pobjl m' /\ HoldFrame.X5 lp bm bc oc0 SafeB pool la (NonTerWalk.EX lp) HoldFrame.Se m').
     { intros pool la Sp Sl.
       pose proof (SqrtIeee.sqrtf_ieee_value Hsqrtf_val) as SV.
-      destruct Hobj_ter_ctr as (C1 & C2). pose proof (Hmario_dry Hh) as Dry.
+      destruct Hobj_ter_ctr as (C1 & C2). pose proof mario_dry_linked12 as Dry.
       pose proof (LidDone.turns_ter_ok lp bm bc oc0 SafeB H12 Hsqrtf SV HSafeB_syms Hbm_sym Hbc_sym Hoc0) as Tt.
       pose proof (MarioTurnW.turns_nt_of lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float Hsqrtf_val Dry) as Tn.
       assert (T1 : HoldTer.ter_sp lp bm bc oc0 SafeB pool la false object_list_processor.f_update_objects_starting_at)
@@ -1327,6 +1364,65 @@ Section HeightLinked12.
                     lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_sa_linked12
                     srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
                     init is m Hok Hphi Hst How Hh HA Hr)).
+  Qed.
+
+  (* THE REAL FIRST FRAME (entry_frame_step). A is not held at its start: Mario's controller is
+     gControllers[0] and FfWorld.ctl_w keeps that cell's A bit clear. A real no-A entry meets this, since
+     the tick's poll came before the load and the load writes no controller cell. *)
+  Lemma start_a_up : forall m, mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false.
+  Proof.
+    intros m (_ & _ & Mi) (_ & _ & _ & Fi & _ & _ & Lv).
+    destruct (PollFlank.ffw_ctl lp bm m Fi) as (_ & bk & ok & Lk).
+    destruct (PollFlank.sym_of lp _ _ _ (PollFlank.LO_gi lp H12) PollFlank.dm_pads) as (bpads & Hpads).
+    destruct (proj1 (proj2 (proj2 (proj2 Lv))) bc bpads Hbc_sym Hpads) as (_ & Cb & _).
+    destruct Mi as (_ & _ & R2 & _). destruct (R2 bk ok Lk) as (-> & ->).
+    destruct (Cb 16 (or_introl eq_refl)) as (v & L16 & A16).
+    unfold a_down_real. change FFW_CTL with 156 in Lk. change Mptr with Mint32. rewrite Lk, Hoc0.
+    change (Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr 16))) with 16. rewrite L16, A16. reflexivity.
+  Qed.
+
+  Lemma entry_run_linked12 :
+    forall (init m1 : mem) (is : list mem) (m : mem),
+      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init -> LR init ->
+      entry_frame_step lp bm MWF Phi OWl init m1 ->
+      Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
+      reachable mem mem (frame_step lp bm MWF Phi OWl) m1 is m ->
+      fb_ok lp bm MWF Phi OWl LR m /\ y_le bm PHI_YMAX m.
+  Proof.
+    intros init m1 is m Hok Hphi Hst How Hh He HA Hr.
+    exact (entry_run_ok lp bm MWF Phi OWl PHI_YMAX
+                    frame_action_linked12 render_ok_linked12 render_phi_linked12
+                    LR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
+                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 h_rest_linked12 Hlvl_ow Hrender_ow
+                    lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_y Hphi_sa_linked12
+                    srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
+                    init m1 is m (start_a_up init Hok Hphi) (conj Hok (conj Hphi (conj Hst (conj How Hh)))) He HA Hr).
+  Qed.
+
+  (* the height form and the star form for the run as the game does it: init is the memory after the
+     load, m1 the end of the entry tick; is = nil gives the bound at m1 *)
+  Theorem wmotr_noA_entry_height_bound_linked12 :
+    forall (init m1 : mem) (is : list mem) (m : mem),
+      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init -> LR init ->
+      entry_frame_step lp bm MWF Phi OWl init m1 ->
+      Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
+      reachable mem mem (frame_step lp bm MWF Phi OWl) m1 is m ->
+      y_le bm PHI_YMAX m.
+  Proof.
+    intros init m1 is m Hok Hphi Hst How Hh He HA Hr.
+    exact (proj2 (entry_run_linked12 init m1 is m Hok Hphi Hst How Hh He HA Hr)).
+  Qed.
+
+  Theorem wmotr_noA_entry_star_linked12 :
+    forall (init m1 : mem) (is : list mem) (m : mem),
+      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init -> LR init ->
+      entry_frame_step lp bm MWF Phi OWl init m1 ->
+      Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
+      reachable mem mem (frame_step lp bm MWF Phi OWl) m1 is m ->
+      StarLink.star_out (lp_ge lp) bm m.
+  Proof.
+    intros init m1 is m Hok Hphi Hst How Hh He HA Hr.
+    exact (StarLink.star_out_of_ow _ _ _ (proj1 (proj2 (proj2 (proj2 (proj1 (entry_run_linked12 init m1 is m Hok Hphi Hst How Hh He HA Hr))))))).
   Qed.
 
 End HeightLinked12.

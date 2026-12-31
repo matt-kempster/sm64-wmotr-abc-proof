@@ -51,17 +51,15 @@ Most important first.
      y >= -7000, so none of them falls below the level and spawns a bubble;
    - an object that runs `bhvCannon` also has that behavior pointer, so its action 6 is within its own table.
    See [0.7](#row-07-the-open-rows).
-2. **The remaining open rows are unproved.** They cover one fact about
-   Mario's particle flags, and the camera's effect on Mario's
-   world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
+2. **The remaining open rows are unproved.** They are the two camera rows: what
+   the camera update leaves alone. A false case may still hide in them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
    a *real* entry satisfies it is assumed. The animation buffer and the level's surfaces share one
    memory pool in the real game; the invariant only asks that their byte ranges are apart, but that
    a real entry places them so is not shown. See [0.4](#row-04-the-starting-states).
 4. **"Star not collected" does not follow from the height bound.** The star theorem takes it from
-   open rows that themselves say coin #2 stays uncollected. Nothing on the spine derives it from
-   "y ≤ 2796". See [0.3](#row-03-from-the-height-bound-to-the-star).
+   the object invariant, which itself says coin #2 stays uncollected; the height is used only where the game detects a touch. See [0.3](#row-03-from-the-height-bound-to-the-star).
 5. **Part of each frame is a specification, not code.** The whole render walk, the advance of Mario's
    animation included, is assumed to leave the state alone. It is built into the definition of a frame,
    so it does not appear in the theorem's list of premises. See [0.5](#row-05-what-one-step-is).
@@ -98,7 +96,6 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hmario_dry` | **No particle bit of water** (`mario_dry`): Mario's action code, called in his own update, returns none of the bits 32, 64, 256, 4096 | 0.7 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w`, `lid_rule` | The starting state is well formed | 0.4 |
@@ -142,22 +139,19 @@ those marked †.
     of a no-A run, coin #2 is live at (2735, 3140, -3085) and not collected, every hidden red-coin
     star is still waiting with a count below 8, and no listed object is a star.
 - **The star form is conditional, and does not derive "uncollected" from the height bound.** It reads
-  its conclusion straight off the object invariant `obj_w`. The open rows **carry the coin**: they
-  assume that each piece of code keeps `obj_w`, so keeps coin #2 uncollected. The rows with the
-  content are:
+  its conclusion straight off the object invariant `obj_w`. That the objects phase keeps `obj_w`, so keeps
+  coin #2 uncollected, is PROVED. Still assumed:
+  - `Hcam_ow_res`: the camera leaves Mario's object, wall, ceiling and floor cells alone;
   - the render walk, which keeps `obj_w` by definition of a step (`seg_rest_spec`, 0.5).
 - **Height does part of the work.** `obj_w` says no object Mario is touching is coin #2 (`mc2_ok`).
   That is proved where the game detects touches, from Mario's height bound
   (`CollWalk.partner_nc2`, using `CoinLink.overlap_no_contact`: if his hitbox top is at least 1 unit
-  below the coin's bottom, nothing is registered). It is an invariant of the rest of the frame, so
-  the open rows must keep it too. Given the write footprint of his interaction code (`mpi_foot_w`,
-  whose premises are open), that code leaves coin #2 uncollected (`StarLink.coin2_not_touched`).
-  The rest of his update is still open.
+  below the coin's bottom, nothing is registered). It is an invariant of the rest of the frame,
+  and his whole update keeps it (`MarioTurnW.mario_turn_nt`).
 - **Coin #2 does not move, and the count is consistent.** Both are clauses of `obj_w` (`coin2_at`;
-  `rcount_ok`: count plus pending red coins ≤ 8), proved at the start, kept by the proved code and
-  asked of the open rows.
-- **Other stars.** That no other star is in the lists is part of `star_out`, so it rests on the open
-  rows too. By reading only: the 100-coin star needs a main course (1 to 15; WMotR is 23), and no
+  `rcount_ok`: count plus pending red coins ≤ 8), proved at the start and kept by the objects phase.
+- **Other stars.** That no other star is in the lists is part of `star_out`, so it rests on the same
+  rows. By reading only: the 100-coin star needs a main course (1 to 15; WMotR is 23), and no
   exclamation box here holds a star.
 - **Holding objects.** Mario can move another object only by dropping or throwing one he holds.
   - Proved: `heldObj` is only ever set to NULL or, in one function, to `usedObj`
@@ -167,7 +161,7 @@ those marked †.
     arithmetic construction of the pick-up action values has not been excluded.
 - **Per visit only.** Leaving and re-entering the level reloads the coins and the counter, so the
   coin argument has to be made for each visit.
-- **Would remove it:** the repair above, then proving the rows that carry the coin.
+- **Would remove it:** the camera rows, and real code in place of `seg_rest_spec`.
 
 ### Row 0.4: the starting states
 
@@ -187,7 +181,9 @@ those marked †.
     falling with zero speed.
   - Fields carried over from the castle may hold any value the invariant allows, including any act
     number 0 to 6 (`StartCarry.goal2_start_carried`). Mario's stale wall and ceiling pointers are
-    unconstrained. This theorem does not state the lid rule, which reads the save file.
+    unconstrained. It includes the lid rule. `goal2_start_caps`: such a start
+    exists for every save flags word, so with the wing-cap switch pressed or Mario's cap lost too; that the real load ends in those
+    memories is by reading.
   - GOAL 1: `BootMWF.boot_init_ok` proves its start condition after the boot image plus one real
     `init_mario_from_save_file`.
 - **The eight shortcuts** the start memory uses (listed in `StartTerrain.v`'s header). They make the
@@ -218,10 +214,14 @@ those marked †.
     of padding. By reading the allocator, a real entry has 0 to 12 bytes of padding, so 32 to 316.
   - **Old data in free slots.** The level load does not wipe free slots. Three object clauses spoke of that data and so
     excluded some real entries (found 2026-12-30); they now speak only of listed objects and of the collision entries Mario's
-    object counts (`ObjWorld.par_ok`, `rcount_ok`, `mc2_ok`). The one start we build still has wiped free slots: no start
-    with old data in them has been shown to satisfy the invariant.
+    object counts (`ObjWorld.par_ok`, `rcount_ok`, `mc2_ok`). `StartCarry.goal2_start_carried`: the start we build
+    still satisfies the start premise after old data is written into its free slots, if the pointers in that data stay out of the
+    protected blocks and the main pool, and the save file number is 1 to 4 with a number as the course's star byte (`save_ok`).
+    That the pointers a castle visit leaves behind meet this is by reading the C, not proved.
   - **A and the first frame.** The start asks that A was up at Mario's last castle frame too (`m->input` is not reset). The
-    real first frame has no controller poll after the load; ours has one.
+    real first frame has no controller poll after the load. `HeightFrame.wmotr_noA_entry_height_bound_linked12` and
+    `wmotr_noA_entry_star_linked12` start with that frame (`entry_frame_step`) and add no premise, and neither does GOAL 1's `noA_entry_never_flying_frame_linked12`; the older theorems
+    start with a poll. That `entry_frame_step` runs from the start we build has not been shown.
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
     invariant asks that pointers reachable from Mario's data never lead to protected blocks
     (`MWF_real`'s closure clause). Nobody has shown that for the leftovers.
@@ -315,8 +315,8 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 **Mario's actions: PROVED** (`NaSplit.naFA_proved`; the row `Hseg_na_open` is gone). Precisely: the calls
 `execute_mario_action` makes keep the invariant, *given that the invariant holds* when they start.
 **This does not make Mario's code premise-free.** The game runs `execute_mario_action` inside Mario's object
-update. That whole update is PROVED to keep the invariant (`MarioTurnW.mario_turn_nt`), from one open fact
-about the particle bits the call returns (`mario_dry`; see "Objects" below).
+update. That whole update is PROVED to keep the invariant (`MarioTurnW.mario_turn_nt`), from a fact
+about the particle bits the call returns, itself a theorem now (`DryRow.mario_dry_ok`; see "Objects" below).
 
 | Piece | Status |
 |---|---|
@@ -327,20 +327,20 @@ about the particle bits the call returns (`mario_dry`; see "Objects" below).
 The standing cancel check and `act_first_person` change the camera's mode. For that the invariant now says
 that Mario's floor and every loaded surface lie in the surface pool, and that Mario's area is the current one
 (`PoolData.pool_w`, in `FfWorld.ffw`). It is checked at the starting state and
-after the first real frame (`PoolFrame.v`). The open object and camera rows must now keep it too.
+after the first real frame (`PoolFrame.v`). The camera rows must keep it too.
 
-**Objects: `Hmario_dry`.** One object's update (`cur_obj_update`) keeps the
+**Objects: PROVED** (the row `Hmario_dry` is gone). One object's update (`cur_obj_update`) keeps the
 invariant, for terrain objects and for all others. The object loops, the behavior-script
-interpreter, and the clearing, collision, unloading and platform stages are PROVED. What remains:
+interpreter, and the clearing, collision, unloading and platform stages are PROVED. In detail:
 
 - For every object in the lists it is a theorem that one whole update keeps the invariant: the box and the lid (`LidDone.turns_ter_ok`), the
   walking 1-Up, the 1-Up in the pole and the wing cap (`WalkDone`), the water splash (`SplashTurn`), the pink Bob-omb Buddy (`BuddyRow`),
-  the pole 1-Up's spawner (`SpawnerTurn`), and every script made only of proved calls (`ObjStep`). For Mario's update it rests on `mario_dry`.
-- **`Hmario_dry`** (`MarioDryRow.mario_dry`): when Mario's action code returns in his own update without an A press, the
-  bits 32, 64, 256 and 4096 (bubbles, water splash, shallow water wave and splash) of its result are clear. The
-  invariant does not hold for the objects three of them spawn, and pins the height of the fourth's. Why believed: WMotR has no water box, so the water level is
-  -11000; and only six functions can set the bits (`PfDry.wat_census`), each for water, a swimming action, the
-  credits or the fall after a star grab. It is not proved. The rest of Mario's update is.
+  the pole 1-Up's spawner (`SpawnerTurn`), and every script made only of proved calls (`ObjStep`). So does Mario's (`MarioTurnW.mario_turn_nt`), from `mario_dry`:
+- **`mario_dry`** (`MarioDryRow.mario_dry`, theorem `DryRow.mario_dry_ok`): when Mario's action code returns in his own update
+  without an A press, the bits 32, 64, 256 and 4096 (bubbles, water splash, shallow water wave and splash) of its result are clear. The
+  invariant does not hold for the objects three of them spawn, and pins the height of the fourth's. The proof walks the calls of
+  `execute_mario_action` with his particle word and his terrain sound: WMotR's water level is -11000, so the submerged actions never run,
+  and every no-A handler passes a computed check over its generated code (`DryActCk`).
 - **`native_res_on`**: the call sites where a behavior script calls a C function that needs its own proof. None is left
   (`TurnTab.row_sites`, counted by `TurnRow.turn_counts`), so the rows `Hobj_cou_t` and `Hobj_cou_nt` are lemmas now, not premises. Of the 14 open sites (`NativeSweep.open_counts`), 12
   belong to Mario, the water splash, the buddy, the 1-Up's spawner, the lid, the two 1-Ups, the wing cap and the box, and 2 to the normal cap, a script that no listed object runs (`TurnTab.never_scripts`, by

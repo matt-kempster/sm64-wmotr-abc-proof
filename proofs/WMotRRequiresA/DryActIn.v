@@ -1,4 +1,4 @@
-(* DryActIn.v -- DryAct.handler_dry's start: its invariant Iv and the pointer facts Xok hold at a handler's call, from the frame world (fworld), *)
+(* DryActIn.v -- DryAct.disp_dry's start: its invariant Iv and the pointer facts Xok hold at a handler's call, from the frame world (fworld), *)
 (* MWF_real, inputs_ok and `interactObj and usedObj point to the object pool' (st2: MarioFoot.st_ok keeps it, ObjWorld.ow_stale starts it). *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctypes Clight ClightBigstep Memory Globalenvs.
@@ -6,8 +6,8 @@ From SM64.Generated Require level_update mario interaction camera area object_li
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve AGates SpawnInit MWFReal.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FrameSplit FfWorld PoolData AnimData.
 From SM64.Proofs.WMotRRequiresA Require AudioInv.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry Unwired.DryInt Unwired.DryAct.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk DryActSound DryActOne.
+From SM64.Proofs.WMotRRequiresA Require PfDry DryInt DryAct.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 300.

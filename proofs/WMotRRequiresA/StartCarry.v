@@ -25,17 +25,25 @@
 (* exactly what the frame-boundary invariant reads (ffw ff_Ai, MWF R1).  *)
 (*                                                                        *)
 (* m->wall / m->ceil: the premise says nothing of them (2026-11-08).    *)
-(* Not covered here (census §4d, open): the castle's residue in free     *)
-(* object / pool slots, the anim buffer's block (S7), and m->input's     *)
-(* 0x882 bits (a castle-frame fact).  Act 0 runs since the 2026-11-07 rewrite *)
+(* The castle's old data in the object slots no list holds is carried     *)
+(* too (cs_residue): any value, a pointer being into a program symbol    *)
+(* outside nonsafe_all or into the main pool.  That is every pointer an  *)
+(* object keeps past its header: scripts, animation tables, collision    *)
+(* data, waypoints, gMacroObjectDefaultParent, other slots (symbols);    *)
+(* oFloor, respawnInfo, loaded segments, object memory (main pool).      *)
+(* The lid rule holds too (lid_carried), when the save slot is 1..4 and  *)
+(* the star byte is a number (save_ok).                                  *)
+(* Not covered here (census §4d, open): the anim buffer's block (S7),    *)
+(* and m->input's 0x882 bits (a castle-frame fact).  Act 0 runs since the 2026-11-07 rewrite *)
 (* (TRUST 2.2; act0_val7 below); the witness itself still enters at act  *)
 (* 1 (StartTerrain S2).                                                   *)
 (* ====================================================================== *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight Clightdefs Memory Maps Globalenvs.
+From compcert Require Linking.
 From SM64.Generated Require level_update mario object_list_processor area platform_displacement
   sound_init game_init wmotr_script level_script.
-From SM64.Generated Require save_file behavior_script camera.
+From SM64.Generated Require buffers save_file behavior_script camera surface_load surface_collision.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal
   SpawnInit ActionValueFrame NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs Require NoAImpliesNoFlyTwelve ObjExtBodies.
@@ -45,6 +53,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld Render
 From SM64.Proofs.WMotRRequiresA Require RegRange AnimKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep PlatformKeep BhvVM StartSat StartTerrain HeightFrame WMotREntry.
 From SM64.Proofs.WMotRRequiresA Require Import PoolData.
+From SM64.Proofs.WMotRRequiresA Require FreeResidue FreeResidueStart StartRefs AudioBoot BhvKeep LidCarry LidHold LidStart SavePin HoldReal RuleStart.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -624,37 +633,223 @@ Section CARRY.
   End INP.
 End CARRY.
 
+(* ---- 3c. the facts the old data needs (no list leads to a free slot; gMarioPlatform NULL), under a store to another global ---- *)
+Module FR := FreeResidue.
+Module FS := FreeResidueStart.
+Definition refs_ids : list ident := platform_displacement._gMarioPlatform :: surface_load._gStaticSurfacePartition :: PollKeep.ow_ids.
+Lemma refs_store : forall (ge : genv) id b0 ch z v m m2, Genv.find_symbol ge id = Some b0 -> existsb (Pos.eqb id) refs_ids = false ->
+  Mem.store ch m b0 z v = Some m2 -> FR.obj_refs ge m /\ FS.plat_null ge m -> FR.obj_refs ge m2 /\ FS.plat_null ge m2.
+Proof.
+  intros ge id b0 ch z v m m2 S0 N St (Hr & Hn).
+  assert (Lo : forall ch' b z', b <> b0 -> Mem.load ch' m2 b z' = Mem.load ch' m b z')
+    by (intros ch' b z' Ne; apply (Mem.load_store_other _ _ _ _ _ _ St); left; exact Ne).
+  assert (Ls : forall id' b, Genv.find_symbol ge id' = Some b -> In id' refs_ids -> forall ch' z', Mem.load ch' m2 b z' = Mem.load ch' m b z').
+  { intros id' b Sb Hin ch' z'. apply Lo. intros ->. pose proof (Genv.genv_vars_inj ge _ _ Sb S0) as E. subst id'.
+    assert (Y : existsb (Pos.eqb id) refs_ids = true) by (apply existsb_exists; exists id; split; [ exact Hin | apply Pos.eqb_refl ]). congruence. }
+  assert (Ld : forall P, Ple (Genv.genv_next ge) P -> forall ch' z', Mem.load ch' m2 P z' = Mem.load ch' m P z').
+  { intros P HP ch' z'. apply Lo. intros ->. pose proof (Genv.genv_symb_range _ _ S0) as Q. unfold Plt, Ple in *. lia. }
+  split; [ | intros bp Sb; rewrite (Ls _ bp Sb) by (unfold refs_ids; cbn; tauto); exact (Hn bp Sb) ].
+  intros pool la gmo rs Sp Sl Sg R.
+  pose proof (Ls _ pool Sp ltac:(unfold refs_ids, PollKeep.ow_ids; cbn; tauto)) as Kp.
+  pose proof (Ls _ la Sl ltac:(unfold refs_ids, PollKeep.ow_ids; cbn; tauto)) as Kl.
+  pose proof (Ls _ gmo Sg ltac:(unfold refs_ids, PollKeep.ow_ids; cbn; tauto)) as Kg.
+  assert (Kp32 : forall z', OW.ld32 m2 pool z' = OW.ld32 m pool z') by (intros z'; unfold OW.ld32; rewrite !OW.CM.load_eq; apply Kp).
+  assert (Er : OW.rings m2 pool la = OW.rings m pool la)
+    by (apply BhvKeep.rings_link; [ intros k _; split; apply Kp32 | intros z'; unfold OW.ld32; rewrite !OW.CM.load_eq; apply Kl ]).
+  rewrite Er in R. destruct (Hr pool la gmo rs Sp Sl Sg R) as [Q1 Q2 Q3 Q4].
+  assert (Ru : forall k i, OW.runs ge pool m2 k i = OW.runs ge pool m k i) by (intros k i; unfold OW.runs; rewrite Kp32; reflexivity).
+  constructor.
+  - intros P no so i bp z' hd l o k HP (bs & Ss & Gs) (bn & Sn & Gn) Hin Sb L W Io Is Hk Lk.
+    rewrite (Ls _ bs Ss) in Gs by (unfold refs_ids, PollKeep.ow_ids; cbn; tauto). rewrite (Ls _ bn Sn) in Gn by (unfold refs_ids, PollKeep.ow_ids; cbn; tauto).
+    rewrite (Ls _ bp Sb) in L by (cbn in Hin; unfold refs_ids, PollKeep.ow_ids; cbn; tauto).
+    rewrite (OW.swalk_ext P no m m2 (fun ch' z0 _ _ => Ld P HP ch' z0)) in W. rewrite (Ld P HP) in Lk.
+    exact (Q1 P no so i bp z' hd l o k HP (ex_intro _ bs (conj Ss Gs)) (ex_intro _ bn (conj Sn Gn)) Hin Sb L W Io Is Hk Lk).
+  - intros k j Hk Hr' Hj L. rewrite Ru in Hr'. rewrite Kp in L. exact (Q2 k j Hk Hr' Hj L).
+  - intros k j Hk Hr' Hj L. rewrite Ru in Hr'. rewrite Kp in L. exact (Q3 k j Hk Hr' Hj L).
+  - intros k i j Hk Lg Hi Ci Hj L. rewrite Kg in Lg. rewrite Kp in L. exact (Q4 k i j Hk Lg Hi (OW.coll_in_eq pool m m2 k i (Kp _ _) Ci) Hj L).
+Qed.
+
+(* the start premise with those facts, as FreeResidueStart.residue_keep carries them *)
+Definition start_all (lp : Clight.program) (bm bc : block) (SafeB : block -> Prop) : mem -> Prop :=
+  FS.start_refs lp bm (MWF_real lp bm bc Ptrofs.zero SafeB).
+
 (* ---------------------------------------------------------------------- *)
 (* 4. Any sequence of carried writes keeps the premise.                   *)
 (* ---------------------------------------------------------------------- *)
-Inductive carried_step (lp : Clight.program) (bm : block) : mem -> mem -> Prop :=
+Inductive carried_step (lp : Clight.program) (bm : block) (SafeB : block -> Prop) : mem -> mem -> Prop :=
   | cs_mario : forall ch z v m m2, carried_cell ch z = true ->
       (forall b o, v <> Vptr b o) ->
-      Mem.store ch m bm z v = Some m2 -> carried_step lp bm m m2
+      Mem.store ch m bm z v = Some m2 -> carried_step lp bm SafeB m m2
   | cs_glob : forall id bg ch z i m m2, In id carried_gids ->
       Genv.find_symbol (lp_ge lp) id = Some bg -> Mem.store ch m bg z (Vint i) = Some m2 ->
-      carried_step lp bm m m2
+      carried_step lp bm SafeB m m2
   (* 2026-11-25: m->input, any u16 with the 0x882 bits clear *)
   | cs_input : forall i m m2, Int.and i (Int.repr 2178) = Int.zero ->
-      Mem.store Mint16unsigned m bm 2 (Vint i) = Some m2 -> carried_step lp bm m m2.
+      Mem.store Mint16unsigned m bm 2 (Vint i) = Some m2 -> carried_step lp bm SafeB m m2
+  (* old castle data in an object slot that no list holds, past the header, activeFlags apart *)
+  | cs_residue : forall pool la rs ch k off v m m2,
+      Genv.find_symbol (lp_ge lp) object_list_processor._gObjectPool = Some pool ->
+      Genv.find_symbol (lp_ge lp) object_list_processor._gObjectListArray = Some la ->
+      OW.rings m pool la = Some rs -> FS.free_cell rs ch k off -> FS.old_val (lp_ge lp) SafeB m v ->
+      Mem.store ch m pool (k * OW.OSZ + off) v = Some m2 -> carried_step lp bm SafeB m m2.
 
-Inductive carried (lp : Clight.program) (bm : block) : mem -> mem -> Prop :=
-  | cr_refl : forall m, carried lp bm m m
-  | cr_step : forall m1 m2 m3, carried_step lp bm m1 m2 -> carried lp bm m2 m3 -> carried lp bm m1 m3.
+Inductive carried (lp : Clight.program) (bm : block) (SafeB : block -> Prop) : mem -> mem -> Prop :=
+  | cr_refl : forall m, carried lp bm SafeB m m
+  | cr_step : forall m1 m2 m3, carried_step lp bm SafeB m1 m2 -> carried lp bm SafeB m2 m3 -> carried lp bm SafeB m1 m3.
 
 Theorem carried_keep : forall lp, linked12 lp -> forall bm bc SafeB,
     Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
     Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc ->
     SafeB_syms_ok lp SafeB ->
-    forall m m', carried lp bm m m' ->
-      start_premise lp bm bc Ptrofs.zero SafeB m -> start_premise lp bm bc Ptrofs.zero SafeB m'.
+    forall m m', carried lp bm SafeB m m' -> start_all lp bm bc SafeB m -> start_all lp bm bc SafeB m'.
 Proof.
   intros lp H12 bm bc SafeB Hbm Hbc Hsy m m' Hc. induction Hc as [m | m1 m2 m3 Hs _ IH]; [ tauto | ].
-  intros P. apply IH.
-  destruct Hs as [ch z v m m2' Hcc Hnp St | id bg ch z i m m2' Hin Hg St | i m m2' Hi St].
-  - exact (mstore_keep lp H12 bm Hbm bc Ptrofs.zero SafeB Hsy Hbc eq_refl ch z v m m2' Hcc Hnp St P).
-  - exact (gstore_carried lp H12 bm Hbm bc Ptrofs.zero SafeB Hbc eq_refl id bg ch z i m m2' Hin Hg St P).
-  - exact (istore_keep lp H12 bm Hbm bc Ptrofs.zero SafeB Hsy Hbc eq_refl i m m2' Hi St P).
+  intros P. apply IH. clear IH.
+  assert (J : forall m2', start_premise lp bm bc Ptrofs.zero SafeB m2' -> FR.obj_refs (lp_ge lp) m2' /\ FS.plat_null (lp_ge lp) m2' ->
+    start_all lp bm bc SafeB m2') by (intros m2' (A & B & C & D) (E & F); exact (conj A (conj B (conj C (conj D (conj E F)))))).
+  assert (P0 : forall m0, start_all lp bm bc SafeB m0 -> start_premise lp bm bc Ptrofs.zero SafeB m0 /\ FR.obj_refs (lp_ge lp) m0 /\ FS.plat_null (lp_ge lp) m0)
+    by (intros m0 (A & B & C & D & E & F); exact (conj (conj A (conj B (conj C D))) (conj E F))).
+  destruct Hs as [ch z v m m2' Hcc Hnp St | id bg ch z i m m2' Hin Hg St | i m m2' Hi St | pool la rs ch k off v m m2' Sp Sl R FC OV St].
+  - destruct (P0 m P) as (Q & R). apply J; [ exact (mstore_keep lp H12 bm Hbm bc Ptrofs.zero SafeB Hsy Hbc eq_refl ch z v m m2' Hcc Hnp St Q) | ].
+    exact (refs_store _ _ bm _ _ _ _ _ Hbm ltac:(vm_compute; reflexivity) St R).
+  - destruct (P0 m P) as (Q & R). apply J; [ exact (gstore_carried lp H12 bm Hbm bc Ptrofs.zero SafeB Hbc eq_refl id bg ch z i m m2' Hin Hg St Q) | ].
+    refine (refs_store _ id bg _ _ _ _ _ Hg _ St R).
+    assert (T : forallb (fun id => negb (existsb (Pos.eqb id) refs_ids)) carried_gids = true) by (vm_compute; reflexivity).
+    exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) T id Hin)).
+  - destruct (P0 m P) as (Q & R). apply J; [ exact (istore_keep lp H12 bm Hbm bc Ptrofs.zero SafeB Hsy Hbc eq_refl i m m2' Hi St Q) | ].
+    exact (refs_store _ _ bm _ _ _ _ _ Hbm ltac:(vm_compute; reflexivity) St R).
+  - exact (FS.residue_keep lp bm bc Ptrofs.zero SafeB pool la rs m m2' ch k off v Hbm Hbc Sp Sl R FC OV St P).
+Qed.
+
+(* the lid rule: no carried write reaches a cell it reads, but for the save slot and the save buffer *)
+Module LC := LidCarry.
+Lemma same_store : forall (ge : genv) bm pool rs m0 m1 b0 ch z v m2, LC.same_lid ge bm pool rs m0 m1 -> Mem.store ch m1 b0 z v = Some m2 ->
+  ~ Ple (Genv.genv_next ge) b0 -> (forall id b, In id LC.lc_ids -> Genv.find_symbol ge id = Some b -> b <> b0) ->
+  (b0 = bm -> forall ch' z', LC.ms_cell ch' z' -> z' + size_chunk ch' <= z \/ z + size_chunk ch <= z') ->
+  (b0 = pool -> exists k off, z = k * OW.OSZ + off /\ ~ In k (concat rs) /\ 104 <= off /\ off + size_chunk ch <= OW.OSZ) ->
+  LC.same_lid ge bm pool rs m0 m2.
+Proof.
+  intros ge bm pool rs m0 m1 b0 ch z v m2 [A B C D E] St N1 N2 N3 N4.
+  assert (Lo : forall ch' b z', b <> b0 -> Mem.load ch' m2 b z' = Mem.load ch' m1 b z')
+    by (intros ch' b z' Ne; apply (Mem.load_store_other _ _ _ _ _ _ St); left; exact Ne).
+  constructor.
+  - intros b Hb ch' z'. rewrite Lo; [ exact (A b Hb ch' z') | intros ->; exact (N1 Hb) ].
+  - intros id b I S ch' z'. rewrite Lo; [ exact (B id b I S ch' z') | exact (N2 id b I S) ].
+  - intros ch' z' M. rewrite <- (C ch' z' M). destruct (eq_block bm b0) as [E0 | Ne]; [ | exact (Lo ch' bm z' Ne) ].
+    apply (Mem.load_store_other _ _ _ _ _ _ St). right. exact (N3 (eq_sym E0) ch' z' M).
+  - intros k d Hd. rewrite <- (D k d Hd). destruct (eq_block pool b0) as [E0 | Ne]; [ | exact (Lo _ pool _ Ne) ].
+    destruct (N4 (eq_sym E0)) as (k0 & off & -> & _ & Q1 & Q2). apply (Mem.load_store_other _ _ _ _ _ _ St). right.
+    unfold OW.O_PREV, OW.O_NEXT, OW.OSZ in *. cbn [size_chunk]. destruct (Z.lt_trichotomy k k0) as [L | [-> | L]]; destruct Hd as [-> | ->]; lia.
+  - intros k I ch' d H1 H2. rewrite <- (E k I ch' d H1 H2). destruct (eq_block pool b0) as [E0 | Ne]; [ | exact (Lo _ pool _ Ne) ].
+    destruct (N4 (eq_sym E0)) as (k0 & off & -> & NI & Q1 & Q2). apply (Mem.load_store_other _ _ _ _ _ _ St). right.
+    unfold OW.OSZ in *. destruct (Z.lt_trichotomy k k0) as [L | [-> | L]]; [ lia | destruct (NI I) | lia ].
+Qed.
+Lemma carried_same : forall lp bm SafeB pool la rs m0, Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
+  Genv.find_symbol (lp_ge lp) object_list_processor._gObjectPool = Some pool -> Genv.find_symbol (lp_ge lp) object_list_processor._gObjectListArray = Some la ->
+  OW.rings m0 pool la = Some rs -> forall m m', carried lp bm SafeB m m' ->
+  LC.same_lid (lp_ge lp) bm pool rs m0 m -> LC.same_lid (lp_ge lp) bm pool rs m0 m'.
+Proof.
+  intros lp bm SafeB pool la rs m0 Hbm Hp Hl R m m' Hc. induction Hc as [m | m1 m2 m3 Hs _ IH]; intros K; [ exact K | ]. apply IH. clear IH.
+  assert (Dy : forall id b, Genv.find_symbol (lp_ge lp) id = Some b -> ~ Ple (Genv.genv_next (lp_ge lp)) b)
+    by (intros id b S; pose proof (Genv.genv_symb_range _ _ S) as Q; unfold Plt, Ple in *; lia).
+  assert (Ne : forall id1 id2 b1 b2, Genv.find_symbol (lp_ge lp) id1 = Some b1 -> Genv.find_symbol (lp_ge lp) id2 = Some b2 -> Pos.eqb id1 id2 = false -> b1 <> b2).
+  { intros id1 id2 b1 b2 S1 S2 E ->. rewrite (Genv.genv_vars_inj _ _ _ S1 S2), Pos.eqb_refl in E. discriminate E. }
+  assert (Gl : forall id0 b0, Genv.find_symbol (lp_ge lp) id0 = Some b0 -> forallb (fun id => negb (Pos.eqb id id0)) LC.lc_ids = true ->
+    forall id b, In id LC.lc_ids -> Genv.find_symbol (lp_ge lp) id = Some b -> b <> b0).
+  { intros id0 b0 S0 T id b I S. exact (Ne id id0 b b0 S S0 (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) T id I))). }
+  destruct Hs as [ch z v m m2 Hcc _ St | id bg ch z i m m2 Hin Hg St | i m m2 _ St | pool' la' rs' ch k off v m m2 Sp Sl R' FC _ St].
+  - refine (same_store _ _ _ _ _ _ _ _ _ _ _ K St (Dy _ _ Hbm) (Gl _ _ Hbm ltac:(vm_compute; reflexivity)) _ _).
+    + intros _ ch' z' M. pose proof (carried_cell_spec ch z Hcc) as Q. pose proof (size_chunk_pos ch).
+      destruct M as [(-> & ->) | [(-> & ->) | (-> & [-> | [-> | ->]])]]; cbn [size_chunk]; lia.
+    + intros E. destruct (Ne _ _ _ _ Hbm Hp eq_refl E).
+  - refine (same_store _ _ _ _ _ _ _ _ _ _ _ K St (Dy _ _ Hg) (Gl _ _ Hg _) _ _).
+    + assert (T : forallb (fun id0 => forallb (fun id => negb (Pos.eqb id id0)) LC.lc_ids) carried_gids = true) by (vm_compute; reflexivity).
+      exact (proj1 (forallb_forall _ _) T id Hin).
+    + intros E. refine (False_ind _ (Ne _ _ _ _ Hg Hbm _ E)).
+      assert (T : forallb (fun id0 => negb (Pos.eqb id0 level_update._gMarioStates)) carried_gids = true) by (vm_compute; reflexivity).
+      exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) T id Hin)).
+    + intros E. refine (False_ind _ (Ne _ _ _ _ Hg Hp _ E)).
+      assert (T : forallb (fun id0 => negb (Pos.eqb id0 object_list_processor._gObjectPool)) carried_gids = true) by (vm_compute; reflexivity).
+      exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) T id Hin)).
+  - refine (same_store _ _ _ _ _ _ _ _ _ _ _ K St (Dy _ _ Hbm) (Gl _ _ Hbm ltac:(vm_compute; reflexivity)) _ _).
+    + intros _ ch' z' M. destruct M as [(-> & ->) | [(-> & ->) | (-> & [-> | [-> | ->]])]]; cbn [size_chunk]; lia.
+    + intros E. destruct (Ne _ _ _ _ Hbm Hp eq_refl E).
+  - rewrite Hp in Sp. injection Sp as <-. rewrite Hl in Sl. injection Sl as <-.
+    assert (E : OW.rings m pool la = OW.rings m0 pool la).
+    { apply BhvKeep.rings_link.
+      - intros j _. unfold OW.ld32. rewrite !OW.CM.load_eq. split; apply (LC.sl_link _ _ _ _ _ _ K); auto.
+      - intros z. unfold OW.ld32. rewrite !OW.CM.load_eq.
+        exact (LC.sl_glob _ _ _ _ _ _ K object_list_processor._gObjectListArray la ltac:(apply ObjPhase.existsb_in; vm_compute; reflexivity) Hl Mint32 z). }
+    rewrite E, R in R'. injection R' as <-. destruct FC as (_ & NI & F1 & F2 & _).
+    refine (same_store _ _ _ _ _ _ _ _ _ _ _ K St (Dy _ _ Hp) (Gl _ _ Hp ltac:(vm_compute; reflexivity)) _ _).
+    + intros E1. destruct (Ne _ _ _ _ Hp Hbm eq_refl E1).
+    + intros _. exists k, off. auto.
+Qed.
+Lemma same_swap : forall (ge : genv) bm pool rs m0 m1 m2, LC.same_lid ge bm pool rs m0 m1 -> LC.same_lid ge bm pool rs m0 m2 -> LC.same_lid ge bm pool rs m1 m2.
+Proof.
+  intros ge bm pool rs m0 m1 m2 [A B C D E] [A' B' C' D' E']. constructor; intros.
+  - rewrite A, A' by assumption. reflexivity.
+  - erewrite B, B' by eassumption. reflexivity.
+  - rewrite C, C' by assumption. reflexivity.
+  - rewrite D, D' by assumption. reflexivity.
+  - rewrite E, E' by assumption. reflexivity.
+Qed.
+Lemma same_refl : forall (ge : genv) bm pool rs m, LC.same_lid ge bm pool rs m m.
+Proof. intros. constructor; reflexivity. Qed.
+Lemma view_unl : forall (ge : genv) m v, LidHold.rd_view ge m = Some v -> LidHold.rd_unl ge m = Some (LidHold.v_unl v).
+Proof.
+  intros ge m v V. unfold LidHold.rd_view in V. destruct (Genv.find_symbol ge object_list_processor._gObjectPool); [ | discriminate V ].
+  destruct (Genv.find_symbol ge object_list_processor._gObjectListArray); [ | discriminate V ].
+  destruct (LidHold.rd_unl ge m) as [u|]; [ | discriminate V ].
+  repeat match type of V with match ?A with _ => _ end = Some _ => destruct A; try discriminate V end. injection V as <-. reflexivity.
+Qed.
+
+(* the save slot is one of the four and the course's star byte is a number: the carried writes to those two may break it, a real menu does not *)
+Definition save_ok (ge : genv) (m : mem) : Prop := SavePin.sav_pin ge m /\ LidHold.rd_unl ge m <> None.
+(* the real start comes with the cannon locked (m) and unlocked (mu), and the rule holds at both: m' is compared with the one that has its bit *)
+Lemma lid_carried : forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 -> forall bm bc SafeB,
+  Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm -> Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc -> SafeB_syms_ok lp SafeB ->
+  forall m, AudioBoot.aud_wit (lp_ge lp) m0 = Some m -> start_all lp bm bc SafeB m ->
+  forall m', carried lp bm SafeB m m' -> save_ok (lp_ge lp) m' -> HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m'.
+Proof.
+  intros lp H12 m0 Hinit bm bc SafeB Hbm Hbc Hsy m Hwit HS m' Hc (Sav & Un).
+  destruct (RuleStart.rule_start lp H12 m0 Hinit) as (mr & mu & Ew & Eu & Ru). rewrite Hwit in Ew. injection Ew as <-. destruct (Ru bm bc Ptrofs.zero SafeB) as (R1 & R2).
+  destruct (LidStart.hold_start lp H12 m0 Hinit) as (n & n4 & nu & nu4 & Ea & (_ & v & V & _ & _ & U & _) & _ & _ & Eu' & (_ & w & W & _ & _ & U' & _) & _).
+  rewrite Hwit in Ea. injection Ea as <-. rewrite Eu in Eu'. injection Eu' as <-. apply view_unl in V, W. rewrite U in V. rewrite U' in W.
+  assert (Cu : carried lp bm SafeB m mu).
+  { eapply cr_step; [ | apply cr_refl ]. unfold LidStart.unlock in Eu. destruct (Genv.find_symbol (lp_ge lp) save_file._gSaveBuffer) as [b|] eqn:Sb; [ | discriminate Eu ].
+    do 2 match type of Eu with match ?A with _ => _ end = _ => destruct A; [ | discriminate Eu ] end. rewrite LidHold.CM.store_eq in Eu.
+    refine (cs_glob lp bm SafeB _ b _ _ _ _ _ _ Sb Eu). apply ObjPhase.existsb_in. vm_compute. reflexivity. }
+  pose proof (carried_keep lp H12 bm bc SafeB Hbm Hbc Hsy m mu Cu HS) as HU.
+  pose proof HS as (_ & P1 & _ & O1 & _). pose proof HU as (_ & P2 & _ & O2 & _).
+  pose proof O1 as (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & Hp & Hl & _ & _ & _ & _ & _ & C). pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R. clear C.
+  pose proof (carried_same lp bm SafeB pool la rs m Hbm Hp Hl R m m' Hc (same_refl _ _ _ _ _)) as K1.
+  pose proof (carried_same lp bm SafeB pool la rs m Hbm Hp Hl R m mu Cu (same_refl _ _ _ _ _)) as K2.
+  destruct (LidHold.rd_unl (lp_ge lp) m') as [[|]|] eqn:E; [ | | destruct (Un eq_refl) ].
+  - assert (Ru2 : OW.rings mu pool la = Some rs).
+    { rewrite <- R. apply BhvKeep.rings_link.
+      - intros j _. unfold OW.ld32. rewrite !OW.CM.load_eq. split; apply (LC.sl_link _ _ _ _ _ _ K2); auto.
+      - intros z. unfold OW.ld32. rewrite !OW.CM.load_eq.
+        exact (LC.sl_glob _ _ _ _ _ _ K2 object_list_processor._gObjectListArray la ltac:(apply ObjPhase.existsb_in; vm_compute; reflexivity) Hl Mint32 z). }
+    refine (LC.lid_carry lp bm bc Ptrofs.zero SafeB pool la rs mu m' Hbm Hp Hl O2 P2 Ru2 (same_swap _ _ _ _ _ _ _ K2 K1) _ Sav R2). rewrite E, W. reflexivity.
+  - refine (LC.lid_carry lp bm bc Ptrofs.zero SafeB pool la rs m m' Hbm Hp Hl O1 P1 R K1 _ Sav R1). rewrite E, V. reflexivity.
+Qed.
+
+(* no carried write touches the static partition *)
+Lemma carried_spart : forall lp bm SafeB, Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
+  forall bp, Genv.find_symbol (lp_ge lp) surface_collision._gStaticSurfacePartition = Some bp ->
+  forall m m', carried lp bm SafeB m m' -> forall z, Mem.load Mint32 m' bp z = Mem.load Mint32 m bp z.
+Proof.
+  intros lp bm SafeB Hbm bp Sp m m' Hc. induction Hc as [m | m1 m2 m3 Hs _ IH]; intros z; [ reflexivity | ]. rewrite IH. clear IH.
+  assert (N : forall id b, Genv.find_symbol (lp_ge lp) id = Some b -> Pos.eqb id surface_collision._gStaticSurfacePartition = false -> bp <> b).
+  { intros id b S E ->. rewrite (Genv.genv_vars_inj _ _ _ S Sp), Pos.eqb_refl in E. discriminate E. }
+  destruct Hs as [ch z0 v m m2' _ _ St | id bg ch z0 i m m2' Hin Hg St | i m m2' _ St | pool la rs ch k off v m m2' S _ _ _ _ St];
+    apply (Mem.load_store_other _ _ _ _ _ _ St); left.
+  - exact (N _ _ Hbm eq_refl).
+  - apply (N id bg Hg). assert (T : forallb (fun id => negb (Pos.eqb id surface_collision._gStaticSurfacePartition)) carried_gids = true) by (vm_compute; reflexivity).
+    exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) T id Hin)).
+  - exact (N _ _ Hbm eq_refl).
+  - exact (N _ _ S eq_refl).
 Qed.
 
 (* ====================================================================== *)
@@ -662,7 +857,9 @@ Qed.
 (* values in the carried cells (Mario's cap flags, coins, stars, keys,    *)
 (* lives, health, the dialog counters; the act number, the save slot,     *)
 (* the course's star flags; since 2026-11-25 m->input, any u16 with       *)
-(* 0x882 clear), meets the capstone's start premise.                      *)
+(* 0x882 clear; the free object slots' old data), meets the capstone's    *)
+(* start premise.  old_val's two conditions hold of a pointer to any      *)
+(* symbol outside nonsafe_all and of one into the main pool.              *)
 (* ====================================================================== *)
 Theorem goal2_start_carried : forall lp, linked12 lp ->
   exists m bm bc SafeB,
@@ -671,15 +868,123 @@ Theorem goal2_start_carried : forall lp, linked12 lp ->
     /\ SafeB_syms_ok lp SafeB
     /\ HeightFrame.in_wmotr lp m
     /\ read_cells bm m (WMotREntry.entry_cells StartTerrain.ENTRY_FH)
-    /\ forall m', carried lp bm m m' ->
+    /\ (forall id b o, mem_id id nonsafe_all = false -> Genv.find_symbol (lp_ge lp) id = Some b ->
+          forall m', FS.old_val (lp_ge lp) SafeB m' (Vptr b o))
+    /\ (exists bs P so, Genv.find_symbol (lp_ge lp) surface_load._sSurfacePool = Some bs /\ Mem.load Mint32 m bs 0 = Some (Vptr P so)
+          /\ forall m' o, carried lp bm SafeB m m' -> FS.old_val (lp_ge lp) SafeB m' (Vptr P o))
+    /\ forall m', carried lp bm SafeB m m' ->
          mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero SafeB) m' /\ phiw lp bm m'
-         /\ PlatformKeep.plat_still lp m' /\ ObjWorld.obj_w (lp_ge lp) bm m'.
+         /\ PlatformKeep.plat_still lp m' /\ ObjWorld.obj_w (lp_ge lp) bm m'
+         /\ (save_ok (lp_ge lp) m' -> HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m').
 Proof.
-  intros lp H12.
-  destruct (StartSat.goal2_start_sat lp H12)
-    as (m & bm & bc & SafeB & Hbm & Hbc & Hsy & Hok & Hphi & Hpl & Hrc & Hw & _ & _ & _ & How & _).
+  intros lp H12. destruct (MarioModel.InitMemSat.linked12_init_mem lp H12) as (m0 & Hinit).
+  destruct (spawn_symbols_resolve lp H12) as (bm & bc & Hbm & Hbc).
+  destruct (StartSat.start_sat_lp lp H12 m0 Hinit bm bc Hbm Hbc)
+    as (SafeB & m & Hwit & Hsy & Hall & Hok & Hphi & Hpl & Hrc & Hw & _ & _ & _ & How & _).
+  destruct (StartRefs.refs_start lp H12 m0 Hinit m Hwit) as (Hr & Hn & (bs & bp & P & so & z & o0 & Ss & Ls & Sp & Hz & Lp)).
   exists m, bm, bc, SafeB.
-  refine (conj Hbm (conj Hbc (conj Hsy (conj Hw (conj Hrc _))))).
-  intros m' Hc.
-  exact (carried_keep lp H12 bm bc SafeB Hbm Hbc Hsy m m' Hc (conj Hok (conj Hphi (conj Hpl How)))).
+  refine (conj Hbm (conj Hbc (conj Hsy (conj Hw (conj Hrc (conj _ (conj _ _))))))).
+  - intros id b o N S m' b' o' E. injection E as <- <-. split; [ exact (Hall id b N S) | exists id, b; split; [ exact S | left; reflexivity ] ].
+  - exists bs, P, so. refine (conj Ss (conj Ls _)). intros m' o Hc b' o' E. injection E as <- <-.
+    split.
+    + assert (Sbp : SafeB bp) by (apply (Hall surface_collision._gStaticSurfacePartition bp); [ vm_compute; reflexivity | exact Sp ]).
+      apply (mwf_real_chase_step lp bm bc Ptrofs.zero SafeB m bp (Ptrofs.repr z) P o0 (proj2 (proj2 Hok)) Sbp).
+      cbn [Mem.loadv]. rewrite Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia). exact Lp.
+    + exists surface_collision._gStaticSurfacePartition, bp. split; [ exact Sp | right; exists z, o0 ]. rewrite <- Lp.
+      exact (carried_spart lp bm SafeB Hbm bp Sp m m' Hc z).
+  - intros m' Hc. pose proof (conj Hok (conj Hphi (conj Hpl (conj How (conj Hr Hn)))) : start_all lp bm bc SafeB m) as HS.
+    destruct (carried_keep lp H12 bm bc SafeB Hbm Hbc Hsy m m' Hc HS) as (A & B & C & D & _).
+    exact (conj A (conj B (conj C (conj D (lid_carried lp H12 m0 Hinit bm bc SafeB Hbm Hbc Hsy m Hwit HS m' Hc))))).
+Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* The save's cap flags.  The load reads the flags word in one place that *)
+(* WMotR reaches, init_mario: a lost-cap bit gives m->flags = 0 (else     *)
+(* 0x11), and the cap object is spawned only for capLevel 31, which no    *)
+(* play writes (the cap falls off in SSL, SL and TTM only).  The wing-cap *)
+(* bit is first read by the boxes, in frame 1.                            *)
+(* ---------------------------------------------------------------------- *)
+Definition S_FLAGS : Z := 8.
+Lemma save_flags_pinned : LidHold.fld (prog_comp_env save_file.prog) save_file._SaveFile save_file._flags = Some S_FLAGS.
+Proof. vm_compute. reflexivity. Qed.
+Definition CAP_LOST : int := Int.repr 983040. (* 0xF0000: ON_GROUND, ON_KLEPTO, ON_UKIKI, ON_MR_BLIZZARD *)
+Definition init_flags (w : int) : int := if Int.eq (Int.and w CAP_LOST) Int.zero then Int.repr 17 else Int.zero.
+
+Theorem goal2_start_caps : forall lp, linked12 lp ->
+  exists m bm bc SafeB bs bn f,
+    Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm
+    /\ Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc
+    /\ SafeB_syms_ok lp SafeB
+    /\ HeightFrame.in_wmotr lp m
+    /\ read_cells bm m (WMotREntry.entry_cells StartTerrain.ENTRY_FH)
+    /\ Genv.find_symbol (lp_ge lp) save_file._gSaveBuffer = Some bs
+    /\ Genv.find_symbol (lp_ge lp) save_file._gCurrSaveFileNum = Some bn
+    /\ forall w, exists m', carried lp bm SafeB m m'
+         /\ Mem.load Mint16signed m' bn 0 = Some (Vint f)
+         /\ Mem.load Mint32 m' bs (LidHold.S_FILE * (Int.signed f - 1) + S_FLAGS) = Some (Vint w)
+         /\ Mem.load Mint32 m' bm 4 = Some (Vint (init_flags w))
+         /\ mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero SafeB) m' /\ phiw lp bm m'
+         /\ PlatformKeep.plat_still lp m' /\ ObjWorld.obj_w (lp_ge lp) bm m'
+         /\ HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m'.
+Proof.
+  intros lp H12. destruct (MarioModel.InitMemSat.linked12_init_mem lp H12) as (m0 & Hinit).
+  destruct (spawn_symbols_resolve lp H12) as (bm & bc & Hbm & Hbc).
+  destruct (StartSat.start_sat_lp lp H12 m0 Hinit bm bc Hbm Hbc)
+    as (SafeB & m & Hwit & Hsy & _ & Hok & Hphi & Hpl & Hrc & Hw & _ & _ & _ & How & _).
+  destruct (StartRefs.refs_start lp H12 m0 Hinit m Hwit) as (Hr & Hn & _).
+  destruct (LidStart.hold_start lp H12 m0 Hinit) as (n & n4 & nu & nu4 & Ea & ((_ & _ & (Sav & _)) & v & V & _) & _).
+  rewrite Hwit in Ea. injection Ea as <-. apply view_unl in V.
+  pose proof (TabsStart.wit_keep _ _ _ Hwit) as (Nk & Ak).
+  destruct Sav as (f & Lf & Bf). unfold LidHold.gl in Lf.
+  destruct (Genv.find_symbol (lp_ge lp) save_file._gCurrSaveFileNum) as [bn|] eqn:Sn; [ | discriminate Lf ].
+  rewrite LidHold.CM.load_eq in Lf.
+  destruct (Genv.find_symbol (lp_ge lp) save_file._gSaveBuffer) as [bs|] eqn:Ss;
+    [ | unfold LidHold.rd_unl, LidHold.gl in V; rewrite Ss in V; repeat match type of V with match ?A with _ => _ end = _ => destruct A; try discriminate V end ].
+  exists m, bm, bc, SafeB, bs, bn, f.
+  refine (conj Hbm (conj Hbc (conj Hsy (conj Hw (conj Hrc (conj eq_refl (conj eq_refl _))))))).
+  assert (W : forall q id vq b, Linking.linkorder q lp -> (prog_defmap q) ! id = Some (Gvar vq) -> gvar_readonly vq = false -> gvar_volatile vq = false ->
+    gvar_init vq <> nil -> Genv.find_symbol (lp_ge lp) id = Some b -> Mem.range_perm m b 0 (init_data_list_size (gvar_init vq)) Cur Writable).
+  { intros q id vq b LO D R1 R2 R3 S z Hz. pose proof (StartSat.lo_gvar_writable q lp m0 id b vq LO Hinit D R1 R2 R3 S z Hz) as P.
+    apply (proj2 (InterpFrame.perm_same m m0 b z Cur Writable (Ak b (Genv.find_symbol_not_fresh _ _ Hinit S)))). exact P. }
+  pose proof (W buffers.prog save_file._gSaveBuffer buffers.v_gSaveBuffer bs (linked12_LO_buffers lp H12) ltac:(vm_compute; reflexivity) eq_refl eq_refl ltac:(discriminate) Ss) as Ps.
+  pose proof (W level_update.prog level_update._gMarioStates level_update.v_gMarioStates bm (linked12_LO_lvl lp H12) ltac:(vm_compute; reflexivity) eq_refl eq_refl ltac:(discriminate) Hbm) as Pm.
+  change (init_data_list_size (gvar_init buffers.v_gSaveBuffer)) with 512 in Ps.
+  change (init_data_list_size (gvar_init level_update.v_gMarioStates)) with 200 in Pm. clear W.
+  set (z := LidHold.S_FILE * (Int.signed f - 1) + S_FLAGS). change LidHold.S_FILE with 112 in *. unfold S_FLAGS in z.
+  assert (Bz : 8 <= z <= 344) by (unfold z; lia).
+  assert (Nsn : bn <> bs) by (intros ->; discriminate (Genv.genv_vars_inj _ _ _ Sn Ss)).
+  assert (Nms : bm <> bs) by (intros ->; discriminate (Genv.genv_vars_inj _ _ _ Hbm Ss)).
+  assert (Nmn : bm <> bn) by (intros ->; discriminate (Genv.genv_vars_inj _ _ _ Hbm Sn)).
+  intros w.
+  destruct (Mem.valid_access_store m Mint32 bs z (Vint w)) as (m1 & S1).
+  { split; [ intros x Hx; apply Ps; cbn [size_chunk] in Hx; lia | cbn [align_chunk]; exists (28 * (Int.signed f - 1) + 2); unfold z; lia ]. }
+  destruct (Mem.valid_access_store m1 Mint32 bm 4 (Vint (init_flags w))) as (m2 & S2).
+  { split; [ intros x Hx; apply (Mem.perm_store_1 _ _ _ _ _ _ S1), Pm; cbn [size_chunk] in Hx; lia | exists 1; reflexivity ]. }
+  assert (C : carried lp bm SafeB m m2).
+  { eapply cr_step; [ | eapply cr_step; [ | apply cr_refl ] ].
+    - refine (cs_glob lp bm SafeB _ bs _ _ _ _ _ _ Ss S1). apply ObjPhase.existsb_in. vm_compute. reflexivity.
+    - refine (cs_mario lp bm SafeB _ _ _ _ _ _ _ S2); [ reflexivity | discriminate ]. }
+  assert (Lo : forall ch b x, b <> bm -> b <> bs -> Mem.load ch m2 b x = Mem.load ch m b x).
+  { intros ch b x N1 N2. rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (left; exact N1). apply (Mem.load_store_other _ _ _ _ _ _ S1). left. exact N2. }
+  exists m2. split; [ exact C | ].
+  split; [ rewrite Lo by congruence; exact Lf | ].
+  split; [ rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (left; congruence); exact (Mem.load_store_same _ _ _ _ _ _ S1) | ].
+  split; [ exact (Mem.load_store_same _ _ _ _ _ _ S2) | ].
+  pose proof (conj Hok (conj Hphi (conj Hpl (conj How (conj Hr Hn)))) : start_all lp bm bc SafeB m) as HS.
+  destruct (carried_keep lp H12 bm bc SafeB Hbm Hbc Hsy m m2 C HS) as (A & B & D & E & _).
+  refine (conj A (conj B (conj D (conj E (lid_carried lp H12 m0 Hinit bm bc SafeB Hbm Hbc Hsy m Hwit HS m2 C _))))).
+  split.
+  - refine (SavePin.sav_pin_ld _ m m2 _ (ex_intro _ f (conj _ Bf))).
+    + intros b Sb. rewrite Sn in Sb. injection Sb as <-. apply Lo; congruence.
+    + unfold LidHold.gl. rewrite Sn, LidHold.CM.load_eq. exact Lf.
+  - assert (Q : LidHold.rd_unl (lp_ge lp) m2 = LidHold.rd_unl (lp_ge lp) m); [ | rewrite Q, V; discriminate ].
+    pose proof Hphi as (_ & _ & _ & _ & _ & _ & Hl).
+    unfold LidHold.rd_unl, LidHold.gl. rewrite Sn, Ss, !LidHold.CM.load_eq. rewrite (Lo Mint16signed bn 0) by congruence.
+    destruct (Genv.find_symbol (lp_ge lp) save_file._gCurrCourseNum) as [bC|] eqn:SC; [ | reflexivity ].
+    assert (NC1 : bC <> bm) by (intros ->; discriminate (Genv.genv_vars_inj _ _ _ SC Hbm)).
+    assert (NC2 : bC <> bs) by (intros ->; discriminate (Genv.genv_vars_inj _ _ _ SC Ss)).
+    rewrite !LidHold.CM.load_eq, (Lo Mint16signed bC 0 NC1 NC2), (lvl_w_course _ _ Hl bC SC), Lf.
+    cbn [LidHold.zs]. change (Int.signed (Int.repr WMOTR_COURSE)) with 23. rewrite !LidHold.CM.load_eq.
+    rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (left; congruence).
+    rewrite (Mem.load_store_other _ _ _ _ _ _ S1); [ reflexivity | right; right; cbn [size_chunk]; unfold z; change LidHold.S_FILE with 112; change LidHold.S_STARS with 12; lia ].
 Qed.

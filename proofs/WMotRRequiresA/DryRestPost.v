@@ -8,7 +8,7 @@ From SM64.Generated Require level_update object_list_processor mario interaction
 From SM64.Proofs Require Import MarioModel.AudioBodies AGates SymbolicLinking ActionValueFrame RealFrameValue RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked HeightInvariant WMotRWorld NoAActions FrameCalls FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld ProRows BodyFrame NaSplit.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep AudioInv FpuFloor.
-From SM64.Proofs.WMotRRequiresA Require Unwired.DryCk Unwired.DrySound Unwired.DryInt Unwired.PfDry.
+From SM64.Proofs.WMotRRequiresA Require DryCk DrySound DryInt PfDry.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

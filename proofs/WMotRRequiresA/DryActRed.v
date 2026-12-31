@@ -5,7 +5,7 @@ From compcert Require Import Coqlib Maps Integers Values AST Events Ctypes Ctype
 From SM64.Generated Require mario.
 From SM64.Proofs Require Import HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require NoAActions FrameSplit.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

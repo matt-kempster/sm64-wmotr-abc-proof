@@ -183,7 +183,9 @@ Hypothesis Ku : kcall (fun _ => True) K mario._update_mario_inputs.
 Hypothesis Kh : kcall K K mario._mario_handle_special_floors.
 Hypothesis Km : kcall K K mario._mario_process_interactions.
 Hypothesis KD : forall m, K m -> fresh bm m -> D m.
-Hypothesis Dd : forall f, In f disps -> kcall D D f.
+(* XF: more facts of every stage from the dispatch on (FSX below); a dispatcher's row may assume them on both sides *)
+Variable XF : mem -> Prop.
+Hypothesis Dd : forall f, In f disps -> kcall (fun m => XF m /\ D m) (fun m' => XF m' -> D m') f.
 Hypothesis Ds : forall f, In (OCall f) (obls_ofw (p_suf EP)) -> kcall D D f.
 Hypothesis Da : forall f fty al fd vs m t m' vr, In (OAny f fty al) ema_live -> resolves lp f fd -> fworld lp bm m -> evf m fd vs t m' vr -> D m -> D m'.
 Hypothesis Db : forall st le m t le' m' out, In st ema_blks -> MWF m -> fworld lp bm m -> xs le m st t le' m' out -> D m -> D m'.
@@ -217,16 +219,17 @@ Hypothesis Hb : budget_ok (MarioFoot.st_c c0).
 Hypothesis Htk : MarioFoot.st_tk c0.
 Notation FSc := (FS lp bm MWF c0).
 Notation Jc := (FrameSplit.J lp bm MWF c0).
+Hypothesis FSX : forall m, FSc m -> XF m.
 Lemma iter_D : forall le m t le' m' out, Jc le m -> D m ->
   xs le m (Ssequence (Sifthenelse (Etempvar mario._inLoop tint) Sskip Sbreak) (p_lb EP)) t le' m' out -> Jc le' m' /\ D m'.
 Proof using All.
-  intros le m t le' m' out HJ HD X.
-  assert (HJ' : Jc le' m') by exact (iter_J lp LOm bm SafeB MWF Hcall Hgms Hnoa c0 le m t le' m' out Hb Hrc HJ X).
-  split; [ exact HJ' | ]. destruct (iter_c c0 le m t le' m' out HJ X) as [ -> | (Fr & f & fd & v & t1 & vr & If & Gr & R & Gv & Ev) ]; [ exact HD | ].
+  intros le m t le' m' out HJ HD Y.
+  assert (HJ' : Jc le' m') by exact (iter_J lp LOm bm SafeB MWF Hcall Hgms Hnoa c0 le m t le' m' out Hb Hrc HJ Y).
+  split; [ exact HJ' | ]. destruct (iter_c c0 le m t le' m' out HJ Y) as [ -> | (Fr & f & fd & v & t1 & vr & If & Gr & R & Gv & Ev) ]; [ exact HD | ].
   destruct (FS_rd c0 Hb m (proj1 HJ)) as (Ok & FW & c & Rc & Bc). destruct (FS_rd c0 Hb m' (proj1 HJ')) as (Ok' & FW' & _).
   assert (Rp : row_pre lp bm f v m) by exact (conj (conj Gv (disp_xpre bm f m If Fr Gr)) (disp_spre bm f m If)).
   destruct (Hrc f fd v (in_disp_obls f If) R m t1 m' vr c Ok FW Rp Ok' Rc Bc Ev) as (_ & _ & _ & Po).
-  exact (Dd f If fd v m t1 m' vr c R Ok FW Rp Ok' FW' Po Rc Bc Ev HD).
+  exact (Dd f If fd v m t1 m' vr c R Ok FW Rp Ok' FW' Po Rc Bc Ev (conj (FSX m (proj1 HJ)) HD) (FSX m' (proj1 HJ'))).
 Qed.
 Lemma loop_D : forall s1 s2 le m t le' m' out, s1 = Ssequence (Sifthenelse (Etempvar mario._inLoop tint) Sskip Sbreak) (p_lb EP) -> s2 = Sskip ->
   Jc le m -> D m -> xs le m (Sloop s1 s2) t le' m' out -> FSc m' /\ D m'.

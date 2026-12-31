@@ -1,4 +1,4 @@
-(* MarioDryRow.v -- the statements of the open row about Mario's own update (HeightFrame.Hmario_dry): *)
+(* MarioDryRow.v -- the statement about Mario's own update that MarioTurnW needs (a theorem: DryRow.mario_dry_ok): *)
 (*   mario_dry     the number execute_mario_action returns, called in his own update, asks for no water particle: none of the bits 32, 64, 256, 4096 *)
 (* MarioTurnW.turns_nt_of proves TurnRow.turns_nt from it: the other non-terrain turn scripts (done_turns) have theorems. *)
 From Coq Require Import ZArith List.

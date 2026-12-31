@@ -1,12 +1,12 @@
-(* DryActSpawn.v -- play_sound_and_spawn_particles keeps DryActSound.Iv in both modes of DryAct.handler_dry. *)
+(* DryActSpawn.v -- play_sound_and_spawn_particles keeps DryActSound.Iv in both modes of DryAct.disp_dry. *)
 (* Its water arm is dead in mode KA (the sound word is not the water sound); in mode KX any number in particleFlags is allowed. *)
 (* Every other statement is covered by the check (run_ok). *)
 From Coq Require Import ZArith Lia List Bool String.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctypes Cop Clight ClightBigstep Memory Globalenvs Linking.
 From SM64.Generated Require level_update mario interaction.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne Unwired.DryAct.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk DryActSound DryActOne DryAct.
+From SM64.Proofs.WMotRRequiresA Require PfDry.
 From SM64.Proofs Require LptBody.
 Import ListNotations.
 Local Open Scope Z_scope.

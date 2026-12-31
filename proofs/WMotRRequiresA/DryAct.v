@@ -1,4 +1,4 @@
-(* DryAct.v -- the 72 handlers of R_noA (DryProbe.HS): a run that ends with a good floorHeight keeps DryActSound.Iv in mode KA, *)
+(* DryAct.v -- the 72 handlers of R_noA (DryProbe.HS) and the dispatchers around them (disp_dry): a run that ends with a good floorHeight keeps DryActSound.Iv in mode KA, *)
 (* i.e. particleFlags without the bits WAT and a sound word that is not the water sound; from contracts for the leaves only (leaves, spawns). *)
 (* The good floorHeight at the end: HeightInvariant.InRange of the end's cells (FrameSplit.chain_step). *)
 From Coq Require Import ZArith Lia List Bool String.
@@ -6,7 +6,7 @@ From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctype
 From SM64.Generated Require level_update mario interaction mario_step.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require ObjTable ObjKit.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne Unwired.DryActStep Unwired.DryActRed.
+From SM64.Proofs.WMotRRequiresA Require Import DryActCk DryActSound DryActOne DryActStep DryActRed.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 300.
@@ -194,22 +194,13 @@ Proof using All.
   pose proof (fa _ _ _ _ acl_ok I0) as G. cbn [fst] in G. rewrite MS in G. destruct (good_t W0 ACL f l G M) as (fn & Fb & P & Q). exists fn.
   unfold cntf in Z. rewrite Fb in Z. split; [ exact (fb_res f fn Fb fd R) | auto ].
 Qed.
-Theorem handler_dry : forall h, In h DryProbe.HS -> forall fd v m t m' vr, resolves lp h fd -> evf m fd [v] t m' vr -> v = Vptr bm Ptrofs.zero -> Iv 4448 KA m -> Good m' -> Iv 4448 KA m'.
-Proof using All.
-  intros h Hh fd v m t m' vr R Ev -> I0 Gm.
-  assert (IA : In (h, [AP 0]) ACL) by exact (inl_t _ _ (fa _ _ _ _ (proj2 st_ones) (in_map (fun h => (h, [AP 0])) _ _ Hh))).
-  assert (F : forall mk, Forall2 (vc mk) [AP 0] [Vptr bm Ptrofs.zero]) by (intros mk; constructor; [ apply ptr_vc; split; reflexivity | constructor ]).
-  destruct (memi h ONES) eqn:M.
-  - destruct (proj2 (run1 lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c ACL) ONES (hok0 4448 KA (or_introl (conj eq_refl eq_refl)))
-      (fun x => hok0 0 (KX x) (or_intror (conj eq_refl (ex_intro _ x eq_refl)))) ind_free hok1) _ _ _ _ _ _ Ev h [AP 0] IA M R (F 4448) I0) as (_ & G). exact (proj1 (G Gm)).
-  - exact (proj1 (proj2 (runA lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c ACL) ONES (hok0 4448 KA (or_introl (conj eq_refl eq_refl)))) _ _ _ _ _ _ Ev h [AP 0] (conj IA M) R (F 4448) I0)).
-Qed.
-Theorem disp_dry : forall d n f, In d DISP5 -> In n NoAActions.R_noA_list -> fbody d = Some f -> forall le0 m t le' m' out, bind_parameter_temps (fn_params f) [Vptr bm Ptrofs.zero] (create_undef_temps (fn_temps f)) = Some le0 ->
+Theorem disp_dry : forall d n f, In d DISP5 -> In n NoAActions.R_noA_list -> fbody d = Some f -> forall v, (forall b o, v = Vptr b o -> b = bm /\ o = Ptrofs.zero) -> forall le0 m t le' m' out, bind_parameter_temps (fn_params f) [v] (create_undef_temps (fn_temps f)) = Some le0 ->
   exec_stmt function_entry2 ge empty_env le0 m (red n (fn_body f)) t le' m' out -> Iv 4448 KA m -> Good m' -> Iv 4448 KA m'.
 Proof using All.
-  intros d n f Hd Hn F le0 m t le' m' out B X I0 Gm. pose proof (fa _ _ _ _ (fa _ _ _ _ dsp_ok Hd) Hn) as C. unfold dsp_c in C. rewrite F in C.
+  intros d n f Hd Hn F v Hv le0 m t le' m' out B X I0 Gm. pose proof (fa _ _ _ _ (fa _ _ _ _ dsp_ok Hd) Hn) as C. unfold dsp_c in C. rewrite F in C.
   destruct (fn_vars f); [ | discriminate C ]. destruct (pb (ckD d n)) eqn:P; [ | discriminate C ]. apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2). apply Nat.leb_le in C2.
-  assert (F1 : Forall2 (vc 4448) [AP 0] [Vptr bm Ptrofs.zero]) by (constructor; [ apply ptr_vc; split; reflexivity | constructor ]).
+  assert (F1 : Forall2 (vc 4448) [AP 0] [v]).
+  { constructor; [ | constructor ]. destruct v as [ | | | | | b o ]; try (apply np_vc; [ intros b o; discriminate | discriminate ]). destruct (Hv b o eq_refl) as (-> & ->). apply ptr_vc; split; reflexivity. }
   pose proof (hok0 4448 KA (or_introl (conj eq_refl eq_refl))) as HA.
   pose proof (bind_ok lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA (DryActOne.ka0 bm rb) HQ RET _ HA (infer RET f [AP 0]) _ _ _ _ _ C3 F1 B (undef_ok lp bm gb ab tb rb yx SafeB 4448 _ _)) as T1.
   unfold ckD in P, C1. rewrite F in P, C1.

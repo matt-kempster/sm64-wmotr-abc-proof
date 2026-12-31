@@ -1,13 +1,6 @@
-# Mario's own turn: what is left
+# Mario's own turn
 
-`TurnRow.turn_nt` at `bhvMario` is proved (`MarioTurnW.mario_turn_nt`) from one open fact, `MarioDryRow.mario_dry`; `HeightFrame.Hmario_dry` assumes that fact.
-
-## Open: `mario_dry` (`PFB`)
-
-`execute_mario_action`'s result, at a call in his own update (`MarioEnd.CALL`), is a number with none of the bits 32, 64, 256, 4096 (bubbles, water splash, shallow
-water wave and splash: `obj_w` does not hold for the children of three, `ObjWorld.water_cut`, and pins the height of `bhvWaterSplash`, `sink_at`). It needs a walk of his action code that carries the word particleFlags (bm, 8), and
-terrainSoundAddend (bm, 20), because bits 256 and 4096 are set when that word says water. The plan, and what is proved of it: `Unwired/PfDry.v`'s header
-(`BitSat.v` is its first piece). Bit 64 is set only by the handlers of two actions outside `R_noA` (`ParticleBits.plunge_acts`). It changes the walks and a `MarioFoot` field, about 16 CPU-hours of rebuilds.
+`TurnRow.turn_nt` at `bhvMario` is proved (`MarioTurnW.mario_turn_nt`) with `DryRow.mario_dry_ok`: `execute_mario_action`'s result has none of the bits 32, 64, 256, 4096 (header of `PfDry.v`).
 
 ## Facts to know before touching the proof
 
