@@ -63,7 +63,7 @@ Proof using All.
       intros i D. apply (GS.pfr_cur pool bcc oo Ncp). intros [E | (_ & D1)]; [ exact (Ncp (eq_sym E)) | unfold OW.O_CMD, OW.O_ACTION, WMotRWorld.RAW_OFF in *; cbn [size_chunk] in D; lia ]. }
   split; [ exact P1 | ].
   assert (KP : forall z, (forall i, z <= i < z + 4 -> ~ oo + 44 <= i < oo + 336) -> Mem.load Mint32 (GS.swap pool bcc oo g m1) pool z = Mem.load Mint32 g pool z).
-  { intros z D. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 F1) (Vs _ _ Hp)). intros i Hi. split; [ exact (Vs _ _ Hp) | intros Q; exact (D i Hi (ro_pool i Q)) ]. }
+  { intros z D. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 F1) (Vs _ _ Hp)). intros i Hi. split; [ exact (Vs _ _ Hp) | intros Q; exact (D i Hi (ro_pool _ i Q)) ]. }
   assert (KS : forall id b z, Genv.find_symbol G id = Some b -> b <> pool -> existsb (Pos.eqb id) SndXc.ps_globals = false -> Mem.load Mint32 (GS.swap pool bcc oo g m1) b z = Mem.load Mint32 g b z).
   { intros id b z S N1 E. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 F1) (Vs _ _ S)). intros i _. split; [ exact (Vs _ _ S) | exact (ro_np b i N1) ]. }
   refine (ObjStep.xn_st lp bm bc oc0 SafeB _ (ObjStep.xt_st lp bm bc oc0 SafeB ObjLoop.ter_ls m0) pool _ k0 g _ Hp Pg P1 _ _ _ _ Xg).
@@ -72,7 +72,7 @@ Proof using All.
     assert (Nl : la <> pool) by (intros ->; pose proof (Genv.genv_vars_inj G _ _ Hp Hl) as Q; vm_compute in Q; discriminate Q).
     refine (LidView.rings_fr lp pool la Hp Hl (BoxUpd.Rg pool oo BoxKeep.Po) g _ rs k0 _ F1 _ _ R).
     * rewrite E9. apply in_or_app. left. exact Hi0.
-    * intros j i Hj Hi Q. apply ro_pool in Q. unfold ObjWorld.NSLOT, ObjWorld.OSZ in *. lia.
+    * intros j i Hj Hi (_ & Q). unfold oo, BoxKeep.Po, ObjWorld.NSLOT, ObjWorld.OSZ in *. lia.
     * intros i. exact (ro_np la i Nl).
   + intros j. unfold OW.ld32. rewrite !Interp.CMem.load_eq. apply KP. intros i Hi. unfold OW.OSZ, OW.O_CMD in *. lia.
   + apply ObjStep.tsa_ld. intros b S. apply (KS _ _ _ S); [ | reflexivity ]. intros ->. pose proof (Genv.genv_vars_inj G _ _ Hp S) as Q. vm_compute in Q. discriminate Q.
@@ -80,5 +80,5 @@ Proof using All.
     intros (Q & _). exact (StepFree.kb_ne G _ pool Hp eq_refl b K Q).
 Qed.
 Theorem nat_row_of : BoxKeep.act_row lp bm bc oc0 SafeB pool la 1 -> BoxKeep.act_row lp bm bc oc0 SafeB pool la 2 -> BoxKeep.act_row lp bm bc oc0 SafeB pool la 4 -> BoxRow.nat_row lp bm bc oc0 SafeB pool la.
-Proof using All. exact (BoxKeep.nat_row_of lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc pool la Hp Hl own_row). Qed.
+Proof using All. exact (BoxKeep.nat_row_of lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl own_row). Qed.
 End S.
