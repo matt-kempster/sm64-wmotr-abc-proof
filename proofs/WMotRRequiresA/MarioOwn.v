@@ -188,7 +188,7 @@ Proof.
     intros Et. destruct (R1 Et) as (b & o & Lr & [H | (no & (bn & Sn & Ln) & H)]); exists b, o; (split; [ exact Lr | ]); [ left; exact H | right ].
     exists no. split; [ exists bn; split; [ exact Sn | rewrite (Kg surface_load._sSurfaceNodePool bn Mint32 0 ltac:(vm_compute; reflexivity) Sn); exact Ln ] | exact H ].
   - eapply EmaRest.gfx_mf; eassumption.
-  - destruct Cpar as (P1 & P2). split; [ intros k R; rewrite (lpar k R); exact (P1 k R) | ].
+  - destruct Cpar as (P1 & P2). split; [ intros k R; rewrite (lpar k (rk k R)); exact (P1 k R) | ].
     intros k id I Ii R. rewrite (run k id I) in R. rewrite (lpar k (rk k I)). exact (P2 k id I Ii R).
   - intros k t I N L T. rewrite (SK k I N) in L by ks. exact (sp_u G pool m m' k (SK k I N) (proj1 Ccls k t I L T)).
   - intros k I. destruct (Cnco k I) as (n & Ln & Rn). exists n. split; [ | exact Rn ]. rewrite <- Ln. destruct (Z.eq_dec k k0) as [-> | N]; [ exact Kn | apply (SK k I N); ks ].

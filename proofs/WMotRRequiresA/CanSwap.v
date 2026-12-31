@@ -405,7 +405,7 @@ Section OWH.
       + refine (proj2 (OW.bhv_w_ext ge pool m m' [] [] _ _ (conj _ B2))); [ intros k [] | | intros k [] ].
         intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
-      + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
+      + apply OW.lst_same; [ intros k i _ Hi; rewrite <- !Z.add_assoc | intros k _; unfold OW.O_NCOLL ]; (apply Kd; sd).
       + intros j s0 _ Es R. rewrite runs_n in R by (destruct Es as [-> | ->]; nm). split; [ exact R | apply Kd; sd ].
       + apply OW.pty_same; intros j; apply Kd; sd.
     - intros k Hk. destruct (Z.eq_dec k k0) as [-> | Nk]; [ exact Ffl | ].
