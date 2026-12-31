@@ -1,8 +1,99 @@
 # Can a retreat buy a higher climb?
 
-**The global maximum remains unknown.** The highest controller replay after breaking the box reaches Y −3940.995850. A new calculation gets to **Y −3801.578613** with a different incoming velocity and facing at a position on that replay. Those changes are supplied. Only the lower height counts as a demonstrated climb.
+**The global maximum remains unknown.** A continuous JP replay reaches Y **−3940.995849609375** after the box breaks, with its own star still waiting. That is the lower bound. The previous higher example supplied a velocity and facing. It does not count toward the record. The new search uses the window warp and controller inputs only.
 
-## What we can and cannot bound
+## What counts as a climb
+
+Start at the normal PSS window warp with A already held. The existing launcher puts Mario at the window in the castle, outside the measured run. Entering the castle from a fresh save is outside this question. The window performs the warp. No Mario, camera or object values are supplied in PSS. This replay keeps A held throughout. An upper bound must also allow releasing A without pressing it again.
+
+For this investigation the record is the largest **absolute Mario Y after breaking the box in the same visit**, while the star is available or being spawned. Measure from a fixed reference so a player cannot inflate the record by retreating farther downhill. The witness uses completed updates. The proofs below concern individual floor queries, which may occur partway through an update.
+
+| Event | Sample | Y |
+| --- | ---: | ---: |
+| Box first enters its hit action | 4245 | −4368 |
+| Landing that begins the sustained climb | 4457 | −4581.4560546875 |
+| Highest point, on 1412 | 6704 | −3940.995849609375 |
+
+The peak is **427.004150390625** above the box hit, **640.460205078125** above this landing and **646.004150390625** above the Y −4587 finish-room floor. The child of this particular box appears on 4254 and remains active through 6733. The [replay checker](../instrumentation/fast-reset/climb_continuous.py) uses Kieran’s opening with the inherited-A changes, then the project’s controller sequences. It verifies the ordered stream of 6,700 raw polls numbered 34 through 6733. The numbering follows the movie convention. The launcher handles the initial spawn and idle polls. Both a fresh reconstruction and an independent run from the exported raw inputs matched the archived JP trace on X, Y, Z, signed speed, facing and action at every one of those 6,700 samples. This is a calculator replay with a trace comparison. Rocq has not executed the game from those inputs.
+
+## Where the first improvement could occur
+
+Look for the first crossing above the replay peak. It could happen on any attempt, even after many retreats. These checks apply to JP and US static geometry. Only JP has the new replay.
+
+* [StaticAltitude](../proofs/StaticAltitude.v) bounds upward static floor results by Y 7035 over the two 1,126-triangle maps. Only 688 and 689 can return more than 6144.125. This bound on returned floor heights says nothing about whether Mario can climb onto them.
+* [BelowSeam](../proofs/BelowSeam.v) rules out beating the peak anywhere on triangle 1409. A plane bound handles the interior and exact binary32 comparisons handle the five remaining integer queries at the edge. Combined with the static scan, at most eight faces can beat the record by at most one unit. At most 14 can improve it on an ordinary query from Y between −8192 and the record. At most 30 can do so on a ledge probe 160 above that base. These sets may overlap.
+* [RiseToRail](../proofs/RiseToRail.v) checks all 50 possible low starting faces against 981, 982, 1131 and 1133. Let **r** bound the change of each integer floor coordinate after all wall corrections. For a valid old static support at or below the record, an accepted rail query must have **query height minus old support height ≥ 22.73 − 0.176r**. At r = 26 this needs at least 18.154 of extra height in the query. At unchanged height one axis must change by at least 130. A ledge probe or airborne movement can ask at a different height.
+* [FirstAscent](../proofs/FirstAscent.v) considers a move from one passing static support to another. The old support height in [−8192, record] is the Y used for the new floor acceptance test. Both integer coordinates are within ±8192. At r ≤ 129 the four rails are excluded and faces 1407 and 1416 are too far away. The new support can only be on one of the eight faces below. The gain is at most **0.75 + r/4**, including plane rounding. This condition concerns actual corrected coordinates. It does not follow from a speed cap alone.
+
+### Eight cuboids for r ≤ 26
+
+The common Y interval is **(−3940.995849609375, −3933.745849609375]**. X and Z are the integer coordinates of the floor test. Each rectangle encloses a whole set of potentially useful contacts. It can also contain points outside the triangle. These are necessary conditions, with no assumption that a stick sequence actually reaches any particular cell.
+
+| Face | Integer X | Integer Z | JP cells in height band |
+| --- | --- | --- | ---: |
+| 1389 | −6443 to −6301 | −2561 to −2504 | 6,942 |
+| 1404 | −6337 to −5923 | −2653 to −2504 | 22,519 |
+| 1405 | −6059 to −5923 | −2672 to −2629 | 2,704 |
+| 1406 | −6725 to −6443 | −2561 to −2436 | 15,339 |
+| 1408 | −6850 to −6706 | −2488 to −2436 | 6,855 |
+| 1411 | −5937 to −5918 | −2678 to −2629 | 461 |
+| 1412 | −5923 to −5822 | −2678 to −2610 | 4,778 |
+| 1420 | −5824 to −5812 | −2660 to −2610 | 299 |
+
+The [JP calculator](../instrumentation/fast-reset/first_ascent.py) reads the loaded static planes and scans all 1,345,706 triangle and integer-coordinate pairs on these eight faces. Of those, 59,897 are in the height band, all inside the rectangles. This count includes shared edges and ignores floor priority. The actual peak uses the integer query (−5875, −2620). Just one cell farther uphill, (−5875, −2621) on 1412 returns −3940.84814453125. That is a target for a controller search, not an achieved improvement.
+
+**What a global upper proof still needs.** Even with these restrictions, a crossing on one of the eight faces remains possible in the model. The first crossing might also involve a larger corrected step, an elevated query, a missing-floor fallback, a ledge grab, a moving object, an airborne action or another direct change to Mario’s Y. The static theorems do not classify every reachable action transition or every caller of the floor routines. They cannot certify an exact maximum.
+
+## What the new controller tests changed
+
+The calculator always starts at the window. When trials share an opening, it reuses checkpoints generated by that opening. Selected results then run again from the window using only raw pads. No camera setting, velocity, heading or in-course position is supplied.
+
+**At the crest.** The [last-bend search](../instrumentation/fast-reset/climb_last_bend.py) branches after 6698. In one test it tries all 65,536 sticks on 6699 and keeps the remaining five inputs. In another it changes the six sticks together in 24,000 trials, including the baseline. Neither search rises above the record through 6704. There were 4,193 tied samples in the first and 2,966 in the second. Every tie used the same integer cell on 1412. The easternmost tied X was −5875.755859375 and the farthest uphill tied Z was −2620.244873046875, in different trials. The adjacent cell at (−5874, −2620) would also improve the record, to −3940.9677734375. Changing one raw stick on 6699 is exhausted for this suffix. The joint search is a sample.
+
+**Retreat and return.** The [first search](../instrumentation/fast-reset/climb_retreat.py) leaves the climb at 11 different times. It tries 1,408 westward turns. Of these, 1,301 reach the west side and 630 meet the speed and direction filters for six eastward steering choices each. The 3,780 trials include up to 50 more updates after the return. Mario can turn back uphill by as much as 244.959 along Z. None of these returns makes it back to 783 or 784 during the test.
+
+One continuous branch leaves the original pads after 6408, hits 779 on 6482 and returns to 770 on 6506. At 6508 Mario’s slide yaw is exactly +16272, with stored velocity (+36.251, +0.392). He faces +5365. He would need to face −112 to hold the perpendicular offset. This is also much lower than the original charging location, at Z +295.258 and Y −4229.915.
+
+The [delayed-turn search](../instrumentation/fast-reset/climb_delayed.py) changes how long Mario builds downhill speed before crossing. Of 8,208 western approaches, 8,112 hit the west side. The filtered approaches give 22,344 return attempts, with 22,159 east-side arrivals. Among fast contacts with slide yaw +15872 to +16384, the closest perpendicular offset improves from a 4,887-unit miss to **2,829**. The latter case has yaw +15875 and facing +2320. It occurs at Y −4509.860 and Z +3260.931, nearly back in the finish room. No new climb record or perpendicular east contact occurred in these tests.
+
+**Why simply increasing yaw can fail.** The [angle calculator](../instrumentation/fast-reset/climb_lock.py) checks all 65,536 signed facing differences in the ordinary slide update. The exact perpendicular difference −16384 is preserved. All other corrected offsets are at least 513 units away from it. With no intervening reflection or facing assignment, entering that offset for the first time needs a change in slide yaw of at least 513. That is a restriction on slide direction, distinct from the 512-unit limit on facing changes.
+
+For a previous vector with nonnegative X and Z, the calculator also tests all 51 JP arctangent bins with yaw +15872 through +16384. Under the stated component bounds, steering toward increasing yaw cannot supply that change into any of these bins. In particular, for +16272, coming from the higher-yaw side would require at least +16785. The next available JP table heading is +16791. A reflection can change the stored slide direction after facing has been set. That case is outside this calculation.
+
+This last check uses rational arithmetic, with old X at most 100.01, a lateral coefficient of magnitude at most 0.05001, positive normalization multiplier at most 1.002, effective slope push X at most 0.36 and Z at least 0.93, positive common friction and an allowance of 0.51 in the ratio lookup index. At a proposed bin with upper ratio h, the lower bound on the new Z component minus h times the new X component before friction is above 0.74. The code checks the relevant JP floor normals. The component error assumptions and their applicability to every actual movement have not been proved in Rocq.
+
+The delayed turns produced 40,520 sampled updates with eastward X velocity at least 21 and slide yaw between +16791 and +24576. None had the required facing −112. The closest had slide yaw +16801, facing +3824 and velocity (+51.039, −2.035) on 770 at 6634. The heading overshoot is possible. The simultaneous facing still missed by 3,936 units. This count is for updates across the search, including shared inputs, not independent runs.
+
+## Reproduce the continuous tests
+
+In PowerShell from the workspace root, with the local JP calculator installed and Kieran’s opening in the local movie, run the following. Use a new filename for a fresh export or reuse the existing CSV with the second command. The archive comparison is optional. The export contains the complete controller sequence after the ordinary entry polls. The movie, controller exports and full traces stay local.
+
+```powershell
+$pss = 'reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press'
+$jp = (Resolve-Path 'reference-sm64-wmotr-abc-proof/SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.exe').Path
+$tools = "$pss/instrumentation/fast-reset"
+& $jp -B "$tools/climb_continuous.py" --movie build/pss-tyler/into1044/fast44.m64 --export "$pss/build/climb-continuous.csv"
+& $jp -B "$tools/climb_continuous.py" --pads "$pss/build/climb-continuous.csv" --archive build/pss-tyler/uphill-film/seam2/states.csv
+Push-Location $pss
+try {
+    & $jp -B instrumentation/fast-reset/first_ascent.py
+    & $jp -B instrumentation/fast-reset/climb_last_bend.py
+    & $jp -B instrumentation/fast-reset/climb_retreat.py
+    & $jp -B instrumentation/fast-reset/climb_delayed.py
+    & $jp -B instrumentation/fast-reset/climb_lock.py
+} finally {
+    Pop-Location
+}
+```
+
+The PSS audit passed with Coq 8.16.1 and CompCert 3.15. All 217 proof modules were in the main theorem’s import closure. Both selected assumption checks reported only the six allowed foundations. This verifies integration and proof hygiene. It does not close the gameplay question. To reproduce the audit from the PSS project directory in Ubuntu, run
+
+```bash
+OCAMLRUNPARAM=o=12,i=1048576 bash pipeline/discipline-check.sh --build-timeout 600 --assumption-timeout 540 \
+  PSS.Proofs.MainTheorem pss_speed_boundary PSS.Proofs.FirstAscent first_ascent_checked
+```
+
+## Earlier climbing bounds and their limits
 
 | Evidence | Highest Y or ceiling | What it covers |
 | --- | ---: | --- |

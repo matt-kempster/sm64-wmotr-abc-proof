@@ -218,4 +218,8 @@ proofs/CrestReturn.v
 proofs/HillPatch.v
 proofs/HillFuel.v
 proofs/HillRoute.v
+proofs/StaticAltitude.v
+proofs/RiseToRail.v
+proofs/BelowSeam.v
+proofs/FirstAscent.v
 proofs/MainTheorem.v

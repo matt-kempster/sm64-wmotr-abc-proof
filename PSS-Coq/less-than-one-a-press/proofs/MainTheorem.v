@@ -71,6 +71,9 @@ From PSS.Proofs Require Import ReturnT11.
 From PSS.Proofs Require Import ClimbRoute.
 From PSS.Proofs Require Import CrestReturn.
 From PSS.Proofs Require Import HillRoute.
+From PSS.Proofs Require Import StaticAltitude.
+From PSS.Proofs Require Import RiseToRail.
+From PSS.Proofs Require Import BelowSeam FirstAscent.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -290,6 +293,10 @@ Theorem pss_speed_boundary :
   ClimbRoute.boundary /\
   CrestReturn.boundary /\
   HillRoute.boundary /\
+  StaticAltitude.boundary /\
+  RiseToRail.boundary /\
+  BelowSeam.boundary /\
+  FirstAscent.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -441,6 +448,10 @@ Proof.
   split; [exact climb_route_checked|].
   split; [exact crest_return_checked|].
   split; [exact hill_route_checked|].
+  split; [exact static_altitude_checked|].
+  split; [exact rise_to_rail_checked|].
+  split; [exact below_seam_checked|].
+  split; [exact first_ascent_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].
