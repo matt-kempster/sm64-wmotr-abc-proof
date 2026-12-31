@@ -1,6 +1,6 @@
 (* KidPin.v -- NativeSpawn.JS is kept by a spawn whose child runs a script obj_w pins (SpawnOw.pins1 lets no spawn theorem take it). *)
 (* The step runs over the whole spawn at once: ms is the memory after spawn_object, m' the one after the caller's stores into     *)
-(* the child (chr).  took_ghost_w is used on m' with the child's command cell overwritten by a plain stand-in script Sc           *)
+(* the child (chw).  took_ghost_w is used on m' with the child's command cell overwritten by a plain stand-in script Sc           *)
 (* (SinkTurn.pk); pb then puts m''s own bytes back in the ghost, and SinkSwap.relabel takes the pins of m' (sink_at, flg_at).     *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
@@ -24,6 +24,11 @@ Module SO := SM64.Generated.spawn_object.
 Module SR := SpawnRow.
 Module NS := NativeSpawn.
 Module ST := SinkTurn.
+
+(* SpawnerRun.chr and the child's oVelY, oForwardVel and oMoveAngleYaw *)
+Definition chw (pool : block) (ko : Z) : SurfXf.reg := fun b z => b = pool
+  /\ (ko + 160 <= z < ko + 172 \/ ko + 176 <= z < ko + 180 \/ ko + 184 <= z < ko + 188 \/ ko + 200 <= z < ko + 204
+      \/ ko + 312 <= z < ko + 328 \/ ko + 392 <= z < ko + 396 \/ ko + 540 <= z < ko + 604).
 
 (* ---- 1. the ghost with m's bytes at the child's command cell and stack index ---- *)
 Lemma set_get : forall n p (c c' : ZMap.t memval) o, p <= o < p + Z.of_nat n -> ZMap.get o (Mem.setN (Mem.getN n p c') p c) = ZMap.get o c'.
@@ -159,7 +164,7 @@ Section STEP.
     apply negb_true_iff in E1, E2. exact (conj E1 E2).
   Qed.
 
-  Theorem pin_step : forall m mdl t ms vr, JS m ->
+  Theorem pin_step_w : forall m mdl t ms vr, JS m ->
     eval_funcall function_entry2 G m (Internal OH.f_spawn_object) [Vptr pool (Ptrofs.repr oc); Vint mdl; Vptr bsc Ptrofs.zero] t ms vr ->
     exists k, vr = OW.slot_v pool k /\ 0 <= k < OW.NSLOT /\ k <> kc
       /\ (forall bpg, Genv.find_symbol G area._gObjParentGraphNode = Some bpg -> ObjCreate.facts ms pool (k * OW.OSZ) (OW.slot_v pool k)
@@ -167,7 +172,7 @@ Section STEP.
       /\ (forall ch d, 104 <= d -> d + size_chunk ch <= OW.OSZ -> Mem.load ch ms pool (oc + d) = Mem.load ch m pool (oc + d))
       /\ (forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block ms x)
       /\ Ple (Mem.nextblock m) (Mem.nextblock ms)
-      /\ forall m', SurfXf.fr (SpawnerRun.chr pool (k * OW.OSZ)) ms m' ->
+      /\ forall m', SurfXf.fr (chw pool (k * OW.OSZ)) ms m' ->
            (forall S : block -> Prop, (forall x b, mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> S b) ->
               (forall b, BhvStep.scr_b lp b -> S b) -> SpawnNv.RC lp S m -> SpawnNv.NI S m m') ->
            OW.sink_at G pool m' k -> OW.flg_at G pool m' k -> JS m'.
@@ -250,9 +255,9 @@ Section STEP.
     set (mo := ST.pk pool ko bC m').
     (* cells of m' and mo *)
     assert (Vp' : Mem.valid_block ms pool) by exact (Vs _ _ Hp).
-    assert (LP : forall ch d v, 0 <= d -> (forall i, d <= i < d + size_chunk ch -> ~ (160 <= i < 172 \/ 312 <= i < 328 \/ 392 <= i < 396 \/ 540 <= i < 604)) ->
+    assert (LP : forall ch d v, 0 <= d -> (forall i, d <= i < d + size_chunk ch -> ~ (160 <= i < 172 \/ 176 <= i < 180 \/ 184 <= i < 188 \/ 200 <= i < 204 \/ 312 <= i < 328 \/ 392 <= i < 396 \/ 540 <= i < 604)) ->
               Mem.load ch ms pool (ko + d) = Some v -> Mem.load ch m' pool (ko + d) = Some v).
-    { intros ch d v D N L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ Um); [ | exact L ]. intros i Hi. split; [ exact Vp' | ]. intros (_ & R). apply (N (i - ko)); [ lia | ]. unfold SpawnerRun.chr in R. lia. }
+    { intros ch d v D N L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ Um); [ | exact L ]. intros i Hi. split; [ exact Vp' | ]. intros (_ & R). apply (N (i - ko)); [ lia | ]. unfold chw, SpawnerRun.chr in R. lia. }
     assert (LO : forall ch d v, d + size_chunk ch <= 460 \/ 468 <= d -> Mem.load ch m' pool (ko + d) = Some v -> Mem.load ch mo pool (ko + d) = Some v).
     { intros ch d v D L. unfold mo. rewrite ST.pk_load by lia. exact L. }
     destruct (SR.cells_spawned ms pool k kc bsc _ Hkc (SR.sc_cells _ _ _) HF) as (Hsp & Hav).
@@ -378,5 +383,22 @@ Section STEP.
         pose proof (PollKeep.vm_depth st tst) as D. pose proof (proj1 (nth_error_Some (v_k st) n) ltac:(rewrite Hfn; discriminate)) as D1.
         rewrite <- !Z.add_assoc in K |- *. rewrite LO' by (unfold OW.O_STK, OW.OSZ; cbn [size_chunk]; lia). exact K.
     - exists g2. split; [ exact (conj HP2 (conj V2 X2)) | split; [ | exact (conj U2 NV2) ] ]. change (Mem.nextblock g2) with (Mem.nextblock g1). rewrite En. exact Hgn.
+  Qed.
+  Theorem pin_step : forall m mdl t ms vr, JS m ->
+    eval_funcall function_entry2 G m (Internal OH.f_spawn_object) [Vptr pool (Ptrofs.repr oc); Vint mdl; Vptr bsc Ptrofs.zero] t ms vr ->
+    exists k, vr = OW.slot_v pool k /\ 0 <= k < OW.NSLOT /\ k <> kc
+      /\ (forall bpg, Genv.find_symbol G area._gObjParentGraphNode = Some bpg -> ObjCreate.facts ms pool (k * OW.OSZ) (OW.slot_v pool k)
+           (ObjCopy.cpa_facts (ObjOrigin.origin_facts (ObjMake.bhv_list w) (Vptr bsc Ptrofs.zero) (OW.slot_v pool kc))))
+      /\ (forall ch d, 104 <= d -> d + size_chunk ch <= OW.OSZ -> Mem.load ch ms pool (oc + d) = Mem.load ch m pool (oc + d))
+      /\ (forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block ms x)
+      /\ Ple (Mem.nextblock m) (Mem.nextblock ms)
+      /\ forall m', SurfXf.fr (SpawnerRun.chr pool (k * OW.OSZ)) ms m' ->
+           (forall S : block -> Prop, (forall x b, mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> S b) ->
+              (forall b, BhvStep.scr_b lp b -> S b) -> SpawnNv.RC lp S m -> SpawnNv.NI S m m') ->
+           OW.sink_at G pool m' k -> OW.flg_at G pool m' k -> JS m'.
+  Proof.
+    intros m mdl t ms vr HJ Hev. destruct (pin_step_w m mdl t ms vr HJ Hev) as (k & A1 & A2 & A3 & A4 & A5 & A6 & A7 & A8).
+    exists k. do 7 (split; [ assumption | ]). intros m' F. apply A8. refine (SurfXf.fr_impl _ _ _ _ _ F).
+    intros b z _ (E & R). split; [ exact E | lia ].
   Qed.
 End STEP.
