@@ -122,7 +122,7 @@ Hypothesis Pnat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = S0 
   Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> forall st, In st vm_tab -> VM m st -> VM m1 st.
 Hypothesis Hnat : forall st w fid bfn fd m t m1 vr, In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
   nth_error (words S0) (v_i st + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
-  PI (v_i st) m -> JT m -> eval_funcall function_entry2 G m fd [] t m1 vr -> JT m1.
+  PI (v_i st) m -> JT m -> VM m st -> eval_funcall function_entry2 G m fd [] t m1 vr -> JT m1.
 Lemma hl : forall st m, ObjInv.HLk st0 pool oo st m.
 Proof using E0. intros st m K. rewrite E0 in K. discriminate K. Qed.
 Definition IJ (i : nat) (m : mem) : Prop := PI i m /\ JT m.
@@ -136,19 +136,19 @@ Proof using Ppf jt_pf. intros i m m' R (A & J). exact (conj (Ppf i m m' R A) (jt
 Lemma ij_bw : forall i m, IJ i m -> SlotUpd.BW lp pool bco k0 m.
 Proof using E0 Hco Hp Hl Hcc Hk0 x_r. intros i m (_ & J). exact (jt_bw m J). Qed.
 Lemma sj_step : forall st w m m1 l st', In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> succs st = Some l -> In st' l ->
-  EFF (v_i st) w m m1 -> IJ (v_i st) m -> JT m1.
+  EFF (v_i st) w m m1 -> (Z.shiftr w 24 = 12 -> VM m st) -> IJ (v_i st) m -> JT m1.
 Proof using All.
-  intros st w m m1 l st' I E W Hs Hin Q (P & J).
+  intros st w m m1 l st' I E W Hs Hin Q Vm (P & J).
   destruct (Z.eq_dec (Z.shiftr w 24) 12) as [O | N12].
   - unfold SlotUpd.EFF in Q. cbv zeta in Q. rewrite O in Q.
     destruct Q as [([K | [K | K]] & _) | [(K & _) | [(K & _) | [(K & _) | [(K & _) | (_ & fid & bfn & fd & t & vr & Hn & Sf & Ff & Ev)]]]]]; try discriminate K.
-    exact (Hnat st w fid bfn fd m t m1 vr I E W O Hn Sf Ff P J Ev).
+    exact (Hnat st w fid bfn fd m t m1 vr I E W O Hn Sf Ff P J (Vm O) Ev).
   - refine (jt_eff st w m m1 I E W (ex_intro _ l (ex_intro _ st' (conj Hs Hin))) _ N12 Q J). intros _ K. discriminate K.
 Qed.
 Lemma ij_step : forall st w m m1 l st', In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> succs st = Some l -> In st' l ->
-  EFF (v_i st) w m m1 -> IJ (v_i st) m -> if Z.shiftr w 24 =? 9 then XJ (v_i st') m1 else IJ (v_i st') m1.
+  EFF (v_i st) w m m1 -> (Z.shiftr w 24 = 12 -> VM m st) -> IJ (v_i st) m -> if Z.shiftr w 24 =? 9 then XJ (v_i st') m1 else IJ (v_i st') m1.
 Proof using All.
-  intros st w m m1 l st' I E W Hs Hin Q J. pose proof (Pstep st w m m1 l st' I E W Hs Hin Q (proj1 J)) as A. pose proof (sj_step st w m m1 l st' I E W Hs Hin Q J) as B.
+  intros st w m m1 l st' I E W Hs Hin Q Vm J. pose proof (Pstep st w m m1 l st' I E W Hs Hin Q (proj1 J)) as A. pose proof (sj_step st w m m1 l st' I E W Hs Hin Q Vm J) as B.
   destruct (Z.shiftr w 24 =? 9); exact (conj A B).
 Qed.
 Lemma ij_nat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = S0 -> word_at S0 (v_i s0) = Some w -> Z.shiftr w 24 = 12 -> IJ (v_i s0) m ->
@@ -169,21 +169,93 @@ Proof using All.
   exists l1, st'. split; [ exact Hs | split; [ exact Hin | split; [ exact HV' | split ] ] ].
   - change (XJ (v_i st') m'). apply (xj_pf _ m m' (pfk_pf m m' U)). pose proof Hw as Hw'. rewrite HQ in Hw'.
     assert (EF : EFF (v_i st) w m m) by (left; exact (conj (or_intror (or_intror Ho)) eq_refl)).
-    pose proof (ij_step st w m m l1 st' Hst HQ Hw' Hs Hin EF HI) as Q. rewrite Ho in Q. exact Q.
+    pose proof (ij_step st w m m l1 st' Hst HQ Hw' Hs Hin EF (fun _ => HV) HI) as Q. rewrite Ho in Q. exact Q.
   - right. split; [ reflexivity | ]. right. right. left. reflexivity.
+Qed.
+(* SlotUpd's rows once more: at a CALL_NATIVE word this step also takes the script cursor (VM), which SlotUpd.Istep does not give *)
+Ltac pre B Hoc := intros m st w id hb fd t m' vr Hst HQ HV HI Hw Ho Hid Hhb Hfd Hev; pose proof (jt_bw m (proj2 HI)) as B;
+  assert (Hoc : 0 <= oo <= 145312) by (unfold OW.OSZ, OW.NSLOT in *; lia).
+Lemma ij_fin : forall op st w m m1 m' l st', Z.shiftr w 24 = op -> op <> 9 -> In st vm_tab -> v_s st = S0 -> word_at (v_s st) (v_i st) = Some w -> succs st = Some l -> In st' l ->
+  VM m' st' -> VM m st -> IJ (v_i st) m -> BhvStep.PfkN lp pool oo bcc m1 m' -> EFF (v_i st) w m m1 ->
+  exists l0 st1, succs st = Some l0 /\ In st1 l0 /\ VM m' st1 /\ BhvStep.INVv (fun st m => IJ (v_i st) m) (fun st m => XJ (v_i st) m) (Vint (Int.repr 0)) st1 m'
+    /\ (Vint (Int.repr 0) = Vint (Int.repr 0) \/ (Vint (Int.repr 0) = Vint (Int.repr 1) /\ In op BhvStep.brk_ops)).
+Proof using All.
+  intros op st w m m1 m' l st' Ho N Hst HQ Hw Hs Hin V V0 HI U E. exists l, st'.
+  split; [ exact Hs | split; [ exact Hin | split; [ exact V | split; [ | left; reflexivity ] ] ] ].
+  change (IJ (v_i st') m'). rewrite HQ in Hw. pose proof (ij_step st w m m1 l st' Hst HQ Hw Hs Hin E (fun _ => V0) HI) as Q.
+  destruct (Z.eqb_spec (Z.shiftr w 24) 9) as [E9 | _]; [ destruct N; rewrite <- Ho; exact E9 | exact (ij_cu _ _ _ U Q) ].
+Qed.
+Lemma ij_row0 : row IJ XJ 0.
+Proof using All.
+  pre B Hoc. hdl 0 BhvStep.BS._bhv_cmd_begin BhvStep.BS.f_bhv_cmd_begin Hid Hhb Hfd Hev.
+  destruct (SlotUpd.bw_b _ _ _ _ _ B) as (id & Iid & b & Sb & L). destruct (OW.bhv_ids_ok id Iid) as (Is & n & Hn).
+  destruct (SlotUpd.bw_s _ _ _ _ _ B id b 0%nat _ Sb Is Hn) as (x & Lx & _).
+  destruct (BhvStep.hd_begin lp H12 bco pool oo Hco Hoc jpg bcc Hcc jcp jcg bco jpg m st w t m' vr b Ptrofs.zero Hst HV (SlotUpd.bw_o _ _ _ _ _ B) Hw Ho L (SlotUpd.ld_vp _ _ _ Lx))
+    as (l1 & st' & Hs & Hin & HV' & _ & -> & U); [ | exact Hev | ].
+  - intros id3 I3. apply OW.bh3_three in I3. destruct (SlotUpd.bw_3 _ _ _ _ _ B id3 I3) as (b3 & v3 & S3 & L3 & _). exists b3. split; [ exact S3 | split; [ | exact (SlotUpd.ld_vp m b3 v3 L3) ] ].
+    intros ->. exact (OW.bhv_ids_n3 id id3 Iid I3 (Genv.genv_vars_inj G _ _ S3 Sb)).
+  - refine (ij_fin _ st w m m m' l1 st' Ho ltac:(discriminate) Hst HQ Hw Hs Hin HV' HV HI U _). unfold SlotUpd.EFF; cbv zeta. left. exact (conj (or_introl Ho) eq_refl).
+Qed.
+Lemma ij_row17 : row IJ XJ 17.
+Proof using All.
+  pre B Hoc. hdl 17 BhvStep.BS._bhv_cmd_or_int BhvStep.BS.f_bhv_cmd_or_int Hid Hhb Hfd Hev.
+  destruct (BhvStep.hd_or_int lp H12 bco pool oo Hco Hoc jpg bcc Hcc jcp jcg bco jpg m st w t m' vr Hst (SlotUpd.bw_s _ _ _ _ _ B) HV (SlotUpd.bw_o _ _ _ _ _ B) Hw Ho Hev)
+    as (l1 & st' & Hs & Hin & HV' & _ & -> & old & m1 & L1 & S1 & U).
+  refine (ij_fin _ st w m m1 m' l1 st' Ho ltac:(discriminate) Hst HQ Hw Hs Hin HV' HV HI U _). unfold SlotUpd.EFF; cbv zeta. right. left. exact (conj Ho (ex_intro _ old (conj L1 S1))).
+Qed.
+Lemma ij_row14 : row IJ XJ 14.
+Proof using All.
+  pre B Hoc. hdl 14 BhvStep.BS._bhv_cmd_set_float BhvStep.BS.f_bhv_cmd_set_float Hid Hhb Hfd Hev.
+  destruct (BhvStep.hd_set_float lp H12 bco pool oo Hco Hoc jpg bcc Hcc jcp jcg bco jpg m st w t m' vr Hst (SlotUpd.bw_s _ _ _ _ _ B) HV (SlotUpd.bw_o _ _ _ _ _ B) Hw Ho Hev)
+    as (l1 & st' & Hs & Hin & HV' & _ & -> & m1 & S1 & U).
+  refine (ij_fin _ st w m m1 m' l1 st' Ho ltac:(discriminate) Hst HQ Hw Hs Hin HV' HV HI U _). unfold SlotUpd.EFF; cbv zeta. do 2 right. left. exact (conj Ho S1).
+Qed.
+Lemma ij_row42 : row IJ XJ 42.
+Proof using All.
+  pre B Hoc. hdl 42 BhvStep.BS._bhv_cmd_load_collision_data BhvStep.BS.f_bhv_cmd_load_collision_data Hid Hhb Hfd Hev.
+  destruct (BhvStep.hd_load_collision_data lp H12 bco pool oo Hco Hoc jpg bcc Hcc jcp jcg bco jpg m st w t m' vr Hst (SlotUpd.bw_s _ _ _ _ _ B) HV (SlotUpd.bw_o _ _ _ _ _ B) Hw Ho Hev)
+    as (l1 & st' & Hs & Hin & HV' & _ & -> & ta & oa & bt & m1 & At & Sbt & S1 & U). rewrite HQ in At.
+  refine (ij_fin _ st w m m1 m' l1 st' Ho ltac:(discriminate) Hst HQ Hw Hs Hin HV' HV HI U _). unfold SlotUpd.EFF; cbv zeta. do 3 right. left. split; [ exact Ho | exists ta, oa, bt; exact (conj At (conj Sbt S1)) ].
+Qed.
+Lemma ij_row45 : row IJ XJ 45.
+Proof using All.
+  pre B Hoc. hdl 45 BhvStep.BS._bhv_cmd_set_home BhvStep.BS.f_bhv_cmd_set_home Hid Hhb Hfd Hev.
+  destruct (BhvStep.hd_set_home lp H12 bco pool oo Hco Hoc jpg bcc Hcc jcp jcg bco jpg m st w t m' vr Hst HV (SlotUpd.bw_o _ _ _ _ _ B) Hw Ho Hev)
+    as (l1 & st' & Hs & Hin & HV' & _ & -> & f1 & f2 & f3 & m1 & m2 & m3 & L1 & S1 & L2 & S2 & L3 & S3 & U).
+  replace (oo + 136 + 4 * 55) with (oo + 356) in S1 by lia. replace (oo + 136 + 4 * 56) with (oo + 360) in S2 by lia. replace (oo + 136 + 4 * 57) with (oo + 364) in S3 by lia.
+  replace (oo + 136 + 4 * 6) with (oo + 160) in L1 by lia. replace (oo + 136 + 4 * 7) with (oo + 164) in L2 by lia. replace (oo + 136 + 4 * 8) with (oo + 168) in L3 by lia.
+  refine (ij_fin _ st w m m3 m' l1 st' Ho ltac:(discriminate) Hst HQ Hw Hs Hin HV' HV HI U _). unfold SlotUpd.EFF; cbv zeta. do 4 right. left. split; [ exact Ho | exists f1, f2, f3, m1, m2; exact (conj L1 (conj S1 (conj L2 (conj S2 (conj L3 S3))))) ].
+Qed.
+Lemma ij_row8 : row IJ XJ 8.
+Proof using All.
+  pre B Hoc. hdl 8 BhvStep.BS._bhv_cmd_begin_loop BhvStep.BS.f_bhv_cmd_begin_loop Hid Hhb Hfd Hev.
+  destruct (BhvStep.ctl_step lp H12 bco pool oo Hco Hoc jpg bcc Hcc jcp jcg (SlotUpd.scr_pool lp pool Hp) bco jpg 8 BhvStep.BS.f_bhv_cmd_begin_loop 0 m st w t m' vr ltac:(unfold BhvStep.ctl_handler; do 6 right; left; split; [ reflexivity | split; reflexivity ])
+    Hst (SlotUpd.bw_s _ _ _ _ _ B) HV (SlotUpd.bw_o _ _ _ _ _ B) Hw Ho Hev) as (l1 & st' & Hs & Hin & HV' & _ & -> & U).
+  refine (ij_fin _ st w m m m' l1 st' Ho ltac:(discriminate) Hst HQ Hw Hs Hin HV' HV HI U _). unfold SlotUpd.EFF; cbv zeta. left. exact (conj (or_intror (or_introl Ho)) eq_refl).
+Qed.
+Lemma ij_row12 : row IJ XJ 12.
+Proof using All.
+  assert (Hoc : 0 <= oo <= 145312) by (unfold OW.OSZ, OW.NSLOT in *; lia).
+  apply (BhvStep.row_call_native lp H12 bco pool oo Hoc jpg bcc Hcc jcp jcg bco jpg (fun st m => IJ (v_i st) m) (fun st m => XJ (v_i st) m) (fun st => v_s st = S0)
+    (fun s m HI => conj (SlotUpd.bw_s _ _ _ _ _ (ij_bw _ _ HI)) (SlotUpd.bw_c _ _ _ _ _ (ij_bw _ _ HI))) (fun s m m' H U => ij_cu _ m m' U H)).
+  intros m st w fid bfn fd t m1 vr HI HV Hst HQ Hw Ho Ha Hfs Hff Hev. cbv beta in *. rewrite HQ in Ha, Hw.
+  split; [ | exact (ij_nat st w m fid bfn fd t m1 vr Hst HQ Hw Ho HI Ha Hfs Hff Hev st Hst HV) ].
+  intros l1 st' Hs Hin.
+  assert (EF : EFF (v_i st) w m m1) by (do 5 right; split; [ exact Ho | exists fid, bfn, fd, t, vr; exact (conj Ha (conj Hfs (conj Hff Hev))) ]).
+  pose proof (ij_step st w m m1 l1 st' Hst HQ Hw Hs Hin EF (fun _ => HV) HI) as Q. rewrite Ho in Q. exact Q.
 Qed.
 Lemma ij_rows : forall op, row IJ XJ op.
 Proof using All.
   intros op. destruct (in_dec Z.eq_dec op SlotUpd.ops) as [I | N].
   - cbn [SlotUpd.ops In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]].
-    + exact (SlotUpd.srow0 lp H12 pool bco bcc Hp Hco Hcc k0 Hk0 S0 IJ XJ ij_cu ij_bw ij_step).
-    + exact (SlotUpd.srow8 lp H12 pool bco bcc Hp Hco Hcc k0 Hk0 S0 IJ XJ ij_cu ij_bw ij_step).
+    + exact ij_row0.
+    + exact ij_row8.
     + exact ij_row9.
-    + exact (SlotUpd.srow12 lp H12 pool bco bcc Hp Hco Hcc k0 Hk0 S0 IJ XJ ij_cu ij_bw ij_step ij_nat).
-    + exact (SlotUpd.srow14 lp H12 pool bco bcc Hp Hco Hcc k0 Hk0 S0 IJ XJ ij_cu ij_bw ij_step).
-    + exact (SlotUpd.srow17 lp H12 pool bco bcc Hp Hco Hcc k0 Hk0 S0 IJ XJ ij_cu ij_bw ij_step).
-    + exact (SlotUpd.srow42 lp H12 pool bco bcc Hp Hco Hcc k0 Hk0 S0 IJ XJ ij_cu ij_bw ij_step).
-    + exact (SlotUpd.srow45 lp H12 pool bco bcc Hp Hco Hcc k0 Hk0 S0 IJ XJ ij_cu ij_bw ij_step).
+    + exact ij_row12.
+    + exact ij_row14.
+    + exact ij_row17.
+    + exact ij_row42.
+    + exact ij_row45.
   - intros m st w id hb fd t m' vr Hst HQ _ _ Hw Ho. exfalso. apply N. pose proof (SlotUpd.tab_at S0 ops_tab st Hst HQ) as Q. unfold SlotUpd.op_b in Q. rewrite Hw, Ho in Q.
     apply andb_prop in Q as (Q & _). apply existsb_exists in Q as (x & I & E). apply Z.eqb_eq in E. subst x. exact I.
 Qed.

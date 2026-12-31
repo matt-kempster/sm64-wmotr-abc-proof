@@ -38,6 +38,7 @@ Definition nat_row : Prop :=
   A m0 -> HoldTer.PW lp pool la m0 -> OW.tsa G m0 = false -> OW.ctrv G m0 + 12 <= OW.NS + OW.DS ->
   In st0 vm_tab -> v_s st0 = OW.BOXS -> BhvStep.Vo lp pool (k0 * OW.OSZ) m0 st0 -> XK k0 m0 m0 ->
   forall m t m1 vr, BoxPi.PI lp pool la bco PB BB fl gol no so bnp bsp bna bsa bdp k0 rs x y z m0 a0 t0 8 m -> JT bco bcc k0 m0 st0 m ->
+  (exists st, In st vm_tab /\ BhvStep.vmc G bcc pool (k0 * OW.OSZ) m st) ->
   eval_funcall function_entry2 G m (Internal behavior_actions.f_bhv_exclamation_box_loop) [] t m1 vr -> JT bco bcc k0 m0 st0 m1.
 
 Lemma x_out : forall k0 m0 st0 bcc st' g m', 0 <= k0 < OW.NSLOT -> Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> v_s st0 = OW.BOXS -> v_s st' = OW.BOXS ->
@@ -123,11 +124,11 @@ Proof using All.
   - exact (BoxPi.px_pf lp _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT).
   - exact (BoxPi.pi_step lp H12 Hsq Hsv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT).
   - exact (BoxPi.pi_nat lp H12 Hsq Hsv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT).
-  - intros st w fid bfn fd m t1 m1 vr1 I Es Wd Op Hn Hfs Hff HI J Ev1.
+  - intros st w fid bfn fd m t1 m1 vr1 I Es Wd Op Hn Hfs Hff HI J Vc Ev1.
     pose proof (proj1 (forallb_forall _ _) BoxHold.box_12 st I) as Q. cbv beta in Q. rewrite Es, Pos.eqb_refl, Wd, Op in Q. cbn [negb orb Z.eqb Pos.eqb] in Q. apply Nat.eqb_eq in Q.
     rewrite Q in Hn, HI. pose proof BoxHold.box_adr as Q2. apply andb_prop in Q2 as (_ & Q2). destruct (BoxHold.adb_of 9 _ _ _ Q2 Hn) as (-> & _).
     rewrite (LidReal.is_fn_of lp _ _ _ (LinkedTwelve.linked12_LO_beh lp H12) BoxHold.dm_bx _ _ Hfs Hff) in Ev1.
-    exact (Hnat _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ st0 CT HA HP Ts Bd2 I0 E V X0 m t1 m1 vr1 HI J Ev1).
+    exact (Hnat _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ st0 CT HA HP Ts Bd2 I0 E V X0 m t1 m1 vr1 HI J (ex_intro _ st (conj I Vc)) Ev1).
   - intros st' g m1 b1 b2 b3 b4 b5. exact (x_out k m0 st0 bcc st' g m1 Hk Hcc E b1 b2 b3 b4 b5).
   - intros a1 b c b1 b2 b3 b4 b5. exact (LidRow.x_free lp bm bc oc0 SafeB pool la Hp Hl m0 a1 b c Gv b1 b2 b3 b4 b5).
   - exact (LidRow.p_free lp bm bc oc0 SafeB Hbm Hbc).
