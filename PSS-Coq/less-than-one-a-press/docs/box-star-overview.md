@@ -4,6 +4,8 @@
 
 The central issue is getting **position, velocity, facing and action on the same update**. A backward speed of −401 on a lower rail, a useful facing on a slow approach and an airborne landing at the right spot cannot be combined without showing how the game gets between them.
 
+**[JP replay comparison](twin-replay.md).** In 352 supplied T11 starts inside the entry cuboid, both A histories gave both resets. All 352 held-A cases collected and none of their A-up comparisons broke the box. Two controller-only pillar replays also matched the JP ROM for all 2,317 compared updates each. Neither reached the first reset. The [two visits](two-visits.md) get all the way back under the waiting star but peak 31 units too low on a second rollout.
+
 **[Compare the cuboids offline](t11-cuboids.html#other)**. The [two resets](twin-cuboids.md) have seven linked checkpoints. The other tables keep BBMaths’s low press, the exposed star, Rory’s approaches, the 1541 and 1220 landings, rebound regions and four-reset exclusions separate. A successful finish can pass outside the low box, as the supplied T11 approach does.
 
 **[One controller visit reaches the 1510 coordinates](t11-cuboids.html#pillar).** At sample 2175 the pillar slide has the right stored yaw but only +65.946 speed. All 65,536 stick pairs at the recorded camera stay grounded on the next ordinary slide. None of the 15,557 archived observations matches any of the seven complete movement states. The [new proof and backward calculation](twin-entry.md) keep that slide below +70 independently of camera yaw and exclude an ordinary descent ending in freefall to the narrow 1510 target.

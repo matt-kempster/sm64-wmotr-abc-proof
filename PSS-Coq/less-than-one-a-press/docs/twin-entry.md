@@ -2,7 +2,7 @@
 
 **The pillar gives us one of the positions. It cannot give us the required movement in one more ordinary slide.** A separate backward calculation rules out the tested ordinary descent ending in freefall at the first landing. Those results leave open a different action, a different approach to the second landing, or a different ending. We still lack a controller-only box-star pickup.
 
-[Offline comparison](t11-cuboids.html#pillar) · [All seven position and movement boxes](twin-cuboids.md) · [Uninterrupted air slide](twin1510.md)
+[Offline comparison](t11-cuboids.html#pillar) · [All seven position and movement boxes](twin-cuboids.md) · [Uninterrupted air slide](twin1510.md) · [Controller replays and supplied finishes](twin-replay.md)
 
 ## Why changing the stick at 2175 falls short
 

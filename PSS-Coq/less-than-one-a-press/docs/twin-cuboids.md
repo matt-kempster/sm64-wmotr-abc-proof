@@ -1,6 +1,6 @@
 # The two T11 resets, one movement at a time
 
-**There is a small region that gives both resets in the calculator. Inside it, 50 thin columns bring Mario back to the precise movement used in the recorded finish.** We do not yet have a path into them from normal PSS entry. The [existing pickup](timer-routes.md) starts with a supplied airborne state. This study adds no emulator testing.
+**There is a small region that gives both resets in the calculator. Inside it, 50 thin columns bring Mario back to the precise movement used in the recorded finish.** We do not yet have a path into them from normal PSS entry. The [existing pickup](timer-routes.md) starts with a supplied airborne state. The [JP replay follow-up](twin-replay.md) checks the controller arrival and shows that the precise movement is optional for collecting the star. All 352 supplied in-box trials with inherited A collected, including 82 with a different result on +3.
 
 Credit goes to nim for T11 and Kieran for the original files and opening inputs. BBMaths suggested using a volume around the pickup. Here we apply that idea earlier, to each movement near the railing.
 
@@ -8,7 +8,7 @@ Credit goes to nim for T11 and Kieran for the original files and opening inputs.
 
 ## Which target should I aim at?
 
-Use the **50 columns** if you want to reproduce the existing finish. Pick one row and keep its X and Z together. For example, the original X is 1596.4561767578125 and the original Z is −5740.78564453125. Increase X by one binary32 step (1/8192), leaving Z unchanged, and Mario still relaunches twice but misses the exact continuation. Increase X by two steps and the continuation matches again. The points between two examples can miss the recorded movement.
+Use the **50 columns** to reproduce the reference movement under the stated camera conditions. Pick one row and keep its X and Z together. For example, the original X is 1596.4561767578125 and the original Z is −5740.78564453125. Increase X by one binary32 step (1/8192), leaving Z unchanged, and Mario still relaunches twice but misses the exact continuation. Increase X by two steps and the continuation matches again. The point one step away still collected in the JP tests.
 
 Use the **larger box** to look for different finishes. It gives both resets under the conditions below. A different line leaving the second reset still needs its own pickup check. Nothing here proves these particular boxes are necessary for every T11 route.
 

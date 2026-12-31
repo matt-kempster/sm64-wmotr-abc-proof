@@ -4,6 +4,8 @@
 
 The [first replay](../instrumentation/fast-reset/first_visit.py) follows the established approach using Kieran’s opening and the existing castle setup outside PSS. From the window warp onward it uses the controller only. The [second replay](../instrumentation/fast-reset/second_visit.py) keeps that course and that box’s actual star. After sample 4470 it replaces Mario’s movement state once. No star is added, enabled or moved. The observer identifies the child by its box parent and checks that Mario takes that object.
 
+[Compare the two visits with the two resets at nim’s T11](twin-replay.md#how-does-this-compare-with-breaking-the-box-and-coming-back). Both finish after a supplied flight. The two visits get farther with continuous controller input.
+
 ## Visit one, from the stairs to the box
 
 The [wall climb](uphill.md) branches after sample 4410, before the dive below. With inherited A, Mario glances off wall 1067 on 6700 and reflects again on 6701. He reaches floor 1412 on 6704 with the star waiting. All 65,536 raw stick pairs with A alone return him from this arrival to 1409 on 6705. The prepared second visit still uses the original dive branch.
