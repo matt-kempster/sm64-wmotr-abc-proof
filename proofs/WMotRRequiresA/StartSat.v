@@ -56,6 +56,7 @@ From SM64.Proofs.WMotRRequiresA Require AudioBoot.
 From Coq Require String.
 Import String.StringSyntax.
 From SM64.Proofs.WMotRRequiresA Require HoldReal RuleStart PauseCall.
+From SM64.Proofs.WMotRRequiresA Require Import SafeSet.
 From SM64.Generated Require object_list_processor.
 Import ListNotations.
 Arguments Done {A}.
@@ -194,30 +195,6 @@ Proof.
   all: first [ exact Hinit | exact Hle | apply Mem.empty_inject_neutral
              | (intros id b Hfs; eapply Plt_Ple_trans; [ | exact Hle ];
                 eapply Genv.find_symbol_not_fresh; [ exact Hinit | exact Hfs ]) ].
-Qed.
-
-(* SafeB_syms_ok for an object-block set that starts AT genv_next
-   (SpawnInit.safeb_wit_sat asks for strictly above) *)
-Lemma safeb_wit_sat_le :
-  forall (lp : Clight.program) (objblks : block -> Prop) (symok : ident -> Prop),
-    (forall b, objblks b -> Ple (Genv.genv_next (lp_ge lp)) b) ->
-    (forall id, symok id -> mem_id id non_safeb_syms = false) ->
-    (forall id, mem_id id safe_ptr_syms = true -> symok id) ->
-    (forall id, mem_id id bhv_data_syms = true -> symok id) ->
-    SafeB_syms_ok lp (SafeB_wit lp objblks symok).
-Proof.
-  intros lp objblks symok Hfresh Hok Hgobj Hbhv. split; [ | split; [ | split ] ].
-  - intros id b Hs [Hobj | (id' & Hid' & Hs')].
-    + exfalso. apply (Plt_strict b).
-      eapply Plt_Ple_trans; [ eapply Genv.genv_symb_range; exact Hs | apply Hfresh; exact Hobj ].
-    + assert (E : id = id') by (eapply Genv.genv_vars_inj; [ exact Hs | exact Hs' ]).
-      subst id'. destruct Hid' as [Hk | ->]; [ exact (Hok _ Hk) | vm_compute; reflexivity ].
-  - intros b Hs. right. exists mario_actions_moving._sFloorAlignMatrix.
-    split; [ right; reflexivity | exact Hs ].
-  - intros id b Hg Hs. right. exists id.
-    split; [ left; exact (Hgobj id Hg) | exact Hs ].
-  - intros id b Hg Hs. right. exists id.
-    split; [ left; exact (Hbhv id Hg) | exact Hs ].
 Qed.
 
 (* widening SafeB by blocks that hold no pointer *)
@@ -1008,24 +985,20 @@ Section Witness.
        surfaces and Camera live there and the pool globals point into it),
        the anim buffer and the DMA table *)
     Definition SB1 : block -> Prop :=
-      SafeB_wit lp (fun b => b = bpl) (fun id => mem_id id nonsafe_all = false).
+      safe_set lp (fun b => b = bpl).
+    Definition heapw : block -> Prop := fun b => b = bpl \/ b = bt \/ b = bd.
     Definition SBw : block -> Prop :=
-      SafeB_wit lp (fun b => b = bpl \/ b = bt \/ b = bd)
-        (fun id => mem_id id nonsafe_all = false).
+      safe_set lp heapw.
 
     Lemma Sy_1 : SafeB_syms_ok lp SB1.
+    Proof. apply safe_set_ok. intros b ->. rewrite genv_next_eq. exact bpl_ge. Qed.
+    Lemma heapw_ok : heap_ok lp heapw.
     Proof.
-      apply safeb_wit_sat_le;
-        [ intros b ->; rewrite genv_next_eq; exact bpl_ge
-        | exact nonsafe_all_ns | exact gobj_not_nonsafe_all | exact bhv_not_nonsafe_all ].
+      intros b [-> | [-> | ->]]; rewrite genv_next_eq;
+        [ exact bpl_ge | exact (fresh_ge _ (or_introl eq_refl)) | exact bd_ge ].
     Qed.
     Lemma Sy_w : SafeB_syms_ok lp SBw.
-    Proof.
-      apply safeb_wit_sat_le;
-        [ intros b [-> | [-> | ->]]; rewrite genv_next_eq;
-          [ exact bpl_ge | exact (fresh_ge _ (or_introl eq_refl)) | exact bd_ge ]
-        | exact nonsafe_all_ns | exact gobj_not_nonsafe_all | exact bhv_not_nonsafe_all ].
-    Qed.
+    Proof. exact (safe_set_ok lp heapw heapw_ok). Qed.
 
     Lemma Hsp : spawn_ok lp m0 bm bc Ptrofs.zero.
     Proof. split; [ exact Hinit | split; [ exact Hbm | split; [ exact Hbc | reflexivity ] ] ]. Qed.
@@ -2492,7 +2465,7 @@ Section Witness.
     Qed.
 
     Theorem witness11 :
-      SafeB_syms_ok lp SBw
+      heap_ok lp heapw
       /\ mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero SBw) m11
       /\ PhiW lp bm m11 /\ PlatformKeep.plat_still lp m11
       /\ read_cells bm m11 (entry_cells ENTRY_FH)
@@ -2509,7 +2482,7 @@ Section Witness.
            /\ terrain_loaded lp m_ent m11
            /\ frame_runs lp bm m11 /\ ifs_tether lp m0 bm bc /\ course_set lp m0 m11.
     Proof.
-      split; [ exact Sy_w | ].
+      split; [ exact heapw_ok | ].
       split.
       - split; [ exact (mwf_real_valid lp bm bc Ptrofs.zero SBw m11 mwf_w11) | ].
         split; [ | exact mwf_w11 ].
@@ -2605,10 +2578,10 @@ End Steps.
   Qed.
 
   Theorem start_sat_lp :
-    exists SafeB m, AudioBoot.aud_wit (lp_ge lp) m0 = Some m /\ SafeB_syms_ok lp SafeB
-      (* every symbol outside nonsafe_all (what an object's old data can point at) is in SafeB *)
-      /\ (forall id b, mem_id id nonsafe_all = false -> Genv.find_symbol (lp_ge lp) id = Some b -> SafeB b)
-      /\ mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero SafeB) m /\ PhiW lp bm m
+    exists heap m, AudioBoot.aud_wit (lp_ge lp) m0 = Some m /\ heap_ok lp heap
+      (* every symbol outside nonsafe_all (what an object's old data can point at) is in it *)
+      /\ (forall id b, mem_id id nonsafe_all = false -> Genv.find_symbol (lp_ge lp) id = Some b -> (safe_set lp heap) b)
+      /\ mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero (safe_set lp heap)) m /\ PhiW lp bm m
       /\ PlatformKeep.plat_still lp m
       /\ read_cells bm m (entry_cells ENTRY_FH)
       /\ in_wmotr lp m
@@ -2657,7 +2630,7 @@ End Steps.
           E1 E2 E3 E4 E5 E6 AP PW Hs1 Hs2 Hs3 Hs4 Hs5 EN A1 A4 Z9 Z10a Z10 Z10b
           Z11 Z12 Z13 Z14 Z15 Z16 Z17 ZC Hsi Hpcs Hbbs Hhud HcC Hga Hpads Hca Hgad Hbn
           OK FR CL CW WP PO NS IF FO TC GC OWc BC OO LC CF DPc FW SQc FAc].
-    exists (SBw bpl bt bd), m11. split.
+    exists (heapw bpl bt bd), m11. split.
     { exact (aud_wit_of (lp_ge lp) m0 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
                Hbc Hab Hbw HbL HcC Hga Hpads Hs1 Hs2 Hs3 Hs4 Hs5 E1 E2 E3 E4 E5 E6 AP PW EN A1 A4 Z9 Z10a Z10 Z10b
                Z11 Z12 Z13 Z14 Z15 Z16 Z17 ZC). }
@@ -2668,15 +2641,15 @@ End Witness.
 
 (* ====================================================================== *)
 (* THE GUARD: for every 23-TU link, the GOAL-2 capstone's start premise   *)
-(* (with the SafeB row HSafeB_syms) is met by a memory built from the     *)
+(* is met by a memory built from the                                     *)
 (* link's real boot image.                                                *)
 (* ====================================================================== *)
 Theorem goal2_start_sat : forall lp, linked12 lp ->
-  exists m bm bc SafeB,
+  exists m bm bc heap,
     Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm
     /\ Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc
-    /\ SafeB_syms_ok lp SafeB
-    /\ mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero SafeB) m
+    /\ heap_ok lp heap
+    /\ mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero (safe_set lp heap)) m
     /\ PhiW lp bm m
     (* gMarioPlatform is NULL (its boot value), so the capstone's platform
        premise PlatformKeep.plat_still holds (2026-10-24) *)
@@ -2700,7 +2673,7 @@ Theorem goal2_start_sat : forall lp, linked12 lp ->
     /\ ObjWorld.obj_w (lp_ge lp) bm m
     (* the lid rule holds on this same m: RuleStart checks aud_wit's memory,
        and m is that memory (aud_wit_of) *)
-    /\ HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m
+    /\ HoldReal.lid_rule lp bm bc Ptrofs.zero (safe_set lp heap) m
     (* the play mode is NORMAL on this same m, so nothing is paused *)
     /\ PauseCall.mode_is lp 0 m /\ PauseCall.pause_w lp m /\ objects_runs lp m
     /\ exists m_boot bL m_iw m_ent le',
@@ -2728,16 +2701,16 @@ Proof.
   destruct (linked12_init_mem lp H12) as (m0 & Hinit).
   destruct (spawn_symbols_resolve lp H12) as (bm & bc & Hbm & Hbc).
   destruct (start_sat_lp lp H12 m0 Hinit bm bc Hbm Hbc)
-    as (SafeB & m & Hwit & Hs & _ & Hok & Hphi & Hpl & Hrc & Hw & Hfd & Hsa & Hns & How & Hor
+    as (heap & m & Hwit & Hh & _ & Hok & Hphi & Hpl & Hrc & Hw & Hfd & Hsa & Hns & How & Hor
         & (bL & m_iw & m_ent & le' & HbL & Hiw & Hwl & Hld & Htl & Hfr & Hif & Hcs)).
-  assert (Hlr : HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m).
+  assert (Hlr : HoldReal.lid_rule lp bm bc Ptrofs.zero (safe_set lp heap) m).
   { destruct (RuleStart.rule_start lp H12 m0 Hinit) as (mr & mu & Ew & _ & _ & R). rewrite Hwit in Ew. injection Ew as <-.
-    exact (proj1 (R bm bc Ptrofs.zero SafeB)). }
+    exact (proj1 (R bm bc Ptrofs.zero (safe_set lp heap))). }
   assert (Hmo : RuleStart.mode_n (lp_ge lp) m).
   { destruct (RuleStart.rule_start lp H12 m0 Hinit) as (mr & mu & Ew & _ & M & _). rewrite Hwit in Ew. injection Ew as <-. exact M. }
   assert (Hpw : PauseCall.pause_w lp m) by (intros bp bw Sp _ L; rewrite (Hmo bp Sp) in L; discriminate L).
-  exists m, bm, bc, SafeB.
-  refine (conj Hbm (conj Hbc (conj Hs (conj Hok (conj Hphi (conj Hpl (conj Hrc (conj Hw
+  exists m, bm, bc, heap.
+  refine (conj Hbm (conj Hbc (conj Hh (conj Hok (conj Hphi (conj Hpl (conj Hrc (conj Hw
             (conj Hfd (conj Hsa (conj Hns (conj How (conj Hlr (conj Hmo (conj Hpw (conj Hor _)))))))))))))))).
   exists m0, bL, m_iw, m_ent, le'.
   exact (conj Hinit (conj HbL (conj Hiw (conj Hwl (conj Hld (conj Htl (conj Hfr (conj Hif Hcs)))))))).

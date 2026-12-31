@@ -372,6 +372,7 @@ proofs/WMotRRequiresA/BlindKeep.v
 proofs/WMotRRequiresA/PauseCall.v
 proofs/WMotRRequiresA/PauseTail.v
 proofs/WMotRRequiresA/PauseKeep.v
+proofs/WMotRRequiresA/SafeSet.v
 proofs/WMotRRequiresA/HeightFrame.v
 proofs/WMotRRequiresA/StarLink.v
 proofs/NoAImpliesNoFly/NoAImpliesNoFlyFrame.v

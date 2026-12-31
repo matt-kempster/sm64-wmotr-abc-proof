@@ -104,12 +104,13 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
   ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue TurnRow LidDone.
-From SM64.Proofs.WMotRRequiresA Require HoldReal PauseCall SqrtIeee DmaContent.
+From SM64.Proofs.WMotRRequiresA Require SafeSet HoldReal PauseCall SqrtIeee DmaContent.
 
 Section NoAImpliesNoFlyFrame.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
-  Variables (bm bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+  Variables (bm bc : block) (oc0 : ptrofs) (heap : block -> Prop).
+  Notation SafeB := (SafeSet.safe_set lp heap).
 
   Notation MWF := (MWF_real lp bm bc oc0 SafeB).
   Notation Phi := (HeightFrame.PhiW lp bm).
@@ -119,7 +120,7 @@ Section NoAImpliesNoFlyFrame.
   Notation Pobnl := (@HeightFrame.Pobj lp bm MWF Phi OWl ClearKeep.pf_off).
 
   (* the instantiation (as in GOAL 1's twelve-TU capstone) *)
-  Hypothesis HSafeB_syms : SafeB_syms_ok lp SafeB.
+  Hypothesis Hheap : SafeSet.heap_ok lp heap.  (* a heap block is not a global *)
   Hypothesis Hbm_sym : Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm.
   Hypothesis Hbc_sym : Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc.
   Hypothesis Hoc0 : oc0 = Ptrofs.zero.
@@ -148,7 +149,7 @@ Section NoAImpliesNoFlyFrame.
   Proof.
     intros init is m Hok Hphi Hst How Hh Hpw HA Hr.
     apply (mem_ok_not_flying_lp bm MWF m).
-    exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
+    exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 heap Hheap
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hsqrtf_val
                     init is m Hok Hphi Hst How Hh Hpw HA Hr)).
@@ -166,7 +167,7 @@ Section NoAImpliesNoFlyFrame.
   Proof.
     intros init m1 is m Hok Hphi Hst How Hh He HA Hr.
     apply (mem_ok_not_flying_lp bm MWF m).
-    exact (proj1 (proj1 (HeightFrame.entry_run_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
+    exact (proj1 (proj1 (HeightFrame.entry_run_linked12 lp H12 bm bc oc0 heap Hheap
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hsqrtf_val
                     init m1 is m Hok Hphi Hst How Hh He HA Hr))).

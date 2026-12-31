@@ -39,7 +39,7 @@ From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld Platfor
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
 From SM64.Proofs.WMotRRequiresA Require FpuValue ObjStores.
-From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal PauseCall PauseKeep SqrtIeee EmaRow TurnRow LidDone MarioDryRow MarioTurnW DryRow CamPhi.
+From SM64.Proofs.WMotRRequiresA Require SafeSet HoldSpine HoldRest HoldReal PauseCall PauseKeep SqrtIeee EmaRow TurnRow LidDone MarioDryRow MarioTurnW DryRow CamPhi.
 From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
@@ -505,16 +505,16 @@ Section HeightLinked12.
   Variable bm : block.    (* Mario's MarioState block *)
   Variable bc : block.    (* the controller struct's block *)
   Variable oc0 : ptrofs.  (* the controller struct's offset within bc *)
-  Variable SafeB : block -> Prop.  (* blocks the pointer chase can reach *)
+  Variable heap : block -> Prop.  (* the start memory's heap blocks that game pointers point into *)
+  Notation SafeB := (SafeSet.safe_set lp heap).  (* those, and every global but the protected ones *)
 
   Notation MWF := (MWF_real lp bm bc oc0 SafeB).
 
   (* ---- the assumptions shared with GOAL 1 (NoAImpliesNoFlyLinked.v) ---- *)
 
-  (* On the linked symbol table SafeB avoids SpawnInit.non_safeb_syms and contains sFloorAlignMatrix.
-     It must NOT pin the symbol part exactly: real memory stores &gMarioAnimsBuf, &gBodyStates[0]
-     and script addresses into chase roots. Non-vacuous: SpawnInit.safeb_wit_sat. *)
-  Hypothesis HSafeB_syms : SafeB_syms_ok lp SafeB.
+  Hypothesis Hheap : SafeSet.heap_ok lp heap.  (* a heap block is not a global *)
+  Lemma HSafeB_syms : SafeB_syms_ok lp SafeB.
+  Proof. exact (SafeSet.safe_set_ok lp heap Hheap). Qed.
   (* bm / bc / oc0 are the gMarioStates / gControllers blocks and offset 0 *)
   Hypothesis Hbm_sym :
     Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm.
