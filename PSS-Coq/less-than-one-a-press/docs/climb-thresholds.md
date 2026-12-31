@@ -2,7 +2,7 @@
 
 **No exact minimum or maximum is known for all controller histories.** We can answer two narrower questions. First, how high must Mario be beside the exposed star? Second, where could his last flight start if it follows one of the familiar movement patterns? The second question depends heavily on speed.
 
-**The faster flights in the table require at least 799 units.** Whether that is enough remains unknown. The 709.2005 figure is a conditional upper bound for the climb on both sides. Even if Mario could attain that ceiling, a gap of 89.7995 units would remain. The actual record gaps to 799 are 118.93 west and 153.00 east.
+**The faster flights in the table require at least 799 units.** That bound alone gives no successful launch. In [four prepared returns](#four-prepared-returns-from-799), both walls led to a rollout 31 units too low. The 709.2005 figure is a conditional upper bound for the climb on both sides. Even if Mario could attain that ceiling, a gap of 89.7995 units would remain. The actual record gaps to 799 are 118.93 west and 153.00 east.
 
 ## At the star
 
@@ -43,6 +43,27 @@ On any eligible triangle above deck level and below −2027, one of **4Y + Z ≤
 For example, near the star a direct touch needs 8Y + Z strictly above −28947. The third inequality therefore requires an increase greater than 3926. After the two allowances, Mario still needs more than 3760. The ordinary arc at rate 234 can supply at most 3750. The one-bounce bound at rate 192 gives at most 3736. Rocq checks the capped gravity tails too, so waiting longer does not evade those rates.
 
 [HillRoute](../proofs/HillRoute.v) allows arbitrarily many retreats on **either** wall under the [documented speed, wall response and support assumptions](climb-barrier.md). It caps measured height at Y −3877.7995, or **709.2005** above the room. The new theorem connects that entire family to the second launch test, even allowing a static projection up to two units above the measurement. Within those assumptions the climb and flight cannot connect. The physical gap to 799 is 89.7995 units before the projection allowance.
+
+## Four prepared returns from +799
+
+**All four reached the horizontal target. None collected the exposed star.** The extra uphill height was gone by the time Mario reached the deck. He rolled out from Y −4484 and rose 128 units to −4356. His feet reached +231 above the room when he needed +262. Pressing Z on the next update left him in the rollout in all four trials.
+
+We replayed the JP window entry and broke the box at sample 4245 with A held throughout. Each trial then moved Mario once, keeping his recorded action, speed, facing and slide velocity. The west point was (−6596.25, −3788, −3462.25) on road floor 1416. The east point was (−5519.25, −3788, −3435.25) on 1427. We set the supporting floor and cached height along with the position. The camera, star and subsequent movements ran normally. The two climbing samples come from wall contacts **before** the records, with slide velocity still pointing uphill.
+
+| Wall and motion | Source sample | Action | Forward speed | Stored slide speed | Highest gain after placement | XZ distance at rollout apex |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| West peak | 7111 | Stomach slide | +1.657 | 1.657 | 799.000 | 0.284 |
+| East peak | 6704 | Butt slide | −1.458 | 1.458 | 799.000 | 1.036 |
+| West climbing | 7108 | Stomach slide | +2.593 | 4.000 | 799.475 | 1.775 |
+| East climbing | 6698 | Butt slide | +2.815 | 4.000 | 799.121 | 0.501 |
+
+Stored slide speed is the magnitude of the two slide velocity components. Wall contact can leave that magnitude different from the signed forward speed. Both west runs use a forward rollout. On the east, Mario first comes within about 152 units of the star, heads back toward the finish line, dives and slides backward into a backward rollout. The stick and button timings were tuned separately for each pass.
+
+These road descents test what happens with the motion from the climb. They do not supply a fast flight. The 799 figure above came from keeping whole triangles. On 1125 and 1132, **at exactly Y −3788** the farthest downhill vertex on that slice has Z −2797. Even there, 8Y + Z is only −33101, inside the −32873 exclusion for the listed flight assumptions. The first height of a surviving triangle need not itself work. Other actions or faster travel remain open. The controller climb records are unchanged.
+
+Run `python3 -B instrumentation/fast-reset/return_799.py` in the JP calculator environment with the same verified controller export as the climbs. It checks the active star, A history and results, and writes inputs and measurements under `build/pss-tyler/height799/` at the workspace root. The inputs require the one relocation. The four emulator captures matched the calculator for position, signed speed, facing and action from sample 34 through the final recorded update of each trial.
+
+The local `PSS-799.mp4` has four chapters in table order. Individual clips are `PSS-West-Peak.mp4`, `PSS-East-Peak.mp4`, `PSS-West-Uphill.mp4` and `PSS-East-Uphill.mp4`. They show the end of the original climb, then the prepared return. The opening turn and the star pass are slowed down. The lower gauge holds the best pass while live height continues above it. The east camera briefly loses sight of the star during the backward rollout.
 
 ## How high did the controllers get?
 

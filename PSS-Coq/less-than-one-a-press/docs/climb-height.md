@@ -8,6 +8,8 @@ The more important result for collecting the waiting star is that **a few more u
 
 ## Watch both controller climbs
 
+For the separate [four prepared +799 returns](climb-thresholds.md#four-prepared-returns-from-799), see `build/pss-tyler/height799/PSS-799.mp4` in the workspace. Both the recorded peak motion and the earlier climbing motion left Mario 31 units too low at the star on each side. Those films include a one-time relocation. The two continuous climbs below do not.
+
 The local recordings are in `build/pss-tyler/twin-climb/` at the workspace root. **PSS-East-Wall.mp4** and **PSS-West-Wall.mp4** run at 30 fps from PSS entry to four seconds past the peak. They are silent and include chapters. Open **Compare-Climbs.html** next to both files for synchronized playback. Choose **Peak** or **Closest pass** to pause on those exact frames. The files run independently if opened directly.
 
 | Event | East wall | West wall |
