@@ -73,7 +73,7 @@ From PSS.Proofs Require Import CrestReturn.
 From PSS.Proofs Require Import HillRoute.
 From PSS.Proofs Require Import StaticAltitude.
 From PSS.Proofs Require Import RiseToRail.
-From PSS.Proofs Require Import BelowSeam FirstAscent.
+From PSS.Proofs Require Import BelowSeam FirstAscent SlideOffset GlanceExit.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -297,6 +297,7 @@ Theorem pss_speed_boundary :
   RiseToRail.boundary /\
   BelowSeam.boundary /\
   FirstAscent.boundary /\
+  GlanceExit.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -452,6 +453,7 @@ Proof.
   split; [exact rise_to_rail_checked|].
   split; [exact below_seam_checked|].
   split; [exact first_ascent_checked|].
+  split; [exact glance_exit_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].

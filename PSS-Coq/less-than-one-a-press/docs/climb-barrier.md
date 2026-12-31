@@ -64,6 +64,18 @@ This last check uses rational arithmetic, with old X at most 100.01, a lateral c
 
 The delayed turns produced 40,520 sampled updates with eastward X velocity at least 21 and slide yaw between +16791 and +24576. None had the required facing −112. The closest had slide yaw +16801, facing +3824 and velocity (+51.039, −2.035) on 770 at 6634. The heading overshoot is possible. The simultaneous facing still missed by 3,936 units. This count is for updates across the search, including shared inputs, not independent runs.
 
+## Two limits on steering at the east bend
+
+**The sideways alignment.** The [Rocq proof of the facing correction](../proofs/SlideOffset.v) checks the two statements that copy and adjust the facing difference in the JP and US versions of `update_sliding_angle`. For every signed 16-bit starting difference, the generated Clight fragment can execute, and every execution finishes normally with the predicted temporary value. The fragment leaves memory unchanged and produces no events. The game can change the facing by 512, yet the **slide direction** has to change by at least **513** to enter the special alignment for the first time across two ordinary corrections.
+
+Here is why. The difference between facing and slide direction stays put at exactly −16,384. The nearest corrected values from other differences are −16,897 and −15,871. To put Mario exactly sideways on the next update, the slide direction must move by at least the gap. The theorem uses signed angle differences around the circle. It assumes the second update takes the first update’s resulting facing. It does not prove how the game obtains the starting angles, execute the final facing store or cover intervening changes to facing. The 513 limit alone does not rule out a charge.
+
+**Where the next reflection can point.** When the wall brushes Mario, it can push his position back onto the road without redirecting his velocity. [GlanceExit](../proofs/GlanceExit.v) proves a rule for any fixed wall normal. Start with a glancing facing (absolute angle difference 10,922–21,845). If the next slide direction is 10,923–21,845 from the same normal, the ordinary facing correction keeps the contact glancing. This holds on either side of the wall angle.
+
+For wall 1067 the normal yaw is −18,872. Write the incoming slide yaw as a number from 0 through 65,535. If it is between 16,384 and 35,741 and Mario reflects immediately after a glance on the same wall, it must be **at most 24,818**. The reflected yaw is −4,976 minus that incoming yaw. At reflection speed four the JP and US sine and cosine tables give **X velocity ≤ −1.119140625** and **Z velocity ≥ −3.8408203125** across all 529 covered table bins. Mario has to move some distance west while travelling uphill. These are stored velocity components. Movement, rounding and the next contact still determine actual displacement.
+
+The replay at 6700–6701 illustrates this restriction. Facing goes from +25,315 to +24,803, and the reflection leaves stored velocity about (−1.138, −3.835). The theorem does not require this replay’s starting position. It also does not force all approaches to glance first, prove that a collision occurs, or bound every exit from the bend.
+
 ## Reproduce the continuous tests
 
 In PowerShell from the workspace root, with the local JP calculator installed and Kieran’s opening in the local movie, run the following. Use a new filename for a fresh export or reuse the existing CSV with the second command. The archive comparison is optional. The export contains the complete controller sequence after the ordinary entry polls. The movie, controller exports and full traces stay local.
@@ -81,16 +93,19 @@ try {
     & $jp -B instrumentation/fast-reset/climb_retreat.py
     & $jp -B instrumentation/fast-reset/climb_delayed.py
     & $jp -B instrumentation/fast-reset/climb_lock.py
+    & $jp -B instrumentation/fast-reset/climb_west_turn.py
 } finally {
     Pop-Location
 }
 ```
 
-The PSS audit passed with Coq 8.16.1 and CompCert 3.15. All 217 proof modules were in the main theorem’s import closure. Both selected assumption checks reported only the six allowed foundations. This verifies integration and proof hygiene. It does not close the gameplay question. To reproduce the audit from the PSS project directory in Ubuntu, run
+The earlier FirstAscent audit passed with Coq 8.16.1 and CompCert 3.15. The new audit includes the combined theorem and both steering proofs. To check the current work from the PSS project directory in Ubuntu, run
 
 ```bash
 OCAMLRUNPARAM=o=12,i=1048576 bash pipeline/discipline-check.sh --build-timeout 600 --assumption-timeout 540 \
-  PSS.Proofs.MainTheorem pss_speed_boundary PSS.Proofs.FirstAscent first_ascent_checked
+  PSS.Proofs.MainTheorem pss_speed_boundary \
+  PSS.Proofs.SlideOffset slide_offset_checked \
+  PSS.Proofs.GlanceExit glance_exit_checked
 ```
 
 ## Earlier climbing bounds and their limits
@@ -238,6 +253,17 @@ This short calculation has **no 4.5 speed cutoff**. It assumes the same ordinary
 The [JP replay](../instrumentation/fast-reset/west_turn.py) uses the west climb through 4445, then [43 recorded controller inputs](../instrumentation/fast-reset/west_turn.csv) with inherited A. Mario hits wall 773 on 4455 and stops on 4457. After turning east he jump kicks on 4475. He lands on 778 on 4485 facing +16108, only nine yaw units from the requested +16099. His stored slide vector is (+10.8704, −9.7002), so he is still travelling east as well as uphill. At X −6593.1655 he is **225.8345 units east** of the straight west-wall contact line at X −6819. The next three butt-slide movements increase the gap. The box’s child remains present throughout.
 
 The fixed inputs reproduce the observations through 4488. This branch never tests a sustained climb facing away from the west wall. It leaves the highest controller result and the two proof bounds unchanged. There is no new Rocq exclusion here.
+
+### A slower turn near the west wall
+
+The [new controller replay](../instrumentation/fast-reset/climb_west_turn.py) follows the window opening, the west approach and the turn through 4458. Mario breaks the box on 4245. The checker follows its child from 4254 to the end of this branch. Twelve small stick inputs turn Mario while keeping his walking speed down to +0.566 on 4470. B with inherited A then starts a jump kick on 4471.
+
+| Landing on floor 778 | Sample | X | Z | Facing | East of X −6819 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier turn | 4485 | −6593.166 | 3990.262 | +16108 | 225.8345 |
+| Slower walking turn | 4481 | −6801.361 | 4051.094 | +17577 | 17.6387 |
+
+The new landing is **208.196 units closer** to the straight west wall. It also changes the approach. Mario goes into a stomach slide on 4482, then reaches X −6804.119 facing +16553 on 4483 with no wall push on either update. This is where the test stops. We have not demonstrated a sustained climb from this landing. One open question is whether alternating a missed contact with a reflection can carry a useful facing to wall 785.
 
 ## Reproduce
 

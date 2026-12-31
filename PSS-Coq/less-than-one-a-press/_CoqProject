@@ -222,4 +222,6 @@ proofs/StaticAltitude.v
 proofs/RiseToRail.v
 proofs/BelowSeam.v
 proofs/FirstAscent.v
+proofs/SlideOffset.v
+proofs/GlanceExit.v
 proofs/MainTheorem.v
