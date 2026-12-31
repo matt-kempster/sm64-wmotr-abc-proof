@@ -145,3 +145,134 @@ Lemma gs_shape : exists R, shape (fn_body mario_step.f_perform_ground_step) R.
 Proof. eexists. cbn [fn_body mario_step.f_perform_ground_step]. repeat first [ refine (sh_hit _ _ _); discriminate | apply sh_pre; [ reflexivity | ] ]. Defined.
 Lemma as_shape : exists R, shape (fn_body mario_step.f_perform_air_step) R.
 Proof. eexists. cbn [fn_body mario_step.f_perform_air_step]. repeat first [ refine (sh_hit _ _ _); discriminate | apply sh_pre; [ reflexivity | ] ]. Defined.
+
+Section ST.
+Variable lp : Clight.program.
+Hypothesis H12 : linked12 lp.
+Notation ge := (lp_ge lp).
+Variables bm gb ab tb rb : block.
+Variable SafeB : block -> Prop.
+Hypothesis Sbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
+Hypothesis Sgb : Genv.find_symbol ge mario._gMarioState = Some gb.
+Hypothesis Sab : Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab.
+Hypothesis Stb : Genv.find_symbol ge interaction._gGlobalTimer = Some tb.
+Hypothesis Srb : Genv.find_symbol ge mario._sTerrainSounds = Some rb.
+Hypothesis Hrb : forall b, SafeB b -> b <> rb.
+Hypothesis Hsyms : SafeB_syms_ok lp SafeB.
+Hypothesis HQ : forall b, SafeB b -> ~ QB lp b.
+Notation evf := (eval_funcall function_entry2 ge).
+Notation exs := (exec_stmt function_entry2 ge).
+Notation Ld m ch z := (Mem.load ch m bm z).
+Notation Iv := (DryActSound.Iv lp bm gb ab tb rb SafeB).
+Notation vc := (DryActSound.vc lp bm gb ab tb rb SafeB).
+Notation TT := (DryActSound.TT lp bm gb ab tb rb SafeB).
+Notation EE := (DryActSound.EE lp bm gb ab tb rb SafeB).
+Notation FG := (DryActSound.FG lp bm gb ab tb rb SafeB).
+Notation KA := (DryActOne.KA bm rb).
+Notation KB := (DryActOne.KB bm rb).
+Notation Good := (DryActOne.Good bm).
+Notation Kst := (DryActOne.Kst bm rb).
+(* the rest of a step after the sound word's store: what the store left stays *)
+Definition KR (v x : option val) (m : mem) : Prop := (Ld m Mint32 20 = v /\ Ld m Mfloat32 112 = x) /\ KB m.
+Lemma kr0 : forall v x, Kst W0 (KR v x).
+Proof.
+  intros v x m m' E E2 ((A1 & A2) & B1 & B2). split; [ split; [ rewrite (E Mint32 20 ltac:(cbn; auto)); exact A1 | rewrite (E Mfloat32 112 ltac:(cbn; auto)); exact A2 ] | ].
+  split; [ rewrite (E Mint16signed 118 ltac:(cbn; auto)); exact B1 | ]. intros z w L. rewrite E2 in L. exact (B2 z w L).
+Qed.
+Variable RT : ident -> list av -> av.
+Variables okB okR : ident * list av -> Prop.
+Definition HoksW (W : list (Z * Z)) (K : mem -> Prop) (ok : ident * list av -> Prop) : Prop := forall f l, ok (f, l) -> forall fd, resolves lp f fd ->
+  (exists fn, fd = Internal fn /\ pb (ckf W RT fn l (RT f l)) = [] /\ forall c, In c (cl (ckf W RT fn l (RT f l))) -> ok c) \/ FG 4448 K RT f l fd.
+Hypothesis HokB : HoksW W1 KB okB.
+Hypothesis HokR : forall v x, HoksW W0 (KR v x) okR.
+Definition runB := run_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W1 (or_intror eq_refl) KB (DryActOne.kb1 bm rb) HQ RT okB HokB.
+Definition runR v x := run_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) (KR v x) (kr0 v x) HQ RT okR (HokR v x).
+
+Lemma ts_store : forall e le m r t le' m' out, exs e le m (Sassign (Efield (Ederef (Etempvar mario._m FrameSplit.tyMSp) (Tstruct mario._MarioState noattr)) mario._terrainSoundAddend Ctypesdefs.tuint) (Etempvar r Ctypesdefs.tuint)) t le' m' out ->
+  exists b o v w, le' = le /\ out = Out_normal /\ le ! mario._m = Some (Vptr b o) /\ le ! r = Some v /\ sem_cast v Ctypesdefs.tuint Ctypesdefs.tuint m = Some w /\ (o = Ptrofs.zero -> Mem.store Mint32 m b 20 w = Some m').
+Proof using H12.
+  intros e le m r t le' m' out X. inv X.
+  match goal with L : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv L end; [ | match goal with K : typeof _ = Tunion _ _ |- _ => discriminate K end ].
+  match goal with K : typeof _ = Tstruct _ _ |- _ => cbn in K; injection K as <- <- end.
+  match goal with A : (genv_cenv _) ! _ = Some ?co, B : field_offset _ _ _ = Errors.OK _ |- _ => destruct (fo_ok lp H12 mario._MarioState mario._terrainSoundAddend 20 co _ _ ltac:(vm_compute; reflexivity) A B) as (-> & ->) end.
+  match goal with K : eval_expr _ _ _ _ (Ederef _ _) _ |- _ => inv K end. match goal with K : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv K end.
+  match goal with K : deref_loc _ _ _ _ _ _ |- _ => inv K; try (match goal with K : access_mode _ = _ |- _ => discriminate K end) end.
+  match goal with H : eval_expr _ _ _ _ (Etempvar mario._m _) _ |- _ => inv H; [ | match goal with K : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv K end ] end.
+  match goal with H : eval_expr _ _ _ _ (Etempvar r _) _ |- _ => inv H; [ | match goal with K : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv K end ] end.
+  match goal with H : assign_loc _ _ _ _ _ _ _ _ |- _ => inv H; try (match goal with K : access_mode _ = _ |- _ => discriminate K end) end.
+  match goal with K : access_mode _ = By_value _ |- _ => injection K as <- end.
+  do 4 eexists. split; [ reflexivity | split; [ reflexivity | split; [ eassumption | split; [ eassumption | split; [ eassumption | ] ] ] ] ]. intros ->. assumption.
+Qed.
+Lemma shape_run : forall s R, shape s R -> forall L T r e le m t le' m' out, exs e le m s t le' m' out -> CR okB (ck W1 RT r L T s) -> CR okR (ck W0 RT r L T R) ->
+  EE L e -> TT 4448 T le -> gt T mario._m = AP 0 -> Iv 4448 KB m -> Good m' -> Iv 4448 KA m'.
+Proof using All.
+  intros s R Sh. induction Sh as [ r0 R N | p q R N Sh IH ]; intros L T r e le m t le' m' out X CB CRr HE HT TM I0 Gm.
+  - assert (HH : exists t1 le1 m1, exs e le m (HIT r0) t1 le1 m1 Out_normal /\ exists t2, exs e le1 m1 R t2 le' m' out).
+    { inv X; [ eauto 10 | ]. match goal with X1 : exec_stmt _ _ _ _ _ (HIT r0) _ _ _ _, Z : _ <> Out_normal |- _ => destruct (Z (nx_ok _ _ _ _ _ _ _ _ _ X1 eq_refl)) end. }
+    clear X. destruct HH as (t1 & le1 & m1 & X1 & t2 & X2). cbn [ck] in CB. change (psd L T (HIT r0) R) with false in CB. apply cr_app in CB as (CH & _).
+    destruct (proj1 runB _ _ _ _ _ _ _ _ X1 L T r HE HT I0 CH) as (I1 & T1 & _).
+    unfold HIT in X1, CH. cbn [ck psd] in CH. apply cr_app in CH as ((CH & _) & _). cbn [pb] in CH. apply chk_nil in CH. apply andb_prop in CH as (CH & _). apply andb_prop in CH as (ML & _). apply negb_true_iff in ML.
+    inv X1; [ | match goal with Z : ?o <> Out_normal, X3 : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ ?o |- _ => inv X3; congruence end ].
+    match goal with Y : exec_stmt _ _ _ _ _ (Sassign _ _) _ _ _ _ |- _ => destruct (ts_store _ _ _ _ _ _ _ _ Y) as (b & o & v & w & <- & _ & Lm & Lr & Ca & St); clear Y end.
+    match goal with Y : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _ |- _ => inv Y end. cbn [set_opttemp] in *. rewrite PTree.gss in Lr. injection Lr as ->. rewrite PTree.gso in Lm by congruence.
+    pose proof (HT _ _ Lm) as Vm. rewrite TM in Vm. destruct (proj1 Vm b o eq_refl) as (-> & Eo). change (Ptrofs.repr 0) with Ptrofs.zero in Eo. subst o. specialize (St eq_refl).
+    match goal with Y : classify_fun _ = _ |- _ => cbn in Y; injection Y as <- <- <- end.
+    match goal with Y : eval_exprlist _ _ _ _ _ _ _ |- _ => inv Y end. match goal with Y : eval_exprlist _ _ _ _ nil _ _ |- _ => inv Y end.
+    match goal with Y : eval_expr _ _ _ _ (Etempvar mario._m _) _ |- _ => inv Y; [ | match goal with K : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv K end ] end.
+    match goal with Y : le ! mario._m = Some ?u, Z : le ! mario._m = Some (Vptr _ _) |- _ => rewrite Y in Z; injection Z as -> end.
+    match goal with Y : sem_cast (Vptr bm _) _ _ _ = Some ?u |- _ => assert (u = Vptr bm Ptrofs.zero) as -> by (cbn in Y; injection Y as <-; reflexivity) end.
+    match goal with Y : eval_expr _ _ _ _ (Evar _ _) ?vf, Z : Genv.find_funct _ ?vf = Some ?fd |- _ => assert (fd = Internal mario.f_mario_get_terrain_sound_addend) as -> end.
+    { match goal with Y : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv Y end. pose proof (HE mario._mario_get_terrain_sound_addend) as Z. change (D.memi mario._mario_get_terrain_sound_addend L = false) in ML. rewrite ML in Z.
+      match goal with Y : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv Y; [ congruence | ] end.
+      match goal with Y : deref_loc _ _ _ _ _ _ |- _ => inv Y; try (match goal with K : access_mode _ = _ |- _ => discriminate K end) end.
+      assert (Q : (prog_defmap mario.prog) ! mario._mario_get_terrain_sound_addend = Some (Gfun (Internal mario.f_mario_get_terrain_sound_addend))) by (vm_compute; reflexivity).
+      destruct (linkorder_resolves_funct lp _ _ _ (linked12_LO_mario lp H12) Q) as (b' & S' & F'). unfold lp_ge in *. match goal with Y : Genv.find_symbol _ mario._mario_get_terrain_sound_addend = Some _ |- _ => rewrite S' in Y; injection Y as <- end.
+      match goal with Y : Genv.find_funct _ _ = Some _ |- _ => rewrite F' in Y; injection Y as <-; reflexivity end. }
+    pose proof I0 as (_ & _ & _ & (Lw & TB) & _).
+    match goal with Y : eval_funcall _ _ _ _ _ _ _ _ |- _ => rename Y into Ev end.
+    destruct (TerrainSound.terrain_sound_value_contract ge _ _ _ _ _ Ev) as (-> & i & ->). assert (w = Vint i) as -> by (cbn in Ca; injection Ca as <-; reflexivity).
+    assert (L20 : Ld m1 Mint32 20 = Some (Vint i)) by exact (Mem.load_store_same _ _ _ _ _ _ St).
+    assert (L112 : Ld m1 Mfloat32 112 = Ld m Mfloat32 112) by (eapply Mem.load_store_other; [ exact St | right; cbn; lia ]).
+    pose proof I1 as (V1 & P1 & D1 & K1 & A1).
+    destruct (proj1 (runR (Some (Vint i)) (Ld m Mfloat32 112)) _ _ _ _ _ _ _ _ X2 L T r HE T1 (conj V1 (conj P1 (conj D1 (conj (conj (conj L20 L112) K1) A1)))) CRr) as ((V2 & P2 & D2 & ((M20 & M112) & K2) & A2) & _).
+    refine (conj V2 (conj P2 (conj D2 (conj (conj (ex_intro _ i (conj M20 _)) K2) A2)))).
+    destruct Gm as (fh & Lf & Ff & Bf). rewrite M112 in Lf.
+    destruct (tsa_dryT lp H12 bm m fh (fun b z v S Lv => TB z v ltac:(rewrite Srb in S; injection S as <-; exact Lv)) Lw Lf Ff Bf _ _ _ Ev) as (_ & j & Ej & Nj). injection Ej as <-. exact Nj.
+  - assert (HH : exists t1 le1 m1, exs e le m p t1 le1 m1 Out_normal /\ exists t2, exs e le1 m1 q t2 le' m' out).
+    { inv X; [ eauto 10 | ]. match goal with X1 : exec_stmt _ _ _ _ _ p _ _ _ _, Z : _ <> Out_normal |- _ => destruct (Z (nx_ok _ _ _ _ _ _ _ _ _ X1 N)) end. }
+    clear X. destruct HH as (t1 & le1 & m1 & X1 & t2 & X2). cbn [ck] in CB. destruct (psd L T p q) eqn:PD.
+    { exfalso. clear - Sh PD. unfold psd in PD. repeat match type of PD with match ?x with _ => _ end = true => destruct x; try discriminate PD end.
+      inv Sh; match goal with Z : shape (Sassign _ _) _ |- _ => inv Z end. }
+    apply cr_app in CB as (CP & CQ). destruct (proj1 runB _ _ _ _ _ _ _ _ X1 L T r HE HT I0 CP) as (I1 & T1 & _).
+    exact (IH L T r e le1 m1 t2 le' m' out X2 CQ CRr HE T1 TM I1 Gm).
+Qed.
+(* a step function: its body has the shape, passes the check of mode B, and its rest passes the check W0 *)
+Theorem step_ok : forall f fn R, shape (fn_body fn) R ->
+  forall l, pb (ckf W1 RT fn l (RT f l)) = [] -> (forall c, In c (cl (ckf W1 RT fn l (RT f l))) -> okB c) ->
+  (let T := infer RT fn l in gt T mario._m = AP 0 /\ CR okR (ck W0 RT (RT f l) (map fst (fn_vars fn)) T R)) ->
+  DryActOne.FG1 lp bm gb ab tb rb SafeB RT f l (Internal fn).
+Proof using All.
+  intros f fn R Sh l P Q (TM & CRr) vs m t m3 vr Ev F I0A.
+  assert (I0 : Iv 4448 KB m) by (destruct I0A as (V & Pr & D & (_ & K) & A); exact (conj V (conj Pr (conj D (conj K A))))).
+  unfold ckf in P, Q. cbn [pb cl] in P, Q. apply app_eq_nil in P as (P1 & P2). apply chk_nil in P1. set (T := infer RT fn l) in *. clearbody T.
+  inversion Ev as [ ? ? ? ? e le1 le2 m1 m2 out ? ? En Ex Or Fr | ]; subst. clear Ev. inv En.
+  match goal with A : alloc_variables _ _ _ _ _ _ |- _ => destruct (iv_vars lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W1 (or_intror eq_refl) KB (DryActOne.kb1 bm rb) HQ _ _ _ _ _ A I0 (fun x b t H => ltac:(rewrite PTree.gempty in H; discriminate H))) as (I1 & O1 & X1) end.
+  assert (HE : EE (map fst (fn_vars fn)) e).
+  { intros x. specialize (X1 x). destruct (D.memi x (map fst (fn_vars fn))) eqn:M.
+    - destruct (proj1 X1 (or_introl eq_refl)) as ([b t0] & E). exists b, t0. split; [ exact E | exact (O1 x b t0 E) ].
+    - destruct (e ! x) as [p | ] eqn:E; [ | reflexivity ]. destruct (proj2 X1 (ex_intro _ p eq_refl)) as [Z1 | (p' & Z1)]; [ discriminate Z1 | rewrite PTree.gempty in Z1; discriminate Z1 ]. }
+  match goal with B : bind_parameter_temps _ _ _ = Some _ |- _ =>
+    pose proof (bind_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W1 (or_intror eq_refl) KB (DryActOne.kb1 bm rb) HQ RT okB HokB T _ _ _ _ _ P1 F B (undef_ok lp bm gb ab tb rb SafeB 4448 T _)) as T1 end.
+  destruct (proj1 runB _ _ _ _ _ _ _ _ Ex _ T (RT f l) HE T1 I1 (conj P2 Q)) as (I2 & _ & RR).
+  assert (FB : forall b lo hi, In (b, lo, hi) (blocks_of_env ge e) -> b <> bm /\ b <> rb).
+  { intros b lo hi X. unfold blocks_of_env in X. apply in_map_iff in X as ([x [b0 t0]] & E & X). unfold block_of_binding in E. injection E as -> _ _.
+    apply PTree.elements_complete in X. destruct (proj1 (proj1 (O1 x b t0 X))) as (Y1 & _ & _ & _ & Y2). exact (conj Y1 Y2). }
+  pose proof (rv lp bm gb ab tb rb SafeB RT 4448 f l fn _ _ _ RR Or) as V.
+  pose proof (freeM lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ) as FM.
+  assert (IT : Iv 0 (fun _ => True) m2) by exact (DryActOne.iv0 lp bm gb ab tb rb SafeB 4448 _ _ m2 (or_introl eq_refl) I I2).
+  split; [ split; [ exact (FM 0 (or_intror eq_refl) _ (DryActOne.kt0 bm rb) _ _ _ Fr FB IT) | exact (DryActOne.vc0 lp bm gb ab tb rb SafeB _ _ V) ] | ].
+  intros Gm. destruct (FM 0 (or_intror eq_refl) _ (DryActOne.kx0 bm rb (Ld m2 Mfloat32 112)) _ _ _ Fr FB (DryActOne.ivk lp bm gb ab tb rb SafeB 0 _ _ _ eq_refl IT)) as (_ & _ & _ & K3 & _).
+  pose proof (shape_run _ _ Sh _ _ _ _ _ _ _ _ _ _ Ex (conj P2 Q) CRr HE T1 TM I1 (DryActOne.good_eq bm _ _ K3 Gm)) as I4.
+  split; [ exact (FM 4448 (or_introl eq_refl) _ (DryActOne.ka0 bm rb) _ _ _ Fr FB I4) | exact V ].
+Qed.
+End ST.
