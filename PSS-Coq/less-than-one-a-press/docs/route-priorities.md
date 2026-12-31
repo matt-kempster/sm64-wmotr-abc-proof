@@ -55,7 +55,7 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. Two resets at T11 · 1–3%
 
-One supplied descent gives both relaunches and the box star with inherited A. The fast return from 982 gets to 1510 at +313.284 in deceleration, going east. The best fresh landing in the upper crossing search is only +120.585.
+One supplied descent gives both relaunches and the box star with inherited A. The fast return from 982 gets to 1510 at +313.284 in deceleration, going east. The best fresh landing in the upper crossing search is only +120.585. The [new T11 table](twin-cuboids.md) separates 50 incoming, 97 grounded and 170 first-takeoff X/Z matches. They are conditional targets.
 
 **Next test**  Check freefall landings and changes into a grounded butt slide right at the turn. The [backward search](twin1510.md) leaves no ordinary airborne butt-slide approach to the reference landing box at +304 to +320 with facing −15100 to −12600 under its stated assumptions. Faster and differently directed entries need separate checks.
 

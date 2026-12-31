@@ -25,6 +25,8 @@ The [assisted reference](incoming1510.md) uses corrected yaw −14216 and an ini
 
 These are two particular successful comparison points. Different entries can work. Coordinates use 0.001 horizontal and vertical tolerances, speed uses 0.00001, and the additional slide conditions are exact. The displayed inputs depend on the camera. The full game replay still matters.
 
+[The seven linked T11 cuboids](twin-cuboids.md) describe a sufficient set around the two relaunches. Of 39,996 incoming X/Z pairs that give both resets, 50 match the later comparison points exactly in the calculator.
+
 [The last quarter before landing](twin1510.md) separates the descent from above and the case where Mario approaches from beneath the road. It also explains why a speed comparison alone can miss the obstruction.
 
 ### How much speed would an earlier airborne start need?

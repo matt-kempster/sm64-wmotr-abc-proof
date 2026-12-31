@@ -204,4 +204,5 @@ proofs/Seam770.v
 proofs/BendWest.v
 proofs/TwinLanding.v
 proofs/TwinApproach.v
+proofs/TwinCuboids.v
 proofs/MainTheorem.v
