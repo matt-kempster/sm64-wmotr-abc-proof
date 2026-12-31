@@ -962,6 +962,8 @@ proofs/WMotRRequiresA/HoldExF.v
 proofs/WMotRRequiresA/HoldRest.v
 proofs/WMotRRequiresA/HoldReal.v
 proofs/WMotRRequiresA/RuleStart.v
+proofs/WMotRRequiresA/EntryExec.v
+proofs/WMotRRequiresA/EntryRun.v
 proofs/WMotRRequiresA/SavePin.v
 proofs/WMotRRequiresA/StartTerrain.v
 proofs/WMotRRequiresA/RegRange.v

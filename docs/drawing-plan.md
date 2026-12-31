@@ -1,0 +1,90 @@
+# Plan: put the real drawing code in the step
+Today drawing is a statement inside the step (`HeightFrame.seg_rest_spec`, TRUST 0.5). **[S]** = counted by `tools/draw_census.py`, or a script
+over the same ASTs; everything else is only read. Nothing here is proved. Units missing from `generated/` were clightgen'd into scratch.
+
+## Holes (a real drawn frame against today's statement)
+
+1. **The real code has no execution (UB) on any drawn frame.** Linked as it is, it would make the step empty.
+   - 19 of the 22 geo callbacks declare `Mat4 *` or `Mat4` where `GraphNodeFunc` has `void *` [S]. CompCert's call rule wants equal types.
+     Three are in WMotR's own layout: `geo_skybox_main`, `geo_envfx_main`, `geo_cannon_circle_base`. Repair: edit the 19 signatures.
+   - `create_gfx_task_structure` subtracts two globals, `rspF3DBootEnd - rspF3DBootStart` [S]. Repair: a constant. Both are new TRUST 2.2 rows.
+   - The HUD reads `main_hud_lut` and dialogs read `seg2_dialog_table`: size-0 externs today. 54 data symbols have no definition in any unit [S].
+2. **`MWF` R7 ("what a SafeB block holds is SafeB") does not follow from our premises.** `geo_process_camera` (rendering_graph_node.c:329)
+   leaves `&gMatStack[i]` in a main-pool node, and the Gfx pool gets the addresses of about 45 other globals (`dl_*`, `D_8032CF00`, `lookAt`).
+   `HSafeB_syms` does not call them SafeB (`BootMWF.SafeB_boot` does). Repair: add them to `CensusV2.safe_ptr_syms`. That changes a capstone
+   premise, so it **needs Matt's decision**.
+3. **No cut at Mario's animation call** (known, TRUST 0.5): his `throwMatrix` points into `gMatStack` there. One real call in place of the three
+   render segments removes the problem.
+4. **Paused frames draw too**; the paused step has no drawing. The pause menu sets `sTransitionTimer = -1` (ingame_menu.c:2981; 0 again at
+   3009, 3037) and can change a bit of `gCameraMovementFlags` (2673, 2676): `rest_globals` is false there. The pause branch is repairing this.
+5. **A phantom:** if `gMarioObject->prevObj` is not NULL, `geo_move_mario_part_from_parent` (behavior_actions.c:152) writes that object's
+   `oPosX..Z`, which are in `slot_cells`. Only Mario's flame sets it, and `R_noA` has no lava or burning action. A clause must say it is NULL.
+6. **True facts nobody carries:** the main pool's free part, and the scene graph's nodes, are off the surface pools, the Camera and the animation
+   buffer; `gDisplayListHead` points into `gGfxPools` when drawing starts.
+
+## 1. What runs
+
+`init_rcp`, `render_game`, `end_master_display_list`, `alloc_display_list(0)`, `display_and_vsync`. (`select_gfx_pool` is the next poll's: `MidKeep`.)
+`render_game` calls `geo_process_root`, `render_hud`, `render_text_labels`, `do_cutscene_handler`, `print_displaying_credits_entry`,
+`render_menus_and_dialogs`, and `render_screen_transition` during a transition. The scene is drawn on paused and dialog frames too.
+Normal frame: the menu call returns at once. Paused: `render_pause_screen` (36 functions [S]). Dialog: `render_dialog_entries` (35 [S]).
+
+Call closure [S], an over-approximation: **329 functions, 108 of them in 10 units that are not linked.** On a normal WMotR frame (no menu,
+`gEnvFxMode` 0, no profiler display): 228 and 75. The 22 callbacks come from 79 layouts: WMotR's, Mario's, every model the level loads. `--funcs` lists all.
+
+| Linked unit | Reached / all | | Not linked | Reached / all | `generated/` |
+|---|---|---|---|---|---|
+| ingame_menu | 55 / 65 | | shadow | 29 / 29 | yes |
+| rendering_graph_node | 26 / 26 | | envfx_bubbles, envfx_snow | 17 / 17, 13 / 13 | no |
+| camera, math_util | 25 / 518, 23 / 39 | | screen_transition | 17 / 17 | no |
+| hud, audio_external | 16 / 17, 15 / 64 | | mario_misc | 13 / 25 | yes |
+| game_init, memory, print | 13 / 21, 11 / 32, 10 / 11 | | skybox, level_geo, geo_misc | 8 / 8, 2 / 2, 2 / 6 | no |
+| 10 others | 27 | | profiler, main | 6 / 9, 1 / 26 | no |
+
+17 more have no C in these units [S]. C in `lib/src`, clightgen accepts it: `guMtxF2L guOrtho guPerspective guRotate guScale guTranslate
+guLookAtReflect cosf sinf osGetTime osViSwapBuffer`. Contract exists: `sqrtf osRecvMesg osSendMesg load_sequence`. New: `bzero osWritebackDCacheAll`.
+
+## 2. The stores
+
+Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types through pointers. No local's address is ever stored.
+- **(a) `rest_cells` / `slot_cells`.** Kept: `throwMatrix` (rendering_graph_node.c:826, NULL again at 854 or 1035); `gGfxPoolEnd`; `sObjectCutscene`
+  (its writer needs `trigger_cutscene_dialog(1)`, drawing passes 2: ingame_menu.c:1113, 2064). Broken: holes 4 and 5.
+- **(b) other cells the invariant reads,** all kept. `ffw`'s regions: `find_floor`'s counters (shadows call it), `gBodyStates` (mario_misc.c:391,
+  420, 470, 576), `sSoundRequests`. `aud_w`: `gSequencePlayers` (menu music). R8: `gGlobalTimer++` stays an integer. The Camera: `create_camera`
+  is in the closure but runs only for `GEO_CONTEXT_CREATE`, never when drawing.
+- **(c) harmless:** the other globals (render, HUD, menu, transition, shadow, sky, field of view). `warp_w` does not read `sTransitionTimer`.
+- **Through pointers, harmless only once hole 6 is closed:** graph node fields, master list nodes and pool headers (main pool), text labels.
+
+## 3. Display-list pointers
+
+- `gDisplayListHead++` is never checked. `alloc_display_list` checks, and returns NULL when full; callers mostly do not test it (UB).
+  Other UB sites: hole 1; `gMatStack[32]` if the graph is deeper; reads through a bad `curAnim`.
+- In CompCert a pointer stays in its block: these writes stay in `gGfxPools` or the program is stuck. One clause (head and end point into
+  `gGfxPools`) is enough; `gfx_ok` has only the end. No clause reads what a write past `buffer[6400]` hits inside the block.
+- The console would write past `gGfxPools`. "A frame fits in 6400 commands" is a new C-versus-N64 line for TRUST, not measured here.
+
+## 4. Linking
+
+- Add to the Makefile: `geo_misc level_geo envfx_snow envfx_bubbles skybox screen_transition profiler`, the `lib/src` files, `exec_display_list`
+  alone (a `pipeline/tu/` wrapper for main.c), and `bin/segment2.c`, which does **not** clightgen yet (extracted textures are missing).
+- `clightgen.sh` already gives storage to `gBodyStates`, so linking `mario_misc` means removing that table entry.
+- `linked12` is an equation on one exact list. A longer list keeps its name and text, but **738 of 910 proof files rebuild** [S]. Few need edits:
+  5 use the negative direction, about 22 name `tu_rest`, none names a function of the new units [S].
+- A second link lemma beside it does **not** work: another linked program numbers its globals differently, so the two halves of a frame could not share
+  a memory. Instead prove the walks over an abstract genv with `linkorder` hypotheses, **before** the one big rebuild.
+
+## 5. Order of work
+| # | Step | Size [S] | Likely trouble |
+|---|---|---|---|
+| 0 | Decision left: SafeB symbols (hole 2). C edits: decided by Matt 2026-12-31, `pipeline/patches/` (not applied yet): `geo-callback-void` (44 signatures, no body; the US ROM built with it by the original compiler is byte-identical) and `boot-size-avoid-ub` (0xD0 under `AVOID_UB` only, from the ROM's link map) | none | a premise and TRUST 2.2 change |
+| 1 | C edits, new units, link certificate, in one landing | 10 units, 1 big rebuild | storage table, segment2 |
+| 2 | Clauses: `gDisplayListHead`; Mario's `prevObj` is NULL | 2 (no objects or level code writes the first) | the flame's row must use `R_noA` |
+| 3 | HUD, text, frame ends, transitions, sky (`LevelWalk`, `PrintBodies`) | 90 functions | `mem_pool_free` is unproved |
+| 4 | Menus and dialogs (`LevelWalk`, `MenuBodies`) | 64 more | camera bit; join the pause work |
+| 5 | Main pool clause: its free range is off the invariant's cells | 1 clause, and its start proof | one block, so ranges only |
+| 6 | Shadows (`CamFootInst`'s walker) | 33 more | writes through locals and Gfx pointers |
+| 7 | **Scene graph clause,** then the walk and callbacks (`RenderKeep` does the animation call) | 26 + 56 more: the largest piece | mutual recursion, sibling rings |
+| 8 | Real calls replace the render segments; `rest_cells` goes | 3 spine files | the start state needs a real graph |
+
+**Still assumed at the end:** contracts for `sqrtf`, `bzero`, cache and message calls, `load_sequence`; the graphics chip does not write game memory; the
+6400 bound; the start state's scene graph, until `geo_layout.c` (level load) is run; the C edits of hole 1.

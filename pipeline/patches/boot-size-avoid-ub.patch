@@ -1,0 +1,17 @@
+diff --git a/src/game/game_init.c b/src/game/game_init.c
+index 89da5bf..22faca2 100644
+--- a/src/game/game_init.c
++++ b/src/game/game_init.c
+@@ -251,7 +251,12 @@ void create_gfx_task_structure(void) {
+     gGfxSPTask->msg = (OSMesg) 2;
+     gGfxSPTask->task.t.type = M_GFXTASK;
+     gGfxSPTask->task.t.ucode_boot = rspF3DBootStart;
++#ifdef AVOID_UB
++    // the two symbols are separate objects in C, so their difference is undefined
++    gGfxSPTask->task.t.ucode_boot_size = 0xD0;
++#else
+     gGfxSPTask->task.t.ucode_boot_size = ((u8 *) rspF3DBootEnd - (u8 *) rspF3DBootStart);
++#endif
+     gGfxSPTask->task.t.flags = 0;
+     gGfxSPTask->task.t.ucode = rspF3DStart;
+     gGfxSPTask->task.t.ucode_data = rspF3DDataStart;

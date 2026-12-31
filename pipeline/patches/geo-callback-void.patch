@@ -1,0 +1,661 @@
+diff --git a/src/game/behavior_actions.c b/src/game/behavior_actions.c
+index 4a29e15..a20d289 100644
+--- a/src/game/behavior_actions.c
++++ b/src/game/behavior_actions.c
+@@ -143,7 +143,7 @@ void spawn_mist_particles_variable(s32 count, s32 offsetY, f32 size) {
+ #include "behaviors/breakable_box.inc.c"
+ 
+ // not sure what this is doing here. not in a behavior file.
+-Gfx *geo_move_mario_part_from_parent(s32 run, UNUSED struct GraphNode *node, Mat4 mtx) {
++Gfx *geo_move_mario_part_from_parent(s32 run, UNUSED struct GraphNode *node, void *mtx) {
+     if (run == TRUE) {
+         Mat4 sp20;
+         struct Object *obj = (struct Object *) gCurGraphNodeObject;
+diff --git a/src/game/behavior_actions.h b/src/game/behavior_actions.h
+index eba084e..94b9d22 100644
+--- a/src/game/behavior_actions.h
++++ b/src/game/behavior_actions.h
+@@ -552,25 +552,25 @@ void bhv_dust_smoke_loop(void);
+ void bhv_yoshi_loop(void);
+ void bhv_volcano_trap_loop(void);
+ 
+-Gfx *geo_move_mario_part_from_parent(s32 run, UNUSED struct GraphNode *node, Mat4 mtx);
++Gfx *geo_move_mario_part_from_parent(s32 run, UNUSED struct GraphNode *node, void *mtx);
+ 
+ // Bowser
+ Gfx *geo_bits_bowser_coloring(s32 run, struct GraphNode *node, UNUSED s32 a2);
+-Gfx *geo_update_body_rot_from_parent(s32 run, UNUSED struct GraphNode *node, Mat4 mtx);
+-Gfx *geo_switch_bowser_eyes(s32 run, struct GraphNode *node, UNUSED Mat4 *mtx);
++Gfx *geo_update_body_rot_from_parent(s32 run, UNUSED struct GraphNode *node, void *mtx);
++Gfx *geo_switch_bowser_eyes(s32 run, struct GraphNode *node, UNUSED void *mtx);
+ 
+ // Tuxie
+-Gfx *geo_switch_tuxie_mother_eyes(s32 run, struct GraphNode *node, UNUSED Mat4 *mtx);
++Gfx *geo_switch_tuxie_mother_eyes(s32 run, struct GraphNode *node, UNUSED void *mtx);
+ 
+ // Cap switch
+-Gfx *geo_update_held_mario_pos(s32 run, UNUSED struct GraphNode *node, Mat4 mtx);
++Gfx *geo_update_held_mario_pos(s32 run, UNUSED struct GraphNode *node, void *mtx);
+ 
+ // Snufit
+-Gfx *geo_snufit_move_mask(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_snufit_scale_body(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
++Gfx *geo_snufit_move_mask(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_snufit_scale_body(s32 callContext, struct GraphNode *node, UNUSED void *c);
+ 
+ // Bowser key cutscene
+-Gfx *geo_scale_bowser_key(s32 run, struct GraphNode *node, UNUSED f32 mtx[4][4]);
++Gfx *geo_scale_bowser_key(s32 run, struct GraphNode *node, UNUSED void *mtx);
+ 
+ // Water splash
+ extern struct WaterDropletParams gShallowWaterSplashDropletParams;
+diff --git a/src/game/behaviors/bowser.inc.c b/src/game/behaviors/bowser.inc.c
+index c4e3e41..fe9aa72 100644
+--- a/src/game/behaviors/bowser.inc.c
++++ b/src/game/behaviors/bowser.inc.c
+@@ -1785,7 +1785,7 @@ void bhv_bowser_init(void) {
+     o->oBowserEyesShut = FALSE;
+ }
+ 
+-Gfx *geo_update_body_rot_from_parent(s32 callContext, UNUSED struct GraphNode *node, Mat4 mtx) {
++Gfx *geo_update_body_rot_from_parent(s32 callContext, UNUSED struct GraphNode *node, void *mtx) {
+     if (callContext == GEO_CONTEXT_RENDER) {
+         Mat4 mtx2;
+         struct Object *obj = (struct Object *) gCurGraphNodeObject;
+@@ -1914,7 +1914,7 @@ void bowser_open_eye_switch(struct Object *obj, struct GraphNodeSwitchCase *swit
+  * state. Checks whether oBowserEyesShut is TRUE and closes eyes if so and processes
+  * direction otherwise.
+  */
+-Gfx *geo_switch_bowser_eyes(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx) {
++Gfx *geo_switch_bowser_eyes(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     UNUSED s16 eyeShut;
+     UNUSED u8 filler[4];
+     struct Object *obj = (struct Object *) gCurGraphNodeObject;
+diff --git a/src/game/behaviors/bowser_key_cutscene.inc.c b/src/game/behaviors/bowser_key_cutscene.inc.c
+index 01bec52..00d4df6 100644
+--- a/src/game/behaviors/bowser_key_cutscene.inc.c
++++ b/src/game/behaviors/bowser_key_cutscene.inc.c
+@@ -1,6 +1,6 @@
+ // bowser_key_cutscene.inc.c
+ 
+-Gfx *geo_scale_bowser_key(s32 run, struct GraphNode *node, UNUSED f32 mtx[4][4]) {
++Gfx *geo_scale_bowser_key(s32 run, struct GraphNode *node, UNUSED void *mtx) {
+     if (run == TRUE) {
+         struct Object *obj = (struct Object *) gCurGraphNodeObject;
+         ((struct GraphNodeScale *) node->next)->scale = obj->oBowserKeyScale;
+diff --git a/src/game/behaviors/king_bobomb.inc.c b/src/game/behaviors/king_bobomb.inc.c
+index 5673626..3d8fe13 100644
+--- a/src/game/behaviors/king_bobomb.inc.c
++++ b/src/game/behaviors/king_bobomb.inc.c
+@@ -1,7 +1,7 @@
+ // king_bobomb.inc.c
+ 
+ // Copy of geo_update_projectile_pos_from_parent
+-Gfx *geo_update_held_mario_pos(s32 run, UNUSED struct GraphNode *node, Mat4 mtx) {
++Gfx *geo_update_held_mario_pos(s32 run, UNUSED struct GraphNode *node, void *mtx) {
+     if (run == TRUE) {
+         Mat4 sp20;
+         struct Object *obj = (struct Object *) gCurGraphNodeObject;
+diff --git a/src/game/behaviors/snufit.inc.c b/src/game/behaviors/snufit.inc.c
+index a66cb30..f946acd 100644
+--- a/src/game/behaviors/snufit.inc.c
++++ b/src/game/behaviors/snufit.inc.c
+@@ -34,7 +34,7 @@ struct ObjectHitbox sSnufitBulletHitbox = {
+  * This geo function shifts snufit's mask when it shrinks down,
+  * since the parts move independently.
+  */
+-Gfx *geo_snufit_move_mask(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_snufit_move_mask(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     if (callContext == GEO_CONTEXT_RENDER) {
+         struct Object *obj = (struct Object *) gCurGraphNodeObject;
+         struct GraphNodeTranslationRotation *transNode
+@@ -51,7 +51,7 @@ Gfx *geo_snufit_move_mask(s32 callContext, struct GraphNode *node, UNUSED Mat4 *
+ /**
+  * This function scales the body of snufit, which needs done seperately from its mask.
+  */
+-Gfx *geo_snufit_scale_body(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_snufit_scale_body(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     if (callContext == GEO_CONTEXT_RENDER) {
+         struct Object *obj = (struct Object *) gCurGraphNodeObject;
+         struct GraphNodeScale *scaleNode = (struct GraphNodeScale *) node->next;
+diff --git a/src/game/behaviors/tuxie.inc.c b/src/game/behaviors/tuxie.inc.c
+index 058b45f..dc9d9f7 100644
+--- a/src/game/behaviors/tuxie.inc.c
++++ b/src/game/behaviors/tuxie.inc.c
+@@ -327,7 +327,7 @@ void bhv_small_penguin_loop(void) {
+ /** Geo switch logic for Tuxie's mother's eyes. Cases 0-4. Interestingly, case
+  * 4 is unused, and is the eye state seen in Shoshinkai 1995 footage.
+  */
+-Gfx *geo_switch_tuxie_mother_eyes(s32 run, struct GraphNode *node, UNUSED Mat4 *mtx) {
++Gfx *geo_switch_tuxie_mother_eyes(s32 run, struct GraphNode *node, UNUSED void *mtx) {
+     if (run == TRUE) {
+         struct Object *obj = (struct Object *) gCurGraphNodeObject;
+         struct GraphNodeSwitchCase *switchCase = (struct GraphNodeSwitchCase *) node;
+diff --git a/src/game/behaviors/ukiki.inc.c b/src/game/behaviors/ukiki.inc.c
+index 831b4a1..c843901 100644
+--- a/src/game/behaviors/ukiki.inc.c
++++ b/src/game/behaviors/ukiki.inc.c
+@@ -37,7 +37,7 @@ s32 is_cap_ukiki_and_mario_has_normal_cap_on_head(void) {
+ /**
+  * Unused copy of geo_update_projectile_pos_from_parent. Perhaps a copy paste mistake.
+  */
+-Gfx *geo_update_projectile_pos_from_parent_copy(s32 run,UNUSED struct GraphNode *node, Mat4 mtx) {
++Gfx *geo_update_projectile_pos_from_parent_copy(s32 run,UNUSED struct GraphNode *node, void *mtx) {
+     if (run == TRUE) {
+         Mat4 mtx2;
+         struct Object *obj = (struct Object *) gCurGraphNodeObject; // TODO: change global type to Object pointer
+diff --git a/src/game/geo_misc.c b/src/game/geo_misc.c
+index 7c34157..bf62c31 100644
+--- a/src/game/geo_misc.c
++++ b/src/game/geo_misc.c
+@@ -79,7 +79,7 @@ s16 round_float(f32 num) {
+  * Create a display list for the light in the castle lobby that shows the
+  * player where to look to enter Tower of the Wing Cap.
+  */
+-Gfx *geo_exec_inside_castle_light(s32 callContext, struct GraphNode *node, UNUSED f32 mtx[4][4]) {
++Gfx *geo_exec_inside_castle_light(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     s32 flags;
+     struct GraphNodeGenerated *generatedNode;
+     Gfx *displayListHead = NULL;
+@@ -111,7 +111,7 @@ Gfx *geo_exec_inside_castle_light(s32 callContext, struct GraphNode *node, UNUSE
+  * Update static timer variables that control the flying carpets' ripple effect.
+  */
+ Gfx *geo_exec_flying_carpet_timer_update(s32 callContext, UNUSED struct GraphNode *node,
+-                                         UNUSED f32 mtx[4][4]) {
++                                         UNUSED void *mtx) {
+     if (callContext != GEO_CONTEXT_RENDER) {
+         sFlyingCarpetRippleTimer = 0;
+         sPrevAreaTimer = gAreaUpdateCounter - 1;
+@@ -131,7 +131,7 @@ Gfx *geo_exec_flying_carpet_timer_update(s32 callContext, UNUSED struct GraphNod
+ /**
+  * Create a display list for a flying carpet with dynamic ripples.
+  */
+-Gfx *geo_exec_flying_carpet_create(s32 callContext, struct GraphNode *node, UNUSED f32 mtx[4][4]) {
++Gfx *geo_exec_flying_carpet_create(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     s16 n, row, col, x, y, z, tx, ty;
+     Vtx *verts;
+     struct GraphNodeGenerated *generatedNode = (struct GraphNodeGenerated *) node;
+@@ -194,7 +194,7 @@ Gfx *geo_exec_flying_carpet_create(s32 callContext, struct GraphNode *node, UNUS
+ /**
+  * Create a display list for the end screen with Peach's delicious cake.
+  */
+-Gfx *geo_exec_cake_end_screen(s32 callContext, struct GraphNode *node, UNUSED f32 mtx[4][4]) {
++Gfx *geo_exec_cake_end_screen(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     struct GraphNodeGenerated *generatedNode = (struct GraphNodeGenerated *) node;
+     Gfx *displayList = NULL;
+     Gfx *displayListHead = NULL;
+diff --git a/src/game/geo_misc.h b/src/game/geo_misc.h
+index c43b430..8c66ab3 100644
+--- a/src/game/geo_misc.h
++++ b/src/game/geo_misc.h
+@@ -22,10 +22,10 @@ extern void make_vertex(
+ );
+ #endif
+ extern s16 round_float(f32);
+-extern Gfx *geo_exec_inside_castle_light(s32 callContext, struct GraphNode *node, UNUSED f32 mtx[4][4]);
+-extern Gfx *geo_exec_flying_carpet_timer_update(s32 callContext, struct GraphNode *node, UNUSED f32 mtx[4][4]);
+-extern Gfx *geo_exec_flying_carpet_create(s32 callContext, struct GraphNode *node, UNUSED f32 mtx[4][4]);
+-extern Gfx *geo_exec_cake_end_screen(s32 callContext, struct GraphNode *node, UNUSED f32 mtx[4][4]);
++extern Gfx *geo_exec_inside_castle_light(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++extern Gfx *geo_exec_flying_carpet_timer_update(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++extern Gfx *geo_exec_flying_carpet_create(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++extern Gfx *geo_exec_cake_end_screen(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
+ 
+ #define gLoadBlockTexture(dl, width, height, format, image)                                                  \
+ {                                                                                                            \
+diff --git a/src/game/level_geo.c b/src/game/level_geo.c
+index 1fc4b88..bb8d44e 100644
+--- a/src/game/level_geo.c
++++ b/src/game/level_geo.c
+@@ -13,7 +13,7 @@
+  * Geo function that generates a displaylist for environment effects such as
+  * snow or jet stream bubbles.
+  */
+-Gfx *geo_envfx_main(s32 callContext, struct GraphNode *node, Mat4 mtxf) {
++Gfx *geo_envfx_main(s32 callContext, struct GraphNode *node, void *mtxf) {
+     Vec3s marioPos;
+     Vec3s camFrom;
+     Vec3s camTo;
+@@ -59,7 +59,7 @@ Gfx *geo_envfx_main(s32 callContext, struct GraphNode *node, Mat4 mtxf) {
+  * Geo function that generates a displaylist for the skybox. Can be assigned
+  * as the function of a GraphNodeBackground.
+  */
+-Gfx *geo_skybox_main(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx) {
++Gfx *geo_skybox_main(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     Gfx *gfx = NULL;
+     struct GraphNodeBackground *backgroundNode = (struct GraphNodeBackground *) node;
+ 
+diff --git a/src/game/level_geo.h b/src/game/level_geo.h
+index e4b4016..32f3832 100644
+--- a/src/game/level_geo.h
++++ b/src/game/level_geo.h
+@@ -4,7 +4,7 @@
+ #include <PR/ultratypes.h>
+ #include <PR/gbi.h>
+ 
+-Gfx *geo_envfx_main(s32 callContext, struct GraphNode *node, Mat4 mtxf);
+-Gfx *geo_skybox_main(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx);
++Gfx *geo_envfx_main(s32 callContext, struct GraphNode *node, void *mtxf);
++Gfx *geo_skybox_main(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
+ 
+ #endif // LEVEL_GEO_H
+diff --git a/src/game/mario_misc.c b/src/game/mario_misc.c
+index 92641df..c37bd03 100644
+--- a/src/game/mario_misc.c
++++ b/src/game/mario_misc.c
+@@ -82,7 +82,7 @@ struct GraphNodeObject gMirrorMario;  // copy of Mario's geo node for drawing mi
+ /**
+  * Geo node script that draws Mario's head on the title screen.
+  */
+-Gfx *geo_draw_mario_head_goddard(s32 callContext, struct GraphNode *node, Mat4 *c) {
++Gfx *geo_draw_mario_head_goddard(s32 callContext, struct GraphNode *node, void *c) {
+     Gfx *gfx = NULL;
+     s16 sfx = 0;
+     struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
+@@ -321,7 +321,7 @@ static Gfx *make_gfx_mario_alpha(struct GraphNodeGenerated *node, s16 alpha) {
+ /**
+  * Sets the correct blend mode and color for mirror Mario.
+  */
+-Gfx *geo_mirror_mario_set_alpha(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_mirror_mario_set_alpha(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     UNUSED u8 filler1[4];
+     Gfx *gfx = NULL;
+     struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
+@@ -341,7 +341,7 @@ Gfx *geo_mirror_mario_set_alpha(s32 callContext, struct GraphNode *node, UNUSED
+  * If Mario is standing still, he is always high poly. If he is running,
+  * his level of detail depends on the distance to the camera.
+  */
+-Gfx *geo_switch_mario_stand_run(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx) {
++Gfx *geo_switch_mario_stand_run(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     struct GraphNodeSwitchCase *switchCase = (struct GraphNodeSwitchCase *) node;
+     struct MarioBodyState *bodyState = &gBodyStates[switchCase->numCases];
+ 
+@@ -355,7 +355,7 @@ Gfx *geo_switch_mario_stand_run(s32 callContext, struct GraphNode *node, UNUSED
+ /**
+  * Geo node script that makes Mario blink
+  */
+-Gfx *geo_switch_mario_eyes(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_switch_mario_eyes(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     struct GraphNodeSwitchCase *switchCase = (struct GraphNodeSwitchCase *) node;
+     struct MarioBodyState *bodyState = &gBodyStates[switchCase->numCases];
+     s16 blinkFrame;
+@@ -378,7 +378,7 @@ Gfx *geo_switch_mario_eyes(s32 callContext, struct GraphNode *node, UNUSED Mat4
+ /**
+  * Makes Mario's upper body tilt depending on the rotation stored in his bodyState
+  */
+-Gfx *geo_mario_tilt_torso(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_mario_tilt_torso(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
+     struct MarioBodyState *bodyState = &gBodyStates[asGenerated->parameter];
+     s32 action = bodyState->action;
+@@ -400,7 +400,7 @@ Gfx *geo_mario_tilt_torso(s32 callContext, struct GraphNode *node, UNUSED Mat4 *
+ /**
+  * Makes Mario's head rotate with the camera angle when in C-up mode
+  */
+-Gfx *geo_mario_head_rotation(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_mario_head_rotation(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
+     struct MarioBodyState *bodyState = &gBodyStates[asGenerated->parameter];
+     s32 action = bodyState->action;
+@@ -428,7 +428,7 @@ Gfx *geo_mario_head_rotation(s32 callContext, struct GraphNode *node, UNUSED Mat
+  * Switch between hand models.
+  * Possible options are described in the MarioHandGSCId enum.
+  */
+-Gfx *geo_switch_mario_hand(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_switch_mario_hand(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     struct GraphNodeSwitchCase *switchCase = (struct GraphNodeSwitchCase *) node;
+     struct MarioBodyState *bodyState = &gBodyStates[0];
+ 
+@@ -457,7 +457,7 @@ Gfx *geo_switch_mario_hand(s32 callContext, struct GraphNode *node, UNUSED Mat4
+  * ! Since the animation gets updated in GEO_CONTEXT_RENDER, drawing Mario multiple times
+  * (such as in the mirror room) results in a faster and desynced punch / kick animation.
+  */
+-Gfx *geo_mario_hand_foot_scaler(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_mario_hand_foot_scaler(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     static s16 sMarioAttackAnimCounter = 0;
+     struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
+     struct GraphNodeScale *scaleNode = (struct GraphNodeScale *) node->next;
+@@ -481,7 +481,7 @@ Gfx *geo_mario_hand_foot_scaler(s32 callContext, struct GraphNode *node, UNUSED
+ /**
+  * Switch between normal cap, wing cap, vanish cap and metal cap.
+  */
+-Gfx *geo_switch_mario_cap_effect(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_switch_mario_cap_effect(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     struct GraphNodeSwitchCase *switchCase = (struct GraphNodeSwitchCase *) node;
+     struct MarioBodyState *bodyState = &gBodyStates[switchCase->numCases];
+ 
+@@ -495,7 +495,7 @@ Gfx *geo_switch_mario_cap_effect(s32 callContext, struct GraphNode *node, UNUSED
+  * Determine whether Mario's head is drawn with or without a cap on.
+  * Also sets the visibility of the wing cap wings on or off.
+  */
+-Gfx *geo_switch_mario_cap_on_off(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_switch_mario_cap_on_off(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     struct GraphNode *next = node->next;
+     struct GraphNodeSwitchCase *switchCase = (struct GraphNodeSwitchCase *) node;
+     struct MarioBodyState *bodyState = &gBodyStates[switchCase->numCases];
+@@ -520,7 +520,7 @@ Gfx *geo_switch_mario_cap_on_off(s32 callContext, struct GraphNode *node, UNUSED
+  * Geo node script that makes the wings on Mario's wing cap flap.
+  * Should be placed before a rotation node.
+  */
+-Gfx *geo_mario_rotate_wing_cap_wings(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_mario_rotate_wing_cap_wings(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     s16 rotX;
+     struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
+ 
+@@ -544,7 +544,7 @@ Gfx *geo_mario_rotate_wing_cap_wings(s32 callContext, struct GraphNode *node, UN
+ /**
+  * Geo node that updates the held object node and the HOLP.
+  */
+-Gfx *geo_switch_mario_hand_grab_pos(s32 callContext, struct GraphNode *b, Mat4 *mtx) {
++Gfx *geo_switch_mario_hand_grab_pos(s32 callContext, struct GraphNode *b, void *mtx) {
+     struct GraphNodeHeldObject *asHeldObj = (struct GraphNodeHeldObject *) b;
+     Mat4 *curTransform = mtx;
+     struct MarioState *marioState = &gMarioStates[asHeldObj->playerIndex];
+@@ -586,7 +586,7 @@ Gfx *geo_switch_mario_hand_grab_pos(s32 callContext, struct GraphNode *b, Mat4 *
+  * Geo node that creates a clone of Mario's geo node and updates it to becomes
+  * a mirror image of the player.
+  */
+-Gfx *geo_render_mirror_mario(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_render_mirror_mario(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     f32 mirroredX;
+     struct Object *mario = gMarioStates[0].marioObj;
+ 
+@@ -627,7 +627,7 @@ Gfx *geo_render_mirror_mario(s32 callContext, struct GraphNode *node, UNUSED Mat
+  * Since Mirror Mario has an x scale of -1, the mesh becomes inside out.
+  * This node corrects that by changing the culling mode accordingly.
+  */
+-Gfx *geo_mirror_mario_backface_culling(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
++Gfx *geo_mirror_mario_backface_culling(s32 callContext, struct GraphNode *node, UNUSED void *c) {
+     struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
+     Gfx *gfx = NULL;
+ 
+diff --git a/src/game/mario_misc.h b/src/game/mario_misc.h
+index 25c0cab..893b434 100644
+--- a/src/game/mario_misc.h
++++ b/src/game/mario_misc.h
+@@ -9,23 +9,23 @@
+ extern struct GraphNodeObject gMirrorMario;
+ extern struct MarioBodyState gBodyStates[2];
+ 
+-Gfx *geo_draw_mario_head_goddard(s32 callContext, struct GraphNode *node, Mat4 *c);
++Gfx *geo_draw_mario_head_goddard(s32 callContext, struct GraphNode *node, void *c);
+ void bhv_toad_message_loop(void);
+ void bhv_toad_message_init(void);
+ void bhv_unlock_door_star_init(void);
+ void bhv_unlock_door_star_loop(void);
+-Gfx *geo_mirror_mario_set_alpha(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_switch_mario_stand_run(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx);
+-Gfx *geo_switch_mario_eyes(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_mario_tilt_torso(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_mario_head_rotation(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_switch_mario_hand(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_mario_hand_foot_scaler(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_switch_mario_cap_effect(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_switch_mario_cap_on_off(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_mario_rotate_wing_cap_wings(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_switch_mario_hand_grab_pos(s32 callContext, struct GraphNode *b, Mat4 *mtx);
+-Gfx *geo_render_mirror_mario(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
+-Gfx *geo_mirror_mario_backface_culling(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c);
++Gfx *geo_mirror_mario_set_alpha(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_switch_mario_stand_run(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++Gfx *geo_switch_mario_eyes(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_mario_tilt_torso(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_mario_head_rotation(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_switch_mario_hand(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_mario_hand_foot_scaler(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_switch_mario_cap_effect(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_switch_mario_cap_on_off(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_mario_rotate_wing_cap_wings(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_switch_mario_hand_grab_pos(s32 callContext, struct GraphNode *b, void *mtx);
++Gfx *geo_render_mirror_mario(s32 callContext, struct GraphNode *node, UNUSED void *c);
++Gfx *geo_mirror_mario_backface_culling(s32 callContext, struct GraphNode *node, UNUSED void *c);
+ 
+ #endif // MARIO_MISC_H
+diff --git a/src/game/moving_texture.c b/src/game/moving_texture.c
+index 86ffa2b..c64871f 100644
+--- a/src/game/moving_texture.c
++++ b/src/game/moving_texture.c
+@@ -301,7 +301,7 @@ struct MovtexObject gMovtexColored2[] = {
+  * Sets the initial water level in Wet-Dry World based on how high Mario
+  * jumped into the painting.
+  */
+-Gfx *geo_wdw_set_initial_water_level(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_wdw_set_initial_water_level(s32 callContext, UNUSED struct GraphNode *node, UNUSED void *mtx) {
+     s32 i;
+     UNUSED u8 unused[] = { 1, 0, 4, 0, 7, 0, 10, 0 };
+     s16 wdwWaterHeight;
+@@ -331,7 +331,7 @@ Gfx *geo_wdw_set_initial_water_level(s32 callContext, UNUSED struct GraphNode *n
+  * Textures update when gMovtexCounterPrev != gMovtexCounter.
+  * This ensures water / sand flow stops when the game pauses.
+  */
+-Gfx *geo_movtex_pause_control(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_movtex_pause_control(s32 callContext, UNUSED struct GraphNode *node, UNUSED void *mtx) {
+     if (callContext != GEO_CONTEXT_RENDER) {
+         gMovtexCounterPrev = gAreaUpdateCounter - 1;
+         gMovtexCounter = gAreaUpdateCounter;
+@@ -619,7 +619,7 @@ void movtex_change_texture_format(u32 quadCollectionId, Gfx **gfx) {
+  * of the corresponding water region. The node's parameter determines which quad
+  * collection is drawn, see moving_texture.h.
+  */
+-Gfx *geo_movtex_draw_water_regions(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_movtex_draw_water_regions(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     Gfx *gfxHead = NULL;
+     Gfx *gfx = NULL;
+     Gfx *subList;
+@@ -831,7 +831,7 @@ Gfx *movtex_gen_list(s16 *movtexVerts, struct MovtexObject *movtexList, s8 attrL
+ /**
+  * Function for a geo node that draws a MovtexObject in the gMovtexNonColored list.
+  */
+-Gfx *geo_movtex_draw_nocolor(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_movtex_draw_nocolor(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     s32 i;
+     s16 *movtexVerts;
+     struct GraphNodeGenerated *asGenerated;
+@@ -859,7 +859,7 @@ Gfx *geo_movtex_draw_nocolor(s32 callContext, struct GraphNode *node, UNUSED Mat
+ /**
+  * Function for a geo node that draws a MovtexObject in the gMovtexColored list.
+  */
+-Gfx *geo_movtex_draw_colored(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_movtex_draw_colored(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     s32 i;
+     s16 *movtexVerts;
+     struct GraphNodeGenerated *asGenerated;
+@@ -890,7 +890,7 @@ Gfx *geo_movtex_draw_colored(s32 callContext, struct GraphNode *node, UNUSED Mat
+  * instances (like TTC treadmills) so you don't want the animation speed to
+  * increase the more instances there are.
+  */
+-Gfx *geo_movtex_draw_colored_no_update(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_movtex_draw_colored_no_update(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     s32 i;
+     s16 *movtexVerts;
+     struct GraphNodeGenerated *asGenerated;
+@@ -917,7 +917,7 @@ Gfx *geo_movtex_draw_colored_no_update(s32 callContext, struct GraphNode *node,
+  * Exact copy of geo_movtex_draw_colored_no_update, but now using the gMovtexColored2 array.
+  * Used for the sand pits in SSL, both outside and inside the pyramid.
+  */
+-Gfx *geo_movtex_draw_colored_2_no_update(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_movtex_draw_colored_2_no_update(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     s32 i;
+     s16 *movtexVerts;
+     struct GraphNodeGenerated *asGenerated;
+@@ -952,7 +952,7 @@ Gfx *geo_movtex_draw_colored_2_no_update(s32 callContext, struct GraphNode *node
+  * model to update multiple times.
+  * Note that the final TTC only has one big treadmill though.
+  */
+-Gfx *geo_movtex_update_horizontal(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_movtex_update_horizontal(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     void *movtexVerts;
+ 
+     if (callContext == GEO_CONTEXT_RENDER) {
+diff --git a/src/game/moving_texture.h b/src/game/moving_texture.h
+index 05858a9..ca79da0 100644
+--- a/src/game/moving_texture.h
++++ b/src/game/moving_texture.h
+@@ -110,14 +110,14 @@ extern f32 gPaintingMarioYEntry;
+ #define MOVTEX_TREADMILL_BIG         (0 | MOVTEX_AREA_TTC)
+ #define MOVTEX_TREADMILL_SMALL       (1 | MOVTEX_AREA_TTC)
+ 
+-Gfx *geo_wdw_set_initial_water_level(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 mtx);
+-Gfx *geo_movtex_pause_control(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 mtx);
+-Gfx *geo_movtex_draw_water_regions(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx);
+-Gfx *geo_movtex_draw_nocolor(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx);
+-Gfx *geo_movtex_draw_colored(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx);
+-Gfx *geo_movtex_draw_colored_no_update(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx);
+-Gfx *geo_movtex_draw_colored_2_no_update(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx);
+-Gfx *geo_movtex_update_horizontal(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx);
+-Gfx *geo_movtex_draw_colored_no_update(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx);
++Gfx *geo_wdw_set_initial_water_level(s32 callContext, UNUSED struct GraphNode *node, UNUSED void *mtx);
++Gfx *geo_movtex_pause_control(s32 callContext, UNUSED struct GraphNode *node, UNUSED void *mtx);
++Gfx *geo_movtex_draw_water_regions(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++Gfx *geo_movtex_draw_nocolor(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++Gfx *geo_movtex_draw_colored(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++Gfx *geo_movtex_draw_colored_no_update(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++Gfx *geo_movtex_draw_colored_2_no_update(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++Gfx *geo_movtex_update_horizontal(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++Gfx *geo_movtex_draw_colored_no_update(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
+ 
+ #endif // MOVING_TEXTURE_H
+diff --git a/src/game/obj_behaviors.c b/src/game/obj_behaviors.c
+index d2a45c9..51aa41c 100644
+--- a/src/game/obj_behaviors.c
++++ b/src/game/obj_behaviors.c
+@@ -85,7 +85,7 @@ void set_yoshi_as_not_dead(void) {
+  * of the opacity of an object to something else. Perhaps like, giving a parent object the same
+  * opacity?
+  */
+-Gfx UNUSED *geo_obj_transparency_something(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx) {
++Gfx UNUSED *geo_obj_transparency_something(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     Gfx *gfxHead;
+     Gfx *gfx;
+     struct Object *heldObject;
+diff --git a/src/game/object_helpers.c b/src/game/object_helpers.c
+index 54cf24f..05ba372 100644
+--- a/src/game/object_helpers.c
++++ b/src/game/object_helpers.c
+@@ -35,7 +35,7 @@ static s32 clear_move_flag(u32 *, s32);
+ 
+ #define o gCurrentObject
+ 
+-Gfx *geo_update_projectile_pos_from_parent(s32 callContext, UNUSED struct GraphNode *node, Mat4 mtx) {
++Gfx *geo_update_projectile_pos_from_parent(s32 callContext, UNUSED struct GraphNode *node, void *mtx) {
+     if (callContext == GEO_CONTEXT_RENDER) {
+         Mat4 sp20;
+         struct Object *obj = (struct Object *) gCurGraphNodeObject; // TODO: change global type to Object pointer
+@@ -2492,7 +2492,7 @@ s32 cur_obj_hide_if_mario_far_away_y(f32 distY) {
+     }
+ }
+ 
+-Gfx *geo_offset_klepto_held_object(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_offset_klepto_held_object(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     if (callContext == GEO_CONTEXT_RENDER) {
+         ((struct GraphNodeTranslationRotation *) node->next)->translation[0] = 300;
+         ((struct GraphNodeTranslationRotation *) node->next)->translation[1] = 300;
+@@ -2502,7 +2502,7 @@ Gfx *geo_offset_klepto_held_object(s32 callContext, struct GraphNode *node, UNUS
+     return NULL;
+ }
+ 
+-Gfx *geo_offset_klepto_debug(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_offset_klepto_debug(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     if (callContext == GEO_CONTEXT_RENDER) {
+         ((struct GraphNodeTranslationRotation *) node->next)->translation[0] = gDebugInfo[DEBUG_PAGE_EFFECTINFO][0];
+         ((struct GraphNodeTranslationRotation *) node->next)->translation[1] = gDebugInfo[DEBUG_PAGE_EFFECTINFO][1];
+diff --git a/src/game/object_helpers.h b/src/game/object_helpers.h
+index 187468a..3eae101 100644
+--- a/src/game/object_helpers.h
++++ b/src/game/object_helpers.h
+@@ -63,7 +63,7 @@ struct SpawnParticlesInfo {
+     /*0x10*/ f32 sizeRange;
+ };
+ 
+-Gfx *geo_update_projectile_pos_from_parent(s32 callContext, UNUSED struct GraphNode *node, Mat4 mtx);
++Gfx *geo_update_projectile_pos_from_parent(s32 callContext, UNUSED struct GraphNode *node, void *mtx);
+ Gfx *geo_update_layer_transparency(s32 callContext, struct GraphNode *node, UNUSED void *context);
+ #ifdef AVOID_UB
+ Gfx *geo_switch_anim_state(s32 callContext, struct GraphNode *node, UNUSED void *context);
+@@ -251,8 +251,8 @@ void obj_explode_and_spawn_coins(f32 mistParticleSize, s32 sp1C);
+ void obj_set_collision_data(struct Object *obj, const void *segAddr);
+ void cur_obj_if_hit_wall_bounce_away(void);
+ s32 cur_obj_hide_if_mario_far_away_y(f32 distY);
+-Gfx *geo_offset_klepto_held_object(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx);
+-Gfx *geo_offset_klepto_debug(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx);
++Gfx *geo_offset_klepto_held_object(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
++Gfx *geo_offset_klepto_debug(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
+ s32 obj_is_hidden(struct Object *obj);
+ void enable_time_stop(void);
+ void disable_time_stop(void);
+diff --git a/src/game/paintings.c b/src/game/paintings.c
+index 08706d9..32f20f8 100644
+--- a/src/game/paintings.c
++++ b/src/game/paintings.c
+@@ -1265,7 +1265,7 @@ Gfx *geo_painting_draw(s32 callContext, struct GraphNode *node, UNUSED void *con
+ /**
+  * Update the painting system's local copy of Mario's current floor and position.
+  */
+-Gfx *geo_painting_update(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 c) {
++Gfx *geo_painting_update(s32 callContext, UNUSED struct GraphNode *node, UNUSED void *c) {
+     struct Surface *surface;
+ 
+     // Reset the update counter
+diff --git a/src/game/paintings.h b/src/game/paintings.h
+index 10fcd81..3fc2883 100644
+--- a/src/game/paintings.h
++++ b/src/game/paintings.h
+@@ -135,6 +135,6 @@ extern struct Painting *gRipplingPainting;
+ extern s8 gDDDPaintingStatus;
+ 
+ Gfx *geo_painting_draw(s32 callContext, struct GraphNode *node, UNUSED void *context);
+-Gfx *geo_painting_update(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 c);
++Gfx *geo_painting_update(s32 callContext, UNUSED struct GraphNode *node, UNUSED void *c);
+ 
+ #endif // PAINTINGS_H
+diff --git a/src/game/screen_transition.c b/src/game/screen_transition.c
+index b9fa99b..836f0eb 100644
+--- a/src/game/screen_transition.c
++++ b/src/game/screen_transition.c
+@@ -291,7 +291,7 @@ Gfx *render_cannon_circle_base(void) {
+     return dlist;
+ }
+ 
+-Gfx *geo_cannon_circle_base(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_cannon_circle_base(s32 callContext, struct GraphNode *node, UNUSED void *mtx) {
+     struct GraphNodeGenerated *graphNode = (struct GraphNodeGenerated *) node;
+     Gfx *dlist = NULL;
+ 
+diff --git a/src/game/screen_transition.h b/src/game/screen_transition.h
+index 43fa051..e5e7366 100644
+--- a/src/game/screen_transition.h
++++ b/src/game/screen_transition.h
+@@ -20,6 +20,6 @@ enum TextureTransitionType {
+ };
+ 
+ s32 render_screen_transition(s8 fadeTimer, s8 transType, u8 transTime, struct WarpTransitionData *transData);
+-Gfx *geo_cannon_circle_base(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtx);
++Gfx *geo_cannon_circle_base(s32 callContext, struct GraphNode *node, UNUSED void *mtx);
+ 
+ #endif // SCREEN_TRANSITION_H
+diff --git a/src/menu/file_select.c b/src/menu/file_select.c
+index f06a09c..9773935 100644
+--- a/src/menu/file_select.c
++++ b/src/menu/file_select.c
+@@ -3112,7 +3112,7 @@ static void print_file_select_strings(void) {
+ /**
+  * Geo function that prints file select strings and the cursor.
+  */
+-Gfx *geo_file_select_strings_and_menu_cursor(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 mtx) {
++Gfx *geo_file_select_strings_and_menu_cursor(s32 callContext, UNUSED struct GraphNode *node, UNUSED void *mtx) {
+     if (callContext == GEO_CONTEXT_RENDER) {
+         print_file_select_strings();
+         print_menu_cursor();
+diff --git a/src/menu/file_select.h b/src/menu/file_select.h
+index d4d75b6..37bf6c8 100644
+--- a/src/menu/file_select.h
++++ b/src/menu/file_select.h
+@@ -133,7 +133,7 @@ void bhv_menu_button_init(void);
+ void bhv_menu_button_loop(void);
+ void bhv_menu_button_manager_init(void);
+ void bhv_menu_button_manager_loop(void);
+-Gfx *geo_file_select_strings_and_menu_cursor(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 mtx);
++Gfx *geo_file_select_strings_and_menu_cursor(s32 callContext, UNUSED struct GraphNode *node, UNUSED void *mtx);
+ s32 lvl_init_menu_values_and_cursor_pos(UNUSED s32 arg, UNUSED s32 unused);
+ s32 lvl_update_obj_and_load_file_selected(UNUSED s32 arg, UNUSED s32 unused);
+ 
