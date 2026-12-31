@@ -1,10 +1,10 @@
-(* WalkDone.v -- the walking 1-Up's whole update, from the invariant alone: its height at the start is ObjWorld.sink_at's. *)
+(* WalkDone.v -- the walking 1-Up's and the pole 1-Up's whole updates keep the invariant; the height each needs at the start is ObjWorld.sink_at's. *)
 From Coq Require Import ZArith Lia List Bool Reals Lra.
 From compcert Require Import Coqlib Integers Floats Values AST Clight Memory Globalenvs.
 From SM64.Generated Require object_list_processor level_update mario behavior_data.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require Import HeightFloatSteps FloorBound PoleFloat.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLists NonTerWalk TurnRow ClearKeep FpuFloor ChildLow MoveCalc WalkTurn WalkNat.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjFamily ObjLists NonTerWalk TurnRow ClearKeep FpuFloor ChildLow MoveCalc WalkTurn WalkNat UpTurn PoleUp.
 Import ListNotations.
 Local Open Scope Z_scope.
 Notation WK := behavior_data._bhv1UpWalking.
@@ -43,5 +43,16 @@ Theorem walk_turn : TurnRow.at_syms lp (fun pool la => forall L k m m', In L Obj
 Proof using All.
   refine (WalkNat.walk_turn lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq _). intros pool la Hp Hl L k m _ F T.
   refine (y_low WK WalkTurn.wk_sink WalkTurn.wk_ne _ pool la Hp Hl L k m F T). intros E. vm_compute in E. discriminate E.
+Qed.
+Notation PK := behavior_data._bhvHidden1UpInPole.
+Theorem pole_turn : TurnRow.at_syms lp (fun pool la => forall L k m m', In L ObjLists.nt_rings -> NonTerWalk.FS lp bm bc oc0 SafeB pool la (NonTerWalk.si L) m ->
+  NonTerWalk.at_turn lp pool la m L k PK -> NonTerWalk.cou lp m m' ->
+  @ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off m' /\ exists rs, ObjWorld.rings m' pool la = Some rs /\ In k (nth L rs [])).
+Proof using All.
+  refine (PoleUp.pole_turn lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq _). intros pool la Hp Hl L k m _ F T.
+  refine (y_low PK _ _ _ pool la Hp Hl L k m F T).
+  - apply ObjFamily.memi_in. vm_compute. reflexivity.
+  - intros E. vm_compute in E. discriminate E.
+  - intros E. vm_compute in E. discriminate E.
 Qed.
 End D.

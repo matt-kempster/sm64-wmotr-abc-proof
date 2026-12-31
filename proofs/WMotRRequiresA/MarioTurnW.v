@@ -208,10 +208,11 @@ Proof. vm_compute. reflexivity. Qed.
 Theorem turns_nt_of : mario_dry -> turns_other -> TurnRow.turns_nt lp bm bc oc0 SafeB.
 Proof using All.
   intros Dry Oth pool la Hp Hl L k id m m' HL Hi F T C. destruct (in_dec Pos.eq_dec id MarioDryRow.done_turns) as [D | N]; [ | exact (Oth pool la Hp Hl L k id m m' HL Hi N F T C) ].
-  destruct D as [<- | [<- | [<- | [<- | [<- | []]]]]]; [ | exact (SplashTurn.splash_turn_nt lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C)
+  destruct D as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]; [ | exact (SplashTurn.splash_turn_nt lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C)
     | exact (BuddyRow.buddy_turn_nt lp H12 (SqrtIeee.sqrtf_ieee_value SV) Hsq bm bc oc0 SafeB Hsyms Hbm Hbc pool la Hp Hl L k m m' HL F T C)
     | exact (SpawnerTurn.spawner_turn_nt lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C)
-    | exact (WalkDone.walk_turn lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C) ].
+    | exact (WalkDone.walk_turn lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C)
+    | exact (WalkDone.pole_turn lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C) ].
   pose proof (proj1 (forallb_forall _ _) mario_ring L HL) as Q. cbv beta in Q. destruct T as (T1 & T2 & T3 & T4).
   assert (E : existsb (Pos.eqb bhvM) (NonTerWalk.scripts L) = true) by (apply existsb_exists; exists bhvM; split; [ exact T3 | apply Pos.eqb_refl ]).
   rewrite E in Q. apply Nat.eqb_eq in Q. subst L. exact (mario_turn_nt Dry pool la Hp Hl k m m' F (conj T1 (conj T2 (conj T3 T4))) C).
