@@ -433,8 +433,179 @@ Proof using K_st.
   - split; [ exact I0 | split; [ exact O0 | ] ]. intros x. cbn. split; [ intros [H | H]; [ discriminate H | exact H ] | auto ].
   - destruct (iv_alloc _ _ _ _ _ A1 I0) as (I1 & Q1). destruct (IH I1) as (I2 & O2 & X2).
     { intros x b t H. rewrite PTree.gsspec in H. destruct (peq x id); [ injection H as <- <-; exact Q1 | exact (O0 x b t H) ]. }
-    split; [ exact I2 | split; [ exact O2 | ] ]. intros x. rewrite <- (X2 x). cbn [map fst D.memi]. rewrite PTree.gsspec. destruct (Pos.eqb_spec x id) as [-> | N].
-    + rewrite peq_true. split; intros _; [ right; eauto | left; reflexivity ].
-    + rewrite (peq_false _ _ _ _ N). cbn [orb]. tauto.
+    split; [ exact I2 | split; [ exact O2 | ] ]. intros x. rewrite <- (X2 x). cbn [map fst D.memi]. rewrite PTree.gsspec. destruct (Pos.eqb_spec x id) as [-> | N]; [ destruct (peq id id); [ | congruence ] | destruct (peq x id); [ congruence | ] ].
+    + split; intros _; [ right; eauto | left; reflexivity ].
+    + cbn [orb]. tauto.
 Qed.
+
+Lemma safe_ptr : forall a v b o, safe a = true -> vc a v -> v = Vptr b o -> SafeB b.
+Proof. intros a v b o S (P & _) E. specialize (P b o E). destruct a; try discriminate S; first [ destruct P; fail | exact P ]. Qed.
+Lemma sz_pos : forall ch, 0 < size_chunk ch.
+Proof. destruct ch; reflexivity. Qed.
+Lemma pr_oth : forall b z b' o, Hb b -> (SafeB b -> SafeB b') -> pr b z b' o.
+Proof. intros b z b' o (A & B & C & D) S. split; [ intros E; contradiction | split; [ intros E; contradiction | split; [ exact S | split; [ intros E; contradiction | split; intros E; contradiction ] ] ] ]. Qed.
+Lemma store_plain : forall A a ch m b z v m', plain A = true -> pc A b z -> (match A with AH => true | AS | AX => safe a | _ => false end) = true -> (forall b' o, v = Vptr b' o -> safe a = true -> SafeB b') ->
+  Mem.store ch m b (Ptrofs.unsigned z) v = Some m' -> Iv m -> Iv m'.
+Proof using All.
+  intros A a ch m b z v m' PA P S V St I0.
+  assert (Q : Hb b /\ (safe a = true \/ ~ SafeB b)) by (destruct A; try discriminate S; [ split; [ exact (sf_h b P) | auto ] | split; [ exact (proj1 P) | right; exact (proj2 P) ] | split; [ exact P | auto ] ]).
+  destruct Q as (HB & Q). refine (iv_store _ _ _ _ _ _ St (or_introl (proj1 HB)) _ I0). intros b' o E. apply (pr_oth _ _ _ _ HB). intros SB. destruct Q as [Q | Q]; [ exact (V b' o E Q) | contradiction ].
+Qed.
+Lemma assign_ok : forall e L T le m a1 a2 loc ofs bf v2 v m', EE L e -> TT T le -> Iv m -> store_ok L T a1 a2 = true ->
+  eval_lvalue ge e le m a1 loc ofs bf -> eval_expr ge e le m a2 v2 -> sem_cast v2 (typeof a2) (typeof a1) m = Some v -> assign_loc ge (typeof a1) m loc ofs bf v m' -> Iv m'.
+Proof using All.
+  intros e L T le m a1 a2 loc ofs bf v2 v m' HE HT I0 S Ev1 Ev2 C As. destruct (ex_ok e L T le m HE HT I0) as (X & Y).
+  destruct (Y _ _ _ _ Ev1) as (P & B & _). pose proof (X _ _ Ev2) as V2. pose proof (asty_ok _ _ _ _ _ _ C V2) as V. clear X Y Ev1 Ev2.
+  unfold store_ok, szc in S. destruct (access_mode (typeof a1)) as [ ch0 | | | ] eqn:AM; try discriminate S.
+  set (A := al L T a1) in *. clearbody A. set (a := asty (typeof a1) (ae L T a2)) in *.
+  assert (SV : forall b' o, v = Vptr b' o -> safe a = true -> SafeB b') by (intros b' o E SA; exact (safe_ptr a v b' o SA V E)).
+  assert (BB : plain A = true -> Iv m').
+  { intros PA. assert (S' : (match A with AH => true | AS | AX => safe a | _ => false end) = true) by (destruct A; try discriminate PA; exact S). clear S.
+    inv As.
+    - eapply (store_plain A a); try eassumption.
+    - congruence.
+    - match goal with K0 : store_bitfield _ _ _ _ _ _ _ _ _ _ |- _ => inv K0 end. match goal with K1 : Mem.storev _ _ _ _ = _ |- _ => refine (store_plain A a _ m loc _ _ m' PA P S' _ K1 I0) end. intros b' o E. discriminate E. }
+  destruct B as [-> | B]; [ | exact (BB B) ].
+  destruct A as [ z | z | | | | | | | ]; try exact (BB eq_refl); try discriminate S; clear BB.
+  - destruct P as (-> & ->). inv As; [ | congruence ].
+    match goal with K0 : access_mode _ = By_value chunk |- _ => rewrite AM in K0; injection K0 as -> end. match goal with K0 : Mem.storev _ _ _ _ = _ |- _ => rename K0 into St end. cbn [Mem.storev] in St.
+    destruct (Z.eqb_spec z 8) as [-> | N8].
+    + apply andb_prop in S as (S & Sd). apply andb_prop in S as (S1 & S2). destruct (cast32 _ _ _ _ _ S2 S1 C) as (-> & NU).
+      assert (chunk = Mint32) as -> by (destruct (typeof a1) as [ | [ | | | ] ? ? | | | | | | | ]; try discriminate S1; injection AM as <-; reflexivity).
+      refine (iv_store8 m v2 m' St _ I0). destruct V2 as (_ & D). destruct (ae L T a2); try discriminate Sd. destruct (D eq_refl) as [E | E]; [ contradiction | exact E ].
+    + apply andb_prop in S as (S & Z200). apply andb_prop in S as (S & Z0). apply andb_prop in S as (S & _). apply andb_prop in S as (SW & SR). apply Z.leb_le in Z200, Z0. rewrite forallb_forall in SW.
+      assert (U : Ptrofs.unsigned (Ptrofs.repr z) = z) by (apply Ptrofs.unsigned_repr; pose proof (sz_pos chunk); change Ptrofs.max_unsigned with 4294967295; lia). rewrite U in St.
+      assert (WW : forall w, In w W -> z + size_chunk chunk <= fst w \/ fst w + snd w <= z) by (intros w Hw; specialize (SW w Hw); apply orb_prop in SW as [Q | Q]; apply Z.leb_le in Q; auto).
+      refine (iv_store _ _ _ _ _ _ St (or_intror _) _ I0).
+      { intros w Hw. apply WW. unfold W. cbn [In] in *. tauto. }
+      intros b' o E. pose proof d_bg as (D1 & D2 & D3 & _). split; [ intros Q; contradiction | split; [ intros _ HR | split; [ intros Q; destruct (sf_h _ Q) as (Q' & _); destruct (Q' eq_refl) | split; [ intros _ -> | split; intros Q; contradiction ] ] ] ].
+      * apply (SV b' o E). apply orb_prop in SR as [SR | SR]; [ | exact SR ]. exfalso. apply negb_true_iff in SR. assert (existsb (Z.eqb z) SROOTS = true) by (apply existsb_exists; exists z; split; [ exact HR | apply Z.eqb_refl ]). congruence.
+      * exfalso. pose proof (sz_pos chunk). destruct (WW (160,4) ltac:(unfold W; cbn [In]; auto 10)) as [Q | Q]; cbn [fst snd] in Q; lia.
+  - destruct P as (-> & ->). inv As; [ | congruence ].
+    match goal with K0 : access_mode _ = By_value chunk |- _ => rewrite AM in K0; injection K0 as -> end. match goal with K0 : Mem.storev _ _ _ _ = _ |- _ => rename K0 into St end. cbn [Mem.storev] in St.
+    apply andb_prop in S as (S & Z200). apply andb_prop in S as (Z0 & S). apply Z.leb_le in Z200, Z0.
+    assert (U : Ptrofs.unsigned (Ptrofs.repr z) = z) by (apply Ptrofs.unsigned_repr; pose proof (sz_pos chunk); change Ptrofs.max_unsigned with 4294967295; lia). rewrite U in St.
+    pose proof d_bg as (D1 & D2 & D3 & D4 & D5 & D6). refine (iv_store _ _ _ _ _ _ St (or_introl (fun E => D2 (eq_sym E))) _ I0).
+    intros b' o E. split; [ intros Q; destruct (D4 (eq_sym Q)) | split; [ intros Q; destruct (D2 (eq_sym Q)) | split; [ intros Q; destruct (sf_h _ Q) as (_ & _ & Q' & _); destruct (Q' eq_refl) | split; [ intros Q; destruct (D2 (eq_sym Q)) | split; [ intros _ -> | intros Q; contradiction ] ] ] ] ].
+    exfalso. pose proof (sz_pos chunk). apply orb_prop in S as [Q | Q]; apply Z.leb_le in Q; lia.
+Qed.
+
+(* ---- runs ---- *)
+Section RUN.
+Notation evf := (eval_funcall function_entry2 ge).
+Variable RT : ident -> list av -> av.
+Variable ok : ident * list av -> Prop.
+Definition resolves (f : ident) (fd : Clight.fundef) : Prop := exists b, Genv.find_symbol ge f = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd.
+Definition rty (fd : Clight.fundef) : type := match type_of_fundef fd with Tfunction _ t _ => t | _ => Tvoid end.
+Definition rcl (t : type) (a : av) : av := if small t then AN else weak a.
+(* a contract of a function for the classes l of its arguments *)
+Definition FG (f : ident) (l : list av) (fd : Clight.fundef) : Prop := forall vs m t m' vr, evf m fd vs t m' vr -> Forall2 vc l vs -> Iv m -> Iv m' /\ vc (rcl (rty fd) (RT f l)) vr.
+(* a call that is allowed has a checked body or a contract *)
+Hypothesis Hok : forall f l, ok (f, l) -> forall fd, resolves f fd ->
+  (exists fn, fd = Internal fn /\ pb (ckf RT fn l (RT f l)) = [] /\ forall c, In c (cl (ckf RT fn l (RT f l))) -> ok c) \/ FG f l fd.
+Definition CR (r : res) : Prop := pb r = [] /\ forall c, In c (cl r) -> ok c.
+Lemma cr_app : forall a b, CR (app a b) -> CR a /\ CR b.
+Proof. intros a b (P & Q). cbn [app pb cl] in *. apply app_eq_nil in P as (P1 & P2). split; (split; [ assumption | intros c I0; apply Q; apply in_or_app; auto ]). Qed.
+Lemma app_cr : forall a b, CR a -> CR b -> CR (app a b).
+Proof. intros a b (P1 & Q1) (P2 & Q2). split; cbn [app pb cl]; [ rewrite P1, P2; reflexivity | intros c I0; apply in_app_or in I0 as [I0 | I0]; auto ]. Qed.
+Lemma ck_seq : forall L T r l, CR (ckl RT r L T l) -> CR (ck RT r L T (seq_of_labeled_statement l)).
+Proof. intros L T r. induction l as [ | c s l IH ]; intros H; [ exact H | ]. cbn [ckl] in H. apply cr_app in H as (A & B). exact (app_cr _ _ A (IH B)). Qed.
+Lemma ck_sel : forall L T r n l, CR (ckl RT r L T l) -> CR (ckl RT r L T (select_switch n l)).
+Proof.
+  intros L T r n l H. unfold select_switch.
+  assert (D : CR (ckl RT r L T (select_switch_default l))).
+  { induction l as [ | [c | ] s l IH ]; cbn [select_switch_default]; [ exact H | cbn [ckl] in H; apply cr_app in H as (_ & B); exact (IH B) | exact H ]. }
+  assert (C : forall l', select_switch_case n l = Some l' -> CR (ckl RT r L T l')).
+  { clear D. induction l as [ | [c | ] s l IH ]; intros l' E; cbn [select_switch_case] in E; [ discriminate E | | cbn [ckl] in H; apply cr_app in H as (_ & B); exact (IH B l' E) ].
+    destruct (zeq c n); [ injection E as <-; exact H | cbn [ckl] in H; apply cr_app in H as (_ & B); exact (IH B l' E) ]. }
+  destruct (select_switch_case n l) as [ l' | ]; [ exact (C l' eq_refl) | exact D ].
+Qed.
+Lemma chk_nil : forall b s, chkb b s = [] -> b = true.
+Proof. intros [ | ] s H; [ reflexivity | discriminate H ]. Qed.
+Lemma tt_set : forall T le x v, TT T le -> vc (gt T x) v -> TT T (PTree.set x v le).
+Proof. intros T le x v H V y w G. rewrite PTree.gsspec in G. destruct (peq y x) as [-> | N]; [ injection G as <-; exact V | exact (H y w G) ]. Qed.
+Lemma wid_ok : forall t a v, vc a v -> vc (wid t a) v.
+Proof.
+  intros t a v H. destruct t; try exact H. destruct a; try exact H.
+  - exact (le_ok AN AS v eq_refl H). - exact (le_ok AD AS v eq_refl H).
+Qed.
+Lemma args_ok : forall e L T le m, EE L e -> TT T le -> Iv m -> forall al ts vs, eval_exprlist ge e le m al ts vs ->
+  Forall2 vc (map (fun x => wid (fst x) (asty (fst x) (ae L T (snd x)))) (combine ts al)) vs.
+Proof using All.
+  intros e L T le m HE HT I0 al ts vs H. induction H; [ constructor | ]. cbn [combine map fst snd]. constructor; [ | assumption ].
+  apply wid_ok. eapply asty_ok; [ eassumption | ]. exact (proj1 (ex_ok e L T le m HE HT I0) _ _ ltac:(eassumption)).
+Qed.
+Lemma bind_ok : forall T ps l vs le0 le, les T ps l = true -> Forall2 vc l vs -> bind_parameter_temps ps vs le0 = Some le -> TT T le0 -> TT T le.
+Proof using All.
+  intros T. induction ps as [ | [x t] ps IH ]; intros [ | a l ] vs le0 le H F B H0; cbn [les] in H; try discriminate H; inv F; cbn [bind_parameter_temps] in B; [ injection B as <-; exact H0 | ].
+  apply andb_prop in H as (H1 & H2). eapply IH; [ exact H2 | eassumption | exact B | ]. apply tt_set; [ exact H0 | ]. eapply le_ok; [ exact H1 | assumption ].
+Qed.
+Lemma undef_ok : forall T l, TT T (create_undef_temps l).
+Proof.
+  intros T l x v. revert v. induction l as [ | [y t] l IH ]; intros v G; cbn [create_undef_temps] in G; [ rewrite PTree.gempty in G; discriminate G | ].
+  rewrite PTree.gsspec in G. destruct (peq x y); [ injection G as <-; apply undef_vc' | exact (IH v G) ].
+Qed.
+Lemma weak_ok : forall a v, vc a v -> vc (weak a) v.
+Proof. intros a v H. destruct a; try exact H. exact (le_ok AD AN v eq_refl H). Qed.
+Definition RO (r : av) (out : outcome) : Prop := forall v ty, out = Out_return (Some (v, ty)) -> vc r v.
+Definition PS (e : env) (le : temp_env) (m : mem) (s : statement) (t : trace) (le' : temp_env) (m' : mem) (out : outcome) : Prop :=
+  forall L T r, EE L e -> TT T le -> Iv m -> CR (ck RT r L T s) -> Iv m' /\ TT T le' /\ RO r out.
+Definition PF (m : mem) (fd : Clight.fundef) (vs : list val) (t : trace) (m' : mem) (vr : val) : Prop :=
+  forall f l, ok (f, l) -> resolves f fd -> Forall2 vc l vs -> Iv m -> Iv m' /\ vc (rcl (rty fd) (RT f l)) vr.
+Lemma ro_lp : forall r o o', out_break_or_return o o' -> RO r o -> RO r o'.
+Proof. intros r o o' H R. inv H; [ intros v ty E; discriminate E | exact R ]. Qed.
+Theorem run_ok : (forall e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> PS e le m s t le' m' out) /\
+  (forall m fd vs t m' vr, evf m fd vs t m' vr -> PF m fd vs t m' vr).
+Proof using All.
+  apply (exec_stmt_funcall_ind function_entry2 ge PS PF).
+  - intros e le m L T r HE HT I0 C. split; [ exact I0 | split; [ exact HT | discriminate ] ].
+  - intros e le m a1 a2 loc ofs bf v2 v m' E1 E2 Ca As L T r HE HT I0 (C & _). cbn [ck pb] in C. apply chk_nil in C.
+    split; [ exact (assign_ok e L T le m a1 a2 loc ofs bf v2 v m' HE HT I0 C E1 E2 Ca As) | split; [ exact HT | discriminate ] ].
+  - intros e le m id a v E1 L T r HE HT I0 (C & _). cbn [ck pb] in C. apply chk_nil in C.
+    split; [ exact I0 | split; [ | discriminate ] ]. apply tt_set; [ exact HT | ]. exact (le_ok _ _ _ C (proj1 (ex_ok e L T le m HE HT I0) _ _ E1)).
+  - intros e le m o a al tyargs tyres cc vf vargs fd t m' vres Cf E1 E2 Ff Ty Ev IH L T r HE HT I0 C.
+    destruct a as [ | | | | g tg | | | | | | | | | ]; try (destruct C as (C & _); discriminate C). destruct C as (C & Q). cbn [ck pb cl] in C, Q. apply chk_nil in C.
+    apply andb_prop in C as (C & Cx). apply andb_prop in C as (C1 & C2). apply negb_true_iff in C1. cbn [typeof] in *. destruct tg as [ | | | | | | ts tr cc' | | ]; try discriminate C2. cbn in Cf. injection Cf as -> -> ->.
+    assert (R : resolves g fd).
+    { pose proof (HE g) as X. rewrite C1 in X. inv E1. match goal with X1 : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv X1; [ congruence | ] end.
+      match goal with X1 : deref_loc _ _ _ _ _ _ |- _ => inv X1; try (match goal with X2 : access_mode _ = _ |- _ => discriminate X2 end) end. eexists; split; eassumption. }
+    destruct (IH g (args L T (Evar g (Tfunction tyargs tyres cc)) al) (Q _ (or_introl eq_refl)) R (args_ok e L T le m HE HT I0 al tyargs vargs E2) I0) as (I1 & V).
+    split; [ exact I1 | split; [ | discriminate ] ]. destruct o as [ x | ]; [ | exact HT ]. cbn [set_opttemp]. apply tt_set; [ exact HT | ]. refine (le_ok _ _ _ Cx _).
+    unfold rty in V. rewrite Ty in V. exact V.
+  - intros. intros L T r HE HT I0 (C & _). discriminate C.
+  - intros e le m s1 s2 t1 le1 m1 t2 le2 m2 out _ IH1 _ IH2 L T r HE HT I0 C. cbn [ck] in C. apply cr_app in C as (C1 & C2).
+    destruct (IH1 L T r HE HT I0 C1) as (I1 & T1 & _). exact (IH2 L T r HE T1 I1 C2).
+  - intros e le m s1 s2 t1 le1 m1 out _ IH1 _ L T r HE HT I0 C. cbn [ck] in C. apply cr_app in C as (C1 & C2). exact (IH1 L T r HE HT I0 C1).
+  - intros e le m a s1 s2 v1 b t le' m' out _ _ _ IH L T r HE HT I0 C. cbn [ck] in C. apply cr_app in C as (C1 & C2). destruct b; [ exact (IH L T r HE HT I0 C1) | exact (IH L T r HE HT I0 C2) ].
+  - intros e le m L T r HE HT I0 C. split; [ exact I0 | split; [ exact HT | discriminate ] ].
+  - intros e le m a v E1 L T r HE HT I0 (C & _). cbn [ck pb] in C. apply chk_nil in C. split; [ exact I0 | split; [ exact HT | ] ].
+    intros v0 ty E. injection E as <- <-. exact (le_ok _ _ _ C (proj1 (ex_ok e L T le m HE HT I0) _ _ E1)).
+  - intros e le m L T r HE HT I0 C. split; [ exact I0 | split; [ exact HT | discriminate ] ].
+  - intros e le m L T r HE HT I0 C. split; [ exact I0 | split; [ exact HT | discriminate ] ].
+  - intros e le m s1 s2 t le' m' out' out _ IH O L T r HE HT I0 C. cbn [ck] in C. apply cr_app in C as (C1 & C2). destruct (IH L T r HE HT I0 C1) as (I1 & T1 & R). split; [ exact I1 | split; [ exact T1 | exact (ro_lp _ _ _ O R) ] ].
+  - intros e le m s1 s2 t1 le1 m1 out1 t2 le2 m2 out2 out _ IH1 _ _ IH2 O L T r HE HT I0 C. cbn [ck] in C. apply cr_app in C as (C1 & C2).
+    destruct (IH1 L T r HE HT I0 C1) as (I1 & T1 & _). destruct (IH2 L T r HE T1 I1 C2) as (I2 & T2 & R). split; [ exact I2 | split; [ exact T2 | exact (ro_lp _ _ _ O R) ] ].
+  - intros e le m s1 s2 t1 le1 m1 out1 t2 le2 m2 t3 le3 m3 out _ IH1 _ _ IH2 _ IH3 L T r HE HT I0 C. pose proof C as C0. cbn [ck] in C. apply cr_app in C as (C1 & C2).
+    destruct (IH1 L T r HE HT I0 C1) as (I1 & T1 & _). destruct (IH2 L T r HE T1 I1 C2) as (I2 & T2 & _). exact (IH3 L T r HE T2 I2 C0).
+  - intros e le m a t v n sl le1 m1 out _ _ _ IH L T r HE HT I0 C. cbn [ck] in C. destruct (IH L T r HE HT I0 (ck_seq _ _ _ _ (ck_sel _ _ _ n _ C))) as (I1 & T1 & R).
+    split; [ exact I1 | split; [ exact T1 | ] ]. intros v0 ty E. destruct out; cbn in E; try discriminate E. exact (R v0 ty E).
+  - intros m fn vargs t e le1 le2 m1 m2 out vres m3 En Ex IH Or Fr f l O R F I0.
+    destruct (Hok f l O _ R) as [(fn' & E & P & Q) | G]; [ | exact (G vargs m t m3 vres (eval_funcall_internal _ _ _ _ _ _ _ _ _ _ _ _ _ _ En Ex Or Fr) F I0) ].
+    injection E as <-. unfold ckf in P, Q. cbn [pb cl] in P, Q. apply app_eq_nil in P as (P1 & P2). apply chk_nil in P1.
+    set (T := infer RT fn l) in *. clearbody T. inv En. match goal with A : alloc_variables _ _ _ _ _ _ |- _ => destruct (iv_vars _ _ _ _ _ A I0 (fun x b t H => ltac:(rewrite PTree.gempty in H; discriminate H))) as (I1 & O1 & X1) end.
+    assert (HE : EE (map fst (fn_vars fn)) e).
+    { intros x. specialize (X1 x). destruct (D.memi x (map fst (fn_vars fn))) eqn:M.
+      - destruct (proj1 X1 (or_introl eq_refl)) as ([b t0] & E). exists b, t0. split; [ exact E | exact (O1 x b t0 E) ].
+      - destruct (e ! x) as [p | ] eqn:E; [ | reflexivity ]. destruct (proj2 X1 (ex_intro _ p eq_refl)) as [Z1 | (p' & Z1)]; [ discriminate Z1 | rewrite PTree.gempty in Z1; discriminate Z1 ]. }
+    match goal with B : bind_parameter_temps _ _ _ = Some _ |- _ => pose proof (bind_ok T _ _ _ _ _ P1 F B (undef_ok T _)) as T1 end.
+    destruct (IH _ T (RT f l) HE T1 I1 (conj P2 Q)) as (I2 & _ & RR). split.
+    + refine (iv_free_list _ _ _ Fr _ I2). intros b lo hi X. unfold blocks_of_env in X. apply in_map_iff in X as ([x [b0 t0]] & E & X). unfold block_of_binding in E. injection E as -> _ _.
+      apply PTree.elements_complete in X. exact (proj1 (proj1 (O1 x b t0 X))).
+    + unfold rty. cbn [type_of_fundef]. unfold type_of_function. clear - Or RR. unfold outcome_result_value in Or. destruct out as [ | | | [[v0 ty] | ] ]; try contradiction.
+      * destruct (fn_return fn); try contradiction. rewrite Or. apply undef_vc'.
+      * destruct Or as (_ & Or). pose proof (asty_ok _ _ _ _ _ _ Or (RR v0 ty eq_refl)) as V. unfold rcl, asty in *. destruct (small (fn_return fn)); [ exact V | ]. unfold weak. destruct (RT f l); exact V.
+      * destruct (fn_return fn); try contradiction. rewrite Or. apply undef_vc'.
+  - intros m ef targs tres cc vargs t vres m' Ec f l O R F I0. destruct (Hok f l O _ R) as [(fn' & E & _) | G]; [ discriminate E | ]. exact (G vargs m t m' vres ltac:(econstructor; exact Ec) F I0).
+Qed.
+End RUN.
 End SD.

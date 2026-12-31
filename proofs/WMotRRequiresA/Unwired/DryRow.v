@@ -1,7 +1,7 @@
 (* DryRow.v -- MarioDryRow.mario_dry from one statement per call of execute_mario_action (dry_rows), by DryTop.ema_dry. *)
 (* dry (PfDry): particleFlags (bm, 8) has no bit of WAT and terrainSoundAddend (bm, 20) is not the water sound. *)
 (* Until the dispatch `floor_null \/ dry': update_mario_inputs stores the sound only if he has a floor. *)
-(* The plan for the rows is DryProbe.v's header. *)
+(* The way to the rows: DrySound.run_ok with DryCk's census lists. *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Events Ctypes Clight ClightBigstep Memory Maps Globalenvs.
 From SM64.Generated Require level_update object_list_processor behavior_script area surface_load mario.
