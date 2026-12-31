@@ -554,7 +554,7 @@ Section EX.
       rewrite LPs; [ exact Lv | lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]. }
     assert (KLS : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo -> OW.lst_keep G pool gmo g m2).
     { intros gmo _. apply OW.lst_same; [ intros k i _ Hi; unfold OW.O_COLLS; rewrite <- !Z.add_assoc | intros k _; unfold OW.O_NCOLL ];
-      apply LPs; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]. }
+      (apply LPs; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]). }
     assert (KFl : forall k, OW.flg_same pool g m2 k).
     { intros k. unfold OW.flg_same, OW.O_OFLAGS. split; [ | split ]; (apply LPs; [ lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]). }
     assert (Hy0 : forall ch, Mem.load ch m2 pool (k0 * OW.OSZ + O_POSY) = Mem.load ch g pool (k0 * OW.OSZ + O_POSY)).
