@@ -2,7 +2,8 @@
 (* RuleStart.v -- THE REAL START HAS THE LID RULE (HoldReal.lid_rule, the    *)
 (* capstone's start premise): at the state the real boot, level load and     *)
 (* Mario's entry reach (StartTerrain's aud_wit), and at the same state with  *)
-(* the cannon already unlocked in the save file.                             *)
+(* the cannon already unlocked in the save file; the first is in the play    *)
+(* mode NORMAL, so PauseCall.pause_w holds there.                            *)
 (*   rule_b      what LidStart, HoldMoreStart, BuddyStart and EntryStart do  *)
 (*               not check: no lid is gone, Mario stands on no platform, no  *)
 (*               time stop, every red coin active.  Run in Coq (vm).         *)
@@ -14,7 +15,7 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import TerrainRun AudioBoot.
 From Coq Require Import Lia.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ListRel.
-From SM64.Proofs.WMotRRequiresA Require LidHold HoldFrame HoldSame NonTerWalk HoldReal LidStart HoldMoreStart BuddyStart EntryStart MarioStill MarioStillStart.
+From SM64.Proofs.WMotRRequiresA Require LidHold HoldFrame HoldSame NonTerWalk HoldReal LidStart HoldMoreStart BuddyStart EntryStart MarioStill MarioStillStart StartTerrain.
 Local Open Scope Z_scope.
 Module LS := LidStart.
 Module LH := LidHold.
@@ -66,8 +67,19 @@ Proof.
 Qed.
 
 Local Opaque FUEL.
-Lemma rule_start_of : LS.withm ge12 ast12 false rule2 = true -> forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
+(* the start's play mode is NORMAL: update_level's switch (StartTerrain.pm_b) *)
+Definition mode_n (ge : genv) (m : mem) : Prop :=
+  forall b, Genv.find_symbol ge level_update._sCurrPlayMode = Some b -> Mem.load Mint16signed m b 0 = Some (Vint Int.zero).
+Lemma mode_of : forall ge m, StartTerrain.pm_b ge m = true -> mode_n ge m.
+Proof.
+  intros ge m H b Hb. unfold StartTerrain.pm_b in H. rewrite Hb, StartTerrain.CM.load_eq in H.
+  destruct (Mem.load Mint16signed m b 0) as [[| i | | | |]|]; try discriminate H. apply Int.same_if_eq in H. subst i. reflexivity.
+Qed.
+Definition rule3 (ge : genv) (m : mem) : bool := rule2 ge m && StartTerrain.pm_b ge m.
+
+Lemma rule_start_of : LS.withm ge12 ast12 false rule3 = true -> forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
   exists m mu, aud_wit (lp_ge lp) m0 = Some m /\ LS.unlock (lp_ge lp) m = Some mu
+    /\ mode_n (lp_ge lp) m
     /\ forall bm bc oc0 SafeB, HoldReal.lid_rule lp bm bc oc0 SafeB m /\ HoldReal.lid_rule lp bm bc oc0 SafeB mu.
 Proof.
   intros W lp H12 m0 Hinit.
@@ -80,16 +92,18 @@ Proof.
   rewrite Ea in Ea1. injection Ea1 as <-. rewrite Eu in Eu1. injection Eu1 as <-.
   exists m, mu. split; [ exact Ea | split; [ exact Eu | ] ].
   change (lp_ge lp) with (globalenv lp) in Ea, Eu. unfold LS.withm in W.
-  rewrite (ge12_ok lp H12), (ast12_ok lp H12) in W. rewrite (init_mem_c _ _ Hinit) in W. rewrite Ea in W. unfold rule2 in W. rewrite Eu in W.
+  rewrite (ge12_ok lp H12), (ast12_ok lp H12) in W. rewrite (init_mem_c _ _ Hinit) in W. rewrite Ea in W. unfold rule3 in W.
+  apply andb_prop in W as [W Wm]. split; [ exact (mode_of _ _ Wm) | ]. unfold rule2 in W. rewrite Eu in W.
   apply andb_prop in W as [W1 W2]. intros bm bc oc0 SafeB. split.
   - exact (rule_of lp bm bc oc0 SafeB m W1 F1 M1 A1 N1).
   - exact (rule_of lp bm bc oc0 SafeB mu W2 F2 M2 A2 N2).
 Qed.
 Local Transparent FUEL.
 
-Lemma rule2_true : LS.withm ge12 ast12 false rule2 = true.
+Lemma rule3_true : LS.withm ge12 ast12 false rule3 = true.
 Proof. vm_cast_no_check (eq_refl true). Qed.
 Theorem rule_start : forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
   exists m mu, aud_wit (lp_ge lp) m0 = Some m /\ LS.unlock (lp_ge lp) m = Some mu
+    /\ mode_n (lp_ge lp) m
     /\ forall bm bc oc0 SafeB, HoldReal.lid_rule lp bm bc oc0 SafeB m /\ HoldReal.lid_rule lp bm bc oc0 SafeB mu.
-Proof. exact (rule_start_of rule2_true). Qed.
+Proof. exact (rule_start_of rule3_true). Qed.

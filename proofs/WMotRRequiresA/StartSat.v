@@ -55,7 +55,7 @@ From SM64.Proofs.WMotRRequiresA Require Import TabDef.
 From SM64.Proofs.WMotRRequiresA Require AudioBoot.
 From Coq Require String.
 Import String.StringSyntax.
-From SM64.Proofs.WMotRRequiresA Require HoldReal RuleStart.
+From SM64.Proofs.WMotRRequiresA Require HoldReal RuleStart PauseCall.
 From SM64.Generated Require object_list_processor.
 Import ListNotations.
 Arguments Done {A}.
@@ -2700,7 +2700,9 @@ Theorem goal2_start_sat : forall lp, linked12 lp ->
     /\ ObjWorld.obj_w (lp_ge lp) bm m
     (* the lid rule holds on this same m: RuleStart checks aud_wit's memory,
        and m is that memory (aud_wit_of) *)
-    /\ HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m /\ objects_runs lp m
+    /\ HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m
+    (* the play mode is NORMAL on this same m, so nothing is paused *)
+    /\ PauseCall.mode_is lp 0 m /\ PauseCall.pause_w lp m /\ objects_runs lp m
     /\ exists m_boot bL m_iw m_ent le',
          Genv.init_mem lp = Some m_boot
          /\ Genv.find_symbol (lp_ge lp) level_update._gCurrLevelNum = Some bL
@@ -2729,11 +2731,14 @@ Proof.
     as (SafeB & m & Hwit & Hs & _ & Hok & Hphi & Hpl & Hrc & Hw & Hfd & Hsa & Hns & How & Hor
         & (bL & m_iw & m_ent & le' & HbL & Hiw & Hwl & Hld & Htl & Hfr & Hif & Hcs)).
   assert (Hlr : HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m).
-  { destruct (RuleStart.rule_start lp H12 m0 Hinit) as (mr & mu & Ew & _ & R). rewrite Hwit in Ew. injection Ew as <-.
+  { destruct (RuleStart.rule_start lp H12 m0 Hinit) as (mr & mu & Ew & _ & _ & R). rewrite Hwit in Ew. injection Ew as <-.
     exact (proj1 (R bm bc Ptrofs.zero SafeB)). }
+  assert (Hmo : RuleStart.mode_n (lp_ge lp) m).
+  { destruct (RuleStart.rule_start lp H12 m0 Hinit) as (mr & mu & Ew & _ & M & _). rewrite Hwit in Ew. injection Ew as <-. exact M. }
+  assert (Hpw : PauseCall.pause_w lp m) by (intros bp bw Sp _ L; rewrite (Hmo bp Sp) in L; discriminate L).
   exists m, bm, bc, SafeB.
   refine (conj Hbm (conj Hbc (conj Hs (conj Hok (conj Hphi (conj Hpl (conj Hrc (conj Hw
-            (conj Hfd (conj Hsa (conj Hns (conj How (conj Hlr (conj Hor _)))))))))))))).
+            (conj Hfd (conj Hsa (conj Hns (conj How (conj Hlr (conj Hmo (conj Hpw (conj Hor _)))))))))))))))).
   exists m0, bL, m_iw, m_ent, le'.
   exact (conj Hinit (conj HbL (conj Hiw (conj Hwl (conj Hld (conj Htl (conj Hfr (conj Hif Hcs)))))))).
 Qed.
