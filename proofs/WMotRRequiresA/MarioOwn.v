@@ -378,7 +378,9 @@ Proof.
 Qed.
 Lemma coll_en : forall k, 0 <= k < ObjWorld.NSLOT -> MarioFoot.in_coll m pool (Ptrofs.repr (k0 * ObjWorld.OSZ)) k -> collk pool k0 m0 k.
 Proof.
-  intros k R (n & i & _ & Ri & R4 & L). exists i. split; [ lia | ]. rewrite U0 in L. change (k0 * 608 + COLL_OFF + 4 * i) with (k0 * ObjWorld.OSZ + 120 + 4 * i) in L.
+  intros k R (n & i & Ln & Ri & R4 & L). exists i. split; [ lia | split ].
+  { exists n. split; [ | exact (proj2 Ri) ]. rewrite U0 in Ln. change (k0 * 608 + NUMCOLL_OFF) with (k0 * ObjWorld.OSZ + 118) in Ln. rewrite en_c in Ln by (cbn [size_chunk]; lia). exact Ln. }
+  rewrite U0 in L. change (k0 * 608 + COLL_OFF + 4 * i) with (k0 * ObjWorld.OSZ + 120 + 4 * i) in L.
   change ObjWorld.O_COLLS with 120. rewrite <- Z.add_assoc in L |- *. rewrite en_c in L by (cbn [size_chunk]; lia). exact L.
 Qed.
 
@@ -517,7 +519,11 @@ Proof.
   - change (Mem.load Mint32 x pool (k0 * ObjWorld.OSZ + 304) = Mem.load Mint32 m0 pool (k0 * ObjWorld.OSZ + 304)). rewrite xs by (first [ exact Rk0 | do 2 right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). apply (his_c 304 Mint32); [ unfold FfKeepCheck.own_cells; inl | right; left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
   - change (Mem.load Mint32 x pool (k0 * ObjWorld.OSZ + 332) = Mem.load Mint32 m0 pool (k0 * ObjWorld.OSZ + 332)). rewrite xs by (first [ exact Rk0 | do 2 right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). apply (his_c 332 Mint32); [ unfold FfKeepCheck.own_cells; inl | right; left; cbn [size_chunk]; lia | lia | cbn [size_chunk]; lia ].
   - change (Mem.load Mint32 x pool (k0 * ObjWorld.OSZ + 524) = Mem.load Mint32 m0 pool (k0 * ObjWorld.OSZ + 524)). rewrite xs by (first [ exact Rk0 | do 3 right; lia | cbn [size_chunk]; lia ]). apply (his_c 524 Mint32); [ unfold FfKeepCheck.own_cells; inl | right; right; lia | lia | cbn [size_chunk]; lia ].
-  - intros i Ri. change ObjWorld.O_COLLS with 120. rewrite <- (Z.add_assoc (k0 * ObjWorld.OSZ) 120 (4 * i)), xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). rewrite Z.add_assoc.
+  - split.
+    { change ObjWorld.O_NCOLL with 118. rewrite xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]).
+      pose proof (MarioFoot.mf_num _ _ _ _ Z0 pool _ Lo) as X. unfold MarioFoot.same in X. rewrite U0 in X. change (k0 * ObjWorld.OSZ + 118) with (k0 * 608 + NUMCOLL_OFF). rewrite X.
+      change (k0 * 608 + NUMCOLL_OFF) with (k0 * ObjWorld.OSZ + 118). apply en_c; cbn [size_chunk]; lia. }
+    intros i Ri. change ObjWorld.O_COLLS with 120. rewrite <- (Z.add_assoc (k0 * ObjWorld.OSZ) 120 (4 * i)), xs by (first [ exact Rk0 | right; left; cbn [size_chunk]; lia | cbn [size_chunk]; lia ]). rewrite Z.add_assoc.
     pose proof (MarioFoot.mf_coll _ _ _ _ Z0 pool _ i Lo Ri) as X. unfold MarioFoot.same in X. rewrite U0 in X. change (k0 * ObjWorld.OSZ + 120) with (k0 * 608 + COLL_OFF). rewrite X.
     change (k0 * 608 + COLL_OFF) with (k0 * ObjWorld.OSZ + 120). rewrite <- Z.add_assoc. apply en_c; cbn [size_chunk]; lia.
   - intros k R N. change ObjWorld.O_INTSTAT with 308. rewrite (xs k 308 Mint32 R ltac:(lia) ltac:(cbn [size_chunk]; lia) (or_introl N)). destruct (MarioFoot.mf_ist _ _ _ _ Z0 U pool _ k Lo R (EmaKeep.apart k0 Rk0 k R N)) as [X | ([X | X] & _)].
