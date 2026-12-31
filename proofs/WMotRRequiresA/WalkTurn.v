@@ -60,7 +60,7 @@ Lemma wk_ne : WK <> ObjWorld.WSPL. Proof. intros E. vm_compute in E. discriminat
 Lemma sd_12 : ~ In (SinkPick.pick WK) ObjCensus.live12. Proof. apply SinkPick.nmem. vm_compute. reflexivity. Qed.
 Lemma low_of : forall y, MoveCalc.low y -> ObjWorld.low_ok WK y = true.
 Proof.
-  intros y (F & B). unfold ObjWorld.low_ok, ObjWorld.sink_lo. rewrite (proj2 (Pos.eqb_neq _ _) ltac:(intros E; vm_compute in E; discriminate E)).
+  intros y (F & B). unfold ObjWorld.low_ok, ObjWorld.sink_lo. change (Pos.eqb WK ObjWorld.H1SP) with false. cbv iota.
   apply ChildLow.ge_low; [ exact F | lia | lra ].
 Qed.
 Lemma dm_ini : (prog_defmap (Ctypes.program_of_program obj_behaviors.prog)) ! INI = Some (Gfun (Ctypes.Internal obj_behaviors.f_bhv_1up_common_init)).
@@ -184,20 +184,21 @@ Proof using All. intros nb m st (L & C & V & g & HG & R1 & R2 & R3). split; [ ex
 Lemma w21 : In 21 FieldWinCensus.win_fields_ow. Proof. rewrite FieldWinCensus.win_fields_ow_value. cbn [In]. auto 30. Qed.
 Lemma dw_hb : forall m a f m', DW m -> a = 504 \/ a = 508 \/ a = 520 -> Mem.store Mfloat32 m pool (oo + a) (Vsingle f) = Some m' -> DW m'.
 Proof using All.
-  intros m a f m' D Ha S. apply (AT SinkTurn.dw_st m _ _ _ m' D S). intros g g1 HG K Sg.
+  intros m a f m' D Ha S. apply (SinkTurn.dw_st lp bm bc oc0 SafeB bco pool bcc k0 Hco Hp Hcc Sd ls hd m _ _ _ m' D S). intros g g1 HG K Sg.
   pose proof (SinkTurn.sd_nt Sd f_pd) as Nt.
   refine (ObjStep.hb_gp lp bm Hbm bc oc0 SafeB Hbc (ObjStep.XN lp (ObjStep.XR lp bm ls)) (ObjStep.xn_st lp bm bc oc0 SafeB _ (ObjStep.xr_st lp bm bc oc0 SafeB ls)) (ObjStep.xn_ring lp _ (ObjStep.xr_ring lp bm ls))
     pool hd k0 sd g g1 Mfloat32 (Vsingle f) _ Hp Hk0 (SinkTurn.tsd Sd f_st) _ _ _ (or_intror (proj1 f_pd)) eq_refl Logic.I _ HG Sg).
   - exact (Nt _ ltac:(right; right; left; reflexivity)).
-  - exact (Nt _ ltac:(right; left; reflexivity)).
+  - exact (SinkTurn.sd_np Sd f_pd).
   - exact (Nt _ ltac:(right; right; right; left; reflexivity)).
   - lia.
 Qed.
 Notation V := (BhvStep.vmc G bcc pool oo).
 Definition WI (st : vst) (m : mem) : Prop := IST 0 m /\ V m st.
 Notation evf := (eval_funcall function_entry2 G).
-Hypothesis N_ini : forall st m t m' vr, In st vm_tab -> WI st m -> evf m (Ctypes.Internal obj_behaviors.f_bhv_1up_common_init) [] t m' vr -> WI st m'.
-Hypothesis N_lop : forall st m t m' vr, In st vm_tab -> WI st m -> evf m (Ctypes.Internal obj_behaviors.f_bhv_1up_walking_loop) [] t m' vr -> WI st m'.
+Definition nat_ok (f : Clight.function) : Prop := forall st m t m' vr, In st vm_tab -> WI st m -> evf m (Ctypes.Internal f) [] t m' vr -> WI st m'.
+Hypothesis N_ini : nat_ok obj_behaviors.f_bhv_1up_common_init.
+Hypothesis N_lop : nat_ok obj_behaviors.f_bhv_1up_walking_loop.
 Notation QN := (fun st : vst => v_s st = WK).
 Notation INV := (fun (st : vst) (m : mem) => IST (v_i st) m).
 Notation tk := (wrd vm_tab).
@@ -294,7 +295,11 @@ Proof using All.
   - intros m R _ D. split; [ exact D | split ].
     + apply (glb_s m0 m); [ | exact Gl ]. intros b Hb v L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ R L). intros i _ (Q & _). exact (proj1 (g_off b Hb) Q).
     + destruct Ow as ((f & Lf & Bf) & (y & Ly & By) & (v & Lv & Fv) & (g & Lg & Fg)).
-      split; [ exists f | split; [ exists y | split; [ exists v | exists g ] ] ]; (split; [ | assumption ]); eapply (SurfXf.fr_keep _ _ _ _ _ _ _ R); try eassumption; cbn [size_chunk]; intros i Hi (_ & Z); lia.
+      assert (K : forall ch a w, ocell a -> size_chunk ch = 4 -> Mem.load ch m0 pool (oo + a) = Some w -> Mem.load ch m pool (oo + a) = Some w).
+      { intros ch a w Ha Sz L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ R L). rewrite Sz. unfold ocell in Ha. intros i Hi (_ & Z). lia. }
+      unfold ocell in K. split; [ exists f; exact (conj (K Mint32 140 _ (or_introl eq_refl) eq_refl Lf) Bf) | split; [ exists y; exact (conj (K Mfloat32 164 _ (or_intror (or_introl eq_refl)) eq_refl Ly) By) | split ] ].
+      * exists v. exact (conj (K Mfloat32 176 _ (or_intror (or_intror (or_introl eq_refl))) eq_refl Lv) Fv).
+      * exists g. exact (conj (K Mfloat32 228 _ (or_intror (or_intror (or_intror eq_refl))) eq_refl Lg) Fg).
 Qed.
 End SLOT.
 
@@ -307,13 +312,18 @@ Proof using Hbm.
   destruct (LidHold.rd_unl G m); [ | discriminate H ]. rewrite (LidHold.CM.load_eq Mint32 m bm 12) in H.
   destruct (Mem.load Mint32 m bm 12) as [[]|] eqn:L; try discriminate H. eexists. reflexivity.
 Qed.
+(* the two natives' statements, at every slot *)
+Definition nat_all (f : Clight.function) : Prop := forall pool bco bcc k0 ls hd bmp bpe bg,
+  Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G behavior_script._gCurrentObject = Some bco ->
+  Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> 0 <= k0 < ObjWorld.NSLOT -> Genv.find_symbol G mario._gMarioState = Some bmp ->
+  Genv.find_symbol G memory._gGfxPoolEnd = Some bpe -> Genv.find_symbol G buffers._gGfxPools = Some bg -> nat_ok pool bco bcc k0 ls hd bmp bpe bg f.
 (* the invariant has only -9000 <= y, infinity included; object_step needs a finite y at -8192 or above *)
 Definition y_fin : Prop := TurnRow.at_syms lp (fun pool la => forall L k m, In L ObjLists.nt_rings -> NonTerWalk.FS lp bm bc oc0 SafeB pool la (NonTerWalk.si L) m ->
   NonTerWalk.at_turn lp pool la m L k WK -> exists y, Mem.load Mfloat32 m pool (k * ObjWorld.OSZ + 164) = Some (Vsingle y) /\ MoveCalc.low y).
-Theorem walk_turn_nt : y_fin -> TurnRow.at_syms lp (fun pool la => forall L k m m', In L ObjLists.nt_rings -> NonTerWalk.FS lp bm bc oc0 SafeB pool la (NonTerWalk.si L) m ->
+Theorem walk_turn_nt : nat_all obj_behaviors.f_bhv_1up_common_init -> nat_all obj_behaviors.f_bhv_1up_walking_loop -> y_fin -> TurnRow.at_syms lp (fun pool la => forall L k m m', In L ObjLists.nt_rings -> NonTerWalk.FS lp bm bc oc0 SafeB pool la (NonTerWalk.si L) m ->
   NonTerWalk.at_turn lp pool la m L k WK -> NonTerWalk.cou lp m m' -> An m' /\ exists rs, ObjWorld.rings m' pool la = Some rs /\ In k (nth L rs [])).
 Proof using All.
-  intros Yfin pool la Hp Hl L k m m' HL Fs At C. pose proof (Yfin pool la Hp Hl L k m HL Fs At) as Yf. destruct Fs as (HP & H5). destruct At as ((rs & R & Ik) & Run & _ & Gc).
+  intros NI NL Yfin pool la Hp Hl L k m m' HL Fs At C. pose proof (Yfin pool la Hp Hl L k m HL Fs At) as Yf. destruct Fs as (HP & H5). destruct At as ((rs & R & Ik) & Run & _ & Gc).
   assert (HLn : (L < ObjWorld.NLIST)%nat). { unfold ObjLists.nt_rings in HL. cbn [In] in HL. unfold ObjWorld.NLIST. lia. }
   pose proof (ObjLoop.ring_k m pool la rs L k R HLn Ik) as Hk.
   destruct (BuddyFit.sym_ex lp behavior_script.prog behavior_script._gCurrentObject (linked12_LO_behavior_script lp H12) ltac:(vm_compute; reflexivity)) as (bco & Hco).
@@ -333,7 +343,8 @@ Proof using All.
   assert (An0 : exists n, Mem.load Mint32 m bm 12 = Some (Vint n)).
   { destruct H5 as (Hh & _). unfold NonTerWalk.si in Hh. assert (Vw : exists v, LidHold.rd_view G m = Some v) by (destruct (Nat.eqb L 10 || Nat.eqb L 0); destruct (proj1 (proj2 Hh)) as (v & Ev & _); exists v; exact Ev).
     destruct Vw as (v & Ev). exact (act_int m v Ev). }
-  destruct (walk_run pool la bco bcc Hp Hl Hco Hcc k [L] (ObjLoop.head_v la L) Hk bmp bpe bg Hmp Spe Sg m m' st C HP It E V) as (HP' & X').
+  destruct (walk_run pool la bco bcc Hp Hl Hco Hcc k [L] (ObjLoop.head_v la L) Hk bmp bpe bg Hmp Spe Sg
+    (NI _ _ _ _ _ _ _ _ _ Hp Hco Hcc Hk Hmp Spe Sg) (NL _ _ _ _ _ _ _ _ _ Hp Hco Hcc Hk Hmp Spe Sg) m m' st C HP It E V) as (HP' & X').
   - unfold LidHold.gl in Gc. change NonTerWalk.BS._gCurrentObject with behavior_script._gCurrentObject in Gc. rewrite Hco, LidHold.CM.load_eq in Gc. exact Gc.
   - split; [ exact In1 | split; [ exact (HoldFrame.s1_nr9 lp pool la Hp Hl m S1m) | intros Q; discriminate Q ] ].
   - split; [ split; [ exact (BuddyEnv.be_ptr _ _ Be bmp bm Hmp Hbm) | exact An0 ] | exists o; exact Lo ].
