@@ -26,6 +26,8 @@ Lemma part_off : forall id, In id FloorList.part_ids -> existsb (Pos.eqb id) Obj
 Proof. intros id [<- | [<- | []]]; vm_compute; auto. Qed.
 Lemma st_xg : forall id, In id FloorList.ff_statics -> In id ObjGlob.xg /\ Pos.eqb id obj_behaviors._sObjFloor = false.
 Proof. intros id [<- | [<- | [<- | []]]]; (split; [ unfold ObjGlob.xg; cbn [In]; auto 10 | vm_compute; reflexivity ]). Qed.
+Lemma st_pool : forall id, In id FloorList.ff_statics -> Pos.eqb id object_list_processor._gObjectPool = false.
+Proof. intros id [<- | [<- | [<- | []]]]; vm_compute; reflexivity. Qed.
 Section S.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -87,7 +89,7 @@ Lemma dyn_ns : forall id b, Genv.find_symbol G id = Some b -> ~ Ple (Genv.genv_n
 Proof using. intros id b S L. pose proof (Genv.genv_symb_range _ _ S) as R. exact (Plt_strict _ (Plt_Ple_trans _ _ _ R L)). Qed.
 Theorem dw_floor : forall m bf xv yv zv t m' vr, dwp m -> Genv.find_symbol G obj_behaviors._sObjFloor = Some bf ->
   eval_funcall function_entry2 G m (Ctypes.Internal surface_collision.f_find_floor) [xv; yv; zv; Vptr bf Ptrofs.zero] t m' vr ->
-  dwp m' /\ exists h fl, vr = Vsingle h /\ Mem.load Mint32 m' bf 0 = Some fl /\ found h fl.
+  dwp m' /\ (forall ch z, Mem.load ch m' pool z = Mem.load ch m pool z) /\ exists h fl, vr = Vsingle h /\ Mem.load Mint32 m' bf 0 = Some fl /\ found h fl.
 Proof using All.
   intros m bf xv yv zv t m' vr D Sf H. destruct (ghk m D) as (nb & g & L & _ & ((_ & Ph & _) & _) & (Hgn & U & _) & Va).
   pose proof (BuddyFit.phi_ff lp bm g Ph) as W. pose proof (Ple_trans _ _ _ Hgn L) as N.
@@ -101,10 +103,13 @@ Proof using All.
   assert (St : ~ FloorList.is_static G bf).
   { intros (id & I & S). exact (SinkTurn.ne lp _ _ _ _ S Sf (proj2 (st_xg id I)) eq_refl). }
   destruct (FloorSame.ff_same lp H12 bm g m W Va N Ag xv yv zv bf t m' vr Vm Af St H) as (K & NB & h & fl & -> & Lf & HP & Fl).
-  split.
+  split; [ | split ].
   - apply (DWA ObjStepGlb.dw_glb m m' D); [ | exact NB ]. refine (Mem.unchanged_on_implies _ _ _ _ K _). intros b z (V & X) _. split; [ exact V | split ].
     + intros (id & I & S). apply X. exists id. exact (conj (proj1 (st_xg id I)) S).
     + intros -> _. exact (X Xf).
+  - intros ch z. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ K (Plt_Ple_trans _ _ _ (Va _ pool Hp) N)). intros i _. split; [ exact (Plt_Ple_trans _ _ _ (Va _ pool Hp) N) | split ].
+    + intros (id & I & S). exact (SinkTurn.ne lp _ _ _ _ S Hp (st_pool id I) eq_refl).
+    + intros E. exfalso. exact (SinkTurn.ne lp _ _ _ _ Hp Sf eq_refl E).
   - exists h, fl. split; [ reflexivity | split; [ exact Lf | split ] ].
     + inversion HP; subst; [ left; reflexivity | right; eapply (FloorSame.hit_low lp bm g W); eassumption .. ].
     + destruct Fl as [-> | ((b & o & E & _ & Q) & Hh)]; [ left; reflexivity | right; split; [ exists b, o; exact (conj E Q) | exact (FloorSame.hit_low lp bm g W h Hh) ] ].
