@@ -413,7 +413,9 @@ void generate(const string& dir){
     }
 }
 }
+#ifndef T11_CUBOIDS_LIBRARY
 int main(int argc,char **argv){
     if(argc!=2){cerr<<"usage: t11_cuboids OUTPUT_DIRECTORY\n";return 2;}
     init();indexCeilings();twinbox::generate(argv[1]);
 }
+#endif

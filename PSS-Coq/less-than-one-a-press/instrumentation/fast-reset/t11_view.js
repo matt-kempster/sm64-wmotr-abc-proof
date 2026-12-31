@@ -86,7 +86,26 @@ assert.deepEqual([a.stage,a.in_box,a.in_column,a.prefix,a.sample,a.timer,a.camer
     ['land1510',1,0,'timer-pillar-held',2175,5,8991]);
 assert.deepEqual([a.x,a.y,a.z,a.speed,a.yaw,a.stored,a.slide_vx,a.slide_vz],
     [993.0001220703125,-2369.000244140625,-5614.00146484375,65.945709228515625,-26552,-14225,-64.53907012939453,13.547867774963379]);
-const db={rows,stages,groups,q,forward};
+const controls=read('t11-controls'),sticks=read('t11-sticks');
+assert.equal(controls.length,4);
+assert.equal(sticks.length,7808);
+for(const [j,c] of controls.entries()){
+    assert.equal(c.stage,stages[j+2]);
+    const offsets=new Set(),phases=new Set();
+    for(const r of sticks.filter(r=>r.adjusted_square===c.adjusted_square)){
+        assert.ok(r.x>=-128&&r.y>=-128&&r.x<=127&&r.y<=127);
+        const adj=n=>Math.abs(n)<8?0:n-Math.sign(n)*6;
+        assert.equal(Math.min(4096,adj(r.x)**2+adj(r.y)**2),c.adjusted_square);
+        offsets.add(r.offset);
+        for(let k=0;k<16;k++)phases.add((c.direction+k-r.offset)&65535);
+    }
+    assert.equal(offsets.size,c.angles);
+    assert.equal(phases.size,c.phases);
+    assert.equal(c.phases,[384,63464,63464,63464][j]);
+    const cam=[13234,13963,12939,12994][j];
+    assert.ok(phases.has((cam-c.reference)&65535));
+}
+const db={rows,stages,groups,q,forward,controls,sticks:sticks.map(r=>[r.adjusted_square,r.offset,r.x,r.y])};
 function put(name,tag,note,doc,file,records,bounds){
     const headers=Object.keys(records[0]);
     db.other.push({name,tag,note,doc,file,headers,bounds,data:records.map(r=>headers.map(h=>r[h]))});

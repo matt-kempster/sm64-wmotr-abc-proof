@@ -12,6 +12,7 @@ dt{font-size:.89rem;color:#536572}dd{margin:0;font-size:.92rem;overflow-wrap:any
 <h1>Two resets at nim’s T11</h1>
 <p>Mario can leave the rail twice and collect the box star from a supplied start. Can he get there from the window? That part is still open.</p>
 <div class="bar tabs"><button id="tab1" aria-pressed="true" aria-controls="chain">Seven checkpoints</button><button id="tab2" aria-pressed="false" aria-controls="other">Other cuboids</button></div>
+<p class="muted">To adjust for a different camera, select Land 1510, Reset 1, Cross rail or Land 1033. <a href="#visits">What if the box is already broken?</a></p>
 </header>
 <main>
 <noscript>Turn on JavaScript to use the local calculator, or read the <a href="twin-cuboids.md">text and tables</a>.</noscript>
@@ -44,6 +45,16 @@ dt{font-size:.89rem;color:#536572}dd{margin:0;font-size:.92rem;overflow-wrap:any
 <h3 class="minor">Position bounds, inclusive</h3><dl id="extent"></dl>
 <h3 class="minor">For the next update</h3><dl id="move"></dl>
 <div class="notice note" id="help"></div>
+<section id="aim" hidden>
+<h3 class="minor">Re-aim for another camera angle</h3>
+<div class="bar">
+<label>Camera yaw<input id="newCam" type="number" min="-32768" max="32767" step="1"></label>
+<label><span id="yawName">Facing yaw</span><input id="newYaw" type="number" min="-32768" max="32767" step="1"></label>
+</div>
+<div id="adjusted" aria-live="polite" class="notice note"></div>
+<div class="bar examples"><button id="origCam">Recorded angles</button><button id="altCam">Higher starting point</button></div>
+<p id="countAim" class="muted"></p>
+</section>
 <details><summary>Why are there two velocity vectors?</summary><p class="note">Immediately after a takeoff the movement can still exceed 300 while the stored slide vector is capped near 100. Keep the two initial speeds separate through reset 1. They share a displayed forward speed there but have different X velocities. The following air update rebuilds the vectors.</p></details>
 <h3 class="minor">Where the selected pair leads</h3>
 <div id="path" class="note"></div><p class="muted" id="source"></p>
@@ -58,10 +69,10 @@ dt{font-size:.89rem;color:#536572}dd{margin:0;font-size:.92rem;overflow-wrap:any
 </section>
 <section class="panel">
 <h2>How much freedom is there?</h2>
-<p class="note">The whole incoming box yields both resets in the local calculation. Only the highlighted pairs reproduce the reference movement at the second takeoff. A different takeoff might also work. Starting later opens up pairs that the original 50 never reach.</p>
+<p class="note">The whole incoming box yields both resets in the local calculation. Only the highlighted pairs reproduce the reference movement at the second takeoff. Many other takeoffs also collected in the supplied JP replays. Starting later opens up pairs that the original 50 never reach.</p>
 <div class="around"><table><thead><tr><th>Checkpoint</th><th>Pairs in box</th><th>Exact matches</th><th>From the original 50</th></tr></thead><tbody id="totals"></tbody></table></div>
 <details><summary>Eight quarter-steps before landing</summary><p class="note">The last row shows feet height before snapping to the road. The other checkpoints use the actual height after movement.</p><div class="around"><table><thead><tr><th>Quarter</th><th>Floor</th><th>X</th><th>Raw Y</th><th>Z</th></tr></thead><tbody id="quarters"></tbody></table></div></details>
-<p class="muted">Rocq checks the two incoming neutral movements and their floor comparisons under the stated hypotheses. The calculator checks walls, surface selection and the subsequent resets. Only the earlier supplied run has full pickup evidence for this particular continuation.</p>
+<p class="muted">Rocq checks the two incoming neutral movements and their floor comparisons under the stated hypotheses. The calculator checks walls, surface selection and the subsequent resets. JP Wafel collected from all 39,996 incoming X/Z pairs at each of three heights and both speeds with the reference facing, stored yaw and inherited A. Other heights are not covered by that replay check.</p>
 </section>
 </section>
 <section id="other" hidden>
@@ -81,6 +92,20 @@ dt{font-size:.89rem;color:#536572}dd{margin:0;font-size:.92rem;overflow-wrap:any
 <p id="related"></p></section>
 <section class="panel"><h2>Conditions in the selected row</h2><dl id="otherDetails"></dl></section></div>
 </section></main>
+<section class="panel" id="visits">
+<div class="tag">Two visits · inherited A</div>
+<h2>The waiting star can be touched in freefall</h2>
+<p>The rollout opens the box. Mario can climb back uphill under controller control. At sample 6569 a supplied change from stomach slide to freefall allows a grab on 981 and a charge on 982 to −401.114. The controller has yet to cause this change.</p>
+<p>A separate test supplies the descent into T11 after the climb. The old raw sticks miss the launch at the new camera angles. Re-aimed inputs reach the exposed star at +59. The game awards it at +60, with no ground pound. We still need a way to get from the charge into that descent.</p>
+<div class="around"><table><thead><tr><th>Checkpoint</th><th>X</th><th>Y</th><th>Z</th><th>Movement</th></tr></thead><tbody>
+<tr><td>Climb at 6569</td><td>−5882.458</td><td>−3984.289</td><td>−2232.360</td><td>Stomach slide · +2.815</td></tr>
+<tr><td>After the assumed freefall</td><td>−5822.545</td><td>−3881.033</td><td>−2228.388</td><td>Ledge grab · 981</td></tr>
+<tr><td>Charged departure</td><td>−5741.995</td><td>−3925.243</td><td>−1828</td><td>Freefall · −401.114</td></tr>
+<tr><td>Separate T11 landing</td><td>993.00012</td><td>−2369.00024</td><td>−5614.00049</td><td>Fresh slide · +307.64047</td></tr>
+<tr><td>Waiting star, safe inner box</td><td>−6487 to −6283</td><td>−4325 to −4115</td><td>5713 to 5827</td><td>Normal hitbox, no attack needed</td></tr>
+</tbody></table></div>
+<p class="muted">The safe box is inside the rounded 117-unit horizontal disk. <a href="t11-return.md">See the experiments</a> · <a href="twin-replay.md">Compare both routes</a></p>
+</section>
 <footer><p>Credit to nim for T11, Kieran for the original files and opening inputs, Rory Coughlan for the guardrail pin and BBMaths for the pickup cuboid idea.</p>
 <p><a href="twin-cuboids.md">Conditions and assumptions</a> · <a href="../instrumentation/fast-reset/t11-cuboids.csv">Full movement values</a> · <a href="../instrumentation/fast-reset/t11-links.csv">All matched pairs</a> · <a href="../proofs/TwinCuboids.v">Rocq proof</a> · <a href="box-star-overview.md">PSS overview</a></p></footer>
 <script>
@@ -90,7 +115,7 @@ const {rows,stages,groups,q,other}=db
 const $=s=>document.getElementById(s)
 const nameOf=['Incoming','Neutral','Land 1510','Reset 1','Cross rail','Land 1033','Reset 2']
 const desc=['Start in airborne butt slide, moving west and falling. Keep the bounce unused.','Keep the stick centered for one more movement. Height still has a range here.','Mario’s feet snap to the road. He must have a fresh grounded butt slide for the next input.','The first quarter contacts 903 and 1034 together. Mario leaves the road over floor 1653, far below.','The railing brings all 50 matching entries to the same movement. This is the first update after the timer reset.','The first quarter puts Mario on the sloping rail. One fresh ground movement is available.','Mario leaves on the fourth ground quarter. The slide timer goes back to zero. Only the recorded movement point is used as the exact target.']
-const tips=['Try one X step to the right of the reference, then two. Both give two takeoffs, but only the second rejoins the exact movement.','The ground is still below the feet. Passing through the correct height on quarter seven matters as much as reaching it on quarter eight.','47 of these 97 pairs are extra entry targets. They give the same later movement even though the original 50 do not produce them.','127 of these 170 pairs are additional targets. Floor 1653 is the death plane. Mario is airborne far above it.','The camera range here is inferred. Only one of 4,096 direction bins fits the next recorded movement with the stated stick. Actual camera control still needs checking.','The bounce is unused. Landing here switches to a ground slide because of the slope.','On the supplied line, freefall arrives before Z at +59, the box breaks at +62, the child star appears at +71 and Mario collects it at +174. Matching this row alone does not certify that ending.']
+const tips=['Try one X step to the right of the reference, then two. Both give two takeoffs, but only the second rejoins the exact movement.','The ground is still below the feet. Passing through the correct height on quarter seven matters as much as reaching it on quarter eight.','47 of these 97 pairs are extra entry targets. They give the same later movement even though the original 50 do not produce them.','127 of these 170 pairs are additional targets. Floor 1653 is the death plane. Mario is airborne far above it.','Camera yaw 12939 reproduced the reference. Changing the starting height sometimes gave 12930. In the supplied JP tests the star was collected both ways.','The bounce is unused. Landing here switches to a ground slide because of the slope.','On the supplied line, freefall arrives before Z at +59, the box breaks at +62, the child star appears at +71 and Mario collects it at +174. Matching this row alone does not certify that ending.']
 const num=n=>String(n).replace(/^-/,'−')
 const interval=(l,h)=>l===h?num(l):num(l)+' to '+num(h)
 const signed=v=>v>0?'+'+v:num(v)
@@ -197,6 +222,44 @@ function pillarSample(){
   $('positionResult').textContent='Sample 2175 is inside the position box, two Z steps from the reference. It misses the 97 exact pairs and has the wrong movement. The recorded slide cannot take off here with any stick pair at that camera angle.'
 }
 $('pillar').onclick=()=>{pillarSample();$('mainstage').scrollIntoView({block:'start'})}
+// Work modulo 65536. Full strength down to the weakest equivalent raw pair.
+// Relative aim is measured from stored slide yaw on the ground and facing in air.
+function steer(c,cam,base){
+  let best=null,score=Infinity
+  for(const [k,offset,x,y] of db.sticks){
+    if(k!==c.adjusted_square||((offset+cam-base)&65520)!==c.direction)continue
+    const d=x*x+y*y
+    if(d<score||d===score&&(x<best[0]||x===best[0]&&y<best[1])){
+      best=[x,y];score=d
+    }
+  }
+  return best
+}
+function advise(){
+  const c=db.controls[i-2],answer=$('adjusted')
+  if(!c)return
+  const raw=[$('newCam').value,$('newYaw').value],v=raw.map(Number)
+  const fail=raw.some(x=>String(x).trim()==='')||v.some(x=>!Number.isInteger(x)||x< -32768||x>32767)
+  const p=fail?null:steer(c,v[0],v[1])
+  answer.className='notice note'+(p?'':' out')
+  answer.textContent=fail?'Enter two signed 16-bit angles from −32768 to 32767.':
+    p?'Try raw stick '+pair(...p)+'. This recreates the relative direction and strength used for the next movement.':
+    'No stick gives this exact strength and direction bin for these two angles. A different movement might still collect.'
+}
+function loadAim(){
+  const c=db.controls[i-2]
+  $('aim').hidden=!c
+  if(!c)return
+  $('newCam').value=[13234,13963,12939,12994][i-2]
+  $('newYaw').value=c.reference
+  $('yawName').textContent=i===2||i===5?'Stored slide yaw':'Facing yaw'
+  $('countAim').textContent='The exact stick setting exists for '+fmt(c.phases)+' of 65,536 possible differences between camera and '+(i===2||i===5?'stored yaw':'facing')+'. Other movement fields are held fixed. This checks one input. It does not steer the camera or verify the rest of the flight.'
+  $('altCam').hidden=i!==3&&i!==4
+  advise()
+}
+$('newCam').oninput=$('newYaw').oninput=advise
+$('origCam').onclick=loadAim
+$('altCam').onclick=()=>{$('newCam').value=i===3?13954:12930;advise()}
 function visit(stage,k,y){
   i=stage;lane=$('lane').value;group=groups[i]
   b=rows.find(r=>r.stage===stages[i]&&(r.lane===lane||r.lane==='both'))
@@ -207,7 +270,8 @@ function visit(stage,k,y){
   $('action').textContent=(b.butt_slide==='airborne'?'Airborne':'Grounded')+' butt slide'
   list('state',[[b.butt_slide==='airborne'?'Floor below':'Floor',b.floor],['Speed',signed(b.speed)],['Facing',interval(b.facing_min,b.facing_max)],['Stored yaw',String(b.stored_yaw_options).split('|').map(num).join(' or ')],['Vertical speed',signed(b.vy)],['Timer',b.timer],['Action state',b.action_state+' · bounce unused'],['Velocity X, Z',pair(b.vx,b.vz)],['Stored slide X, Z',pair(b.slide_vx,b.slide_vz)]])
   list('extent',['x','y','z'].map(a=>[a.toUpperCase(),interval(b[a+'_min'],b[a+'_max'])]))
-  list('move',i===6?[['Next','Continue the recorded finish'],['Recorded camera','14018']]:[['Raw stick',pair(b.next_stick_x,b.next_stick_y)],['Camera yaw',b.camera_min===''?'Any for neutral input':interval(b.camera_min,b.camera_max)+(i===4?' (inferred)':'')],['A button','Keep holding']])
+  list('move',i===6?[['Next','Continue the recorded finish'],['Recorded camera','14018']]:[['Raw stick',pair(b.next_stick_x,b.next_stick_y)],['Camera yaw',b.camera_min===''?'Any for neutral input':interval(b.camera_min,b.camera_max)+(i===4?' (recorded 12939)':'')],['A button','Keep holding']])
+  loadAim()
   $('sizes').textContent='Grid of '+fmt(size(b.x_min,b.x_max))+' X values × '+fmt(size(b.z_min,b.z_max))+' Z values. One X step is '+unit(b.x_min)+'.'
   $('pair').replaceChildren(new Option('Select a pair',''))
   for(const p of group)$('pair').add(new Option('Pair '+p.pair+(p.pair===ref[i]?' · reference':'')+(p[lane+'_incoming_pairs']?' · from entry box':''),p.pair))

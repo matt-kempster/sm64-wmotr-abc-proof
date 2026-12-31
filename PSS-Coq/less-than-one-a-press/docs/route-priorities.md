@@ -55,7 +55,7 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. Two resets at T11 · 1–3%
 
-[All 352 supplied in-box descents tested](twin-replay.md) gave both relaunches and the box star with inherited A. The fast return from 982 gets to 1510 at +313.284 in deceleration, going east. The best fresh landing in the upper crossing search is only +120.585. The [new T11 table](twin-cuboids.md) separates 50 incoming, 97 grounded and 170 first-takeoff X/Z matches. They are conditional targets.
+[Every X/Z pair in six supplied slices](twin-replay.md#six-slices-through-the-entry-cuboid) gave both relaunches and the box star with inherited A. Only 262 of the 239,976 tests matched all six reference fields on the second launch. The fast return from 982 gets to 1510 at +313.284 in deceleration, going east. The best fresh landing in the upper crossing search is only +120.585. The [T11 table](twin-cuboids.md) keeps the 50 incoming, 97 grounded and 170 first-takeoff X/Z matches as reproducible examples. Other finishes work too.
 
 **Next test**  Check freefall landings and changes into a grounded butt slide right at the turn. The [backward search](twin1510.md) leaves no ordinary airborne butt-slide approach to the reference landing box at +304 to +320 with facing −15100 to −12600 under its stated assumptions. Faster and differently directed entries need separate checks.
 
@@ -128,6 +128,8 @@ The longer supported approach to the +315.642700 exit narrows to 1041 or 1045 un
 ### 10. The finish room · 1–2%
 
 Mario can leave the box open, climb uphill and come back beneath its star. The [second rollout](twin-replay.md) peaks 31 units too low, only 0.484 from center horizontally. Both east slides stay grounded beside the charging rail. A separate supplied descent onto the pillar leads to a pickup. One visit also works from a supplied freefall 85 units east of center and 60 above the platform.
+
+[Combining the climb with T11](t11-return.md) works at the pickup end. The waiting child is collectible in freefall. At 6569, supplying only freefall opens a −401.114 charge on 982. Both controller access to that grab and a usable exit into T11 are missing. The two gaps keep this variant in the finish-room family.
 
 **Next test**  Work backward from a rebound on 1585 to a controller-reachable launch. The [western bend](west-bend.md) now joins the [east crossing](seam-770.md) in the local ground-drop exclusion. Both slides stay grounded at the rail. Leaving the checked road or interrupting the slide before the vertical reset remains open.
 

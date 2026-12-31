@@ -1,6 +1,6 @@
 # The two T11 resets, one movement at a time
 
-**There is a small region that gives both resets in the calculator. Inside it, 50 thin columns bring Mario back to the precise movement used in the recorded finish.** We do not yet have a path into them from normal PSS entry. The [existing pickup](timer-routes.md) starts with a supplied airborne state. The [JP replay follow-up](twin-replay.md) checks the controller arrival and shows that the precise movement is optional for collecting the star. All 352 supplied in-box trials with inherited A collected, including 82 with a different result on +3.
+**There is a small region that gives both resets in the calculator. Inside it, 50 thin columns bring Mario back to the precise movement used in the recorded finish.** We do not yet have a path into them from normal PSS entry. The [existing pickup](timer-routes.md) starts with a supplied airborne state. The [JP replay follow-up](twin-replay.md) checks the controller arrival and shows that the precise movement is optional for collecting the star. The [larger JP check](twin-replay.md#six-slices-through-the-entry-cuboid) got a pickup at every X/Z pair on six supplied slices, including 239,714 starts with a different movement on +3. See also the [separate waiting-star flights](t11-return.md).
 
 Credit goes to nim for T11 and Kieran for the original files and opening inputs. BBMaths suggested using a volume around the pickup. Here we apply that idea earlier, to each movement near the railing.
 

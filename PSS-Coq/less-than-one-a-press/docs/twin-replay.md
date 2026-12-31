@@ -46,6 +46,26 @@ The reset and comparison counts agree between histories. The +3 comparison cover
 
 Raising the reference start by just one unit, from Y −2270.000244140625 to −2269.000244140625, leaves the first launch coordinates unchanged. The camera yaw there changes from 13963 to 13954. The same next stick now gives +303.532349 in place of +303.531158. At the second launch Mario has +302.047760 in place of +302.046539. He still collects at +174. In the initial sample **82 of 352** successful held-A trials differ from the six reference values at +3. The exact links are useful for reproducing an example, and a looser test is needed to find other solutions.
 
+## Six slices through the entry cuboid
+
+In JP Wafel, **all 239,976 supplied starts collected the intact box’s own star**. Only 262 matched the six reference movement fields at +3. The checks cover the Cartesian product of 198 binary32 X values and 202 binary32 Z values from the [incoming cuboid](twin-cuboids.md), at three heights and two adjacent speeds. Facing and stored yaw are fixed at −14216, vertical speed −48, airborne butt-slide timer 12, bounce unused and inherited A held. Each trial keeps the same opening and 177 controller polls following the supplied state. We did not exhaust the intervening heights, other cameras or ways to reach these starts.
+
+| Initial Y | Pickups per speed | Exact six-field matches per speed on +3 | Distinct six-field results per speed on +3 |
+| ---: | ---: | ---: | ---: |
+| −2274.525390625 | 39,996 | 50 | 1,154 |
+| −2270.000244140625 | 39,996 | 50 | 1,246 |
+| −2269.000244140625 | 39,996 | 31 | 1,827 |
+
+Each row was run at +310.3404541015625 and +310.340484619140625. The [six summaries](../instrumentation/fast-reset/t11-planes.csv) also record Mario in freefall on +59 inside the waiting-star region. In this experiment the box was intact. The [separate climb experiment](t11-return.md) checked collection when the child was already waiting.
+
+## How much can the stick change?
+
+At the reference start, replacing **only the first launch stick** with each of the 65,536 raw pairs left 5,941 with the 903/1034 pair, the 1033 landing and both resets. Following the original controls from those candidates gave [51 pickups](../instrumentation/fast-reset/t11-stick-pickups.csv), all at +174. Their launch speeds ran from +306.099945 to +306.718872. Only one reproduced the full compared motion on +3, including horizontal and vertical velocity, action and floor. Other first sticks may work with other follow-ups or another route.
+
+The [stick calculator](../instrumentation/fast-reset/t11_controls.cpp) checks how to reproduce a particular velocity when the camera changes. It groups the 65,536 raw sticks by adjusted strength and tests each strength against all 4,096 direction bins at each of the four reference movements. The first launch has a matching stick for only 384 of the 65,536 possible camera offsets relative to the stored yaw. Each of the next three movements has one for 63,464 offsets relative to its own reference yaw. These are individual conditions on exact movement, not a joint count of viable cameras. A different launch can still collect.
+
+For the 50 linked X/Z pairs at the highest Y and both speeds, the camera changed enough to miss the reference fields at +3 in 38 of 100 trials. Using the actual camera before each input and the [offline lookup](t11-cuboids.html) restored the exact six fields in all 38. All 100 collected. The same starts already collected without re-aiming. This distinction matters when deciding what to discard in the forward search.
+
 ## Reproduction
 
 Run from the workspace root with the existing JP setup. The archived controller comparison expects the project’s `build/pss-tyler/bidirectional/timers/forward.json`. The supplied comparison uses the recorded stick sequence in the project and no input movie.
@@ -60,5 +80,27 @@ wsl.exe -d Ubuntu-24.04 -- bash "$f/t11_replay.sh" recorded fastest
 ```
 
 For each new capture, use `& $jp -B "$f/t11_replay.py" --compare recorded "$p/build/t11-checks/recorded.<run>/states.csv"` with the directory printed by the script, then repeat for `fastest`. The local recorder, ROM, input data and raw captures remain outside version control. [Controller replay](../instrumentation/fast-reset/t11_replay.py) · [ROM comparison](../instrumentation/fast-reset/t11_replay.sh) · [Supplied starts](../instrumentation/fast-reset/t11_prepared.py).
+
+To regenerate the six grids, single-stick comparison and corrected-camera check, use the same variables. The ledger checks the local raw results against the tracked tables. The two sweeps are substantially larger than the initial comparison.
+
+```powershell
+foreach ($height in 'low', 'base', 'high') {
+    foreach ($lane in 0, 1) {
+        & $jp -B "$f/t11_plane.py" --height $height --lane $lane
+    }
+}
+& $jp -B "$f/t11_branches.py" 0
+& $jp -B "$f/t11_ledger.py"
+& $jp -B "$f/t11_reaim.py"
+```
+
+For the velocity lookup, run from the PSS project directory under Ubuntu-24.04. The calculator reads project-local tables generated from proof sources. Compare the outputs inside `build/t11-static` to [camera coverage](../instrumentation/fast-reset/t11-controls.csv) and [representative sticks](../instrumentation/fast-reset/t11-sticks.csv).
+
+```bash
+node instrumentation/fast-reset/t11_static.js
+g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ibuild/t11-static -Iinstrumentation/fast-reset instrumentation/fast-reset/t11_controls.cpp -o build/t11-static/t11_controls
+(cd build/t11-static && ./t11_controls .)
+node instrumentation/fast-reset/t11_view.js --check
+```
 
 Credit to nim for identifying T11, Kieran for the files and opening inputs, and BBMaths for working backward from pickup volumes.

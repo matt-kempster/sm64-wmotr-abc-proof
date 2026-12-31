@@ -4,7 +4,9 @@
 
 The central issue is getting **position, velocity, facing and action on the same update**. A backward speed of −401 on a lower rail, a useful facing on a slow approach and an airborne landing at the right spot cannot be combined without showing how the game gets between them.
 
-**[JP replay comparison](twin-replay.md).** In 352 supplied T11 starts inside the entry cuboid, both A histories gave both resets. All 352 held-A cases collected and none of their A-up comparisons broke the box. Two controller-only pillar replays also matched the JP ROM for all 2,317 compared updates each. Neither reached the first reset. The [two visits](two-visits.md) get all the way back under the waiting star but peak 31 units too low on a second rollout.
+**[JP replay comparison](twin-replay.md).** Two controller-only pillar replays matched the JP ROM for all 2,317 compared updates each. Neither reached the first reset. In JP Wafel, all 239,976 supplied T11 starts in six horizontal slices collected with inherited A. The separate 352 paired tests also checked A released. Both histories gave both resets there, but only held A broke the box.
+
+**[Can the climb feed T11?](t11-return.md)** The uphill return reaches the charging rail in the wrong action. Supplying freefall once allows a grab and a −401.114 charge with the star still waiting. None of the tested exits returned to either T11 launch floor on the uphill leg. In a separate experiment all six supplied T11 flights collected the waiting star. That still leaves the grab and the transfer into T11 to connect by controller.
 
 **[Compare the cuboids offline](t11-cuboids.html#other)**. The [two resets](twin-cuboids.md) have seven linked checkpoints. The other tables keep BBMaths’s low press, the exposed star, Rory’s approaches, the 1541 and 1220 landings, rebound regions and four-reset exclusions separate. A successful finish can pass outside the low box, as the supplied T11 approach does.
 
