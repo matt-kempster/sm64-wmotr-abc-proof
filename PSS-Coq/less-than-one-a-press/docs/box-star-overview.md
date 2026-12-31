@@ -6,7 +6,7 @@ The central issue is getting **position, velocity, facing and action on the same
 
 **[Compare the cuboids offline](t11-cuboids.html#other)**. The [two resets](twin-cuboids.md) have seven linked checkpoints. The other tables keep BBMaths’s low press, the exposed star, Rory’s approaches, the 1541 and 1220 landings, rebound regions and four-reset exclusions separate. A successful finish can pass outside the low box, as the supplied T11 approach does.
 
-**[One controller visit reaches the 1510 coordinates](t11-cuboids.html#pillar).** At sample 2175 the pillar slide has the right stored yaw but only +65.946 speed. All 65,536 stick pairs at the recorded camera stay grounded on the next ordinary slide. None of the 15,557 archived observations matches any of the seven complete movement states.
+**[One controller visit reaches the 1510 coordinates](t11-cuboids.html#pillar).** At sample 2175 the pillar slide has the right stored yaw but only +65.946 speed. All 65,536 stick pairs at the recorded camera stay grounded on the next ordinary slide. None of the 15,557 archived observations matches any of the seven complete movement states. The [new proof and backward calculation](twin-entry.md) keep that slide below +70 independently of camera yaw and exclude an ordinary descent ending in freefall to the narrow 1510 target.
 
 ## How close are we?
 

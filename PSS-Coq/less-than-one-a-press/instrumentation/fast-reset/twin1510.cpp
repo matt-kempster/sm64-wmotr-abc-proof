@@ -341,11 +341,11 @@ struct Barrier {
     p->h=mid;q->l=mid;
     visit(a,list);visit(b,list);
   }
-  void check(){
+  void check(int low=-3900,int highY=700){
     for(auto &a:alt::candidates){
        auto &b=a.wall;
-       if(a.y1< -3900||a.y0>700)continue;
-       visit({b.x,{float(max(a.y0,-3900)),float(min(700,a.y1))},b.z},*b.walls);
+       if(a.y1<low||a.y0>highY)continue;
+       visit({b.x,{float(max(a.y0,low)),float(min(highY,a.y1))},b.z},*b.walls);
     }
     printf("walls r=%g checked %ld, nonempty %ld, max P<=%.6f wall%d\n",rad,calls,possible,high,wall);
   }

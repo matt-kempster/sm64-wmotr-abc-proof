@@ -205,4 +205,6 @@ proofs/BendWest.v
 proofs/TwinLanding.v
 proofs/TwinApproach.v
 proofs/TwinCuboids.v
+proofs/TwinDrift.v
+proofs/TwinPillar.v
 proofs/MainTheorem.v

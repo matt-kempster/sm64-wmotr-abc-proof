@@ -65,6 +65,8 @@ From PSS.Proofs Require Import BendWest.
 From PSS.Proofs Require Import TwinLanding.
 From PSS.Proofs Require Import TwinApproach.
 From PSS.Proofs Require Import TwinCuboids.
+From PSS.Proofs Require Import TwinDrift.
+From PSS.Proofs Require Import TwinPillar.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -278,6 +280,8 @@ Theorem pss_speed_boundary :
   TwinLanding.boundary /\
   TwinApproach.boundary /\
   TwinCuboids.boundary /\
+  TwinDrift.boundary /\
+  TwinPillar.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -423,6 +427,8 @@ Proof.
   split; [exact twin_landing_checked|].
   split; [exact twin_approach_checked|].
   split; [exact twin_cuboids_checked|].
+  split; [exact twin_drift_checked|].
+  split; [exact twin_pillar_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].

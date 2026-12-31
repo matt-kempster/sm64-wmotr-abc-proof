@@ -105,6 +105,8 @@ The [ground calculator](../instrumentation/fast-reset/t11_cuboids.cpp) tried all
 
 The [archive comparison](../instrumentation/fast-reset/t11-forward.csv) uses 51 inherited-A routes with 10,243 recorded observations and 28 A-released routes with 5,314. Shared branches count more than once. The comparator also keeps the subsets meeting the speed threshold, the action and timer, or the action, timer and floor. This limited collection is separate from the larger calculator projections in the other studies. A route outside these observations can still reach these checkpoints.
 
+The [proof and backward search](twin-entry.md) extend this test. The next ordinary slide from the pillar stays below +70 across the model’s steering range. An ordinary supported flight ending in fixed-facing freefall also fails to reach the 1510 landing with the required speed and facing.
+
 ## How this was checked
 
 * [TwinCuboids.v](../proofs/TwinCuboids.v) checks both versions' direction tables, the two neutral speed calculations, the horizontal and vertical binary32 additions, coordinate truncation, triangle containment and road-height comparisons. It proves the implication from each incoming cuboid to the next across eight uninterrupted air quarters. It also checks the adjacent heights outside the stated band. One step lower reaches the previous road height on quarter seven. One step higher ends quarter eight at exactly −2369, above the required floor.
@@ -114,13 +116,13 @@ The [archive comparison](../instrumentation/fast-reset/t11-forward.csv) uses 51 
 
 ### Reproduce locally
 
-Run from the PSS project with the same static surfaces and sine table as the rest of the calculator. Output files appear in the project's build directory. No game runner or emulator is needed.
+Run from the PSS project. The [input generator](../instrumentation/fast-reset/t11_static.js) reconstructs 1,126 triangles and the direction tables from the same JP and US initializers used by the proofs. It checks agreement before writing the data to `build/t11-static`. The output tables appear there too. No game runner or emulator is needed.
 
 ~~~bash
-p=reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press
-g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -I../../../reference-sm64-decomp/include \
-  -Iinstrumentation/fast-reset instrumentation/fast-reset/t11_cuboids.cpp -o build/t11_cuboids
-(cd ../../../build/pss-tyler/corner-study && "../../../$p/build/t11_cuboids" "../../../$p/build")
+node instrumentation/fast-reset/t11_static.js
+g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ibuild/t11-static \
+  -Iinstrumentation/fast-reset instrumentation/fast-reset/t11_cuboids.cpp -o build/t11-static/t11_cuboids
+(cd build/t11-static && ./t11_cuboids .)
 ~~~
 
 Run `node instrumentation/fast-reset/t11_forward.js --check` from this directory to repeat the controller comparison from the saved timer calculator archive. Omit `--check` to refresh its table.
