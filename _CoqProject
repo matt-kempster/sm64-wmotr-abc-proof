@@ -819,6 +819,8 @@ proofs/WMotRRequiresA/MarioSpawn.v
 proofs/WMotRRequiresA/MarioUpd.v
 proofs/WMotRRequiresA/Unwired/PfDry.v
 proofs/WMotRRequiresA/Unwired/DryProbe.v
+proofs/WMotRRequiresA/Unwired/DryCk.v
+proofs/WMotRRequiresA/Unwired/DrySound.v
 proofs/WMotRRequiresA/Unwired/DryTop.v
 proofs/WMotRRequiresA/Unwired/DryRow.v
 proofs/WMotRRequiresA/Unwired/BitSat.v
