@@ -577,6 +577,8 @@ proofs/WMotRRequiresA/Unwired/BoxPi.v
 proofs/WMotRRequiresA/Unwired/BoxRow.v
 proofs/WMotRRequiresA/Unwired/BoxSplit.v
 proofs/WMotRRequiresA/Unwired/BoxKeep.v
+proofs/WMotRRequiresA/Unwired/BoxHole.v
+proofs/WMotRRequiresA/Unwired/BoxOwn.v
 proofs/WMotRRequiresA/Unwired/LidHole.v
 proofs/WMotRRequiresA/Unwired/LidLoop.v
 proofs/WMotRRequiresA/Unwired/LidOpen.v
