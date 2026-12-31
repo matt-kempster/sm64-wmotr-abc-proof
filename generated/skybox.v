@@ -402,7 +402,7 @@ Definition v_ccm_skybox_ptrlist := {|
 Definition v_cloud_floor_skybox_ptrlist := {|
   gvar_info := (tarray (tptr tuchar) 80);
   gvar_init := nil;
-  gvar_readonly := true;
+  gvar_readonly := false;
   gvar_volatile := false
 |}.
 

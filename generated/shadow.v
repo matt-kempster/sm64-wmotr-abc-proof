@@ -3,7 +3,7 @@
    Produced by: pipeline/clightgen.sh
    From source: vendor/sm64/src/game/shadow.c
    clightgen:   The CompCert CompCert AST generator, version 3.15
-   Flags:       -normalize -nostdinc -fstruct-passing -Ivendor/sm64/include -Ivendor/sm64/build/us -Ivendor/sm64/build/us/include -Ivendor/sm64/src -Ivendor/sm64 -Ivendor/sm64/include/libc -DVERSION_US=1 -DF3DEX_GBI_2=1 -DF3DEX_GBI_SHARED=1 -D_FINALROM=1 -DTARGET_N64=1 -DNON_MATCHING=1 -DAVOID_UB=1 -D_LANGUAGE_C=1 (+ __stringlit_ -> __stringlit_shadow_)
+   Flags:       -normalize -nostdinc -fstruct-passing -Ivendor/sm64/include -Ivendor/sm64/build/us -Ivendor/sm64/build/us/include -Ivendor/sm64/src -Ivendor/sm64 -Ivendor/sm64/include/libc -DVERSION_US=1 -DF3DEX_GBI_2=1 -DF3DEX_GBI_SHARED=1 -D_FINALROM=1 -DTARGET_N64=1 -DNON_MATCHING=1 -DAVOID_UB=1 -D_LANGUAGE_C=1 -include platform_info.h (+ __stringlit_ -> __stringlit_shadow_)
    Regenerate:  make regen   (output must be byte-identical)
    ====================================================================== *)
 From Coq Require Import String List ZArith.
@@ -43,8 +43,24 @@ Definition __215 : ident := $"_anon_c9b4bb0e4774".
 Definition __217 : ident := $"_anon_e8b0a4cbb468".
 Definition __219 : ident := $"_anon_3c05f577debd".
 Definition __2245 : ident := $"_anon_636fbd08e110".
+Definition __225 : ident := $"_anon_492449ad5917".
+Definition __266 : ident := $"_anon_b68c7cd607b8".
+Definition __268 : ident := $"_anon_cc23475d879a".
+Definition __270 : ident := $"_anon_582ea1ea7a16".
+Definition __272 : ident := $"_anon_1f056269c846".
+Definition __274 : ident := $"_anon_e728cafb3139_0".
+Definition __276 : ident := $"_anon_e728cafb3139_1".
+Definition __278 : ident := $"_anon_082533b0d3da".
+Definition __280 : ident := $"_anon_326d1d817e71".
+Definition __282 : ident := $"_anon_93f6c6d42751".
+Definition __284 : ident := $"_anon_7fe8a69a4b23".
+Definition __286 : ident := $"_anon_4f0efebcc12b".
+Definition __288 : ident := $"_anon_aa3f148f9bf1".
+Definition __290 : ident := $"_anon_336f2d3e0b53".
+Definition __292 : ident := $"_anon_5b5ce0cbc558".
+Definition __294 : ident := $"_anon_f17a035c1639".
 Definition __303 : ident := $"_anon_50f496f0a47e".
-Definition __305 : ident := $"_anon_131e7c54ee22".
+Definition __305 : ident := $"_anon_56e646c222b2".
 Definition __764 : ident := $"_anon_2a845cdd6eb9".
 Definition __769 : ident := $"_anon_7dce1c6c6ad3".
 Definition ___builtin_ais_annot : ident := $"__builtin_ais_annot".
@@ -157,6 +173,7 @@ Definition _a : ident := $"a".
 Definition _activeAreaIndex : ident := $"activeAreaIndex".
 Definition _activeFlags : ident := $"activeFlags".
 Definition _add_shadow_to_display_list : ident := $"add_shadow_to_display_list".
+Definition _addr : ident := $"addr".
 Definition _alloc_display_list : ident := $"alloc_display_list".
 Definition _alpha : ident := $"alpha".
 Definition _angle : ident := $"angle".
@@ -189,6 +206,7 @@ Definition _backLeftX : ident := $"backLeftX".
 Definition _backLeftZ : ident := $"backLeftZ".
 Definition _backRightX : ident := $"backRightX".
 Definition _backRightZ : ident := $"backRightZ".
+Definition _base : ident := $"base".
 Definition _behavior : ident := $"behavior".
 Definition _behaviorArg : ident := $"behaviorArg".
 Definition _behaviorScript : ident := $"behaviorScript".
@@ -198,10 +216,12 @@ Definition _bhvStackIndex : ident := $"bhvStackIndex".
 Definition _calculate_vertex_xyz : ident := $"calculate_vertex_xyz".
 Definition _cameraToObject : ident := $"cameraToObject".
 Definition _children : ident := $"children".
+Definition _cmd : ident := $"cmd".
 Definition _cn : ident := $"cn".
 Definition _collidedObjInteractTypes : ident := $"collidedObjInteractTypes".
 Definition _collidedObjs : ident := $"collidedObjs".
 Definition _collisionData : ident := $"collisionData".
+Definition _color : ident := $"color".
 Definition _correct_lava_shadow_height : ident := $"correct_lava_shadow_height".
 Definition _correct_shadow_solidity_for_animations : ident := $"correct_shadow_solidity_for_animations".
 Definition _cosf : ident := $"cosf".
@@ -213,9 +233,12 @@ Definition _create_shadow_hardcoded_rectangle : ident := $"create_shadow_hardcod
 Definition _create_shadow_player : ident := $"create_shadow_player".
 Definition _create_shadow_rectangle : ident := $"create_shadow_rectangle".
 Definition _create_shadow_square : ident := $"create_shadow_square".
+Definition _cs : ident := $"cs".
+Definition _ct : ident := $"ct".
 Definition _curAnim : ident := $"curAnim".
 Definition _curBhvCommand : ident := $"curBhvCommand".
 Definition _curr : ident := $"curr".
+Definition _data : ident := $"data".
 Definition _dim_shadow_with_distance : ident := $"dim_shadow_with_distance".
 Definition _disable_shadow_with_distance : ident := $"disable_shadow_with_distance".
 Definition _displayList : ident := $"displayList".
@@ -228,11 +251,14 @@ Definition _dl_shadow_9_verts : ident := $"dl_shadow_9_verts".
 Definition _dl_shadow_circle : ident := $"dl_shadow_circle".
 Definition _dl_shadow_end : ident := $"dl_shadow_end".
 Definition _dl_shadow_square : ident := $"dl_shadow_square".
+Definition _dma : ident := $"dma".
 Definition _downwardAngle : ident := $"downwardAngle".
+Definition _dram : ident := $"dram".
 Definition _dummy : ident := $"dummy".
 Definition _end : ident := $"end".
 Definition _extrapolate_vertex_y_position : ident := $"extrapolate_vertex_y_position".
 Definition _filler : ident := $"filler".
+Definition _fillrect : ident := $"fillrect".
 Definition _finalSolidity : ident := $"finalSolidity".
 Definition _find_floor : ident := $"find_floor".
 Definition _find_floor_height_and_data : ident := $"find_floor_height_and_data".
@@ -249,6 +275,7 @@ Definition _floorOriginOffset : ident := $"floorOriginOffset".
 Definition _floorSteepness : ident := $"floorSteepness".
 Definition _floorTilt : ident := $"floorTilt".
 Definition _floor_local_tilt : ident := $"floor_local_tilt".
+Definition _fmt : ident := $"fmt".
 Definition _force : ident := $"force".
 Definition _force_structure_alignment : ident := $"force_structure_alignment".
 Definition _frontLeftX : ident := $"frontLeftX".
@@ -288,9 +315,14 @@ Definition _init_shadow : ident := $"init_shadow".
 Definition _initial : ident := $"initial".
 Definition _initialSolidity : ident := $"initialSolidity".
 Definition _isLuigi : ident := $"isLuigi".
+Definition _len : ident := $"len".
 Definition _length : ident := $"length".
+Definition _line : ident := $"line".
 Definition _linearly_interpolate_solidity_negative : ident := $"linearly_interpolate_solidity_negative".
 Definition _linearly_interpolate_solidity_positive : ident := $"linearly_interpolate_solidity_positive".
+Definition _loadtile : ident := $"loadtile".
+Definition _loadtlut : ident := $"loadtlut".
+Definition _lodscale : ident := $"lodscale".
 Definition _loopEnd : ident := $"loopEnd".
 Definition _loopStart : ident := $"loopStart".
 Definition _lowerY : ident := $"lowerY".
@@ -298,7 +330,14 @@ Definition _main : ident := $"main".
 Definition _make_shadow_vertex : ident := $"make_shadow_vertex".
 Definition _make_shadow_vertex_at_xyz : ident := $"make_shadow_vertex_at_xyz".
 Definition _make_vertex : ident := $"make_vertex".
+Definition _masks : ident := $"masks".
+Definition _maskt : ident := $"maskt".
 Definition _model : ident := $"model".
+Definition _ms : ident := $"ms".
+Definition _mt : ident := $"mt".
+Definition _muxs0 : ident := $"muxs0".
+Definition _muxs1 : ident := $"muxs1".
+Definition _mw_index : ident := $"mw_index".
 Definition _n : ident := $"n".
 Definition _newScale : ident := $"newScale".
 Definition _newX : ident := $"newX".
@@ -310,24 +349,37 @@ Definition _normalX : ident := $"normalX".
 Definition _normalY : ident := $"normalY".
 Definition _normalZ : ident := $"normalZ".
 Definition _numCollidedObjs : ident := $"numCollidedObjs".
+Definition _number : ident := $"number".
 Definition _ob : ident := $"ob".
 Definition _obj : ident := $"obj".
 Definition _object : ident := $"object".
 Definition _oldX : ident := $"oldX".
 Definition _oldZ : ident := $"oldZ".
+Definition _on : ident := $"on".
 Definition _originOffset : ident := $"originOffset".
 Definition _overwriteSolidity : ident := $"overwriteSolidity".
+Definition _pad : ident := $"pad".
+Definition _pad0 : ident := $"pad0".
+Definition _pad1 : ident := $"pad1".
+Definition _pad2 : ident := $"pad2".
+Definition _palette : ident := $"palette".
+Definition _par : ident := $"par".
+Definition _param : ident := $"param".
 Definition _parent : ident := $"parent".
 Definition _parentObj : ident := $"parentObj".
 Definition _parentX : ident := $"parentX".
 Definition _parentY : ident := $"parentY".
 Definition _parentZ : ident := $"parentZ".
+Definition _perspnorm : ident := $"perspnorm".
 Definition _pfloor : ident := $"pfloor".
 Definition _platform : ident := $"platform".
 Definition _player : ident := $"player".
+Definition _popmtx : ident := $"popmtx".
 Definition _pos : ident := $"pos".
 Definition _prev : ident := $"prev".
 Definition _prevObj : ident := $"prevObj".
+Definition _prim_level : ident := $"prim_level".
+Definition _prim_min_level : ident := $"prim_min_level".
 Definition _radius : ident := $"radius".
 Definition _rawData : ident := $"rawData".
 Definition _rectangles : ident := $"rectangles".
@@ -346,6 +398,16 @@ Definition _sSurfaceTypeBelowShadow : ident := $"sSurfaceTypeBelowShadow".
 Definition _scale : ident := $"scale".
 Definition _scaleWithDistance : ident := $"scaleWithDistance".
 Definition _scale_shadow_with_distance : ident := $"scale_shadow_with_distance".
+Definition _segment : ident := $"segment".
+Definition _setcolor : ident := $"setcolor".
+Definition _setcombine : ident := $"setcombine".
+Definition _setimg : ident := $"setimg".
+Definition _setothermodeH : ident := $"setothermodeH".
+Definition _setothermodeL : ident := $"setothermodeL".
+Definition _settile : ident := $"settile".
+Definition _settilesize : ident := $"settilesize".
+Definition _sft : ident := $"sft".
+Definition _sh : ident := $"sh".
 Definition _shadow : ident := $"shadow".
 Definition _shadowHeight : ident := $"shadowHeight".
 Definition _shadowRadius : ident := $"shadowRadius".
@@ -355,19 +417,30 @@ Definition _shadowSolidity : ident := $"shadowSolidity".
 Definition _shadowType : ident := $"shadowType".
 Definition _shadowVertexType : ident := $"shadowVertexType".
 Definition _sharedChild : ident := $"sharedChild".
+Definition _shifts : ident := $"shifts".
+Definition _shiftt : ident := $"shiftt".
 Definition _sinf : ident := $"sinf".
+Definition _siz : ident := $"siz".
+Definition _sl : ident := $"sl".
 Definition _solidity : ident := $"solidity".
 Definition _sqrtf : ident := $"sqrtf".
 Definition _start : ident := $"start".
 Definition _startAngle : ident := $"startAngle".
 Definition _startFrame : ident := $"startFrame".
 Definition _startPos : ident := $"startPos".
+Definition _t : ident := $"t".
 Definition _tc : ident := $"tc".
+Definition _texture : ident := $"texture".
 Definition _textureX : ident := $"textureX".
 Definition _textureY : ident := $"textureY".
+Definition _th : ident := $"th".
 Definition _throwMatrix : ident := $"throwMatrix".
+Definition _tile : ident := $"tile".
 Definition _tiltedScale : ident := $"tiltedScale".
+Definition _tl : ident := $"tl".
+Definition _tmem : ident := $"tmem".
 Definition _transform : ident := $"transform".
+Definition _tri : ident := $"tri".
 Definition _type : ident := $"type".
 Definition _unk4C : ident := $"unk4C".
 Definition _unused1 : ident := $"unused1".
@@ -388,13 +461,22 @@ Definition _vtxZ : ident := $"vtxZ".
 Definition _w0 : ident := $"w0".
 Definition _w1 : ident := $"w1".
 Definition _waterLevel : ident := $"waterLevel".
+Definition _wd : ident := $"wd".
 Definition _words : ident := $"words".
 Definition _x : ident := $"x".
+Definition _x0 : ident := $"x0".
+Definition _x0frac : ident := $"x0frac".
+Definition _x1 : ident := $"x1".
+Definition _x1frac : ident := $"x1frac".
 Definition _xCoord : ident := $"xCoord".
 Definition _xCoordUnit : ident := $"xCoordUnit".
 Definition _xPos : ident := $"xPos".
 Definition _xPosVtx : ident := $"xPosVtx".
 Definition _y : ident := $"y".
+Definition _y0 : ident := $"y0".
+Definition _y0frac : ident := $"y0frac".
+Definition _y1 : ident := $"y1".
+Definition _y1frac : ident := $"y1frac".
 Definition _yPos : ident := $"yPos".
 Definition _yPosVtx : ident := $"yPosVtx".
 Definition _z : ident := $"z".
@@ -3934,11 +4016,143 @@ Definition composites : list composite_definition :=
     Member_plain _n (Tstruct __217 noattr) ::
     Member_plain _force_structure_alignment tlong :: nil)
    noattr ::
+ Composite __225 Struct
+   (Member_plain _flag tuchar :: Member_plain _v (tarray tuchar 3) :: nil)
+   noattr ::
+ Composite __266 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _par I32 Unsigned noattr 8 false ::
+    Member_bitfield _len I32 Unsigned noattr 16 false ::
+    Member_plain _addr tuint :: nil)
+   noattr ::
+ Composite __268 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _pad I32 Signed noattr 24 false ::
+    Member_plain _tri (Tstruct __225 noattr) :: nil)
+   noattr ::
+ Composite __270 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _pad1 I32 Signed noattr 24 false ::
+    Member_bitfield _pad2 I32 Signed noattr 24 false ::
+    Member_bitfield _param I8 Unsigned noattr 8 false :: nil)
+   noattr ::
+ Composite __272 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _pad0 I32 Signed noattr 8 false ::
+    Member_bitfield _mw_index I32 Signed noattr 8 false ::
+    Member_bitfield _number I32 Signed noattr 8 false ::
+    Member_bitfield _pad1 I32 Signed noattr 8 false ::
+    Member_bitfield _base I32 Signed noattr 24 false :: nil)
+   noattr ::
+ Composite __274 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _pad0 I32 Signed noattr 8 false ::
+    Member_bitfield _sft I32 Signed noattr 8 false ::
+    Member_bitfield _len I32 Signed noattr 8 false ::
+    Member_bitfield _data I32 Unsigned noattr 32 false :: nil)
+   noattr ::
+ Composite __276 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _pad0 I32 Signed noattr 8 false ::
+    Member_bitfield _sft I32 Signed noattr 8 false ::
+    Member_bitfield _len I32 Signed noattr 8 false ::
+    Member_bitfield _data I32 Unsigned noattr 32 false :: nil)
+   noattr ::
+ Composite __278 Struct
+   (Member_plain _cmd tuchar :: Member_plain _lodscale tuchar ::
+    Member_plain _tile tuchar :: Member_plain _on tuchar ::
+    Member_plain _s tushort :: Member_plain _t tushort :: nil)
+   noattr ::
+ Composite __280 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _pad I32 Signed noattr 24 false ::
+    Member_plain _line (Tstruct __225 noattr) :: nil)
+   noattr ::
+ Composite __282 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _pad1 I32 Signed noattr 24 false ::
+    Member_plain _pad2 tshort :: Member_plain _scale tshort :: nil)
+   noattr ::
+ Composite __284 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _fmt I32 Unsigned noattr 3 false ::
+    Member_bitfield _siz I32 Unsigned noattr 2 false ::
+    Member_bitfield _pad I32 Unsigned noattr 7 false ::
+    Member_bitfield _wd I32 Unsigned noattr 12 false ::
+    Member_plain _dram tuint :: nil)
+   noattr ::
+ Composite __286 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _muxs0 I32 Unsigned noattr 24 false ::
+    Member_bitfield _muxs1 I32 Unsigned noattr 32 false :: nil)
+   noattr ::
+ Composite __288 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_plain _pad tuchar :: Member_plain _prim_min_level tuchar ::
+    Member_plain _prim_level tuchar :: Member_plain _color tuint :: nil)
+   noattr ::
+ Composite __290 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _x0 I32 Signed noattr 10 false ::
+    Member_bitfield _x0frac I32 Signed noattr 2 false ::
+    Member_bitfield _y0 I32 Signed noattr 10 false ::
+    Member_bitfield _y0frac I32 Signed noattr 2 false ::
+    Member_bitfield _pad I32 Unsigned noattr 8 false ::
+    Member_bitfield _x1 I32 Signed noattr 10 false ::
+    Member_bitfield _x1frac I32 Signed noattr 2 false ::
+    Member_bitfield _y1 I32 Signed noattr 10 false ::
+    Member_bitfield _y1frac I32 Signed noattr 2 false :: nil)
+   noattr ::
+ Composite __292 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _fmt I32 Unsigned noattr 3 false ::
+    Member_bitfield _siz I32 Unsigned noattr 2 false ::
+    Member_bitfield _pad0 I32 Unsigned noattr 1 false ::
+    Member_bitfield _line I32 Unsigned noattr 9 false ::
+    Member_bitfield _tmem I32 Unsigned noattr 9 false ::
+    Member_bitfield _pad1 I32 Unsigned noattr 5 false ::
+    Member_bitfield _tile I32 Unsigned noattr 3 false ::
+    Member_bitfield _palette I32 Unsigned noattr 4 false ::
+    Member_bitfield _ct I32 Unsigned noattr 1 false ::
+    Member_bitfield _mt I32 Unsigned noattr 1 false ::
+    Member_bitfield _maskt I32 Unsigned noattr 4 false ::
+    Member_bitfield _shiftt I32 Unsigned noattr 4 false ::
+    Member_bitfield _cs I32 Unsigned noattr 1 false ::
+    Member_bitfield _ms I32 Unsigned noattr 1 false ::
+    Member_bitfield _masks I32 Unsigned noattr 4 false ::
+    Member_bitfield _shifts I32 Unsigned noattr 4 false :: nil)
+   noattr ::
+ Composite __294 Struct
+   (Member_bitfield _cmd I32 Signed noattr 8 false ::
+    Member_bitfield _sl I32 Unsigned noattr 12 false ::
+    Member_bitfield _tl I32 Unsigned noattr 12 false ::
+    Member_bitfield _pad I32 Signed noattr 5 false ::
+    Member_bitfield _tile I32 Unsigned noattr 3 false ::
+    Member_bitfield _sh I32 Unsigned noattr 12 false ::
+    Member_bitfield _th I32 Unsigned noattr 12 false :: nil)
+   noattr ::
  Composite __303 Struct
    (Member_plain _w0 tuint :: Member_plain _w1 tuint :: nil)
    noattr ::
  Composite __305 Union
    (Member_plain _words (Tstruct __303 noattr) ::
+    Member_plain _dma (Tstruct __266 noattr) ::
+    Member_plain _tri (Tstruct __268 noattr) ::
+    Member_plain _line (Tstruct __280 noattr) ::
+    Member_plain _popmtx (Tstruct __270 noattr) ::
+    Member_plain _segment (Tstruct __272 noattr) ::
+    Member_plain _setothermodeH (Tstruct __276 noattr) ::
+    Member_plain _setothermodeL (Tstruct __274 noattr) ::
+    Member_plain _texture (Tstruct __278 noattr) ::
+    Member_plain _perspnorm (Tstruct __282 noattr) ::
+    Member_plain _setimg (Tstruct __284 noattr) ::
+    Member_plain _setcombine (Tstruct __286 noattr) ::
+    Member_plain _setcolor (Tstruct __288 noattr) ::
+    Member_plain _fillrect (Tstruct __290 noattr) ::
+    Member_plain _settile (Tstruct __292 noattr) ::
+    Member_plain _loadtile (Tstruct __294 noattr) ::
+    Member_plain _settilesize (Tstruct __294 noattr) ::
+    Member_plain _loadtlut (Tstruct __294 noattr) ::
     Member_plain _force_structure_alignment tlong :: nil)
    noattr ::
  Composite _Animation Struct

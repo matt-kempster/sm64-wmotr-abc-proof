@@ -23,8 +23,6 @@ SM64_CG := -nostdinc -fstruct-passing \
   -DVERSION_US=1 -DF3DEX_GBI_2=1 -DF3DEX_GBI_SHARED=1 -D_FINALROM=1 -DTARGET_N64=1 \
   -DNON_MATCHING=1 -DAVOID_UB=1 -D_LANGUAGE_C=1
 # Proof-only C rewrites (pipeline/proof_n64.h; TRUST.md 2.2; inventory: tools/ub_sites.py).
-# Not applied to shadow.c: it includes PR/gbi.h BEFORE macros.h, so pulling macros.h in
-# early would change its Gfx composite (gbi.h:1743 reads platform_info.h); it has no site.
 SM64_CGP := $(SM64_CG) -include pipeline/proof_n64.h
 # Canonical clightgen recipe for a libultra C file (vendor/sm64/lib/src/*.c).
 # The real build compiles lib/src with the game's TARGET_CFLAGS +
@@ -40,7 +38,7 @@ DRAW_ULTRA := guMtxF2L guNormalize guOrthoF guPerspectiveF guRotateF guScaleF gu
 DRAW_ULTRA_GENERATED := $(foreach f,$(DRAW_ULTRA),generated/libultra_$(patsubst __%,%,$(notdir $(f))).v)
 # The game files of the drawing code that were not linked before (docs/drawing-plan.md).
 DRAW_GAME := geo_misc level_geo envfx_snow envfx_bubbles skybox screen_transition profiler
-DRAW_GENERATED := $(DRAW_GAME:%=generated/%.v) generated/exec_display_list.v generated/segment2.v
+DRAW_GENERATED := $(DRAW_GAME:%=generated/%.v) generated/exec_display_list.v generated/segment2.v generated/draw_tables.v
 # The libultra C under save_file_do_save (2026-10-21, TRUST 3.5 / 4.1):
 # the EEPROM write path, the SI access queue, osCreateMesgQueue, and the two
 # TUs that hold the storage it touches (osContInit.c: __osContLastCmd and the
@@ -87,8 +85,10 @@ generated: $(GENERATED)
 generated/toy.v: experiments/toy/toy.c pipeline/clightgen.sh
 	$(CLIGHTGEN) $< $@
 
+# shadow.c includes PR/gbi.h before the header that defines IS_BIG_ENDIAN, so its Gfx union would lack
+# members and not link with the other files' (TRUST.md 2.2).  No proof_n64.h: it has no site here.
 generated/shadow.v: $(SM64)/src/game/shadow.c pipeline/clightgen.sh
-	$(CLIGHTGEN) $< $@ $(SM64_CG)
+	$(CLIGHTGEN) $< $@ $(SM64_CG) -include platform_info.h
 
 # The Mario-action + level TUs that contain every set_mario_action(.., ACT_FLYING..)
 # site (the "must press A to fly" enumeration, R1). One recipe per TU; same flags.
@@ -230,14 +230,14 @@ generated/behavior_data.v: $(SM64)/data/behavior_data.c pipeline/clightgen.sh pi
 
 # The behavior-script completion in pipeline/clightgen.sh (TRUST 2.4) reads the
 # script lengths off generated/behavior_data.v, so every other TU depends on it.
-$(filter-out generated/behavior_data.v generated/wmotr_level_data.v generated/toy.v generated/segment2.v $(ULTRA_GENERATED),$(GENERATED)): generated/behavior_data.v
+$(filter-out generated/behavior_data.v generated/wmotr_level_data.v generated/toy.v generated/segment2.v generated/draw_tables.v $(ULTRA_GENERATED),$(GENERATED)): generated/behavior_data.v
 # The level-data completion reads the mesh lengths off generated/wmotr_level_data.v
 # (it holds no bhv* reference, so it is generated first).
-$(filter-out generated/wmotr_level_data.v generated/toy.v generated/segment2.v $(ULTRA_GENERATED),$(GENERATED)): generated/wmotr_level_data.v
+$(filter-out generated/wmotr_level_data.v generated/toy.v generated/segment2.v generated/draw_tables.v $(ULTRA_GENERATED),$(GENERATED)): generated/wmotr_level_data.v
 
-# The segment 2 completion reads generated/segment2.v and generated/libultra_NaN.v.
-$(filter-out generated/segment2.v generated/libultra_NaN.v generated/toy.v $(ULTRA_GENERATED) \
-  generated/behavior_data.v generated/wmotr_level_data.v,$(GENERATED)): generated/segment2.v
+# The segment 2 completion reads generated/segment2.v, draw_tables.v and libultra_NaN.v.
+$(filter-out generated/segment2.v generated/draw_tables.v generated/libultra_NaN.v generated/toy.v $(ULTRA_GENERATED) \
+  generated/behavior_data.v generated/wmotr_level_data.v,$(GENERATED)): generated/segment2.v generated/draw_tables.v
 generated/libultra_sinf.v generated/libultra_cosf.v: generated/libultra_NaN.v
 
 # The object layer around the behaviors (GOAL 2 object census: what WMotR's
@@ -445,6 +445,10 @@ generated/exec_display_list.v: pipeline/tu/exec_display_list.c $(SM64)/src/game/
 # main_hud_lut and seg2_dialog_table, with zero textures (TRUST.md 2.2).
 generated/segment2.v: $(SM64)/bin/segment2.c pipeline/segment2_inputs.sh pipeline/clightgen.sh $(PATCHED)
 	bash pipeline/segment2_inputs.sh
+	$(CLIGHTGEN) $< $@ $(SM64_CG)
+
+# The power meter's and WMotR's sky tables (its inputs come from the segment2 rule's script).
+generated/draw_tables.v: pipeline/tu/draw_tables.c generated/segment2.v pipeline/clightgen.sh
 	$(CLIGHTGEN) $< $@ $(SM64_CG)
 
 define draw_ultra_rule

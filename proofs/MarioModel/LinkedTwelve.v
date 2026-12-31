@@ -63,7 +63,8 @@ From SM64.Generated Require mario mario_actions_stationary
   platform_displacement libultra_osContStartReadData
   spawn_sound debug object_collision obj_behaviors_2 hud wmotr_script level_script
   mario_misc geo_misc level_geo envfx_snow envfx_bubbles skybox screen_transition profiler exec_display_list segment2 libultra_guMtxF2L libultra_guOrthoF libultra_guPerspectiveF libultra_guRotateF libultra_guScaleF libultra_guTranslateF libultra_guLookAtRef libultra_cosf libultra_sinf libultra_NaN libultra_osGetTime libultra_osTimer libultra_osViSwapBuffer libultra_osViInit
-  libultra_guNormalize.
+  libultra_guNormalize
+  shadow draw_tables.
 From SM64.Proofs Require Import SymbolicLinking CensusV2 RealFrameLinked
   EngineV2Consumer RestSurface.
 
@@ -219,9 +220,7 @@ Fixpoint link_chain (p : Clight.program) (l : list Clight.program)
    set_hud_camera_status, whose real body stores the hud.c static
    sCameraHUDStatus (UpdateCameraBody).  TUs 47-50 come before it in every
    per-TU list (spliced 2026-10-25).
-   From mario_misc on: the drawing code (docs/drawing-plan.md).  shadow.c is
-   not here: its Gfx union differs from rendering_graph_node.c's, so the two
-   do not link (tools/link_check.py shadow). *)
+   From mario_misc on: the drawing code (docs/drawing-plan.md). *)
 Definition tu_rest : list Clight.program :=
   [ mario_actions_stationary.prog;
     mario_actions_moving.prog;
@@ -303,7 +302,9 @@ Definition tu_rest : list Clight.program :=
     libultra_osTimer.prog;
     libultra_osViSwapBuffer.prog;
     libultra_osViInit.prog;
-    libultra_guNormalize.prog ].
+    libultra_guNormalize.prog;
+    shadow.prog;
+    draw_tables.prog ].
 
 Definition linked12 (lp : Clight.program) : Prop :=
   link_chain mario.prog tu_rest = Some lp.
@@ -638,6 +639,14 @@ Section Linked12LO.
   Lemma linked12_LO_libultra_guNormalize : linkorder libultra_guNormalize.prog lp.
   Proof.
     refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 76 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_shadow : linkorder shadow.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 77 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_draw_tables : linkorder draw_tables.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 78 apply in_cons. apply in_eq.
   Qed.
 End Linked12LO.
 
@@ -1041,6 +1050,12 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma no_internal_libultra_guNormalize :
   no_internal_ids libultra_guNormalize.prog truly_ext_pin_ids = true.
 Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_shadow :
+  no_internal_ids shadow.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_draw_tables :
+  no_internal_ids draw_tables.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
 
 (* resolves_lp -> defmap entry (the genv->defmap bridge, spike-style) *)
 Lemma resolves_defmap :
@@ -1070,7 +1085,7 @@ Proof.
   destruct (link_chain_internal_origin _ _ _ _ _ H12 Hres)
     as [Hbase | (q & Hq & Hqdm)].
   - exact (no_internal_ids_correct _ _ _ _ no_internal_mario Hmem Hbase).
-  - destruct Hq as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]].
+  - destruct Hq as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]].
     + exact (no_internal_ids_correct _ _ _ _ no_internal_sta Hmem Hqdm).
     + exact (no_internal_ids_correct _ _ _ _ no_internal_mov Hmem Hqdm).
     + exact (no_internal_ids_correct _ _ _ _ no_internal_air Hmem Hqdm).
@@ -1148,6 +1163,8 @@ Proof.
     + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_osViSwapBuffer Hmem Hqdm).
     + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_osViInit Hmem Hqdm).
     + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_guNormalize Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_shadow Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_draw_tables Hmem Hqdm).
 Qed.
 
 (* ---------------------------------------------------------------------- *)

@@ -322,6 +322,7 @@ fi
 # skybox.c and screen_transition.c only declare, some with another element
 # type (`extern void *main_font_lut[]` for `const Texture *const x[]`).  The
 # DECL side takes the definer's (gvar_info, gvar_readonly); init stays nil.
+# pipeline/tu/draw_tables.c (the power meter and WMotR's sky) is treated alike.
 # NAN (lib/src/NaN.c) is a union written with its members in the other order
 # in sinf.c / cosf.c.  tiny_bubble_dl_0B006AB0 (bin/effect.c, not linked) is a
 # `void *` in envfx_snow.c and the display list it is in envfx_bubbles.c.
@@ -331,7 +332,7 @@ path, gen, tu = sys.argv[1:]
 VAR = (r'(Definition v_(\w+) := \{\|\s*gvar_info := )(.*?)(;\s*gvar_init := )(.*?)(;'
        r'\s*gvar_readonly := )(true|false);')
 defs = {}
-for f in ('segment2', 'libultra_NaN'):
+for f in ('segment2', 'draw_tables', 'libultra_NaN'):
     if tu == f or not os.path.exists(f'{gen}/{f}.v'):
         continue
     d = open(f'{gen}/{f}.v').read()

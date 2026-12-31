@@ -2,13 +2,14 @@
 """Census of the drawing code (docs/drawing-plan.md): the call closure of the draw roots, the geo
 callbacks WMotR's layouts can name, and every store of that code, sorted by where it goes.
 
-    python3 tools/draw_census.py --extra DIR [--vendor PATH] [--funcs] [--stores] [--ub] [--roots a,b,..]
+    python3 tools/draw_census.py --extra DIR [--vendor PATH] [--funcs] [--stores] [--ub] [--externs] [--roots a,b,..]
 
 Reads generated/*.v; --extra adds .v files of units that are not generated/ yet (clightgen them with
 pipeline/clightgen.sh into a scratch directory).  Syntactic: every call named in a body counts, so
 the closure and the store list are over-approximations.  A store through a pointer is listed by the
 struct type and field of its lvalue; WHICH object the pointer names is not decided here.  Calls
-through function pointers are listed; the geo callbacks are resolved from the vendor geo layouts.
+through function pointers are listed; the geo callbacks are resolved from the vendor geo layouts.  --externs lists the globals this code names, by itself
+or through the initializer of a table it names, to which no linked unit gives storage.
 """
 import os
 import re
@@ -17,6 +18,7 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from entry_census import FUN_RE, fn_part, find_vendor, head, parse, strip_comments, walk  # noqa: E402
+from size0_globals import VAR_RE, size0  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 
@@ -47,7 +49,7 @@ def load(dirs):
 def linked_units():
     s = open(os.path.join(ROOT, 'proofs/MarioModel/LinkedTwelve.v')).read()
     body = re.sub(r'\(\*.*?\*\)', '', s[s.index('Definition tu_rest'):].split('].')[0], flags=re.S)
-    return {'mario'} | set(re.findall(r'(\w+)\.prog', body))
+    return {'mario'} | set(re.findall(r'(\w+)\.prog\b', body))
 
 
 def geo_callbacks(vendor):
@@ -142,6 +144,29 @@ def ub_sites(funs, seen, cbs):
                     print('  %s: %s - %s' % (f, vs[0][1:], vs[1][1:]))
 
 
+def externs(funs, seen):
+    """name -> (declared type, the reached functions and tables that name it), for globals of no size."""
+    defs, holds, info = set(), defaultdict(set), {}
+    for u in linked_units():
+        s = open(os.path.join(ROOT, 'generated', u + '.v')).read()
+        for m in VAR_RE.finditer(s):
+            info.setdefault(m.group(1), ' '.join(m.group(2).split()))
+            if not size0(m.group(3)):
+                defs.add(m.group(1))
+                holds[m.group(1)] |= set(re.findall(r'Init_addrof _(\w+)', m.group(3)))
+    out, done = defaultdict(set), set()
+    todo = [(g, f) for f in sorted(seen) for g in re.findall(r'Evar _(\w+)', fn_part(funs[f][1], 'fn_body'))
+            if '(_%s,' % g not in fn_part(funs[f][1], 'fn_vars')]
+    while todo:
+        g, by = todo.pop()
+        if g in info and g not in defs:
+            out[g].add(by)
+        elif g in defs and g not in done:
+            done.add(g)
+            todo += [(h, g + '[]') for h in holds[g]]
+    return {g: (info[g], sorted(out[g])) for g in sorted(out)}
+
+
 def main():
     vendor = find_vendor()
     extra = opt('--extra')
@@ -197,6 +222,11 @@ def main():
             elif head(x) == 'Sbuiltin':
                 stores[('builtin', '-')][f] += 1
     print('calls through pointers:', dict(Counter(ptrcalls)))
+    if '--externs' in sys.argv:
+        ex = externs(funs, seen)
+        print('\nnamed, no storage in the link: %d' % len(ex))
+        for g, (t, by) in ex.items():
+            print('  %-40s %-34s %s' % (g, t, ' '.join(by[:4]) + (' +%d' % (len(by) - 4) if len(by) > 4 else '')))
     if '--ub' in sys.argv:
         ub_sites(funs, seen, cbs)
     if '--stores' in sys.argv:

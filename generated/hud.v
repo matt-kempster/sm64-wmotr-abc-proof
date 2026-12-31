@@ -547,30 +547,30 @@ Definition v___stringlit_1 := {|
 |}.
 
 Definition v_power_meter_health_segments_lut := {|
-  gvar_info := (tarray (tptr tuchar) 0);
+  gvar_info := (tarray (tptr tuchar) 8);
   gvar_init := nil;
-  gvar_readonly := true;
+  gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_power_meter_base := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 20);
   gvar_init := nil;
-  gvar_readonly := true;
+  gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_power_meter_health_segments_begin := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 6);
   gvar_init := nil;
-  gvar_readonly := true;
+  gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_power_meter_health_segments_end := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 7);
   gvar_init := nil;
-  gvar_readonly := true;
+  gvar_readonly := false;
   gvar_volatile := false
 |}.
 

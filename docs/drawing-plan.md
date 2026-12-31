@@ -8,7 +8,7 @@ over the same ASTs; everything else is only read. Nothing here is proved. Units 
    - 19 of the 22 geo callbacks declare `Mat4 *` or `Mat4` where `GraphNodeFunc` has `void *` [S]. CompCert's call rule wants equal types.
      Three are in WMotR's own layout: `geo_skybox_main`, `geo_envfx_main`, `geo_cannon_circle_base`. Repair: edit the 19 signatures.
    - `create_gfx_task_structure` subtracts two globals, `rspF3DBootEnd - rspF3DBootStart` [S]. Repair: a constant. Both are new TRUST 2.2 rows.
-   - The HUD reads `main_hud_lut` and dialogs read `seg2_dialog_table`: size-0 externs today. 54 data symbols have no definition in any unit [S].
+   - The HUD reads `main_hud_lut` and dialogs read `seg2_dialog_table`: repaired, both have storage now (section 4).
 2. **`MWF` R7 ("what a SafeB block holds is SafeB") does not follow from our premises.** `geo_process_camera` (rendering_graph_node.c:329)
    leaves `&gMatStack[i]` in a main-pool node, and the Gfx pool gets the addresses of about 45 other globals (`dl_*`, `D_8032CF00`, `lookAt`).
    `HSafeB_syms` does not call them SafeB (`BootMWF.SafeB_boot` does). Repair: add them to `CensusV2.safe_ptr_syms`. That changes a capstone
@@ -65,13 +65,12 @@ Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types thro
 
 ## 4. Linking
 
-- Generated and in `tu_rest`: the 7 game files, `mario_misc`, `exec_display_list`, `segment2` (zero textures), 15 `lib/src` files.
-  `python3 tools/link_check.py [unit ...]` checks a longer list in seconds. Regenerate with `make regen`.
-- **`shadow` does not link:** `shadow.c` includes `gbi.h` before `macros.h`, so `IS_BIG_ENDIAN` is undefined and its `Gfx` union lacks 17
-  members; `create_shadow_below_xyz` returns another type than its caller expects. `-include platform_info.h` in its Makefile rule repairs
-  it (checked: no function body changes, no clash left). It changes the C, so it **needs Matt's decision**.
-- Still without storage, and read on a drawn WMotR frame: the sky's `*_skybox_ptrlist` (made from ROM images), `power_meter_health_segments_lut`
-  (`actors/power_meter/model.inc.c`), `gShadowAboveWaterOrLava` and `gMarioOnIceOrCarpet` (defined in `shadow.c`).
+- Generated and in `tu_rest`: the 7 game files, `mario_misc`, `shadow`, `exec_display_list`, `segment2` and `draw_tables` (zero textures),
+  15 `lib/src` files. `python3 tools/link_check.py [unit ...]` checks a longer list in seconds. Regenerate with `make regen`.
+- Still named without storage [S], 28 (`tools/draw_census.py --externs`). None is loaded from on a WMotR frame:
+  - only an address is taken: 5 `tiny_bubble_dl_*` (snow, bubbles), 4 `coin_seg3_dl_*` and 2 `castle_grounds_*` (menus), 3 `rspF3D*`, `gGfxSPTaskOutputBuffer`;
+  - loaded from, but not in WMotR (read, not proved): the 9 other skies (its layout has background 3), 3 bubble texture tables (`gEnvFxMode` is 0),
+    `menu_hud_lut` (JP file select). A walk of these functions must carry `background = 3` and `gEnvFxMode = 0`, or give them storage.
 - `linked12` is an equation on one exact list. A longer list keeps its name and text, but **738 of 910 proof files rebuild** [S]. Few need edits:
   5 use the negative direction, about 22 name `tu_rest`, none names a function of the new units [S].
 - A second link lemma beside it does **not** work: another linked program numbers its globals differently, so the two halves of a frame could not share

@@ -69,7 +69,7 @@ those marked †.
 
 | Premise in the code | What it is | Row |
 |---|---|---|
-| `H12` † | The program is the link of our 53 generated files. Such a link exists (`Linked12Sat`) | 4.1 |
+| `H12` † | The program is the link of our 80 generated files. Such a link exists (`Linked12Sat`) | 4.1 |
 | `Hbm_sym`, `Hbc_sym`, `Hoc0` † | Names for Mario's block and the controller block. Not assumptions about the game | – |
 | `HSafeB_syms` † | Which blocks Mario's pointers may reach | 4.4 |
 | `Hls` † | `load_sequence` (audio) keeps to audio memory, if the pointers there do | 4.1 |
@@ -493,7 +493,13 @@ Every formal proof has these. They cannot be removed.
   - the tables and display lists of `bin/segment2.c`, some declared with another element type
     (`void *` for `const Texture *`), which also become writable; `NAN`, declared with its union
     members in the other order; `tiny_bubble_dl_0B006AB0`, declared `void *`, gets the array type
-    `envfx_bubbles.c` gives it (its file is not linked).
+    `envfx_bubbles.c` gives it (its file is not linked);
+  - `power_meter_health_segments_lut` and the power meter's display lists: the decomp's
+    `actors/power_meter/model.inc.c`, in `pipeline/tu/draw_tables.c`;
+  - `cloud_floor_skybox_ptrlist`, WMotR's sky: written by the decomp's tool `skyconv` from a made-up
+    picture of 64 different tiles. The tool's table depends only on which tiles
+    are equal, and the real picture has no two equal: its ROM size (`assets.json`) is 64 tiles and the table. The other nine skies have no storage;
+    WMotR's layout names only this one (`areas/1/geo.inc.c:9`).
 - Zero-initialized globals whose defining file is not linked get their real size filled with zeros:
   the renderer's current-node pointers, `gAreaUpdateCounter`, the main loop's message
   queues and debug flags, `gDialogResponse`, `gPaintingMarioYEntry`, `gObjParentGraphNode`,
@@ -536,7 +542,9 @@ Classes:
 | `create_gfx_task_structure` (`game_init.c:254`, `pipeline/patches/boot-size-avoid-ub.patch`) | `rspF3DBootEnd - rspF3DBootStart` → `0xD0` | same: the difference in the ROM's link map. The value only goes to the graphics chip |
 | The 180 textures in `bin/segment2.c` (`pipeline/segment2_inputs.sh`) | ROM texture bytes → zeros, same sizes | **picked value**: textures come from a ROM and are in no repository. Only the graphics chip reads them. The font, HUD and dialog tables and all texts are the decomp's |
 | `exec_display_list` (`main.c:394`, `pipeline/tu/exec_display_list.c`) | alone, without the rest of `main.c` | same: the build compares the function with `main.c` |
-| `shadow.c:191` | missing `return` → `return waterLevel` | **not checked.** The file is not linked |
+| `shadow.c:191` | missing `return` → `return waterLevel` | **not checked** against the ROM's assembly. The decomp's comment says the compiled code returns it |
+| `shadow.c` (Makefile: `-include platform_info.h`) | `gbi.h` is read before `IS_BIG_ENDIAN` is defined, so its `Gfx` union lacks 17 members → all members, as in the other files | same: `Gfx` keeps its size, and the 29 generated function bodies are identical with and without it (checked by comparing the two outputs, 2026-12-31) |
+| Textures of the power meter and of WMotR's sky (`pipeline/tu/draw_tables.c`, `pipeline/segment2_inputs.sh`) | ROM texture bytes → zeros, same sizes | **picked value**, as for segment 2 |
 
 ---
 
@@ -644,13 +652,13 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
 
 ### Row 4.1: code outside the link
 
-- **What is linked:** 78 files (`LinkedTwelve.tu_rest` plus `mario.c`). They include all of Mario's
+- **What is linked:** 80 files (`LinkedTwelve.tu_rest` plus `mario.c`). They include all of Mario's
   code, collision, objects and their behaviors, the camera, menus, save files, the game-thread side
-  of audio, WMotR's level data and script, the drawing code except shadows, segment 2, and 22 OS
+  of audio, WMotR's level data and script, the drawing code, segment 2, and 22 OS
   library files. "Twelve" in lemma names is historical.
 - **What is not:** the audio thread and music loader, geometry layouts, other levels, the actors' and
-  skies' display lists and tables, `main.c` except `exec_display_list`, and `shadow.c`: its `Gfx` type
-  differs from the renderer's, because it includes `gbi.h` before `macros.h`, so the two do not link.
+  skies' display lists and tables (except the power meter's and WMotR's sky), and `main.c` except
+  `exec_display_list`. What drawing still names without storage: `tools/draw_census.py --externs`.
 - **Believe:** `load_sequence` (`audio/load.c`), the one unlinked game function a premise names
   (`Hls`, which is `AudioInv.ls_frame_ai`), behaves as follows: if the pointers in audio memory
   point only into audio memory (into `gSequenceChannelNone` only at its start), the call changes

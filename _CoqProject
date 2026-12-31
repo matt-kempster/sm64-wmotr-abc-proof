@@ -70,6 +70,7 @@ generated/screen_transition.v
 generated/profiler.v
 generated/exec_display_list.v
 generated/segment2.v
+generated/draw_tables.v
 generated/libultra_NaN.v
 generated/libultra_cosf.v
 generated/libultra_guLookAtRef.v

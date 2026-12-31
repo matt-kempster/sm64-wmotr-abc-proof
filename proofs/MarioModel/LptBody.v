@@ -36,7 +36,7 @@ From SM64.Generated Require mario mario_actions_stationary mario_actions_moving
   audio_external sound_init print behavior_script obj_behaviors
   platform_displacement libultra_osContStartReadData
   spawn_sound debug object_collision obj_behaviors_2 hud wmotr_script level_script
-  mario_misc geo_misc level_geo envfx_snow envfx_bubbles skybox screen_transition profiler exec_display_list segment2 libultra_guMtxF2L libultra_guOrthoF libultra_guPerspectiveF libultra_guRotateF libultra_guScaleF libultra_guTranslateF libultra_guLookAtRef libultra_cosf libultra_sinf libultra_NaN libultra_osGetTime libultra_osTimer libultra_osViSwapBuffer libultra_osViInit libultra_guNormalize.
+  mario_misc geo_misc level_geo envfx_snow envfx_bubbles skybox screen_transition profiler exec_display_list segment2 libultra_guMtxF2L libultra_guOrthoF libultra_guPerspectiveF libultra_guRotateF libultra_guScaleF libultra_guTranslateF libultra_guLookAtRef libultra_cosf libultra_sinf libultra_NaN libultra_osGetTime libultra_osTimer libultra_osViSwapBuffer libultra_osViInit libultra_guNormalize shadow draw_tables.
 From SM64.Proofs Require Import SymbolicLinking ActionValueFrame AGates Taint
   RealFrameLinked RealFrameValue CensusV2 MWFReal OsDmaFloor ActWriterSurface LinkedTwelve.
 From SM64.Proofs Require OutParamSurface RestSurface.
@@ -434,6 +434,10 @@ Lemma os_ni_libultra_osViInit : no_internal_ids libultra_osViInit.prog os_ids = 
 Proof. vm_compute. reflexivity. Qed.
 Lemma os_ni_libultra_guNormalize : no_internal_ids libultra_guNormalize.prog os_ids = true.
 Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_shadow : no_internal_ids shadow.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_draw_tables : no_internal_ids draw_tables.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
 
 Definition ext_named (o : option (globdef Clight.fundef type)) (n : String.string) : bool :=
   match o with
@@ -613,7 +617,7 @@ Section LptFrame.
       destruct (link_chain_internal_origin _ _ _ _ _ Hlink Hdm')
         as [Hbase | (q & Hq & Hqdm)].
       + exact (no_internal_ids_correct _ _ _ _ os_ni_mario Hid Hbase).
-      + destruct Hq as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]].
+      + destruct Hq as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]].
         * exact (no_internal_ids_correct _ _ _ _ os_ni_sta Hid Hqdm).
         * exact (no_internal_ids_correct _ _ _ _ os_ni_mov Hid Hqdm).
         * exact (no_internal_ids_correct _ _ _ _ os_ni_air Hid Hqdm).
@@ -691,6 +695,8 @@ Section LptFrame.
         * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_osViSwapBuffer Hid Hqdm).
         * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_osViInit Hid Hqdm).
         * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_guNormalize Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_shadow Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_draw_tables Hid Hqdm).
   Qed.
 
   (* the external call a libultra Scall makes *)
