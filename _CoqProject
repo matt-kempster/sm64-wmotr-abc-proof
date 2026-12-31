@@ -897,6 +897,8 @@ proofs/WMotRRequiresA/DryRestCk.v
 proofs/WMotRRequiresA/DryRestIn.v
 proofs/WMotRRequiresA/DryRestPost.v
 proofs/WMotRRequiresA/Unwired/BitSat.v
+proofs/WMotRRequiresA/Unwired/DrawWalk.v
+proofs/WMotRRequiresA/Unwired/DrawHud.v
 proofs/WMotRRequiresA/SinkSwap.v
 proofs/WMotRRequiresA/SinkPick.v
 proofs/WMotRRequiresA/SinkTurn.v
