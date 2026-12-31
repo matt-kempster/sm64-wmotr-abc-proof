@@ -39,7 +39,7 @@ From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld Platfor
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
 From SM64.Proofs.WMotRRequiresA Require FpuValue ObjStores.
-From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow TurnRow LidDone MarioDryRow MarioTurnW DryRow CamPhi.
+From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal PauseCall PauseKeep SqrtIeee EmaRow TurnRow LidDone MarioDryRow MarioTurnW DryRow CamPhi.
 From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
@@ -149,13 +149,21 @@ Section HeightFrame.
       /\ seg_rest_spec m6 m'
       /\ in_wmotr m'.
 
-  (* A paused frame: only the poll changes memory. The change-level frame after a warp out is not a
+  (* A paused frame: the poll, the real play_mode_paused, the drawing. The mode after it is PAUSED or
+     NORMAL (an unpause, and the run goes on); a frame that leaves the course (CHANGE_LEVEL) is not a
      step: the run ends there. *)
-  Definition idle_frame_step (i m m' : mem) : Prop :=
-    exists m0, seg_input_spec m i m0 /\ m' = m0.
+  Definition paused_frame_step (i m m' : mem) : Prop :=
+    exists m0 m1 m5 m6,
+      seg_input_spec m i m0
+      /\ PauseCall.pause_call lp m0 m1
+      /\ (PauseCall.mode_is lp 2 m1 \/ PauseCall.mode_is lp 0 m1)
+      /\ seg_rest_spec m1 m5
+      /\ seg_render_spec m5 m6
+      /\ seg_rest_spec m6 m'
+      /\ in_wmotr m'.
 
   Definition frame_step (i m m' : mem) : Prop :=
-    play_frame_step i m m' \/ idle_frame_step i m m'.
+    play_frame_step i m m' \/ paused_frame_step i m m'.
 
   (* The tick that enters WMotR. thread5_game_loop polls, then level_script_execute loads the level and,
      with no pause between CALL and CALL_LOOP (levels/wmotr/script.c), runs the first play_mode_normal.
@@ -227,6 +235,8 @@ Section HeightFrame.
   Hypothesis Hh_post : forall m m', at_cut m -> Le m -> seg_level_post_spec m m' -> Lb m'.
   Hypothesis Hh_draw : forall m m', at_cut m -> Lb m -> seg_render_spec m m' -> Lb m'.
   Hypothesis Hh_rest : forall m m', at_cut m -> Lb m -> seg_rest_spec m m' -> Lb m'.
+  Hypothesis Hpause : forall m m', at_cut m -> PlatformKeep.plat_still lp m -> Lb m -> PauseCall.pause_call lp m m' ->
+    (PauseCall.mode_is lp 2 m' \/ PauseCall.mode_is lp 0 m') -> at_cut m' /\ PlatformKeep.plat_still lp m' /\ Lb m'.
 
   (* the object world through the level slices and Mario's render call (discharged below:
      lvl_ow_linked12, render_ow_linked12) *)
@@ -364,17 +374,12 @@ Section HeightFrame.
     exact (conj Hok' (conj Hphi' (conj Hst' (conj How' Hh')))).
   Qed.
 
-  (* the tail: the level POST slice, rest, Mario's render call, rest *)
-  Lemma tail_ok : forall m3 m4 m5 m6 m',
-      mem_ok m3 -> Phi m3 -> OW m3 -> Le m3 ->
-      seg_level_post_spec m3 m4 -> seg_rest_spec m4 m5 ->
+  (* the drawing: rest, Mario's render call, rest *)
+  Lemma draw_ok : forall m4 m5 m6 m',
+      mem_ok m4 -> Phi m4 -> OW m4 -> Lb m4 -> seg_rest_spec m4 m5 ->
       seg_render_spec m5 m6 -> seg_rest_spec m6 m' -> fb_ok m'.
   Proof.
-    intros m3 m4 m5 m6 m' Hok3 Hphi3 How3 Hh3 Hpost Hrest Hrnd Hrest2.
-    pose proof (Hh_post m3 m4 (conj Hok3 (conj Hphi3 How3)) Hh3 Hpost) as Hh4.
-    destruct (Hlvl_post m3 m4 Hok3 Hphi3 How3 Hh3 Hpost) as (Hok4 & Hphi4).
-    pose proof (Hlvl_ow m3 m4 Hok3 Hphi3 How3 (or_intror (conj Hh3 Hpost))) as How4.
-    (* rest, Mario's render call, rest *)
+    intros m4 m5 m6 m' Hok4 Hphi4 How4 Hh4 Hrest Hrnd Hrest2.
     pose proof (rest_ok m4 m5 Hrest Hok4) as Hok5.
     pose proof (proj2 (proj1 (proj2 (proj2 (proj2 Hrest)))) Hphi4) as Hphi5.
     pose proof (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 Hrest))))) How4) as How5.
@@ -393,6 +398,18 @@ Section HeightFrame.
     - exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 Hrest2))))) How6).
     - exact (Hh_rest m6 m' (conj Hok6 (conj Hphi6 How6)) Hh6 Hrest2).
   Qed.
+  (* the tail: the level POST slice, then the drawing *)
+  Lemma tail_ok : forall m3 m4 m5 m6 m',
+      mem_ok m3 -> Phi m3 -> OW m3 -> Le m3 ->
+      seg_level_post_spec m3 m4 -> seg_rest_spec m4 m5 ->
+      seg_render_spec m5 m6 -> seg_rest_spec m6 m' -> fb_ok m'.
+  Proof.
+    intros m3 m4 m5 m6 m' Hok3 Hphi3 How3 Hh3 Hpost Hrest Hrnd Hrest2.
+    pose proof (Hh_post m3 m4 (conj Hok3 (conj Hphi3 How3)) Hh3 Hpost) as Hh4.
+    destruct (Hlvl_post m3 m4 Hok3 Hphi3 How3 Hh3 Hpost) as (Hok4 & Hphi4).
+    pose proof (Hlvl_ow m3 m4 Hok3 Hphi3 How3 (or_intror (conj Hh3 Hpost))) as How4.
+    exact (draw_ok m4 m5 m6 m' Hok4 Hphi4 How4 Hh4 Hrest Hrnd Hrest2).
+  Qed.
 
   Theorem frame_step_ok :
     forall i m m',
@@ -403,14 +420,16 @@ Section HeightFrame.
   Proof.
     intros i m m' HU Hfb
       [ (m0 & ma & m3 & m4 & m5 & m6 & Hin & Hpre & Hobj & Hpost & Hrest & Hrnd & Hrest2 & _)
-      | (m0 & Hin & ->) ].
+      | (m0 & m1 & m5 & m6 & Hin & Hc & Hm & Hrest & Hrnd & Hrest2 & _) ].
     - (* a PLAY_MODE_NORMAL frame: poll, PRE, objects (Mario inside), POST, render *)
       destruct (input_ok i m m0 HU Hfb Hin) as (Hfi & HD).
       destruct (pre_ok m0 ma Hfi HD Hpre) as (Hfa & HDa).
       destruct (objects_ok ma m3 Hfa HDa Hobj) as (Hok3 & Hphi3 & _ & How3 & Hh3).
       exact (tail_ok m3 m4 m5 m6 m' Hok3 Hphi3 How3 Hh3 Hpost Hrest Hrnd Hrest2).
-    - (* an idle frame: only the poll *)
-      exact (proj1 (input_ok i m m0 HU Hfb Hin)).
+    - (* a paused frame: poll, play_mode_paused, render *)
+      destruct (input_ok i m m0 HU Hfb Hin) as ((Hok0 & Hphi0 & Hst0 & How0 & Hh0) & _).
+      destruct (Hpause m0 m1 (conj Hok0 (conj Hphi0 How0)) Hst0 Hh0 Hc Hm) as ((Hok1 & Hphi1 & How1) & _ & Hh1).
+      exact (draw_ok m1 m5 m6 m' Hok1 Hphi1 How1 Hh1 Hrest Hrnd Hrest2).
   Qed.
 
   Theorem entry_frame_step_ok : forall m m',
@@ -1255,21 +1274,67 @@ Section HeightLinked12.
     eapply HoldReal.draw_real with (m5 := m); eassumption.
   Qed.
 
+  (* the pause (PauseKeep, PauseTail): at a frame boundary the lid rule, and in PLAY_MODE_PAUSED no warp is pending *)
+  Notation PWl := (PauseCall.pause_w lp).
+  Notation BR := (fun m => LR m /\ PWl m).
+  Lemma b_poll : forall m i0 i m0, at_cut bm MWF Phi OWl m -> at_cut bm MWF Phi OWl i0 -> at_cut bm MWF Phi OWl i -> BR m ->
+    (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i ->
+    PollFlank.pif_a_real (lp_ge lp) i = false -> PollFlank.rci_call lp i m0 -> BR m0.
+  Proof.
+    intros m i0 i m0 F F0 Fi (H & P) S M Na R. split; [ exact (h_poll_linked12 m i0 i m0 F F0 Fi H S M Na R) | ].
+    eapply PauseKeep.poll_pause with (m := m) (i0 := i0) (i := i); eassumption.
+  Qed.
+  Lemma b_pre : forall m m', at_cut bm MWF Phi OWl m -> BR m -> seg_level_pre_spec lp m m' -> HoldReal.lid_in lp bm bc oc0 SafeB m'.
+  Proof. intros m m' F (H & _). exact (h_pre_linked12 m m' F H). Qed.
+  Lemma b_post : forall m m', at_cut bm MWF Phi OWl m -> HoldReal.lid_out lp bm bc oc0 SafeB m -> seg_level_post_spec lp m m' -> BR m'.
+  Proof.
+    intros m m' F H S. split; [ exact (h_post_linked12 m m' F H S) | ]. pose proof F as (Ok & Ph & O).
+    assert (M : PauseCall.mode_is lp 0 m).
+    { destruct O as (p0 & l0 & ? & ? & ? & ? & ? & ? & ? & Sp & Sl & _). exact (HoldReal.out_mode lp bm bc oc0 SafeB m (ex_intro _ p0 Sp) (ex_intro _ l0 Sl) H). }
+    eapply PauseKeep.post_pause_real with (m := m); eassumption.
+  Qed.
+  Lemma b_draw : forall m m', at_cut bm MWF Phi OWl m -> BR m -> seg_render_spec lp bm m m' -> BR m'.
+  Proof.
+    intros m m' F (H & P) S. split; [ exact (h_draw_linked12 m m' F H S) | ]. destruct S as [-> | S]; [ exact P | ].
+    eapply PauseKeep.draw_pause with (m := m); eassumption.
+  Qed.
+  Lemma b_rest : forall m m', at_cut bm MWF Phi OWl m -> BR m -> seg_rest_spec lp bm MWF Phi OWl m m' -> BR m'.
+  Proof.
+    intros m m' F (H & P) S. split; [ exact (h_rest_linked12 m m' F H S) | ]. destruct S as (_ & _ & _ & _ & _ & _ & R).
+    exact (PauseKeep.rest_pause lp bm m m' R P).
+  Qed.
+  Lemma b_pause : forall m m', at_cut bm MWF Phi OWl m -> PlatformKeep.plat_still lp m -> BR m -> PauseCall.pause_call lp m m' ->
+    (PauseCall.mode_is lp 2 m' \/ PauseCall.mode_is lp 0 m') -> at_cut bm MWF Phi OWl m' /\ PlatformKeep.plat_still lp m' /\ BR m'.
+  Proof.
+    intros m m' F St (H & P) C M.
+    assert (Q : PauseCall.mode_is lp 4 m' \/ (at_cut bm MWF Phi OWl m' /\ PlatformKeep.plat_still lp m' /\ LR m' /\ PWl m' /\ (PauseCall.mode_is lp 2 m' \/ PauseCall.mode_is lp 0 m')))
+      by (eapply PauseKeep.pause_keeps with (m := m); eassumption).
+    destruct Q as [E | (F' & St' & H' & P' & _)]; [ exfalso | exact (conj F' (conj St' (conj H' P'))) ].
+    destruct (linkorder_resolves_symbol lp level_update.prog level_update._sCurrPlayMode _ (linked12_LO_lvl lp H12) ltac:(vm_compute; reflexivity)) as (b & S).
+    destruct M as [N | N]; specialize (E b S); specialize (N b S); rewrite E in N; vm_compute in N; discriminate N.
+  Qed.
+  (* play_mode_normal runs in the entry tick, so nothing is paused at its start *)
+  Lemma entry_pause : forall m m', entry_frame_step lp bm MWF Phi OWl m m' -> PWl m.
+  Proof.
+    intros m m' (ma & m3 & m4 & m5 & m6 & (N & _) & _) bp bw Sp _ L. pose proof (N bp Sp) as L0. cbn [Mem.loadv] in L0.
+    change (Ptrofs.unsigned Ptrofs.zero) with 0 in L0. rewrite L in L0. vm_compute in L0. discriminate L0.
+  Qed.
+
   Theorem wmotr_noA_height_bound_linked12 :
     forall (init : mem) (is : list mem) (m : mem),
-      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init -> LR init ->
+      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init -> LR init -> PauseCall.pause_w lp init ->
       Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
       reachable mem mem (frame_step lp bm MWF Phi OWl) init is m ->
       y_le bm PHI_YMAX m.
   Proof.
-    intros init is m Hok Hphi Hst How Hh HA Hr.
+    intros init is m Hok Hphi Hst How Hh Hpw HA Hr.
     exact (proj2 (noA_run_height_bound lp bm MWF Phi OWl PHI_YMAX
                     frame_action_linked12 render_ok_linked12 render_phi_linked12
-                    LR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
-                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 h_rest_linked12 Hlvl_ow Hrender_ow
+                    BR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
+                    objects_linked12 b_poll b_pre b_post b_draw b_rest b_pause Hlvl_ow Hrender_ow
                     lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_y Hphi_sa_linked12
                     srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
-                    init is m Hok Hphi Hst How Hh HA Hr)).
+                    init is m Hok Hphi Hst How (conj Hh Hpw) HA Hr)).
   Qed.
 
   (* the run invariant the capstone above reads y from: GOAL 1's mem_ok
@@ -1277,19 +1342,19 @@ Section HeightLinked12.
      whole-frame capstone, NoAImpliesNoFlyFrame) *)
   Theorem wmotr_noA_run_ok_linked12 :
     forall (init : mem) (is : list mem) (m : mem),
-      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init -> LR init ->
+      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init -> LR init -> PauseCall.pause_w lp init ->
       Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
       reachable mem mem (frame_step lp bm MWF Phi OWl) init is m ->
       mem_ok_lp bm MWF m /\ y_le bm PHI_YMAX m.
   Proof.
-    intros init is m Hok Hphi Hst How Hh HA Hr.
+    intros init is m Hok Hphi Hst How Hh Hpw HA Hr.
     exact ((noA_run_height_bound lp bm MWF Phi OWl PHI_YMAX
                     frame_action_linked12 render_ok_linked12 render_phi_linked12
-                    LR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
-                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 h_rest_linked12 Hlvl_ow Hrender_ow
+                    BR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
+                    objects_linked12 b_poll b_pre b_post b_draw b_rest b_pause Hlvl_ow Hrender_ow
                     lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_y Hphi_sa_linked12
                     srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
-                    init is m Hok Hphi Hst How Hh HA Hr)).
+                    init is m Hok Hphi Hst How (conj Hh Hpw) HA Hr)).
   Qed.
 
   (* THE STAR FORM (TRUST 0.3), same premises: at every frame boundary of a no-A run red coin #2 is
@@ -1298,19 +1363,19 @@ Section HeightLinked12.
      does NOT derive "uncollected" from the height bound. *)
   Theorem wmotr_noA_star_linked12 :
     forall (init : mem) (is : list mem) (m : mem),
-      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init -> LR init ->
+      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init -> LR init -> PauseCall.pause_w lp init ->
       Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
       reachable mem mem (frame_step lp bm MWF Phi OWl) init is m ->
       StarLink.star_out (lp_ge lp) bm m.
   Proof.
-    intros init is m Hok Hphi Hst How Hh HA Hr.
+    intros init is m Hok Hphi Hst How Hh Hpw HA Hr.
     exact (StarLink.star_out_of_ow _ _ _ (noA_run_ow lp bm MWF Phi OWl
                     frame_action_linked12 render_ok_linked12 render_phi_linked12
-                    LR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
-                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 h_rest_linked12 Hlvl_ow Hrender_ow
+                    BR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
+                    objects_linked12 b_poll b_pre b_post b_draw b_rest b_pause Hlvl_ow Hrender_ow
                     lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_sa_linked12
                     srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
-                    init is m Hok Hphi Hst How Hh HA Hr)).
+                    init is m Hok Hphi Hst How (conj Hh Hpw) HA Hr)).
   Qed.
 
   (* THE REAL FIRST FRAME (entry_frame_step). A is not held at its start: Mario's controller is
@@ -1334,16 +1399,16 @@ Section HeightLinked12.
       entry_frame_step lp bm MWF Phi OWl init m1 ->
       Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
       reachable mem mem (frame_step lp bm MWF Phi OWl) m1 is m ->
-      fb_ok lp bm MWF Phi OWl LR m /\ y_le bm PHI_YMAX m.
+      fb_ok lp bm MWF Phi OWl BR m /\ y_le bm PHI_YMAX m.
   Proof.
     intros init m1 is m Hok Hphi Hst How Hh He HA Hr.
     exact (entry_run_ok lp bm MWF Phi OWl PHI_YMAX
                     frame_action_linked12 render_ok_linked12 render_phi_linked12
-                    LR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
-                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 h_rest_linked12 Hlvl_ow Hrender_ow
+                    BR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
+                    objects_linked12 b_poll b_pre b_post b_draw b_rest b_pause Hlvl_ow Hrender_ow
                     lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_y Hphi_sa_linked12
                     srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
-                    init m1 is m (start_a_up init Hok Hphi) (conj Hok (conj Hphi (conj Hst (conj How Hh)))) He HA Hr).
+                    init m1 is m (start_a_up init Hok Hphi) (conj Hok (conj Hphi (conj Hst (conj How (conj Hh (entry_pause init m1 He)))))) He HA Hr).
   Qed.
 
   (* the height form and the star form for the run as the game does it: init is the memory after the

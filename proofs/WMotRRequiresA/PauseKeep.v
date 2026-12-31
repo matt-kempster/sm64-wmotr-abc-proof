@@ -17,7 +17,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase RenderKeep RenderFlank
   PollFlank PollKeep MidKeep AudioInv FfWorld PlatformKeep BhvVM LvlSave.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame HoldBody.
 From SM64.Proofs.WMotRRequiresA Require HoldSteps HoldMore BuddyGeo NonTerWalk HoldRend CamStep HoldExF HoldReal HoldRest.
-From SM64.Proofs.WMotRRequiresA.Unwired Require PauseCall PauseTail.
+From SM64.Proofs.WMotRRequiresA Require PauseCall PauseTail CamPhi.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module NW := NonTerWalk.
@@ -192,12 +192,14 @@ Qed.
 (* the drawing outside Mario's node: HoldRest.rest_cells has both globals *)
 Theorem rest_pause : forall m m', HoldRest.rest_cells lp bm m m' -> pause_w m -> pause_w m'.
 Proof. intros m m' R. apply pause_same. intros id b I. apply (HoldRest.rc_glob _ _ _ _ R id b). destruct I as [<- | [<- | []]]; apply ObjPhase.existsb_in; vmr. Qed.
-(* the slice before the objects writes gHudDisplay only *)
-Theorem pre_mode : forall m m', Fw m -> LevelFlank.level_pre_call lp m m' -> mode_is 0 m'.
+(* the slice after the objects *)
+Theorem post_pause_real : LevelKeep.uc_keeps lp bm MWF SafeB -> AudioInv.ls_frame_ai lp ->
+  forall m m', Fw m -> HoldReal.lid_out lp bm bc oc0 SafeB m -> LevelFlank.level_post_call lp m m' -> mode_is 0 m -> pause_w m'.
 Proof.
-  intros m m' (Ok & Ph & _) C b Sb. pose proof (proj1 C b Sb) as L. cbn [Mem.loadv] in L.
-  destruct (LevelKeep.pre_timer lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 m m' C Ph Ok) as (le & t & le' & out & X).
-  destruct (HoldSteps.timer_store lp _ _ _ _ _ _ X) as [-> | (b1 & ch & z & v & S & St)]; [ exact L | ].
-  rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | left ]. intros ->. pose proof (Genv.genv_vars_inj G _ _ Sb S) as E. vm_compute in E. discriminate E.
+  intros Huc Hls m m' F H C M. pose proof F as (Ok & Ph & O).
+  destruct O as (pool & la & ? & ? & ? & ? & ? & ? & ? & Sp & Sl & _). pose proof (proj1 (H pool la Sp Sl)) as Hh.
+  eapply PauseTail.post_pause with (Q := HF.HH lp bm bc oc0 SafeB pool la HF.Se) (m := m); try eassumption.
+  - intros a b Cs Ha Pa. eapply CamPhi.cam_phi; eassumption.
+  - intros m1 N1. eapply CamStep.hud_HH; eassumption.
 Qed.
 End PAUSE.

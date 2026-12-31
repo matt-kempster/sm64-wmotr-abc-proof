@@ -15,7 +15,7 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require NoAImpliesNoFlyTwelve SaveDoSaveBody FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import RenderAnim LevelGvars LevelFlank LevelWalk RenderKeep.
 From SM64.Proofs.WMotRRequiresA Require LevelWarp LevelKeep AudioInv FfWorld LvlSave CamRows CamFootKit CamFootTable.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import PauseCall.
+From SM64.Proofs.WMotRRequiresA Require Import PauseCall.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
@@ -215,7 +215,9 @@ Section POST.
   Notation phiw := (RenderKeep.phiw lp bm).
   Let Hspawn := NoAImpliesNoFlyTwelve.Hspawn lp H12 bm bc oc0 Hbm_sym Hbc_sym Hoc0.
   Hypothesis Huc : LevelKeep.uc_keeps lp bm MWF SafeB.
-  Hypothesis Hphi_row : LevelKeep.cam_phi_row lp bm MWF.
+  (* what the camera statement asks of its start (HoldFrame.HH, by CamPhi.cam_phi) *)
+  Variable Q : mem -> Prop.
+  Hypothesis Hphi_row : forall a b, cam_step lp a b -> Q a -> phiw a -> phiw b.
   Ltac symb id b H := destruct (LevelKeep.lu_sym lp H12 id ltac:(let E := fresh in intro E; vm_compute in E; discriminate E)) as (b & H).
 
   Lemma lvl_of : forall m, phiw m -> FfWorld.lvl_w G m.
@@ -231,9 +233,9 @@ Section POST.
       exists level_update._gMarioStates. split; [ vr | exact Hbm_sym ]. }
     exact (CamRows.cam_globals_of lp [LU._sCurrPlayMode] ltac:(vr) m m' F Nx _ bp (or_introl eq_refl) Hbp Mint16signed 0).
   Qed.
-  Theorem post_pause : forall m m', level_post_call lp m m' -> OF m -> phiw m -> mode_is lp 0 m -> pause_w lp m'.
+  Theorem post_pause : forall m m', (forall m1, fx lp bm LvlSave.NY m m1 -> Q m1) -> level_post_call lp m m' -> OF m -> phiw m -> mode_is lp 0 m -> pause_w lp m'.
   Proof.
-    intros m m' (le & t & le' & out & Hx) Hok Hphi M0 bp bw Hbp Hbw.
+    intros m m' HQ (le & t & le' & out & Hx) Hok Hphi M0 bp bw Hbp Hbw.
     symb LU._sTransitionTimer bt Hbt. symb LU._gCurrCreditsEntry bcr Hbcr. symb LU._gCurrDemoInput bd Hbd. symb LU._sDelayedWarpOp bo Hbo.
     specialize (M0 bp Hbp). pose proof (lvl_of m Hphi) as LW0.
     pose proof LevelKeep.lv_plain as Hpl. repeat (apply andb_prop in Hpl as [Hpl ?]).
@@ -253,7 +255,8 @@ Section POST.
     assert (Hcs : cam_step lp m1 m2) by exact (ex_intro _ le1 (ex_intro _ t3 (ex_intro _ le2 (ex_intro _ Out_normal Hc)))).
     pose proof (LevelKeep.area_safe_of_w lp SafeB HSafeB_syms m1 (proj1 (proj2 (proj2 (proj2 (proj2 (lvl_of m1 Hphi1))))))) as Hca1.
     pose proof (LevelKeep.cam_mem_ok lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 Huc m1 m2 Hcs Hok1 Hca1) as Hok2.
-    destruct (Hphi_row m1 m2 Hcs Hok1 Hphi1 Hok2) as (Hphi2 & _).
+    assert (N1 : fx lp bm LvlSave.NY m m1) by (eapply LvlSave.nbs; try eassumption; vr).
+    pose proof (Hphi_row m1 m2 Hcs (HQ m1 N1) Hphi1) as Hphi2.
     apply seq_inv in Hx as [(t5 & le3 & m3 & t6 & Hp & Hx) | (Hp & Hout)];
       [ | exfalso; apply Hout; exact (LevelKeep.plain_normal _ _ _ _ _ _ _ _ _ Hp ltac:(assumption)) ].
     rewrite lv_paint_eq in Hp.

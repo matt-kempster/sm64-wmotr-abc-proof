@@ -189,11 +189,11 @@ Proof.
   assert (Lc : Mem.load Mint32 m bco 0 = Some (OW.slot_v pool k)).
   { unfold gl in Cu. change (Genv.find_symbol G behavior_script._gCurrentObject) with (Genv.find_symbol G OLP._gCurrentObject) in Cu. rewrite Hco, CM.load_eq in Cu. exact Cu. }
   destruct (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (Nd & _). destruct (OW.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (Bh & B3).
-  pose proof H as (((Hh & Hst & Hsv) & (v & V & Qv) & Hs1) & Hmr & Hpl & Hev & Hli & Hfl & _).
+  pose proof H as (((Hh & Hst & Hsv) & (v & V & Qv) & Hs1) & Hmr & Hpl & Hev & Hli & Hfl & (Hmd & _)).
   exists PB, no, so, rs. split; [ | split; [ exact Hk | split; [ | split ] ] ].
   - intros id b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)).
   - constructor.
-    + split; [ split; [ exact (conj Hh (conj Hst (SavePin.pins_weak G m Hsv))) | split; [ exists v; split; [ exact V | ] | exact Hs1 ] ] | exact (conj Hmr (conj Hpl (conj Hev (conj Hli (conj Hfl I))))) ].
+    + split; [ split; [ exact (conj Hh (conj Hst (SavePin.pins_weak G m Hsv))) | split; [ exists v; split; [ exact V | ] | exact Hs1 ] ] | exact (conj Hmr (conj Hpl (conj Hev (conj Hli (conj Hfl (conj Hmd I)))))) ].
       apply andb_prop in Qv as (Qv & Q3). apply andb_prop in Qv as (Qv & Q2). apply andb_prop in Qv as (Q1 & _). rewrite Q1, Q2, Q3. reflexivity.
     + exact (NT.kb_of lp bm pool la _ _ _ _ _ _ _ _ W).
     + exact Ik.

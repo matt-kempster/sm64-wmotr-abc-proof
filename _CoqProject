@@ -369,10 +369,9 @@ proofs/WMotRRequiresA/LevelWalk.v
 proofs/WMotRRequiresA/LevelWarp.v
 proofs/WMotRRequiresA/LevelKeep.v
 proofs/WMotRRequiresA/BlindKeep.v
-proofs/WMotRRequiresA/Unwired/PauseCall.v
-proofs/WMotRRequiresA/Unwired/PauseTail.v
-proofs/WMotRRequiresA/Unwired/PauseKeep.v
-proofs/WMotRRequiresA/Unwired/PauseStep.v
+proofs/WMotRRequiresA/PauseCall.v
+proofs/WMotRRequiresA/PauseTail.v
+proofs/WMotRRequiresA/PauseKeep.v
 proofs/WMotRRequiresA/HeightFrame.v
 proofs/WMotRRequiresA/StarLink.v
 proofs/NoAImpliesNoFly/NoAImpliesNoFlyFrame.v
