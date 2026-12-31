@@ -62,6 +62,8 @@ Qed.
 Definition BD : list (ident * Clight.function) := [(memory._mem_pool_alloc, memory.f_mem_pool_alloc); (memory._mem_pool_free, memory.f_mem_pool_free);
   (PR._parse_width_field, PR.f_parse_width_field); (PR._format_integer, PR.f_format_integer); (PR._int_pow, PR.f_int_pow)].
 Definition GN : list ident := own ++ map fst BD.
+Lemma gn_in : forall g, existsb (Pos.eqb g) GN = true -> In g GN.
+Proof. intros g H. apply existsb_exists in H as (x & I & E). apply Pos.eqb_eq in E. subst x. exact I. Qed.
 
 Lemma forallb_not_in : forall (x : ident) l, forallb (fun y => negb (Pos.eqb x y)) l = true -> ~ In x l.
 Proof. intros x l H I. rewrite forallb_forall in H. specialize (H _ I). rewrite Pos.eqb_refl in H. discriminate H. Qed.
@@ -397,7 +399,10 @@ Section TXT.
     Ltac cu U t := lazymatch type of U with Mem.unchanged_on _ ?m ?m' => repeat match goal with K : Mem.load ?ch m ?b ?z = Some ?w |- _ =>
       assert (Mem.load ch m' b z = Some w) by (apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ intros ? _; t K | exact K ]); clear K end end.
     Ltac agt := match goal with A : agree ?L ?le, K : ?le ! ?x = Some ?v |- _ => let F := fresh in pose proof (A x _ eq_refl) as F; rewrite F in K; clear F; injection K as <- end.
-    Ltac inbd := cbn; auto 10.
+    Ltac bys := let k := fresh in let c := fresh in let Nt := fresh in intros k c Nt; do 5 (destruct k as [ | k ]; [ cbn in Nt; first [ discriminate Nt | injection Nt as <-; assumption ] | ]); destruct k; discriminate Nt.
+    (* S : St m1 .. and unchanged_on VP m1 m give St m *)
+    Ltac sync S := match goal with U : Mem.unchanged_on VP _ _ |- _ => apply (st_new VP _ _ _ _ _ S) in U; [ | let X := fresh in intros ? ? X; exact X ]; clear S; rename U into S; cm end.
+    Ltac inbd := apply gn_in; vm_compute; reflexivity.
     Theorem fmt_text_ok : forall x y vs vn t m' v, (forall b o, vs = Vptr b o -> o = Ptrofs.zero /\ exists g, In g STRF /\ Genv.find_symbol ge g = Some b) ->
       JX lp pb pa N mi -> eval_funcall function_entry2 ge mi (Internal PR.f_print_text_fmt_int) [x; y; vs; vn] t m' v -> JX lp pb pa N m' /\ Mem.unchanged_on KP mi m'.
     Proof.
@@ -458,7 +463,39 @@ Section TXT.
       assert (Fw : 0 <= w <= 2) by (destruct Pl as [ E | [ E | [ E | [] ] ] ]; injection E as _ _ <- _; lia).
       pose proof Pl as Pl'. destruct Pl as [ E | [ E | [ E | [] ] ] ]; injection E as <- <- <- <-;
         pose proof (By 0%nat _ eq_refl) as B0; pose proof (By 1%nat _ eq_refl) as B1; pose proof (By 2%nat _ eq_refl) as B2; try pose proof (By 3%nat _ eq_refl) as B3; try pose proof (By 4%nat _ eq_refl) as B4;
-        cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in B0, B1, B2; try (cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in B3); try (cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in B4); clear By; go.
-  Admitted.
+        cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in B0, B1, B2; try (cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in B3); try (cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in B4); clear By.
+      all: go.
+      all: sync S2.
+      all: (apply (wp_call ge Hcs); [ apply E0; inbd | ]); repeat (evs; unfold vK); evs.
+      all: intros vr m2 (b0 & fd & t0 & F1 & F2 & Ev); rewrite (body_of _ _ _ _ ltac:(right; right; left; reflexivity) F1 F2) in Ev; clear F1 F2 fd b0; change (Ptrofs.repr 0) with Ptrofs.zero in Ev;
+        match type of Ev with eval_funcall _ _ ?mm _ _ _ _ _ => rename mm into mp end.
+      all: (eapply (parse_ok ge Hcs _ _ _ _ _ _ _ _ _ _ _ _ Pl') in Ev; [ | bys | first [ assumption | congruence ] .. ]); clear Pl'; destruct Ev as (Up & Pi & Pw & Pz).
+      all: cu Up ltac:(fun K => pose proof (ldp _ _ _ _ _ K); unfold P3; repeat split; [ assumption | congruence .. ]); clm mp.
+      all: (apply (st_new _ _ _ _ _ _ S2) in Up; [ | intros b0 z0 V0; unfold P3; repeat split; [ exact (Plt_Ple_trans _ _ _ V0 (Mem.unchanged_on_nextblock _ _ _ (proj2 S2))) | intros ->; contradiction .. ] ]).
+      all: clear S2; rename Up into S2; clear mp; pose proof (Mem.unchanged_on_refl VP m2) as U.
+      all: go.
+      all: sync S2.
+      (* format_integer *)
+      all: lab E0 S2 Bn.
+      all: go.
+      all: clear U; (apply wp_callx; [ apply E0; inbd | ]); intros le vargs vr m3 A El (b0 & fd & t0 & F1 & F2 & Ev); rewrite (body_of _ _ _ _ ltac:(right; right; right; left; reflexivity) F1 F2) in Ev; clear F1 F2 fd b0;
+        match type of Ev with eval_funcall _ _ ?mm _ _ _ _ _ => rename mm into mp end.
+      all: repeat match goal with X : eval_exprlist _ _ _ _ _ _ _ |- _ => inv X end; repeat match goal with X : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply ev_tmp in X; agt end.
+      all: match goal with X : eval_expr _ _ _ _ (Eaddrof _ _) _ |- _ => eapply ev_adr in X; [ subst | exact (lvs_loc ge _ _ _ PR._len tint tint bl eq_refl) ] end.
+      all: match goal with X : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => eapply buf_ev in X; [ subst | exact A | reflexivity | reflexivity | lia ] end.
+      all: clear A le; repeat match goal with C : sem_cast (Vint _) _ _ _ = Some _ |- _ => cbn in C; injection C as <- | C : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ => cbn in C; injection C as <- end.
+      all: match type of Ev with eval_funcall _ _ _ _ (?w :: _) _ _ _ => destruct (fmt_int ge Hcs _ _ _ _ _ _ Ev eq_refl) as (nn & ->) end; revert Ev; nrm; intros Ev.
+      all: apply (fmt_ok ge Hcs (fun b0 fd => body_of _ _ b0 fd ltac:(do 4 right; left; reflexivity))) in Ev; [ | lia | lia ].
+      all: cu Ev ltac:(fun K => split; [ congruence | intros (? & _); congruence ]); clm mp.
+      all: (apply (st_in _ _ _ _ _ _ _ _ S2 Ia) in Ev; [ | intros b0 z0 V0 No; split; [ intros ->; contradiction | intros (? & ?); apply No; split; [ assumption | lia ] ] ]);
+        clear S2; rename Ev into S2; clear mp; pose proof (Mem.unchanged_on_refl VP m3) as U.
+      all: go.
+      all: sync S2.
+      (* the length and the count *)
+      all: lab E0 S2 Bn.
+      all: stp; intros vlen _.
+      all: (eapply st_f; [ reflexivity | exact FL | reflexivity | lia | ]); intros v5 m5 W5; pose proof (st_lab _ _ _ _ _ _ _ _ _ _ S2 Ia W5 ltac:(lia) ltac:(cbn [size_chunk]; lia)) as S5; unfold kq.
+      all: apply (cnt_st _ E0 _ _ _ _ _ _ _ S5 ltac:(lia)); intros Lz mz Sz; apply (Fin' _ _ _ _ (or_introl eq_refl)) with (L' := L ++ [(a, s)]); rewrite app_length; cbn [length]; rewrite Nat2Z.inj_add; [ change (Z.of_nat 1) with 1; lia | exact Sz ].
+    Qed.
   End CALL.
 End TXT.
