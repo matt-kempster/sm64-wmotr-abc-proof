@@ -614,8 +614,7 @@ Proof. vm_compute. reflexivity. Qed.
 (* The live natives (OBJECTS phase S1, 2026-10-24): every C function a       *)
 (* CALL_NATIVE of a reached script names -- what update_objects can run for  *)
 (* a WMotR object (an over-approximation: reached_bhvs is).  Pinned by name, *)
-(* and each has a real body in a census TU that is IN the link (all_tus     *)
-(* minus mario_misc / obj_behaviors_2).  Bool checks over the census data   *)
+(* and each has a real body in a census TU.  Bool checks over the census data *)
 (* only; the linked program is never computed.                              *)
 (* ----------------------------------------------------------------------- *)
 Definition script_natives (b : ident) : list ident :=
@@ -673,38 +672,10 @@ Definition has_body (defs : list (ident * globdef fundef type)) (f : ident) : bo
   existsb (fun p => Pos.eqb (fst p) f
                     && match snd p with Gfun (Internal _) => true | _ => false end) defs.
 
-(* the census TUs that are linked (LinkedTwelve.tu_rest; not mario_misc;
-   obj_behaviors_2 since 2026-10-24, TU 50) *)
-Definition linked_census_tus : list (list (ident * globdef fundef type)) :=
-  [ mario.global_definitions; mario_step.global_definitions;
-    mario_actions_stationary.global_definitions; mario_actions_moving.global_definitions;
-    mario_actions_airborne.global_definitions; mario_actions_submerged.global_definitions;
-    mario_actions_cutscene.global_definitions; mario_actions_automatic.global_definitions;
-    mario_actions_object.global_definitions; interaction.global_definitions;
-    behavior_actions.global_definitions; level_update.global_definitions;
-    surface_collision.global_definitions; math_util.global_definitions;
-    object_helpers.global_definitions; obj_behaviors.global_definitions;
-    spawn_object.global_definitions; object_list_processor.global_definitions;
-    camera.global_definitions; surface_load.global_definitions;
-    save_file.global_definitions; graph_node.global_definitions;
-    ingame_menu.global_definitions; audio_external.global_definitions;
-    behavior_script.global_definitions; spawn_sound.global_definitions;
-    debug.global_definitions; object_collision.global_definitions;
-    obj_behaviors_2.global_definitions ].
-
-(* Every live native has a real, LINKED body except two.  Since 2026-10-24
-   obj_behaviors_2.c is linked (TU 50), so bhv_red_coin_star_marker_init
-   (reds_star_marker.inc.c), which IS live in WMotR
-   (bhv_hidden_red_coin_star_init spawns bhvRedCoinStarMarker when
-   gCurrCourseNum != COURSE_JRB, spawn_star.inc.c:145), has its real body.
-   The two left are the unlock-door-star natives in mario_misc.c (not
-   linked); their script is spawned only by act_unlocking_key_door (an
-   over-approximation of the census). *)
-Definition linked_native (f : ident) : bool :=
-  existsb (fun defs => has_body defs f) linked_census_tus.
-Lemma wmotr_live_natives_unlinked :
-  map string_of_ident (filter (fun f => negb (linked_native f)) wmotr_live_natives)
-  = [ "bhv_unlock_door_star_init"; "bhv_unlock_door_star_loop" ]%string.
+(* Every live native has a real body in a census TU, and all of all_tus is linked
+   (LinkedTwelve.tu_rest). *)
+Lemma wmotr_live_natives_bodies :
+  forallb (fun f => existsb (fun defs => has_body defs f) all_tus) wmotr_live_natives = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (* The TRUST 2.2 proof-only rewrites in the two linked object TUs (picked
