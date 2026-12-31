@@ -1372,7 +1372,7 @@ Section HeightLinked12.
   Proof.
     intros m (_ & _ & Mi) (_ & _ & _ & Fi & _ & _ & Lv).
     destruct (PollFlank.ffw_ctl lp bm m Fi) as (_ & bk & ok & Lk).
-    destruct (PollFlank.sym_of _ _ _ (PollFlank.LO_gi lp H12) PollFlank.dm_pads) as (bpads & Hpads).
+    destruct (PollFlank.sym_of lp _ _ _ (PollFlank.LO_gi lp H12) PollFlank.dm_pads) as (bpads & Hpads).
     destruct (proj1 (proj2 (proj2 (proj2 Lv))) bc bpads Hbc_sym Hpads) as (_ & Cb & _).
     destruct Mi as (_ & _ & R2 & _). destruct (R2 bk ok Lk) as (-> & ->).
     destruct (Cb 16 (or_introl eq_refl)) as (v & L16 & A16).
