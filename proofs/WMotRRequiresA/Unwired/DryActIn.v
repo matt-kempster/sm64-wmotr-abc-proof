@@ -1,4 +1,4 @@
-(* DryActIn.v -- DryAct.handler_dry's start: its invariant Iv and the pointer facts Xok hold at a handler's call, from the frame world (fworld), *)
+(* DryActIn.v -- DryAct.disp_dry's start: its invariant Iv and the pointer facts Xok hold at a handler's call, from the frame world (fworld), *)
 (* MWF_real, inputs_ok and `interactObj and usedObj point to the object pool' (st2: MarioFoot.st_ok keeps it, ObjWorld.ow_stale starts it). *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctypes Clight ClightBigstep Memory Globalenvs.

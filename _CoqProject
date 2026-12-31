@@ -833,7 +833,6 @@ proofs/WMotRRequiresA/Unwired/DryAct.v
 proofs/WMotRRequiresA/Unwired/DryActIn.v
 proofs/WMotRRequiresA/Unwired/DryActLeaf.v
 proofs/WMotRRequiresA/Unwired/DryActSpawn.v
-proofs/WMotRRequiresA/Unwired/DryActRun.v
 proofs/WMotRRequiresA/Unwired/DryActDisp.v
 proofs/WMotRRequiresA/Unwired/DryRestCk.v
 proofs/WMotRRequiresA/Unwired/DryRestIn.v

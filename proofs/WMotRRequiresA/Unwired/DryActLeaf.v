@@ -1,4 +1,4 @@
-(* DryActLeaf.v -- the leaves of DryAct.handler_dry: the vector functions, sqrtf, load_sequence and dma_read keep DryActSound.Iv. *)
+(* DryActLeaf.v -- the leaves of DryAct.disp_dry: the vector functions, sqrtf, load_sequence and dma_read keep DryActSound.Iv. *)
 (* dma_read writes bytes, never pointers, into the animation buffer (OsDmaFloor), and the rest into gDmaIoMesg, gDmaMesgQueue, gMainReceivedMesg. *)
 From Coq Require Import ZArith Lia List Bool String Classical_Prop.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctypes Cop Clight ClightBigstep Memory Globalenvs Linking.
