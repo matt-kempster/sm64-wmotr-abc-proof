@@ -28,7 +28,9 @@ Definition ch_spc (x : ident) : bool := Pos.eqb x FLGID.
 (* gCamera, a pin: no body of the walk stores it (reset_camera and
    update_camera are the only ones that do, and both are in ch_bad) *)
 Definition GCID : ident := camera._gCamera.
-Definition is_gc (l : expr) : bool := match l with Evar x _ => Pos.eqb x GCID | _ => false end.
+(* the cells GK keeps: gCamera, and the two player-camera-state pointers *)
+Definition GCS : list ident := [GCID; camera._sMarioCamState; camera._sLuigiCamState].
+Definition is_gc (l : expr) : bool := match l with Evar x _ => mem_idf x GCS | _ => false end.
 Definition ch_FP : list ident := filter (fun x => negb (mem_idf x (FLGID :: ch_cells))) cf_FP.
 (* bit 11 (CAM_MOVE_INIT_CAMERA) is never turned on: every store of the flags
    is `t = flags; flags = t & e` or `t | k`, k a constant without the bit *)

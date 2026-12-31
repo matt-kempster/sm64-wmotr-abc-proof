@@ -339,8 +339,8 @@ Section EFF.
   Proof.
     intros l r x H e le m t le' m' out X K P S. unfold e_store in H. destruct (fp_storeF _ ce ch_FP ch_pins lv tc l r) eqn:Ok; [ | discriminate H ]. cbn [negb] in H.
     assert (Ng : is_gc l = false).
-    { destruct l; try reflexivity. cbn [is_gc]. destruct (Pos.eqb_spec i GCID) as [-> | _]; [ | reflexivity ]. destruct (kval r); [ | discriminate H ].
-      change (Pos.eqb GCID TIMER) with false in H. change (Pos.eqb GCID OBJC) with false in H. change (Pos.eqb GCID RECC) with false in H. discriminate H. }
+    { destruct l; try reflexivity. cbn [is_gc]. destruct (mem_idf i GCS) eqn:Ei; [ exfalso | reflexivity ]. destruct (kval r); [ | discriminate H ].
+      apply MtxfBody.mem_id_In in Ei. cbn [GCS In] in Ei. destruct Ei as [<- | [<- | [<- | []]]]; vm_compute in H; discriminate H. }
     destruct (ts_store ce lv tc e l r le m t le' m' out Hce (storeF_mono _ _ Ok) Ng K P S X) as (F & Fk & S').
     destruct (kval r) as [n|] eqn:Kv; [ | discriminate H ]. inv X.
     match goal with E : eval_expr _ _ _ _ r ?w |- _ => destruct (kval_ok _ _ _ _ _ _ _ Kv E) as (-> & Tr) end.
@@ -623,7 +623,7 @@ Section EFF.
       exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q (Ple_trans _ _ _ Hnl B1))). }
     refine (conj F (conj S' (conj V (conj _ _)))).
     - split. 2: { refine (Mem.unchanged_on_trans _ _ _ _ (av_unchanged_on ge _ _ _ _ _ _ Hav) (Mem.unchanged_on_trans _ _ _ _ (proj2 Fk) _)).
-        apply (free_list_unchanged_on _ _ _ _ Hfree). intros b0 lo hi i Hin _ Q. destruct (boe_inv ge _ _ _ _ Hin) as (id & ty & He). destruct (Hblk _ _ _ He) as (B1 & _).
+        apply (free_list_unchanged_on _ _ _ _ Hfree). intros b0 lo hi i Hin _ (g0 & _ & Q). destruct (boe_inv ge _ _ _ _ Hin) as (id & ty & He). destruct (Hblk _ _ _ He) as (B1 & _).
         exact (Plt_strict _ (Plt_Ple_trans _ _ _ (HG _ _ Q) (Ple_trans _ _ _ Hnl B1))). }
       destruct Fk as (Fk & _). intros bf f0 S L. rewrite <- (Ka bf _ _ (HG _ _ S)) in L. destruct (Fk bf f0 S L) as (f1 & L1 & Q). exists f1. rewrite (Kf bf _ _ (HG _ _ S)). auto.
     - refine (HD m1 m2 Ka Kf _). match type of Hor with outcome_result_value ?o _ _ _ => destruct o end; cbn [outcome_result_value] in *; try contradiction; exact D.

@@ -292,9 +292,12 @@ Proof.
     exists pool, uo. rewrite Km. split; [ exact Lu | split; [ exists y; rewrite Kp; auto | split; [ exact (Ap _ _ A) | split; [ exact S | ] ] ] ].
     intros mb mo L. rewrite Km in L. destruct (PP mb mo L) as (E & Q). split; [ exact E | ]. intros i b o Hi L1. rewrite <- E, Kp, E in L1. exact (Q i b o Hi L1).
 Qed.
-(* lvl_w.  THE ONE FACT THE WALK DOES NOT GIVE: the two pointer pins keep their cells.  The walk's
-   class for them (fF) says only that they point into some footprint global. *)
-Hypothesis Hmcs : forall x b, In x [camera._sMarioCamState; camera._sLuigiCamState] -> Genv.find_symbol G x = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0.
+(* lvl_w.  The two pointer pins keep their cells (CamHole.GK) *)
+Lemma mcs_same : forall x b, In x [camera._sMarioCamState; camera._sLuigiCamState] -> Genv.find_symbol G x = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0.
+Proof.
+  intros x b I S. destruct Ran as (_ & _ & _ & _ & (_ & (_ & U) & _) & _).
+  apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U); [ exact (s_nl x b S) | ]. intros i _. exists x. split; [ right; exact I | exact S ].
+Qed.
 Lemma phi_cam : FfWorld.area_w G m -> FfWorld.cam_w G m -> FfWorld.cam_w G m'.
 Proof.
   intros AW (C1 & C2 & (P1 & P2 & P3) & BS).
@@ -328,7 +331,7 @@ Proof.
     + intros ab bt ot S L. rewrite (UA ab _ _ S) in L. exact (TB ab bt ot S L).
   - intros b Sb bb oo Lb. change GCID with camera._gCamera in Sg. assert (b = bg) by congruence. subst b. rewrite Lg in Lb. injection Lb as <- Eo.
     rewrite Ptrofs.repr_unsigned in Eo. subst oo. exact (FfWorld.cam_cb_unch G m m' cb co (fun ga S => UG ga _ _ S) (fun b ch z S => UD b ch z S) AW Cc).
-  - intros x b Ix Sx bb oo Lb. rewrite (Hmcs x b Ix Sx) in Lb. exact (P2 x b Ix Sx bb oo Lb).
+  - intros x b Ix Sx bb oo Lb. rewrite (mcs_same x b Ix Sx) in Lb. exact (P2 x b Ix Sx bb oo Lb).
   - intros b Sb bb oo Lb. exact (PV camera._gSecondCameraFocus fN b ltac:(vm_compute; reflexivity) Sb _ Lb bb oo eq_refl).
   - intros ab z n0 b o Sa Hin La. rewrite (UA ab _ _ Sa) in La. destruct (BS ab z n0 b o Sa Hin La) as (B1 & B2). split.
     + intros bs bp op S L. rewrite (UN bs _ _ S) in L. exact (B1 bs bp op S L).
@@ -387,12 +390,11 @@ Theorem phi_keep : RenderKeep.phiw lp bm m'.
 Proof. exact (conj phi_hi (conj phi_world (conj phi_mobj (conj phi_ffw (conj phi_used (conj phi_anim phi_lvl)))))). Qed.
 End PHI.
 
-(* LevelKeep.cam_phi_row's conclusion.  The premise: the two pointer pins are not written *)
+(* LevelKeep.cam_phi_row's conclusion *)
 Theorem cam_phi : forall m m', LevelFlank.cam_step lp m m' -> RenderKeep.phiw lp bm m -> HH Se m ->
-  (forall x b, In x [camera._sMarioCamState; camera._sLuigiCamState] -> Genv.find_symbol G x = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0) ->
   RenderKeep.phiw lp bm m' /\ (forall off, off = WMotRWorld.WALL_OFF \/ off = WMotRWorld.CEIL_OFF \/ off = WMotRWorld.FLOOR_OFF -> Mem.load Mint32 m' bm off = Mem.load Mint32 m bm off).
 Proof.
-  intros m m' Cs Ph H Hpins. split; [ | intros off _; eapply CamKeep.cam_mario; eassumption ].
-  assert (X : exists cb co, cam_ran lp m m' cb co) by (eapply CamKeep.cam_run; eassumption). destruct X as (cb & co & X). exact (phi_keep m m' cb co Ph X Hpins).
+  intros m m' Cs Ph H. split; [ | intros off _; eapply CamKeep.cam_mario; eassumption ].
+  assert (X : exists cb co, cam_ran lp m m' cb co) by (eapply CamKeep.cam_run; eassumption). destruct X as (cb & co & X). exact (phi_keep m m' cb co Ph X).
 Qed.
 End CPHI.
