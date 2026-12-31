@@ -220,9 +220,9 @@ Section COIN.
   Qed.
   Lemma r_pv : forall mx, RR mx -> exists pv, Mem.load Mint32 mx pool (oc + 104) = Some pv /\ (pv = Vint Int.zero \/ exists j, 0 <= j < OW.NSLOT /\ pv = OW.slot_v pool j).
   Proof using All.
-    intros mx (g & m0 & ty & HJ & B & H). pose proof HJ as (_ & _ & _ & (HP & _) & _).
-    pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & X1 & _ & _ & _ & _ & _ & _ & C)).
-    rewrite Hp in X1. injection X1 as <-. pose proof (proj1 (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k Hk) as Q. change OW.O_PARENT with 104 in Q.
+    intros mx (g & m0 & ty & HJ & B & H). pose proof HJ as (_ & _ & _ & (HP & _ & HX) & _).
+    pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & X1 & Sl0 & _ & _ & _ & _ & _ & C)).
+    rewrite Hp in X1. injection X1 as <-. pose proof (proj1 (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k (proj1 (HXr g la rs HX Sl0 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)))) as Q. change OW.O_PARENT with 104 in Q.
     rewrite <- (CS.gl_pool lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st g m0 Mint32 k 104 HJ) in Q by (cbn [size_chunk]; lia).
     assert (K : forall w, Mem.load Mint32 m0 pool (oc + 104) = Some w -> Mem.load Mint32 mx pool (oc + 104) = Some w).
     { intros w L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ (CI.s_ka _ _ _ _ _ _ H)); [ | exact L ]. intros i Hi. left. split; [ reflexivity | ].
@@ -240,7 +240,7 @@ Section COIN.
     rewrite Hp in X1. injection X1 as <-. pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as Rg0.
     pose proof (proj1 (HXr g la rs HX Sl Rg0)) as Hin. pose proof (SK.run_S1 lp pool k st0 OW.COINFS E0 g HVg) as Rk.
     assert (Lp0 : exists w, Mem.load Mint32 m0 pool (oc + 104) = Some w).
-    { pose proof (proj1 (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k Hk) as Q. change OW.O_PARENT with 104 in Q.
+    { pose proof (proj1 (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k Hin) as Q. change OW.O_PARENT with 104 in Q.
       rewrite <- (CS.gl_pool lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st g m0 Mint32 k 104 HJ) in Q by (cbn [size_chunk]; lia).
       destruct Q as [Q | (j' & _ & Q)]; eexists; exact Q. }
     destruct Lp0 as (w & Lw).

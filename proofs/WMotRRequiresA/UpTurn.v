@@ -80,7 +80,7 @@ Proof. pose proof wk_in as H. scr2 H; vm_compute; reflexivity. Qed.
 Lemma low_of : forall y, MoveCalc.low y -> ObjWorld.low_ok WK y = true.
 Proof.
   intros y (F & B). unfold ObjWorld.low_ok, ObjWorld.sink_lo. rewrite wk_h1.
-  apply ChildLow.ge_low; [ exact F | lia | lra ].
+  apply andb_true_intro; split; [ exact F | ]. apply ChildLow.ge_low; [ exact F | lia | lra ].
 Qed.
 Lemma dm_nat : forall id f, In (id, f) NT -> (prog_defmap (Ctypes.program_of_program obj_behaviors.prog)) ! id = Some (Gfun (Ctypes.Internal f)).
 Proof. intros id f I. pose proof wk_in as H. scr2 H; destruct I as [I | [I | []]]; injection I as <- <-; vm_compute; reflexivity. Qed.

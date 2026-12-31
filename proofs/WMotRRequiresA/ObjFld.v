@@ -419,8 +419,8 @@ Section FLD.
       intros k Hk Lg i Hi. rewrite Km in Lg. destruct (Cmco k Hk Lg i Hi) as (v1 & Lv & Sv).
       exists v1. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Lv |- *.
       rewrite LPlo by (cbn [size_chunk]; lia). exact (conj Lv Sv).
-    - intros pool' gmo S1 _. rewrite Hpool in S1. injection S1 as <-. apply OW.lst_same. intros k i _ Hi.
-      unfold OW.O_COLLS. rewrite <- !Z.add_assoc. apply LPlo; cbn [size_chunk]; lia.
+    - intros pool' gmo S1 _. rewrite Hpool in S1. injection S1 as <-. apply OW.lst_same; [ intros k i _ Hi; unfold OW.O_COLLS; rewrite <- !Z.add_assoc | intros k _; unfold OW.O_NCOLL ];
+      apply LPlo; cbn [size_chunk]; lia.
     - intros pool' k S1. rewrite Hpool in S1. injection S1 as <-. exact (KF k).
   Qed.
 

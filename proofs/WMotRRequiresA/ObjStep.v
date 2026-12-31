@@ -1539,18 +1539,19 @@ Section STEP.
   (* PARENT_BIT_CLEAR: the store into the PARENT's field 22 (a window).
      The parent is a whole slot: obj_w's par_ok (clause 1) makes slot k's
      non-NULL parentObj a slot_v *)
-  Lemma pbc_g : forall XF, xf_st XF -> forall pool hd k st0,
+  Lemma pbc_g : forall XF, xf_st XF -> xf_ring XF -> forall pool hd k st0,
     Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> In st0 vm_tab ->
     BhvStep.pbc_keep pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
       (ObjFamily.Qfam (v_s st0)).
   Proof.
-    intros XF Hxs pool hd k st0 Hp Hk H0 m st w po a old m1 HG Hst _ Hw Ho Lp Hpo _ _ Lo S.
+    intros XF Hxs Hxr pool hd k st0 Hp Hk H0 m st w po a old m1 HG Hst _ Hw Ho Lp Hpo _ _ Lo S.
     pose proof HG as ((_ & _ & _ & _ & _ & How) & _).
     pose proof How as (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hp in S1. injection S1 as <-.
     destruct (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) as (P1 & _).
     unfold OW.O_PARENT in P1.
-    destruct (P1 k Hk) as [Lz | (j & Hj & Lj)]; rewrite Lp in *; [ discriminate Lz | ].
+    pose proof (Hxr pool hd k m Hp Hk (proj2 (proj2 HG)) la rs S2 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)) as Hkr.
+    destruct (P1 k Hkr) as [Lz | (j & Hj & Lj)]; rewrite Lp in *; [ discriminate Lz | ].
     unfold OW.slot_v in Lj. assert (Ej : Ptrofs.repr po = Ptrofs.repr (j * OW.OSZ))
       by exact (f_equal (fun ov => match ov with Some (Vptr _ o) => o | _ => Ptrofs.zero end) Lj).
     assert (Epo : po = j * OW.OSZ).
@@ -2454,7 +2455,7 @@ Section STEP.
                   (bb_g XF Hxs pool hd k st0 Hp Hk Hst0) (dr_g XF Hxs pool hd k st0 Hp Hk Hst0)
                   (setf_g XF Hxs pool hd k st0 Hp Hk Hst0) (addi_g XF Hxs pool hd k st0 Hp Hk Hst0)
                   (ori_g XF Hxs pool hd k st0 Hp Hk Hst0) (atex_g XF Hxs pool hd k st0 Hp Hk Hst0)
-                  (pbc_g XF Hxs pool hd k st0 Hp Hk Hst0)
+                  (pbc_g XF Hxs Hxr pool hd k st0 Hp Hk Hst0)
                   (home_g XF Hxs pool hd k st0 Hp Hk Hst0) (phys_g XF Hxs pool hd k st0 Hp Hk Hst0)
                   (scale_g XF Hxs pool hd k st0 Hp Hk Hst0) (deact_g XF Hxs pool hd k st0 Hp Hk Hst0)
                   (sir_g XF Hxs pool hd k st0 sb Hp Hsb Hk Hst0) (srf_g XF Hxs pool hd k st0 sb Hp Hsb Hk Hst0)
@@ -2471,7 +2472,7 @@ Section STEP.
                   (bb_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) (dr_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (setf_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) (addi_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (ori_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) (atex_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
-                  (pbc_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
+                  (pbc_g XF Hxs Hxr pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (fun N _ => False_ind _ (N eq_refl)) (phys_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (scale_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (deact_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)

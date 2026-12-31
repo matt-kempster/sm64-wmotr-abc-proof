@@ -858,7 +858,7 @@ Section OWK.
       intros k Hk Lg i Hi. rewrite Km in Lg. destruct (Cmco k Hk Lg i Hi) as (v & Lv & Sv).
       exists v. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Lv |- *.
       rewrite (KP pool S1) by (cbn [size_chunk]; unfold OW.OSZ; lia). exact (conj Lv Sv).
-    - intros pool gmo S1 _. apply OW.lst_same. intros k i _ Hi. unfold OW.O_COLLS. rewrite <- !Z.add_assoc.
+    - intros pool gmo S1 _. apply OW.lst_same; [ intros k i _ Hi; unfold OW.O_COLLS; rewrite <- !Z.add_assoc | intros k _; unfold OW.O_NCOLL ];
       apply (KP pool S1); cbn [size_chunk]; unfold OW.OSZ; lia.
     - intros pool k S1. unfold OW.flg_same, OW.O_OFLAGS. split; [ | split ]; apply (KP pool S1); cbn [size_chunk]; unfold OW.OSZ; lia.
     - exact KRs.

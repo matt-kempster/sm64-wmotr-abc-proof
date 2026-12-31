@@ -9,7 +9,7 @@ From SM64.Proofs Require OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FpuFloor ExtInert LidHold HoldFrame.
 From SM64.Proofs.WMotRRequiresA Require AudioInv DmaContent ObjWorld ObjLoop ObjPhase ObjStep StepFree SurfXf BhvVM BhvStep ClearKeep SqrtIeee FfWorld ListRel.
 From SM64.Proofs.WMotRRequiresA Require LidPlace LidUpd SlotUpd SlotMore CoinHold NonTerWalk NonTerTurn BuddyFit ObjLists TurnTab UnloadRows MarioRaw MarioTurn MarioRel MarioEnd MarioCou EmaCall TurnRow.
-From SM64.Proofs.WMotRRequiresA Require MarioCopyOw MarioSpawn MarioCall MarioCouV MarioLoopJ MarioTail MarioDryRow SplashTurn BuddyRow SpawnerTurn.
+From SM64.Proofs.WMotRRequiresA Require MarioCopyOw MarioSpawn MarioCall MarioCouV MarioLoopJ MarioTail MarioDryRow SplashTurn BuddyRow SpawnerTurn WalkDone.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -201,16 +201,25 @@ Proof using All.
   exact (turn_syms pool la fl bpg gol gmo bco bcc bnp bsp Hp Hl S3 Hb S4 S5 Hco Hcc Snp Ssp (Dry pool la fl gol gmo bco bcc bnp Hp Hl S3 S4 S5 Hco Hcc Snp) k m m' X FS0 T C).
 Qed.
 
-(* turns_nt from mario_dry, the theorems for MarioDryRow.done_turns, and the other scripts' turns *)
-Notation turns_other := (MarioDryRow.turns_other lp bm bc oc0 SafeB).
+(* turns_nt from mario_dry and the theorems for MarioDryRow.done_turns *)
+(* a turn script without a theorem here (box, lid) runs in no non-terrain ring *)
+Lemma nt_done : forallb (fun L => forallb (fun id => existsb (Pos.eqb id) MarioDryRow.done_turns || negb (existsb (Pos.eqb id) (NonTerWalk.scripts L))) TurnTab.turn_scripts) ObjLists.nt_rings = true.
+Proof. vm_compute. reflexivity. Qed.
 Lemma mario_ring : forallb (fun L => implb (existsb (Pos.eqb bhvM) (NonTerWalk.scripts L)) (Nat.eqb L 0)) ObjLists.nt_rings = true.
 Proof. vm_compute. reflexivity. Qed.
-Theorem turns_nt_of : mario_dry -> turns_other -> TurnRow.turns_nt lp bm bc oc0 SafeB.
+Theorem turns_nt_of : mario_dry -> TurnRow.turns_nt lp bm bc oc0 SafeB.
 Proof using All.
-  intros Dry Oth pool la Hp Hl L k id m m' HL Hi F T C. destruct (in_dec Pos.eq_dec id MarioDryRow.done_turns) as [D | N]; [ | exact (Oth pool la Hp Hl L k id m m' HL Hi N F T C) ].
-  destruct D as [<- | [<- | [<- | [<- | []]]]]; [ | exact (SplashTurn.splash_turn_nt lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C)
+  intros Dry pool la Hp Hl L k id m m' HL Hi F T C. destruct (in_dec Pos.eq_dec id MarioDryRow.done_turns) as [D | N]; [ | exfalso ].
+  2: { pose proof (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) nt_done L HL) id Hi) as Q. cbv beta in Q. apply orb_prop in Q as [Q | Q].
+       - apply existsb_exists in Q as (x & Ix & Ex). apply Pos.eqb_eq in Ex. subst x. exact (N Ix).
+       - assert (E : existsb (Pos.eqb id) (NonTerWalk.scripts L) = true) by (apply existsb_exists; exists id; split; [ exact (proj1 (proj2 (proj2 T))) | apply Pos.eqb_refl ]).
+         rewrite E in Q. discriminate Q. }
+  destruct D as [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]; [ | exact (SplashTurn.splash_turn_nt lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C)
     | exact (BuddyRow.buddy_turn_nt lp H12 (SqrtIeee.sqrtf_ieee_value SV) Hsq bm bc oc0 SafeB Hsyms Hbm Hbc pool la Hp Hl L k m m' HL F T C)
-    | exact (SpawnerTurn.spawner_turn_nt lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C) ].
+    | exact (SpawnerTurn.spawner_turn_nt lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C)
+    | exact (WalkDone.walk_turn lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C)
+    | exact (WalkDone.pole_turn lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C)
+    | exact (WalkDone.cap_turn lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hsq pool la Hp Hl L k m m' HL F T C) ].
   pose proof (proj1 (forallb_forall _ _) mario_ring L HL) as Q. cbv beta in Q. destruct T as (T1 & T2 & T3 & T4).
   assert (E : existsb (Pos.eqb bhvM) (NonTerWalk.scripts L) = true) by (apply existsb_exists; exists bhvM; split; [ exact T3 | apply Pos.eqb_refl ]).
   rewrite E in Q. apply Nat.eqb_eq in Q. subst L. exact (mario_turn_nt Dry pool la Hp Hl k m m' F (conj T1 (conj T2 (conj T3 T4))) C).

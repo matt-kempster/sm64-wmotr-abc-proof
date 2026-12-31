@@ -7,5 +7,7 @@ Import ListNotations.
 Set Printing Depth 2000.
 (* Mario's own update stays listed: it still rests on mario_dry *)
 Definition proved_turns := filter (fun x => negb (Pos.eqb x SM64.Generated.behavior_data._bhvMario)) MarioDryRow.done_turns.
-Eval vm_compute in (map sname (filter (fun x => negb (existsb (Pos.eqb (fst (fst x))) (TurnTab.never_scripts ++ proved_turns))) open_sites)).
+(* LidDone.turns_ter_ok *)
+Definition proved_ter := SM64.Generated.behavior_data._bhvCannonClosed :: SM64.Generated.behavior_data._bhvExclamationBox :: nil.
+Eval vm_compute in (map sname (filter (fun x => negb (existsb (Pos.eqb (fst (fst x))) (TurnTab.never_scripts ++ proved_turns ++ proved_ter))) open_sites)).
 Eval vm_compute in (map sname done_sites).

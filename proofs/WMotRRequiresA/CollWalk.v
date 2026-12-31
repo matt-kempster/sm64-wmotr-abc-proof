@@ -999,7 +999,7 @@ Section CW.
   Lemma cv_n : forall m k x, Int.sign_ext 16 x = x -> 0 <= Int.signed x <= 4 ->
     (CollKeep.mario_at pool gmo m k -> forall i, 0 <= i < Int.signed x ->
        (exists n, Mem.load Mint16signed m pool (k * OW.OSZ + 118) = Some (Vint n) /\ i < Int.signed n)
-       \/ (exists j, 0 <= j < OW.NSLOT /\ j <> k /\ CollKeep.kind_low pool m j
+       \/ (exists j, 0 <= j < OW.NSLOT /\ j <> k /\ CollKeep.kind_low pool m j /\ OW.nc2 G pool m j
             /\ Mem.load Mint32 m pool (k * OW.OSZ + 120 + 4 * i) = Some (OW.slot_v pool j))) ->
     CollKeep.coll_val lp pool gmo m k 118 (Vint x).
   Proof.
@@ -1444,7 +1444,7 @@ Section CW.
     intros Hma i Hi. rewrite Es in Hi.
     destruct (Z.eq_dec i (Int.signed n)) as [-> | Ne'].
     - right. exists j. split; [ exact (R_range m j HR Hj) | ].
-      destruct (partner_kl m k j HR Hk Hj Ne Ct Hma) as (Nj & Kj & _). split; [ exact Nj | split; [ exact Kj | ] ].
+      destruct (partner_kl m k j HR Hk Hj Ne Ct Hma) as (Nj & Kj & Nc). split; [ exact Nj | split; [ exact Kj | split; [ exact Nc | ] ] ].
       replace (k * OW.OSZ + 120 + 4 * Int.signed n) with (k * OW.OSZ + (120 + 4 * Int.signed n)) by lia. exact Lc.
     - left. exists n. split; [ exact Ln | lia ].
   Qed.

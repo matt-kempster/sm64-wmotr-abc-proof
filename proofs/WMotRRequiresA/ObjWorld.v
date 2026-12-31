@@ -1786,12 +1786,14 @@ Definition msurf_ok (ge : genv) (bm : block) (m : mem) : Prop :=
 
 (* ---------------------------------------------------------------------- *)
 (* 3g. Parents (2026-11-03, for BhvStep's PARENT_BIT_CLEAR row, row 51).   *)
-(*   PAR1  every slot's parentObj (offset 104) is NULL or a pool slot.     *)
+(*   PAR1  a listed slot's parentObj (offset 104) is NULL or a pool slot.  *)
+(*         Not a free slot's: spawn_macro_abs_* leaves &gMacroObjectDefault- *)
+(*         Parent there (castle doors), and clear_objects resets no parentObj. *)
 (*   PAR2  a listed slot running one of the twelve PARENT_BIT_CLEAR        *)
 (*         scripts (BhvVM.pbc_states; pbc_ids_ok) has a pool-slot parent.  *)
 (*   TRUTH: parentObj is written only by spawn_object / try_allocate's     *)
-(*   callers with the spawning object (a slot) and by clear_objects'       *)
-(*   reset (NULL); unload_object leaves it.  The twelve particle spawners  *)
+(*   callers with the spawning object (a slot), and by allocate_object     *)
+(*   (itself); unload_object leaves it.  The twelve particle spawners      *)
 (*   are spawned only by Mario's own code with parent gMarioObject.        *)
 (*   Checked by vm on the boot witness (ow_chk, m11).  Slot fields from    *)
 (*   96 on, so every slot keeper (PollKeep.SKp) keeps them.                *)
@@ -1813,7 +1815,7 @@ Lemma pbc_ids_ok : map BhvVM.v_s (filter (fun st => BhvVM.opc st =? 51) BhvVM.vm
 Proof. vm_compute. reflexivity. Qed.
 
 Definition par_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
-  (forall k, 0 <= k < NSLOT ->
+  (forall k, In k (concat rs) ->
      Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (Vint Int.zero)
      \/ slot_node pool (Mem.load Mint32 m pool (k * OSZ + O_PARENT)))
   /\ (forall k id, In k (concat rs) -> In id pbc_ids -> runs ge pool m k id = true ->
@@ -2208,8 +2210,9 @@ Definition rc_pend (ge : genv) (pool : block) (m : mem) (j k : Z) : bool :=
 Definition rc_cnt (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) (j : Z) : Z :=
   Z.of_nat (List.length (filter (rc_pend ge pool m j) (concat rs))).
 
+(* listed stars only: a free slot keeps an earlier course's star and count *)
 Definition rcount_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
-  forall j c, 0 <= j < NSLOT -> runs ge pool m j HSTARS = true ->
+  forall j c, In j (concat rs) -> runs ge pool m j HSTARS = true ->
     Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT) = Some (Vint c) ->
     Int.signed c + rc_cnt ge pool m rs j <= 8.
 
@@ -2393,15 +2396,15 @@ Proof.
   rewrite !filter_app. cbn [filter]. destruct (p x); rewrite !app_length; cbn [List.length]; lia.
 Qed.
 
-Lemma rcount_ext : forall ge pool m m' rs rs',
+Lemma rcount_ext : forall ge pool m m' rs rs', incl (concat rs') (concat rs) ->
   (forall j, runs ge pool m' j HSTARS = runs ge pool m j HSTARS) ->
   (forall j, Mem.load Mint32 m' pool (j * OSZ + O_HSCOUNT) = Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT)) ->
   (forall j, (List.length (filter (rc_pend ge pool m' j) (concat rs'))
               <= List.length (filter (rc_pend ge pool m j) (concat rs)))%nat) ->
   rcount_ok ge pool m rs -> rcount_ok ge pool m' rs'.
 Proof.
-  intros ge pool m m' rs rs' Rh Lc Hl C j c Hj Rj Lj.
-  rewrite Rh in Rj. rewrite Lc in Lj. pose proof (C j c Hj Rj Lj) as Hc.
+  intros ge pool m m' rs rs' Hs Rh Lc Hl C j c Hj Rj Lj.
+  rewrite Rh in Rj. rewrite Lc in Lj. pose proof (C j c (Hs j Hj) Rj Lj) as Hc.
   unfold rc_cnt in *. pose proof (Hl j) as L. lia.
 Qed.
 
@@ -2418,7 +2421,7 @@ Lemma rcount_same : forall ge pool m m' rs,
      Mem.load Mint32 m' pool (k * OSZ + O_INTSTAT) = Mem.load Mint32 m pool (k * OSZ + O_INTSTAT)) ->
   rcount_ok ge pool m rs -> rcount_ok ge pool m' rs.
 Proof.
-  intros ge pool m m' rs Rh Lc Rr Lp Lf Ls. apply (rcount_ext ge pool m m' rs rs Rh Lc).
+  intros ge pool m m' rs Rh Lc Rr Lp Lf Ls. apply (rcount_ext ge pool m m' rs rs (incl_refl _) Rh Lc).
   intros j. apply filter_len_mono. intros k Hk E.
   rewrite (rc_pend_ext ge pool m m' j k (Rr k Hk) (Lp k Hk) (Lf k Hk) (Ls k Hk)) in E. exact E.
 Qed.
@@ -2429,7 +2432,7 @@ Qed.
 Lemma rcount_lt8 : forall ge pool m rs k j c,
   rcount_ok ge pool m rs -> In k (concat rs) -> runs ge pool m k REDS = true ->
   (exists f, Mem.load Mint16signed m pool (k * OSZ + O_FLAGS) = Some (Vint f) /\ Int.and f Int.one = Int.one) ->
-  0 <= j < NSLOT -> runs ge pool m j HSTARS = true ->
+  In j (concat rs) -> runs ge pool m j HSTARS = true ->
   Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT) = Some (Vint c) -> Int.signed c < 8.
 Proof.
   intros ge pool m rs k j c C Hk Rk (f & Lf & Ef) Hj Rj Lj.
@@ -2528,7 +2531,7 @@ Qed.
 
 Lemma coin2_lt8 : forall ge pool m rs, coin2_ok ge pool m rs ->
   exists k, In k (concat rs) /\ coin2_at ge pool m k
-    /\ forall j c, 0 <= j < NSLOT -> runs ge pool m j HSTARS = true ->
+    /\ forall j c, In j (concat rs) -> runs ge pool m j HSTARS = true ->
          Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT) = Some (Vint c) -> Int.signed c < 8.
 Proof.
   intros ge pool m rs ((k & Hk & Ck) & R & _). exists k. split; [ exact Hk | split; [ exact Ck | ] ].
@@ -2546,12 +2549,11 @@ Proof. split; vm_compute; reflexivity. Qed.
 
 (* ---------------------------------------------------------------------- *)
 (* MC2 (2026-12-24): NO ENTRY OF MARIO'S COLLIDED LIST IS RED COIN #2.    *)
-(*   mc2_ok: for each of the 4 collidedObjs cells of gMarioObject's slot   *)
-(*   that names a slot running bhvRedCoin, that slot's oPosY is not 3140.  *)
-(*   All 4 cells, not just the first numCollidedObjs, so it holds at every *)
-(*   point the invariant is read: stale entries before detection clears    *)
-(*   the list, unloads (the freed slot keeps its fields) and spawns (no    *)
-(*   child runs bhvRedCoin).  PROVED at the detection pass from contact    *)
+(*   mc2_ok: for each of the first numCollidedObjs collidedObjs cells of   *)
+(*   gMarioObject's slot that names a slot running bhvRedCoin, that slot's *)
+(*   oPosY is not 3140.  Not the cells past the count: allocate_object     *)
+(*   resets only the count, so they hold the slot's previous owner's list. *)
+(*   PROVED at the detection pass from contact                             *)
 (*   (CollWalk.partner_nc2, RedLow).   WHY: without it obj_w held of a memory *)
 (*   whose list names coin #2, where the real interact_coin sets its       *)
 (*   INTERACTED bit, so native_res_on at bhvMario@9 was FALSE there.       *)
@@ -2611,23 +2613,35 @@ Proof.
   destruct Ht as [E | E]; [ left; exact (Tp E) | right; exact (Tc E) ].
 Qed.
 
+(* cell i of slot k's collided list counts *)
+Definition coll_in (pool : block) (m : mem) (k i : Z) : Prop :=
+  exists n, Mem.load Mint16signed m pool (k * OSZ + O_NCOLL) = Some (Vint n) /\ i < Int.signed n.
+Lemma coll_in_eq : forall pool m m' k i,
+  Mem.load Mint16signed m' pool (k * OSZ + O_NCOLL) = Mem.load Mint16signed m pool (k * OSZ + O_NCOLL) ->
+  coll_in pool m' k i -> coll_in pool m k i.
+Proof. intros pool m m' k i E (n & L & H). exists n. rewrite <- E. exact (conj L H). Qed.
 Definition mc2_ok (ge : genv) (pool gmo : block) (m : mem) : Prop :=
   forall k i j, 0 <= k < NSLOT -> Mem.load Mint32 m gmo 0 = Some (slot_v pool k) ->
-    0 <= i < 4 -> 0 <= j < NSLOT ->
+    0 <= i < 4 -> coll_in pool m k i -> 0 <= j < NSLOT ->
     Mem.load Mint32 m pool (k * OSZ + O_COLLS + 4 * i) = Some (slot_v pool j) -> nc2 ge pool m j.
 
 (* what a change does to the list: an entry is old, or not coin #2 *)
 Definition lst_keep (ge : genv) (pool gmo : block) (m m' : mem) : Prop :=
   forall k i j, 0 <= k < NSLOT -> Mem.load Mint32 m gmo 0 = Some (slot_v pool k) ->
-    0 <= i < 4 -> 0 <= j < NSLOT ->
+    0 <= i < 4 -> coll_in pool m' k i -> 0 <= j < NSLOT ->
     Mem.load Mint32 m' pool (k * OSZ + O_COLLS + 4 * i) = Some (slot_v pool j) ->
-    Mem.load Mint32 m pool (k * OSZ + O_COLLS + 4 * i) = Some (slot_v pool j) \/ nc2 ge pool m j.
+    (coll_in pool m k i /\ Mem.load Mint32 m pool (k * OSZ + O_COLLS + 4 * i) = Some (slot_v pool j)) \/ nc2 ge pool m j.
 
 Lemma lst_same : forall ge pool gmo m m',
   (forall k i, 0 <= k < NSLOT -> 0 <= i < 4 ->
      Mem.load Mint32 m' pool (k * OSZ + O_COLLS + 4 * i) = Mem.load Mint32 m pool (k * OSZ + O_COLLS + 4 * i)) ->
+  (forall k, 0 <= k < NSLOT ->
+     Mem.load Mint16signed m' pool (k * OSZ + O_NCOLL) = Mem.load Mint16signed m pool (k * OSZ + O_NCOLL)) ->
   lst_keep ge pool gmo m m'.
-Proof. intros ge pool gmo m m' L k i j Hk _ Hi _ H. left. rewrite <- (L k i Hk Hi). exact H. Qed.
+Proof.
+  intros ge pool gmo m m' L N k i j Hk _ Hi Hn _ H. left.
+  split; [ exact (coll_in_eq pool m m' k i (N k Hk) Hn) | rewrite <- (L k i Hk Hi); exact H ].
+Qed.
 
 (* THE KEEPER *)
 Lemma mc2_keep : forall ge pool gmo m m',
@@ -2638,9 +2652,9 @@ Lemma mc2_keep : forall ge pool gmo m m',
   (forall j, 0 <= j < NSLOT -> pty pool m' j -> off0 pool m' j -> pty pool m j /\ off0 pool m j) ->
   mc2_ok ge pool gmo m -> mc2_ok ge pool gmo m'.
 Proof.
-  intros ge pool gmo m m' Kg KL KR KT C k i j Hk Lg Hi Hj Le. rewrite Kg in Lg.
+  intros ge pool gmo m m' Kg KL KR KT C k i j Hk Lg Hi Hn Hj Le. rewrite Kg in Lg.
   assert (N : nc2 ge pool m j)
-    by (destruct (KL k i j Hk Lg Hi Hj Le) as [L0 | N]; [ exact (C k i j Hk Lg Hi Hj L0) | exact N ]).
+    by (destruct (KL k i j Hk Lg Hi Hn Hj Le) as [(N0 & L0) | N]; [ exact (C k i j Hk Lg Hi N0 Hj L0) | exact N ]).
   destruct N as (N1 & N2 & N3). split; [ | split ].
   - intros R. destruct (KR j REDS Hj (or_introl eq_refl) R) as (R0 & Ly). rewrite Ly. exact (N1 R0).
   - intros T F. destruct (KT j Hj T F) as (T0 & F0). exact (N2 T0 F0).
@@ -2912,13 +2926,13 @@ Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in
 (*       level's "no water" height, or has not run yet (timer 0, command  *)
 (*       at word 0: its first native then puts it there); above -10000 it *)
 (*       would spawn droplets.  A walking 1-Up, a wing cap and the hidden *)
-(*       1-Up of the pole are at -9000 or above: object_step snaps them   *)
+(*       1-Up of the pole are at -8192 or above: object_step snaps them   *)
 (*       up to a floor (none is below -8191), and off every floor leaves  *)
 (*       the height alone; below -10050 it would spawn a bubble.  The     *)
-(*       hidden 1-Up's spawner is at -8191 or above: its child starts at  *)
+(*       hidden 1-Up's spawner is at -7000 or above: its child starts at  *)
 (*       most 50 below it (the offset (0, 50, 0) turned by its angles).   *)
-(*       A droplet or a bubble in list 12 breaks ow_dry12.  The bound     *)
-(*       excludes NaN and -infinity; +infinity is allowed (harmless).     *)
+(*       A droplet or a bubble in list 12 breaks ow_dry12.  The height    *)
+(*       is finite: object_step casts it to an integer.                   *)
 (*   P20 (star_par): at most one listed slot runs bhvHiddenRedCoinStar,   *)
 (*       and a listed red coin whose parentObj slot runs it has a LISTED  *)
 (*       parent: else the coin counts in a freed slot that a spawn in the *)
@@ -2929,8 +2943,8 @@ Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in
 (*       so it is never the slot unloaded.                                *)
 (*     Boot: ow_chk (fix_b, star_par_b).                                  *)
 (* ---------------------------------------------------------------------- *)
-Definition sink_lo (s : ident) : Z := if Pos.eqb s H1SP then -8191 else -9000.
-Definition low_ok (s : ident) (f : float32) : bool := Float32.cmp Cge f (Float32.of_int (Int.repr (sink_lo s))).
+Definition sink_lo (s : ident) : Z := if Pos.eqb s H1SP then -7000 else -8192.
+Definition low_ok (s : ident) (f : float32) : bool := Binary.is_finite 24 128 f && Float32.cmp Cge f (Float32.of_int (Int.repr (sink_lo s))).
 Definition sink_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   (forall s, In s sink_ids -> s <> WSPL -> runs ge pool m k s = true ->
      exists f, Mem.load Mfloat32 m pool (k * OSZ + O_POSY) = Some (Vsingle f) /\ low_ok s f = true)
@@ -4107,7 +4121,7 @@ Definition par_b (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : boo
   forallb (fun k => match ld32 m pool (k * OSZ + O_PARENT) with
                     | Some (Vint i) => Int.eq i Int.zero
                     | ov => slot_node_b pool ov
-                    end) (map Z.of_nat (seq 0 240))
+                    end) (concat rs)
   && forallb (fun k => forallb (fun id => negb (runs ge pool m k id)
                                           || slot_node_b pool (ld32 m pool (k * OSZ + O_PARENT))) pbc_ids)
        (concat rs).
@@ -4116,9 +4130,7 @@ Lemma par_b_sound : forall ge pool m rs, par_b ge pool m rs = true -> par_ok ge 
 Proof.
   intros ge pool m rs H. unfold par_b in H. apply andb_prop in H as [H1 H2]. split.
   - intros k Hk.
-    assert (Hin : In k (map Z.of_nat (seq 0 240))).
-    { apply in_map_iff. exists (Z.to_nat k). split; [ lia | apply in_seq; unfold NSLOT in Hk; lia ]. }
-    pose proof (proj1 (forallb_forall _ _) H1 k Hin) as Hc. cbv beta in Hc.
+    pose proof (proj1 (forallb_forall _ _) H1 k Hk) as Hc. cbv beta in Hc.
     unfold ld32 in Hc. rewrite CM.load_eq in Hc.
     destruct (Mem.load Mint32 m pool (k * OSZ + O_PARENT)) as [[| i | | | | b o]|] eqn:L;
       try (right; exact (slot_node_b_sound _ _ Hc)).
@@ -4652,22 +4664,19 @@ Proof.
   exists s. split; [ reflexivity | exact (Int.same_if_eq _ _ Hs) ].
 Qed.
 
-(* C3' the count's checker: every pool slot running bhvHiddenRedCoinStar *)
+(* C3' the count's checker: every listed slot running bhvHiddenRedCoinStar *)
 Definition rcount_b (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : bool :=
   forallb (fun j => if runs ge pool m j HSTARS then
                       match CM.load Mint32 m pool (j * OSZ + O_HSCOUNT) with
                       | Some (Vint c) => Int.signed c + rc_cnt ge pool m rs j <=? 8
                       | _ => true
                       end
-                    else true) (map Z.of_nat (seq 0 (Z.to_nat NSLOT))).
+                    else true) (concat rs).
 
 Lemma rcount_b_sound : forall ge pool m rs, rcount_b ge pool m rs = true -> rcount_ok ge pool m rs.
 Proof.
   intros ge pool m rs H j c Hj Rj Lj. unfold rcount_b in H.
-  assert (Hin : In j (map Z.of_nat (seq 0 (Z.to_nat NSLOT)))).
-  { apply in_map_iff. exists (Z.to_nat j). split; [ apply Z2Nat.id; lia | ].
-    apply in_seq. unfold NSLOT in *. lia. }
-  pose proof (proj1 (forallb_forall _ _) H j Hin) as Hc. cbv beta in Hc.
+  pose proof (proj1 (forallb_forall _ _) H j Hj) as Hc. cbv beta in Hc.
   rewrite Rj, CM.load_eq, Lj in Hc. apply Z.leb_le. exact Hc.
 Qed.
 
@@ -4780,7 +4789,8 @@ Lemma off0_b_true : forall pool m j, off0 pool m j -> off0_b pool m j = true.
 Proof. intros pool m j (f & L & E). unfold off0_b. rewrite CM.load_eq, L, E. apply Int.eq_true. Qed.
 
 Definition mc2_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
-  forallb (fun i => match CM.load Mint32 m pool (k * OSZ + O_COLLS + 4 * i) with
+  forallb (fun i => match CM.load Mint16signed m pool (k * OSZ + O_NCOLL) with
+                    | Some (Vint n) => Int.signed n <=? i | _ => false end || match CM.load Mint32 m pool (k * OSZ + O_COLLS + 4 * i) with
                     | Some (Vptr _ o) =>
                         match slot_of (Ptrofs.unsigned o) with
                         | Some j => negb (runs ge pool m j REDS
@@ -4795,11 +4805,12 @@ Definition mc2_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
 Lemma mc2_b_sound : forall ge pool m gmo k, 0 <= k < NSLOT -> Mem.load Mint32 m gmo 0 = Some (slot_v pool k) ->
   mc2_b ge pool m k = true -> mc2_ok ge pool gmo m.
 Proof.
-  intros ge pool m gmo k Hk Lg H k' i j Hk' Lg' Hi Hj Le.
+  intros ge pool m gmo k Hk Lg H k' i j Hk' Lg' Hi (n & Ln & Hn) Hj Le.
   rewrite Lg in Lg'. assert (Ek : slot_v pool k = slot_v pool k') by congruence.
   apply (slot_v_inj pool k k' Hk Hk') in Ek. subst k'.
   assert (Hin : In i [0; 1; 2; 3]) by (cbn; lia).
-  pose proof (proj1 (forallb_forall _ _) H i Hin) as H1. cbv beta in H1. rewrite CM.load_eq, Le in H1.
+  pose proof (proj1 (forallb_forall _ _) H i Hin) as H1. cbv beta in H1. rewrite !CM.load_eq, Ln, Le in H1.
+  rewrite (proj2 (Z.leb_gt _ _) Hn) in H1. cbn [orb] in H1.
   unfold slot_v in H1.
   assert (U : Ptrofs.unsigned (Ptrofs.repr (j * OSZ)) = j * OSZ)
     by (apply Ptrofs.unsigned_repr; unfold OSZ, NSLOT in *; change Ptrofs.max_unsigned with 4294967295; lia).

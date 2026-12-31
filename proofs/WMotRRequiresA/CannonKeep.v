@@ -610,7 +610,7 @@ Section CK.
       exists v1. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Lv |- *.
       rewrite LPlo by (cbn [size_chunk]; lia). exact (conj Lv Sv). }
     assert (KLS : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo -> OW.lst_keep G pool gmo g m1).
-    { intros gmo _. apply OW.lst_same. intros k i _ Hi. unfold OW.O_COLLS. rewrite <- !Z.add_assoc.
+    { intros gmo _. apply OW.lst_same; [ intros k i _ Hi; unfold OW.O_COLLS; rewrite <- !Z.add_assoc | intros k _; unfold OW.O_NCOLL ];
       apply LPlo; cbn [size_chunk]; lia. }
     assert (KFl : forall k, OW.flg_same pool g m1 k).
     { intros k. unfold OW.flg_same, OW.O_OFLAGS. split; [ | split ]; apply LPs; unfold OW.OSZ; cbn [size_chunk]; lia. }

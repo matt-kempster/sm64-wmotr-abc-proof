@@ -437,7 +437,7 @@ Proof.
     rewrite <- Ls. symmetry.
     apply (KG surface_load._sSurfacePool); [ unfold PollKeep.ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity | exact Ss ].
   - destruct Cpar as (P1 & P2). split.
-    + intros j Hj. unfold OW.O_PARENT in *. rewrite Ku by ks. exact (P1 j Hj).
+    + intros j Hj. unfold OW.O_PARENT in *. rewrite Ku by ks. exact (P1 j (Inw j Hj)).
     + intros j id Hj Hid Hr. pose proof (Nn j Hj) as Nj.
       rewrite (runs_u ge pool k m m' Ku j Nj) in Hr. unfold OW.O_PARENT in *. rewrite Ku by ks.
       exact (P2 j id (Inw j Hj) Hid Hr).
@@ -536,7 +536,7 @@ Proof.
            + unfold rs'. rewrite ObjRing.upd_nth_ne by (intros E; apply Ne; symmetry; exact E). exact H. }
     2: { (* C3' (the count form): the counters and scripts are kept; a
             surviving slot's cells are kept; the freed slot leaves the rings *)
-         apply (OW.rcount_ext ge pool m m' rs rs').
+         apply (OW.rcount_ext ge pool m m' rs rs' Inw).
          - intros j. unfold OW.runs, OW.ld32. rewrite !OW.CM.load_eq, (Ku Mint32 j OW.O_CMD) by ks. reflexivity.
          - intros j. apply Ku; ks.
          - intros j.
@@ -573,7 +573,7 @@ Proof.
     + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
   - (* MC2: every slot's fields from 104 on, the freed one's too *)
     apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | | exact Cmc ].
-    + apply OW.lst_same. intros j a _ Ha. unfold OW.O_COLLS. rewrite <- !Z.add_assoc. apply Ku; ks.
+    + apply OW.lst_same; [ intros j a _ Ha; unfold OW.O_COLLS; rewrite <- !Z.add_assoc; apply Ku; ks | intros j _; unfold OW.O_NCOLL; apply Ku; ks ].
     + intros j s0 _ _ R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
       rewrite (Ku Mint32 j OW.O_CMD) in R by ks. split; [ exact R | apply Ku; ks ].
     + (* the freed slot is no pole or cannon (N4) *)

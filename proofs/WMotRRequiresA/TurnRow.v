@@ -63,11 +63,11 @@ Section ROWS.
 Variables pool la : block.
 (* THE TURN ROWS.  Terrain stage, objects running (in a time stop a box and a
    lid are frozen, HoldTer.ts_froz: no update): slot k of ring 9 is a box or a
-   lid, under its surface budget; PW is the walk's invariant (places, PIN's
+   lid, under its surface budget, still to run in this frame (so a lid is live); PW is the walk's invariant (places, PIN's
    gGfxPoolEnd, LLS). *)
 Definition turn_ter : Prop := forall k rs m m', A m -> HoldTer.PW lp pool la m -> OW.tsa G m = false ->
   OW.rings m pool la = Some rs -> In k (nth 9 rs []) -> OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true ->
-  OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS ->
+  OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS -> HoldTer.to_run lp pool k m ->
   LidHold.gl G m Mint32 BS._gCurrentObject 0 = Some (OW.slot_v pool k) -> NW.cou lp m m' ->
   A m' /\ ObjStep.ter_abd G m m'.
 (* The other lists, in a time stop or not: slot k of ring L runs a turn script
@@ -155,11 +155,11 @@ Proof. exact (@ObjStep.pobj_act lp ClearKeep.pf_on bm bc oc0 SafeB). Qed.
 
 (* a box or a lid: its turn row, or frozen *)
 Lemma ter_turn : turn_ter pool la -> forall b k rs le m t le' m' out, A m -> PW m -> OW.tsa G m = b -> OW.rings m pool la = Some rs -> In k (nth 9 rs []) ->
-  OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true -> (OW.tsa G m = false -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS) ->
+  OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true -> (OW.tsa G m = false -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS) -> HoldTer.to_run lp pool k m ->
   le ! OLP._firstObj = Some (OW.slot_v pool k) ->
   exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre (lp_of b)) Sskip) t le' m' out -> A m' /\ ObjStep.ter_abd G m m'.
 Proof.
-  intros Tn b k rs le m t le' m' out HA HP Ts R I D Bd Hv Hx. pose proof (slot_rng m rs 9 k R ltac:(unfold OW.NLIST; lia) I) as Hk.
+  intros Tn b k rs le m t le' m' out HA HP Ts R I D Bd Lv Hv Hx. pose proof (slot_rng m rs 9 k R ltac:(unfold OW.NLIST; lia) I) as Hk.
   destruct b; cbn [lp_of] in Hx.
   - assert (X : exists go m1 i, Genv.find_symbol G BS._gCurrentObject = Some go /\ Mem.store Mint32 m go 0 (OW.slot_v pool k) = Some m1
       /\ Mem.store Mint16signed m1 pool (k * OW.OSZ + 2) (Vint i) = Some m') by (eapply proj2; eapply HoldTer.ts_froz with (m := m) (le := le); eassumption).
@@ -182,9 +182,10 @@ Proof.
     assert (Rg2 : OW.rings m2 pool la = Some rs) by (rewrite R2; exact R).
     assert (D2 : OW.runs G pool m2 k OW.BOXS = true \/ OW.runs G pool m2 k OW.LIDS = true) by (rewrite !(HoldSame.runs_same lp pool m m2 k _ S); exact D).
     assert (Bd2 : OW.ctrv G m2 + OW.sdyn G pool m2 k <= OW.NS + OW.DS) by (rewrite Cr; exact (Bd Ts)).
+    assert (Lv2 : HoldTer.to_run lp pool k m2) by (destruct Lv as (l0 & I0 & C0); exists l0; exact (conj I0 (HoldRow.tw_c _ _ _ _ _ _ _ _ _ T l0 C0))).
     assert (Cu : LidHold.gl G m2 Mint32 BS._gCurrentObject 0 = Some (OW.slot_v pool k))
       by (unfold LidHold.gl; rewrite Sgo, SM64.Proofs.Interp.CMem.load_eq; exact Lc).
-    destruct (Tn k rs m2 m' HA2 (HoldRow.tw_p _ _ _ _ _ _ _ _ _ T HP) Ts2 Rg2 I D2 Bd2 Cu (ex_intro _ t2 (ex_intro _ vr Ev))) as (HA' & Ab).
+    destruct (Tn k rs m2 m' HA2 (HoldRow.tw_p _ _ _ _ _ _ _ _ _ T HP) Ts2 Rg2 I D2 Bd2 Lv2 Cu (ex_intro _ t2 (ex_intro _ vr Ev))) as (HA' & Ab).
     split; [ exact HA' | ]. apply (ObjStep.ter_abd_tr G m m2 m'); [ apply abd_st | exact Ab | ].
     + exact (HoldRow.tw_t _ _ _ _ _ _ _ _ _ T).
     + exact R2.
@@ -194,7 +195,7 @@ Qed.
 Theorem ter_row : forall b, @ObjStep.ter_row_nt lp ClearKeep.pf_on bm bc oc0 SafeB (@ObjStep.nxq lp ClearKeep.pf_on) (lp_of b) ->
   ObjStep.ter_ctr_row G bm A (lp_of b) -> turn_ter pool la -> HoldTer.ter_sp lp bm bc oc0 SafeB pool la b (lp_of b).
 Proof using All.
-  intros b K Cr Tn hd v le m t le' m' out HA HP Ts In' Vb Kb Hv Ho Hx.
+  intros b K Cr Tn hd v le m t le' m' out HA HP Ts In' Vb Kb Lv Hv Ho Hx.
   pose proof (Cr hd v le m t le' m' out HA In' Vb Hv Ho Hx) as Hc.
   destruct (of_inr _ m hd v ter_lt In') as (L & rs & k & R & HL & IL & Eh & Ik & Ev). subst v.
   pose proof (slot_rng m rs L k R HL Ik) as Hk.
@@ -206,7 +207,7 @@ Proof using All.
       assert (Q : OW.runs G pool m k OW.COINF = true \/ L = 9%nat /\ (OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true))
         by (do 3 eapply proj2; eapply HoldWalk.at_ring; eassumption).
       destruct Q as [Q | (-> & Q)]; [ exfalso; apply coin_out; rewrite <- (runs_one m k _ _ Ri Q); exact Ii | ].
-      destruct (ter_turn Tn b k rs le m t le' m' out HA HP Ts R Ik Q (fun E => Kb k E Hk eq_refl) Hv Hx) as (HA' & Ab).
+      destruct (ter_turn Tn b k rs le m t le' m' out HA HP Ts R Ik Q (fun E => Kb k E Hk eq_refl) (Lv k rs R Ik eq_refl) Hv Hx) as (HA' & Ab).
       split; [ exact HA' | split; [ | exact Ab ] ]. destruct (ow_ring m' (a_ow m' HA')) as (rs' & R'). rewrite Eh.
       apply (inr_of _ m' 9 k rs' (a_ow m' HA') R' HL IL).
       destruct (proj2 Ab pool la rs rs' Hp Hl R R') as (E1 & _). destruct (E1 9%nat IL) as (ext & Ex & _). rewrite Ex. apply in_or_app. left. exact Ik. }

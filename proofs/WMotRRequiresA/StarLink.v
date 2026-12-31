@@ -178,8 +178,8 @@ Section MPI.
       rewrite L1 in L2. injection L2 as <- _. pose proof (Genv.genv_vars_inj _ _ _ H1 H2) as X.
       vm_compute in X. discriminate X. }
     assert (Nc : ~ InteractFoot.coll_at pool km m0 k).
-    { intros (_ & n & i & _ & Hi & Hi4 & Lk).
-      exact (proj1 (OW.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ C km i k Hkm Lg ltac:(lia) Hk Lk) R Py). }
+    { intros (_ & n & i & Ln & Hi & Hi4 & Lk).
+      exact (proj1 (OW.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ C km i k Hkm Lg ltac:(lia) (ex_intro _ n (conj Ln (proj2 Hi))) Hk Lk) R Py). }
     assert (K : forall ch d v, 0 <= d -> d + size_chunk ch <= OW.OSZ ->
               Mem.load ch m0 pool (k * OW.OSZ + d) = Some v -> Mem.load ch m' pool (k * OW.OSZ + d) = Some v).
     { intros ch d v Hd Hs L. destruct HF as (U & _).

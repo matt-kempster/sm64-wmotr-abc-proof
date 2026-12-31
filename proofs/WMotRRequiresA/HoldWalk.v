@@ -14,7 +14,7 @@ From SM64.Generated Require object_list_processor level_update mario surface_loa
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree ClearKeep CollWalk FpuFloor FpuValue.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame HoldTer HoldRow.
-From SM64.Proofs.WMotRRequiresA Require SurfMore TerWalk LidView LidUpd SurfSame HoldBody SpawnWalk EnvUnl SavePin.
+From SM64.Proofs.WMotRRequiresA Require SurfMore WallRow TerWalk LidView LidUpd SurfSame HoldBody SpawnWalk EnvUnl SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -71,12 +71,20 @@ Proof. intros m (_ & _ & P & S & _). exact (conj (HoldFrame.s1_nr9 lp pool la Hp
 Lemma kb_v : forall m k, 0 <= k < OW.NSLOT -> (OW.tsa G m = false -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS) ->
   forall j, OW.tsa G m = false -> 0 <= j < OW.NSLOT -> OW.slot_v pool k = OW.slot_v pool j -> OW.ctrv G m + OW.sdyn G pool m j <= OW.NS + OW.DS.
 Proof. intros m k Hk K j T Hj E. rewrite <- (CollWalk.slot_inj pool k j Hk Hj E). exact (K T). Qed.
+Lemma to_v : forall L m rs k pre post, (L = 11 \/ L = 9)%nat -> OW.rings m pool la = Some rs -> nth L rs [] = pre ++ k :: post -> 0 <= k < OW.NSLOT ->
+  CL (TerWalk.todo L rs (k :: post)) m ->
+  forall j rs', OW.rings m pool la = Some rs' -> In j (nth 9 rs' []) -> OW.slot_v pool k = OW.slot_v pool j -> HoldTer.to_run lp pool j m.
+Proof.
+  clear Hterow. intros L m rs k pre post HL Rg E Hk HC j rs' Rg' I Ej. rewrite Rg in Rg'. injection Rg' as <-.
+  exists (TerWalk.todo L rs (k :: post)). split; [ | exact HC ]. unfold TerWalk.todo. destruct HL as [-> | ->]; cbn [Nat.eqb]; [ exact I | ].
+  left. exact (CollWalk.slot_inj pool k j Hk (LidView.ring_rng pool la m rs 9 j Rg ltac:(unfold OW.NLIST; lia) I) Ej).
+Qed.
 Lemma sa_cur : TerWalk.cur_row lp bm PP CL false OLP.f_update_objects_starting_at.
 Proof.
   intros L hd v k pre post rs pool1 la1 le m t le' m' out HL (HA & HP) Ts In' Vb Kb Q1 Q2 Rg E Ev HC Hv Ho Hx.
   rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-. subst v.
   destruct (at_ring L m rs k pre post HL HA Rg E) as (Hk & I & Nx & Sc).
-  destruct (proj1 Hterow hd _ le m t le' m' out HA HP Ts In' Vb (kb_v m k Hk Kb) Hv Ho Hx) as (HA' & In2 & Tp).
+  destruct (proj1 Hterow hd _ le m t le' m' out HA HP Ts In' Vb (kb_v m k Hk Kb) (to_v L m rs k pre post HL Rg E Hk HC) Hv Ho Hx) as (HA' & In2 & Tp).
   assert (Il : L = 9%nat -> In k (TerWalk.todo L rs (k :: post))) by (intros ->; left; reflexivity).
   assert (D : done rs (TerWalk.todo L rs post) m').
   { assert (R : HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (eapply sa_run; eassumption).
@@ -98,7 +106,7 @@ Proof.
   intros L hd v k pre post rs pool1 la1 le m t le' m' out HL (HA & HP) Ts In' Vb Kb Q1 Q2 Rg E Ev HC Hv Ho Hx.
   rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-. subst v.
   destruct (at_ring L m rs k pre post HL HA Rg E) as (Hk & I & Nx & Sc).
-  destruct (proj2 Hterow hd _ le m t le' m' out HA HP Ts In' Vb (kb_v m k Hk Kb) Hv Ho Hx) as (HA' & In2 & Tp).
+  destruct (proj2 Hterow hd _ le m t le' m' out HA HP Ts In' Vb (kb_v m k Hk Kb) (to_v L m rs k pre post HL Rg E Hk HC) Hv Ho Hx) as (HA' & In2 & Tp).
   assert (D : done rs (TerWalk.todo L rs post) m').
   { destruct Sc as [Sc | (-> & Sc)].
     - assert (R : HoldRow.TW lp bm pool la bc oc0 SafeB m m' \/ HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (eapply ts_run; eassumption).
@@ -163,7 +171,7 @@ Proof.
   { split; [ exact Co | split; [ exists v; split; [ exact V | ] | split; [ exact P | split; [ exact Hs | split; [ | exact Hx ] ] ] ] ].
     - unfold vok. rewrite Pv, We, To, andb_true_r. cbn [andb]. unfold gent. destruct (existsb gone (v_lids v)) eqn:X; [ | rewrite andb_false_r; reflexivity ].
       exfalso. apply existsb_exists in X as (x & I & X). unfold gone in X. rewrite (AlI x I) in X. discriminate X.
-    - intros E. specialize (Ls E). split; [ | exact (SurfMore.LST_nbd G m Ls) ].
+    - intros E. specialize (Ls E). split; [ | exact (conj (SurfMore.LST_nbd G m Ls) (WallRow.lst_sep G m Ls)) ].
       destruct Ls as (PB & no & so & bnp & bsp & bna & bsa & bdp & LY & Np & S1' & S2 & S3 & S4 & S5 & L).
       exists PB, no, so, bnp, bsp, bna, bsa, bdp, OW.NN, OW.NN, OW.NS. repeat (split; [ assumption | ]). split; [ unfold OW.NN; lia | split; [ unfold OW.NN, OW.NP_CAP; lia | split; [ unfold OW.NS, OW.SP_CAP; lia | exact L ] ] ]. }
   split; [ exact (conj (conj HA HP) Pc) | ]. intros p1 l1 rs Q1 Q2 Rg. rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-.

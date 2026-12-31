@@ -384,18 +384,21 @@ Section PUT.
   Qed.
   (* a pointer to a whole slot, listed or not *)
   Definition SLV (v : val) : Prop := forall b o, v = Vptr b o -> b = pool /\ exists j, 0 <= j < OW.NSLOT /\ o = Ptrofs.repr (j * OW.OSZ).
-  (* parentObj: obj_w's par_ok, for every slot *)
-  Lemma par_val : forall m j v, JS m -> 0 <= j < OW.NSLOT -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV v.
-  Proof using Hp Hbcc.
+  (* parentObj: obj_w's par_ok; the running slot and the spawned ones are listed *)
+  Lemma par_val : forall m j v, JS m -> OBJ m j -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV v.
+  Proof using Hp Hbcc HXr.
     clear Hncf.
-    intros m j v HJ Hj L. pose proof HJ as (_ & _ & _ & g & (HP & _) & _ & Ug & _).
-    pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & _ & _ & _ & _ & _ & _ & C)).
+    intros m j v HJ Hj L. pose proof HJ as (_ & _ & _ & g & (HP & _ & HX) & _ & Ug & _).
+    pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & Sl & _ & _ & _ & _ & _ & C)).
     rewrite Hp in S1. injection S1 as <-.
     assert (Lg : Mem.load Mint32 g pool (j * OW.OSZ + 104) = Some v).
     { rewrite <- L. symmetry. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ Ug (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hp)).
       intros i Hi. cbn [size_chunk] in Hi. split; [ exact (NE _ _ _ _ Hp Hbcc ltac:(vm_compute; reflexivity)) | ].
       intros (_ & Hz). unfold OW.O_CMD, OW.O_STK, OW.OSZ in *. lia. }
-    pose proof (proj1 (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) j Hj) as Q. change OW.O_PARENT with 104 in Q. rewrite Lg in Q.
+    assert (Ij : In j (concat rs)).
+    { pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as Rg. destruct Hj as [-> | (_ & _ & _ & Rj)]; [ exact (proj1 (HXr g la rs HX Sl Rg)) | apply (Rj la rs Sl) ].
+      rewrite (SR.t_rings lp pool bcc la kc Hp Hbcc Sl g m Ug); [ exact Rg | ]. intros id x Hs. exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g id x HP Hs). }
+    pose proof (proj1 (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) j Ij) as Q. change OW.O_PARENT with 104 in Q. rewrite Lg in Q.
     destruct Q as [E | (i & Hi & E)]; injection E as ->; intros b o Eb; [ discriminate Eb | ].
     unfold OW.slot_v in Eb. injection Eb as <- <-. split; [ reflexivity | exists i; exact (conj Hi eq_refl) ].
   Qed.
@@ -676,7 +679,7 @@ Section SOUND.
   Hypothesis Jput : forall m ch b z v m1, J m -> where_ok lp pool kc m ch b z v -> NativeBulk.nptr ch v ->
     Mem.store ch m b z v = Some m1 -> J m1 /\ mono m m1.
   Notation SLV := (SLV pool).
-  Hypothesis Jpar : forall m j v, J m -> 0 <= j < OW.NSLOT -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV v.
+  Hypothesis Jpar : forall m j v, J m -> OBJ m j -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV v.
   Hypothesis Jmar : forall m gm v, J m -> Genv.find_symbol G OLP._gMarioObject = Some gm -> Mem.load Mint32 m gm 0 = Some v -> SLV v.
   Variable nbJ : block.
   Hypothesis Hnb : Ple (Genv.genv_next G) nbJ.
@@ -881,7 +884,7 @@ Section SOUND.
       apply andb_prop in H as [H1 H2]. apply Z.eqb_eq in H1. subst d. inv E.
       match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => destruct (lad_ok _ _ _ _ _ L Ld) as (-> & -> & (j & Hj & ->)) end.
       match goal with D : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in D; pose proof (m32_ld _ _ _ _ H2 D) as L end.
-      pose proof (obj_rng lp pool kc Hkc m j Hj) as Rj. rewrite (off_u j 104 Rj ltac:(lia)) in L. exact (Jpar m j v HJ Rj L).
+      pose proof (obj_rng lp pool kc Hkc m j Hj) as Rj. rewrite (off_u j 104 Rj ltac:(lia)) in L. exact (Jpar m j v HJ Hj L).
   Qed.
   End EV.
 

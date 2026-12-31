@@ -175,8 +175,8 @@ Section KEEP.
       split; [ exact J2 | split; [ exact Mo | ] ]. subst vr. intros b0 o0 E1. unfold OW.slot_v in E1. injection E1 as <- <-.
       split; [ reflexivity | exists kn; split; [ right; exact Ck' | reflexivity ] ]. }
     assert (HJ : J m) by (split; [ exact Hn0 | split; [ exact Hc | split; [ exact HV | exists g; exact (conj HG (conj Hgn (conj U NV))) ] ] ]).
-    assert (Jpar : forall m0 j v, J m0 -> 0 <= j < OW.NSLOT -> Mem.load Mint32 m0 pool (j * OW.OSZ + 104) = Some v -> SLV pool v)
-      by (intros m0 j v J0 Hj L; exact (par_val lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st m0 j v J0 Hj L)).
+    assert (Jpar : forall m0 j v, J m0 -> OBJ lp pool k m0 j -> Mem.load Mint32 m0 pool (j * OW.OSZ + 104) = Some v -> SLV pool v)
+      by (intros m0 j v J0 Hj L; exact (par_val lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st HXr m0 j v J0 Hj L)).
     assert (Jmar : forall m0 gm v, J m0 -> Genv.find_symbol G OLP._gMarioObject = Some gm -> Mem.load Mint32 m0 gm 0 = Some v -> SLV pool v)
       by (intros m0 gm v J0 Hs0 L; exact (mar_val lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st m0 gm v J0 Hs0 L)).
     assert (Hnb : Ple (Genv.genv_next G) nb0) by exact (proj1 (g_low lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X st m HJ)).

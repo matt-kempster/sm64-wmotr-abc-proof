@@ -435,7 +435,7 @@ Lemma room : forall m d, LLS m -> 0 <= d -> OW.ctrv G m + d <= OW.NS + OW.DS -> 
   OW.pool_lay no so /\ exists lo n a, 2908 <= lo <= n /\ n <= OW.NP_CAP /\ 0 <= a <= OW.SP_CAP /\ SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m n a
     /\ n + 4 * d <= OW.NP_CAP /\ a + d <= OW.SP_CAP.
 Proof.
-  intros m d ((PB & no & so & bnp & bsp & bna & bsa & bdp & lo & n & a & LY & Np & S1' & S2 & S3 & S4 & S5 & B1 & B2 & B3 & L) & Nb) Hd Bd PB1 no1 so1 bnp1 bsp1 bna1 bsa1 bdp1 T1 T2 T3 T4 T5 Q1 Q2.
+  intros m d ((PB & no & so & bnp & bsp & bna & bsa & bdp & lo & n & a & LY & Np & S1' & S2 & S3 & S4 & S5 & B1 & B2 & B3 & L) & Nb & _) Hd Bd PB1 no1 so1 bnp1 bsp1 bna1 bsa1 bdp1 T1 T2 T3 T4 T5 Q1 Q2.
   rewrite S1' in T1. injection T1 as <-. rewrite S2 in T2. injection T2 as <-. rewrite S3 in T3. injection T3 as <-. rewrite S4 in T4. injection T4 as <-. rewrite S5 in T5. injection T5 as <-.
   pose proof (SurfObj.l_np _ _ _ _ _ _ _ _ _ _ _ _ _ L) as W1. pose proof (SurfObj.l_sp _ _ _ _ _ _ _ _ _ _ _ _ _ L) as W2. rewrite Q1 in W1. rewrite Q2 in W2. injection W1 as -> ->. injection W2 as ->.
   split; [ exact LY | exists lo, n, a ]. repeat (split; [ assumption | ]).
@@ -478,7 +478,7 @@ Proof.
     + apply (sm_qn rs k m2 m' (OW.slot_v pool k) SMk). right. right. split; [ reflexivity | split; [ exact Ik | left; exact Al ] ].
     + apply (sm_qn rs k m2 m' HF.nul (Al HF.nul)). right. left. reflexivity.
   - destruct HC2 as (_ & _ & _ & _ & N). exact (N Ts k Il Hk0).
-  - intros _. split; [ | exact (SurfMore.sm_b _ _ _ _ SMk (proj2 Ls)) ]. exists PB, no, so, bnp, bsp, bna, bsa, bdp, lo, n, a. repeat (split; [ assumption | ]). exact L.
+  - intros _. split; [ | exact (conj (SurfMore.sm_b _ _ _ _ SMk (proj1 (proj2 Ls))) (proj1 (SurfMore.sm_w _ _ _ _ SMk (proj2 (proj2 Ls))))) ]. exists PB, no, so, bnp, bsp, bna, bsa, bdp, lo, n, a. repeat (split; [ assumption | ]). exact L.
   - exists 9%nat. split; [ lia | exact Ik ].
 Qed.
 Theorem lid_row : forall rs k m m' lst lst', RUN k m m' -> A m -> PW m -> OW.tsa G m = false -> OW.rings m pool la = Some rs -> In k (nth 9 rs []) ->
@@ -532,7 +532,7 @@ Proof.
   - intros Un x I D. destruct (put_late v l l' Hv Iv Al U Un x I D) as (J & D' & N). rewrite Ek' in N. exact (conj Un (conj J (conj D' N))).
   - apply (sm_qn rs k m2 m' (OW.slot_v pool k) SMk). right. right. exact (conj eq_refl (conj Ik Q)).
   - exact (Nn Ts k Il Hk0).
-  - intros _. split; [ | exact (SurfMore.sm_b _ _ _ _ SMk (proj2 Ls)) ]. exists PB, no, so, bnp, bsp, bna, bsa, bdp, lo', n', a'. repeat (split; [ assumption | ]). exact L'.
+  - intros _. split; [ | exact (conj (SurfMore.sm_b _ _ _ _ SMk (proj1 (proj2 Ls))) (proj1 (SurfMore.sm_w _ _ _ _ SMk (proj2 (proj2 Ls))))) ]. exists PB, no, so, bnp, bsp, bna, bsa, bdp, lo', n', a'. repeat (split; [ assumption | ]). exact L'.
   - exists v. exact (conj V (conj Lv (conj Dv Nn))).
 Qed.
 End ROW.

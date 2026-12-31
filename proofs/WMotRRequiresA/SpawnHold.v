@@ -559,14 +559,14 @@ Section KEEP.
     - exists pool, la, rs. do 3 (split; [ assumption | ]). intros j I Nj. destruct (V6 j I) as (b & o & L). exists b, o. split; [ exact L | ]. intros _. split; [ exact Nj | auto ].
   Qed.
 
-  (* OPT from obj_w: ObjWorld.par_ok's FIRST half, true of every slot whatever its script, and ow_mario.
+  (* OPT from obj_w: ObjWorld.par_ok's FIRST half, true of a listed slot whatever its script, and ow_mario.
      A NULL parentObj is allowed: the real clear_particle_flags then writes through NULL, which no walked
      run does (TRUST 3.2); it is a case of the keep lemma, not a premise *)
   Theorem opt_of : forall m fr0 gol0 gmo sdp gdi bm fs, OW.ow_core G pool la fr0 gol0 gmo sdp gdi bm m rs fs ->
     Genv.find_symbol G OLP._gMarioObject = Some gmo -> In k0 (concat rs) -> OPT lp pool k0 m.
   Proof.
     intros m fr0 gol0 gmo sdp gdi bm fs C Sg Ic. split; [ | split; [ | exact (proj1 (OW.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ C) k0 Ic) ] ].
-    - intros b o L. destruct (proj1 (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k0 Hk0) as [N | (j & Hj & E)]; change OW.O_PARENT with 104 in *; rewrite L in *;
+    - intros b o L. destruct (proj1 (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k0 Ic) as [N | (j & Hj & E)]; change OW.O_PARENT with 104 in *; rewrite L in *;
         [ discriminate N | injection E as -> ->; exists j; split; [ exact Hj | reflexivity ] ].
     - intros g b o Sg' L. rewrite Sg in Sg'. injection Sg' as <-. destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (km & I1 & Lm & _). rewrite Lm in L. exists km.
       split; [ exact (ObjLoop.ring_k _ _ _ _ 0%nat _ (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) ltac:(unfold OW.NLIST; lia) I1) | injection L as <- <-; reflexivity ].

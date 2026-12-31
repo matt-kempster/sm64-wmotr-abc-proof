@@ -99,7 +99,7 @@ Theorem one_block :
   /\ cam_si G m P co
   (* cam_w: the table ends before the Camera *)
   /\ cam_tb G m P co
-  (* cam_w: the buffer and the table are off the SI range *)
+  (* cam_w: the buffer and the table are off the SI range and the two pools *)
   /\ buf_si G m
   (* Wff over the regions, tab_off: every node and surface of the partition
      is off the buffer's and the table's bytes *)
@@ -130,7 +130,10 @@ Proof.
   - intros ab bt o Sa La. rewrite (proj1 (Gab ab Sa)) in La. injection La as <- <-. right. lia.
   - intros ab z n b o Sa Hin La. destruct (Gab ab Sa) as (La0 & La8). unfold CAM_SZ in O3.
     destruct Hin as [E | [E | []]]; injection E as <- <-;
-      [ rewrite La0 in La | rewrite La8 in La ]; injection La as <- <-; apply si_of; lia.
+      [ rewrite La0 in La | rewrite La8 in La ]; injection La as <- <-; (split; [ apply si_of; lia | ]);
+      intros id k bs bp op Hin Hs Hl; unfold CAM_SZ, SI_SPAN, OW.NP_SPAN, OW.NP_CAP, OW.SNODE_SZ in *; right; left;
+      (destruct Hin as [E | [E | []]]; injection E as <- <-;
+        [ pose proof (cell_is _ _ _ _ Gsp Hs Hl) as E | pose proof (cell_is _ _ _ _ Gnp Hs Hl) as E ]; injection E as -> ->; lia).
   - exact PO.
   - apply PO. intros b o s [E | []]. injection E as <- <- <-. right; right.
     split; [ reflexivity | vm_compute; reflexivity ].

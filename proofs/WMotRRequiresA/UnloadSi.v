@@ -294,7 +294,7 @@ Section SI.
     In (z, n) ab_ptrs -> Mem.load Mint32 m ab z = Some (Vptr b o) -> roff SIR b (u o) n.
   Proof.
     intros BS ab z n b o Sa Hin La. destruct Gnp as (bs & Ss & Ls).
-    apply roff_sir. destruct (BS ab z n b o Sa Hin La bs P no Ss Ls) as [N | R];
+    apply roff_sir. destruct (proj1 (BS ab z n b o Sa Hin La) bs P no Ss Ls) as [N | R];
       [ left; intros E; exact (N (eq_sym E)) | right; exact R ].
   Qed.
 

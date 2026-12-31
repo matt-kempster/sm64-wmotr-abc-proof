@@ -71,7 +71,8 @@ Section PHI.
     Mem.load ch m' mb z = Mem.load ch m mb z.
   Hypothesis Scol : forall i co, 0 <= i < 4 ->
     Mem.load Mint32 m mb (u mo + COLL_OFF + 4 * i) = Some (Vptr mb co) ->
-    Sl co \/ (coll_obj_ok m (Vptr mb co) -> coll_obj_ok m' (Vptr mb co)).
+    Sl co \/ ((exists n, Mem.load Mint16signed m mb (u mo + NUMCOLL_OFF) = Some (Vint n) /\ i < Int.signed n) ->
+      coll_obj_ok m (Vptr mb co) -> coll_obj_ok m' (Vptr mb co)).
   Hypothesis Suse : forall uo, Mem.load Mint32 m bm USED_OFF = Some (Vptr mb uo) ->
     (low_pole_obj m mb (u uo) -> low_pole_obj m' mb (u uo)) /\ (cannon_obj_ok m mb (u uo) -> cannon_obj_ok m' mb (u uo)).
   Hypothesis CL : forall gp, closed_by gp m -> gp mb <> None ->
@@ -150,7 +151,7 @@ Section PHI.
       rewrite mLo in Hl2 by rd.
       pose proof (Hall i v Hi Hl2) as Hok. pose proof Hok as (cb & co & t & -> & _).
       destruct (eq_block cb mb) as [-> | N]; [ | exact (m_coll cb co (or_introl N) Hok) ].
-      destruct (Scol i co ltac:(lia) Hl2) as [S | S]; [ exact (m_coll mb co (or_intror S) Hok) | exact (S Hok) ].
+      destruct (Scol i co ltac:(lia) Hl2) as [S | S]; [ exact (m_coll mb co (or_intror S) Hok) | exact (S (ex_intro _ n (conj Ln (proj2 Hi))) Hok) ].
   Qed.
 
   Lemma m_mobj : mobj_apart bm m -> mobj_apart bm m'.
@@ -698,11 +699,11 @@ Section OWH.
 
   (* THE KEEPER: PollKeep.obj_w_slots_h's hypotheses, the pool frame with
      the hole; the trajectory, lid and collision clauses read no flags *)
-  Theorem obj_w_holeP : forall bm,
+  Theorem obj_w_holeM : forall bm,
     (forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol ge id = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     (OW.surf_obj_ok ge pool m -> OW.cls_surf_at ge pool m m -> OW.surf_obj_ok ge pool m') ->
-    (forall mv, OW.cls_surf_at ge pool m mv -> OW.cls_surf_at ge pool m' mv) ->
+    (OW.cls_surf_at ge pool m m -> OW.cls_surf_at ge pool m' m) ->
     (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
@@ -841,7 +842,7 @@ Section OWH.
         assert (Es : v_s st = OW.POLES).
         { apply (fun R' => one_run _ _ R' R). unfold OW.runs, OW.ld32. rewrite CM.load_eq, Lc. unfold OW.sym_is. rewrite Sb. apply Pos.eqb_refl. }
         rewrite Es. exact poles_sp.
-      + apply (ObjVmSwap.cls_surf_mv ge pool m' m m' sp_vm_d). exact (KS2 m T2).
+      + apply (ObjVmSwap.cls_surf_mv ge pool m' m m' sp_vm_d). exact (KS2 T2).
     - apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
       intros p b Hp Hs.
       assert (A : forallb (fun t => existsb (Pos.eqb t) PK.ow_ids && negb (existsb (Pos.eqb t) PK.ow_xc)) OW.dparams = true)
@@ -885,7 +886,8 @@ Section OWH.
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
-      + intros k i j Hk Lg Hi _ L. pose proof (Mne k Hk Lg) as Nk. left.
+      + intros k i j Hk Lg Hi Hn _ L. pose proof (Mne k Hk Lg) as Nk. left.
+        split; [ exact (OW.coll_in_eq pool m m' k i ltac:(unfold OW.O_NCOLL; apply Kd; sd) Hn) | ].
         rewrite <- !Z.add_assoc in L |- *. rewrite Kd in L by sd. exact L.
       + intros j s0 _ Es R. rewrite (runs_d j s0) in R.
         split; [ exact R | apply Kd; sd ].
@@ -919,6 +921,28 @@ Section OWH.
         * intros R. rewrite runs_d in R. destruct (F2 R) as [L | (L & b & Lc)]; [ left; rewrite <- L; apply Kd; sd | right ].
           split; [ | exists b; rewrite <- Lc; apply Kd; sd ]. rewrite <- L.
           destruct (Z.eq_dec k k0) as [-> | Nk]; [ exact (HTm R) | apply Kd; sd ].
+  Qed.
+
+  Theorem obj_w_holeP : forall bm,
+    (forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol ge id = Some b ->
+       forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+    (OW.surf_obj_ok ge pool m -> OW.cls_surf_at ge pool m m -> OW.surf_obj_ok ge pool m') ->
+    (forall mv, OW.cls_surf_at ge pool m mv -> OW.cls_surf_at ge pool m' mv) ->
+    (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
+    (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
+       Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
+       forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+    (forall la rs, Genv.find_symbol ge object_list_processor._gObjectListArray = Some la ->
+       OW.rings m pool la = Some rs -> In k0 (concat rs)) ->
+    (* FLG (2026-12-25): oFlags is not in SPW *)
+    (OW.flg_at ge pool m k0 -> OW.flg_at ge pool m' k0) ->
+    (* 2026-12-28 (P14): nor oTimer, which obj_w reads of a water splash *)
+    (OW.runs ge pool m k0 OW.WSPL = true ->
+       Mem.load Mint32 m' pool (k0 * OW.OSZ + OW.O_TIMER) = Mem.load Mint32 m pool (k0 * OW.OSZ + OW.O_TIMER)) ->
+    OW.obj_w ge bm m -> OW.obj_w ge bm m'.
+  Proof.
+    intros bm K KS KS2. exact (obj_w_holeM bm K KS (KS2 m)).
   Qed.
 End OWH.
 

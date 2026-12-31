@@ -133,7 +133,7 @@ Section CS.
     (off = 118 -> exists x, v = Vint x /\ Int.sign_ext 16 x = x /\ 0 <= Int.signed x <= 4
        /\ (mario_at pool gmo m k -> forall i, 0 <= i < Int.signed x ->
              (exists n, Mem.load Mint16signed m pool (k * OW.OSZ + 118) = Some (Vint n) /\ i < Int.signed n)
-             \/ (exists j, 0 <= j < OW.NSLOT /\ j <> k /\ kind_low pool m j
+             \/ (exists j, 0 <= j < OW.NSLOT /\ j <> k /\ kind_low pool m j /\ OW.nc2 G pool m j
                   /\ Mem.load Mint32 m pool (k * OW.OSZ + 120 + 4 * i) = Some (OW.slot_v pool j))))
     /\ (120 <= off < 136 -> exists j, v = OW.slot_v pool j /\ 0 <= j < OW.NSLOT
           /\ (mario_at pool gmo m k -> j <> k /\ kind_low pool m j /\ OW.nc2 G pool m j))
@@ -323,7 +323,7 @@ Section CS.
           exists x. split; [ rewrite L2; cbn [Val.load_result]; rewrite Sx; reflexivity | split; [ right; exact Rx | ] ].
           intros i v0 Hi Hi4 Hl.
           rewrite LPd in Hl by (unfold OW.OSZ; cbn [size_chunk]; lia).
-          destruct (Mx Lg i Hi) as [(n0 & Ln0 & Hn0) | (j & Hj & Nj & Kj & Lj)].
+          destruct (Mx Lg i Hi) as [(n0 & Ln0 & Hn0) | (j & Hj & Nj & Kj & _ & Lj)].
           + left. exists n0. exact (conj Ln0 (conj Hn0 Hl)).
           + right. rewrite Lj in Hl. injection Hl as <-. exists (Ptrofs.repr (j * OW.OSZ)).
             split; [ reflexivity | exact (NEW j Hj Nj Kj) ].
@@ -403,10 +403,20 @@ Section CS.
           split; [ reflexivity | right; exists j; split; [ exact Hj | reflexivity ] ].
         + exists v0. rewrite L2. exact (conj Lv Sv).
       - (* MC2: a new entry of Mario's is not coin #2 (coll_val) *)
-        intros pool' gmo' Hs' Hg' k' i j Hk' Lg' Hi Hj Le. rewrite Sp in Hs'. injection Hs' as <-.
+        intros pool' gmo' Hs' Hg' k' i j Hk' Lg' Hi (n1 & Ln1 & Hn1) Hj Le. rewrite Sp in Hs'. injection Hs' as <-.
         rewrite Sg in Hg'. injection Hg' as <-. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Le |- *.
         destruct (LPc k' (120 + 4 * i) Mint32 ltac:(right; right; left; exists i; split; [ exact Hi | split; reflexivity ]))
-          as [(Ek & Eo & Ech & L2) | L2]; [ right | left; rewrite <- L2; exact Le ].
+          as [(Ek & Eo & Ech & L2) | L2]; [ right | rewrite L2 in Le ].
+        2: { unfold OW.O_NCOLL in Ln1. destruct (LPc k' 118 Mint16signed ltac:(right; left; split; reflexivity)) as [(Ek & Eo & Ech & L3) | L3].
+          - (* the count grows over an entry that is not coin #2 *)
+            subst k' off ch. destruct Hv as (V1 & _ & _). destruct (V1 eq_refl) as (x & -> & Sx & _ & Mx).
+            rewrite L3 in Ln1. cbn [Val.load_result] in Ln1. rewrite Sx in Ln1. injection Ln1 as <-.
+            destruct (Mx Lg' i ltac:(lia)) as [(n0 & Ln0 & Hn0) | (j1 & Hj1 & _ & _ & Nc & Lj)].
+            + left. split; [ exists n0; exact (conj Ln0 Hn0) | exact Le ].
+            + right. rewrite <- Z.add_assoc in Lj. rewrite Lj in Le.
+              assert (E : OW.slot_v pool j1 = OW.slot_v pool j) by congruence.
+              apply (OW.slot_v_inj pool j1 j Hj1 Hj) in E. subst j1. exact Nc.
+          - left. split; [ exists n1; exact (conj (eq_trans (eq_sym L3) Ln1) Hn1) | exact Le ]. }
         subst k' off ch. destruct Hv as (_ & V2 & _). destruct (V2 ltac:(lia)) as (j1 & -> & Hj1 & Mj).
         destruct (Mj Lg') as (_ & _ & Nc). rewrite L2 in Le.
         change (Some (OW.slot_v pool j1) = Some (OW.slot_v pool j)) in Le.

@@ -637,8 +637,8 @@ Proof.
     rewrite <- Ls. symmetry.
     apply (KG surface_load._sSurfacePool); [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | exact Ss ].
   - destruct Cpar as (P1 & P2). split.
-    + intros j Hj. destruct (Z.eq_dec j k) as [-> | Nj]; [ right; exact Lpar | ].
-      rewrite (SK j Nj) by ks. exact (P1 j Hj).
+    + intros j Hj. apply Inw in Hj as [-> | Hj]; [ right; exact Lpar | ].
+      rewrite (SK j (Nn j Hj)) by ks. exact (P1 j Hj).
     + intros j id Hj Hid Hr. apply Inw in Hj as [-> | Hj]; [ exact Lpar | ].
       pose proof (Nn j Hj) as Nj.
       rewrite (runs_u ge pool m m' j (SK j Nj)) in Hr. rewrite (SK j Nj) by ks. exact (P2 j id Hj Hid Hr).
@@ -728,6 +728,7 @@ Proof.
       rewrite (SK c2 N2) by (unfold OW.O_INTSTAT; ks). exact S.
     + intros j v Rj Hj Lj.
       assert (Nj : j <> k) by (intros ->; rewrite Rh in Hj; discriminate Hj).
+      apply Inw in Rj as [-> | Rj]; [ destruct (Nj eq_refl) | ].
       rewrite (runs_u ge pool m m' j (SK j Nj)) in Hj. rewrite (SK j Nj) in Lj by ks.
       pose proof (Rc j v Rj Hj Lj) as B. unfold OW.rc_cnt in *.
       unfold rs'. rewrite (filter_perm_len _ _ _ _ (concat_upd_perm rs i k Hlen')). cbn [filter].
@@ -762,9 +763,10 @@ Proof.
       intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
   - (* MC2: the child runs no bhvRedCoin; Mario's slot and the others are kept *)
     apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | | exact Cmc ].
-    + intros j a j' Hj Lg' Ha Hj' Le. left. rewrite Lg in Lg'.
+    + intros j a j' Hj Lg' Ha Hn Hj' Le. left. rewrite Lg in Lg'.
       assert (Ejk : j = km) by exact (eq_sym (OW.slot_v_inj pool km j Rkm Hj (some_inj _ _ Lg'))).
-      subst j. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Le |- *.
+      subst j. split; [ exact (OW.coll_in_eq pool m m' km a ltac:(unfold OW.O_NCOLL; apply (SK km Nkm); ks) Hn) | ].
+      unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Le |- *.
       rewrite (SK km Nkm) in Le by ks. exact Le.
     + intros j s0 _ Es R. destruct (Z.eq_dec j k) as [-> | Nj].
       * exfalso. rewrite (NR s0) in R; [ discriminate R | ].

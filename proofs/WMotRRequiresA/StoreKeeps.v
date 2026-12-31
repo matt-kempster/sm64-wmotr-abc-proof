@@ -437,7 +437,7 @@ Section DK.
              + intros j _. apply Kd; sd. }
       3: { apply (OW.rc_tie_ext ge pool m m' rs rs). intros j Hj.
            split; [ exact Hj | split; [ apply runs_d | split; [ apply Kd; sd | exact (fun H => H) ] ] ]. }
-      2: { apply (OW.rcount_ext ge pool m m' rs rs).
+      2: { apply (OW.rcount_ext ge pool m m' rs rs (incl_refl _)).
            - intros j. apply runs_d.
            - intros j. apply Kd; sd.
            - intros j. apply OW.filter_len_mono. intros k _ E. exact (rc_pend_drop j k E). }
@@ -450,7 +450,7 @@ Section DK.
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
-      + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
+      + apply OW.lst_same; [ intros k i _ Hi; rewrite <- !Z.add_assoc; apply Kd; sd | intros k _; unfold OW.O_NCOLL; apply Kd; sd ].
       + intros j s0 _ _ R. rewrite (runs_d j s0) in R. split; [ exact R | apply Kd; sd ].
       + (* k0 is no pole or cannon *)
         intros j Hj T (f & Lf & Ef). apply (OW.pty_eq pool m m' j) in T; [ | apply Kd; sd ]. split; [ exact T | ].

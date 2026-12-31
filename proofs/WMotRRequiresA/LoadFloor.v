@@ -6,7 +6,7 @@ From compcert Require Import Coqlib Integers Floats.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorBound TerrainBound WMotRLevel SquishGap SquishData SquishStart.
 From SM64.Proofs.WMotRRequiresA Require Import SurfVerts SurfTov SurfObj SurfNy WallProj SurfRead SurfFull SurfAdds LoadAdds.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld LidPlace.
-From SM64.Proofs.WMotRRequiresA.Unwired Require FlatHit.
+From SM64.Proofs.WMotRRequiresA Require FlatHit.
 Import ListNotations.
 Local Open Scope Z_scope.
 Notation LID := (shf (shorts lid_init)).

@@ -537,7 +537,7 @@ Section TPB.
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
-      + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
+      + apply OW.lst_same; [ intros k i _ Hi; rewrite <- !Z.add_assoc; apply Kd; sd | intros k _; unfold OW.O_NCOLL; apply Kd; sd ].
       + intros j s0 _ Es R. rewrite (runs_d j s0) in R.
         split; [ exact R | exact (HPOS j s0 Mfloat32 _ ltac:(destruct Es as [-> | ->]; [ exact ps_red | exact ps_pole ]) R eq_refl (proj1 (proj2 pos3))) ].
       + (* a slot whose type is new is listed and not a pole; if the new type is the

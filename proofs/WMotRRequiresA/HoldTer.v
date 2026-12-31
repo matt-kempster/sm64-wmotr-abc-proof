@@ -17,7 +17,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Spa
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep FfWorld SurfLists SurfAdd SurfObj BhvVM ObjStep CollWalk ObjRing.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame.
-From SM64.Proofs.WMotRRequiresA Require LidPlace SurfMore SavePin SurfSame StopFrz LidView OtherKeep SpawnWalk EnvUnl.
+From SM64.Proofs.WMotRRequiresA Require LidPlace SurfMore SavePin SurfSame StopFrz SurfRel LidView OtherKeep SpawnWalk EnvUnl.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module BS := behavior_script.
@@ -51,7 +51,9 @@ Definition LLS (m : mem) : Prop := (exists PB no so bnp bsp bna bsa bdp lo n a, 
   /\ Genv.find_symbol G SL._sSurfaceNodePool = Some bnp /\ Genv.find_symbol G SL._sSurfacePool = Some bsp
   /\ Genv.find_symbol G SL._gSurfaceNodesAllocated = Some bna /\ Genv.find_symbol G SL._gSurfacesAllocated = Some bsa
   /\ Genv.find_symbol G SL._gDynamicSurfacePartition = Some bdp
-  /\ 2908 <= lo <= n /\ n <= OW.NP_CAP /\ 0 <= a <= OW.SP_CAP /\ SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m n a) /\ SurfMore.nbd G m.
+  /\ 2908 <= lo <= n /\ n <= OW.NP_CAP /\ 0 <= a <= OW.SP_CAP /\ SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m n a) /\ SurfMore.nbd G m
+  (* no node is on two lists: the loader's appends (SurfPut) need it *)
+  /\ SurfRel.SEP G m.
 Definition vok (m : mem) (v : view) : bool := platv v (gplat G m) && weq v && gent v && tsoff v.
 Definition PW (m : mem) : Prop := core m /\ VW lp m (vok m) /\ PL m /\ S1 m /\ (OW.tsa G m = false -> LLS m) /\ SpawnWalk.PIN lp m.
 Definition CL (l : list Z) (m : mem) : Prop := exists v, rd_view G m = Some v
@@ -63,12 +65,12 @@ Definition CL (l : list Z) (m : mem) : Prop := exists v, rd_view G m = Some v
 Lemma lls_lk : forall m m', (forall PB no bnp, Genv.find_symbol G SL._sSurfaceNodePool = Some bnp -> Mem.load Mint32 m bnp 0 = Some (Vptr PB no) -> LK PB no m m') ->
   LLS m -> LLS m'.
 Proof.
-  intros m m' K ((PB & no & so & bnp & bsp & bna & bsa & bdp & lo & n & a & LY & Np & S1' & S2 & S3 & S4 & S5 & B1 & B2 & B3 & L) & Nb).
+  intros m m' K ((PB & no & so & bnp & bsp & bna & bsa & bdp & lo & n & a & LY & Np & S1' & S2 & S3 & S4 & S5 & B1 & B2 & B3 & L) & Nb & Sp).
   assert (L2 : Mem.load Mint32 m bnp 0 = Some (Vptr PB no)) by (destruct L; assumption).
   pose proof (K PB no bnp S1' L2) as Kk. split.
   - exists PB, no, so, bnp, bsp, bna, bsa, bdp, lo, n, a. repeat (split; [ assumption | ]).
     eapply SurfSame.lk_lst; eassumption.
-  - destruct Kk as (_ & Kg & _). intros bna' bsa' n' a' E1 E2 R1 R2 L3 L4.
+  - split; [ | exact (SurfSame.lk_sep lp PB no bnp S1' so m m' LY L2 Kk Sp) ]. destruct Kk as (_ & Kg & _). intros bna' bsa' n' a' E1 E2 R1 R2 L3 L4.
     rewrite (Kg SL._gSurfaceNodesAllocated bna' Mint32 0 ltac:(unfold SurfObj.ldr; cbn [app In]; tauto) E1) in L3.
     rewrite (Kg SL._gSurfacesAllocated bsa' Mint32 0 ltac:(unfold SurfObj.ldr; cbn [app In]; tauto) E2) in L4.
     exact (Nb bna' bsa' n' a' E1 E2 R1 R2 L3 L4).
@@ -293,14 +295,18 @@ Proof.
   destruct (ts_froz k rs le m t le' m' out HA HP R I D Hv Hx) as ((H1 & H2 & H3) & H4).
   exact (conj (conj H1 (conj (H2 _ (cl_tail k post m HP T HC)) H3)) H4).
 Qed.
+(* slot k is still to run in this frame: if it is a lid, it is live (one is removed only in its own update,
+   and unloaded in the same frame), and outside a time stop no surface names it *)
+Definition to_run (k : Z) (m : mem) : Prop := exists l, In k l /\ CL l m.
 (* ---- 6. THE SPINE'S TERRAIN ROW as the walk asks it ----
    ObjLoop.ter_row, from a memory where the walk's own invariant PW holds, on
    the side b of the time stop its loop runs on, the running slot under its
-   budget by its own number.  PROVED in TurnRow (from Hobj_cou_t and the
+   budget by its own number, and still to run.  PROVED in TurnRow (from Hobj_cou_t and the
    turns of a box and a lid) *)
 Definition ter_sp (b : bool) (f : function) : Prop :=
   forall hd v le m t le' m' out, A m -> PW m -> OW.tsa G m = b -> ObjLoop.in_ring_l G bm ObjLoop.ter_ls m hd v -> ObjLoop.vbud G m v ->
     (forall k, OW.tsa G m = false -> 0 <= k < OW.NSLOT -> v = OW.slot_v pool k -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS) ->
+    (forall k rs, OW.rings m pool la = Some rs -> In k (nth 9 rs []) -> v = OW.slot_v pool k -> to_run k m) ->
     le ! OLP._firstObj = Some v -> le ! OLP._objList = Some hd ->
     exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre f) Sskip) t le' m' out ->
     A m' /\ ObjLoop.in_ring_l G bm ObjLoop.ter_ls m' hd v /\ ObjLoop.ter_post G m m' v.

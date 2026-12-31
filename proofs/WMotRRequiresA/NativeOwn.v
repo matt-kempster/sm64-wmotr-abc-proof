@@ -109,7 +109,7 @@ Section KEEP.
   (* NativeRun's soundness, at J *)
   Lemma ops : (forall m, J m -> BhvStep.cur go pool (k * OW.OSZ) m)
     /\ (forall m ch b z v m1, J m -> where_ok lp pool k m ch b z v -> NativeBulk.nptr ch v -> Mem.store ch m b z v = Some m1 -> J m1 /\ mono m m1)
-    /\ (forall m j v, J m -> 0 <= j < OW.NSLOT -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV pool v)
+    /\ (forall m j v, J m -> OBJ lp pool k m j -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV pool v)
     /\ (forall m gm v, J m -> Genv.find_symbol G OLP._gMarioObject = Some gm -> Mem.load Mint32 m gm 0 = Some v -> SLV pool v)
     /\ (forall m lo hi m1 b, J m -> Mem.alloc m lo hi = (m1, b) -> J m1 /\ mono m m1 /\ Ple nb0 b)
     /\ (forall m b lo hi m1, J m -> Ple nb0 b -> Mem.free m b lo hi = Some m1 -> J m1 /\ mono m m1).
@@ -117,7 +117,7 @@ Section KEEP.
     split; [ intros m (_ & C & _); exact C | split; [ | split; [ | split; [ | split ] ] ] ].
     - exact (put lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gsv go pool bcc k Hgo Hp Hbcc Hk st0 nb0 X st
                   Hst0 Hst HQ F1 Hncf HXr HXt Hnt).
-    - exact (par_val lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st).
+    - exact (par_val lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st HXr).
     - exact (mar_val lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st).
     - exact (js_alloc lp bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc st0 nb0 X st).
     - exact (js_free lp bm bc0 oc0 SafeB go pool bcc k Hgo Hp Hbcc st0 nb0 X st).
