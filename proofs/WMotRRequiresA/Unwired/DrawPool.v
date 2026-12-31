@@ -445,4 +445,113 @@ Section POOL.
       + refine (wfc_perm _ _ _ (wfc_split a s kk _ W Hn ltac:(lia))). cbn [app]. constructor. rewrite !app_assoc. apply Permutation_middle.
       + constructor; [ cbn [fst snd]; unfold kk; rewrite Int.repr_unsigned; assumption | exact Hd1 ].
   Qed.
+
+  Lemma zz_dec : forall x y : Z * Z, {x = y} + {x <> y}. Proof. decide equality; apply Z.eq_dec. Qed.
+  Ltac pm := apply (Permutation_count_occ zz_dec); let q := fresh "q" in intros q; cbn [app]; repeat (progress (rewrite ?count_occ_app; cbn [count_occ app]));
+    repeat match goal with |- context [zz_dec ?u ?w] => destruct (zz_dec u w) end; lia.
+  Lemma peq_b : forall x y t1 a1 t2 a2 m w v bb, 0 <= x <= 4294967295 -> 0 <= y <= 4294967295 ->
+    sem_binary_operation ge Oeq (ptr x) (Tpointer t1 a1) (ptr y) (Tpointer t2 a2) m = Some w -> sem_cast w tint tbool m = Some v -> bool_val v tint m = Some bb -> bb = true -> x = y.
+  Proof.
+    intros x y t1 a1 t2 a2 m w v bb X Y H C B E. refine (peq_p x y _ _ _ _ m w bb X Y H _ E). cbn in H. unfold cmp_ptr in H. destruct (Val.cmpu_bool _ _ _ _) as [ [|] | ]; [ | | discriminate H ];
+      injection H as <-; injection C as <-; injection B as <-; reflexivity.
+  Qed.
+  Lemma add_u : forall a b, Int.add (Int.repr a) (Int.repr b) = Int.repr (a + b).
+  Proof. intros a b. unfold Int.add. apply Int.eqm_samerepr. apply Int.eqm_add; apply Int.eqm_sym; apply Int.eqm_unsigned_repr. Qed.
+  Lemma PST_perm : forall m free l l', Permutation l l' -> PST m free l -> PST m free l'.
+  Proof. intros m free l l' P (H1 & H2 & H3). split; [ exact H1 | split; [ exact (wfc_perm _ _ (Permutation_app_tail _ P) H2) | exact (Permutation_Forall P H3) ] ]. Qed.
+  Ltac un := rewrite Int.unsigned_repr in * by (change Int.max_unsigned with 4294967295; lia).
+  Ltac outs := repeat first [ apply OUT_refl | assumption | eapply OUT_tr; [ first [ eassumption | eapply OUT_st; [ eassumption | cbn [size_chunk]; lia | cbn [size_chunk]; lia ] ] | ] ].
+  Theorem free_ok : forall m free lv a s t m' v, PST m free ((a, s) :: lv) ->
+    eval_funcall function_entry2 ge m (Internal ME.f_mem_pool_free) [ptr pa; ptr (a + 8)] t m' v -> OUT m m' /\ exists free', PST m' free' lv.
+  Proof.
+    intros m free lv a s t m' v (HF & HW & HL) H. inversion HL as [ | ? ? Ha HL' ]; subst. cbn [fst snd] in Ha.
+    pose proof (proj1 (Forall_forall _ _) (proj1 HW) _ (or_introl eq_refl)) as Ra. unfold rng in Ra. cbn [fst snd] in Ra.
+    fstart ME.f_mem_pool_free. set (F := fun m2 : mem => OUT m m2 /\ exists free', PST m2 free' lv).
+    sq. apply wp_sete. intros le v0 A0 E0. rv. change (Int.unsigned (Int.repr 8)) with 8. replace (a + 8 - 8) with a by lia. evs. clear A0.
+    pose proof (fl_hd _ _ _ HF) as Hh. get. get. destruct free as [ | (h, sh) r ]; cbn [hdv] in *.
+    { apply wp_ife. intros le2 v2 bb A2 E2 B2. rv. pose proof (nul_i _ _ _ _ _ _ _ _ (or_introl eq_refl) E2 B2) as X; cbn in X; subst bb. clear E2 B2 A2.
+      put. nm S1. put. nm S2. unfold Post, retQ. evs. fold F.
+      match type of S2 with _ = Some ?mm => destruct (reb _ mm lv [] [(a, s)] [] (pa + 8) eq_refl ltac:(refine (wfc_perm _ _ _ HW); pm) HL') as (_ & Hd1 & _) end.
+      { intros x _ D Q. pose proof (Q _ (or_introl eq_refl)) as D'. cbn [fst snd] in D'. rewrite (st_o _ _ _ _ _ S2), (st_o _ _ _ _ _ S1) by lia. reflexivity. }
+      split; [ outs | exists [(a, s)]; split; [ cbn [fl]; split; [ assumption | split; [ assumption | assumption ] ] | split; [ refine (wfc_perm _ _ _ HW); pm | exact Hd1 ] ] ]. }
+    destruct HF as (Fz & Fs & Fr). pose proof (fl_hd _ _ _ Fr) as Hn1.
+    apply wp_ife. intros le2 v2 bb A2 E2 B2. rv. pose proof (nul_p _ _ _ _ _ _ _ _ _ (or_introl eq_refl) E2 B2) as X; cbn in X; subst bb. clear E2 B2 A2.
+    destruct (wfc_in _ _ (h, sh) HW ltac:(apply in_or_app; right; left; reflexivity)) as (_ & Rh & Dh). unfold rng, dsj in Rh, Dh. cbn [fst snd] in Rh, Dh.
+    get. apply wp_if_any.
+    { get. get. apply wp_ife. intros le3 v3 bb A3 E3 B3. rv. un. destruct bb.
+      - assert (X : h = a + s) by (eapply peq_p; [ | | exact E3 | exact B3 | reflexivity ]; lia). subst h. clear E3 B3 A3.
+        get. get. put. intros v7 E7. apply u_add in E7. subst v7. rewrite add_u. uc. nm S1. get. put. apply cst_hd. nm S2. put. nm S3. unfold Post, retQ. evs. fold F.
+        match type of S3 with _ = Some ?mm => destruct (reb _ mm lv [] [(a, s); (a + s, sh)] r (pa + 8) eq_refl ltac:(refine (wfc_perm _ _ _ HW); pm) HL') as (_ & Hd1 & Fl1) end.
+        { intros x _ D Q. pose proof (Q _ (or_introl eq_refl)) as D'. pose proof (Q _ (or_intror (or_introl eq_refl))) as D2. cbn [fst snd] in D', D2.
+          rewrite (st_o _ _ _ _ _ S3), (st_o _ _ _ _ _ S2), (st_o _ _ _ _ _ S1) by lia. reflexivity. }
+        split; [ outs | exists ((a, s + sh) :: r); split; [ cbn [fl]; split; [ assumption | split; [ assumption | apply (Fl1 _ _ Fr); congruence ] ] | split; [ | exact Hd1 ] ] ].
+        assert (W : wfc ((a, s) :: (a + s, sh) :: lv ++ r)) by (refine (wfc_perm _ _ _ HW); pm). apply wfc_join in W. refine (wfc_perm _ _ _ W). pm.
+      - clear E3 B3 A3. get. put. nm S1. put. nm S2. unfold Post, retQ. evs. fold F.
+        match type of S2 with _ = Some ?mm => destruct (reb _ mm lv [] [(a, s)] ((h, sh) :: r) (pa + 8) eq_refl ltac:(refine (wfc_perm _ _ _ HW); pm) HL') as (_ & Hd1 & Fl1) end.
+        { intros x _ D Q. pose proof (Q _ (or_introl eq_refl)) as D'. cbn [fst snd] in D'. rewrite (st_o _ _ _ _ _ S2), (st_o _ _ _ _ _ S1) by lia. reflexivity. }
+        split; [ outs | exists ((a, s) :: (h, sh) :: r); split; [ | split; [ refine (wfc_perm _ _ _ HW); pm | exact Hd1 ] ] ].
+        cbn [fl]. split; [ assumption | split; [ assumption | ] ]. refine (Fl1 (pa + 8) a (conj Fz (conj Fs Fr)) _). congruence. }
+    (* the walk to the chunk c the freed one goes after *)
+    refine (wp_mid ge empty_env _ _ (fun o L m1 => o = Out_normal /\ m1 = m /\ exists l1 c sc l2 y, (h, sh) :: r = l1 ++ (c, sc) :: l2 /\ seg m (pa + 8) l1 y /\
+      ld m y (ptr c) /\ ld m (c + 4) (Vint (Int.repr sc)) /\ fl m c l2 /\ fnd L ME._freeList = Some (ptr c) /\ fnd L ME._block = Some (ptr a)) _ _ _ _ _).
+    { apply (wp_loop _ _ (fun L m1 => m1 = m /\ exists l1 c sc l2 y, (h, sh) :: r = l1 ++ (c, sc) :: l2 /\ seg m (pa + 8) l1 y /\
+        ld m y (ptr c) /\ ld m (c + 4) (Vint (Int.repr sc)) /\ fl m c l2 /\ fnd L ME._freeList = Some (ptr c) /\ fnd L ME._block = Some (ptr a))).
+      { split; [ reflexivity | ]. exists [], h, sh, r, (pa + 8). split; [ reflexivity | split; [ reflexivity | split; [ exact Fz | split; [ exact Fs | split; [ exact Fr | split; fd ] ] ] ] ]. }
+      intros L m1 (-> & l1 & c & sc & l2 & y & Eq & Sg & Fc & Fcs & Fl2 & F1 & F2).
+      apply (wp_weak _ _ _ _ _ [(ME._freeList, ptr c); (ME._block, ptr a)]); [ apply fnd_all; repeat constructor; assumption | ]. clear L F1 F2.
+      assert (Rc : rng (c, sc)) by (apply (proj1 (Forall_forall _ _) (proj1 HW)); right; apply in_or_app; right; rewrite Eq; apply in_or_app; right; left; reflexivity). unfold rng in Rc. cbn [fst snd] in Rc.
+      pose proof (fl_hd _ _ _ Fl2) as Hc. get. apply wp_ife. intros le3 v3 bb A3 E3 B3. rv.
+      destruct l2 as [ | (d, sd) l2 ]; cbn [hdv] in *.
+      { pose proof (nul_i _ _ _ _ _ _ _ _ (or_intror eq_refl) E3 B3) as X; cbn in X; subst bb. apply wp_break. evs. split; [ reflexivity | split; [ reflexivity | ] ].
+        exists l1, c, sc, [], y. split; [ exact Eq | split; [ exact Sg | split; [ exact Fc | split; [ exact Fcs | split; [ exact Fl2 | split; fd ] ] ] ] ]. }
+      pose proof (nul_p _ _ _ _ _ _ _ _ _ (or_intror eq_refl) E3 B3) as X; cbn in X; subst bb. apply wp_skip. evs. clear E3 B3 A3.
+      sq. apply wp_if_any; [ get; sq; apply wp_set_any; intros vt; evs | sq; apply wp_set_any; intros vt; evs ].
+      all: apply wp_if_any; [ apply wp_break; evs; split; [ reflexivity | split; [ reflexivity | ] ];
+          exists l1, c, sc, ((d, sd) :: l2), y; split; [ exact Eq | split; [ exact Sg | split; [ exact Fc | split; [ exact Fcs | split; [ exact Fl2 | split; fd ] ] ] ] ]
+        | apply wp_skip; evs; get; apply wp_skip; evs; split; [ reflexivity | ];
+          destruct Fl2 as (G1 & G2 & G3); exists (l1 ++ [(c, sc)]), d, sd, l2, c; split; [ rewrite <- app_assoc; exact Eq | split; [ exact (seg_snoc _ _ _ _ _ _ Sg Fc Fcs) | split; [ exact G1 | split; [ exact G2 | split; [ exact G3 | split; fd ] ] ] ] ] ]. }
+    intros o L m1 (-> & -> & l1 & c & sc & l2 & y & Eq & Sg & Fc & Fcs & Fl2 & F1 & F2). rewrite Eq in *. clear Eq Fz Fs Fr Hn1 Rh Dh Hh.
+    apply (wp_weak _ _ _ _ _ [(ME._freeList, ptr c); (ME._block, ptr a)]); [ apply fnd_all; repeat constructor; assumption | ]. clear L F1 F2.
+    assert (Icc : In (c, sc) (lv ++ l1 ++ (c, sc) :: l2)) by (rewrite !in_app_iff; cbn; auto).
+    destruct (wfc_in _ _ (c, sc) HW Icc) as (_ & Rc & Dc). unfold rng, dsj in Rc, Dc. cbn [fst snd] in Rc, Dc.
+    assert (Wc : wfc ((c, sc) :: (a, s) :: lv ++ l1 ++ l2)) by (refine (wfc_perm _ _ _ HW); pm).
+    pose proof (seg_rng _ _ _ Sg (proj1 (proj1 (wfc_app l1 _ (proj2 (wfc_app lv _ (wfc_tl _ _ HW))))))) as Ry.
+    pose proof (sep _ _ _ _ _ _ Sg HW ltac:(intros q I; rewrite !in_app_iff; auto)) as Sa.
+    pose proof (sep _ _ _ _ _ _ Sg Wc ltac:(intros q I; right; rewrite !in_app_iff; auto)) as Sc.
+    pose proof (fl_hd _ _ _ Fl2) as Hc.
+    refine (wp_mid ge empty_env _ _ (fun o L m1 => o = Out_normal /\ exists k1 b sb k2, fnd L ME._block = Some (ptr b) /\ OUT m m1 /\ PST m1 (k1 ++ (b, sb) :: k2) lv) _ _ _ _ _).
+    { get. apply wp_ife. intros le3 v3 bb A3 E3 B3. rv. un. destruct bb.
+      - assert (X : a = c + sc) by (eapply peq_p; [ | | exact E3 | exact B3 | reflexivity ]; lia). subst a. clear E3 B3 A3.
+        get. get. put. intros v7 E7. apply u_add in E7. subst v7. rewrite add_u. uc. nm S1. apply wp_set; [ exact Hcs | ]. evs.
+        split; [ reflexivity | ]. exists l1, c, (sc + s), l2. split; [ fd | split; [ outs | ] ].
+        match type of S1 with _ = Some ?mm => destruct (reb _ mm lv l1 [(c, sc); (c + sc, s)] l2 y Sg ltac:(refine (wfc_perm _ _ _ HW); pm) HL') as (Sg1 & Hd1 & Fl1) end.
+        { intros x _ D Q. pose proof (Q _ (or_introl eq_refl)) as D'. cbn [fst snd] in D'. apply (st_o _ _ _ _ _ S1). lia. }
+        split; [ apply fl_app; exists y; split; [ exact Sg1 | cbn [fl]; split; [ assumption | split; [ assumption | apply (Fl1 _ _ Fl2); congruence ] ] ] | split; [ | exact Hd1 ] ].
+        apply wfc_join in Wc. refine (wfc_perm _ _ _ Wc). pm.
+      - clear E3 B3 A3. get. put. apply cst_hd. nm S1. put. nm S2.
+        split; [ reflexivity | ]. exists (l1 ++ [(c, sc)]), a, s, l2. split; [ fd | split; [ outs | ] ].
+        match type of S2 with _ = Some ?mm => destruct (reb _ mm lv (l1 ++ [(c, sc)]) [(a, s)] l2 c (seg_snoc _ _ _ _ _ _ Sg Fc Fcs) ltac:(refine (wfc_perm _ _ _ HW); pm) HL') as (Sg1 & Hd1 & Fl1) end.
+        { intros x _ D Q. pose proof (Q _ (or_introl eq_refl)) as D'. cbn [fst snd] in D'. rewrite (st_o _ _ _ _ _ S2), (st_o _ _ _ _ _ S1) by lia. reflexivity. }
+        split; [ apply fl_app; exists c; split; [ exact Sg1 | cbn [fl]; split; [ assumption | split; [ assumption | apply (Fl1 _ _ Fl2); congruence ] ] ] | split; [ refine (wfc_perm _ _ _ HW); pm | exact Hd1 ] ]. }
+    clear - Hr Hcs Hcm HL' F. intros o L m1 (-> & l1 & b & sb & l2 & F1 & O1 & HF & HW & HL).
+    apply (wp_weak _ _ _ _ _ [(ME._block, ptr b)]); [ apply fnd_all; repeat constructor; assumption | ]. clear L F1.
+    assert (Icc : wfc ((b, sb) :: lv ++ l1 ++ l2)) by (refine (wfc_perm _ _ _ HW); pm).
+    pose proof (proj1 (Forall_forall _ _) (proj1 Icc) _ (or_introl eq_refl)) as Rb. unfold rng in Rb. cbn [fst snd] in Rb.
+    assert (Dn : F m1) by (split; [ exact O1 | exists (l1 ++ (b, sb) :: l2); split; [ exact HF | split; assumption ] ]).
+    apply fl_app in HF as (y & Sg & Fz & Fs & Fr). pose proof (fl_hd _ _ _ Fr) as Hn1. get. destruct l2 as [ | (d, sd) l2 ]; cbn [hdv] in *.
+    { apply wp_ife. intros le3 v3 bb A3 E3 B3. rv. pose proof (nul_i _ _ _ _ _ _ _ _ (or_intror eq_refl) E3 B3) as X; cbn in X; subst bb.
+      apply wp_set; [ exact Hcs | ]. evs. stp. evs. apply wp_skip. unfold Post, retQ. evs. exact Dn. }
+    pose proof (sep _ _ _ _ _ _ Sg Icc ltac:(intros q I; rewrite !in_app_iff; auto)) as Sb.
+    destruct (wfc_in _ _ (d, sd) Icc ltac:(rewrite !in_app_iff; cbn; auto)) as (_ & Rd & Dd). unfold rng, dsj in Rd, Dd. cbn [fst snd] in Rd, Dd.
+    apply wp_ife. intros le3 v3 bb A3 E3 B3. rv. pose proof (nul_p _ _ _ _ _ _ _ _ _ (or_intror eq_refl) E3 B3) as X; cbn in X; subst bb. clear E3 B3 A3.
+    destruct Fr as (Fd & Fds & Fr). pose proof (fl_hd _ _ _ Fr) as Hn2.
+    get. get. apply wp_sete. intros le5 v5 A5 E5. rv. try un. evs. apply wp_ife. intros le4 v4 bb A4 E4 B4. rv. destruct bb; [ | stp; evs; unfold Post, retQ; evs; exact Dn ].
+    match goal with C : sem_cast _ tint tbool _ = Some _ |- _ => assert (X : d = b + sb) by (eapply peq_b; [ | | eassumption | exact C | exact B4 | reflexivity ]; lia) end. subst d.
+    get. get. get. put. intros v7 E7. apply u_add in E7. subst v7. rewrite add_u. uc. nm S1. get. get. put. apply cst_hd. nm S2.
+    unfold Post, retQ. evs. fold F. match type of S2 with _ = Some ?mm => destruct (reb _ mm lv l1 [(b, sb); (b + sb, sd)] l2 y Sg ltac:(refine (wfc_perm _ _ _ HW); pm) HL) as (Sg1 & Hd1 & Fl1) end.
+    { intros x9 _ D Q. pose proof (Q _ (or_introl eq_refl)) as D'. cbn [fst snd] in D'. rewrite (st_o _ _ _ _ _ S2), (st_o _ _ _ _ _ S1) by lia. reflexivity. }
+    split; [ eapply OUT_tr; [ exact O1 | outs ] | exists (l1 ++ (b, sb + sd) :: l2) ].
+    split; [ apply fl_app; exists y; split; [ exact Sg1 | cbn [fl]; split; [ assumption | split; [ assumption | apply (Fl1 _ _ Fr); congruence ] ] ] | split; [ | exact Hd1 ] ].
+    assert (W : wfc ((b, sb) :: (b + sb, sd) :: lv ++ l1 ++ l2)) by (refine (wfc_perm _ _ _ HW); pm). apply wfc_join in W. refine (wfc_perm _ _ _ W). pm.
+  Qed.
 End POOL.
