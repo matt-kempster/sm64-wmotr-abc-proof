@@ -168,6 +168,7 @@ Proof using All.
     refine (BoxOwn.own_row lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 rs c_co c_cc c_k c_r c_i I0 E0 m ms J _ NV (BoxUpd.cur_fr pool bco oo Nbp _ _ _ R Lc) _).
     - refine (fr_impl _ _ _ _ _ R). intros b q _ (E & D). split; [ exact E | unfold BoxAct2.Psc, BoxKeep.Po in *; lia ].
     - exists a. split; [ | lia ]. refine (BoxUpd.ld_fr pool oo _ _ _ _ _ _ R _ A1). cbn [size_chunk]. unfold BoxAct2.Psc. intros. lia. }
+  assert (Vp : Mem.valid_block m pool) by exact (Plt_Ple_trans _ _ _ (c_v _ _ Hp) Q1).
   assert (JJ : J_ bco bcc k0 m0 st0 ms).
   { split; [ exact Js | exists st; split; [ exact Ist | ] ]. apply (vmc_fr bco bcc k0 m0 st0 rs BXx _ m ms st Vp R); [ unfold BoxAct2.Psc; intros; lia | exact Ist | exact Vst ]. }
   assert (AT : LidStep.at_lid pool bco oo ms a t0).
@@ -180,12 +181,12 @@ Proof using All.
   assert (Rr : forall a, RR a a) by exact (fun _ => Logic.I). assert (Rt : forall a b c, RR a b -> RR b c -> RR a c) by exact (fun _ _ _ _ _ => Logic.I).
   assert (Rk : forall a b, KK a b -> RR a b) by exact (fun _ _ _ => Logic.I).
   assert (Row : forall a b, fr (BoxUpd.Rg pool oo BoxSpawn.Pow) a b -> BoxHit.NVf a b -> (exists a1, Mem.load Mint32 b pool (oo + 332) = Some (Vint (Int.repr a1)) /\ 0 <= a1 <= 5) -> II a -> II b /\ RR a b)
-    by (intros a b F N Q Ja; exact (conj (own_j bco bcc k0 m0 st0 rs BXx a b F N Q Ja) Logic.I)).
+    by (intros u b F N Q Ja; exact (conj (own_j bco bcc k0 m0 st0 rs BXx u b F N Q Ja) Logic.I)).
   assert (Rdl : forall a b, Mem.store Mint16signed a pool (oo + 116) (Vint Int.zero) = Some b -> II a -> II b /\ RR a b)
-    by (intros a b S Ja; exact (conj (del_j bco bcc k0 m0 st0 rs BXx a b S Ja) Logic.I)).
-  assert (Kc : forall a b, KK a b -> Mem.load Mint32 a bco 0 = Some (Vptr pool (Ptrofs.repr oo)) -> Mem.load Mint32 b bco 0 = Some (Vptr pool (Ptrofs.repr oo))) by (intros a b Q; exact (proj1 Q)).
+    by (intros u b S Ja; exact (conj (del_j bco bcc k0 m0 st0 rs BXx u b S Ja) Logic.I)).
+  assert (Kc : forall a b, KK a b -> Mem.load Mint32 a bco 0 = Some (Vptr pool (Ptrofs.repr oo)) -> Mem.load Mint32 b bco 0 = Some (Vptr pool (Ptrofs.repr oo))) by (intros u b Q; exact (proj1 Q)).
   assert (Kl : forall a b ch d v, KK a b -> 116 <= d /\ d + size_chunk ch <= 140 \/ 144 <= d /\ d + size_chunk ch <= 392 -> Mem.load ch a pool (oo + d) = Some v -> Mem.load ch b pool (oo + d) = Some v)
-    by (intros a b ch d v Q; exact (proj2 Q ch d v)).
+    by (intros u b ch d v Q; exact (proj2 Q ch d v)).
   destruct (SymbolicLinking.linkorder_resolves_symbol lp behavior_data.prog behavior_data._bhvRotatingExclamationMark (Gvar behavior_data.v_bhvRotatingExclamationMark) (linked12_LO_behavior_data lp H12) ltac:(vm_compute; reflexivity)) as (rb & Srb).
   destruct (SymbolicLinking.linkorder_resolves_symbol lp BA.prog BA._sExclamationBoxContents (Gvar BA.v_sExclamationBoxContents) (linked12_LO_beh lp H12) ltac:(vm_compute; reflexivity)) as (tb & Stb).
   assert (Fsf : SurfLeaves.is_fn G BA._save_file_get_flags save_file.f_save_file_get_flags) by (eapply BoxNat.sf_fn; exact H12).
