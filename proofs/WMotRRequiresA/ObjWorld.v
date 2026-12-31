@@ -2926,10 +2926,10 @@ Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in
 (*       level's "no water" height, or has not run yet (timer 0, command  *)
 (*       at word 0: its first native then puts it there); above -10000 it *)
 (*       would spawn droplets.  A walking 1-Up, a wing cap and the hidden *)
-(*       1-Up of the pole are at -9000 or above: object_step snaps them   *)
+(*       1-Up of the pole are at -8192 or above: object_step snaps them   *)
 (*       up to a floor (none is below -8191), and off every floor leaves  *)
 (*       the height alone; below -10050 it would spawn a bubble.  The     *)
-(*       hidden 1-Up's spawner is at -8191 or above: its child starts at  *)
+(*       hidden 1-Up's spawner is at -7000 or above: its child starts at  *)
 (*       most 50 below it (the offset (0, 50, 0) turned by its angles).   *)
 (*       A droplet or a bubble in list 12 breaks ow_dry12.  The height    *)
 (*       is finite: object_step casts it to an integer.                   *)
@@ -2943,7 +2943,7 @@ Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in
 (*       so it is never the slot unloaded.                                *)
 (*     Boot: ow_chk (fix_b, star_par_b).                                  *)
 (* ---------------------------------------------------------------------- *)
-Definition sink_lo (s : ident) : Z := if Pos.eqb s H1SP then -8191 else -9000.
+Definition sink_lo (s : ident) : Z := if Pos.eqb s H1SP then -7000 else -8192.
 Definition low_ok (s : ident) (f : float32) : bool := Binary.is_finite 24 128 f && Float32.cmp Cge f (Float32.of_int (Int.repr (sink_lo s))).
 Definition sink_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   (forall s, In s sink_ids -> s <> WSPL -> runs ge pool m k s = true ->

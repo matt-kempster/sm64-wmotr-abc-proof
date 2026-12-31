@@ -1,6 +1,6 @@
 (* SpawnerTurn.v -- TurnRow.turn_nt at bhvHidden1UpInPoleSpawner: the whole update of the hidden 1-Up's spawner.               *)
 (* SinkTurn runs the update.  The native gives a child whose height the invariant pins (KidPin.pin_step) and two plain ones;     *)
-(* the child of a spawner at -8191 or above is at -9000 or above (ChildLow.brt_y).                                               *)
+(* the child of a spawner at -7000 or above is at -8192 or above (ChildLow.brt_y).                                               *)
 From Coq Require Import ZArith Lia List Bool Reals.
 From compcert Require Import Coqlib Integers Floats Values AST Clight ClightBigstep Memory Memdata Maps Globalenvs.
 From SM64.Generated Require object_list_processor behavior_script level_update mario behavior_data obj_behaviors object_helpers math_util area spawn_object.

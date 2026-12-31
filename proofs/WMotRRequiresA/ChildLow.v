@@ -1,5 +1,5 @@
 (* ChildLow.v -- the height spawn_object_relative gives its child, for the turn of bhvHidden1UpInPoleSpawner (TurnRow.turn_nt): *)
-(* from a parent at -8191 or above and an offset (0, dy, 0) with |dy| <= 50 the child is at -9000 or above.                       *)
+(* from a parent at -7000 or above and an offset (0, dy, 0) with |dy| <= 50 the child is at -8192 or above.                       *)
 (*   low_add   the float step: a finite y plus at most 800 does not overflow (top_ok)                                        *)
 (*   rot_y     the y column of the rotation is at most 2 in absolute value; nothing is asked of the position (x, z may be NaN)    *)
 (*   trl_y     obj_translate_local's store into the child's y                                                                     *)
@@ -47,11 +47,11 @@ Lemma low_add : forall y d s, OW.low_ok OW.H1SP y = true -> s <> OW.H1SP -> fb 8
 Proof.
   intros y d s H N (Fd & Bd). unfold OW.low_ok, OW.sink_lo in *. rewrite Pos.eqb_refl in H. rewrite (proj2 (Pos.eqb_neq _ _) N).
   apply andb_prop in H as (Fy & H).
-  destruct (of_int_val (Int.repr (-8191))) as (V & Fz). { change (Int.signed (Int.repr (-8191))) with (-8191)%Z. apply Rabs_le. lra. }
-  pose proof (cmp_ge_true _ _ Fy Fz H) as L. rewrite V in L. change (Int.signed (Int.repr (-8191))) with (-8191)%Z in L.
+  destruct (of_int_val (Int.repr (-7000))) as (V & Fz). { change (Int.signed (Int.repr (-7000))) with (-7000)%Z. apply Rabs_le. lra. }
+  pose proof (cmp_ge_true _ _ Fy Fz H) as L. rewrite V in L. change (Int.signed (Int.repr (-7000))) with (-7000)%Z in L.
   apply Rabs_le_inv in Bd. unfold Float32.add.
   match goal with |- context [Binary.Bplus ?p ?e ?g1 ?g2 ?nan ?md y d] => pose proof (Binary.Bplus_correct p e g1 g2 nan md y d Fy Fd) as HB; set (r := Binary.Bplus p e g1 g2 nan md y d) in * end.
-  assert (Lo : IZR (-9000) <= rnd (R2 y + R2 d)) by (apply rnd_ge_int; [ lia | lra ]).
+  assert (Lo : IZR (-8192) <= rnd (R2 y + R2 d)) by (apply rnd_ge_int; [ lia | lra ]).
   assert (Up : rnd (R2 y + R2 d) < bpow radix2 128).
   { refine (Rle_lt_trans _ _ _ _ top_ok). apply rnd_mono. destruct mx_v as (_ & M).
     pose proof (Binary.abs_B2R_le_emax_minus_prec 24 128 ltac:(reflexivity) y) as B. apply Rabs_le_inv in B. rewrite M. change (128 - 24)%Z with 104%Z in B. lra. }
@@ -66,8 +66,8 @@ Lemma low_sub : forall y s, OW.low_ok OW.H1SP y = true -> OW.low_ok s y = true.
 Proof.
   intros y s H. destruct (Pos.eq_dec s OW.H1SP) as [-> | N]; [ exact H | ]. unfold OW.low_ok, OW.sink_lo in *. rewrite Pos.eqb_refl in H. rewrite (proj2 (Pos.eqb_neq _ _) N).
   apply andb_prop in H as (Fy & H). change (Binary.is_finite 24 128 y) with (F32 y) in *. rewrite Fy.
-  destruct (of_int_val (Int.repr (-8191))) as (V & Fz). { change (Int.signed (Int.repr (-8191))) with (-8191)%Z. apply Rabs_le. lra. }
-  pose proof (cmp_ge_true _ _ Fy Fz H) as L. rewrite V in L. change (Int.signed (Int.repr (-8191))) with (-8191)%Z in L. apply ge_low; [ exact Fy | lia | lra ].
+  destruct (of_int_val (Int.repr (-7000))) as (V & Fz). { change (Int.signed (Int.repr (-7000))) with (-7000)%Z. apply Rabs_le. lra. }
+  pose proof (cmp_ge_true _ _ Fy Fz H) as L. rewrite V in L. change (Int.signed (Int.repr (-7000))) with (-7000)%Z in L. apply ge_low; [ exact Fy | lia | lra ].
 Qed.
 End FLOAT.
 

@@ -49,8 +49,8 @@ Most important first.
    - the water splash (`bhvWaterSplash`) stands at y = -11000 or has not run yet, so it spawns no droplet;
    - an object Mario touches that runs `bhvPoleGrabbing` is not one of the high poles, even before its script
      has marked it as a pole;
-   - the walking 1-Up, the 1-Up in the pole and the wing cap are at y >= -9000, and that 1-Up's spawner at
-     y >= -8191, so none of them falls below the level and spawns a bubble;
+   - the walking 1-Up, the 1-Up in the pole and the wing cap are at y >= -8192, and that 1-Up's spawner at
+     y >= -7000, so none of them falls below the level and spawns a bubble;
    - an object that runs `bhvCannon` also has that behavior pointer, so its action 6 is within its own table.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
