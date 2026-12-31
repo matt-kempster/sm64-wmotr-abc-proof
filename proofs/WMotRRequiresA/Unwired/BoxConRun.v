@@ -167,7 +167,7 @@ Proof using All.
   eapply (BoxPart.wp_set_fld G _ 2); [ exact (ce_ba _ H12) | exact f_par | reflexivity | reflexivity | intros v10 N10 ]. evs.
   repeat (first [ sf | bnp | cnp ]). intros m4 St4. ofs St4. replace (oo + 136 + 0 + 4 * 64) with (oo + 392) in St4 by lia.
   destruct (OP m3 _ m4 J3 A3 ltac:(eassumption) St4) as (J4 & K4).
-  assert (Kf : Kb m m4) by (split; [ intros Q; exact (proj1 K4 (proj1 K3 Q)) | intros ch d w Hd Lw; exact (proj2 K4 ch d w Hd (proj2 K3 ch d w Hd Lw)) ]).
+  assert (Kf : Kb m m4) by (split; [ intros Q; exact (proj1 K4 (proj1 K3 Q)) | intros chk' dd ww Hdd Lww; exact (proj2 K4 chk' dd ww Hdd (proj2 K3 chk' dd ww Hdd Lww)) ]).
   destruct (FA m4 J4) as (_ & _ & Tb4). destruct (proj2 (Tb4 tb Stb) N HN) as ((im4 & Lim4 & N122) & _).
   evs. repeat sf. intros vc Ec. cbn in Ec. injection Ec as <-. rewrite N122. unfold Val.of_bool, Vfalse. evs. change (Int.eq Int.zero Int.zero) with true. cbv iota.
   repeat sf. unfold Post. evs. exact (conj J4 Kf).
