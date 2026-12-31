@@ -33,8 +33,8 @@ Most important first.
    (`wmotr_noA_height_bound_linked12`), its star form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1
    (`noA_never_flying_frame_linked12`) are proved *from* the same list of open rows. A theorem with a false
    premise is empty. **None is known to be false today, and none of the open ones is proved.** The last false one was the
-   whole update of the cannon lid and the exclamation box (`TurnRow.turn_ter`). The lid's is PROVED now
-   (`LidDone.turns_ter_of`); the box's (`LidDone.box_ter`) is still a premise. The invariant did not keep Mario's animation
+   whole update of the cannon lid and the exclamation box (`TurnRow.turn_ter`). That the lid's update keeps the invariant
+   is a theorem now (`LidDone.turns_ter_of`); that the box's does (`LidDone.box_ter`) is still a premise. The invariant did not keep Mario's animation
    buffer and its table off the unused slots of the surface pools; it does now (`FfWorld.buf_si`), and the real start
    satisfies it. The row was false in three other ways, found on 2026-12-29 and 30; each is excluded by what the invariant
    says of these objects (`LidPlace.places`), which the rows must keep:
