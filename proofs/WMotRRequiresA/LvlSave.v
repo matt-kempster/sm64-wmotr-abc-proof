@@ -7,7 +7,8 @@
 (*   tail_save   the same through the play-mode switch                      *)
 (*   tail_flag   the pause arm's store into gCameraMovementFlags keeps bit 11 *)
 (*   post_save   the slice cut at the camera: HUD off gSaveBuffer, camera,   *)
-(*               then off gSaveBuffer or ending                             *)
+(*               then off gSaveBuffer or ending.  The camera's row Hcam may *)
+(*               ask Q of the camera's start; mem_ok and phiw at the end    *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
@@ -390,13 +391,15 @@ Section LVS.
   Qed.
 
   (* ---- 4. the slice ---- *)
-  Theorem post_save : forall m m',
-    LevelKeep.uc_keeps lp bm MWF SafeB -> LevelKeep.cam_phi_row lp bm MWF -> level_post_call lp m m' ->
+  Theorem post_save : forall (Q : mem -> Prop) m m',
+    LevelKeep.uc_keeps lp bm MWF SafeB ->
+    (forall a b, cam_step lp a b -> Q a -> phiw lp bm a -> phiw lp bm b) ->
+    (forall m1, fx lp bm NY m m1 -> fx lp bm lvl_safe_gvars m m1 -> Q m1) -> level_post_call lp m m' ->
     mem_ok_lp bm MWF m -> phiw lp bm m ->
-    exists m1 m2, fx lp bm NY m m1 /\ fx lp bm lvl_safe_gvars m m1 /\ OF m1 /\ phiw lp bm m1 /\ cam_step lp m1 m2
-      /\ OF m2 /\ phiw lp bm m2 /\ (fxf m2 m' \/ ending m').
+    exists m1 m2, fx lp bm lvl_safe_gvars m m1 /\ Q m1 /\ OF m1 /\ phiw lp bm m1 /\ cam_step lp m1 m2
+      /\ OF m2 /\ phiw lp bm m2 /\ (fxf m2 m' \/ ending m') /\ fx lp bm level_gvars m2 m' /\ OF m' /\ phiw lp bm m'.
   Proof.
-    intros m m' UC Hcam (le & t & le' & out & Hx) Hok Hphi.
+    intros Q m m' UC Hcam HQ (le & t & le' & out & Hx) Hok Hphi.
     pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hphi)))))) as LW0.
     pose proof LevelKeep.lv_plain as Hpl. repeat (apply andb_prop in Hpl as [Hpl ?]).
     rewrite post_eq in Hx.
@@ -419,10 +422,11 @@ Section LVS.
     pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hphi1)))))) as LW1.
     pose proof (LevelKeep.area_safe_of_w lp SafeB HSafeB_syms m1 (proj1 (proj2 (proj2 (proj2 (proj2 LW1)))))) as Hca1.
     pose proof (LevelKeep.cam_mem_ok lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 UC m1 m2 Hcs Hok1 Hca1) as Hok2.
-    destruct (Hcam m1 m2 Hcs Hok1 Hphi1 Hok2) as (Hphi2 & _).
-    exists m1, m2. repeat (split; [ assumption | ]).
+    pose proof (HQ m1 N1 Hfx1) as Hq1. pose proof (Hcam m1 m2 Hcs Hq1 Hphi1) as Hphi2.
+    exists m1, m2. do 7 (split; [ assumption | ]).
     apply seq_inv in Hx as [(t5 & le3 & m3 & t6 & Hp & Hx) | (Hp & Hout)];
       [ | exfalso; apply Hout; exact (LevelKeep.plain_normal _ _ _ _ _ _ _ _ _ Hp ltac:(assumption)) ].
+    pose proof (cl_stmt G lv_paint LevelKeep.chk_paint _ _ _ _ _ _ Hp) as Hcl3.
     rewrite lv_paint_eq in Hp.
     destruct (LevelKeep.lu_call0 lp H12 bm bc oc0 Hbm_sym Hbc_sym Hoc0 _ _ _ _ _ _ _ _ LevelKeep.dm_paint Hp) as (tp & vp & Hfp).
     destruct (paint_noop G (lu_cenv lp H12) bm (LevelKeep.Hgp lp H12) _ _ _ _
@@ -435,7 +439,35 @@ Section LVS.
         - eapply Mem.alloc_unchanged_on; exact Hal.
         - eapply Mem.free_unchanged_on; [ exact Hfr | ]. intros i _ Hv. exact (Hfr0 Hv). }
       eapply Mem.unchanged_on_implies; [ exact U | ]. intros b' z _ Hv. exact Hv. }
-    destruct (tail_save _ _ _ _ _ _ Hx Hok3) as [F | Em]; [ left | right; exact Em ].
-    exact (fxf_trans _ _ _ (ny_fxf _ _ (fx_alloc_free lp bm NY _ _ _ _ _ _ Hal Hfr)) F).
+    split.
+    { destruct (tail_save _ _ _ _ _ _ Hx Hok3) as [F | Em]; [ left | right; exact Em ].
+      exact (fxf_trans _ _ _ (ny_fxf _ _ (fx_alloc_free lp bm NY _ _ _ _ _ _ Hal Hfr)) F). }
+    (* mem_ok and phiw through the tail *)
+    destruct LevelKeep.chk_tail as (T1 & T2).
+    destruct (lv_stmt lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hfloor level_gvars sb_all lvl_calls lv_tail T1
+                (lvl_calls_lfun lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hfloor)
+                _ _ _ _ _ _ Hx Hok3) as (Hok' & Hfx').
+    pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hphi2)))))) as LW2.
+    assert (AU3 : FfWorld.aud_w G m3)
+      by exact (LevelKeep.aud_w_fx lp bm Hbm_sym nil m2 m3 (fun id H => match H with end)
+                  (fx_alloc_free lp bm nil _ _ _ _ _ _ Hal Hfr) (FfWorld.lvl_w_aud G m2 LW2)).
+    pose proof (lv_stmt_ai lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hfloor level_gvars sb_all lvl_calls lv_tail T1
+                  (lvl_calls_lfun lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hfloor)
+                  _ _ _ _ _ _ Hx Hok3 (proj1 (AudioInv.aud_w_eq G _) AU3)) as AI'.
+    pose proof (cl_stmt G lv_tail T2 _ _ _ _ _ _ Hx) as Hcl'.
+    pose proof (fx_trans lp bm level_gvars _ _ _ (fx_alloc_free lp bm level_gvars _ _ _ _ _ _ Hal Hfr) Hfx') as Hfx4.
+    pose proof (proj1 (proj2 (proj2 (LevelKeep.lvl_w_safe lp bm Hbm_sym m2 m3 LW2
+                  (fx_alloc_free lp bm lvl_safe_gvars _ _ _ _ _ _ Hal Hfr) AU3)))) as Hw3.
+    destruct (LevelKeep.lu_sym lp H12 LU._sWarpDest ltac:(let E := fresh in intro E; vm_compute in E; discriminate E)) as (bw & Hbw).
+    destruct (LevelKeep.lu_sym lp H12 LU._sTransitionTimer ltac:(let E := fresh in intro E; vm_compute in E; discriminate E)) as (bt & Hbt).
+    destruct (LevelKeep.lu_sym lp H12 LU._gCurrCreditsEntry ltac:(let E := fresh in intro E; vm_compute in E; discriminate E)) as (bcr & Hbcr).
+    destruct (LevelKeep.lu_sym lp H12 LU._gCurrDemoInput ltac:(let E := fresh in intro E; vm_compute in E; discriminate E)) as (bd & Hbd).
+    destruct (LevelKeep.lu_sym lp H12 LU._sDelayedWarpOp ltac:(let E := fresh in intro E; vm_compute in E; discriminate E)) as (bo & Hbo).
+    pose proof (LevelWarp.tail_warp_w lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hfloor Hbm_sym
+                  bp bw bt bcr bd bo Hbp Hbw Hbt Hbcr Hbd Hbo _ _ _ _ _ _ Hx Hok3 Hw3 Hfx') as Hwend.
+    split; [ exact Hfx4 | split; [ exact Hok' | ] ].
+    refine (LevelKeep.lvl_keeps_gen lp bm Hbm_sym level_gvars LevelKeep.level_gvars_flank ltac:(vr) m2 m' Hphi2 Hfx4
+              (cl_trans G _ _ _ Hcl3 Hcl') (phiw_surf_apart lp bm level_gvars m2 Hphi2) _).
+    exact (LevelKeep.lvl_w_tail lp bm Hbm_sym m2 m' LW2 Hfx4 Hwend (proj2 (AudioInv.aud_w_eq G _) AI')).
   Qed.
 End LVS.

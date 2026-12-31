@@ -333,17 +333,16 @@ Proof.
     split; [ reflexivity | intros _ _; exact (conj eq_refl Ky) ].
 Qed.
 Hypothesis Huc : LevelKeep.uc_keeps lp bm MWF SafeB.
-Hypothesis Hphi_row : LevelKeep.cam_phi_row lp bm MWF.
-Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> mem_ok_lp bm MWF m -> phiw m -> OW.obj_w G bm m -> OW.obj_w G bm m'.
+Hypothesis Hphi_row : forall m m', LevelFlank.cam_step lp m m' -> HH Se m -> RenderKeep.phiw lp bm m -> RenderKeep.phiw lp bm m'.
+Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> HH Se m -> mem_ok_lp bm MWF m -> phiw m -> OW.obj_w G bm m -> OW.obj_w G bm m'.
 Theorem ex_post : forall {si : HF.stg}, forall m m', Fw m -> HH Se m -> (EX si) m -> LevelFlank.level_post_call lp m m' -> (EX si) m' \/ endg m'.
 Proof.
   intros si m m' (Ok & Ph & O) H He C.
   destruct (linkorder_resolves_symbol lp level_update.prog level_update._sCurrPlayMode _ (linked12_LO_lvl lp H12) ltac:(vmr)) as (bp & Hbp).
-  destruct (LvlSave.post_save lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hfloor bp Hbp m m' Huc Hphi_row C Ok Ph)
-    as (m1 & m2 & N1 & S1' & Ok1 & Ph1 & Cs & Ok2 & Ph2 & E).
-  assert (O1 : OW.obj_w G bm m1) by (eapply CamStep.nx_ow; eassumption). pose proof (Hcow m1 m2 Cs Ok1 Ph1 O1) as O2.
-  pose proof (HoldSteps.fx_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl Se LvlSave.NY m m1 ltac:(discriminate) ltac:(discriminate) CamStep.ny_off N1 O Ph H) as H1.
-  pose proof (ex_fx LvlSave.NY m m1 CamStep.ny_off ltac:(vmr) ltac:(vmr) N1 O Ph He) as E1.
+  destruct (LvlSave.post_save lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hfloor bp Hbp (fun a => HH Se a /\ (EX si) a) m m' Huc
+              (fun a b Cs Q => Hphi_row a b Cs (proj1 Q)) ltac:(intros m1 N1 _; split; [ eapply CamStep.hud_HH; try eassumption; exact (conj Ok (conj Ph O)) | exact (ex_fx LvlSave.NY m m1 CamStep.ny_off ltac:(vmr) ltac:(vmr) N1 O Ph He) ]) C Ok Ph)
+    as (m1 & m2 & S1' & (H1 & E1) & Ok1 & Ph1 & Cs & Ok2 & Ph2 & E & _).
+  assert (O1 : OW.obj_w G bm m1) by (eapply CamStep.nx_ow; eassumption). pose proof (Hcow m1 m2 Cs H1 Ok1 Ph1 O1) as O2.
   pose proof (ex_cam m1 m2 (conj Ok1 (conj Ph1 O1)) H1 Cs E1) as E2.
   destruct E as [N2 | E]; [ left | right; exists bp; exact (conj Hbp E) ].
   edestruct CamStep.fxf_sv as (Kb & Kg & _ & _ & S & Sf & Vw); [ exact Hbm_sym | exact SafeB | exact Hp | exact Hl | exact N2 | exact O2 | exact Ph2 | ].

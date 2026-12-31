@@ -956,6 +956,8 @@ proofs/WMotRRequiresA/CamCut.v
 proofs/WMotRRequiresA/CamUpdTab.v
 proofs/WMotRRequiresA/CamUpd.v
 proofs/WMotRRequiresA/CamEnd.v
+proofs/WMotRRequiresA/CamKeep.v
+proofs/WMotRRequiresA/CamPhi.v
 proofs/WMotRRequiresA/HoldExF.v
 proofs/WMotRRequiresA/HoldRest.v
 proofs/WMotRRequiresA/HoldReal.v

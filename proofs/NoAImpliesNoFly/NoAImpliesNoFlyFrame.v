@@ -31,7 +31,7 @@
 (* WHAT GOAL 1 NEEDS FROM EACH OPEN ROW.  The frame-boundary invariant is *)
 (* shared with GOAL 2 (HeightFrame.fb_ok = mem_ok /\ PhiW /\ plat_still   *)
 (* /\ obj_w), and GOAL 1 cannot drop PhiW today: the level slices' mem_ok *)
-(* carries READ it (LevelKeep.pre_eff / post_split: lvl_w -- no pending   *)
+(* carries READ it (pre_eff, LvlSave.post_save: lvl_w -- no pending      *)
 (* warp, no demo -- and floor_safe -- Mario's floor is a WMotR floor type,*)
 (* so the instant and painting warp guards are no-ops; FfWorld.area_w for *)
 (* update_camera's argument).  So each row is needed in its full form,   *)
@@ -85,24 +85,8 @@
 (*    HeightFrame.obj_counter_linked12 / obj_ctr_linked12, ClearKeep.)   *)
 (*  (Hseg_na_open, Mario's frame, GOAL 2's per-call PhiW rows, is       *)
 (*    PROVED whole since 2026-12-25: NaSplit.naFA_proved.)               *)
-(*  - Hcam_phi (update_camera keeps PhiW): GOAL 1 needs floor_safe and   *)
-(*    lvl_w after the camera (the painting call's guard and the next     *)
-(*    frame's); the camera's own mem_ok carry is PROVED.                 *)
-(*  - Hcam_ow_res (update_camera leaves Mario's five object-pointer     *)
-(*    cells unchanged): the residual of the camera's object-world        *)
-(*    footprint.  The object-world globals' half is PROVED since         *)
-(*    2026-11-02 (CamRows.cam_ow_globals, from CamFootInst.              *)
-(*    update_camera_foot, which now carries AudioInv on the scoped       *)
-(*    ls_frame_ai), and the surface clause since 2026-11-03              *)
-(*    (CamRows.cam_surf_keep; its surf_keep conjunct was FOUND FALSE AS  *)
-(*    STATED, repaired by bounding ObjWorld.surf_obj_ok to the pools).   *)
-(*    Needed only because the object rows are                           *)
-(*    stated over a Pobj that contains obj_w.                             *)
-(*    Both camera rows are TRUE AS STATED since 2026-11-02 (pinned):     *)
-(*    PhiW's lvl_w now carries FfWorld.cam_w's pins (gCamera,            *)
-(*    sMarioCamState / sLuigiCamState, gSecondCameraFocus), R3 (the      *)
-(*    Camera apart from the surface pools) and aud_w.  Still labeled     *)
-(*    (TRUST 0.7).                                                        *)
+(*  (The camera, update_camera's statement in the level's second slice,  *)
+(*    is PROVED: CamPhi.post_cut, from the lid rule after the objects.)  *)
 (*  - Hls, Hdma_floor, Hdma_anim, Hsqrtf, Hsqrtf_float: GOAL 1's own     *)
 (*    model-boundary rows (audio load_sequence, the OS DMA floor, sqrtf).*)
 (*    Hls is AudioInv.ls_frame_ai, load_sequence's footprint from an     *)
@@ -147,20 +131,6 @@ Section NoAImpliesNoFlyFrame.
   Hypothesis Hsqrtf : FpuFloor.sqrtf_spec.
   Hypothesis Hsqrtf_float : ExtInert.sqrtf_float.
 
-  (* the camera rows *)
-  Hypothesis Hcam_phi : LevelKeep.cam_phi_row lp bm MWF.
-
-  (* the camera statement's object-world footprint, its residual part
-     (HeightFrame.Hcam_ow_res: Mario's object-pointer cells and, since
-     2026-11-03, his wall / ceil / floor cells (obj_w's ow_msurf); the
-     object-world globals and the surface clause are PROVED,
-     CamRows.cam_ow_globals / cam_surf_keep, and the obj_w carry from
-     them) *)
-  Hypothesis Hcam_ow_res : forall m m', LevelFlank.cam_step lp m m' ->
-    mem_ok_lp bm MWF m -> Phi m ->
-    forall z, z = 136 \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
-      Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z.
-
   (* the lid rule's rows (2026-12-27, HeightFrame): sqrtf's value on ordinary
      numbers, and one real update of Mario.
      GOAL 1 needs them only because the object rows above may now ASSUME the
@@ -180,8 +150,7 @@ Section NoAImpliesNoFlyFrame.
     apply (mem_ok_not_flying_lp bm MWF m).
     exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
-                    Hcam_phi
-                    Hcam_ow_res Hsqrtf_val
+                    Hsqrtf_val
                     init is m Hok Hphi Hst How Hh HA Hr)).
   Qed.
   (* the same for the run as the game does it: init is the memory after the level load, m1 the end of
@@ -199,8 +168,7 @@ Section NoAImpliesNoFlyFrame.
     apply (mem_ok_not_flying_lp bm MWF m).
     exact (proj1 (proj1 (HeightFrame.entry_run_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
-                    Hcam_phi
-                    Hcam_ow_res Hsqrtf_val
+                    Hsqrtf_val
                     init m1 is m Hok Hphi Hst How Hh He HA Hr))).
   Qed.
 End NoAImpliesNoFlyFrame.

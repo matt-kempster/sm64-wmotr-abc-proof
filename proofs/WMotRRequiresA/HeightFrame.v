@@ -39,7 +39,7 @@ From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld Platfor
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
 From SM64.Proofs.WMotRRequiresA Require FpuValue ObjStores.
-From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow TurnRow LidDone MarioDryRow MarioTurnW DryRow.
+From SM64.Proofs.WMotRRequiresA Require HoldSpine HoldRest HoldReal SqrtIeee EmaRow TurnRow LidDone MarioDryRow MarioTurnW DryRow CamPhi.
 From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
@@ -231,18 +231,18 @@ Section HeightFrame.
   (* the object world through the level slices and Mario's render call (discharged below:
      lvl_ow_linked12, render_ow_linked12) *)
   Hypothesis Hlvl_ow : forall m m', mem_ok m -> Phi m -> OW m ->
-    (seg_level_pre_spec m m' \/ seg_level_post_spec m m') -> OW m'.
+    (seg_level_pre_spec m m' \/ (Le m /\ seg_level_post_spec m m')) -> OW m'.
   Hypothesis Hrender_ow : forall m m', Phi m -> OW m -> RenderFlank.render_call lp bm m m' -> OW m'.
 
   (* the level slices carry mem_ok, Phi (and the PRE slice the A-held bit
      and the platform fact) (discharged in the twelve-TU section below by
-     LevelKeep, given the labeled camera row). *)
+     LevelKeep, CamPhi.post_cut). *)
   Hypothesis Hlvl_pre :
     forall m m', mem_ok m -> Phi m -> seg_level_pre_spec m m' ->
       mem_ok m' /\ Phi m' /\ a_down_real bm m' = a_down_real bm m
       /\ (PlatformKeep.plat_still lp m -> PlatformKeep.plat_still lp m').
   Hypothesis Hlvl_post :
-    forall m m', mem_ok m -> Phi m -> seg_level_post_spec m m' -> mem_ok m' /\ Phi m'.
+    forall m m', mem_ok m -> Phi m -> OW m -> Le m -> seg_level_post_spec m m' -> mem_ok m' /\ Phi m'.
 
   (* one real execute_mario_action keeps the height invariant (discharged below: seg_action_phi) *)
   Hypothesis Hseg_action_phi :
@@ -372,8 +372,8 @@ Section HeightFrame.
   Proof.
     intros m3 m4 m5 m6 m' Hok3 Hphi3 How3 Hh3 Hpost Hrest Hrnd Hrest2.
     pose proof (Hh_post m3 m4 (conj Hok3 (conj Hphi3 How3)) Hh3 Hpost) as Hh4.
-    destruct (Hlvl_post m3 m4 Hok3 Hphi3 Hpost) as (Hok4 & Hphi4).
-    pose proof (Hlvl_ow m3 m4 Hok3 Hphi3 How3 (or_intror Hpost)) as How4.
+    destruct (Hlvl_post m3 m4 Hok3 Hphi3 How3 Hh3 Hpost) as (Hok4 & Hphi4).
+    pose proof (Hlvl_ow m3 m4 Hok3 Hphi3 How3 (or_intror (conj Hh3 Hpost))) as How4.
     (* rest, Mario's render call, rest *)
     pose proof (rest_ok m4 m5 Hrest Hok4) as Hok5.
     pose proof (proj2 (proj1 (proj2 (proj2 (proj2 Hrest)))) Hphi4) as Hphi5.
@@ -844,16 +844,6 @@ Section HeightLinked12.
   (* witness), keeps Mario's height <= PHI_YMAX = 2796 (coin #2 needs     *)
   (* >= 2980).                                                            *)
   (* ==================================================================== *)
-  (* The camera keeps PhiW and Mario's wall / ceiling / floor cells. Labeled (TRUST 0.7), true in the
-     game, NOT proved. PhiW's cam_w is what makes it true: it rules out the arena / pyramid
-     cutscenes and pins gCamera, sMarioCamState, sLuigiCamState and gSecondCameraFocus. Not a
-     footprint fact (the footprint is proved, CamRows.cam_foot_step): PhiW reads cells inside it. To
-     discharge: (1) the Camera's cutscene byte and sObjectCutscene never become 144 / 168
-     (CamCutCensus.cut_census_wmotr, over the live closure uc_wmotr); (2) prune
-     set_mario_npc_dialog, dead under cam_w; (3) pool-range bounds for PhiW's other main-pool reads;
-     (4) a per-global check of the cf_FP globals PhiW reads. *)
-  Hypothesis Hcam_phi : LevelKeep.cam_phi_row lp bm MWF.
-
   Lemma lvl_pre_linked12 :
     forall m m', mem_ok_lp bm MWF m -> Phi m -> seg_level_pre_spec lp m m' ->
       mem_ok_lp bm MWF m' /\ Phi m' /\ a_down_real bm m' = a_down_real bm m
@@ -865,14 +855,22 @@ Section HeightLinked12.
              m m' Hc Hsa Hok Hphi).
   Qed.
 
+  (* the level's second slice, the camera in it, from the lid rule after the objects *)
+  Lemma lvl_cut_linked12 :
+    forall m m', mem_ok_lp bm MWF m -> Phi m -> OWl m -> HoldReal.lid_out lp bm bc oc0 SafeB m -> seg_level_post_spec lp m m' ->
+                 mem_ok_lp bm MWF m' /\ Phi m' /\ OWl m'.
+  Proof.
+    intros m m' Hok Hphi How Hle Hc.
+    destruct (linkorder_resolves_symbol lp object_list_processor.prog object_list_processor._gObjectPool _ (ObjPhase.LO_olp lp H12) ltac:(vm_compute; reflexivity)) as (pool & Sp).
+    destruct (linkorder_resolves_symbol lp object_list_processor.prog object_list_processor._gObjectListArray _ (ObjPhase.LO_olp lp H12) ltac:(vm_compute; reflexivity)) as (la & Sl).
+    exact (CamPhi.post_cut lp H12 bm Hbm_sym bc oc0 SafeB pool la Sp Sl HSafeB_syms Hbc_sym Hoc0 Hdma_floor Hsqrtf Hls
+             update_camera_ok_linked12 m m' Hc Hok Hphi How (proj1 (Hle pool la Sp Sl))).
+  Qed.
   Lemma lvl_post_linked12 :
-    forall m m', mem_ok_lp bm MWF m -> Phi m -> seg_level_post_spec lp m m' ->
+    forall m m', mem_ok_lp bm MWF m -> Phi m -> OWl m -> HoldReal.lid_out lp bm bc oc0 SafeB m -> seg_level_post_spec lp m m' ->
                  mem_ok_lp bm MWF m' /\ Phi m'.
   Proof.
-    intros m m' Hok Hphi Hc.
-    pose proof (RenderKeep.phiw_surf_apart lp bm LevelGvars.level_gvars m Hphi) as Hsa.
-    exact (LevelKeep.post_keeps lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hdma_floor
-             m m' update_camera_ok_linked12 Hcam_phi Hc Hsa Hok Hphi).
+    intros m m' Hok Hphi How Hle Hc. destruct (lvl_cut_linked12 m m' Hok Hphi How Hle Hc) as (A & B & _). exact (conj A B).
   Qed.
 
   (* ---- the objects phase on the link ---- *)
@@ -1040,70 +1038,17 @@ Section HeightLinked12.
       intros s b Hin Hs ch z. apply (LG s b Hs);
         intro E; subst s; refine (PollKeep.not_in_of_existsb _ _ _ Hin); vm_compute; reflexivity.
   Qed.
-  (* The camera leaves Mario's object-pointer, wall / ceil / floor and action cells unchanged.
-     Labeled, true in the game, NOT proved. gMarioStates is in the walked footprint only because of
-     set_mario_npc_dialog, dead under cam_w: prune it from the walk and this row goes. The object
-     world's globals and the surfaces are proved (Hcam_ow_fp). *)
-  Hypothesis Hcam_ow_res : forall m m', LevelFlank.cam_step lp m m' ->
-    mem_ok_lp bm MWF m -> Phi m ->
-    forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
-      Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z.
-
-  Lemma Hcam_ow_fp : forall m m', LevelFlank.cam_step lp m m' ->
-    mem_ok_lp bm MWF m -> Phi m ->
-    (forall id b, In id PollKeep.ow_ids -> Genv.find_symbol (lp_ge lp) id = Some b ->
-       forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
-    /\ (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
-       Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z)
-    /\ PollKeep.surf_keep m m' (lp_ge lp)
-    /\ (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol (lp_ge lp) s = Some b ->
-       forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
-  Proof.
-    intros m m' Hc Hok Hphi.
-    pose proof (Hcam_ow_res m m' Hc Hok Hphi) as Kbm.
-    pose proof Hphi as (_ & _ & _ & (Hgn & _) & _ & _ & Hlw).
-    assert (Hfp : CamRows.cam_fp lp m m').
-    { refine (CamRows.cam_foot_step lp H12 Hsqrtf Hls Hdma_floor m m' Hc
-                (lvl_w_cam _ _ Hlw) (proj1 (AudioInv.aud_w_eq _ _) (lvl_w_aud _ _ Hlw)) Hgn _).
-      intros gb b o Hgb Hl.
-      pose proof Hok as (_ & _ & HM).
-      destruct (mwf_real_pgms lp bm bc oc0 SafeB m gb b o HM Hgb Hl) as (-> & _).
-      exists level_update._gMarioStates. split; [ vm_compute; reflexivity | exact Hbm_sym ]. }
-    exact (conj (CamRows.cam_ow_globals lp m m' Hfp Hgn)
-             (conj Kbm (conj (CamRows.cam_surf_keep lp m m' Hfp Hgn) (CamRows.cam_scr_globals lp m m' Hfp Hgn)))).
-  Qed.
-
-  Lemma Hcam_ow : forall m m', LevelFlank.cam_step lp m m' ->
-    mem_ok_lp bm MWF m -> Phi m -> OWl m -> OWl m'.
-  Proof.
-    intros m m' Hc Hok Hphi How.
-    destruct (Hcam_ow_fp m m' Hc Hok Hphi) as (K & Kbm & KS & KSc).
-    exact (PollKeep.obj_w_unch_s m m' (lp_ge lp) bm K KS Kbm KSc How).
-  Qed.
-
   Lemma lvl_ow_linked12 : forall m m', mem_ok_lp bm MWF m -> Phi m -> OWl m ->
-    (seg_level_pre_spec lp m m' \/ seg_level_post_spec lp m m') -> OWl m'.
+    (seg_level_pre_spec lp m m' \/ (HoldReal.lid_out lp bm bc oc0 SafeB m /\ seg_level_post_spec lp m m')) -> OWl m'.
   Proof.
-    intros m m' Hok Hphi How [Hc | Hc].
+    intros m m' Hok Hphi How [Hc | (Hle & Hc)].
     - destruct (LevelKeep.pre_eff lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hdma_floor
                   m m' Hc Hphi Hok) as (_ & Hfx & _).
       exact (PollKeep.fx_obj_w lp bm Hbm_sym LevelGvars.lvl_safe_gvars m m'
                (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity))
                ltac:(vm_compute; reflexivity)
                (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) Hfx How).
-    - pose proof (RenderKeep.phiw_surf_apart lp bm LevelGvars.level_gvars m Hphi) as Hsa.
-      destruct (LevelKeep.post_split lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hdma_floor
-                  m m' update_camera_ok_linked12 Hcam_phi Hc Hsa Hok Hphi)
-        as (_ & _ & m1 & m2 & F1 & Cs & Ok1 & Ph1 & F2).
-      apply (PollKeep.fx_obj_w lp bm Hbm_sym LevelGvars.level_gvars m2 m'
-               (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.level_gvars ltac:(vm_compute; reflexivity))
-               ltac:(vm_compute; reflexivity)
-               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.level_gvars ltac:(vm_compute; reflexivity)) F2).
-      apply (Hcam_ow m1 m2 Cs Ok1 Ph1).
-      exact (PollKeep.fx_obj_w lp bm Hbm_sym LevelGvars.lvl_safe_gvars m m1
-               (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity))
-               ltac:(vm_compute; reflexivity)
-               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) F1 How).
+    - exact (proj2 (proj2 (lvl_cut_linked12 m m' Hok Hphi How Hle Hc))).
   Qed.
   Notation Hlvl_ow := lvl_ow_linked12.
   Lemma render_sym_apart : forall id b, Genv.find_symbol (lp_ge lp) id = Some b ->
@@ -1300,7 +1245,9 @@ Section HeightLinked12.
   Proof.
     intros m m' F H S pool la Sp Sl. pose proof (H pool la Sp Sl) as H0. cbv beta in H0 |- *.
     pose proof update_camera_ok_linked12 as Uc. pose proof Hls as La.
-    eapply HoldReal.post_real with (m3 := m); first [ eassumption | exact Hcam_ow ].
+    eapply HoldReal.post_real with (m3 := m); try eassumption.
+    - intros a b Cs Ha Pa. eapply CamPhi.cam_phi; eassumption.
+    - intros a b Cs Ha Oa Pa Wa. eapply CamPhi.cam_ow with (m := a); eassumption.
   Qed.
   Lemma h_draw_linked12 : forall m m', at_cut bm MWF Phi OWl m -> LR m -> seg_render_spec lp bm m m' -> LR m'.
   Proof.

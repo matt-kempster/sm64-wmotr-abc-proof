@@ -129,7 +129,7 @@ Section UPD.
   Lemma flg_any : forall m m' f, FK m m' -> flg m f -> exists f', flg m' f' /\ (Int.testbit f' 11 = true -> Int.testbit f 11 = true).
   Proof. intros m m' f (K & _) (b & S & L). destruct (K b f S L) as (f' & L' & Q). exists f'. split; [ exists b; auto | exact Q ]. Qed.
   Lemma gcam_gk : forall m m', GG m m' -> gcam m -> gcam m'.
-  Proof. intros m m' (_ & (_ & K) & _) (b & S & L). exists b. split; [ exact S | exact (Mem.load_unchanged_on _ _ _ _ _ _ _ K (fun _ _ => S) L) ]. Qed.
+  Proof. intros m m' (_ & (_ & K) & _) (b & S & L). exists b. split; [ exact S | exact (Mem.load_unchanged_on _ _ _ _ _ _ _ K (fun _ _ => ex_intro _ GCID (conj (or_introl eq_refl) S)) L) ]. Qed.
 
   Lemma sqr : forall e le m a b t le' m' out, X e le m (Ssequence a b) t le' m' out -> nrm a = true ->
     exists t1 le1 m1 t2, X e le m a t1 le1 m1 Out_normal /\ X e le1 m1 b t2 le' m' out.
