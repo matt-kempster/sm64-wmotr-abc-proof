@@ -5,7 +5,7 @@ From SM64.Generated Require object_list_processor behavior_data behavior_script 
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit FrameCalls NoAImpliesNoFlyLinked AGates SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld BhvVM.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRing ObjStep ObjLoop ObjPhase ClearKeep BhvStep SlotUpd FpuFloor FpuValue SurfXf SurfObj BoxLoad BoxHold BoxNat BoxEntry SpawnHold CollWalk.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRing LidReal ObjStep ObjLoop ObjPhase ClearKeep BhvStep SlotUpd FpuFloor FpuValue SurfXf SurfObj BoxLoad BoxHold BoxNat BoxEntry SpawnHold CollWalk.
 From SM64.Proofs.WMotRRequiresA Require LidHold LidView LidUpd LidPlace TabDef TabsSine HoldTer HoldRow HoldWalk NonTerWalk TurnRow.
 From SM64.Proofs.WMotRRequiresA.Unwired Require TurnWalk BoxTurn BoxPi LidRow.
 Import ListNotations.
@@ -94,9 +94,9 @@ Proof using All.
   (* the box's place *)
   pose proof Pl as (p2 & la2 & lk & bk & Sp2 & Sl2 & RL & RB & HL & HB). rewrite Hp in Sp2. injection Sp2 as <-. rewrite Hl in Sl2. injection Sl2 as <-.
   assert (Ib : In k bk).
-  { unfold LidPlace.ring_runs in RB. rewrite (ObjLoop.rings_nth _ _ _ _ Rg 9 ltac:(unfold OW.NLIST; lia)) in RB. injection RB as <-. apply filter_In. exact (conj Ik Rk). }
+  { unfold LidHold.ring_runs in RB. rewrite (ObjLoop.rings_nth _ _ _ _ Rg 9 ltac:(unfold OW.NLIST; lia)) in RB. injection RB as <-. apply filter_In. exact (conj Ik Rk). }
   destruct (HB k Ib) as (x & y & z & l & Ix & Rl & PL & SC & BX0). pose proof BX0 as [_ Ba Bt _ _ _ _ _ _ _ _ _].
-  destruct (LidHold.rd_lid_inv _ _ _ _ Rl) as (_ & _ & _ & _ & _ & (_ & Bt2)).
+  destruct (LidView.rd_lid_inv _ _ _ _ Rl) as (_ & _ & _ & _ & _ & (_ & Bt2)).
   assert (Ms : LidHold.l_off l = 32 -> BoxHold.MS pool BB k m0).
   { intros E. unfold OW.runs in Rk. destruct (OW.ld32 m0 pool (k * OW.OSZ + OW.O_CMD)) as [[| | | | |b w]|] eqn:Lk; try discriminate Rk.
     apply OW.sym_is_sound in Rk. unfold LidHold.rd_lid in Rl. cbv zeta in Rl. rewrite Lk in Rl.
@@ -118,19 +118,19 @@ Proof using All.
     (BoxPi.PI lp pool la bco PB BB fl gol no so bnp bsp bna bsa bdp k rs x y z m0 (LidHold.l_a l) (LidHold.l_t l))
     (BoxPi.PX lp pool la bco PB no so bnp bsp bna bsa bdp k rs x y z m0 (LidHold.l_a l) (LidHold.l_t l))
     _ _ _ _ _ (ObjStep.ter_abd G m0) _ _ _ t m' vr Ev HA V Cu X0 (ex_intro _ rs (conj Rg Ik)) _).
-  - intros g la' rs'. eapply LidRow.x_ring; eassumption.
-  - eapply BoxPi.pi_cu; eassumption.
-  - eapply BoxPi.px_pf; eassumption.
-  - eapply BoxPi.pi_step; eassumption.
-  - eapply BoxPi.pi_nat; eassumption.
+  - intros g la' rs'. exact (LidRow.x_ring lp bm pool la Hp Hl k m0 g la' rs' Hk).
+  - exact (BoxPi.pi_cu lp _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT).
+  - exact (BoxPi.px_pf lp _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT).
+  - exact (BoxPi.pi_step lp H12 Hsq Hsv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT).
+  - exact (BoxPi.pi_nat lp H12 Hsq Hsv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT).
   - intros st w fid bfn fd m t1 m1 vr1 I Es Wd Op Hn Hfs Hff HI J Ev1.
     pose proof (proj1 (forallb_forall _ _) BoxHold.box_12 st I) as Q. cbv beta in Q. rewrite Es, Pos.eqb_refl, Wd, Op in Q. cbn [negb orb Z.eqb Pos.eqb] in Q. apply Nat.eqb_eq in Q.
     rewrite Q in Hn, HI. pose proof BoxHold.box_adr as Q2. apply andb_prop in Q2 as (_ & Q2). destruct (BoxHold.adb_of 9 _ _ _ Q2 Hn) as (-> & _).
-    rewrite (LidStep.is_fn_of lp _ _ _ (linked12_LO_behavior_actions lp H12) BoxHold.dm_bx _ _ Hfs Hff) in Ev1.
-    eapply Hnat; eassumption.
-  - intros st' g m1 b1 b2 b3 b4 b5. eapply x_out; eassumption.
-  - intros a1 b c. eapply LidRow.x_free; eassumption.
-  - eapply LidRow.p_free; eassumption.
-  - eapply BoxPi.pi_ini; try eassumption; reflexivity.
+    rewrite (LidReal.is_fn_of lp _ _ _ (LinkedTwelve.linked12_LO_beh lp H12) BoxHold.dm_bx _ _ Hfs Hff) in Ev1.
+    exact (Hnat _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ st0 CT HA HP Ts Bd2 I0 E V X0 m t1 m1 vr1 HI J Ev1).
+  - intros st' g m1 b1 b2 b3 b4 b5. exact (x_out k m0 st0 bcc st' g m1 Hk Hcc E b1 b2 b3 b4 b5).
+  - intros a1 b c b1 b2 b3 b4 b5. exact (LidRow.x_free lp bm bc oc0 SafeB pool la Hp Hl m0 a1 b c Gv b1 b2 b3 b4 b5).
+  - exact (LidRow.p_free lp bm bc oc0 SafeB Hbm Hbc).
+  - exact (BoxPi.pi_ini lp _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT l (v_i st0) Rl eq_refl eq_refl Ms PL SC BX0 Bw Gs Hi).
 Qed.
 End S.
