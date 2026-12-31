@@ -1,6 +1,6 @@
 (* LidDone.v -- a live cannon lid's whole update, PROVED (lid_done), so of TurnRow.turns_ter only the exclamation box is left: box_ter. *)
 From Coq Require Import ZArith List Bool.
-From compcert Require Import AST Values Memory Globalenvs Clight.
+From compcert Require Import AST Integers Values Memory Globalenvs Clight.
 From SM64.Generated Require surface_load object_list_processor level_update mario behavior_data behavior_script.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjStep NonTerWalk ClearKeep LidHold HoldTer HoldRow TurnRow FfWorld FpuFloor FpuValue SurfRel SlotHole LidRow LidWord LidLoad LidLoadTie LoadKeep.
@@ -40,8 +40,8 @@ Proof using All.
   intros HB pool la Hp Hl.
   refine (LidRow.turn_ter_box lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl _ (HB pool la Hp Hl)).
   intros i f [E | [E | [E | []]]]; injection E as <- <-.
-  - exact (LidWord.nat_5 lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl).
-  - exact (LidWord.nat_8 lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl).
+  - exact (LidWord.nat_5 lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc pool la Hp Hl).
+  - exact (LidWord.nat_8 lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc pool la Hp Hl).
   - refine (LidLoadTie.nat_row_10 lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc pool la Hp Hl hole_m _ pobj_buf).
     intros m (_ & _ & _ & _ & L & _) T. exact (proj2 (proj2 (L T))).
 Qed.

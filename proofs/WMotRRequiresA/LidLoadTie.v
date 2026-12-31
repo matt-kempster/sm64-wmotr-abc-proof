@@ -1,5 +1,4 @@
-(* LidLoadTie.v -- LidLoadRow.nat_10 is LidRow.nat_row at word 10, once PW gives SEP and the invariant gives buf_pool (the core batch; neither holds of   *)
-(* today's PW and Pobjc, so until then only nat_10, which asks them of the update's own start, says something).                                      *)
+(* LidLoadTie.v -- LidLoadRow.nat_10 is LidRow.nat_row at word 10, where PW gives SEP and the invariant gives buf_pool; used in LidDone. *)
 From Coq Require Import ZArith.
 From compcert Require Import AST Globalenvs Memory Clight Values.
 From SM64.Generated Require surface_load object_list_processor level_update mario.
@@ -16,6 +15,6 @@ Theorem nat_row_10 : forall lp, linked12 lp -> FpuFloor.sqrtf_spec -> FpuValue.s
   LidRow.nat_row lp bm bc oc0 SafeB pool la 10 surface_load._load_object_collision_model.
 Proof.
   intros lp H12 Hsq Hsv bm bc oc0 SafeB Hsy Hbm Hbc pool la Hp Hl HM Sep Buf. unfold LidRow.nat_row.
-  intros fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT P0 HP T0.
-  exact (LidLoadRow.nat_10 lp H12 Hsq Hsv bm bc oc0 SafeB Hsy Hbm Hbc pool la Hp Hl HM fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT (Sep m0 HP T0) (Buf m0 P0) P0 HP T0).
+  intros fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT P0 HP T0 Bd I0 E0 V0 X0 bfn fd m t m1 vr Sf Ff HPI J Hom _ Ev.
+  exact (LidLoadRow.nat_10 lp H12 Hsq Hsv bm bc oc0 SafeB Hsy Hbm Hbc pool la Hp Hl HM fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k0 m0 rs fs v l BL st0 CT (Sep m0 HP T0) (Buf m0 P0) P0 HP T0 Bd I0 E0 V0 X0 bfn fd m t m1 vr Sf Ff HPI J Hom Ev).
 Qed.
