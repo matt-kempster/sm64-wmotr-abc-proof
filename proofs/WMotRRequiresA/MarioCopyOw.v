@@ -154,7 +154,7 @@ Proof using All.
   assert (Rx : SurfXf.fr (MarioOwn.TL pool k0) m' x).
   { apply (SurfXf.fr_trans _ _ m2); [ refine (SurfXf.fr_impl _ _ _ _ _ R2) | refine (SurfXf.fr_impl _ _ _ _ _ Rh) ]; intros b q _ (Eb & D); (split; [ exact Eb | lia ]). }
   assert (V2 : Mem.valid_block m2 pool) by exact (SurfXf.fr_valid _ _ _ _ R2 Vp).
-  refine (MarioOwn.ema_ow lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m m' HA Q Rk0 E F U g x st0 Es0 Rg Hg Rx Dp _ Gl Snp W (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H50))))))) _).
+  refine (MarioOwn.ema_ow lp bm bc oc0 SafeB Hbm pool la fl gol gmo bco bcc bnp Hp Hl Hf Hgl Hmo Hcc PB no so k0 rs m0 m m' HA Q Rk0 E F U g x st0 Es0 Rg Hg Rx Dp _ Gl Snp W (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H50)))))))) _).
   - exact Lx.
   - exists y. split; [ | exact Yy ]. rewrite <- Ly. apply (SurfXf.fr_load _ _ _ _ _ _ Rh V2). intros i Hi (_ & D). cbn [size_chunk] in Hi. change O_POSY with 164 in Hi. lia.
 Qed.
