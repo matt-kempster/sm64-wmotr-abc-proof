@@ -698,11 +698,11 @@ Section OWH.
 
   (* THE KEEPER: PollKeep.obj_w_slots_h's hypotheses, the pool frame with
      the hole; the trajectory, lid and collision clauses read no flags *)
-  Theorem obj_w_holeP : forall bm,
+  Theorem obj_w_holeM : forall bm,
     (forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol ge id = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     (OW.surf_obj_ok ge pool m -> OW.cls_surf_at ge pool m m -> OW.surf_obj_ok ge pool m') ->
-    (forall mv, OW.cls_surf_at ge pool m mv -> OW.cls_surf_at ge pool m' mv) ->
+    (OW.cls_surf_at ge pool m m -> OW.cls_surf_at ge pool m' m) ->
     (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
@@ -841,7 +841,7 @@ Section OWH.
         assert (Es : v_s st = OW.POLES).
         { apply (fun R' => one_run _ _ R' R). unfold OW.runs, OW.ld32. rewrite CM.load_eq, Lc. unfold OW.sym_is. rewrite Sb. apply Pos.eqb_refl. }
         rewrite Es. exact poles_sp.
-      + apply (ObjVmSwap.cls_surf_mv ge pool m' m m' sp_vm_d). exact (KS2 m T2).
+      + apply (ObjVmSwap.cls_surf_mv ge pool m' m m' sp_vm_d). exact (KS2 T2).
     - apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
       intros p b Hp Hs.
       assert (A : forallb (fun t => existsb (Pos.eqb t) PK.ow_ids && negb (existsb (Pos.eqb t) PK.ow_xc)) OW.dparams = true)
@@ -919,6 +919,28 @@ Section OWH.
         * intros R. rewrite runs_d in R. destruct (F2 R) as [L | (L & b & Lc)]; [ left; rewrite <- L; apply Kd; sd | right ].
           split; [ | exists b; rewrite <- Lc; apply Kd; sd ]. rewrite <- L.
           destruct (Z.eq_dec k k0) as [-> | Nk]; [ exact (HTm R) | apply Kd; sd ].
+  Qed.
+
+  Theorem obj_w_holeP : forall bm,
+    (forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol ge id = Some b ->
+       forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+    (OW.surf_obj_ok ge pool m -> OW.cls_surf_at ge pool m m -> OW.surf_obj_ok ge pool m') ->
+    (forall mv, OW.cls_surf_at ge pool m mv -> OW.cls_surf_at ge pool m' mv) ->
+    (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
+    (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
+       Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
+       forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+    (forall la rs, Genv.find_symbol ge object_list_processor._gObjectListArray = Some la ->
+       OW.rings m pool la = Some rs -> In k0 (concat rs)) ->
+    (* FLG (2026-12-25): oFlags is not in SPW *)
+    (OW.flg_at ge pool m k0 -> OW.flg_at ge pool m' k0) ->
+    (* 2026-12-28 (P14): nor oTimer, which obj_w reads of a water splash *)
+    (OW.runs ge pool m k0 OW.WSPL = true ->
+       Mem.load Mint32 m' pool (k0 * OW.OSZ + OW.O_TIMER) = Mem.load Mint32 m pool (k0 * OW.OSZ + OW.O_TIMER)) ->
+    OW.obj_w ge bm m -> OW.obj_w ge bm m'.
+  Proof.
+    intros bm K KS KS2. exact (obj_w_holeM bm K KS (KS2 m)).
   Qed.
 End OWH.
 
