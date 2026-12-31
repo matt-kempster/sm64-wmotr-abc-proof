@@ -5,8 +5,8 @@ From SM64.Generated Require object_list_processor behavior_data behavior_script 
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 SpawnInit WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRing LidReal ObjStep ObjLoop ClearKeep BhvStep SlotUpd FpuFloor FpuValue SurfXf SurfTov SurfObj SurfRel BoxLoad BoxHold BoxNat HoldTer TurnRow.
-From SM64.Proofs.WMotRRequiresA Require WpKit SurfLeaves LidHold LidStep LidUpd LidPlace BoxUpd BoxAct2 BoxLoop RedRoom NvTab.
-From SM64.Proofs.WMotRRequiresA.Unwired Require BoxTurn BoxPi BoxSplit BoxKeep BoxHole BoxOwn BoxHit BoxLoadRow LidLoad LoadKeep LoadNv.
+From SM64.Proofs.WMotRRequiresA Require WpKit SurfLeaves LidHold LidStep LidUpd LidPlace NativeVals SpawnNv BoxUpd BoxAct2 BoxLoop RedRoom NvTab.
+From SM64.Proofs.WMotRRequiresA.Unwired Require TurnWalk BoxTurn BoxPi BoxSplit BoxKeep BoxHole BoxOwn BoxHit BoxLoadRow LidLoad LoadKeep.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
@@ -17,26 +17,6 @@ Module SL := surface_load.
 Module BA := behavior_actions.
 Import SurfXf.
 
-(* what the box stores before the load; its new values, from the whole native's *)
-Definition PS (d : Z) : Prop := BoxAct2.Psc d \/ BoxAct2.P2 d.
-Lemma nv_pre : forall P pool oo R ms mm m', BhvStep.nvB P ms m' -> BhvStep.pback mm m' -> Mem.valid_block ms pool -> fr (BoxUpd.Rg pool oo PS) ms mm -> fr R mm m' ->
-  (forall i, PS (i - oo) -> R pool i -> oo + 2 <= i < oo + 4) -> BoxHit.NF pool oo ms mm -> BhvStep.nvB P ms mm.
-Proof.
-  intros P pool oo R ms mm m' (B & N) B1 Vp (L1 & U1) (L2 & U2) HR HN.
-  assert (PM : BhvStep.pback ms mm).
-  { intros b i k p V. rewrite <- (B b i k p V). symmetry. apply B1. exact (Plt_Ple_trans _ _ _ V L1). }
-  split; [ exact PM | ]. intros b i V Rd D. pose proof (proj1 (PM b i Cur Readable V) Rd) as Rs. assert (Vm : Mem.valid_block mm b) by exact (Plt_Ple_trans _ _ _ V L1).
-  assert (Q : b = pool /\ PS (i - oo)).
-  { destruct (peq b pool) as [E | E].
-    - split; [ exact E | ]. assert (C : PS (i - oo) \/ ~ PS (i - oo)) by (unfold PS, BoxAct2.Psc, BoxAct2.P2, BoxAct2.Ph, BoxAct2.Pvs; lia).
-      destruct C as [K | K]; [ exact K | ]. exfalso. apply D. apply (Mem.unchanged_on_contents _ _ _ U1); [ | exact Rs ]. split; [ exact V | intros (_ & K'); exact (K K') ].
-    - exfalso. apply D. apply (Mem.unchanged_on_contents _ _ _ U1); [ | exact Rs ]. split; [ exact V | intros (K' & _); exact (E K') ]. }
-  destruct Q as (-> & Q). assert (C : oo + 2 <= i < oo + 4 \/ ~ oo + 2 <= i < oo + 4) by lia. destruct C as [C | C].
-  - destruct (HN i C Rs) as (_ & [K | K]); [ destruct (D K) | ]. destruct (ZMap.get i (Mem.mem_contents mm) !! pool); [ exact I | exact I | destruct K ].
-  - assert (E : ZMap.get i (Mem.mem_contents m') !! pool = ZMap.get i (Mem.mem_contents mm) !! pool).
-    { apply (Mem.unchanged_on_contents _ _ _ U2); [ split; [ exact Vm | intros K; exact (C (HR i Q K)) ] | exact Rd ]. }
-    rewrite <- E in D |- *. apply N; [ exact V | exact (proj2 (B pool i Cur Readable V) Rs) | exact D ].
-Qed.
 Lemma ty512 : In (Int.unsigned (Int.repr 512)) wmotr_interact_types /\ Int.unsigned (Int.repr 512) <> INTERACT_POLE /\ Int.unsigned (Int.repr 512) <> INTERACT_CANNON_BASE /\ Int.unsigned (Int.repr 512) <> INTERACT_TEXT.
 Proof. split; [ vm_compute; tauto | repeat split; vm_compute; discriminate ]. Qed.
 Lemma fl_msk : forall f, Int.and f (Int.repr 2582) = Int.zero -> Int.and f (OW.msk OW.BOXS) = Int.zero.
@@ -50,6 +30,9 @@ Proof.
   - destruct T as [T | T]; [ left; exact T | right; exists (Int.repr 512); exact (conj T ty512) ].
   - right. exists f. exact (conj F1 (fl_msk f F2)).
 Qed.
+
+Lemma pre_chk : NvTab.nyc NvTab.gsv (NvTab.vt_of NvTab.vt0 NativeVals.nat_tab) true true BoxHit.f_pre = true.
+Proof. vm_compute. reflexivity. Qed.
 
 Section S.
 Variable lp : Clight.program.
@@ -70,6 +53,24 @@ Hypothesis HM : LoadKeep.holeM.
 Notation XK k0 m0 := (ObjStep.XN lp (ObjStep.XT lp bm ObjLoop.ter_ls m0) (ObjLoop.head_v la 9) pool k0).
 Notation JT bco bcc k0 m0 st0 := (BoxTurn.JT lp bm bc oc0 SafeB bco pool bcc k0 m0 st0 (XK k0 m0)).
 
+(* BoxKeep.nat_nv for the part of action 2 before the load *)
+Lemma pre_nv : forall bco bcc k0 m0 st0, Genv.find_symbol G behavior_script._gCurrentObject = Some bco -> Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> v_s st0 = OW.BOXS ->
+  forall m t m1 vr, JT bco bcc k0 m0 st0 m -> eval_funcall function_entry2 G m (Internal BoxHit.f_pre) [] t m1 vr -> BhvStep.nvB (NvTab.PVr lp m) m m1.
+Proof using All.
+  intros bco bcc k0 m0 st0 Hco Hcc E0 m t m1 vr (L & C & g & HG & U & N) Hev.
+  set (sg := {| v_s := behavior_data._bhvSparkle; v_i := v_i st0; v_k := nil |}).
+  assert (Gn : existsb (Pos.eqb (v_s sg)) BhvStep.sp_scripts = false) by (vm_compute; reflexivity).
+  assert (HI : ObjInv.INVk lp bm bc oc0 SafeB bco pool (k0 * OW.OSZ) bcc st0 (Mem.nextblock g) (XK k0 m0) sg m).
+  { split; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | split; [ exact C | split; [ | split ] ] ].
+    - intros (E & _). vm_compute in E. discriminate E.
+    - intros _. split; [ exact (fun H => H) | intros A B; exfalso; exact (Nat.lt_irrefl _ (Nat.le_lt_trans _ _ _ A B)) ].
+    - exists g. split; [ left; split; [ intros E; rewrite E0 in E; discriminate E | exact HG ] | exact (conj (Ple_refl _) (conj U N)) ]. }
+  pose proof (NativeVals.inv_lc lp bm bc oc0 SafeB (TurnWalk.scr_s lp SafeB Hsyms) (NvTab.gsv_safe lp SafeB Hsyms) bco pool (k0 * OW.OSZ) bcc st0 _ (XK k0 m0) Hco Hp Hcc m sg HI Gn) as (Q1 & Q2).
+  apply (NvTab.nvB_all lp m m1 SafeB Q1). intros S HS.
+  pose proof (NvTab.tab_sound lp H12 S NvTab.gsv (proj1 HS) NativeVals.nat_tab NvTab.vt0 (NvTab.vt0_good lp H12 Hsq S) NativeVals.nat_tab_ok) as T.
+  apply SpawnNv.NI_nvB. exact (proj1 (NvTab.nyc_body lp S NvTab.gsv (proj1 HS) BoxHit.f_pre _ true true pre_chk T m m [] t m1 vr Hev (fun E => ltac:(discriminate E)) (Q2 S HS) (SpawnNv.NI_refl S m))).
+Qed.
+
 Section C.
 Variables (bco bcc PB BB fl bpg gol : block) (no so : ptrofs) (bnp bsp bna bsa bdp : block) (k0 : Z) (rs : list (list Z)) (x y z : Z) (m0 : mem) (t0 : Z).
 Hypothesis CT : BoxPi.CTX lp pool la bco bcc PB BB fl bpg gol no so bnp bsp bna bsa bdp k0 rs x y z m0 2 t0.
@@ -80,7 +81,7 @@ Notation RG := (BoxUpd.Rg pool oo).
 (* act_2 up to its load: the store half's facts, at a state LS *)
 Lemma act2_ls : forall m t1 m1 vr1 ms, BoxPi.PI lp pool la bco PB BB fl gol no so bnp bsp bna bsa bdp k0 rs x y z m0 2 t0 8 m -> fr (BoxHold.Ow pool bcc k0) m0 m ->
   fr (RG BoxAct2.Psc) m ms -> SurfTov.scales pool oo ms 2 -> eval_funcall function_entry2 G ms (Internal BA.f_exclamation_box_act_2) [] t1 m1 vr1 ->
-  exists mm a', BoxAct2.ldrun G mm m1 /\ fr (RG BoxAct2.P2) ms mm /\ BoxHit.tkb pool oo (Int.repr 512) ms mm /\ BoxHit.NF pool oo ms mm /\ LSx mm
+  exists mm a', (exists t2 vr2, eval_funcall function_entry2 G ms (Internal BoxHit.f_pre) [] t2 mm vr2) /\ BoxAct2.ldrun G mm m1 /\ fr (RG BoxAct2.P2) ms mm /\ BoxHit.tkb pool oo (Int.repr 512) ms mm /\ LSx mm
     /\ Mem.load Mint32 mm pool (oo + 332) = Some (Vint (Int.repr a')) /\ 0 <= a' <= 5.
 Proof using All.
   intros m t1 m1 vr1 ms HPI Fr0 R SC Ev. pose proof CT as CT'. destruct CT' as [c_p c_l c_co c_cc c_f c_b c_gl c_bb c_Gl c_np c_sp c_na c_sa c_dp c_ly c_k c_r c_i c_v c_pv c_xyz (_ & c_t)].
@@ -109,10 +110,10 @@ Proof using All.
   destruct J as (lo & hi & J & Ey).
   destruct (BoxHit.act2_ty G (LidReal.Hcs lp H12) pool bco oo c_co Hoo Nbp ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
     ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) (fun id co Hc => SymbolicLinking.linkorder_comp_env_extends lp object_helpers.prog id co (linked12_LO_object_helpers lp H12) Hc) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
-    ms t1 m1 vr1 t0 y lo hi c_t J HB Ev) as (mm & a' & LR & F & Jm & T & N & Ha).
+    ms t1 m1 vr1 t0 y lo hi c_t J HB Ev) as (mm & a' & E1 & LR & F & Jm & T & _ & Ha).
   assert (Jm' : BoxAct2.bcs pool bco oo mm a' t0 y y y).
   { destruct (Z.eqb_spec t0 0) as [E | N0]; [ exact Jm | destruct (Ey N0) as (-> & ->); exact Jm ]. }
-  clear Jm Ey J. exists mm, a'. split; [ exact LR | split; [ exact F | split; [ exact T | split; [ exact N | split; [ | split; [ exact (BoxAct2.j_a _ _ _ _ _ _ _ _ _ Jm') | lia ] ] ] ] ] ].
+  clear Jm Ey J. exists mm, a'. split; [ exact E1 | split; [ exact LR | split; [ exact F | split; [ exact T | split; [ | split; [ exact (BoxAct2.j_a _ _ _ _ _ _ _ _ _ Jm') | lia ] ] ] ] ] ].
   assert (F2 : fr (RG (fun d => BoxAct2.Psc d \/ BoxAct2.P2 d)) m mm).
   { eapply fr_trans; [ refine (fr_impl _ _ _ _ _ R) | refine (fr_impl _ _ _ _ _ F) ]; intros b i _ (E & D); split; auto. }
   destruct (BoxLoad.bld_rg lp pool PB Hp c_Gl no so bnp bsp bna bsa bdp c_np c_sp c_na c_sa c_dp k0 _ m mm GV F2 BL) as (LDm & _).
@@ -166,28 +167,17 @@ Proof using All.
     m 2 t m1 vr Lc A1 ltac:(lia) TB Vbt Ev) as (ms & fn & t2 & vr2 & t1 & vr1 & Es & R & SC & An & Er).
   cbn [Z.to_nat Pos.to_nat Pos.iter_op Nat.add BoxLoop.acts nth_error] in An. injection An as <-.
   assert (Vp : Mem.valid_block m pool) by exact (Plt_Ple_trans _ _ _ (c_v _ _ Hp) Q1).
-  assert (N2 : BhvStep.nvB (NvTab.PVr lp m) m m1).
-  { destruct (SymbolicLinking.linkorder_resolves_funct lp BA.prog BA._bhv_exclamation_box_loop BA.f_bhv_exclamation_box_loop (linked12_LO_beh lp H12) ltac:(vm_compute; reflexivity)) as (bn & Sn & Fn).
-    refine (BoxKeep.nat_nv lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 c_co c_cc c_k E0 m BA._bhv_exclamation_box_loop bn _ [] t m1 vr J _ Sn Fn Ev). vm_compute. reflexivity. }
-  destruct (act2_ls bco bcc PB BB fl bpg gol no so bnp bsp bna bsa bdp k0 rs x y z m0 t0 CT m t1 m1 vr1 ms HPI Fr0 R SC Er) as (mm & a' & (bf & fd & t3 & vr3 & Sf & Ff & Ev3) & F & T & N & HL & La & Ha).
-  pose proof (LoadNv.load_pb lp H12 Hsq bf fd mm m1 t3 vr3 Sf Ff Ev3) as B.
-  pose proof Ev3 as Ev4. rewrite (LoadNv.fd_eq lp H12 Hsq bf fd mm m1 t3 vr3 Sf Ff Ev3) in Ev4.
-  destruct (BoxLoadRow.box_loaded lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc pool la Hp Hl HM bco bcc PB BB no so bnp bsp bna bsa bdp k0 rs x y z m0 c_co c_cc c_bb c_Gl c_np c_sp c_na c_sa c_dp c_k c_r c_i c_v c_pv c_xyz c_ly
-    T0 Sep mm t3 m1 vr3 HL Ev4) as (lo & n & n' & a & b' & c & Y & _ & _ & _ & _ & _ & _ & _ & _ & _ & Gr & _).
+  assert (Js : JT bco bcc k0 m0 st0 ms).
+  { destruct (SymbolicLinking.linkorder_resolves_funct lp object_helpers.prog object_helpers._cur_obj_scale object_helpers.f_cur_obj_scale (linked12_LO_object_helpers lp H12) ltac:(vm_compute; reflexivity)) as (bn & Sn & Fn).
+    pose proof (BoxKeep.nat_nv lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 c_co c_cc c_k E0 m object_helpers._cur_obj_scale bn _ _ t2 ms vr2 J ltac:(vm_compute; reflexivity) Sn Fn Es) as NV.
+    refine (BoxOwn.own_row lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 rs c_co c_cc c_k c_r c_i I0 E0 m ms J _ NV (BoxUpd.cur_fr pool bco oo Nbp _ _ _ R Lc) _).
+    - refine (fr_impl _ _ _ _ _ R). intros b q _ (E & D). split; [ exact E | unfold BoxAct2.Psc, BoxKeep.Po in *; lia ].
+    - exists 2. split; [ | lia ]. refine (BoxUpd.ld_fr pool oo _ _ _ _ _ _ R _ A1). cbn [size_chunk]. unfold BoxAct2.Psc. intros. lia. }
+  destruct (act2_ls bco bcc PB BB fl bpg gol no so bnp bsp bna bsa bdp k0 rs x y z m0 t0 CT m t1 m1 vr1 ms HPI Fr0 R SC Er) as (mm & a' & (t4 & vr4 & Ep) & (bf & fd & t3 & vr3 & Sf & Ff & Ev3) & F & T & HL & La & Ha).
   assert (Jm : JT bco bcc k0 m0 st0 mm).
-  { assert (F2 : fr (BoxUpd.Rg pool oo PS) m mm).
-    { eapply fr_trans; [ refine (fr_impl _ _ _ _ _ R) | refine (fr_impl _ _ _ _ _ F) ]; intros b i _ (E & D); (split; [ exact E | ]); [ left | right ]; exact D. }
-    assert (Sm : forall d, d = 304 \/ d = 140 -> Mem.load Mint32 ms pool (oo + d) = Mem.load Mint32 m pool (oo + d)).
-    { intros d Hd. apply (fr_load _ _ _ _ _ _ R Vp). intros i Hi (_ & D). cbn [size_chunk] in Hi. unfold BoxAct2.Psc in D. lia. }
-    assert (Ty : BoxHole.tyk m mm pool oo).
-    { pose proof (tkb_tyk _ _ _ _ T) as Q. unfold BoxHole.tyk in *. rewrite <- (Sm O_INTERACT_TYPE (or_introl eq_refl)), <- (Sm OW.O_OFLAGS (or_intror eq_refl)). exact Q. }
-    assert (N3 : BoxHit.NF pool oo m mm).
-    { refine (BoxHit.nf_t pool oo _ _ _ (BoxHit.nf_fr pool oo BoxAct2.Psc _ _ Vp R _) N). unfold BoxAct2.Psc. intros. lia. }
-    refine (BoxOwn.own_w lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 rs c_co c_cc c_k c_r c_i I0 E0 m mm J _ _
-      (BoxLoadRow.s_co _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL) (ex_intro _ a' (conj La Ha)) Ty).
-    - refine (fr_impl _ _ _ _ _ F2). intros b q _ (E & D). split; [ exact E | unfold PS, BoxAct2.Psc, BoxAct2.P2, BoxAct2.Ph, BoxAct2.Pvs, BoxHole.Hole in *; lia ].
-    - refine (nv_pre _ pool oo _ m mm m1 N2 B Vp F2 (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) _ N3).
-      intros i D Q. eapply BoxLoadRow.fr_pool in Q; [ | eassumption .. ]. fold oo in Q. unfold PS, BoxAct2.Psc, BoxAct2.P2, BoxAct2.Ph, BoxAct2.Pvs in D. lia. }
+  { refine (BoxOwn.own_w lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 rs c_co c_cc c_k c_r c_i I0 E0 ms mm Js _ (pre_nv bco bcc k0 m0 st0 c_co c_cc E0 ms t4 mm vr4 Js Ep)
+      (BoxLoadRow.s_co _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL) (ex_intro _ a' (conj La Ha)) (tkb_tyk _ _ _ _ T)).
+    refine (fr_impl _ _ _ _ _ F). intros b q _ (E & D). split; [ exact E | unfold BoxAct2.P2, BoxAct2.Ph, BoxAct2.Pvs, BoxHole.Hole in *; lia ]. }
   exact (BoxLoadRow.load_jt lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc pool la Hp Hl HM bco bcc PB BB no so bnp bsp bna bsa bdp k0 rs x y z m0 c_co c_cc c_bb c_Gl c_np c_sp c_na c_sa c_dp c_k c_r c_i c_v c_pv c_xyz c_ly
     st0 I0 E0 Sep Bf P0 T0 Bd bf fd mm t3 m1 vr3 Sf Ff HL Jm Ev3).
 Qed.

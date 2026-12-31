@@ -25,6 +25,48 @@ Ltac orr := match goal with
 Ltac g2 := repeat (first [ stp | progress (unfold vK at 1; evs) | gl | ldk | orr | ldu | fop | (split; [ reflexivity | ]) | stk2 | progress anyv | apply cond_any | glu | unk | sany ]; rewrite ?add_repr; cbn [Z.add]; evs).
 (* the same, keeping conditions *)
 Ltac g3 := repeat (first [ stp | progress (unfold vK at 1; evs) | gl | ldk | fop | (split; [ reflexivity | ]) | stk2 ]; rewrite ?add_repr; cbn [Z.add]; evs).
+(* act_2 up to its last call, the load *)
+Definition f_pre : function := Eval cbn [BA.f_exclamation_box_act_2 fn_return fn_callconv fn_params fn_vars fn_temps fn_body] in
+  let f := BA.f_exclamation_box_act_2 in
+  {| fn_return := fn_return f; fn_callconv := fn_callconv f; fn_params := fn_params f; fn_vars := fn_vars f; fn_temps := fn_temps f;
+     fn_body := match fn_body f with Ssequence a (Ssequence b (Ssequence c _)) => Ssequence a (Ssequence b (Ssequence c Sskip)) | s => s end |}.
+Definition ptl2 : statement := match fn_body f_pre with Ssequence _ (Ssequence _ c) => c | s => s end.
+Fixpoint nbk (s : statement) : bool :=
+  match s with Sskip | Sassign _ _ | Sset _ _ | Scall _ _ _ | Sbuiltin _ _ _ _ => true | Ssequence a b => nbk a && nbk b | Sifthenelse _ a b => nbk a && nbk b | _ => false end.
+Lemma nbk_ok : forall g e le m s t le' m' o, exec_stmt function_entry2 g e le m s t le' m' o -> nbk s = true -> o = Out_normal.
+Proof.
+  intros g e. induction 1; cbn [nbk]; intros N; try reflexivity; try discriminate N.
+  - apply andb_prop in N as (_ & N). exact (IHexec_stmt2 N).
+  - apply andb_prop in N as (N & _). exact (IHexec_stmt N).
+  - apply andb_prop in N as (N1 & N2). apply IHexec_stmt. destruct b; assumption.
+Qed.
+Lemma pre_split : forall g m t m' vr, eval_funcall function_entry2 g m (Internal BA.f_exclamation_box_act_2) [] t m' vr ->
+  exists mm t1 vr1, eval_funcall function_entry2 g m (Internal f_pre) [] t1 mm vr1 /\ BoxAct2.ldrun g mm m'.
+Proof.
+  intros g m t m' vr H. inv H. match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => pose proof He as En; inv He end.
+  match goal with Hx : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => rename Hx into X end.
+  match goal with Hx : alloc_variables _ _ _ _ _ _ |- _ => inv Hx end.
+  match goal with Hx : Mem.free_list _ _ = _ |- _ => cbn in Hx; injection Hx as -> end.
+  assert (Xb : exists a b c, fn_body BA.f_exclamation_box_act_2 = Ssequence a (Ssequence b (Ssequence c (Scall None (Evar BA._load_object_collision_model (Tfunction nil tvoid cc_default)) [])))
+    /\ fn_body f_pre = Ssequence a (Ssequence b (Ssequence c Sskip)) /\ nbk a = true /\ nbk b = true /\ nbk c = true).
+  { eexists. eexists. eexists. split; [ reflexivity | split; [ reflexivity | repeat split; vm_compute; reflexivity ] ]. }
+  destruct Xb as (a & b & c & Ea & Ep & Na & Nb & Nc). rewrite Ea in X.
+  inv X; [ | match goal with X1 : exec_stmt _ _ _ _ _ a _ _ _ _, N : _ <> Out_normal |- _ => destruct (N (nbk_ok _ _ _ _ _ _ _ _ _ X1 Na)) end ].
+  match goal with X1 : exec_stmt _ _ _ _ _ (Ssequence b _) _ _ _ _ |- _ => inv X1 end; [ | match goal with X1 : exec_stmt _ _ _ _ _ b _ _ _ _, N : _ <> Out_normal |- _ => destruct (N (nbk_ok _ _ _ _ _ _ _ _ _ X1 Nb)) end ].
+  match goal with X1 : exec_stmt _ _ _ _ _ (Ssequence c _) _ _ _ _ |- _ => inv X1 end; [ | match goal with X1 : exec_stmt _ _ _ _ _ c _ _ _ _, N : _ <> Out_normal |- _ => destruct (N (nbk_ok _ _ _ _ _ _ _ _ _ X1 Nc)) end ].
+  match goal with X1 : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _ |- _ => inv X1 end.
+  match goal with Q : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv Q end.
+  match goal with Q : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv Q end; [ match goal with Q : empty_env ! _ = Some _ |- _ => unfold empty_env in Q; rewrite PTree.gempty in Q; discriminate Q end | ].
+  match goal with Q : deref_loc _ _ _ _ _ _ |- _ => inv Q end; try match goal with Q : access_mode _ = _ |- _ => discriminate Q end.
+  match goal with Q : eval_exprlist _ _ _ _ [] _ _ |- _ => inv Q end.
+  do 3 eexists. split; [ | eexists; eexists; eexists; eexists; split; [ eassumption | split; [ eassumption | eassumption ] ] ].
+  eapply eval_funcall_internal with (e := empty_env) (le1 := le1) (m1 := m1) (out := Out_normal).
+  - constructor; [ exact H | exact H0 | exact H4 | constructor | exact H7 ].
+  - rewrite Ep. eapply exec_Sseq_1; [ eassumption | eapply exec_Sseq_1; [ eassumption | eapply exec_Sseq_1; [ eassumption | constructor ] ] ].
+  - reflexivity.
+  - reflexivity.
+Qed.
+
 Section B.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
@@ -118,8 +160,8 @@ Lemma fr_pn : forall (P : Z -> Prop) m m1 m2, (forall d, P d -> Pn d) -> fr (RG 
 Proof. intros P m m1 m2 S F1 F2. eapply fr_trans; [ exact F1 | refine (fr_impl _ _ _ _ _ F2) ]. intros b i _ (E & K). exact (conj E (S _ K)). Qed.
 Hypothesis Fhit : is_fn ge OH._obj_set_hitbox OH.f_obj_set_hitbox.
 Hypothesis Fatk : is_fn ge OH._cur_obj_was_attacked_or_ground_pounded OH.f_cur_obj_was_attacked_or_ground_pounded.
-Notation ldrun := (ldrun ge).
-Notation tl2 := BoxAct2.tl2.
+Notation ldrun := (@eq mem).
+Notation tl2 := ptl2.
 Notation hbx := (hbx ge Ob).
 Definition Rq (m m' : mem) (t H lo hi : Z) : Prop := exists mm a', ldrun mm m' /\ fr (RG Pq) m mm /\ bcs mm a' t H lo hi
   /\ (a' = 2 \/ a' = 3 /\ cl mm Ob (oo + 176) 0 30 /\ cl mm Ob (oo + 228) (-8) 0).
@@ -135,7 +177,7 @@ Lemma tl2_ty : forall m mk t H lo hi L, bcs mk 2 t H lo hi -> fr (RG Pq) m mk ->
   wp ge empty_env tl2 (retQ tvoid (fun _ m' => Rq m m' t H lo hi)) L mk.
 Proof.
   intros m mk t H lo hi L J F. assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
-  pose proof (j_cur _ _ _ _ _ _ _ _ _ J) as Lc. unfold BoxAct2.tl2, BA.f_exclamation_box_act_2; cbn [fn_body].
+  pose proof (j_cur _ _ _ _ _ _ _ _ _ J) as Lc. unfold ptl2, f_pre; cbn [fn_body].
   forget. set (Post := retQ tvoid _). g3. callee Fatk m1 EV1. pose proof (atk_run _ _ _ _ Lc EV1) as F1.
   pose proof (bcs_fr Pin _ _ _ _ _ _ _ F1 ltac:(unfold Pin; intros; lia) J) as J1.
   pose proof (fr_pq Pin _ _ _ ltac:(unfold Pq, Pin; intros; lia) F F1) as F'. clear EV1 J F F1 Lc. evs. stp. apply cond_any.
@@ -143,20 +185,20 @@ Proof.
     pose proof (bcs_fr Ptg _ _ _ _ _ _ _ F2 ltac:(unfold Ptg; intros; lia) J1) as J2.
     pose proof (fr_pq Ptg _ _ _ ltac:(unfold Pq, Ptg; intros; lia) F' F2) as F. clear EV2 J1 F' F2 Lc. evs.
     destruct J2 as [Lc La Lt (f & Lf & Ef) (y & Ly & By) (h & Lh & Bh) (j & Lj & Ej)]. g3.
-    intros vl ml (bl & fdl & tl & Q1 & Q2 & EVl). unfold Post; evs. eexists; exists 3. split; [ exists bl, fdl, tl, vl; exact (conj Q1 (conj Q2 EVl)) | split; [ eassumption | split ] ].
+    unfold Post; evs. eexists; exists 3. split; [ reflexivity | split; [ eassumption | split ] ].
     + constructor; [ assumption | kept | kept | exists f; split; [ kept | exact Ef ] | exists y; split; [ kept | exact By ] | exists h; split; [ kept | exact Bh ] | exists j; split; [ kept | exact Ej ] ].
     + right. split; [ reflexivity | split; eexists; (split; [ kept | first [ exact f30 | exact fm8 ] ]) ].
-  - g3. intros vl ml (bl & fdl & tl & Q1 & Q2 & EVl). unfold Post; evs. exists m1, 2. split; [ exists bl, fdl, tl, vl; exact (conj Q1 (conj Q2 EVl)) | auto ].
+  - g3. unfold Post; evs. exists m1, 2. split; [ reflexivity | auto ].
 Qed.
 Definition hb5 (m : mem) : Prop := exists bh, Genv.find_symbol ge BA._sExclamationBoxHitbox = Some bh /\ bh <> Ob /\ Mem.load Mint32 m bh 0 = Some (Vint (Int.repr 512)).
-Theorem act2_ty : forall m t0 m' vr t H lo hi, 0 <= t <= Int.max_signed -> bcs m 2 t H lo hi -> hb5 m ->
-  eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_2) [] t0 m' vr ->
+Theorem pre_ty : forall m t0 m' vr t H lo hi, 0 <= t <= Int.max_signed -> bcs m 2 t H lo hi -> hb5 m ->
+  eval_funcall function_entry2 ge m (Internal f_pre) [] t0 m' vr ->
   exists mm a', ldrun mm m' /\ fr (RG P2) m mm /\ bcs mm a' t H (if t =? 0 then H else lo) (if t =? 0 then H else hi) /\ tkb (Int.repr 512) m mm /\ NF m mm
     /\ (a' = 2 \/ a' = 3 /\ cl mm Ob (oo + 176) 0 30 /\ cl mm Ob (oo + 228) (-8) 0).
 Proof.
   intros m t0 m' vr t H lo hi Ht J (bh & Sbh & Nbh & Li) Ev. set (i0 := Int.repr 512) in *. assert (Ei : Int.and i0 (Int.repr 2052) = Int.zero) by (vm_compute; reflexivity). pose proof (fr_refl (RG Pn) m) as F.
   assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
-  pose proof (j_cur _ _ _ _ _ _ _ _ _ J) as Lc. fstart BA.f_exclamation_box_act_2.
+  pose proof (j_cur _ _ _ _ _ _ _ _ _ J) as Lc. fstart f_pre.
   match goal with |- wp _ _ (Ssequence ?a (Ssequence ?b ?c)) _ _ _ => change c with tl2 end.
   g2. callee Fhit m1 EV1. destruct (hit_run _ _ _ _ _ i0 Lc (j_fl _ _ _ _ _ _ _ _ _ J) Nbh Li Ei (j_it _ _ _ _ _ _ _ _ _ J) EV1) as (F1 & S1 & I1).
   assert (J1 : bcs m1 2 t H lo hi).
@@ -203,5 +245,14 @@ Proof.
     subst Post. intros o L2 m3 Q. unfold retQ in *. cbn beta in *.
     pose proof (rq_rn m1 m1 m3 t H lo hi (ld_vb _ _ _ _ _ La) F' (nf_fr (fun _ => False) _ _ (ld_vb _ _ _ _ _ La) (fr_refl _ m1) (fun d Q => False_ind _ Q))) as Z1.
     destruct o as [ | | | [[v tv]|] ]; first [ exact I | exact (Z1 Q) | destruct v; cbn [cst tvoid] in Q |- *; intros; apply Z1; eapply Q; eassumption ].
+Qed.
+Theorem act2_ty : forall m t0 m' vr t H lo hi, 0 <= t <= Int.max_signed -> bcs m 2 t H lo hi -> hb5 m ->
+  eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_2) [] t0 m' vr ->
+  exists mm a', (exists t1 vr1, eval_funcall function_entry2 ge m (Internal f_pre) [] t1 mm vr1) /\ BoxAct2.ldrun ge mm m' /\ fr (RG P2) m mm
+    /\ bcs mm a' t H (if t =? 0 then H else lo) (if t =? 0 then H else hi) /\ tkb (Int.repr 512) m mm /\ NF m mm
+    /\ (a' = 2 \/ a' = 3 /\ cl mm Ob (oo + 176) 0 30 /\ cl mm Ob (oo + 228) (-8) 0).
+Proof.
+  intros m t0 m' vr t H lo hi Ht J Hb Ev. destruct (pre_split _ _ _ _ _ Ev) as (mm & t1 & vr1 & E1 & L).
+  destruct (pre_ty m t1 mm vr1 t H lo hi Ht J Hb E1) as (m2 & a' & -> & Q). exists mm, a'. exact (conj (ex_intro _ t1 (ex_intro _ vr1 E1)) (conj L Q)).
 Qed.
 End B.
