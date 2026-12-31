@@ -80,3 +80,169 @@ Definition SLr : list ident := sl_of PG RR.
 Definition FL4 : list ident := filter (fun x => negb (Pos.eqb x PR.__g__3 || Pos.eqb x PR._t'6)) ALLT.
 Eval vm_compute in (map (fun n => chk WG PG NG SP1 T1 [] FLr [] SLr false (part n)) [0;1;2;3;4;5;6;7;8]%nat, map (fun n => nb (part n)) [0;1;2;3;4;5;6;7;8]%nat,
   chk WG PG NG [] T1 [] FL4 [] [PR._t'6] false (part 8), mem_id PR.__g__3 FLr, mem_id PR._t'6 FLr, length SLr).
+
+Section REN.
+  Variable lp : Clight.program.
+  Notation ge := (lp_ge lp).
+  Hypothesis Hcs : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Hypothesis Hcm : forall id co, (prog_comp_env memory.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Hypothesis Hcp : forall id co, (prog_comp_env PR.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Hypothesis Hbd : forall g f, In (g, f) BD -> exists b, Genv.find_symbol ge g = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f).
+  Hypothesis Hex : forall g, In g own -> exists b, Genv.find_symbol ge g = Some b.
+  Variables (pb : block) (pa N : Z).
+  Hypothesis Hr : 0 <= pa /\ 0 <= N /\ pa + 16 + N <= 4294967295.
+  Hypothesis Npa : forall g, In g (own ++ WG ++ PG ++ NG) -> Genv.find_symbol ge g <> Some pb.
+  Variable m0 : mem.
+  Hypothesis Hglob : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b.
+  Hypothesis Vp : Mem.valid_block m0 pb.
+  Hypothesis HresT : forall i q, In (i, q) T -> exists bi, Genv.find_symbol ge i = Some bi /\ Genv.find_funct ge (Vptr bi Ptrofs.zero) = Some (Internal (r_f q)).
+  Notation ptr z := (Vptr pb (Ptrofs.repr z)).
+  Notation JC := (JC lp pb pa N).
+  Notation SR := (SR lp pb pa N).
+  Notation KP := (KP lp pb pa N).
+  Notation IV J := (Inv lp WP PG NG m0 J).
+  Notation RL J := (Rel lp WP WG PG NG m0 SR J).
+  Lemma Np : forall g, In g own -> Genv.find_symbol ge g <> Some pb.
+  Proof. intros g I. apply Npa. apply in_or_app. left. exact I. Qed.
+  Lemma vm : forall J m b, IV J m -> Mem.valid_block m0 b -> Mem.valid_block m b.
+  Proof. intros J m b I V. exact (Plt_Ple_trans _ _ _ V (i_nb _ _ _ _ _ _ _ I)). Qed.
+  Lemma own_ng : disj own (WG ++ PG ++ NG) = true. Proof. vm_compute. reflexivity. Qed.
+  Lemma nSR : forall g b z, In g (WG ++ PG ++ NG) -> Genv.find_symbol ge g = Some b -> ~ SR b z.
+  Proof.
+    intros g b z G S [ (-> & _) | [ Q | Q ] ]; [ exact (Npa g (in_or_app _ _ _ (or_intror G)) S) | | ];
+      [ exact (disj_ne lp own _ _ _ _ own_ng ltac:(right; left; reflexivity) G Q S) | exact (disj_ne lp own _ _ _ _ own_ng ltac:(right; right; left; reflexivity) G Q S) ].
+  Qed.
+  (* a change of the labels' bytes only *)
+  Lemma sr_rel : forall (J J' : mem -> Prop) m m', IV J m -> J' m' -> Mem.unchanged_on (KP m) m m' -> RL J' m m'.
+  Proof.
+    intros J J' m m' I Hj U. split.
+    - constructor; [ exact (Ple_trans _ _ _ (i_nb _ _ _ _ _ _ _ I) (Mem.unchanged_on_nextblock _ _ _ U)) | | | exact Hj ].
+      + intros g b G S. destruct (i_pg _ _ _ _ _ _ _ I g b G S) as (v & L & Sv). exists v. split; [ | exact Sv ].
+        apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact L ]. intros i _. split; [ exact (vm _ _ _ I (Hglob _ _ S)) | ].
+        exact (nSR g b i (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_introl G)))) S).
+      + intros g b v G S L. apply (i_ng _ _ _ _ _ _ _ I g b v G S). rewrite <- L. symmetry. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U); [ exact (vm _ _ _ I (Hglob _ _ S)) | ].
+        intros i _. split; [ exact (vm _ _ _ I (Hglob _ _ S)) | ]. exact (nSR g b i (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_intror G)))) S).
+    - eapply Mem.unchanged_on_implies; [ exact U | ]. intros b z (V & _ & Ns) _. split; [ exact (vm _ _ _ I V) | exact Ns ].
+  Qed.
+  Lemma rl_tr : forall J J' a b c, RL J a b -> RL J' b c -> RL J' a c.
+  Proof. intros J J' a b c (_ & U1) (I & U2). split; [ exact I | exact (Mem.unchanged_on_trans _ _ _ _ U1 U2) ]. Qed.
+  Lemma iv_j : forall (J J' : mem -> Prop) m, IV J m -> J' m -> IV J' m.
+  Proof. intros J J' m [ A B C _ ] H. constructor; assumption. Qed.
+  Lemma JC_nil : forall m live L n, JC m live L n -> JC m [] [] n.
+  Proof.
+    intros m live L n [ J1 (free & F & W & H) J3 J4 J5 J6 J7 ]. constructor; try assumption.
+    - exists free. split; [ exact F | split; [ exact (proj2 (wfc_app _ _ _ _ W)) | constructor ] ].
+    - constructor.
+    - intros b i p _ X. destruct i; discriminate X.
+  Qed.
+  (* sTextLabelsCount = 0 *)
+  Definition Z0S : statement := Sassign (Evar PR._sTextLabelsCount tshort) (Econst_int (Int.repr 0) tint).
+  Lemma cnt0 : forall J m live L n le t le' m' out, IV J m -> JC m live L n -> exec_stmt function_entry2 ge empty_env le m Z0S t le' m' out ->
+    out = Out_normal /\ RL (JX lp pb pa N) m m'.
+  Proof.
+    intros J m live L n le t le' m' out I Jc X. destruct (Hex PR._sTextLabelsCount ltac:(right; right; left; reflexivity)) as (bc & Sc).
+    assert (W : wp ge empty_env Z0S (fun o _ m1 => o = Out_normal /\ Mem.store Mint16signed m bc 0 (Vint (Int.repr 0)) = Some m1) [] m).
+    { unfold Z0S. eapply (wp_assign ge Hcs); [ reflexivity | ]. evs. intros b Sb. rewrite Sc in Sb. injection Sb as <-. split; [ reflexivity | ]. nrm. intros m1 W. split; [ reflexivity | exact W ]. }
+    destruct (W le t le' m' out ltac:(intros ? ? F; discriminate F) X) as (_ & _ & -> & St0). split; [ reflexivity | ].
+    destruct (st_cnt lp pb pa N Hr Np m m m' live L n 0 bc (conj Jc (Mem.unchanged_on_refl _ _)) Sc St0 ltac:(lia)) as (J' & U').
+    apply (sr_rel J _ _ _ I); [ | exact U' ]. exists []. split; [ cbn; lia | exact (JC_nil _ _ _ _ J') ].
+  Qed.
+
+  (* what DrawWalk gives for a piece of the body *)
+  Lemma Hw1 : forallb (fun g => mem_id g WG) WP = true /\ disj PG WG = true /\ disj NG WG = true /\ disj NG PG = true.
+  Proof. vm_compute. auto. Qed.
+  Lemma Hres1 : forall i q, In (i, q) T1 -> exists bi, Genv.find_symbol ge i = Some bi /\ Genv.find_funct ge (Vptr bi Ptrofs.zero) = Some (Internal (r_f q)).
+  Proof. intros i q I. apply filter_In in I as (I & _). exact (HresT _ _ I). Qed.
+  Definition Pt0 := Pt lp WP WG m0.
+  Lemma env0 : FW.Env lp WG m0 [] empty_env.
+  Proof. split; [ | split ]; [ intros x b ty H; rewrite PTree.gempty in H; discriminate H | intros x _; apply PTree.gempty | intros x H; discriminate H ]. Qed.
+  Lemma piece : forall SPx (J : mem -> Prop) fl nl sl s le m t le' m' out,
+    (forall m m', Mem.unchanged_on (R lp WG PG m0) m m' -> J m -> J m') -> tab_chk WG PG NG SPx T1 = true ->
+    (forall fid cs b fd m vs t m' v, In (fid, cs) SPx -> Genv.find_symbol ge fid = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> IV J m -> Forall2 (acl lp WG m0) cs vs ->
+       eval_funcall function_entry2 ge m fd vs t m' v -> RL J m m') ->
+    chk WG PG NG SPx T1 [] fl nl sl false s = true -> Pt0 fl nl sl le -> IV J m -> exec_stmt function_entry2 ge empty_env le m s t le' m' out ->
+    RL J m m' /\ Pt0 fl nl sl le'.
+  Proof.
+    intros SPx J fl nl sl s le m t le' m' out Hj Tc Hsp C P I X. destruct Hw1 as (W1 & W2 & W3 & W4).
+    destruct (proj1 (run_ok lp WP WG PG NG SPx T1 m0 SR J Hglob W1 W2 W3 W4 Hj Tc Hres1 Hsp) _ _ _ _ _ _ _ _ X [] fl nl sl false env0 P C I) as (A & B & _). split; assumption.
+  Qed.
+  Lemma jc_r : forall live L n m m', Mem.unchanged_on (R lp WG PG m0) m m' -> JC m live L n -> JC m' live L n.
+  Proof.
+    intros live L n m m' U. apply (JC_walk lp pb pa N Hr m0 _ _ _ _ _ Hglob Vp); [ | exact U ]. intros g G. apply Npa. apply in_or_app. right. rewrite app_assoc. apply in_or_app. left. exact G.
+  Qed.
+  Lemma jx_r : forall m m', Mem.unchanged_on (R lp WG PG m0) m m' -> JX lp pb pa N m -> JX lp pb pa N m'.
+  Proof. intros m m' U (L & B & J). exists L. split; [ exact B | exact (jc_r _ _ _ _ _ U J) ]. Qed.
+
+  (* drawing one label *)
+  Lemma jl_ok : forall live L n k m, IV (fun m => JC m live L n) m ->
+    wp ge empty_env JL (fun o L1 m1 => o = Out_normal /\ RL (fun m => JC m live L n) m m1 /\ lsub [(PR._i, k)] L1) [(PR._i, k)] m.
+  Proof.
+    intros live L n k m I le t le' m' out A X. exists [(PR._i, k)]. split.
+    - intros x v F. cbn [fnd] in F. destruct (Pos.eqb_spec x PR._i) as [ -> | _ ]; [ | discriminate F ]. rewrite (tmp_ok _ _ _ _ _ _ _ _ _ X) by (apply forallb_not_in; vm_compute; reflexivity). apply A. exact F.
+    - split; [ exact (proj2 (out_ok _ _ _ _ _ _ _ _ _ X) ltac:(vm_compute; reflexivity)) | ]. split; [ | intros x v F; exact F ].
+      refine (proj1 (piece [] (fun m => JC m live L n) ALLT [] [] JL le m t le' m' out (jc_r live L n) T1_chk _ JL_chk _ I X)); [ intros ? ? ? ? ? ? ? ? ? [] | ].
+      split; [ | split; intros x v F; discriminate F ]. intros x v _. split; [ | intros F; discriminate F ].
+  Admitted.
+  Lemma skipn_nth : forall (A : Type) k (l : list A) x, nth_error l k = Some x -> skipn k l = x :: skipn (S k) l.
+  Proof. induction k as [ | k IH ]; intros [ | y l ] x H; try discriminate H; [ injection H as ->; reflexivity | exact (IH l x H) ]. Qed.
+  Definition HD (L : list (Z * Z)) (k : nat) : mem -> Prop := fun m => JC m (skipn k L) L (Z.of_nat (length L)).
+  Lemma for_ok : forall L m, Z.of_nat (length L) <= 52 -> IV (HD L 0) m -> wp ge empty_env FOR (fun o _ m1 => o = Out_normal /\ RL (HD L (length L)) m m1) [] m.
+  Proof.
+    intros L m Bl I0. destruct (Hex PR._sTextLabelsCount ltac:(right; right; left; reflexivity)) as (bc & Sc). destruct (Hex PR._sTextLabels ltac:(right; left; reflexivity)) as (bt & Sl).
+    destruct (Hex PR._gEffectsMemoryPool ltac:(left; reflexivity)) as (bp & Sp).
+    assert (E0 : forall g, In g GN -> empty_env ! g = None) by (intros g _; apply PTree.gempty).
+    unfold FOR. stp. stp.
+    apply (wp_loop _ _ (fun Lx m1 => exists k, (k <= length L)%nat /\ lsub [(PR._i, Vint (Int.repr (Z.of_nat k)))] Lx /\ RL (HD L k) m m1)).
+    { exists 0%nat. split; [ lia | split; [ known | split; [ exact I0 | apply Mem.unchanged_on_refl ] ] ]. }
+    intros Lx m1 (k & Bk & HL & R1). refine (wp_weak _ _ _ _ _ _ _ HL _). clear HL Lx. pose proof (i_jx _ _ _ _ _ _ _ (proj1 R1)) as J1. unfold HD in J1.
+    do 3 stp. intros b Sb. rewrite Sc in Sb. injection Sb as <-. intros v E. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in E. rewrite (c_cnt _ _ _ _ _ _ _ _ J1 _ Sc) in E. injection E as <-. evs.
+    stp. rewrite lt_repr by lia. destruct (Z.ltb_spec (Z.of_nat k) (Z.of_nat (length L))) as [ C | C ]; evs.
+    2: { stp. split; [ reflexivity | ]. replace (length L) with k by lia. exact R1. }
+    stp. apply (wp_weak _ _ _ _ _ [(PR._i, Vint (Int.repr (Z.of_nat k)))]); [ known | ].
+    apply (wp_mid ge empty_env JL _ _ _ _ _ (jl_ok _ _ _ _ _ (proj1 R1))). intros o Lx m2 (-> & R2 & HL). refine (wp_weak _ _ _ _ _ _ _ HL _). clear HL Lx.
+    pose proof (i_jx _ _ _ _ _ _ _ (proj1 R2)) as J2.
+    stp. stp. intros b Sb. rewrite Sp in Sb. injection Sb as <-. intros v E. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in E. rewrite (c_pool _ _ _ _ _ _ _ _ J2 _ Sp) in E. injection E as <-. evs.
+    destruct (nth_error L k) as [ (a, s) | ] eqn:Nk; [ | apply nth_error_None in Nk; lia ].
+    apply wp_seq. apply (wp_ld ge empty_env _ _ Mint32 bt (4 * Z.of_nat k)); [ | reflexivity | reflexivity | lia | ].
+    { intros le A. refine (lvs_slot lp empty_env E0 _ _ m2 _ _ _ _ A (or_intror eq_refl) _ ltac:(lia) Sl). reflexivity. }
+    intros v E. rewrite (c_lab _ _ _ _ _ _ _ _ J2 _ _ _ Sl Nk) in E. injection E as <-. evs. cbn [fst].
+    apply (wp_call ge Hcs); [ reflexivity | ]. evs. intros vr m3 (b & fd & t0 & F1 & F2 & Ev). rewrite (body_of lp Hbd _ _ _ _ ltac:(right; left; reflexivity) F1 F2) in Ev. clear F1 F2 fd b.
+    assert (Bs : skipn k L = (a, s) :: skipn (S k) L) by exact (skipn_nth _ _ _ _ Nk). destruct (c_pst _ _ _ _ _ _ _ _ J2) as (free & Fr). rewrite Bs in Fr.
+    destruct (free_ok ge Hcs Hcm pb pa N Hr _ _ _ _ _ _ _ _ Fr Ev) as (O & Fr').
+    assert (R3 : RL (HD L (S k)) m2 m3).
+    { apply (sr_rel _ _ _ _ (proj1 R2)).
+      - refine (JC_re lp pb pa N _ _ _ _ _ _ _ O _ Fr' _ J2); [ intros g b z G Sg (-> & _); exact (Np _ G Sg) | ]. pose proof (c_len _ _ _ _ _ _ _ _ J2) as Ln. rewrite Bs in Ln. inv Ln. assumption.
+      - eapply Mem.unchanged_on_implies; [ exact O | ]. intros b z (_ & Ns) _ X. apply Ns. left. exact X. }
+    stp. exists (S k). split; [ lia | split; [ rewrite add_repr; replace (Z.of_nat k + 1) with (Z.of_nat (S k)) by lia; known | ] ].
+    exact (rl_tr _ _ _ _ _ (rl_tr _ _ _ _ _ R1 R2) R3).
+  Qed.
+
+  Hypothesis HgO : forall b fd m vs t m' v, Genv.find_symbol ge PR._guOrtho = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> IV (JX lp pb pa N) m ->
+    Forall2 (acl lp WG m0) [Good; Any; Any; Any; Any; Any; Any; Any] vs -> eval_funcall function_entry2 ge m fd vs t m' v -> RL (JX lp pb pa N) m m'.
+  Lemma seqi : forall e le m a b t le' m' out, exec_stmt function_entry2 ge e le m (Ssequence a b) t le' m' out ->
+    (exists t1 le1 m1 t2, exec_stmt function_entry2 ge e le m a t1 le1 m1 Out_normal /\ exec_stmt function_entry2 ge e le1 m1 b t2 le' m' out)
+    \/ (exec_stmt function_entry2 ge e le m a t le' m' out /\ out <> Out_normal).
+  Proof. intros e le m a b t le' m' out X. inv X; [ left; do 4 eexists; split; eassumption | right; split; assumption ]. Qed.
+  Theorem render_ok : forall m t m' v, IV (JX lp pb pa N) m -> eval_funcall function_entry2 ge m (Internal PR.f_render_text_labels) [] t m' v -> RL (JX lp pb pa N) m m'.
+  Proof.
+    intros m t m' v I0 H. inv H. match goal with X : function_entry2 _ _ _ _ _ _ _ |- _ => inv X end.
+    match goal with X : alloc_variables _ _ _ _ _ _ |- _ => inv X end. match goal with X : bind_parameter_temps _ _ _ = Some _ |- _ => cbn in X; injection X as <- end.
+    match goal with X : Mem.free_list _ _ = Some _ |- _ => cbn in X; injection X as -> end. match goal with X : outcome_result_value _ _ _ _ |- _ => clear X end.
+    match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => rename X into X end.
+    assert (P0 : Pt0 FLr [] SLr (create_undef_temps (fn_temps PR.f_render_text_labels))).
+    { split; [ apply FW.undef_Pt | ]. split; intros t0 w _ Ht; apply MtxfBody.create_undef_temps_get in Ht; left; exact Ht. }
+    revert X P0. generalize (create_undef_temps (fn_temps PR.f_render_text_labels)) as le0. intros le0 X P0.
+    assert (PC : forall s le m1 t1 le1 m2 o, chk WG PG NG SP1 T1 [] FLr [] SLr false s = true -> Pt0 FLr [] SLr le -> IV (JX lp pb pa N) m1 -> exec_stmt function_entry2 ge empty_env le m1 s t1 le1 m2 o ->
+      RL (JX lp pb pa N) m1 m2 /\ Pt0 FLr [] SLr le1).
+    { intros s le m1 t1 le1 m2 o C P I E. refine (piece SP1 _ _ _ _ s le m1 t1 le1 m2 o jx_r T1_chk1 _ C P I E). intros fid cs b fd m3 vs t3 m4 w Is. vm_compute in Is. destruct Is as [ Q | [] ]. injection Q as <- <-. apply HgO. }
+    assert (R0 : RL (JX lp pb pa N) m m) by (split; [ exact I0 | apply Mem.unchanged_on_refl ]).
+    change (fn_body PR.f_render_text_labels) with (Ssequence (part 0) (Ssequence (part 1) (Ssequence (part 2) (Ssequence (part 3) (Ssequence (part 4) (Ssequence (part 5) (Ssequence (part 6)
+      (Ssequence (part 7) (Ssequence (part 8) Z0S))))))))) in X.
+    Ltac pc X P0 R0 PC := apply seqi in X as [ (? & ? & ? & ? & Xa & X) | (Xa & _) ];
+      (eapply PC in Xa; [ | vm_compute; reflexivity | exact P0 | exact (proj1 R0) ]); destruct Xa as (Ra & Pa); apply (rl_tr _ _ _ _ _ R0) in Ra; [ clear R0 P0; rename Ra into R0; rename Pa into P0 | exact Ra ].
+    pc X P0 R0 PC. pc X P0 R0 PC.
+    (* no display list left: the count is dropped, the chunks leak *)
+    apply seqi in X as [ (t2 & le2 & m2 & t3 & Xa & X) | (Xa & _) ].
+    2: { admit. }
+  Admitted.
+End REN.

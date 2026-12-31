@@ -478,24 +478,28 @@ Section TXT.
       (* format_integer *)
       all: lab E0 S2 Bn.
       all: go.
-      all: clear U; (apply wp_callx; [ apply E0; inbd | ]); intros le vargs vr m3 A El (b0 & fd & t0 & F1 & F2 & Ev); rewrite (body_of _ _ _ _ ltac:(right; right; right; left; reflexivity) F1 F2) in Ev; clear F1 F2 fd b0;
+      all: (apply wp_callx; [ apply E0; inbd | ]); intros le vargs vr2 m3 A El (b0 & fd & t3 & F1 & F2 & Ev); rewrite (body_of _ _ _ _ ltac:(right; right; right; left; reflexivity) F1 F2) in Ev; clear F1 F2 fd b0;
         match type of Ev with eval_funcall _ _ ?mm _ _ _ _ _ => rename mm into mp end.
       all: repeat match goal with X : eval_exprlist _ _ _ _ _ _ _ |- _ => inv X end; repeat match goal with X : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply ev_tmp in X; agt end.
-      all: match goal with X : eval_expr _ _ _ _ (Eaddrof _ _) _ |- _ => eapply ev_adr in X; [ subst | exact (lvs_loc ge _ _ _ PR._len tint tint bl eq_refl) ] end.
-      all: match goal with X : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => eapply buf_ev in X; [ subst | exact A | reflexivity | reflexivity | lia ] end.
-      all: clear A le; repeat match goal with C : sem_cast (Vint _) _ _ _ = Some _ |- _ => cbn in C; injection C as <- | C : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ => cbn in C; injection C as <- end.
+      all: match goal with X : eval_expr _ _ _ _ (Eaddrof _ _) _ |- _ => eapply ev_adr in X; [ | eapply lvs_loc; reflexivity ]; subst end.
+      all: match goal with X : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => eapply buf_ev in X; [ | exact A | reflexivity | reflexivity | lia ]; subst end.
+      all: clear A le; repeat match goal with
+        | C : sem_cast (Vint ?i) _ tint _ = Some ?v |- _ => assert (v = Vint i) by (cbn in C; injection C as <-; reflexivity); clear C; subst v
+        | C : sem_cast (Vint _) _ _ _ = Some _ |- _ => cbn in C; injection C as <- | C : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ => cbn in C; injection C as <- end.
       all: match type of Ev with eval_funcall _ _ _ _ (?w :: _) _ _ _ => destruct (fmt_int ge Hcs _ _ _ _ _ _ Ev eq_refl) as (nn & ->) end; revert Ev; nrm; intros Ev.
       all: apply (fmt_ok ge Hcs (fun b0 fd => body_of _ _ b0 fd ltac:(do 4 right; left; reflexivity))) in Ev; [ | lia | lia ].
       all: cu Ev ltac:(fun K => split; [ congruence | intros (? & _); congruence ]); clm mp.
       all: (apply (st_in _ _ _ _ _ _ _ _ S2 Ia) in Ev; [ | intros b0 z0 V0 No; split; [ intros ->; contradiction | intros (? & ?); apply No; split; [ assumption | lia ] ] ]);
-        clear S2; rename Ev into S2; clear mp; pose proof (Mem.unchanged_on_refl VP m3) as U.
+        clear S2; rename Ev into S2; repeat match goal with C : sem_cast _ _ _ _ = _ |- _ => clear C end; clear mp; pose proof (Mem.unchanged_on_refl VP m3) as U.
       all: go.
       all: sync S2.
       (* the length and the count *)
       all: lab E0 S2 Bn.
-      all: stp; intros vlen _.
+      all: apply wp_seq; apply wp_set_any; intros vlen.
       all: (eapply st_f; [ reflexivity | exact FL | reflexivity | lia | ]); intros v5 m5 W5; pose proof (st_lab _ _ _ _ _ _ _ _ _ _ S2 Ia W5 ltac:(lia) ltac:(cbn [size_chunk]; lia)) as S5; unfold kq.
-      all: apply (cnt_st _ E0 _ _ _ _ _ _ _ S5 ltac:(lia)); intros Lz mz Sz; apply (Fin' _ _ _ _ (or_introl eq_refl)) with (L' := L ++ [(a, s)]); rewrite app_length; cbn [length]; rewrite Nat2Z.inj_add; [ change (Z.of_nat 1) with 1; lia | exact Sz ].
+      all: apply (cnt_st _ E0 _ _ _ _ _ _ _ S5 ltac:(lia)); intros Lz mz Sz;
+        assert (Ln : Z.of_nat (length (L ++ [(a, s)])) = Z.of_nat (length L) + 1) by (rewrite app_length; cbn [length]; lia);
+        (apply (Fin' _ _ _ (L ++ [(a, s)]) (or_introl eq_refl)); rewrite Ln; [ lia | exact Sz ]).
     Qed.
   End CALL.
 End TXT.

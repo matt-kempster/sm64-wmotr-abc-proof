@@ -118,7 +118,7 @@ Section FMT.
       (Sset PR._len (Ebinop Oadd (Etempvar PR._len tint) (Econst_int (Int.repr 1) tint) tint))).
   Section BODY.
   Variables (m : mem) (pb bl : block) (d w : Z).
-  Hypothesis Hd : 0 <= d <= 4294967000.
+  Hypothesis Hd : 0 <= d <= 4294967250.
   Hypothesis Hw : 0 <= w <= 2.
   Notation U := (Mem.unchanged_on (FP pb d bl) m).
   Lemma Od : forall m1 m2 z v1, U m1 -> Mem.store Mint8unsigned m1 pb z v1 = Some m2 -> d <= z < d + 15 -> U m2.
@@ -155,7 +155,7 @@ Section FMT.
   Lemma u_gt : forall a b m v, sem_binary_operation ge Ogt (Vint a) tuint (Vint b) tuint m = Some v -> v = Vint (b2i (Int.ltu b a)).
   Proof. intros a b m v H. assert (E : sem_binary_operation ge Ogt (Vint a) tuint (Vint b) tuint m = Some (Val.of_bool (Int.ltu b a))) by reflexivity.
     rewrite E in H. injection H as <-. destruct (Int.ltu b a); reflexivity. Qed.
-  Theorem fmt_ok : forall m n pb d bl w zp t m' v, 0 <= d <= 4294967000 -> 0 <= w <= 2 ->
+  Theorem fmt_ok : forall m n pb d bl w zp t m' v, 0 <= d <= 4294967250 -> 0 <= w <= 2 ->
     eval_funcall function_entry2 ge m (Internal PR.f_format_integer) [Vint n; Vint (Int.repr 10); Vptr pb (Ptrofs.repr d); Vptr bl Ptrofs.zero; Vint (Int.repr w); Vint zp] t m' v ->
     Mem.unchanged_on (FP pb d bl) m m'.
   Proof.
