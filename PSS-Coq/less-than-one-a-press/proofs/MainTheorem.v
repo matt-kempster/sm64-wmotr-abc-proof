@@ -70,6 +70,7 @@ From PSS.Proofs Require Import TwinPillar.
 From PSS.Proofs Require Import ReturnT11.
 From PSS.Proofs Require Import ClimbRoute.
 From PSS.Proofs Require Import CrestReturn.
+From PSS.Proofs Require Import HillRoute.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -288,6 +289,7 @@ Theorem pss_speed_boundary :
   ReturnT11.boundary /\
   ClimbRoute.boundary /\
   CrestReturn.boundary /\
+  HillRoute.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -438,6 +440,7 @@ Proof.
   split; [exact return_t11_checked|].
   split; [exact climb_route_checked|].
   split; [exact crest_return_checked|].
+  split; [exact hill_route_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].

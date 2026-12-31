@@ -215,4 +215,7 @@ proofs/ClimbTrip.v
 proofs/ClimbRoute.v
 proofs/CrestMotion.v
 proofs/CrestReturn.v
+proofs/HillPatch.v
+proofs/HillFuel.v
+proofs/HillRoute.v
 proofs/MainTheorem.v
