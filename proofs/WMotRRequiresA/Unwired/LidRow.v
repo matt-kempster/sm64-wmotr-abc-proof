@@ -58,6 +58,7 @@ Definition nat_row (i : nat) (f : ident) : Prop :=
   forall bfn fd m t m1 vr, Genv.find_symbol G f = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
   LidPi.PI lp pool la bco PB no so bcc bnp bsp bna bsa bdp k0 m0 rs v l BL i m -> JT bco bcc k0 m0 st0 m ->
   ((v_i st0 <= 4)%nat -> OW.lid_home m pool (k0 * OW.OSZ)) ->
+  (exists st, In st vm_tab /\ BhvStep.vmc G bcc pool (k0 * OW.OSZ) m st) ->
   eval_funcall function_entry2 G m fd [] t m1 vr ->
   JT bco bcc k0 m0 st0 m1 /\ (OW.lid_home m pool (k0 * OW.OSZ) -> OW.lid_home m1 pool (k0 * OW.OSZ)).
 
@@ -160,8 +161,8 @@ Proof using All.
   specialize (R (fun st w m fid bfn fd t m1 vr a1 a2 a3 a4 a5 a6 a7 a8 a9 => proj2
     (LidPi.pi_nat lp H12 Hsq Hsv pool la fl bpg gol bco gmo Q1 Q2 Q3 Q4 Q5 Q6 PB QG no so bcc bnp bsp bna bsa bdp Hcc Q8 Q9 Q10 Q11 Q12 k Hk0 m0 rs fs v l V0 Es0 Sv Lc Rv Hh Rl Lv BL SBL Mh H9
       st w m fid bfn fd t m1 vr a1 a2 a3 a4 a5 a6 a7 a8 a9))).
-  specialize (R (fun st w fid bfn fd m t m1 vr a1 a2 a3 a4 a5 a6 a7 a8 a9 aH a10 =>
-    Hnat (v_i st) fid (nat_at st w fid a1 a2 a3 a4 a5) fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k m0 rs fs v l BL st0 CT HA HP Ts Bd2 I0 E V X0 bfn fd m t m1 vr a6 a7 a8 a9 aH a10)).
+  specialize (R (fun st w fid bfn fd m t m1 vr a1 a2 a3 a4 a5 a6 a7 a8 a9 aH aV a10 =>
+    Hnat (v_i st) fid (nat_at st w fid a1 a2 a3 a4 a5) fl bpg gol bco gmo PB no so bcc bnp bsp bna bsa bdp k m0 rs fs v l BL st0 CT HA HP Ts Bd2 I0 E V X0 bfn fd m t m1 vr a6 a7 a8 a9 aH (ex_intro _ st (conj a1 aV)) a10)).
   specialize (R (ObjStep.ter_abd G m0)).
   specialize (R (fun st' g m1 b1 b2 b3 b4 b5 => x_out k m0 st0 bcc st' g m1 Hk0 Hcc E b1 b2 b3 b4 b5)).
   specialize (R (fun a b c b1 b2 b3 b4 b5 => x_free m0 a b c V0b b1 b2 b3 b4 b5) p_free).
