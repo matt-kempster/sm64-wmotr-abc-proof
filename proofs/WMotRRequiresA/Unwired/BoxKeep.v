@@ -115,7 +115,7 @@ Proof using All.
     destruct I0 as (s & Es0 & Is). rewrite Es0 in Is.
     refine (Ho bco bcc k0 m0 st0 rs Hco Hcc Hk0 c_r c_i Is E0 ma mb Ja _ NV (BoxUpd.cur_fr pool bco oo Nbp _ _ _ F Ca0) (ex_intro _ a (conj La Ha))).
     refine (SurfXf.fr_impl _ _ _ _ _ F). intros b q0 _ (E & Q). exact (conj E (HP _ Q)). }
-  pose proof (St m mm _ object_helpers._cur_obj_scale _ _ _ _ a0 _ J (LidUpd.oh_lo lp H12) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Es R
+  pose proof (St m mm _ object_helpers._cur_obj_scale _ _ _ _ a0 _ J (LinkedTwelve.linked12_LO_object_helpers lp H12) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Es R
     ltac:(unfold BoxAct2.Psc, Po; intros; lia) (proj1 (proj2 AT)) ltac:(lia)) as Jm.
   assert (Fin : forall P fid f a, (prog_defmap behavior_actions.prog) ! fid = Some (Gfun (Internal f)) -> RedRoom.vt_has fid = true -> eval_funcall function_entry2 G mm (Internal f) [] t1 m1 vr1 ->
     SurfXf.fr (BoxUpd.Rg pool oo P) mm m1 -> (forall d, P d -> Po d) -> Mem.load Mint32 m1 pool (oo + 332) = Some (Vint (Int.repr a)) -> 0 <= a <= 5 -> JT bco bcc k0 m0 st0 m1).
