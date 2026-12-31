@@ -213,4 +213,6 @@ proofs/ClimbLimit.v
 proofs/ClimbBand.v
 proofs/ClimbTrip.v
 proofs/ClimbRoute.v
+proofs/CrestMotion.v
+proofs/CrestReturn.v
 proofs/MainTheorem.v

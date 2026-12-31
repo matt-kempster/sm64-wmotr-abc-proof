@@ -2,9 +2,13 @@
 
 **Mario can already climb for about 75 seconds. The question is whether he can keep gaining height at the turn.** The controller peak remains Y −3940.995850. A new conditional proof caps the low-speed road route at **Y −3864.375**, even with an unlimited number of attempts. We have no replay at that ceiling and no maximum over arbitrary actions.
 
+**What does 4.5 mean?** We chose this speed cutoff to cover ordinary reflections that bring Mario back to speed 4. If a movement in the strip finishes faster than 4.5, the proof stops applying to that attempt. The game can still make the movement. In the [calculator sample](#what-happened-to-the-faster-movements), some faster movements carried Mario toward the next bend, but every one took him to a lower point on the slanted road.
+
+Even at the conditional ceiling Mario would be 49.375 units below Y −3815, the upper end of our [earlier road and flight checks](climb-height.md#bounds-at-the-bend). A higher climb within this family therefore stays in the region covered by those checks, provided the return meets their separate movement conditions. The rail grab is still a distinct possibility.
+
 ## Three measurements of the climb
 
-The shorter starts give different net gains because the two landings differ. Both replays start from the normal PSS window after the established castle setup, use Kieran’s opening and hold A without another press. The box breaks on sample 4245. The waiting star stays in the level.
+The two branches give different net gains because the two landings differ. Both replays start from the normal PSS window after the established castle setup, use Kieran’s opening and hold A without another press. The box breaks on sample 4245. The waiting star stays in the level.
 
 | Start | Start Y | Peak sample | Peak Y | Net gain |
 | --- | ---: | ---: | ---: | ---: |
@@ -54,7 +58,25 @@ The [calculator](../instrumentation/fast-reset/climb_barrier.cpp) sampled three 
 
 All 93,978 east-side cases that advanced in Z also moved sideways onto lower ground. The largest advance along negative Z was about 1.673. Even the smallest height loss in this group was about 0.017. None ended in a last-quarter contact. This is why Z alone cannot score a climb. No sampled movement contradicted the checked wall or error tests. This finite experiment cannot exclude a faster multi-poll route.
 
+## Can Mario turn around as soon as he slips?
+
+**Both recorded climbs lose height immediately after their peaks.** On the next update Mario slides from triangle 1412 onto 1409. Ten updates later, even the best fixed stick leaves him 5.792236 units lower. A later attempt would have to win that height back before it could improve the record.
+
+The [JP replay check](../instrumentation/fast-reset/crest_return.py) starts from each controller peak with A still held. It tests each of the 65,536 raw stick positions, keeping it fixed for ten updates. In all 131,072 continuations Mario stayed in his original slide action, on 1409 after the first movement. The [recorded measurements](../instrumentation/fast-reset/crest_return.csv) agree on the best heights for both branches.
+
+| After the peak | Best Y with a fixed stick | Height lost |
+| --- | ---: | ---: |
+| 1 update | −3941.149902 | 0.154053 |
+| 5 updates | −3942.741943 | 1.746094 |
+| 10 updates | −3946.788086 | 5.792236 |
+
+[The interval calculation](../proofs/CrestMotion.v) allows the controller direction and strength to change each update. It starts at either peak with the observed slide vector (−1.325775, −0.605592). It uses the 1412 slope once, then the 1409 slope. [The local theorem](../proofs/CrestReturn.v) checks the two slope vectors against both maps and evaluates the height bounds on 1409 at the possible integer floor coordinates. Each of the ten sampled heights there is below the peak. By the tenth movement Mario has retreated over 40 units in Z and is at **Y ≤ −3945.77**, at least 4.774 units lower. The bound allows a changing stick and rounding slack. It does not predict that this exact height is attainable.
+
+This short calculation has **no 4.5 speed cutoff**. It assumes the same ordinary steering and rounding allowances as above, with each position change equal to 98–100% of the corresponding new slide component plus at most 0.01 error in either direction. The enclosing rectangle clears the two nearby railing planes by at least 52 units where their Z ranges apply. The proof checks that 1409 passes the horizontal tests. It assumes uninterrupted sliding, without an intervening correction, action change or competing floor. A different approach to the peak or a turn farther downhill remains open.
+
 ## Reproduce
+
+The selected audit passed with Coq 8.16.1 and CompCert 3.15. All 210 modules were connected to the main theorem. It used six allowed foundations, and the two local results each used four. These checks leave the movement assumptions and controller reachability to be assessed separately.
 
 Use the established PSS project directory. Run the calculator in Ubuntu-24.04 and the proof audit in Ubuntu with the usual memory cap.
 
@@ -63,5 +85,14 @@ node instrumentation/fast-reset/t11_static.js
 g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ibuild/t11-static instrumentation/fast-reset/climb_barrier.cpp -o build/t11-static/climb_barrier
 (cd build/t11-static && ./climb_barrier)
 OCAMLRUNPARAM=o=12,i=1048576 bash pipeline/discipline-check.sh --build-timeout 600 --assumption-timeout 360 \
-  PSS.Proofs.MainTheorem pss_speed_boundary PSS.Proofs.ClimbRoute climb_route_checked
+  PSS.Proofs.MainTheorem pss_speed_boundary PSS.Proofs.ClimbRoute climb_route_checked \
+  PSS.Proofs.CrestReturn crest_return_checked
+```
+
+To repeat the JP comparison with the existing Wafel runtime and movie, run this from the workspace root.
+
+```powershell
+$f = 'reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press/instrumentation/fast-reset'
+$jp = 'reference-sm64-wmotr-abc-proof/SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.exe'
+& $jp -B "$f/crest_return.py" build/pss-tyler/into1044/fast44.m64
 ```
