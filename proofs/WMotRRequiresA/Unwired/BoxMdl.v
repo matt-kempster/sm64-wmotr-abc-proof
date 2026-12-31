@@ -73,4 +73,15 @@ Proof using All.
   all: match goal with Y : (PTree.set _ _ _) ! OH._t'1 = Some _ |- _ => do 2 (rewrite PTree.gso in Y by (intros E; vm_compute in E; discriminate E)); rewrite PTree.gss in Y; injection Y as <- <- end.
   all: first [ match goal with Y : Full = Bits _ _ _ _ |- _ => discriminate Y end | match goal with X : assign_loc _ _ _ _ _ _ _ _ |- _ => exact (st_run _ _ _ _ X) end ].
 Qed.
+Theorem mdl_int : forall m v t m' vr, eval_funcall function_entry2 ge m (Internal OH.f_cur_obj_set_model) [v] t m' vr -> forall b o, v <> Vptr b o.
+Proof using Type.
+  intros m v t m' vr H b o ->. inversion H; clear H; subst.
+  match goal with X : function_entry2 _ _ _ _ _ _ _ |- _ => inversion X; clear X; subst end.
+  match goal with X : bind_parameter_temps _ _ _ = Some _ |- _ => cbn [fn_params OH.f_cur_obj_set_model bind_parameter_temps] in X; injection X as <- end.
+  cbn [fn_body OH.f_cur_obj_set_model] in *. repeat sx. repeat lx.
+  all: match goal with X : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => inversion X; clear X; subst; [ | match goal with Y : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inversion Y end ] end.
+  all: match goal with X : eval_expr _ _ _ _ (Etempvar OH._modelID _) _ |- _ => inversion X; clear X; subst; [ | match goal with Y : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inversion Y end ] end.
+  all: match goal with Y : _ ! OH._modelID = Some _ |- _ => do 2 (rewrite PTree.gso in Y by (intros E; vm_compute in E; discriminate E)); rewrite PTree.gss in Y; injection Y as <- end.
+  all: match goal with Y : sem_binary_operation _ _ ?v1 _ _ _ _ = Some _ |- _ => destruct v1; cbn in Y; discriminate Y end.
+Qed.
 End R.

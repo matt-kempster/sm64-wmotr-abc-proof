@@ -1,4 +1,4 @@
-(* BoxModel.v -- BoxRows.model_row: cur_obj_set_model writes the box's gfx sharedChild (cell 20) alone; no keeper reads that cell.    *)
+(* BoxModel.v -- BoxRows.model_row: cur_obj_set_model writes the box's gfx.sharedChild (cell 20) alone, a cell in BoxHole.Hole.        *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Clight ClightBigstep Memory Maps Globalenvs.
 From SM64.Generated Require object_list_processor behavior_data behavior_script behavior_actions object_helpers level_update mario surface_load.
@@ -46,14 +46,13 @@ Proof using All.
     - intros _. split; [ exact (fun H => H) | intros Q1 Q2; exfalso; exact (Nat.lt_irrefl _ (Nat.le_lt_trans _ _ _ Q1 Q2)) ].
     - exists g. split; [ left; split; [ intros E; rewrite E0 in E; discriminate E | exact HG ] | exact (conj (Ple_refl _) (conj U N)) ]. }
   pose proof (NativeVals.inv_lc lp bm bc oc0 SafeB (TurnWalk.scr_s lp SafeB Hsyms) (NvTab.gsv_safe lp SafeB Hsyms) bco pool (k0 * OW.OSZ) bcc st0 _ (XK k0 m0) Hco Hp Hcc m sg HI Gn) as LC.
-  destruct (CoinInit.vh_in OH._cur_obj_set_model false ltac:(vm_compute; reflexivity)) as (r & Hin).
   apply (NvTab.nvB_all lp m m1 SafeB (proj1 LC)). intros S HS.
   pose proof (NvTab.tab_sound lp H12 S NvTab.gsv (proj1 HS) NativeVals.nat_tab NvTab.vt0 (NvTab.vt0_good lp H12 Hsq S) NativeVals.nat_tab_ok) as T0.
   pose proof (NvTab.tab_sound lp H12 S NvTab.gsv (proj1 HS) CoinInit.v_ext CoinInit.vtn T0 CoinInit.v_ext_ok) as T.
-  apply SpawnNv.NI_nvB. refine (proj1 (T _ r false Hin bf _ Sf Ff m m _ t m1 vr Hev _ (proj2 LC S HS) (SpawnNv.NI_refl S m))).
-  (* the argument is an int in every run: a pointer index has no sum *)
-  all: intros _.
-Abort.
+  apply SpawnNv.NI_nvB. refine (proj1 (T OH._cur_obj_set_model true false _ bf _ Sf Ff m m _ t m1 vr Hev _ (proj2 LC S HS) (SpawnNv.NI_refl S m))).
+  - left. reflexivity.
+  - intros _. constructor; [ | constructor ]. intros b o Eb. destruct (mdl_int G m v t m1 vr Hev b o Eb).
+Qed.
 Theorem model_ok : BoxRows.model_row lp bm bc oc0 SafeB pool la.
 Proof using All.
   intros bco bcc k0 m0 st0 rs B m va t m' vr (v & ->) JJ (ac & La & Ra) Ev. set (oo := k0 * OW.OSZ) in *.
@@ -62,7 +61,7 @@ Proof using All.
   assert (Vb : Mem.valid_block m pool) by exact (BoxRows.sy_v _ _ _ _ _ _ _ _ _ _ _ _ m _ _ J Hp).
   assert (N : bco <> pool) by exact (BoxRows.sy_ne lp _ _ _ _ Hco Hp eq_refl).
   assert (Hoo : 0 <= oo /\ oo + 608 <= 4294967295) by (unfold oo, OW.OSZ, OW.NSLOT in *; lia).
-  pose proof (mdl_run G (LidReal.Hcs lp H12) pool bco oo Hco Hoo N m v t m' vr C Ev) as F.
+  pose proof (mdl_run G (LidReal.Hcs lp H12) pool bco oo Hco Hoo m v t m' vr C Ev) as F.
   pose proof (mdl_nv bco bcc k0 m0 st0 m v t m' vr Hco Hcc Hk0 E0 J Ev) as NV.
   assert (K : forall ch d, 24 <= d -> Mem.load ch m' pool (oo + d) = Mem.load ch m pool (oo + d)).
   { intros ch d Hd. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 F) Vb). intros i Hi. split; [ exact Vb | ]. intros (_ & D). unfold Pmd in D. lia. }
@@ -76,6 +75,6 @@ Proof using All.
   - exists st. split; [ exact I | ].
     refine (BoxRows.vmc_fr lp bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 rs B Pmd m m' st Vb F _ I V). unfold Pmd. intros. lia.
   - intros _. exact C'.
-  - intros ch d v0 Hd L. rewrite (K ch d) by lia. exact L.
+  - intros ch d v0 Hd L. exact (eq_trans (K ch d ltac:(lia)) L).
 Qed.
 End S.
