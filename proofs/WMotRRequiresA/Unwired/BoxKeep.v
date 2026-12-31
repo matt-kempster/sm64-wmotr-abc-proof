@@ -9,7 +9,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRing LidReal ObjStep 
 From SM64.Proofs.WMotRRequiresA Require LidHold LidView LidUpd LidPlace TabDef TabsSine HoldTer HoldRow HoldWalk NonTerWalk TurnRow.
 From SM64.Proofs.WMotRRequiresA.Unwired Require TurnWalk BoxTurn BoxPi BoxRow BoxSplit.
 From SM64.Generated Require save_file.
-From SM64.Proofs.WMotRRequiresA Require LidStep LidUpd BoxUpd BoxAct2 BoxLoop RedRoom NvTab ObjRows NativeVals SpawnNv.
+From SM64.Proofs.WMotRRequiresA Require WpKit SurfLeaves LidStep LidUpd BoxUpd BoxAct2 BoxLoop RedRoom NvTab ObjRows NativeVals SpawnNv.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
@@ -100,13 +100,13 @@ Proof using All.
   destruct (SymbolicLinking.linkorder_resolves_symbol lp behavior_actions.prog _ (Gvar behavior_actions.v_sExclamationBoxActions) (linked12_LO_beh lp H12) BoxNat.dm_acts) as (bt & Sbt).
   assert (Nbt : bt <> pool) by (intros ->; pose proof (Genv.genv_vars_inj G _ _ Hp Sbt) as Q; vm_compute in Q; discriminate Q).
   assert (Vbt : Mem.valid_block m bt) by exact (Plt_Ple_trans _ _ _ (c_v _ _ Sbt) Q1).
-  assert (Fa : forall n f fn, nth_error Tabs.box_acts n = Some f -> nth_error BoxLoop.acts n = Some fn -> LidReal.is_fn G f fn) by (intros n f fn; eapply BoxNat.act_fn; eassumption).
-  assert (Oh : forall id f, (prog_defmap object_helpers.prog) ! id = Some (Gfun (Internal f)) -> LidReal.is_fn G id f) by (intros id f; eapply BoxNat.Oh; eassumption).
+  assert (Fa : forall n f fn, nth_error Tabs.box_acts n = Some f -> nth_error BoxLoop.acts n = Some fn -> SurfLeaves.is_fn G f fn) by (intros n f fn; eapply BoxNat.act_fn; eassumption).
+  assert (Oh : forall id f, (prog_defmap object_helpers.prog) ! id = Some (Gfun (Internal f)) -> SurfLeaves.is_fn G id f) by (intros id f; eapply BoxNat.Oh; eassumption).
   destruct (BoxSplit.split_ev G Hcs pool bco bt oo Hco Sbt Hoo Nbp Nbt Fa ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
     m a0 t m1 vr Lc A1 ltac:(lia) TB Vbt Ev) as (mm & fn & t2 & vr2 & t1 & vr1 & Es & R & _ & An & Er).
   assert (AT : LidStep.at_lid pool bco oo mm a0 t0).
   { split; [ exact (BoxUpd.cur_fr pool bco oo Nbp _ _ _ R Lc) | split ]; (refine (BoxUpd.ld_fr pool oo _ _ _ _ _ _ R _ _); [ | eassumption ]; cbn [size_chunk]; unfold BoxAct2.Psc; intros; lia). }
-  assert (St : forall ma mb P fid f va t3 vr3 a (q : Clight.program), JT bco bcc k0 m0 st0 ma -> linkorder q lp -> (prog_defmap q) ! fid = Some (Gfun (Internal f)) -> RedRoom.vt_has fid = true ->
+  assert (St : forall ma mb P fid f va t3 vr3 a (q : Clight.program), JT bco bcc k0 m0 st0 ma -> Linking.linkorder q lp -> (prog_defmap q) ! fid = Some (Gfun (Internal f)) -> RedRoom.vt_has fid = true ->
     eval_funcall function_entry2 G ma (Internal f) va t3 mb vr3 -> SurfXf.fr (BoxUpd.Rg pool oo P) ma mb -> (forall d, P d -> Po d) ->
     Mem.load Mint32 mb pool (oo + 332) = Some (Vint (Int.repr a)) -> 0 <= a <= 5 -> JT bco bcc k0 m0 st0 mb).
   { intros ma mb P fid f va t3 vr3 a q Ja LO D Vt Ev3 F HP La Ha. pose proof Ja as (_ & Ca0 & _).
@@ -122,7 +122,7 @@ Proof using All.
   { intros P fid f a D Vt Ev3 F HP La Ha. exact (St mm m1 P fid f [] t1 vr1 a _ Jm (linked12_LO_beh lp H12) D Vt Ev3 F HP La Ha). }
   destruct Ca as [-> | [-> | ->]]; cbn [Z.to_nat Pos.to_nat Pos.iter_op Nat.add BoxLoop.acts nth_error] in An; injection An as <-.
   - destruct (BoxNat.act0_run G Hcs pool bco oo Hco Hoo Nbp ltac:(eapply BoxNat.sf_fn; eassumption) mm t1 t0 m1 vr1 AT Er) as (R1 & a' & Ha & L).
-    apply (Fin (fun d : Z => 240 <= d < 244 \/ 332 <= d < 336) behavior_actions._exclamation_box_act_0 behavior_actions.f_exclamation_box_act_0 a' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold Po; intros; lia | exact L | lia ].
+    apply (Fin (fun d : Z => 240 <= d < 244 \/ 332 <= d < 336) behavior_actions._exclamation_box_act_0 behavior_actions.f_exclamation_box_act_0 a' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold Po; intros; cbv beta in *; lia | exact L | lia ].
   - destruct (C7 eq_refl) as (T7 & V & Gv). change (LidPlace.by_n 3 t0) with t0 in C5. destruct (BoxLoad.box_rng _ _ _ c_xyz) as (Rx & Ry & Rz).
     destruct C1 as [(c & Wc & PO & _) _]. pose proof Wc as (W0 & _ & W2 & _).
     assert (X0 : BoxUpd.cel m pool (oo + 160) x (x + 1)) by (pose proof (LidUpd.pos_f _ _ 0 PO ltac:(lia)) as Q; unfold LidPlace.posf in Q; rewrite W0 in Q; replace (oo + 160 + 4 * 0) with (oo + 160) in Q by lia; exact Q).
@@ -133,10 +133,10 @@ Proof using All.
       ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
       mm t1 m1 vr1 x (y - 8 * t0) (y + 30 * t0) z t0 Rx ltac:(lia) ltac:(lia) Rz AT ltac:(lia)
       ltac:(refine (BoxUpd.sin_fr G pool oo _ _ _ _ R Sn); intros b Sb ->; pose proof (Genv.genv_vars_inj G _ _ Hp Sb) as Q; vm_compute in Q; discriminate Q)
-      (CK _ _ _ ltac:(lia) X0) (CK _ _ _ ltac:(lia) C5) (CK _ _ _ ltac:(lia) Z0) (CK _ _ _ ltac:(lia) C4) (CK _ _ _ ltac:(lia) V) (CK _ _ _ ltac:(lia) Gv) Er) as (R1 & (_ & La & _) & _).
+      (CK 160 _ _ ltac:(lia) X0) (CK 164 _ _ ltac:(lia) C5) (CK 168 _ _ ltac:(lia) Z0) (CK 184 _ _ ltac:(lia) C4) (CK 176 _ _ ltac:(lia) V) (CK 228 _ _ ltac:(lia) Gv) Er) as (R1 & (_ & La & _) & _).
     apply (Fin BoxUpd.P3 behavior_actions._exclamation_box_act_3 behavior_actions.f_exclamation_box_act_3 (if t0 =? 7 then 4 else 3) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold BoxUpd.P3, Po; intros; lia | exact La | destruct (t0 =? 7); lia ].
   - destruct (BoxNat.act5_run G Hcs pool bco oo Hco Hoo Nbp mm t1 t0 m1 vr1 AT Er) as (R1 & a' & Ha & L).
-    apply (Fin (fun d : Z => 240 <= d < 244 \/ 332 <= d < 336) behavior_actions._exclamation_box_act_5 behavior_actions.f_exclamation_box_act_5 a' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold Po; intros; lia | exact L | lia ].
+    apply (Fin (fun d : Z => 240 <= d < 244 \/ 332 <= d < 336) behavior_actions._exclamation_box_act_5 behavior_actions.f_exclamation_box_act_5 a' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold Po; intros; cbv beta in *; lia | exact L | lia ].
 Qed.
 End R.
 
