@@ -8,6 +8,17 @@
 * **Turn back toward the stairs instead.** From 4411 aim at world yaw zero through 4467, then center. Tap B on 4437, 4455 and 4469. Mario lands on the room floor, walks up to −4535 and kicks onto the −4484 deck. The last kick reaches **Y −4424 just 8.524 horizontally from the star** on 4473. Tap Z on 4474. The game sees the press but stays in jump kick. He is 99 too low for [direct pickup](return-freefall.md) and cannot start the ground pound here.
 * **Both wall climbs.** Keep each recorded stick sequence and add B on alternate polls after the opening kick lands. Repeat on the opposite parity. Each of the 2,247 east butt-slide updates and 2,623 west stomach-slide updates gets a fresh B in one of the two runs. Every update has `INPUT_ABOVE_SLIDE`. Position, velocity, action and the other recorded observations apart from input flags match the unmodified climbs through 6704 east and 7111 west.
 
+## Can another button interrupt the kick?
+
+The [button test](../instrumentation/fast-reset/kick_buttons.py) replays from the window and branches one poll at a time. For each stick pair it tries all 16 combinations of holding or releasing inherited A, pressing B, pressing Z and pressing C-up. All other buttons are up. The two exhaustive polls are on different routes.
+
+| Changed poll | State immediately before input | Result for every one of 1,048,576 inputs |
+| --- | --- | --- |
+| 4474 on the stair route | Kick at Y −4424 inside the star disk | Jump kick |
+| 4478 on the flat route | Freefall land on slope 778, B released on 4477 | Stomach slide |
+
+Every signed stick pair from −128 to 127 is included at those two polls. At eight other polls, a smaller nine-by-nine grid with the same button choices also gave only one action per poll. The east inputs on 4458, 6701 and 6702 gave butt slide. West 4489, 7109 and 7110 gave stomach slide. Stair inputs on 4473 and 4475 gave jump kick. The result concerns the action at the end of that update. Later trajectories, other input histories and outside interactions remain separate.
+
 ## Why the chain breaks
 
 PSS uses `TERRAIN_SLIDE`. Above water a floor normal Y below `0.9998477f` triggers sliding. Of 1,126 static triangles, only 63 pass that normal threshold. None of those spans any height strictly between −4484 and −3057. The next nearly flat triangles are 1391 and 1393–1395, **1,427 higher** than the deck. This leaves no ordinary staircase of nearly flat supports across either wall climb.

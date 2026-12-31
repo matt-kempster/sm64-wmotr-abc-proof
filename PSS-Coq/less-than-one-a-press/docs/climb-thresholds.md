@@ -81,7 +81,7 @@ These figures count **all** net Z travel, including corrections. At either west 
 
 [WestRange](../proofs/WestRange.v) starts one step earlier on 1408. On the modeled crossing of the seam into 1406 it uses the distance to wall 1130 and the triangle lookup to bound the release. It allows the [western rhythm](west-rhythm.md) with facing offsets 1 through 285 and a speed-four reflection. Its steering calculation keeps the link between lateral stick and friction. **Y cannot beat −3906.934082** through four ordinary movements on 1406 in this family. The calculation keeps Z at or above −2678.999, at least 0.001 unit shy of the next higher Z cell. By the fourth movement, stored Z velocity is downhill. Both controller histories meet the geometric seam test.
 
-These are short proofs about specific ways through each bend. The broader bound allows repeated retreats, with different assumptions. There is no proof that every legal attempt must enter these ranges. The most useful way to improve the records would be to change which floor or action Mario has at the crest, or reach a different last wall contact before these windows. For collecting the star, an interruption during the stair kick would be particularly valuable because that route already gets into the pound region.
+These are short proofs about specific ways through each bend. The broader bound allows repeated retreats, with different assumptions. There is no proof that every legal attempt must enter these ranges. The most useful way to improve the records would be to change which floor or action Mario has at the crest, or reach a different last wall contact before these windows. The [button scan](kick-climb.md#can-another-button-interrupt-the-kick) also rules out an immediate switch at sample 4474 in the stair route for every stick and all combinations of A, B, Z and C-up. An earlier action change or a separate interaction would be needed there.
 
 ### Reproduce
 
@@ -91,6 +91,7 @@ From the PSS proof directory, run the following with the existing JP calculator 
 node instrumentation/fast-reset/t11_static.js
 python3 -B instrumentation/fast-reset/return_planes.py
 python3 -B instrumentation/fast-reset/kick_climb.py
+python3 -B instrumentation/fast-reset/kick_buttons.py
 python3 -B instrumentation/fast-reset/crest_sticks.py
 OCAMLRUNPARAM=o=12,i=1048576 bash pipeline/discipline-check.sh \
   --build-timeout 600 --assumption-timeout 540 \
