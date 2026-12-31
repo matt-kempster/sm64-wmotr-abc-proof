@@ -67,6 +67,7 @@ From PSS.Proofs Require Import TwinApproach.
 From PSS.Proofs Require Import TwinCuboids.
 From PSS.Proofs Require Import TwinDrift.
 From PSS.Proofs Require Import TwinPillar.
+From PSS.Proofs Require Import ReturnT11.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -282,6 +283,7 @@ Theorem pss_speed_boundary :
   TwinCuboids.boundary /\
   TwinDrift.boundary /\
   TwinPillar.boundary /\
+  ReturnT11.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -429,6 +431,7 @@ Proof.
   split; [exact twin_cuboids_checked|].
   split; [exact twin_drift_checked|].
   split; [exact twin_pillar_checked|].
+  split; [exact return_t11_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].

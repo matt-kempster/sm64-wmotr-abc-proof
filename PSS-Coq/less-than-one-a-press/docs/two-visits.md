@@ -6,6 +6,8 @@ The [first replay](../instrumentation/fast-reset/first_visit.py) follows the est
 
 [Compare the two visits with the two resets at nim’s T11](twin-replay.md#how-does-this-compare-with-breaking-the-box-and-coming-back). Both finish after a supplied flight. The two visits get farther with continuous controller input.
 
+**[Can the climb lead back to T11?](t11-return.md)** Six supplied flights through T11 picked up the waiting star without Z. The climb also passes a position where changing just the action to freefall enables a ledge grab and a −401.114 charge with the star still there. The actual slide stays grounded, and the tested exits from the conditional charge miss the T11 launch.
+
 ## Visit one, from the stairs to the box
 
 The [wall climb](uphill.md) branches after sample 4410, before the dive below. With inherited A, Mario glances off wall 1067 on 6700 and reflects again on 6701. He reaches floor 1412 on 6704 with the star waiting. All 65,536 raw stick pairs with A alone return him from this arrival to 1409 on 6705. The prepared second visit still uses the original dive branch.
