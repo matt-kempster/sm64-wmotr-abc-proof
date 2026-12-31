@@ -6,6 +6,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require behavior_actions object_helpers.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfTov SurfRead.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlace LidStep LidMove BoxUpd BoxAct2.
+From SM64.Proofs.WMotRRequiresA Require BhvStep NvTab SpawnNv.
 From Coq Require Import Lra.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -117,6 +118,7 @@ Proof.
   all: intros m1 S; ofs S; unfold Post; evs; replace (oo + 0 + 0 + 0 + 2) with (oo + 2) in S by lia; exact (nf_st _ _ _ S).
 Qed.
 Hypothesis Fgpp : is_fn ge OH._cur_obj_is_mario_ground_pounding_platform OH.f_cur_obj_is_mario_ground_pounding_platform.
+Hypothesis Fhit : is_fn ge OH._obj_set_hitbox OH.f_obj_set_hitbox.
 Hypothesis Ftan : is_fn ge OH._cur_obj_become_tangible OH.f_cur_obj_become_tangible.
 Hypothesis Fitn : is_fn ge OH._cur_obj_become_intangible OH.f_cur_obj_become_intangible.
 Hypothesis Funh : is_fn ge OH._cur_obj_unhide OH.f_cur_obj_unhide.
@@ -154,11 +156,72 @@ Proof.
   all: unfold Post; evs; (split; [ | first [ exists f; split; [ kept | exact Ef ] | exists (Int.or f (Int.shl (Int.repr 1) (Int.repr 30))); split; [ kept | exact Ef' ] ] ]).
   all: first [ right; kept | left; rewrite Lj; kept ].
 Qed.
+(* the hit stores numbers only *)
+Definition NVf (a b : mem) : Prop := BhvStep.nvB (fun _ => False) a b /\ Ple (Mem.nextblock a) (Mem.nextblock b).
+Lemma nvf_store : forall a b ch b0 z v c, NVf a b -> Mem.store ch b b0 z v = Some c -> BhvStep.cvok (fun _ => False) ch v -> NVf a c.
+Proof.
+  intros a b ch b0 z v c (N & L) S C. split; [ exact (BhvStep.nvB_trans _ _ _ _ N (BhvStep.nvB_store_c _ _ _ _ _ _ _ S C) L) | rewrite (Mem.nextblock_store _ _ _ _ _ _ S); exact L ].
+Qed.
+Lemma wp_sm : forall x a f (Q : post) L m, (forall n, Q Out_normal (up x (Vint n) L) m) -> Q Out_normal (up x Vundef L) m -> wp ge empty_env (Sset x (Efield a f tschar)) Q L m.
+Proof.
+  intros x a f Q L m H1 H2 le t le' m' out A X. inv X. exists (up x v L). split; [ apply agree_up; exact A | ].
+  assert (E : v = Vundef \/ exists n, v = Vint n); [ | destruct E as [-> | (n & ->)]; auto ].
+  match goal with K : eval_expr _ _ _ _ (Efield _ _ _) _ |- _ => inv K end. cbn [typeof] in *.
+  match goal with K : deref_loc _ _ _ _ _ _ |- _ => inv K end; try match goal with K : access_mode _ = _ |- _ => try discriminate K; injection K as <- end.
+  - match goal with K : Mem.loadv _ _ _ = Some _ |- _ => cbn [Mem.loadv] in K; apply Mem.load_result in K; subst v end.
+    unfold decode_val. destruct (proj_bytes _); [ right; eexists; reflexivity | left; reflexivity ].
+  - match goal with K : load_bitfield _ _ _ _ _ _ _ _ |- _ => inv K end. right; eexists; reflexivity.
+Qed.
+Ltac sm := match goal with |- wp _ _ (Sset _ (Efield _ _ tschar)) _ _ _ => apply wp_sm; [ intros ? | ]; evs
+  | |- forall v, sem_cast (Vint _) tschar _ _ = Some v -> _ => let v := fresh in let E := fresh in intros v E; cbn in E; injection E as <-; evs
+  | |- forall v, sem_cast Vundef _ _ _ = Some v -> _ => let v := fresh in let E := fresh in intros v E; cbn in E; discriminate E end.
+Ltac nvs S := match type of S with Mem.store _ ?mc _ _ ?v = Some _ => match goal with N : NVf ?a mc |- _ =>
+  let N' := fresh "Nv" in pose proof (nvf_store _ _ _ _ _ _ _ N S ltac:(first [ exact I | destruct v; exact I | cbn; exact I ])) as N' end end.
+Ltac stkn := let m1 := fresh "mm" in let S := fresh "S" in intros m1 S; ofs S; carry S; nvs S; clear S; evs.
+Ltac g2n := repeat (first [ hit | sm | stp | progress (unfold vK at 1; evs) | gl | ldk | orr | ldu | fop | (split; [ reflexivity | ]) | stkn | progress anyv | apply cond_any | glu | unk | sany ]; rewrite ?add_repr; cbn [Z.add]; evs).
+Theorem tan_nv : forall m a t m' vr, NVf a m -> cur m -> eval_funcall function_entry2 ge m (Internal OH.f_cur_obj_become_tangible) [] t m' vr -> NVf a m'.
+Proof. intros m a t m' vr N Lc H. fstart OH.f_cur_obj_become_tangible. g2n. all: unfold Post; evs; assumption. Qed.
+Theorem hit_nv : forall m bh t m' vr i0, cur m -> bstill m Ob oo -> bh <> Ob -> Mem.load Mint32 m bh 0 = Some (Vint i0) ->
+  eval_funcall function_entry2 ge m (Internal OH.f_obj_set_hitbox) [Vptr Ob (Ptrofs.repr oo); Vptr bh (Ptrofs.repr 0)] t m' vr -> NVf m m'.
+Proof.
+  intros m bh t m' vr i0 Lc (f & Lf & _) Nbh Li H. assert (N0 : NVf m m) by (split; [ apply BhvStep.nvB_refl | apply Ple_refl ]). fstart OH.f_obj_set_hitbox. g2n.
+  all: try solve [ unfold Post; evs; assumption ].
+  all: callee Ftan m1 EV1.
+  1: match type of EV1 with eval_funcall _ _ ?mz _ _ _ _ _ => assert (Lm : cur mz) by assumption; assert (Nz : NVf m mz) by assumption; pose proof (tan_nv _ _ _ _ _ Nz Lm EV1) as Nt; pose proof (cur_fr _ _ _ Nco _ _ _ (tan_run _ _ _ _ Lm EV1) Lm) as Lcg end.
+  1: clear EV1; evs.
+  1: repeat match goal with K : Mem.load _ ?mz _ _ = _ |- _ => lazymatch mz with m1 => fail | _ => clear K end | K : NVf m ?mz |- _ => lazymatch mz with m1 => fail | _ => clear K end end.
+  all: g2n. all: unfold Post; evs; assumption.
+Qed.
+(* the hit call, and the rest *)
+Definition pa : statement := match fn_body f_pre with Ssequence a _ => a | s => s end.
+Definition pr : statement := match fn_body f_pre with Ssequence _ r => r | s => s end.
+Definition hb5 (m : mem) : Prop := exists bh, Genv.find_symbol ge BA._sExclamationBoxHitbox = Some bh /\ bh <> Ob /\ Mem.load Mint32 m bh 0 = Some (Vint (Int.repr 512)).
+Definition PRE (m mm : mem) : Prop := exists v t2 mh le2 o vr, NVf m mh /\ exec_stmt function_entry2 ge empty_env (PTree.set BA._t'16 v (create_undef_temps (fn_temps f_pre))) mh pr t2 le2 mm o /\ outcome_result_value o tvoid vr mm.
+Lemma pa_nv : forall m le t le' mh, cur m -> bstill m Ob oo -> hb5 m -> exec_stmt function_entry2 ge empty_env le m pa t le' mh Out_normal -> NVf m mh.
+Proof.
+  intros m le t le' mh Lc Bs (bh & Sbh & Nbh & Li) H. assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
+  assert (W : wp ge empty_env pa (fun _ _ m2 => NVf m m2) [] m).
+  { unfold pa, f_pre; cbn [fn_body]. g2. callee Fhit m1 EV1. exact (hit_nv _ _ _ _ _ _ Lc Bs Nbh Li EV1). }
+  destruct (W le t le' mh Out_normal) as (_ & _ & Q); [ intros x v E; discriminate E | exact H | exact Q ].
+Qed.
+Lemma pre_inv : forall m t mm vr, cur m -> bstill m Ob oo -> hb5 m -> eval_funcall function_entry2 ge m (Internal f_pre) [] t mm vr -> PRE m mm.
+Proof.
+  intros m t mm vr Lc Bs Hb H. inv H. match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
+  match goal with Hx : alloc_variables _ _ _ _ _ _ |- _ => inv Hx end.
+  match goal with Hx : Mem.free_list _ _ = _ |- _ => cbn in Hx; injection Hx as -> end.
+  match goal with Hx : bind_parameter_temps _ _ _ = Some _ |- _ => injection Hx as <- end.
+  match goal with Hx : exec_stmt _ _ _ _ _ (fn_body f_pre) _ _ _ _ |- _ => change (fn_body f_pre) with (Ssequence pa pr) in Hx; inv Hx end.
+  2: match goal with X1 : exec_stmt _ _ _ _ _ pa _ _ _ _, N : _ <> Out_normal |- _ => destruct (N (nbk_ok _ _ _ _ _ _ _ _ _ X1 eq_refl)) end.
+  match goal with X1 : exec_stmt _ _ _ _ _ pa _ _ _ _ |- _ => pose proof (pa_nv _ _ _ _ _ Lc Bs Hb X1) as N; unfold pa, f_pre in X1; cbn [fn_body] in X1; inv X1 end.
+  2: match goal with N : ?o <> ?o |- _ => destruct (N eq_refl) end.
+  match goal with X1 : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv X1 end.
+  match goal with X1 : exec_stmt _ _ _ _ _ (Scall None _ _) _ _ _ _ |- _ => inv X1 end.
+  do 6 eexists. split; [ exact N | split; [ eassumption | eassumption ] ].
+Qed.
 Lemma fr_pq : forall (P : Z -> Prop) m m1 m2, (forall d, P d -> Pq d) -> fr (RG Pq) m m1 -> fr (RG P) m1 m2 -> fr (RG Pq) m m2.
 Proof. intros P m m1 m2 S F1 F2. eapply fr_trans; [ exact F1 | refine (fr_impl _ _ _ _ _ F2) ]. intros b i _ (E & K). exact (conj E (S _ K)). Qed.
 Lemma fr_pn : forall (P : Z -> Prop) m m1 m2, (forall d, P d -> Pn d) -> fr (RG Pn) m m1 -> fr (RG P) m1 m2 -> fr (RG Pn) m m2.
 Proof. intros P m m1 m2 S F1 F2. eapply fr_trans; [ exact F1 | refine (fr_impl _ _ _ _ _ F2) ]. intros b i _ (E & K). exact (conj E (S _ K)). Qed.
-Hypothesis Fhit : is_fn ge OH._obj_set_hitbox OH.f_obj_set_hitbox.
 Hypothesis Fatk : is_fn ge OH._cur_obj_was_attacked_or_ground_pounded OH.f_cur_obj_was_attacked_or_ground_pounded.
 Notation ldrun := (@eq mem).
 Notation tl2 := ptl2.
@@ -190,7 +253,6 @@ Proof.
     + right. split; [ reflexivity | split; eexists; (split; [ kept | first [ exact f30 | exact fm8 ] ]) ].
   - g3. unfold Post; evs. exists m1, 2. split; [ reflexivity | auto ].
 Qed.
-Definition hb5 (m : mem) : Prop := exists bh, Genv.find_symbol ge BA._sExclamationBoxHitbox = Some bh /\ bh <> Ob /\ Mem.load Mint32 m bh 0 = Some (Vint (Int.repr 512)).
 Theorem pre_ty : forall m t0 m' vr t H lo hi, 0 <= t <= Int.max_signed -> bcs m 2 t H lo hi -> hb5 m ->
   eval_funcall function_entry2 ge m (Internal f_pre) [] t0 m' vr ->
   exists mm a', ldrun mm m' /\ fr (RG P2) m mm /\ bcs mm a' t H (if t =? 0 then H else lo) (if t =? 0 then H else hi) /\ tkb (Int.repr 512) m mm /\ NF m mm
@@ -248,11 +310,11 @@ Proof.
 Qed.
 Theorem act2_ty : forall m t0 m' vr t H lo hi, 0 <= t <= Int.max_signed -> bcs m 2 t H lo hi -> hb5 m ->
   eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_2) [] t0 m' vr ->
-  exists mm a', (exists t1 vr1, eval_funcall function_entry2 ge m (Internal f_pre) [] t1 mm vr1) /\ BoxAct2.ldrun ge mm m' /\ fr (RG P2) m mm
+  exists mm a', PRE m mm /\ BoxAct2.ldrun ge mm m' /\ fr (RG P2) m mm
     /\ bcs mm a' t H (if t =? 0 then H else lo) (if t =? 0 then H else hi) /\ tkb (Int.repr 512) m mm /\ NF m mm
     /\ (a' = 2 \/ a' = 3 /\ cl mm Ob (oo + 176) 0 30 /\ cl mm Ob (oo + 228) (-8) 0).
 Proof.
   intros m t0 m' vr t H lo hi Ht J Hb Ev. destruct (pre_split _ _ _ _ _ Ev) as (mm & t1 & vr1 & E1 & L).
-  destruct (pre_ty m t1 mm vr1 t H lo hi Ht J Hb E1) as (m2 & a' & -> & Q). exists mm, a'. exact (conj (ex_intro _ t1 (ex_intro _ vr1 E1)) (conj L Q)).
+  destruct (pre_ty m t1 mm vr1 t H lo hi Ht J Hb E1) as (m2 & a' & -> & Q). exists mm, a'. exact (conj (pre_inv _ _ _ _ (j_cur _ _ _ _ _ _ _ _ _ J) (j_fl _ _ _ _ _ _ _ _ _ J) Hb E1) (conj L Q)).
 Qed.
 End B.
