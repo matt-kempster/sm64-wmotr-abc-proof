@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PSS · Compare the two wall climbs</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09121f;color:#f1f6fc;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{width:min(1740px,96%);margin:0 auto;padding:24px 0}header,.tools,.legend,figure figcaption,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:clamp(24px,3vw,38px);font-weight:640;letter-spacing:-.03em;margin:4px 0 6px}small,.eyebrow{color:#b1c2d3;font-size:13px}.eyebrow{letter-spacing:.12em;font-weight:650}header strong{color:#ffcf70;font-size:17px;display:block}a{color:inherit;text-underline-offset:4px}figure{margin:0;min-width:0}figcaption{font-weight:600;margin:0 0 9px;letter-spacing:.01em}figure:first-child{color:#5de7c3}figure:last-child{color:#88c8ff}.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:22px 0 15px}video{display:block;aspect-ratio:16/9;width:100%;background:#000;cursor:pointer}button,select{font:inherit;color:inherit;background:#142438;border:1px solid #324760;border-radius:7px;padding:7px 14px;cursor:pointer}button:hover,select:hover{border-color:#a0b6ca}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffcf70}button[aria-pressed=true]{border-color:#88c8ff;background:#203b54}#play{color:#09121f;background:#c4edef;font-weight:700;min-width:96px}#timeline{accent-color:#a5d5ef;display:block;width:100%;margin:18px 0 14px;cursor:pointer}.line,.tools{justify-content:flex-start}.tools{padding:12px 0 0}output{margin-left:auto;color:#c6d7e8}footer{margin:20px 0 0;color:#b3c6da;font-size:14px;border-top:1px solid #273949;padding-top:14px}footer p{margin:5px 0}#err{color:#ffcf70}#times{font:15px ui-monospace,monospace;letter-spacing:.02em}
+@media(max-width:820px){.views{grid-template-columns:1fr;gap:10px}figure{width:min(100%,67vh);margin:auto}main{padding-top:12px}button,select{padding:6px 8px;font-size:14px}.line{gap:6px}.eyebrow{font-size:11px}}
+</style>
+<main>
+<header><div><div class="eyebrow">PRINCESS’S SECRET SLIDE  /  JP  /  0.5× A</div><h1>East and west wall climbs</h1></div>
+<div><small>Kieran’s original entry at nim’s T11 · US</small><strong>Speed +333.845 &nbsp; · &nbsp; Yaw −13916</strong></div></header>
+<section class="views">
+<figure><figcaption><a href="PSS-East-Wall.mp4">East wall ↗</a><span>Peak Y −3940.996</span></figcaption>
+<video id="east" muted playsinline preload="auto" aria-label="East wall climb" src="PSS-East-Wall.mp4"></video></figure>
+<figure><figcaption><a href="PSS-West-Wall.mp4">West wall ↗</a><span>Peak Y −3906.934</span></figcaption>
+<video id="west" muted playsinline preload="auto" aria-label="West wall climb" src="PSS-West-Wall.mp4"></video></figure>
+</section>
+<div class="tools" id="chapters"><small>Align both runs at</small></div>
+<input id="timeline" aria-label="Time relative to selected event" type="range" step="1" min="0" max="1" value="0">
+<div class="line">
+<button id="play">Play</button><button id="prev" aria-label="Previous frame">−1 frame</button><button id="next" aria-label="Next frame">+1 frame</button>
+<select id="rate" aria-label="Playback speed"><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1" selected>Normal speed</option><option value="2">2× speed</option></select><output id="times"></output>
+</div>
+<div role="alert" id="err"></div>
+<footer>
+<p>Choose a moment to line up the recordings, then play or use the arrow keys to step through the inputs. The videos open four seconds before the two peaks. Each wall title opens the full run separately.</p>
+<p>The colored bars count updates with a wall push in the last 30 frames. The gold height mark is the charging position on floor 982. Both runs reach wall 784 below that position. The gold speed and yaw belong to a different location, nim’s T11.</p>
+</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), v=[$('east'),$('west')], ends=[6832,7239], fps=30;
+const events=[['Entry',0,0],['Box break',4253,4253],['Jump kick',4455,4486],['Last bend',6416,6768],['Peak',6712,7119],['Closest pass',6761,7169]];
+let base=[0,0], lo=0,hi=0,pos=0,idx=4,running=false,gen=0;
+const keys=events.map(([name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>align(i);$('chapters').appendChild(b);return b});
+function stop(){running=false;gen++;v.forEach(m=>m.pause());$('play').textContent='Play'}
+function show(){
+ $('timeline').value=pos;
+ $('times').textContent=events[idx][0]+'  '+(pos<0?'−':'+')+(Math.abs(pos)/fps).toFixed(2)+' s';
+}
+function seek(frame){
+ pos=Math.max(lo,Math.min(hi,frame));
+ v.forEach((m,i)=>m.currentTime=(base[i]+pos+.35)/fps);show()
+}
+function align(i,frame=0){
+ stop();idx=i;base=events[i].slice(1);lo=-Math.min(...base);hi=Math.min(...ends.map((n,k)=>n-base[k]));
+ $('timeline').min=lo;$('timeline').max=hi;
+ keys.forEach((b,k)=>b.setAttribute('aria-pressed',i===k?'true':'false'));seek(frame)
+}
+function clock(token){
+ if(!running||token!==gen)return;
+ const t=v[0].currentTime*fps-base[0];
+ pos=Math.floor(t+.0001);
+ if(pos>=hi){stop();seek(hi);return}
+ const goal=(t+base[1])/fps;
+ if(!v[1].seeking&&Math.abs(v[1].currentTime-goal)>.065)v[1].currentTime=goal;
+ show();requestAnimationFrame(()=>clock(token))
+}
+async function toggle(){
+ if(running){stop();seek(pos);return}
+ if(pos>=hi)seek(0);
+ const token=++gen;running=true;$('play').textContent='Pause';
+ try{await Promise.all(v.map(m=>m.play()));clock(token)}
+ catch(e){if(token===gen){stop();$('err').textContent='Open the two MP4 files using the wall titles above.'}}
+}
+function step(delta){stop();seek(pos+delta)}
+$('play').onclick=toggle;v.forEach(m=>m.onclick=toggle);
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('rate').onchange=e=>v.forEach(m=>m.playbackRate=Number(e.target.value));
+$('timeline').oninput=e=>{stop();seek(Number(e.target.value))};
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}
+});
+Promise.all(v.map(m=>new Promise((done,fail)=>{
+ if(m.error)fail();else if(m.readyState>=1)done();else{m.onloadedmetadata=done;m.onerror=fail}
+}))).then(()=>align(4,-120)).catch(()=>{$('err').textContent='Keep both MP4 files in the same folder as this page.'});
+</script>
+</html>

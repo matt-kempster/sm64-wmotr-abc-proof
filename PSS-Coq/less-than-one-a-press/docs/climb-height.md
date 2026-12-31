@@ -4,6 +4,33 @@
 
 The more important result for collecting the waiting star is that **a few more units of height will not be enough for the same return**. The road can climb all the way to Y −3815 and remain inside the bounds used by the [return-flight exclusions](return-freefall.md). A ledge grab deserves separate attention. It uses a different floor query, and the numerical height tests work at two places on the climbs.
 
+## Watch both controller climbs
+
+The local recordings are in `build/pss-tyler/twin-climb/` at the workspace root. **PSS-East-Wall.mp4** and **PSS-West-Wall.mp4** run at 30 fps from PSS entry to four seconds past the peak. They are silent and include chapters. Open **Compare-Climbs.html** next to both files for synchronized playback. Choose **Peak** or **Closest pass** to pause on those exact frames. The files run independently if opened directly.
+
+| Event | East wall | West wall |
+| --- | --- | --- |
+| Rollout breaks the box | 2:21.767 · sample 4245 | 2:21.767 · sample 4245 |
+| Jump kick | 2:28.500 · 4447 | 2:29.533 · 4478 |
+| Peak | 3:43.733 · 6704 | 3:57.300 · 7111 |
+| Y at peak | −3940.995850 | −3906.934082 |
+| Gain over the −4587 room floor | +646.004150 | +680.065918 |
+| Signed speed and facing at peak | −1.457539, +25315 | +1.656872, +17225 |
+| Closest pass to the charge | 3:45.367 · 6753 | 3:58.967 · 7161 |
+| Signed speed and facing at closest pass | −25.707941, −29498 | +41.053883, +11306 |
+| Height below the charging point | 101.842285 | 101.586426 |
+| Horizontal distance from the charging point | 151.585205 | 151.596408 |
+
+The gold speed and facing are fixed at **+333.845001 and −13916**, the [original US contact](../rail-entry/upstream-approach.md) in Kieran’s recording of nim’s T11. The arrows show facing, which can differ from the direction of travel. The gold height marker instead identifies **floor 982** at (−5741.994629, −3925.243164, −1828). These are separate locations. Each colored slot in the hits strip represents one of the last 30 updates with at least one wall push. It counts updates, so four pushes within a single update fill one slot.
+
+On the return, the east line steers +20480 relative to slide yaw from the first movement after the peak. The west line follows slide yaw for eight movements, then steers +9728 relative to it. The [controller generator](../instrumentation/fast-reset/climb_film_inputs.py) converts each request to a raw stick using the current camera. **Both reach wall 784 on floor 1389 below the charging rail.** Neither gets onto 981 or 982 after the peak. The box star remains uncollected. These examples do not establish that a rail return is impossible.
+
+### Recording checks
+
+The controller histories start at the PSS window with inherited A and use no new A press. The JP emulator capture uses the project's existing level select for access. The displayed course begins at spawn. The captures reuse matching earlier gameplay and add a new east ending and the new west climb and ending. Each overlap matched image for image. Every displayed frame has an emulator observation. The X, Y, Z, signed speed, facing and action match the JP calculator from sample 34 through the end, covering **6,791 east and 7,198 west** raw polls. The first 42 frames show the entry and idle sequence. Both final 1080p files decoded in full. The rendered labels matched the expected entry or sample number on all 6,833 east and 7,240 west frames. The normal camera partly hides Mario behind the west rail near the peak. Wall pushes, floor identifiers and child star status come from the matched calculator. This is replay evidence, separate from the [four-update proof](west-rhythm.md#what-rocq-establishes).
+
+Run `climb_film_inputs.py` in the same JP environment as [west_rhythm.py](west-rhythm.md#reproduce), with the opening export present and fresh output filenames. It creates `build/climb-film-east.csv` and `build/climb-film-west.csv` under the PSS project and replays each file once more from entry. Local capture, verification and overlay helpers live alongside the videos. The [comparison page](../instrumentation/fast-reset/Compare-Climbs.html) expects both MP4s in its directory.
+
 ## Comparing the runs
 
 The floor numbers identify individual triangles. The game computes height at Mario’s position on the triangle. In these coordinates, a less negative Y is higher.
