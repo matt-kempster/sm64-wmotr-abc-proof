@@ -201,4 +201,5 @@ proofs/ClimbPeak.v
 proofs/ClimbLedge.v
 proofs/RailApproach.v
 proofs/Seam770.v
+proofs/BendWest.v
 proofs/MainTheorem.v
