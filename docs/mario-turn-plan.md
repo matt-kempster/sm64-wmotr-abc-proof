@@ -1,7 +1,7 @@
 # Mario's own turn: what is left
 
 `TurnRow.turn_nt` at `bhvMario` is proved (`MarioTurnW.mario_turn_nt`) from one open fact, `MarioDryRow.mario_dry`; `HeightFrame.Hobj_turns` assumes that fact
-and the other scripts' turns (`MarioDryRow.turns_other`).
+and the other scripts' turns (theorems now: `MarioDryRow.done_turns`).
 
 ## Open: `mario_dry` (`PFB`)
 

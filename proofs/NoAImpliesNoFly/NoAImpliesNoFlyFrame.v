@@ -150,10 +150,10 @@ Section NoAImpliesNoFlyFrame.
   (* the camera rows *)
   Hypothesis Hcam_phi : LevelKeep.cam_phi_row lp bm MWF.
 
-  (* the objects phase's one row (commentary: HeightFrame.Hobj_turns): whole updates, asked from
-     their start, where the lid rule holds; for Mario's only MarioDryRow.mario_dry *)
+  (* the objects phase's one row (commentary: HeightFrame.Hobj_turns): the exclamation box's whole update, asked
+     from its start, where the lid rule holds; and MarioDryRow.mario_dry for Mario's *)
   Hypothesis Hobj_turns : LidDone.box_ter lp bm bc oc0 SafeB
-    /\ (HeightFrame.mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB /\ MarioDryRow.turns_other lp bm bc oc0 SafeB).
+    /\ (HeightFrame.mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB).
 
   (* the camera statement's object-world footprint, its residual part
      (HeightFrame.Hcam_ow_res: Mario's object-pointer cells and, since
