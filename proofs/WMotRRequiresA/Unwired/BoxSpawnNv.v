@@ -110,7 +110,18 @@ Ltac csp := lazymatch goal with |- forall v, sem_cast (Vptr ?b ?o) _ _ _ = Some 
   let p := fresh "p" in let E := fresh "Ep" in intros p E; change (Some (Vptr b o) = Some p) in E; injection E as <- end.
 Lemma cst_sh : forall m v (Q : val -> Prop), (forall w, (forall b o, w <> Vptr b o) -> Q w) -> cst m v tint tshort Q.
 Proof. intros m v Q H. unfold cst, tint, tshort. destruct v; try (intros w E; discriminate E). apply H. discriminate. Qed.
-Ltac gw := repeat (first [ apply cst_sh; intros ? ?; evs | stp | csp | progress (unfold vK at 1; evs) | gl | ldk | ldu | orr | (split; [ reflexivity | ]) | stw | progress anyv | apply cond_any | glu | unk | match goal with |- if ?c then _ else _ => destruct c end ]; rewrite ?add_repr; cbn [Z.add]; evs).
+Lemma kshl : forall g a b m v, Int.ltu b Int.iwordsize = true -> sem_binary_operation g Oshl (Vint a) tuint (Vint b) tint m = Some v -> v = Vint (Int.shl a b).
+Proof. intros g a b m v H E. unfold sem_binary_operation, sem_shl, sem_shift in E. cbn [classify_shift typeconv remove_attributes change_attributes tuint tint] in E. rewrite H in E. injection E as <-. reflexivity. Qed.
+Lemma kor : forall g a b t m v, t = tuint \/ t = tint -> sem_binary_operation g Oor (Vint a) tuint (Vint b) t m = Some v -> v = Vint (Int.or a b).
+Proof. intros g a b t m v [-> | ->] E; unfold sem_binary_operation in E; cbn in E; injection E as <-; reflexivity. Qed.
+Lemma kcs : forall a m v, sem_cast (Vint a) tuint (Tint I32 Signed noattr) m = Some v -> v = Vint a.
+Proof. intros a m v E. cbn in E. injection E as <-. reflexivity. Qed.
+Ltac kop := try (lazymatch goal with |- bop _ _ Oor tuint _ (Vint _) (Vint _) _ => unfold bop at 1; cbn [classify_add typeconv remove_attributes change_attributes tuint tint] end);
+  let v := fresh "v" in let E := fresh "E" in lazymatch goal with
+  | |- forall v, sem_cast (Vint _) tuint (Tint I32 Signed noattr) _ = Some v -> _ => intros v E; apply kcs in E; subst v
+  | |- forall v, sem_binary_operation _ Oshl (Vint _) tuint (Vint _) _ _ = Some v -> _ => intros v E; apply kshl in E; [ subst v | vm_compute; reflexivity ]
+  | |- forall v, sem_binary_operation _ Oor (Vint _) tuint (Vint _) _ _ = Some v -> _ => intros v E; apply kor in E; [ subst v | auto ] end.
+Ltac gw := repeat (first [ kop | lazymatch goal with |- forall v : val, sem_cast (Vsingle _) _ _ _ = Some v -> _ => intros ? _ end; evs | apply cst_sh; intros ? ?; evs | stp | csp | progress (unfold vK at 1; evs) | gl | ldk | ldu | orr | (split; [ reflexivity | ]) | stw | progress anyv | apply cond_any | glu | unk | match goal with |- if ?c then _ else _ => destruct c end ]; rewrite ?add_repr; cbn [Z.add]; evs).
 
 Theorem act1_run : forall m t0 t m' vr g6, at_lid Ob bco oo m 1 t -> I m -> Mem.load Mint16signed m Ob (oo + 116) = Some g6 ->
   eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_1) [] t0 m' vr ->
