@@ -31,7 +31,15 @@ Module BS := SM64.Generated.behavior_script.
 
 (* the bytes of the slot kept *)
 Definition SPW (a b : Z) : Prop :=
-  b <= 44 \/ (56 <= a /\ b <= 160) \/ (184 <= a /\ b <= 220) \/ (256 <= a /\ b <= 332) \/ 336 <= a.
+  b <= 2 \/ (4 <= a /\ b <= 44) \/ (56 <= a /\ b <= 140) \/ (184 <= a /\ b <= 220) \/ (256 <= a /\ b <= 300) \/ (312 <= a /\ b <= 332)
+  \/ (336 <= a /\ b <= 380) \/ (392 <= a /\ b <= 408) \/ (412 <= a /\ b <= 504) \/ 524 <= a.
+(* the interact type and oFlags of the slot at o: kept, or a type no pin and no pole or cannon clause reads, and flags with the box's mask clear *)
+Definition tyk (m m' : mem) (pool : block) (o : Z) : Prop :=
+  (Mem.load Mint32 m' pool (o + O_INTERACT_TYPE) = Mem.load Mint32 m pool (o + O_INTERACT_TYPE)
+  \/ exists t, Mem.load Mint32 m' pool (o + O_INTERACT_TYPE) = Some (Vint t) /\ In (Int.unsigned t) wmotr_interact_types
+     /\ Int.unsigned t <> INTERACT_POLE /\ Int.unsigned t <> INTERACT_CANNON_BASE /\ Int.unsigned t <> INTERACT_TEXT)
+  /\ (Mem.load Mint32 m' pool (o + OW.O_OFLAGS) = Mem.load Mint32 m pool (o + OW.O_OFLAGS)
+     \/ exists f, Mem.load Mint32 m' pool (o + OW.O_OFLAGS) = Some (Vint f) /\ Int.and f (OW.msk OW.BOXS) = Int.zero).
 
 (* bit 0 (ACTIVE) of the activeFlags of the slot at o: all obj_w reads of
    them at a listed slot (cur_obj_update's tail changes bits 1 and 3) *)
@@ -45,6 +53,7 @@ Section OWH.
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
   Hypothesis HLI : OW.runs ge pool m k0 OW.BOXS = true.
   Hypothesis HAc : exists a, Mem.load Mint32 m' pool (k0 * OW.OSZ + OW.O_ACTION) = Some (Vint a) /\ 0 <= Int.signed a < 6.
+  Hypothesis HTy : tyk m m' pool (k0 * OW.OSZ).
 
 
   Ltac sd := unfold SPW, OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
@@ -206,7 +215,8 @@ Section OWH.
   Lemma old_ty : OW.pin_at ge pool m k0 -> forall t, Mem.load Mint32 m' pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) ->
     Int.unsigned t <> INTERACT_POLE /\ Int.unsigned t <> INTERACT_CANNON_BASE /\ Int.unsigned t <> INTERACT_TEXT.
   Proof.
-    intros (P & _) t L. rewrite Kd in L by sd. destruct (P t L) as (P1 & P2 & _ & P4). split; [ | split ]; intros Et.
+    intros (P & _) t L. destruct (proj1 HTy) as [Ek | (t1 & L1 & _ & N1 & N2 & N3)]; [ | rewrite L in L1; injection L1 as <-; exact (conj N1 (conj N2 N3)) ].
+    rewrite Ek in L. destruct (P t L) as (P1 & P2 & _ & P4). split; [ | split ]; intros Et.
     - specialize (P1 Et). rewrite (nbox OW.POLES ltac:(vm_compute; reflexivity)) in P1. discriminate P1.
     - specialize (P2 Et). rewrite (nbox OW.CANS ltac:(vm_compute; reflexivity)) in P2. discriminate P2.
     - specialize (P4 Et). rewrite (nbox OW.TEXTS ltac:(vm_compute; reflexivity)) in P4. discriminate P4.
@@ -218,7 +228,8 @@ Section OWH.
   Proof.
     intros k Pk T KO. destruct (Z.eq_dec k k0) as [-> | Nk0].
     { assert (L : exists t, Mem.load Mint32 m' pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) /\ In (Int.unsigned t) wmotr_interact_types).
-      { destruct KO as (t & Lt & Hin & _). exists t. rewrite Kd by sd. exact (conj Lt Hin). }
+      { destruct (proj1 HTy) as [Ek | (t1 & L1 & I1 & _)]; [ | exists t1; exact (conj L1 I1) ].
+        destruct KO as (t & Lt & Hin & _). exists t. rewrite Ek. exact (conj Lt Hin). }
       destruct L as (t & L & Hin). destruct (old_ty (Pk eq_refl) t L) as (N1 & N2 & _).
       exists t. split; [ exact L | split; [ exact Hin | ] ]. split; [ | split; [ | split ] ]; intros E; contradiction. }
     destruct KO as (t & Lt & Hin & Hp & Hc & Hpx & Hcx). pose proof (T t Lt) as Tk.
@@ -325,7 +336,8 @@ Section OWH.
 
   Lemma rc_pend_d : forall j k, OW.rc_pend ge pool m' j k = OW.rc_pend ge pool m j k.
   Proof.
-    intros j k. unfold OW.rc_pend. rewrite runs_d. unfold OW.rc_done. rewrite ld32_d by sd. rewrite !CM.load_eq.
+    intros j k. unfold OW.rc_pend. rewrite runs_d. destruct (Z.eq_dec k k0) as [-> | Nk]; [ rewrite (nbox OW.REDS ltac:(vm_compute; reflexivity)), !andb_false_l; reflexivity | ].
+    unfold OW.rc_done. rewrite ld32_d by sd. rewrite !CM.load_eq.
     pose proof (fb_d k) as H. unfold fb0 in H.
     destruct (Mem.load Mint16signed m' pool (k * OW.OSZ + OW.O_FLAGS)) as [[| fa | | | |] |];
       destruct (Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_FLAGS)) as [[| fc | | | |] |];
@@ -553,7 +565,9 @@ Section OWH.
         rewrite <- H'. exact Ef.
     - (* FLG (2026-12-25) *)
       intros k Hk. destruct (Z.eq_dec k k0) as [-> | Nk].
-      { intros s Hs R. rewrite runs_d in R. destruct (Cfl k0 Hk s Hs R) as ((f & Lf & Ef) & _). split; [ exists f; rewrite Kd by (unfold OW.O_OFLAGS; sd); exact (conj Lf Ef) | ].
+      { intros s Hs R. rewrite runs_d in R. destruct (Cfl k0 Hk s Hs R) as ((f & Lf & Ef) & _). split.
+        { destruct (proj2 HTy) as [Ek | (f1 & L1 & E1)]; [ exists f; rewrite Ek; exact (conj Lf Ef) | exists f1; split; [ exact L1 | ] ].
+          destruct (Pos.eqb s OW.BOXS) eqn:Es; [ apply Pos.eqb_eq in Es; subst s; exact E1 | rewrite (nbox s Es) in R; discriminate R ]. }
         intros V. exfalso. assert (N : Pos.eqb s OW.BOXS = false).
         { assert (A : forallb (fun x => negb (Pos.eqb x OW.BOXS)) OW.vel_ids = true) by (vm_compute; reflexivity). exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) A s V)). }
         rewrite (nbox s N) in R. discriminate R. }
@@ -611,7 +625,8 @@ Section SLOT.
   Variables (pool : block) (k0 : Z).
   Hypothesis Hpool : Genv.find_symbol G OLP._gObjectPool = Some pool.
   Hypothesis Hk0 : 0 <= k0 < OW.NSLOT.
-  Definition Hole (i : Z) : Prop := 44 <= i < 56 \/ 160 <= i < 184 \/ 220 <= i < 256 \/ 332 <= i < 336.
+  Definition Hole (i : Z) : Prop := 
+    2 <= i < 4 \/ 44 <= i < 56 \/ 140 <= i < 184 \/ 220 <= i < 256 \/ 300 <= i < 312 \/ 332 <= i < 336 \/ 380 <= i < 392 \/ 408 <= i < 412 \/ 504 <= i < 524.
   Lemma HB : forall i, Hole i -> 0 <= i < OW.OSZ. Proof. unfold Hole, OW.OSZ. lia. Qed.
   Lemma HK : forall a b i, SPW a b -> a <= i < b -> ~ Hole i. Proof. unfold Hole, SPW. lia. Qed.
   Variables g g1 : mem.
@@ -626,6 +641,7 @@ Section SLOT.
     OW.rings g pool la = Some rs -> In k0 (concat rs).
   Hypothesis HLI : OW.runs G pool g k0 OW.BOXS = true.
   Hypothesis HAc : exists a, Mem.load Mint32 g1 pool (k0 * OW.OSZ + OW.O_ACTION) = Some (Vint a) /\ 0 <= Int.signed a < 6.
+  Hypothesis HTy : tyk g g1 pool (k0 * OW.OSZ).
 
 
   Notation gh := (RR.gh pool k0 g g1 bcc).
@@ -651,8 +667,9 @@ Section SLOT.
     pose proof (Hring la rs S2 Hr) as Hin.
     pose proof (PreKeep.h_sym lp pool k0 Hpool Hole _ g gh C1) as Ls.
     pose proof (PreKeep.h_dyn lp pool k0 Hpool Hole _ g gh C1) as Ld.
+    assert (Tyh : tyk g gh pool (k0 * OW.OSZ)) by (unfold tyk; rewrite <- !LP; exact HTy).
     assert (Owh : OW.obj_w G bm gh).
-    { refine (obj_w_hole g gh G pool k0 Kh HLI _ Hpool bm _ _ _ _ _ _ Hring How).
+    { refine (obj_w_hole g gh G pool k0 Kh HLI _ Tyh Hpool bm _ _ _ _ _ _ Hring How).
       - rewrite <- LP. exact HAc.
       - intros id b _ Hn Hs. apply (Ls id b Hs). intros ->. vm_compute in Hn. discriminate Hn.
       - intros Cso Cls. apply (GsfrKeep.surf_obj_own G pool g gh); [ | exact Ld | | exact Cls | exact Cso ].
@@ -720,11 +737,11 @@ Section SLOT.
       assert (Hty : exists t, Mem.load Mint32 g1 pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) /\ In (Int.unsigned t) wmotr_interact_types
                 /\ Int.unsigned t <> INTERACT_POLE /\ Int.unsigned t <> INTERACT_CANNON_BASE).
       { destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (km & Hkm & Lg & _ & Kd0).
-        destruct (Kd0 k0 Hin (fun E => Mne ltac:(rewrite E; exact Lg))) as (t & Lt & It & _). exists t.
-        assert (L' : Mem.load Mint32 gh pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t))
-          by (rewrite Kh; [ exact Lt | .. ]; unfold SPW, O_INTERACT_TYPE, RAW_OFF, OW.OSZ; cbn [size_chunk]; lia).
-        rewrite LP. split; [ exact L' | split; [ exact It | ] ].
-        destruct (old_ty g gh G pool k0 Kh HLI (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ C k0 Hin) t L') as (N1 & N2 & _). exact (conj N1 N2). }
+        destruct (Kd0 k0 Hin (fun E => Mne ltac:(rewrite E; exact Lg))) as (t0 & Lt & It0 & _).
+        assert (T : exists t, Mem.load Mint32 gh pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) /\ In (Int.unsigned t) wmotr_interact_types).
+        { destruct (proj1 Tyh) as [Ek | (t1 & L1 & I1 & _)]; [ exists t0; rewrite Ek; exact (conj Lt It0) | exists t1; exact (conj L1 I1) ]. }
+        destruct T as (t & L' & It). exists t. rewrite LP. split; [ exact L' | split; [ exact It | ] ].
+        destruct (old_ty g gh G pool k0 HLI Tyh (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ C k0 Hin) t L') as (N1 & N2 & _). exact (conj N1 N2). }
       refine (SpawnPc.pobjc_core lp bm Hbm_sym bc0 oc0 SafeB Hbc_sym pool la fl bpg Hpool S2 S3 Hb ObjFrame.allow_n W1
                 g g1 k0 HP NB PB U' CL R7' Hk0 Hty (fun _ => or_intror (or_intror Av)) _ _ How1 _).
       + intros gmo' Hs. rewrite S5 in Hs. injection Hs as <-. exact Mne.
@@ -784,9 +801,9 @@ Section OWN.
   Theorem box_own : forall g h, A g -> BhvStep.Vo lp pool oo g st0 ->
     (forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g pool la = Some rs -> In k0 (concat rs)) ->
     SurfXf.fr R g h -> BhvStep.pback g h -> BhvStep.nvC (NvTab.PVr lp g) g h ->
-    (exists a, Mem.load Mint32 h pool (oo + OW.O_ACTION) = Some (Vint a) /\ 0 <= Int.signed a < 6) -> A h.
+    (exists a, Mem.load Mint32 h pool (oo + OW.O_ACTION) = Some (Vint a) /\ 0 <= Int.signed a < 6) -> tyk g h pool oo -> A h.
   Proof using All.
-    intros g h HP HV Hring (L & U) PB NV (a & La & Ra).
+    intros g h HP HV Hring (L & U) PB NV (a & La & Ra) Ty.
     assert (Np : pool <> bcc) by exact (ClearKeep.symne_b _ _ _ _ _ Hbcc Hpool ltac:(vm_compute; reflexivity)).
     pose (c := ObjRows.fol g h pool bcc 0 0).
     assert (NBc : Mem.nextblock c = Mem.nextblock g) by reflexivity.
@@ -813,9 +830,9 @@ Section OWN.
     assert (Rl : OW.runs G pool g k0 OW.BOXS = true).
     { destruct HV as ((b & Sb & Lb) & _). unfold OW.runs, OW.ld32. rewrite CM.load_eq, Lb. unfold OW.sym_is. rewrite <- E0, Sb. apply Pos.eqb_refl. }
     assert (P1 : A c).
-    { refine (proj1 (box_pc lp H12 bm Hbm bc oc0 SafeB Hbc HSafeB_scr HSafeB_gsv pool k0 Hpool Hk0 g c Uc PBc NBc bcc Hbcc HP NVc Hring Rl _)).
+    { refine (proj1 (box_pc lp H12 bm Hbm bc oc0 SafeB Hbc HSafeB_scr HSafeB_gsv pool k0 Hpool Hk0 g c Uc PBc NBc bcc Hbcc HP NVc Hring Rl _ _)).
       - exists a. rewrite <- Lc. exact (conj La Ra).
-    }
+      - unfold tyk. rewrite <- !Lc. exact Ty. }
     destruct (Mem.alloc c 0 4) as (m1 & b) eqn:Al. pose proof P1 as ((_ & _ & HM) & (_ & _ & _ & (_ & (d & FWF) & _) & _) & _).
     refine (p_free c h b P1 (proj1 (ObjPhase.noref_fresh _ _ _ _ _ _ _ (FfWorld.ff_HC _ _ _ _ FWF) (FfWorld.ff_HS _ _ _ _ FWF) Al)) _ _).
     - rewrite (Mem.alloc_result _ _ _ _ _ Al). intros Hs. exact (Plt_strict _ (mwf_real_safe_valid lp bm bc oc0 SafeB c HM _ Hs)).
