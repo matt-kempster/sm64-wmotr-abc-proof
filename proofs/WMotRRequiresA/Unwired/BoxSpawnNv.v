@@ -74,7 +74,7 @@ Hypothesis Srb : Genv.find_symbol ge BA._bhvRotatingExclamationMark = Some rb.
 Hypothesis Stb : Genv.find_symbol ge BA._sExclamationBoxContents = Some tb.
 Hypothesis Ksp : forall m v1 v2 t m' vr, I m ->
   eval_funcall function_entry2 ge m (Internal fsp) [v1; v2; Vptr rb Ptrofs.zero] t m' vr -> I m' /\ K m m'.
-Hypothesis Kcn : forall m v t m' vr, I m ->
+Hypothesis Kcn : forall m v t m' vr, I m -> (exists p, Mem.load Mint32 m Ob (oo + 324) = Some p /\ sem_cast p tint tuchar m = Some v) ->
   eval_funcall function_entry2 ge m (Internal fcn) [Vptr tb Ptrofs.zero; v] t m' vr -> I m' /\ K m m'.
 Hypothesis Kms : forall m v1 v2 v3 t m' vr, I m -> eval_funcall function_entry2 ge m (Internal fms) [v1; v2; v3] t m' vr -> I m' /\ K m m'.
 Hypothesis Ktr : forall m v1 v2 v3 v4 t m' vr, I m -> eval_funcall function_entry2 ge m (Internal ftr) [v1; v2; v3; v4] t m' vr -> I m' /\ K m m'.
@@ -126,6 +126,9 @@ Qed.
 Ltac ldp := lazymatch goal with |- forall v, Mem.load _ _ _ _ = Some v -> _ => let p := fresh "p" in let E := fresh "Ep" in intros p E; ofs E end.
 Ltac cle := match goal with |- bop _ _ Ole _ _ ?v _ _ => is_var v; destruct v; evs; try (let E := fresh in intros ? E; cbn in E; discriminate E) end.
 Ltac gwp := repeat (first [ stp | progress (unfold vK at 1; evs) | gl | ldk | ldp | cle ]; rewrite ?add_repr; cbn [Z.add]; evs).
+Lemma cst_uc : forall m v (Q : val -> Prop), (forall w, sem_cast v tint tuchar m = Some w -> Q w) -> cst m v tint tuchar Q.
+Proof. intros m v Q H. unfold cst. destruct v; try exact H; try (apply H; reflexivity); intros; apply H; assumption. Qed.
+Ltac cav := lazymatch goal with |- cst _ _ tint tuchar _ => let w := fresh "w" in let E := fresh "Ew" in apply cst_uc; intros w E end.
 Theorem act4_run : forall m t0 t m' vr g6, at_lid Ob bco oo m 4 t -> I m -> Mem.load Mint16signed m Ob (oo + 116) = Some g6 ->
   eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_4) [] t0 m' vr ->
   I m' /\ R m m' /\ exists a', (a' = 4 /\ (exists p, Mem.load Mint32 m' Ob (oo + 324) = Some (Vint p) /\ 3 <= Int.signed p)
@@ -133,8 +136,10 @@ Theorem act4_run : forall m t0 t m' vr g6, at_lid Ob bco oo m 4 t -> I m -> Mem.
     /\ Mem.load Mint32 m' Ob (oo + 332) = Some (Vint (Int.repr a')).
 Proof.
   intros m t0 t m' vr g6 (Lc & La & Lt) HI L6 H. assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
-  pose proof (Rr m) as R0. fstart BA.f_exclamation_box_act_4. gw.
-  callee Fcn m1 EV1. apply Kcn in EV1; [ | assumption ]. wk EV1. gw.
+  pose proof (Rr m) as R0. fstart BA.f_exclamation_box_act_4.
+  repeat (first [ stp | csp | progress (unfold vK at 1; evs) | gl | ldk | ldp | cav | (split; [ reflexivity | ]) ]; rewrite ?add_repr; cbn [Z.add]; evs).
+  match goal with E : Mem.load Mint32 m Ob (oo + 136 + 0 + 4 * 47) = Some ?q |- _ => rename q into pz; replace (oo + 136 + 0 + 4 * 47) with (oo + 324) in E by lia; rename E into E8 end.
+  callee Fcn m1 EV1. apply Kcn in EV1; [ | assumption | eexists; split; eassumption ]. clear E8 Ew. wk EV1. gw.
   callee Fms m2 EV2. apply Kms in EV2; [ | assumption ]. wk EV2. gw.
   callee Ftr m3 EV3. apply Ktr in EV3; [ | assumption ]. wk EV3. gw.
   callee Fsn m4 EV4. apply Ksn in EV4; [ | assumption ]. wk EV4. gwp.
