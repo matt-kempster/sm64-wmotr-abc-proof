@@ -1,5 +1,7 @@
-(* CamPhi.v: the camera statement keeps phiw (LevelKeep.cam_phi_row's conclusion), clause by
-   clause across the walk's footprint CamKeep.cam_ran. *)
+(* CamPhi.v: the level's second slice, the camera statement in it, from clause H at stage Se.
+     cam_phi    the camera statement keeps phiw, clause by clause across CamKeep.cam_ran
+     cam_ow     and the object world
+     post_cut   the slice keeps mem_ok, phiw and the object world *)
 From Coq Require Import String List ZArith Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clight ClightBigstep Linking Clightdefs Errors.
@@ -11,8 +13,8 @@ From SM64.Proofs Require FpuFloor MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require FfWorld AudioInv TabDef Tabs CamRows LevelFlank LevelKeep RenderKeep ObjWorld RenderAnim.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame HoldBody HoldSteps CamStep.
-From SM64.Proofs.WMotRRequiresA Require SavePin CamEnd HoldReal.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import CamKeep.
+From SM64.Proofs.WMotRRequiresA Require SavePin CamEnd LvlSave LevelGvars PollKeep BhvVM.
+From SM64.Proofs.WMotRRequiresA Require Import CamKeep.
 From SM64.Proofs.WMotRRequiresA Require HeightInvariant NoAActions FrameSplit LoadPhi PoolData AnimKeep AnimWorld FloorExec.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange.
 Import ListNotations.
@@ -390,11 +392,34 @@ Theorem phi_keep : RenderKeep.phiw lp bm m'.
 Proof. exact (conj phi_hi (conj phi_world (conj phi_mobj (conj phi_ffw (conj phi_used (conj phi_anim phi_lvl)))))). Qed.
 End PHI.
 
-(* LevelKeep.cam_phi_row's conclusion *)
 Theorem cam_phi : forall m m', LevelFlank.cam_step lp m m' -> RenderKeep.phiw lp bm m -> HH Se m ->
-  RenderKeep.phiw lp bm m' /\ (forall off, off = WMotRWorld.WALL_OFF \/ off = WMotRWorld.CEIL_OFF \/ off = WMotRWorld.FLOOR_OFF -> Mem.load Mint32 m' bm off = Mem.load Mint32 m bm off).
+  RenderKeep.phiw lp bm m'.
 Proof.
-  intros m m' Cs Ph H. split; [ | intros off _; eapply CamKeep.cam_mario; eassumption ].
+  intros m m' Cs Ph H.
   assert (X : exists cb co, cam_ran lp m m' cb co) by (eapply CamKeep.cam_run; eassumption). destruct X as (cb & co & X). exact (phi_keep m m' cb co Ph X).
+Qed.
+Theorem cam_ow : forall m m', LevelFlank.cam_step lp m m' -> HH Se m -> mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> ObjWorld.obj_w G bm m -> ObjWorld.obj_w G bm m'.
+Proof.
+  intros m m' Cs H Ok Ph O. pose proof (phiw_next lp bm m Ph) as Hgn.
+  assert (Hfp : CamRows.cam_fp lp m m') by (eapply CamStep.cam_foot; try eassumption; exact (conj Ok (conj Ph O))).
+  refine (PollKeep.obj_w_unch_s m m' G bm (CamRows.cam_ow_globals lp m m' Hfp Hgn) (CamRows.cam_surf_keep lp m m' Hfp Hgn) _ (CamRows.cam_scr_globals lp m m' Hfp Hgn) O).
+  intros z _. eapply CamKeep.cam_mario; eassumption.
+Qed.
+Theorem post_cut : LevelKeep.uc_keeps lp bm MWF SafeB -> forall m m', LevelFlank.level_post_call lp m m' ->
+  mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> ObjWorld.obj_w G bm m -> HH Se m ->
+  mem_ok_lp bm MWF m' /\ RenderKeep.phiw lp bm m' /\ ObjWorld.obj_w G bm m'.
+Proof.
+  intros Huc m m' C Ok Ph O H.
+  destruct (linkorder_resolves_symbol lp level_update.prog level_update._sCurrPlayMode _ (linked12_LO_lvl lp H12) ltac:(vm_compute; reflexivity)) as (bp & Hbp).
+  destruct (LvlSave.post_save lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hfloor bp Hbp (HH Se) m m' Huc
+              (fun a b Cs Q P => cam_phi a b Cs P Q)
+              ltac:(intros m1 N1 _; eapply CamStep.hud_HH; try eassumption; exact (conj Ok (conj Ph O))) C Ok Ph)
+    as (m1 & m2 & S1 & H1 & Ok1 & Ph1 & Cs & _ & _ & _ & F2 & Ok' & Ph').
+  split; [ exact Ok' | split; [ exact Ph' | ] ].
+  assert (O1 : ObjWorld.obj_w G bm m1) by (eapply CamStep.nx_ow; eassumption).
+  exact (PollKeep.fx_obj_w lp bm Hbm_sym LevelGvars.level_gvars m2 m'
+    (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.level_gvars ltac:(vm_compute; reflexivity)) ltac:(vm_compute; reflexivity)
+    (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.level_gvars ltac:(vm_compute; reflexivity)) F2
+    (cam_ow m1 m2 Cs H1 Ok1 Ph1 O1)).
 Qed.
 End CPHI.

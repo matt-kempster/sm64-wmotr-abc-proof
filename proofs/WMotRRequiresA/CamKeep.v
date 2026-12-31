@@ -1,8 +1,7 @@
 (* CamKeep.v: what the level's camera statement leaves alone, from update_camera's
-   walk (CamUpd.upd_run) and the lid clause HoldReal.lid_out.
+   walk (CamUpd.upd_run) and clause H at stage Se.
      cam_run     the walk's result at the camera statement: footprint, shared cells
-     cam_mario   gMarioStates is not written (HeightFrame's Hcam_ow_res, any cell)
-     cam_phi     phiw after (LevelKeep.cam_phi_row's conclusion) *)
+     cam_mario   gMarioStates is not written *)
 From Coq Require Import String List ZArith Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clight ClightBigstep Linking Clightdefs Errors.
@@ -14,7 +13,7 @@ From SM64.Proofs Require FpuFloor MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require FfWorld AudioInv TabDef Tabs CamRows LevelFlank LevelKeep RenderKeep ObjWorld RenderAnim.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame HoldBody HoldSteps CamStep.
-From SM64.Proofs.WMotRRequiresA Require SavePin CamEnd HoldReal.
+From SM64.Proofs.WMotRRequiresA Require SavePin CamEnd.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
@@ -100,14 +99,10 @@ Proof.
     unfold ClightClosed.vok. apply Val.inject_ptr with (delta := 0); [ exact Gc | rewrite Ptrofs.add_zero; reflexivity ].
 Qed.
 
-(* Hcam_ow_res from the lid clause *)
 Theorem cam_mario : forall m m', LevelFlank.cam_step lp m m' -> RenderKeep.phiw lp bm m -> HH Se m -> forall ch z, Mem.load ch m' bm z = Mem.load ch m bm z.
 Proof.
   intros m m' Cs Ph H. destruct (cam_run m m' Ph H Cs) as (cb & co & _ & Hcb & _ & _ & (F & _) & _). pose proof (phiw_next lp bm m Ph) as Hgn.
   assert (Hgcb : forall g b, Genv.find_symbol G g = Some b -> b <> cb) by (intros g b S E; subst b; exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) Hcb))).
   apply (fr_cell lp cb _ (Mem.nextblock m) Hgcb (fun g b S => Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) Hgn) MS bm m m' ltac:(vm_compute; reflexivity) Hbm_sym (Ple_refl _) F).
 Qed.
-Corollary cam_ow_res : forall m m', LevelFlank.cam_step lp m m' -> mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> HoldReal.lid_out lp bm bc oc0 SafeB m ->
-  forall z, z = WMotRWorld.MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] -> Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z.
-Proof. intros m m' Cs _ Ph L z _. exact (cam_mario m m' Cs Ph (proj1 (L pool la Hp Hl)) Mint32 z). Qed.
 End KEEP.

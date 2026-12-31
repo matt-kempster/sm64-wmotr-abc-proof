@@ -204,8 +204,8 @@ Qed.
 
 (* HoldFrame's Hpost, the camera included *)
 Hypothesis Huc : LevelKeep.uc_keeps lp bm MWF SafeB.
-Hypothesis Hphi_row : LevelKeep.cam_phi_row lp bm MWF.
-Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> ObjWorld.obj_w G bm m -> ObjWorld.obj_w G bm m'.
+Hypothesis Hphi_row : forall m m', LevelFlank.cam_step lp m m' -> HH Se m -> RenderKeep.phiw lp bm m -> RenderKeep.phiw lp bm m'.
+Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> HH Se m -> mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> ObjWorld.obj_w G bm m -> ObjWorld.obj_w G bm m'.
 Theorem post_HB : forall m m', Fw m -> HH Se m -> LevelFlank.level_post_call lp m m' -> HF.HB lp bm bc oc0 SafeB pool la m'.
 Proof. eapply CamStep.post_HB; try eassumption. exact cam_ok. Qed.
 End END.

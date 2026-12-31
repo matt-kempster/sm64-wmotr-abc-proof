@@ -58,10 +58,10 @@ Hypothesis Hspine : forall b j, fblk b -> (j < 27)%nat -> j <> 11%nat -> j <> 16
   OP.srel G (OP.uo_env b) (fun m => AA (HF.fro j) m /\ OP.nrv G b m) (fun m => AA (nth j HF.ends Se) m /\ OP.nrv G b m) (nth j HF.cps Sskip).
 (* the spine: update_camera keeps GOAL 1's invariant (update_camera_ok_linked12, proved) *)
 Hypothesis Huc : LevelKeep.uc_keeps lp bm MWF SafeB.
-(* the spine: the camera statement keeps phiw (HeightFrame's row Hcam_phi) *)
-Hypothesis Hphi_row : LevelKeep.cam_phi_row lp bm MWF.
-(* the spine: the camera statement keeps the object world (HeightFrame.Hcam_ow, proved) *)
-Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> ObjWorld.obj_w G bm m -> ObjWorld.obj_w G bm m'.
+(* the spine: the camera statement keeps phiw (CamPhi.cam_phi) *)
+Hypothesis Hphi_row : forall m m', LevelFlank.cam_step lp m m' -> HF.HH lp bm bc oc0 SafeB pool la Se m -> RenderKeep.phiw lp bm m -> RenderKeep.phiw lp bm m'.
+(* the spine: the camera statement keeps the object world (CamPhi.cam_ow) *)
+Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> HF.HH lp bm bc oc0 SafeB pool la Se m -> mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> ObjWorld.obj_w G bm m -> ObjWorld.obj_w G bm m'.
 (* Mario's own update: MarioTurn.mario_upd, once its four holes and cur_obj_update around it are done *)
 Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> HF.AA lp bm bc oc0 SafeB Sn1 m' -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
   NW.H5 lp bm bc oc0 SafeB pool la Sn1 m'.

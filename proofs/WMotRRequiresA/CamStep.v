@@ -287,8 +287,8 @@ Qed.
 (* THE SLICE: HUD, camera, warps and pause (LvlSave.post_save cuts the real
    level_post_call so).  HUD and the end write no cell of H; the end's one
    exception, save_file_reload at WARP_OP_GAME_OVER, ends the level (endg).
-   uc_keeps, cam_phi_row and Hcow are HeightFrame's own rows
-   (update_camera_ok_linked12, Hcam_phi, Hcam_ow).
+   uc_keeps, Hphi_row and Hcow are the spine's (update_camera_ok_linked12,
+   CamPhi.cam_phi, CamPhi.cam_ow).
    Hcam: what update_camera does to the shared cells: PROVED in CamEnd
    (cam_ok), so CamEnd.post_HB has it no more.  HH Se carries the two facts
    it needs: SavePin.cam_pin (init_camera runs only with no cutscene on;
@@ -323,8 +323,8 @@ Proof.
   exists level_update._gMarioStates. split; [ vm_compute; reflexivity | exact Hbm_sym ].
 Qed.
 Hypothesis Huc : LevelKeep.uc_keeps lp bm MWF SafeB.
-Hypothesis Hphi_row : LevelKeep.cam_phi_row lp bm MWF.
-Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> OW.obj_w G bm m -> OW.obj_w G bm m'.
+Hypothesis Hphi_row : forall m m', LevelFlank.cam_step lp m m' -> HH Se m -> RenderKeep.phiw lp bm m -> RenderKeep.phiw lp bm m'.
+Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> HH Se m -> mem_ok_lp bm MWF m -> RenderKeep.phiw lp bm m -> OW.obj_w G bm m -> OW.obj_w G bm m'.
 Hypothesis Hcam : forall m m' v, Fw m -> HH Se m -> rd_view G m = Some v -> LevelFlank.cam_step lp m m' -> exists w, camr m m' v w.
 
 Lemma ny_off : fx_off LvlSave.NY = true.
@@ -429,15 +429,21 @@ Proof.
     (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) ltac:(vm_compute; reflexivity)
     (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) F O).
 Qed.
+(* the camera starts from a state with H: the HUD writes no cell of it *)
+Lemma hud_HH : forall m m1, Fw m -> HH Se m -> LevelWalk.fx lp bm LvlSave.NY m m1 -> HH Se m1.
+Proof.
+  intros m m1 (_ & Ph & O) H N1.
+  exact (fx_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl Se LvlSave.NY m m1 ltac:(discriminate) ltac:(discriminate) ny_off N1 O Ph H).
+Qed.
 (* HoldFrame's Hpost, from the camera's CAM *)
 Theorem post_HB : forall m m', Fw m -> HH Se m -> LevelFlank.level_post_call lp m m' -> HF.HB lp bm bc oc0 SafeB pool la m'.
 Proof.
   intros m m' (Ok & Ph & O) H C.
   destruct (linkorder_resolves_symbol lp level_update.prog level_update._sCurrPlayMode _ (linked12_LO_lvl lp H12) ltac:(vm_compute; reflexivity)) as (bp & Hbp).
-  destruct (LvlSave.post_save lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hfloor bp Hbp m m' Huc Hphi_row C Ok Ph)
-    as (m1 & m2 & N1 & S1' & Ok1 & Ph1 & Cs & Ok2 & Ph2 & E).
-  pose proof (nx_ow m m1 S1' O) as O1. pose proof (Hcow m1 m2 Cs Ok1 Ph1 O1) as O2. pose proof (conj Ok1 (conj Ph1 O1)) as F1.
-  pose proof (fx_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl Se LvlSave.NY m m1 ltac:(discriminate) ltac:(discriminate) ny_off N1 O Ph H) as H1.
+  destruct (LvlSave.post_save lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hfloor bp Hbp (HH Se) m m' Huc Hphi_row
+              (fun m1 N1 _ => hud_HH m m1 (conj Ok (conj Ph O)) H N1) C Ok Ph)
+    as (m1 & m2 & S1' & H1 & Ok1 & Ph1 & Cs & Ok2 & Ph2 & E & _).
+  pose proof (nx_ow m m1 S1' O) as O1. pose proof (Hcow m1 m2 Cs H1 Ok1 Ph1 O1) as O2. pose proof (conj Ok1 (conj Ph1 O1)) as F1.
   pose proof H1 as (_ & _ & _ & _ & (v & V & Rd)).
   destruct (Hcam m1 m2 v F1 H1 V Cs) as (w & R).
   pose proof (cam_HH m1 m2 v w O1 Ph1 (cam_foot m1 m2 F1 Cs) V Rd R ltac:(eapply HF.se_sb; exact H1)) as H2.
