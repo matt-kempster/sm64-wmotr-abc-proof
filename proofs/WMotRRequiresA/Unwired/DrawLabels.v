@@ -86,22 +86,26 @@ Section LAB.
     - rewrite Forall_forall in *. intros (a, s) I. pose proof (in_or_app _ free _ (or_introl I)) as I'. pose proof (W1 _ I') as R. cbn [fst snd] in *. apply (K _ _ (H _ I)); cbn [fst]; try lia.
       exact (Kh _ _ I' _ (or_intror eq_refl)).
   Qed.
-  Lemma JC_off : forall P m m' live L n, Mem.unchanged_on P m m' -> (forall z, pa <= z < pa + 16 + N -> hdr live z -> P pb z) ->
-    (forall g b z, In g own -> Genv.find_symbol ge g = Some b -> P b z) -> JC m live L n -> JC m' live L n.
+  (* off the globals' own cells, JC is the pool's state *)
+  Lemma JC_re : forall P m m' live live' L n, Mem.unchanged_on P m m' -> (forall g b z, In g own -> Genv.find_symbol ge g = Some b -> P b z) ->
+    (exists free, PST pb pa N m' free live') -> Forall (fun p => 68 <= snd p) live' -> JC m live L n -> JC m' live' L n.
   Proof.
-    intros P m m' live L n U Hp Hg [ J1 (free & J2) J3 J4 J5 J6 J7 ].
+    intros P m m' live live' L n U Hg J2' J3' [ J1 _ _ J4 J5 J6 J7 ].
     assert (K : forall ch g b z v, In g own -> Genv.find_symbol ge g = Some b -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v).
     { intros ch g b z v I S Ld. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ intros i _; exact (Hg _ _ _ I S) | exact Ld ]. }
-    constructor; [ | | exact J3 | | | | ].
+    constructor; [ | exact J2' | exact J3' | | | | ].
     - intros b S. exact (K _ _ _ _ _ (or_introl eq_refl) S (J1 b S)).
-    - exists free. exact (PST_off _ _ _ _ _ U Hp J2).
     - intros b S. exact (K _ _ _ _ _ (or_intror (or_intror (or_introl eq_refl))) S (J4 b S)).
     - intros b i p S I. exact (K _ _ _ _ _ (or_intror (or_introl eq_refl)) S (J5 b i p S I)).
     - intros b S. destruct (J6 b S) as (V & Pm). split; [ exact (Plt_Ple_trans _ _ _ V (Mem.unchanged_on_nextblock _ _ _ U)) | ].
       intros z k p H. apply (Pm z k p). exact (Mem.perm_unchanged_on_2 _ _ _ _ _ _ _ U (Hg _ _ z (or_intror (or_introl eq_refl)) S) V H).
     - intros g bs b i c I S Nt. refine (K _ g _ _ _ _ S (J7 g bs b i c I S Nt)). right; right; right. exact (in_map fst _ _ I).
   Qed.
-  (* draw_call's premise about JX: the walk's own stores leave it alone *)
+  Lemma JC_off : forall P m m' live L n, Mem.unchanged_on P m m' -> (forall z, pa <= z < pa + 16 + N -> hdr live z -> P pb z) ->
+    (forall g b z, In g own -> Genv.find_symbol ge g = Some b -> P b z) -> JC m live L n -> JC m' live L n.
+  Proof.
+    intros P m m' live L n U Hp Hg J. refine (JC_re _ _ _ _ _ _ _ U Hg _ (c_len _ _ _ _ J) J). destruct (c_pst _ _ _ _ J) as (free & F). exists free. exact (PST_off _ _ _ _ _ U Hp F).
+  Qed.
   Theorem JC_walk : forall m0 m m' live L n, (forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b) -> Mem.valid_block m0 pb ->
     (forall g, In g (WG ++ PG) -> Genv.find_symbol ge g <> Some pb) -> Mem.unchanged_on (R lp WG PG m0) m m' -> JC m live L n -> JC m' live L n.
   Proof.

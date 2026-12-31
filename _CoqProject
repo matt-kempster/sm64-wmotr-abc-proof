@@ -903,6 +903,7 @@ proofs/WMotRRequiresA/Unwired/DrawKeep.v
 proofs/WMotRRequiresA/Unwired/DrawPool.v
 proofs/WMotRRequiresA/Unwired/DrawLabels.v
 proofs/WMotRRequiresA/Unwired/DrawFmt.v
+proofs/WMotRRequiresA/Unwired/DrawText.v
 proofs/WMotRRequiresA/SinkSwap.v
 proofs/WMotRRequiresA/SinkPick.v
 proofs/WMotRRequiresA/SinkTurn.v
