@@ -4,6 +4,8 @@
 
 The central issue is getting **position, velocity, facing and action on the same update**. A backward speed of −401 on a lower rail, a useful facing on a slow approach and an airborne landing at the right spot cannot be combined without showing how the game gets between them.
 
+**[The climb and the waiting star](climb-thresholds.md).** Three jump kicks and walking up the stairs bring Mario within 8.524 horizontal units of the star at Y −4424. The kick ignores Z and falls 99 units short of direct pickup. Repeating ordinary kicks up the slide runs out of flat landing places. The two wall routes gain 680.066 west and 646.004 east above the room floor. The required final launch height depends on the actual distance covered in flight. The unrestricted minimum for a successful return and maximum for each climb remain unknown.
+
 **[JP replay comparison](twin-replay.md).** Two controller-only pillar replays matched the JP ROM for all 2,317 compared updates each. Neither reached the first reset. In JP Wafel, all 239,976 supplied T11 starts in six horizontal slices collected with inherited A. The separate 352 paired tests also checked A released. Both histories gave both resets there, but only held A broke the box.
 
 **[Can the climb feed T11?](t11-return.md)** The uphill return reaches the charging rail in the wrong action. Supplying freefall once allows a grab and a −401.114 charge with the star still waiting. None of the tested exits returned to either T11 launch floor on the uphill leg. In a separate experiment all six supplied T11 flights collected the waiting star. That still leaves the grab and the transfer into T11 to connect by controller.

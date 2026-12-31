@@ -75,6 +75,7 @@ From PSS.Proofs Require Import StaticAltitude.
 From PSS.Proofs Require Import RiseToRail.
 From PSS.Proofs Require Import BelowSeam FirstAscent SlideOffset GlanceExit.
 From PSS.Proofs Require Import WestRhythm WestCrest.
+From PSS.Proofs Require Import ReturnHeight EastRange WestRange.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -301,6 +302,9 @@ Theorem pss_speed_boundary :
   GlanceExit.boundary /\
   WestRhythm.boundary /\
   WestCrest.boundary /\
+  ReturnHeight.boundary /\
+  EastRange.boundary /\
+  WestRange.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -459,6 +463,9 @@ Proof.
   split; [exact glance_exit_checked|].
   split; [exact west_rhythm_checked|].
   split; [exact west_crest_checked|].
+  split; [exact return_height_checked|].
+  split; [exact east_range_checked|].
+  split; [exact west_range_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].

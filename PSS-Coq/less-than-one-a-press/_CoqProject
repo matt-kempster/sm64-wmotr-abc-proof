@@ -226,4 +226,7 @@ proofs/SlideOffset.v
 proofs/GlanceExit.v
 proofs/WestRhythm.v
 proofs/WestCrest.v
+proofs/ReturnHeight.v
+proofs/WestRange.v
+proofs/EastRange.v
 proofs/MainTheorem.v
