@@ -16,7 +16,7 @@ From SM64.Proofs Require FpuFloor NoAImpliesNoFlyTwelve MtxfBody.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase RenderKeep RenderFlank RenderAnim LevelGvars LevelWalk LevelWarp LevelFlank LevelKeep
   PollFlank PollKeep MidKeep AudioInv FfWorld PlatformKeep BhvVM LvlSave.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame HoldBody.
-From SM64.Proofs.WMotRRequiresA Require HoldSteps HoldMore BuddyGeo NonTerWalk HoldRend CamStep HoldExF HoldReal.
+From SM64.Proofs.WMotRRequiresA Require HoldSteps HoldMore BuddyGeo NonTerWalk HoldRend CamStep HoldExF HoldReal HoldRest.
 From SM64.Proofs.WMotRRequiresA.Unwired Require PauseCall PauseTail.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -189,9 +189,15 @@ Proof.
   destruct (HoldRend.rnd_kc lp H12 bm Hbm_sym p0 Sp m m' Ph O C) as (_ & _ & K).
   apply pause_same. intros id b I S. apply (K id b S). destruct I as [<- | [<- | []]]; vmr.
 Qed.
-(* what is asked of the drawing outside Mario's node: it leaves these two globals *)
-Definition rest_mode (m m' : mem) : Prop := forall id b, In id [LU._sCurrPlayMode; LU._sWarpDest] -> Genv.find_symbol G id = Some b ->
-  forall ch z, Mem.load ch m' b z = Mem.load ch m b z.
-Theorem rest_pause : forall m m', rest_mode m m' -> pause_w m -> pause_w m'.
-Proof. exact pause_same. Qed.
+(* the drawing outside Mario's node: HoldRest.rest_cells has both globals *)
+Theorem rest_pause : forall m m', HoldRest.rest_cells lp bm m m' -> pause_w m -> pause_w m'.
+Proof. intros m m' R. apply pause_same. intros id b I. apply (HoldRest.rc_glob _ _ _ _ R id b). destruct I as [<- | [<- | []]]; apply ObjPhase.existsb_in; vmr. Qed.
+(* the slice before the objects writes gHudDisplay only *)
+Theorem pre_mode : forall m m', Fw m -> LevelFlank.level_pre_call lp m m' -> mode_is 0 m'.
+Proof.
+  intros m m' (Ok & Ph & _) C b Sb. pose proof (proj1 C b Sb) as L. cbn [Mem.loadv] in L.
+  destruct (LevelKeep.pre_timer lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 m m' C Ph Ok) as (le & t & le' & out & X).
+  destruct (HoldSteps.timer_store lp _ _ _ _ _ _ X) as [-> | (b1 & ch & z & v & S & St)]; [ exact L | ].
+  rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | left ]. intros ->. pose proof (Genv.genv_vars_inj G _ _ Sb S) as E. vm_compute in E. discriminate E.
+Qed.
 End PAUSE.

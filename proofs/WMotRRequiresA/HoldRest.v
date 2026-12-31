@@ -31,9 +31,10 @@ Set Default Timeout 60.
 Definition rest_globals : list ident := [
   OLP._gTimeStopState; platform_displacement._gMarioPlatform; mario._gMarioState; OLP._gMarioObject; OLP._gObjectListArray;
   save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer;   (* the cannon-unlocked bit *)
-  camera._gCamera; camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene; camera._gCameraMovementFlags;
+  camera._gCamera; camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene;
   surface_load._sSurfaceNodePool; surface_load._sSurfacePool; surface_load._gStaticSurfacePartition; surface_load._gDynamicSurfacePartition;
-  behavior_data._bhvBowserCourseRedCoinStar].
+  behavior_data._bhvBowserCourseRedCoinStar;
+  level_update._sCurrPlayMode; level_update._sWarpDest].   (* level_update.c alone writes these two, in no function the drawing calls *)
 (* byte ranges [a, b) of struct Object *)
 Definition slot_cells : list (Z * Z) := [
   (44, 56);                (* scale *)
@@ -76,9 +77,10 @@ Record rest_cells (lp : Clight.program) (bm : block) (m m' : mem) : Prop := {
     forall ch z, ObjWorld.pool_rng no so ch z -> Mem.load ch m' P z = Mem.load ch m P z;
   (* gGfxPoolEnd moves, inside gGfxPools *)
   rc_gfx : BuddyGeo.gfx_ok (lp_ge lp) m -> BuddyGeo.gfx_ok (lp_ge lp) m';
-  (* a level that is ending is still ending *)
-  rc_end : forall b, Genv.find_symbol (lp_ge lp) level_update._sCurrPlayMode = Some b ->
-    Mem.load Mint16signed m b 0 = Some (Vint (Int.repr 4)) -> Mem.load Mint16signed m' b 0 = Some (Vint (Int.repr 4)) }.
+  (* gCameraMovementFlags: bit 11 (CAM_MOVE_INIT_CAMERA) alone.  The pause menu's camera option writes bit 1
+     (render_pause_camera_options, cam_select_alt_mode, set_cam_angle) *)
+  rc_flg : forall b, Genv.find_symbol (lp_ge lp) camera._gCameraMovementFlags = Some b -> forall f, Mem.load Mint16signed m b 0 = Some (Vint f) ->
+    exists f', Mem.load Mint16signed m' b 0 = Some (Vint f') /\ Int.testbit f' 11 = Int.testbit f 11 }.
 
 (* a memory left as it is *)
 Lemma rest_refl : forall lp bm m, rest_cells lp bm m m.
@@ -86,7 +88,7 @@ Proof.
   intros lp bm m. constructor; try reflexivity.
   - intros pool _ k. left. reflexivity.
   - intros G. exact G.
-  - intros b _ L. exact L.
+  - intros b _ f L. exists f. split; [ exact L | reflexivity ].
 Qed.
 
 Section REST.
@@ -115,16 +117,19 @@ Proof. intros m m' ch z E. unfold gl, HoldSame.MS. rewrite Hbm_sym, !CM.load_eq.
 Lemma incl_rest : forall l, forallb (fun i => existsb (Pos.eqb i) rest_globals) l = true -> forall id, In id l -> In id rest_globals.
 Proof. intros l B id I. exact (OP.existsb_in _ _ (proj1 (forallb_forall _ _) B id I)). Qed.
 
-Lemma rc_sv : forall m m', rest_cells lp bm m m' -> Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 -> HoldSame.SV lp pool m m'.
+Lemma rc_cu : forall m m', rest_cells lp bm m m' -> rd_cut G m' = rd_cut G m.
+Proof.
+  intros m m' R. unfold rd_cut. rewrite (rc_gl m m' camera._gCamera Mint32 0 R) by inl.
+  destruct (gl G m Mint32 camera._gCamera 0) as [[| | | | | b o]|] eqn:E; try reflexivity.
+  unfold gl in E. destruct (Genv.find_symbol G camera._gCamera) as [bg|] eqn:Sg; [ | discriminate E ]. rewrite CM.load_eq in E.
+  rewrite !CM.load_eq. unfold C_CUT. rewrite (rc_cut _ _ _ _ R bg b o Sg E). reflexivity.
+Qed.
+Lemma rc_sv : forall m m', rest_cells lp bm m m' -> Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 -> HoldSame.SV0 lp pool m m'.
 Proof.
   intros m m' R Ea. constructor.
-  - intros id b I. exact (rc_glob _ _ _ _ R id b (incl_rest HoldSame.vids ltac:(vm_compute; reflexivity) id I)).
+  - intros id b I. exact (rc_glob _ _ _ _ R id b (incl_rest HoldSame.vid0 ltac:(vm_compute; reflexivity) id I)).
   - intros ch z [(-> & ->) | (-> & ->)]; apply rc_ms; [ exact Ea | exact (rc_st _ _ _ _ R) ].
   - split; [ | exact (rc_thr _ _ _ _ R pool Hp) ]. intros ch k d (a & b & I & A & B). exact (rc_slot _ _ _ _ R pool Hp ch k d a b I A B).
-  - unfold rd_cut. rewrite (rc_gl m m' camera._gCamera Mint32 0 R) by inl.
-    destruct (gl G m Mint32 camera._gCamera 0) as [[| | | | | b o]|] eqn:E; try reflexivity.
-    unfold gl in E. destruct (Genv.find_symbol G camera._gCamera) as [bg|] eqn:Sg; [ | discriminate E ]. rewrite CM.load_eq in E.
-    rewrite !CM.load_eq. unfold C_CUT. rewrite (rc_cut _ _ _ _ R bg b o Sg E). reflexivity.
 Qed.
 Lemma rc_sf : forall m m', ObjWorld.obj_w G bm m -> rest_cells lp bm m m' -> HoldSame.SF lp m m'.
 Proof.
@@ -135,27 +140,67 @@ Proof.
     exact (rc_glob _ _ _ _ R id b (incl_rest FloorList.part_ids ltac:(vm_compute; reflexivity) id I) Sb Mint32 z).
 Qed.
 
+Lemma rc_vcam : forall m v, rd_view G m = Some v -> zs (gl G m Mint16signed camera._gCutsceneTimer 0) = Some (v_ctm v)
+  /\ zs (gl G m Mint16signed camera._sCutsceneShot 0) = Some (v_shot v) /\ zu (gl G m Mint8unsigned camera._sObjectCutscene 0) = Some (v_obj v)
+  /\ zu (gl G m Mint8unsigned camera._gRecentCutscene 0) = Some (v_rec v).
+Proof.
+  intros m v V. unfold rd_view in V.
+  repeat match type of V with
+  | match zs (gl G m Mint16signed camera._gCutsceneTimer 0) with _ => _ end = _ => fail 1
+  | match ?A with _ => _ end = Some _ => destruct A; try discriminate V end.
+  destruct (zs (gl G m Mint16signed camera._gCutsceneTimer 0)); [ | discriminate V ]. destruct (zs (gl G m Mint16signed camera._sCutsceneShot 0)); [ | discriminate V ].
+  destruct (zu (gl G m Mint8unsigned camera._sObjectCutscene 0)); [ | discriminate V ]. destruct (zu (gl G m Mint8unsigned camera._gRecentCutscene 0)); [ | discriminate V ].
+  repeat match type of V with match ?A with _ => _ end = Some _ => destruct A; try discriminate V end.
+  injection V as <-. auto.
+Qed.
+Lemma rc_view : forall m m' v, rest_cells lp bm m m' -> ObjWorld.obj_w G bm m -> HoldSame.SV0 lp pool m m' -> rd_view G m = Some v -> rd_view G m' = Some v.
+Proof.
+  intros m m' v R O S V. destruct (view_t lp pool la Hp Hl m v V) as (T0 & X0 & Z0). destruct (rc_vcam m v V) as (Q2 & Q3 & Q4 & Q5).
+  assert (Q1 : rd_cut G m' = Some (v_cut v)) by (rewrite (rc_cu m m' R); exact (SavePin.view_cut G m v V)).
+  assert (Un : rd_unl G m' = rd_unl G m).
+  { unfold rd_unl. rewrite !(rc_gl m m' save_file._gCurrSaveFileNum _ _ R), !(rc_gl m m' save_file._gCurrCourseNum _ _ R) by inl.
+    destruct (zs (gl G m Mint16signed save_file._gCurrSaveFileNum 0)); [ | reflexivity ]. destruct (zs (gl G m Mint16signed save_file._gCurrCourseNum 0)); [ | reflexivity ].
+    rewrite (rc_gl m m' save_file._gSaveBuffer _ _ R) by inl. reflexivity. }
+  rewrite <- (rc_gl m m' HoldSame.TS _ _ R ltac:(inl)) in T0. rewrite <- (rc_gl m m' camera._gCutsceneTimer _ _ R ltac:(inl)) in Q2.
+  rewrite <- (rc_gl m m' camera._sCutsceneShot _ _ R ltac:(inl)) in Q3. rewrite <- (rc_gl m m' camera._sObjectCutscene _ _ R ltac:(inl)) in Q4.
+  rewrite <- (rc_gl m m' camera._gRecentCutscene _ _ R ltac:(inl)) in Q5.
+  rewrite <- (rc_ms m m' Mfloat32 M_PX (rc_x _ _ _ _ R)) in X0. rewrite <- (rc_ms m m' Mfloat32 M_PZ (rc_z _ _ _ _ R)) in Z0.
+  rewrite (sv_view0 lp bm SafeB pool la Hp Hl m m' v _ _ _ _ _ _ O S V Un T0 X0 Z0 Q1 Q2 Q3 Q4 Q5). destruct v; reflexivity.
+Qed.
+(* clause H, but for the flag word's other bits (as CamStep.fxf_HH) *)
+Lemma rc_HH : forall m m', ObjWorld.obj_w G bm m -> rest_cells lp bm m m' -> HoldSame.SV0 lp pool m m' -> HoldSame.SF lp m m' ->
+  Mem.load Mfloat32 m' bm 64 = Mem.load Mfloat32 m bm 64 -> HF.HH lp bm bc oc0 SafeB pool la HF.Sb m -> HF.HH lp bm bc oc0 SafeB pool la HF.Sb m'.
+Proof.
+  intros m0 m O R S Sf Ey H. destruct H as (Hc & By & Ts & X). destruct By as ((v & V & B) & P).
+  pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
+  destruct (view_t lp pool la Hp Hl m0 v V) as (T0 & _ & _). pose proof (rc_view m0 m v R O S V) as W.
+  assert (Gp : gplat G m = gplat G m0) by exact (rc_gl m0 m HoldSame.PLA Mint32 0 R ltac:(inl)).
+  assert (Ci : SavePin.cam_pin G m0 -> SavePin.cam_pin G m).
+  { intros ((f & L & D) & N). split; [ | unfold SavePin.cut_no, SavePin.rd_obj in *; rewrite (rc_cu m0 m R), (rc_gl m0 m camera._sObjectCutscene _ _ R) by inl; exact N ].
+    unfold gl in L. destruct (Genv.find_symbol G camera._gCameraMovementFlags) as [bf|] eqn:Sf0; [ | discriminate L ]. rewrite CM.load_eq in L.
+    destruct (rc_flg _ _ _ _ R bf Sf0 f L) as (f' & L' & E). exists f'. unfold gl. rewrite Sf0, CM.load_eq, E, (rc_cu m0 m R). exact (conj L' D). }
+  split; [ | split; [ split | split ] ].
+  - apply (hs_core lp pool la Hp Hl m0 m v v S Sf Hc V W Hv eq_refl (fun U0 H0 => conj U0 H0)).
+    intros (P1 & P2 & P3 & P4). split; [ exact (sv_sav0 lp pool m0 m S P1) | split; [ exact (Ci P2) | ] ].
+    assert (Vv : forall w0, rd_view G m = Some w0 -> w0 = v) by (intros w0 W0; rewrite W in W0; injection W0 as <-; reflexivity).
+    split; [ apply (SavePin.low_gl G m0 m); [ | intros w0 W0 A0; rewrite (Vv w0 W0) in A0; exists v; auto | exact P3 ]
+      | apply (SavePin.same_y_gl G m0 m); [ | exact (sv_hob lp pool Hp m0 m S) | intros w0 W0 A0; rewrite (Vv w0 W0) in A0; exists v; auto | exact P4 ] ].
+    all: intros x0 L0; rewrite <- L0; exact (rc_ms m0 m Mfloat32 64 Ey).
+  - exists v. split; [ exact W | ]. unfold platv in *. rewrite Gp. exact B.
+  - exact (hs_PL lp pool la Hl m0 m S Gp P).
+  - destruct Ts as (v1 & V1 & T1). rewrite V in V1. injection V1 as <-. exists v. exact (conj W T1).
+  - destruct X as [X | X]; [ left; exact (hs_S1 lp pool la Hl m0 m v v S Sf V W eq_refl X) | right ].
+    rewrite (tsa_bit lp m (v_time v)); [ rewrite <- (tsa_bit lp m0 _ T0); exact X | ]. rewrite (rc_gl m0 m HoldSame.TS _ _ R) by inl. exact T0.
+Qed.
 Theorem rest_real : forall m m', Fw m -> HBX m -> rest_cells lp bm m m' -> Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 ->
   Mem.load Mfloat32 m' bm 64 = Mem.load Mfloat32 m bm 64 -> HBX m'.
 Proof.
   intros m m' (_ & Ph & O) H R Ea Ey. destruct H as [(Hh & E) | (b & Sb & L)].
-  2: { right. exists b. exact (conj Sb (rc_end _ _ _ _ R b Sb L)). }
+  2: { right. exists b. split; [ exact Sb | rewrite (rc_glob _ _ _ _ R level_update._sCurrPlayMode b ltac:(inl) Sb); exact L ]. }
   left. pose proof (rc_sv m m' R Ea) as S. pose proof (rc_sf m m' O R) as F.
-  destruct (HoldBody.hh_view lp bm bc oc0 SafeB pool la HF.Sb m Hh) as (v & V & _). destruct (view_t lp pool la Hp Hl m v V) as (T0 & X0 & Z0).
-  assert (T1 : zu (gl G m' Mint32 HoldSame.TS 0) = Some (v_time v)) by (rewrite (rc_gl m m' HoldSame.TS Mint32 0 R) by inl; exact T0).
-  split.
-  - apply (HoldSame.hs_HH lp bm bc oc0 SafeB pool la Hp Hl HF.Sb m m' (v_time v) O S F).
-    + exact (rc_gl m m' HoldSame.PLA Mint32 0 R ltac:(inl)).
-    + intros z [-> | [-> | ->]]; apply rc_ms; [ exact (rc_x _ _ _ _ R) | exact (rc_z _ _ _ _ R) | exact Ey ].
-    + exact T1.
-    + intros w W. rewrite V in W. injection W as <-. split; reflexivity.
-    + intros [X | X]; discriminate X.
-    + exact Hh.
-  - apply (HoldExF.ex_same lp bm Hbm_sym pool la Hp Hl m m' O S F); [ | exact (rc_gfx _ _ _ _ R) | exact (rc_sub _ _ _ _ R pool Hp) | exact Ey | | exact E ].
-    + intros id b I. exact (rc_glob _ _ _ _ R id b (incl_rest (OLP._gMarioObject :: HoldExF.GMS) ltac:(vm_compute; reflexivity) id I)).
-    + intros w W. rewrite V in W. injection W as <-.
-      rewrite (sv_view lp bm SafeB pool la Hp Hl m m' v (v_time v) (v_sx v) (v_sz v) O S V T1); [ destruct v; reflexivity | | ].
-      * rewrite (rc_ms m m' Mfloat32 M_PX (rc_x _ _ _ _ R)). exact X0.
-      * rewrite (rc_ms m m' Mfloat32 M_PZ (rc_z _ _ _ _ R)). exact Z0.
+  split; [ exact (rc_HH m m' O R S F Ey Hh) | ].
+  apply (HoldExF.ex_same lp bm Hbm_sym pool la Hp Hl m m' O S F); [ | exact (rc_gfx _ _ _ _ R) | exact (rc_sub _ _ _ _ R pool Hp) | exact Ey | | exact E ].
+  - intros id b I. exact (rc_glob _ _ _ _ R id b (incl_rest (OLP._gMarioObject :: HoldExF.GMS) ltac:(vm_compute; reflexivity) id I)).
+  - intros v V. exact (rc_view m m' v R O S V).
 Qed.
 End REST.

@@ -261,13 +261,14 @@ those marked †.
 - **Also ASSUMED of the drawing code** (2026-12-27, `HoldRest.rest_cells`): it leaves these cells as they are.
   - Globals: `gTimeStopState`, `gMarioPlatform`, `gMarioState`, `gMarioObject`, `gObjectListArray`, the save
     buffer with the file and course numbers, `gCamera`, the cutscene timer, shot, object and recent
-    cutscene, the camera movement flags, the surface pool pointers and both partitions, and
-    `bhvBowserCourseRedCoinStar`'s script.
+    cutscene, the surface pool pointers and both partitions, `bhvBowserCourseRedCoinStar`'s script,
+    `sCurrPlayMode` and `sWarpDest`.
+  - Of `gCameraMovementFlags`, bit 11 (`CAM_MOVE_INIT_CAMERA`) alone: the pause menu writes bit 1.
   - Mario's action state, x and z; `gCamera->cutscene`; every surface and surface node.
   - In every object slot, the fields the lid rule reads (`HoldRest.slot_cells`: links, flags, position,
     scale, transform, action, timer, hitbox and so on). Not listed, because drawing writes them: the animation
     frame, `cameraToObject`, `oAnimState`. `throwMatrix` stays or becomes NULL.
-  - `gGfxPoolEnd` still points into `gGfxPools`; a level that is ending is still ending.
+  - `gGfxPoolEnd` still points into `gGfxPools`.
   This was read from the C source, not proved.
 - **Paused frames** are steps in which only the poll runs. `play_mode_paused` itself is not walked.
 - **A run is one WMotR visit.** A frame that ends in another level is not a step (`in_wmotr`). This

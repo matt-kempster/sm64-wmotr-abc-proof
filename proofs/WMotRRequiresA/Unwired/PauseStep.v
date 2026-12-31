@@ -26,10 +26,9 @@ Section PauseStep.
   Notation mode_is := (PauseCall.mode_is lp).
 
   (* ---- 1. the step ---- *)
-  (* drawing also leaves sCurrPlayMode and sWarpDest *)
-  Definition rest2_spec (m m' : mem) : Prop := seg_rest_spec lp bm MWF Phi OW m m' /\ PauseKeep.rest_mode lp m m'.
+  Notation rest_spec := (seg_rest_spec lp bm MWF Phi OW).
   Definition draw_spec (m m' : mem) : Prop :=
-    exists m5 m6, rest2_spec m m5 /\ seg_render_spec lp bm m5 m6 /\ rest2_spec m6 m'.
+    exists m5 m6, rest_spec m m5 /\ seg_render_spec lp bm m5 m6 /\ rest_spec m6 m'.
   Definition play_step2 (i m m' : mem) : Prop :=
     exists m0 ma m3 m4, seg_input_spec lp m i m0 /\ seg_level_pre_spec lp m0 ma /\ seg_objects_spec lp ma m3
       /\ seg_level_post_spec lp m3 m4 /\ draw_spec m4 m' /\ in_wmotr lp m'.
@@ -56,7 +55,7 @@ Section PauseStep.
     mode_is 4 m' \/ (fb_ok m' /\ pause_w m' /\ (mode_is 2 m' \/ mode_is 0 m')).
   Hypothesis Hdraw_pause : forall m m', at_cut m -> seg_render_spec lp bm m m' -> pause_w m -> pause_w m'.
   Hypothesis Hpost_pause : forall m m', seg_level_post_spec lp m m' -> at_cut m -> mode_is 0 m -> pause_w m'.
-  (* the timer statement writes gHudDisplay only *)
+  (* PauseKeep.pre_mode *)
   Hypothesis Hpre_mode : forall m m', at_cut m -> seg_level_pre_spec lp m m' -> mode_is 0 m'.
   (* OPEN: area_update_objects leaves sCurrPlayMode *)
   Hypothesis Hobj_mode : forall m m', at_cut m -> seg_objects_spec lp m m' -> mode_is 0 m -> mode_is 0 m'.
@@ -68,10 +67,10 @@ Section PauseStep.
   Qed.
   Hypothesis Hmode_sym : exists b, Genv.find_symbol (lp_ge lp) level_update._sCurrPlayMode = Some b.
 
-  Lemma rest2_ok : forall m m', rest2_spec m m' -> at_cut m -> Lb m -> pause_w m -> fb_ok m' /\ pause_w m'.
+  Lemma rest2_ok : forall m m', rest_spec m m' -> at_cut m -> Lb m -> pause_w m -> fb_ok m' /\ pause_w m'.
   Proof.
-    intros m m' (R & K) (Ok & Ph & O) L P. pose proof R as (_ & _ & _ & (_ & Rp) & Rs & Ro & _).
-    split; [ | exact (PauseKeep.rest_pause lp m m' K P) ].
+    intros m m' R (Ok & Ph & O) L P. pose proof R as (_ & _ & _ & (_ & Rp) & Rs & Ro & K).
+    split; [ | exact (PauseKeep.rest_pause lp bm m m' K P) ].
     exact (conj (rest_ok lp bm MWF Phi OW m m' R Ok) (conj (Rp Ph) (conj Rs (conj (Ro O) (Hh_rest m m' (conj Ok (conj Ph O)) L R))))).
   Qed.
   Lemma fb_cut : forall m, fb_ok m -> at_cut m /\ Lb m.
