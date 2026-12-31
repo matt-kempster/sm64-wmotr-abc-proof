@@ -397,6 +397,7 @@ proofs/WMotRRequiresA/FieldWinCensus.v
 proofs/WMotRRequiresA/FieldWin.v
 proofs/WMotRRequiresA/ObjWorld.v
 proofs/WMotRRequiresA/FreeResidue.v
+proofs/WMotRRequiresA/FreeResidueStart.v
 proofs/WMotRRequiresA/ObjRing.v
 proofs/WMotRRequiresA/ObjAlloc.v
 proofs/WMotRRequiresA/ObjCreate.v
