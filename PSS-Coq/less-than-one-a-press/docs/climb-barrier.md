@@ -74,6 +74,14 @@ The [JP replay check](../instrumentation/fast-reset/crest_return.py) starts from
 
 This short calculation has **no 4.5 speed cutoff**. It assumes the same ordinary steering and rounding allowances as above, with each position change equal to 98–100% of the corresponding new slide component plus at most 0.01 error in either direction. The enclosing rectangle clears the two nearby railing planes by at least 52 units where their Z ranges apply. The proof checks that 1409 passes the horizontal tests. It assumes uninterrupted sliding, without an intervening correction, action change or competing floor. A different approach to the peak or a turn farther downhill remains open.
 
+## Can Mario climb the west wall facing the other way?
+
+**We can get the facing, but this attempt lands too far out.** The original [west climb](west-bend.md) had Mario facing west at the wall. The ground-step code checks the angle between Mario’s facing and the wall normal. Facing away can also pass the reflection test, provided the movement actually brings Mario into contact. We tried to separate his facing from his direction of travel on the jump kick.
+
+The [JP replay](../instrumentation/fast-reset/west_turn.py) uses the west climb through 4445, then [43 recorded controller inputs](../instrumentation/fast-reset/west_turn.csv) with inherited A. Mario hits wall 773 on 4455 and stops on 4457. After turning east he jump kicks on 4475. He lands on 778 on 4485 facing +16108, only nine yaw units from the requested +16099. His stored slide vector is (+10.8704, −9.7002), so he is still travelling east as well as uphill. At X −6593.1655 he is **225.8345 units east** of the straight west-wall contact line at X −6819. The next three butt-slide movements increase the gap. The box’s child remains present throughout.
+
+The fixed inputs reproduce the observations through 4488. This branch never tests a sustained climb facing away from the west wall. It leaves the highest controller result and the two proof bounds unchanged. There is no new Rocq exclusion here.
+
 ## Reproduce
 
 The selected audit passed with Coq 8.16.1 and CompCert 3.15. All 210 modules were connected to the main theorem. It used six allowed foundations, and the two local results each used four. These checks leave the movement assumptions and controller reachability to be assessed separately.
@@ -95,4 +103,5 @@ To repeat the JP comparison with the existing Wafel runtime and movie, run this 
 $f = 'reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press/instrumentation/fast-reset'
 $jp = 'reference-sm64-wmotr-abc-proof/SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.exe'
 & $jp -B "$f/crest_return.py" build/pss-tyler/into1044/fast44.m64
+& $jp -B "$f/west_turn.py" build/pss-tyler/into1044/fast44.m64
 ```
