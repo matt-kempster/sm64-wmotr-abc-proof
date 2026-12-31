@@ -57,7 +57,7 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 One supplied descent gives both relaunches and the box star with inherited A. The fast return from 982 gets to 1510 at +313.284 in deceleration, going east. The best fresh landing in the upper crossing search is only +120.585.
 
-**Next test**  Find a landing at an edge that ends first-person deceleration before T11. Check for a westward butt slide on its first ground movement. Compare against +307.640472 at yaw −14216 on 1510, then play through both resets and verify the box’s own star.
+**Next test**  Check freefall landings and changes into a grounded butt slide right at the turn. The [backward search](twin1510.md) leaves no ordinary airborne butt-slide approach to the reference landing box at +304 to +320 with facing −15100 to −12600 under its stated assumptions. Faster and differently directed entries need separate checks.
 
 [The east charge on floor 982](https://pss-route-wiki.tra38.chatgpt.site/#spot/charge982) · [Three exits from 1136](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1136) · [A bounce too early on 1187](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1187) · [Downhill at 1188, still on the road](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1188) · [Three different arrivals on 1510](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1510) · [Two timer resets and the box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/reset1510) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
