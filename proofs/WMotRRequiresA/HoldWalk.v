@@ -14,7 +14,7 @@ From SM64.Generated Require object_list_processor level_update mario surface_loa
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree ClearKeep CollWalk FpuFloor FpuValue.
 From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame HoldTer HoldRow.
-From SM64.Proofs.WMotRRequiresA Require SurfMore TerWalk LidView LidUpd SurfSame HoldBody SpawnWalk EnvUnl SavePin.
+From SM64.Proofs.WMotRRequiresA Require SurfMore WallRow TerWalk LidView LidUpd SurfSame HoldBody SpawnWalk EnvUnl SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -171,7 +171,7 @@ Proof.
   { split; [ exact Co | split; [ exists v; split; [ exact V | ] | split; [ exact P | split; [ exact Hs | split; [ | exact Hx ] ] ] ] ].
     - unfold vok. rewrite Pv, We, To, andb_true_r. cbn [andb]. unfold gent. destruct (existsb gone (v_lids v)) eqn:X; [ | rewrite andb_false_r; reflexivity ].
       exfalso. apply existsb_exists in X as (x & I & X). unfold gone in X. rewrite (AlI x I) in X. discriminate X.
-    - intros E. specialize (Ls E). split; [ | exact (SurfMore.LST_nbd G m Ls) ].
+    - intros E. specialize (Ls E). split; [ | exact (conj (SurfMore.LST_nbd G m Ls) (WallRow.lst_sep G m Ls)) ].
       destruct Ls as (PB & no & so & bnp & bsp & bna & bsa & bdp & LY & Np & S1' & S2 & S3 & S4 & S5 & L).
       exists PB, no, so, bnp, bsp, bna, bsa, bdp, OW.NN, OW.NN, OW.NS. repeat (split; [ assumption | ]). split; [ unfold OW.NN; lia | split; [ unfold OW.NN, OW.NP_CAP; lia | split; [ unfold OW.NS, OW.SP_CAP; lia | exact L ] ] ]. }
   split; [ exact (conj (conj HA HP) Pc) | ]. intros p1 l1 rs Q1 Q2 Rg. rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-.
