@@ -79,7 +79,7 @@ Definition mf_more : list ident :=
    area._gObjParentGraphNode] ++ mf_scr ++ TabDef.tab_l   (* and the tables a spawn reads (TabDef.TABS) *)
   ++ mf_own_g.
 Definition mf_ids : list ident :=
-  [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer; camera._gCamera;
+  [save_file._gCurrSaveFileNum; level_update._sCurrPlayMode; save_file._gCurrCourseNum; save_file._gSaveBuffer; camera._gCamera;
    camera._gCutsceneTimer; camera._sCutsceneShot; camera._gRecentCutscene;
    object_list_processor._gObjectListArray; object_list_processor._gMarioObject] ++ part_ids ++ mf_more.
 (* ring links, active flags, script cursor; raw 49 action, 65 previous action, 51 timer, 29 / 30 the
