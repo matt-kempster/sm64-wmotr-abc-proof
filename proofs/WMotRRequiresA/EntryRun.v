@@ -23,7 +23,7 @@ From SM64.Proofs Require Interp.CMem.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked MWFReal SpawnInit ReachableRun NoAImpliesNoFlyLinked.
 From SM64.Proofs.WMotRRequiresA Require Import FpuFloor FpuValue HeightInvariant TerrainRun StartTerrain AudioBoot HeightFrame EntryExec.
 From SM64.Proofs.WMotRRequiresA Require LevelFlank PollFlank PlatformKeep HoldRest HoldReal ObjWorld ObjPhase MidKeep StartSat RuleStart
-  SqrtIeee AudioInv DmaContent.
+  SqrtIeee AudioInv DmaContent ExtInert.
 From SM64.Proofs Require OsDmaFloor MarioModel.InitMemSat.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
 From SM64.Generated Require level_update game_init sound_init area mario libultra_osContInit.
@@ -127,11 +127,12 @@ Proof.
   destruct (Mem.load Mfloat32 m bm 64) as [[| | | | y |]|]; try discriminate H. exists y. reflexivity.
 Qed.
 
-(* init is goal2_start_sat's memory (start_sat_lp names both by aud_wit): it meets every start premise of the entry
+(* init is goal2_start_sat's memory (aud_wit's, by start_sat_lp): it meets every start premise of the entry
    theorems, the entry tick runs from it, and so does the frame after that, with no A in its input *)
 Theorem entry_run : forall lp, linked12 lp -> sqrtf_value ->
-  exists bm bc SafeB init m1 i m2,
-    Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm
+  exists m0 bm bc SafeB init m1 i m2,
+    Genv.init_mem lp = Some m0 /\ aud_wit (lp_ge lp) m0 = Some init
+    /\ Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm
     /\ Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc
     /\ SafeB_syms_ok lp SafeB
     /\ (mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero SafeB) init /\ PhiW lp bm init /\ PlatformKeep.plat_still lp init
@@ -149,8 +150,8 @@ Proof.
   destruct (RuleStart.rule_start lp H12 m0 Hinit) as (mr & mu & Er & _ & R). rewrite Hwit in Er. injection Er as <-.
   destruct (run_of run_true lp H12 m0 Hinit) as (n & m1 & i & p & m2 & En & K). rewrite Hwit in En. injection En as <-.
   destruct (K (BootRun.world_ok_of (lp_ge lp) Hv)) as (T1 & T2 & T3).
-  exists bm, bc, SafeB, m, m1, i, m2.
-  refine (conj Hbm (conj Hbc (conj Hsy (conj (conj Hok (conj Hphi (conj Hpl (conj How (conj (proj1 (R bm bc Ptrofs.zero SafeB)) Hw))))) _)))).
+  exists m0, bm, bc, SafeB, m, m1, i, m2.
+  refine (conj Hinit (conj Hwit (conj Hbm (conj Hbc (conj Hsy (conj (conj Hok (conj Hphi (conj Hpl (conj How (conj (proj1 (R bm bc Ptrofs.zero SafeB)) Hw))))) _)))))).
   split; [ intros; exact (entry_of _ _ _ _ _ _ _ T1) | split; [ exact (proj1 (proj2 T2)) | ] ].
   split; [ intros; exact (frame_of _ _ _ _ _ _ _ _ _ T2 T3) | ].
   split; [ exact (y_is lp bm m1 Hbm (proj2 (proj2 (proj2 T1)))) | exact (y_is lp bm m2 Hbm (proj2 (proj2 (proj2 T3)))) ].
@@ -158,7 +159,7 @@ Qed.
 
 (* Mario's height at the end of the entry tick and of the next frame: the premises are the model boundary's only *)
 Theorem entry_bound : forall lp, linked12 lp -> AudioInv.ls_frame_ai lp -> OsDmaFloor.os_dma_floor ->
-  DmaContent.pi_dma_anim_read_spec -> sqrtf_spec -> sqrtf_float -> SqrtIeee.sqrtf_ieee ->
+  DmaContent.pi_dma_anim_read_spec -> sqrtf_spec -> ExtInert.sqrtf_float -> SqrtIeee.sqrtf_ieee ->
   exists bm bc SafeB init m1 i m2 y1 y2,
     entry_frame_step lp bm (MWF_real lp bm bc Ptrofs.zero SafeB) (PhiW lp bm) (ObjWorld.obj_w (lp_ge lp) bm) init m1
     /\ frame_step lp bm (MWF_real lp bm bc Ptrofs.zero SafeB) (PhiW lp bm) (ObjWorld.obj_w (lp_ge lp) bm) i m1 m2
@@ -167,7 +168,7 @@ Theorem entry_bound : forall lp, linked12 lp -> AudioInv.ls_frame_ai lp -> OsDma
 Proof.
   intros lp H12 Hls Hd Ha Hq Hqf Hi.
   destruct (entry_run lp H12 (SqrtIeee.sqrtf_ieee_value Hi))
-    as (bm & bc & SafeB & init & m1 & i & m2 & Hbm & Hbc & Hsy & (A & B & C & E & F & _) & T1 & Np & T2 & (y1 & L1) & (y2 & L2)).
+    as (_ & bm & bc & SafeB & init & m1 & i & m2 & _ & _ & Hbm & Hbc & Hsy & (A & B & C & E & F & _) & T1 & Np & T2 & (y1 & L1) & (y2 & L2)).
   exists bm, bc, SafeB, init, m1, i, m2, y1, y2.
   split; [ apply T1 | split; [ apply T2 | split; [ exact L1 | split; [ | split; [ exact L2 | ] ] ] ] ].
   - refine (wmotr_noA_entry_height_bound_linked12 lp H12 bm bc Ptrofs.zero SafeB _ _ _ _ _ _ _ _ _ _ init m1 [] m1 A B C E F (T1 _ _ _) (Forall_nil _) (reach_nil _ _ _ _) y1 L1); try assumption; reflexivity.
