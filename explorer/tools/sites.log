@@ -1,15 +1,15 @@
-Chars 0 - 36 [From~Coq~Require~Import~List~S...] 0.216 secs (0.188u,0.028s)
-Chars 37 - 73 [From~Coq~Require~Import~Bool~P...] 0.028 secs (0.028u,0.s)
-Chars 74 - 133 [From~SM64.Proofs.WMotRRequires...] 3.261 secs (2.776u,0.476s)
+Chars 0 - 36 [From~Coq~Require~Import~List~S...] 0.258 secs (0.209u,0.048s)
+Chars 37 - 73 [From~Coq~Require~Import~Bool~P...] 0.035 secs (0.031u,0.003s)
+Chars 74 - 133 [From~SM64.Proofs.WMotRRequires...] 3.45 secs (2.909u,0.535s)
 Chars 134 - 176 [From~SM64.Generated~Require~be...] 0.001 secs (0.001u,0.s)
-Chars 177 - 237 [From~SM64.Proofs.WMotRRequires...] 44.923 secs (38.119u,6.733s)
+Chars 177 - 237 [From~SM64.Proofs.WMotRRequires...] 49.374 secs (41.823u,7.547s)
 Chars 238 - 259 [Import~ListNotations.] 0. secs (0.u,0.s)
 Chars 260 - 284 [Set~Printing~Depth~2000.] 0. secs (0.u,0.s)
-Chars 352 - 476 [Definition~proved_turns~:=~~~f...] 0. secs (0.u,0.s)
-Chars 504 - 633 [Definition~proved_ter~:=~~~SM6...] 0. secs (0.u,0.s)
-     = [("bhvMario"%string, 9, "bhv_mario_update"%string)]
+Chars 285 - 335 [Definition~proved_turns~:=~Mar...] 0. secs (0.u,0.s)
+Chars 363 - 492 [Definition~proved_ter~:=~~~SM6...] 0. secs (0.u,0.s)
+     = []
      : list (string * nat * string)
-Chars 634 - 789 [Eval~vm_compute~in~~~map~sname...] 90.636 secs (89.173u,1.427s)
+Chars 493 - 648 [Eval~vm_compute~in~~~map~sname...] 96.489 secs (95.u,1.479s)
      = [("bhvMario"%string, 7, "try_print_debug_mario_level_info"%string);
         ("bhvMario"%string, 11, "try_do_mario_debug_object_spawn"%string);
         ("bhvPoleGrabbing"%string, 9, "bhv_pole_base_loop"%string);
@@ -60,4 +60,4 @@ Chars 634 - 789 [Eval~vm_compute~in~~~map~sname...] 90.636 secs (89.173u,1.427s)
         ("bhv1Up"%string, 11, "bhv_1up_loop"%string);
         ("bhvPoleGrabbing"%string, 5, "bhv_pole_init"%string)]
      : list (string * nat * string)
-Chars 790 - 832 [Eval~vm_compute~in~map~sname~d...] 0.04 secs (0.032u,0.008s)
+Chars 649 - 691 [Eval~vm_compute~in~map~sname~d...] 0.049 secs (0.041u,0.008s)

@@ -12,7 +12,7 @@ for v,n in acts:
     if n not in h: print('no handler',n)
 t=re.sub(r'\s+',' ',open(T+'sites.log').read().split('list (string')[0])
 sites=re.findall(r'"(\w+)"%string, ?(\d+), "(\w+)"%string',t)
-assert sites
+assert sites or '= [] : list' in t+'list'  # an empty list is a real answer: every call site is proved
 seen=set();st=[]
 for s,i,f in sites:
     st.append({'id':'n-'+s[3:].lower()+'-'+i,'t':f'`{f}` keeps the facts true.' if f not in('load_object_collision_model','bhv_init_room') else f'`{f}`, called by `{s}`, keeps the facts true.','s':'open','c':[f,s],'script':s})

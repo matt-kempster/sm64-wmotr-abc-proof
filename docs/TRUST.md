@@ -29,30 +29,15 @@ premise that is false on phantom states is simply false, because it says "for ev
 
 Most important first.
 
-1. **The whole-frame theorems rest on unproved rows, and rows of this kind have been false before.** GOAL 2
-   (`wmotr_noA_height_bound_linked12`), its star form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1
-   (`noA_never_flying_frame_linked12`) are proved *from* the same list of open rows. A theorem with a false
-   premise is empty. **None is known to be false today, and none of the open ones is proved.** The last false one said
-   that the whole update of the cannon lid and of the exclamation box keeps the invariant (`TurnRow.turn_ter`). It is a theorem now
-   (`LidDone.turns_ter_ok`). It had been false in four ways, each excluded by what the invariant says today: Mario's animation buffer
-   and its table lie off the unused slots of the surface pools too (`FfWorld.buf_si`); and (`LidPlace.places`)
-   - a moving lid stands at the exact height the code gives it, at most 15 under its home, not up to 30;
-   - a saved transform that the load reuses was built with the box at home, or the lid at most 15 under;
-   - that transform is a turn, not a mirror image, which would load the floors as ceilings (`SurfTurn.turnm`).
-
-   Five other false parts were
-   found on 2026-12-28, and each is repaired by a fact the invariant now carries:
-   - the first word of `bhvBowserCourseRedCoinStar` is the one the game was built with (`ObjWorld.bh3_ok`): the red
-     coin's init call (`bhvRedCoin`, word 7, now proved) reads a list number there when it finds no hidden star;
-   - the water splash (`bhvWaterSplash`) stands at y = -11000 or has not run yet, so it spawns no droplet;
-   - an object Mario touches that runs `bhvPoleGrabbing` is not one of the high poles, even before its script
-     has marked it as a pole;
-   - the walking 1-Up, the 1-Up in the pole and the wing cap are at y >= -8192, and that 1-Up's spawner at
-     y >= -7000, so none of them falls below the level and spawns a bubble;
-   - an object that runs `bhvCannon` also has that behavior pointer, so its action 6 is within its own table.
-   See [0.7](#row-07-the-open-rows).
-2. **The remaining open rows are unproved.** They are the two camera rows: what
-   the camera update leaves alone. A false case may still hide in them. See [0.7](#row-07-the-open-rows).
+1. **Part of a frame is described by hand, not run.** Drawing (the whole render walk, the advance of Mario's
+   animation included) is assumed to leave a list of cells and the invariant alone, a paused frame is only
+   the controller read, and a run ends at an unpause. This sits inside the definition of a step, so it is not in the list of premises
+   ([0.5](#row-05-what-one-step-is)).
+2. **No premise about game code is left** in GOAL 2 (`wmotr_noA_height_bound_linked12`), its star form (`wmotr_noA_star_linked12`)
+   or the whole-frame GOAL 1 (`noA_never_flying_frame_linked12`): Mario's actions, the objects and the camera are theorems
+   ([0.7](#row-07-the-open-rows)). Their premises are audio, OS / DMA and `sqrtf`, the link, `HSafeB_syms`, the starting state and
+   no A. Rows like these were false as first written many times (the commit messages say which), each time on a phantom state; the
+   invariant carries the repairs. A premise that is assumed can still be false the same way.
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
    a *real* entry satisfies it is assumed. The animation buffer and the level's surfaces share one
@@ -60,26 +45,21 @@ Most important first.
    a real entry places them so is not shown. See [0.4](#row-04-the-starting-states).
 4. **"Star not collected" does not follow from the height bound.** The star theorem takes it from
    the object invariant, which itself says coin #2 stays uncollected; the height is used only where the game detects a touch. See [0.3](#row-03-from-the-height-bound-to-the-star).
-5. **Part of each frame is a specification, not code.** The whole render walk, the advance of Mario's
-   animation included, is assumed to leave the state alone. It is built into the definition of a frame,
-   so it does not appear in the theorem's list of premises. See [0.5](#row-05-what-one-step-is).
-6. **Undefined behavior.** If real C code does something the C standard leaves undefined, the model
+5. **Undefined behavior.** If real C code does something the C standard leaves undefined, the model
    has no run for it, and the theorem says nothing about that frame. See
    [3.2](#row-32-undefined-behavior-means-no-execution).
-7. **The proof's C is not exactly the ROM's C.** Every difference is listed in
+6. **The proof's C is not exactly the ROM's C.** Every difference is listed in
    [2.2](#22-register-every-place-the-proofs-c-differs-from-the-roms-c).
-8. **Accepted floors, meant to stay.** One audio-loader call ([4.1](#row-41-code-outside-the-link)),
+7. **Accepted floors, meant to stay.** One audio-loader call ([4.1](#row-41-code-outside-the-link)),
    the N64 operating system, DMA and `sqrtf` ([3.5](#row-35-the-os-dma-and-fpu-floor)), Mario's
    animation bytes in the ROM ([0.8(f)](#row-08-the-level-data)), the memory pool as one block
    ([3.6](#row-36-the-main-pool-is-one-block)), and no interference from other threads
    ([3.3](#row-33-concurrency)).
-9. **The usual foundations**: Rocq, CompCert's definition of C, `clightgen`, and the decompilation
+8. **The usual foundations**: Rocq, CompCert's definition of C, `clightgen`, and the decompilation
    being the ROM (sections [1](#1-foundations) and [2](#2-from-the-rom-to-the-c-we-verify)).
 
-**What does hold today:** the narrow GOAL 1 theorem `noA_no_spawn_never_flying_linked12`. None of its
-premises is known to be false. The theorem covers repeated calls of Mario's own update function,
-`execute_mario_action`, with no object, level, camera or controller code in between. It rests on
-item 8's audio, OS / DMA and `sqrtf` rows and on the starting state being well formed.
+The narrow GOAL 1 theorem (`noA_no_spawn_never_flying_linked12`) covers only repeated calls of Mario's own update function,
+`execute_mario_action`. It rests on item 7's audio, OS / DMA and `sqrtf` rows and on the starting state being well formed.
 
 ### Every premise of the capstones
 
@@ -97,7 +77,6 @@ those marked †.
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | A DMA read delivers Mario's animation bytes unchanged | 0.8(f) |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root; of +infinity or NaN, +infinity or some NaN | 3.5 |
-| `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w`, `lid_rule` | The starting state is well formed | 0.4 |
 | Condition on the run: `pif_a_real` is false every frame († `a_pressed_real`) | No A | 0.1 |
 | Inside the step's definition: `seg_rest_spec`, `in_wmotr` | The rest of the render walk; the level has not changed | 0.5 |
@@ -139,9 +118,8 @@ those marked †.
     of a no-A run, coin #2 is live at (2735, 3140, -3085) and not collected, every hidden red-coin
     star is still waiting with a count below 8, and no listed object is a star.
 - **The star form is conditional, and does not derive "uncollected" from the height bound.** It reads
-  its conclusion straight off the object invariant `obj_w`. That the objects phase keeps `obj_w`, so keeps
+  its conclusion straight off the object invariant `obj_w`. That the objects phase and the camera keep `obj_w`, so keep
   coin #2 uncollected, is PROVED. Still assumed:
-  - `Hcam_ow_res`: the camera leaves Mario's object, wall, ceiling and floor cells alone;
   - the render walk, which keeps `obj_w` by definition of a step (`seg_rest_spec`, 0.5).
 - **Height does part of the work.** `obj_w` says no object Mario is touching is coin #2 (`mc2_ok`).
   That is proved where the game detects touches, from Mario's height bound
@@ -161,7 +139,7 @@ those marked †.
     arithmetic construction of the pick-up action values has not been excluded.
 - **Per visit only.** Leaving and re-entering the level reloads the coins and the counter, so the
   coin argument has to be made for each visit.
-- **Would remove it:** the camera rows, and real code in place of `seg_rest_spec`.
+- **Would remove it:** real code in place of `seg_rest_spec`.
 
 ### Row 0.4: the starting states
 
@@ -313,7 +291,7 @@ those marked †.
 
 ### Row 0.7: the open rows
 
-These are the premises we intend to prove. Each says "for every state satisfying the invariant, this
+None is left. These were the premises about game code; this section says what each proof rests on. Each said "for every state satisfying the invariant, this
 piece of real code keeps the invariant". "False" below means **false as stated**, on phantom states.
 In each case the repair is to carry one more true fact, not to assume one. The live status list is
 the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
@@ -333,7 +311,7 @@ about the particle bits the call returns, itself a theorem now (`DryRow.mario_dr
 The standing cancel check and `act_first_person` change the camera's mode. For that the invariant now says
 that Mario's floor and every loaded surface lie in the surface pool, and that Mario's area is the current one
 (`PoolData.pool_w`, in `FfWorld.ffw`). It is checked at the starting state and
-after the first real frame (`PoolFrame.v`). The camera rows must keep it too.
+after the first real frame (`PoolFrame.v`). The camera keeps it too.
 
 **Objects: PROVED** (the row `Hmario_dry` is gone). One object's update (`cur_obj_update`) keeps the
 invariant, for terrain objects and for all others. The object loops, the behavior-script
@@ -407,15 +385,9 @@ and the theorems about the objects' updates, whose invariant already limits Mari
 own code, only `set_mario_npc_dialog` changes his action, to "reading a dialog"
 (`ActWriterCensus.census_value`); it does not cover a write through a pointer of another type.
 
-**Camera: `Hcam_phi`, `Hcam_ow_res`.** Deferred on purpose. The real `update_camera` is proved to keep
-GOAL 1's facts (`update_camera_ok_linked12`) and to write only camera, audio, dialog and similar
-globals (`CamFootInst.update_camera_foot`). Still assumed:
-
-- `Hcam_phi`: it keeps the height invariant and world facts.
-- `Hcam_ow_res`: it leaves nine of Mario's fields alone: his object pointers, wall, ceiling and floor
-  pointers, and action.
-- We know of no state where either is false. The cutscenes that would break them cannot start in
-  WMotR (`CamCutCensus.cut_census_wmotr`).
+**Camera: PROVED** (the rows `Hcam_phi` and `Hcam_ow_res` are gone). From the invariant and the lid rule's facts, which hold when the
+objects phase ends, the real `update_camera` call keeps the height invariant and the world facts (`CamPhi.cam_phi`) and changes no cell
+of `gMarioStates` (`CamKeep.cam_mario`). The cutscenes that would break them cannot start in WMotR (`CamCutCensus.cut_census_wmotr`).
 
 **A scenario the lid rule excludes.** The platform fact says the object Mario stands on does not rotate.
 That is true of the two kinds of solid object in WMotR (`AngleVelCensus`). But an opening cannon lid
