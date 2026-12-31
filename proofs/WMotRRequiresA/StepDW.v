@@ -72,7 +72,8 @@ Hypothesis Hmp : Genv.find_symbol G mario._gMarioState = Some bmp.
 Hypothesis Hpe : Genv.find_symbol G memory._gGfxPoolEnd = Some bpe.
 Hypothesis Hgp : Genv.find_symbol G buffers._gGfxPools = Some bg.
 Notation EN := (StepNv.EN bm bmp).
-Notation GP := (CalcDW.GP bpe bg).
+Variable vc : val.   (* the running command: a native keeps it *)
+Definition GP (m : mem) : Prop := CalcDW.GP bpe bg m /\ Mem.load Mint32 m bcc 0 = Some vc.
 Definition P (m : mem) : Prop := dwp m /\ EN m /\ GP m.
 Notation ncs b := (Genv.find_symbol G surface_collision._gNumCalls = Some b).
 Notation evf := (eval_funcall function_entry2 G).
@@ -103,9 +104,9 @@ Qed.
 Lemma sne : forall i j b c, Genv.find_symbol G i = Some b -> Genv.find_symbol G j = Some c -> Pos.eqb i j = false -> b <> c.
 Proof. intros i j b c A B E ->. apply Pos.eqb_neq in E. exact (E (Genv.genv_vars_inj _ _ _ A B)). Qed.
 Lemma side : forall m m' (Fr : ident -> Prop), EN m -> GP m -> (forall id b, Genv.find_symbol G id = Some b -> Fr id -> forall ch z v, Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v) ->
-  Fr mario._gMarioState -> Fr level_update._gMarioStates -> Fr memory._gGfxPoolEnd -> EN m' /\ GP m'.
+  Fr mario._gMarioState -> Fr level_update._gMarioStates -> Fr memory._gGfxPoolEnd -> Fr behavior_script._gCurBhvCommand -> EN m' /\ GP m'.
 Proof.
-  intros m m' Fr (E1 & n & E2) (o & Lp) K F1 F2 F3. split; [ split; [ exact (K _ _ Hmp F1 _ _ _ E1) | exists n; exact (K _ _ Hbm F2 _ _ _ E2) ] | exists o; exact (K _ _ Hpe F3 _ _ _ Lp) ].
+  intros m m' Fr (E1 & n & E2) ((o & Lp) & Lc) K F1 F2 F3 F4. split; [ split; [ exact (K _ _ Hmp F1 _ _ _ E1) | exists n; exact (K _ _ Hbm F2 _ _ _ E2) ] | split; [ exists o; exact (K _ _ Hpe F3 _ _ _ Lp) | exact (K _ _ Hcc F4 _ _ _ Lc) ] ].
 Qed.
 Lemma slot_call : forall m id b fd vs t m' v (F : SurfXf.reg), P m -> In (id, List.length vs) StepNv.IDS -> Genv.find_symbol G id = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
   evf m fd vs t m' v -> SurfXf.fr F m m' -> (forall b i, F b i -> (b = pool /\ exists a, CutDW.okc a = true /\ i = oo + a) \/ ncs b) -> P m'.
@@ -188,9 +189,10 @@ Lemma c_calc : forall m fl h vx vz y v g w m', P m -> fld m 164 y -> fld m 176 v
   WpKit.calls G OB._calc_new_obj_vel_and_pos_y [fl; Vsingle h; vx; vz] m w m' ->
   P m' /\ ks MoveCalc.rgc m m' /\ exists y' v', fld m' 164 y' /\ fld m' 176 v' /\ MoveCalc.low y' /\ F32 v' = true.
 Proof.
-  intros m fl h vx vz y v g w m' (D & E & Gp) Ly Lv Lg Fy Fv Fg Hh C. cal (StepPins.pin lp _ _ _ LO StepPins.do7) C.
+  intros m fl h vx vz y v g w m' (D & E & (Gp & Lc)) Ly Lv Lg Fy Fv Fg Hh C. cal (StepPins.pin lp _ _ _ LO StepPins.do7) C.
   destruct (DWA CalcDW.dw_calc bmp bpe bg Hmp Hpe Hgp m fl h vx vz y v g t m' w D E Gp Ly Lv Lg Fy Fv Fg Hh H0) as (D' & E' & G' & K & R).
-  split; [ exact (conj D' (conj E' G')) | split; [ | exact R ] ].
+  split; [ refine (conj D' (conj E' (conj G' _))) | split; [ | exact R ] ].
+  { apply (SurfXf.fr_keep _ _ _ _ _ _ _ K Lc). intros i _ [[X | X] | (X & _)]; [ exact (sne _ _ _ _ Hcc Hgp eq_refl X) | exact (sne _ _ _ _ Hcc Hpe eq_refl X) | exact (sne _ _ _ _ Hcc Hp eq_refl X) ]. }
   apply (MoveStep.ks_fr pool oo _ _ m m' K (gvm _ _ _ D Hp)). intros i [[X | X] | (_ & d & Rd & Ei)]; [ destruct (sne _ _ _ _ Hp Hgp eq_refl X) | destruct (sne _ _ _ _ Hp Hpe eq_refl X) | ].
   replace i with d by (clear -Ei; lia). exact Rd.
 Qed.
