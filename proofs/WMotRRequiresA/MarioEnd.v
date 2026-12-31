@@ -160,7 +160,8 @@ Record EMB PB no so (k0 : Z) (rs : list (list Z)) (m0 m m' : mem) : Prop := {
   eb_f : still k0 m';
   eb_ev : MR.EV lp m';
   eb_d : ME.DBG lp m';
-  eb_vm : VMK k0 m m' }.
+  eb_vm : VMK k0 m m';
+  eb_md : MarioStill.mode0 G m' }.
 (* his x and z are numbers, when gCurrentObject and gMarioObject point at slot k0: what the copy's run says of the memory before it
    (CopyHold.copy_num), so of the one execute_mario_action leaves *)
 Definition NmU (k0 : Z) (m : mem) : Prop := CopyHold.Nm bm bco gmo pool (k0 * OW.OSZ) m.
@@ -276,9 +277,9 @@ Lemma ema_p1 : OP.call_rel G (fun x => x = mU) P1n OLP._execute_mario_action.
 Proof.
   intros bf fd m vs t m' vr S F -> Ev Nu. assert (C : CALL PB no so k0 rs0 m0 mU) by exact (conj HA0 (conj H50 (conj Gl (conj Q0 (conj QU X0))))).
   destruct (Hema PB no so k0 rs0 m0 bf fd mU vs t m' vr S F C Ev Nu) as (HH1 & HM1). destruct (Hemb PB no so k0 rs0 m0 mU C bf fd mU vs t m' vr S F eq_refl Ev Nu) as (rs & B).
-  destruct B as [B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 B13 B14 B15 B16 B17 B18 B19 B20 B21 B22 B23].
+  destruct B as [B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 B13 B14 B15 B16 B17 B18 B19 B20 B21 B22 B23 B24].
   split; [ split; [ exists rs; constructor; try assumption | exact B21 ] | split; [ exact B22 | split; [ exact B19 | split; [ | exact B23 ] ] ] ].
-  - split; [ split; [ exact (conj HH1 (conj B1 B2)) | exact (conj B3 B4) ] | exact (conj HM1 (conj B5 (conj B6 (conj B7 (conj (MarioStill.mf_of G m' pool gmo k0 Hp Hmo Hk0 B10 B20) I))))) ].
+  - split; [ split; [ exact (conj HH1 (conj B1 B2)) | exact (conj B3 B4) ] | exact (conj HM1 (conj B5 (conj B6 (conj B7 (conj (MarioStill.mf_of G m' pool gmo k0 Hp Hmo Hk0 B10 B20) (conj B24 I)))))) ].
   - exact (Ple_trans _ _ _ nU (proj2 (nb_mono G) _ _ _ _ _ _ Ev)).
 Qed.
 Lemma raw_p1 : forall le m t le' m' out, P1 m -> exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> P1 m'.
