@@ -117,8 +117,14 @@ Proof using All.
     by (rewrite (proj2 CanPin.sd_w); lia).
   assert (W6 : Z.to_nat (ObjMake.bhv_list CanPin.W0) = 6%nat) by (rewrite (proj2 CanPin.sd_w); reflexivity).
   assert (Xt : forall g1 g2, A g1 -> A g2 -> (forall la1, Genv.find_symbol G object_list_processor._gObjectListArray = Some la1 -> OW.rings g2 pool la1 = OW.rings g1 pool la1) ->
-    StepFree.sfr G g1 g2 -> XK g1 -> XK g2).
-  { idtac. admit. }
+    OW.tsa G g2 = OW.tsa G g1 -> (forall j, OW.sdyn G pool g2 j = OW.sdyn G pool g1 j) -> StepFree.sfr G g1 g2 -> XK g1 -> XK g2).
+  { intros g1 g2 P1 P2 R T D F ((X1 & X2) & X3). split; [ split | ].
+    - exact (ObjStep.xr_tr lp bm bc oc0 SafeB ObjLoop.ter_ls (ObjLoop.head_v la 9) pool k0 g1 g2 X1 P2 R Hp).
+    - apply (ObjStep.ter_abd_tr G m0 g1 g2 X2); [ | intros pool2 la2 Sp2 Sl2; exact (ObjStep.rings_some lp bm bc oc0 SafeB g1 pool2 la2 P1 Sp2 Sl2) ].
+      apply ObjStep.ter_abd_same; [ exact T | | ].
+      + intros pool2 la2 Sp2 Sl2. rewrite Hp in Sp2. injection Sp2 as <-. exact (R la2 Sl2).
+      + intros pool2 j Sp2. rewrite Hp in Sp2. injection Sp2 as <-. exact (D j).
+    - exact (ObjStep.nxq_tr lp bm bc oc0 SafeB g1 g2 P2 F (ObjStep.r9_same lp pool g1 g2 Hp R) X3). }
   assert (N12 : ~ In (v_s st0) ObjCensus.live12) by (rewrite E0; apply CanPin.nmemb; vm_compute; reflexivity).
   destruct (CanPin.can_step lp H12 bm Hbm bc oc0 SafeB Hbc scrS Gs gsvS bco pool bcc k0 Hco Hp Hcc Hk0 st0 (Mem.nextblock g) XK st (ex_intro _ st (conj eq_refl I))
     (ObjStep.xn_spawn lp bm bc oc0 SafeB _ (ObjStep.xt_spawn lp bm bc oc0 SafeB ObjLoop.ter_ls m0) pool (ObjLoop.head_v la 9) k0 Hp Hk0)
@@ -171,12 +177,12 @@ Proof using All.
     assert (Vb : BhvStep.cvok S Mint32 vb).
     { destruct vb as [| | | | | b' o']; try exact Logic.I. cbn [BhvStep.cvok BhvStep.pvok].
       rewrite (Ow Mint32 324 ltac:(lia) ltac:(unfold OW.OSZ; cbn [size_chunk]; lia)) in Lb.
-      assert (Sp0 : S pool) by (apply (proj2 (proj1 HRC) bco Ptrofs.zero pool (Ptrofs.repr oo)); [ exact (HS _ bco ltac:(vm_compute; reflexivity) Hco) | exact Lc ]).
+      assert (Sp0 : S pool) by (apply (proj2 (proj1 HRC) bco Ptrofs.zero pool (Ptrofs.repr oo)); [ exact (HS behavior_script._gCurrentObject bco ltac:(vm_compute; reflexivity) Hco) | exact Lc ]).
       apply (proj2 (proj1 HRC) pool (Ptrofs.repr (oo + 324)) b' o' Sp0). cbn [Mem.loadv]. rewrite Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia). exact Lb. }
     pose proof (SpawnerRun.ni_st m S ms _ _ _ _ _ N0 (or_intror Vb) S1) as N1.
-    pose proof (SpawnerRun.ni_st m S a _ _ _ _ _ N1 (or_intror Logic.I) S2) as N2.
-    pose proof (SpawnerRun.ni_st m S b _ _ _ _ _ N2 (or_intror Logic.I) S3) as N3.
-    exact (SpawnerRun.ni_st m S c _ _ _ _ _ N3 (or_intror Logic.I) S4). }
+    pose proof (SpawnerRun.ni_st m S a _ _ _ _ _ N1 (or_intror (Logic.I : BhvStep.cvok S Mfloat32 _)) S2) as N2.
+    pose proof (SpawnerRun.ni_st m S b _ _ _ _ _ N2 (or_intror (Logic.I : BhvStep.cvok S Mfloat32 _)) S3) as N3.
+    exact (SpawnerRun.ni_st m S c _ _ _ _ _ N3 (or_intror (Logic.I : BhvStep.cvok S Mfloat32 _)) S4). }
   assert (Pc : OW.can_pos mm pool (k * OW.OSZ) x y z).
   { unfold OW.can_pos. change WMotRWorld.O_POSX with 160. change WMotRWorld.O_POSY with 164. change WMotRWorld.O_POSZ with 168. split; [ | split ].
     - rewrite (Mem.load_store_other _ _ _ _ _ _ S4) by (right; cbn [size_chunk]; lia). rewrite (Mem.load_store_other _ _ _ _ _ _ S3) by (right; cbn [size_chunk]; lia). exact (Mem.load_store_same _ _ _ _ _ _ S2).

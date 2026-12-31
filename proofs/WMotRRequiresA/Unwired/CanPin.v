@@ -179,6 +179,7 @@ Section STEP.
   Hypothesis HXn : forall g, X g -> StepFree.nr9 G g.
   Hypothesis HXt : forall g g1, Pobjc g -> Pobjc g1 ->
     (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
+    OW.tsa G g1 = OW.tsa G g -> (forall j, OW.sdyn G pool g1 j = OW.sdyn G pool g j) ->
     StepFree.sfr G g g1 -> X g -> X g1.
   Hypothesis N12 : ~ In (v_s st0) ObjCensus.live12.
   Notation JS := (NS.JS lp bm bc0 oc0 SafeB go pool bcc kc st0 nb0 X st).
@@ -420,10 +421,16 @@ Section STEP.
     assert (K12 : forall ch b z, (b <> pool \/ z + size_chunk ch <= ko + 460 \/ ko + 528 <= z) -> Mem.valid_block g1 b -> Mem.load ch g2 b z = Mem.load ch g1 b z).
     { intros ch b z D V. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U12 V). intros i Hi. split; intros (E & R); (destruct D as [D | D]; [ exact (D E) | lia ]). }
     assert (X2 : X g2).
-    { apply (HXt g1 g2 HP1 HP2); [ | | exact X1 ].
+    { apply (HXt g1 g2 HP1 HP2); [ | | | | exact X1 ].
       - intros la' Sl. apply CannonKeep.rings_eq'.
         + intros z off Ho. unfold OW.ld32. rewrite !OW.CM.load_eq. apply K12; [ | exact (VS1 _ _ Hp) ]. right. unfold ko, OW.O_PREV, OW.O_NEXT, OW.OSZ in *. cbn [size_chunk]. lia.
         + intros z. unfold OW.ld32. rewrite !OW.CM.load_eq. apply K12; [ left; exact (VE _ _ _ _ Sl Hp eq_refl) | exact (VS1 _ _ Sl) ].
+      - apply ObjStep.tsa_ld. intros b Sbt. apply K12; [ left; exact (VE _ _ _ _ Sbt Hp eq_refl) | exact (VS1 _ _ Sbt) ].
+      - intros j. destruct (Z.eq_dec j k) as [-> | Njk].
+        + assert (R1' : forall id, In id CanSwap.nmd -> OW.runs G pool g1 k id = false).
+          { intros id Hid. destruct (OW.runs G pool g1 k id) eqn:R; [ | reflexivity ]. destruct Hnm. right. rewrite <- (Sr id R). exact Hid. }
+          unfold OW.sdyn. rewrite !Rn. rewrite !(LidCan.fc_no G pool m' k bsc Hbsc Hfc) by (cbn [In app]; auto). rewrite !R1' by (unfold CanSwap.nmd; cbn [In app]; auto). reflexivity.
+        + apply ObjStep.sdyn_runs. intros x. apply ObjStep.runs_ld. unfold OW.ld32. rewrite !OW.CM.load_eq. apply K12; [ | exact (VS1 _ _ Hp) ]. right. unfold ko, OW.O_CMD, OW.OSZ in *. cbn [size_chunk]. lia.
       - apply (StepFree.sfr_unch lp bm g1 g2 _ (proj1 (proj2 HP1)) U12). intros b z _ Kb. split; intros (E & _); exact (StepFree.kb_ne G _ pool Hp eq_refl b Kb E). }
     assert (V2 : Vo g2 st0).
     { apply (HVo g1 g2); [ | exact V1 ]. apply (Mem.unchanged_on_implies _ _ _ _ U12). intros b o (E & R) _. unfold ko, OW.O_CMD, OW.OSZ in *. split; intros (_ & R'); lia. }
