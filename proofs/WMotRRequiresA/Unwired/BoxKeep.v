@@ -115,14 +115,14 @@ Proof using All.
     destruct I0 as (s & Es0 & Is). rewrite Es0 in Is.
     refine (Ho bco bcc k0 m0 st0 rs Hco Hcc Hk0 c_r c_i Is E0 ma mb Ja _ NV (BoxUpd.cur_fr pool bco oo Nbp _ _ _ F Ca0) (ex_intro _ a (conj La Ha))).
     refine (SurfXf.fr_impl _ _ _ _ _ F). intros b q0 _ (E & Q). exact (conj E (HP _ Q)). }
-  pose proof (St m mm _ object_helpers._cur_obj_scale _ _ _ _ a0 _ J (LinkedTwelve.linked12_LO_object_helpers lp H12) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Es R
+  pose proof (St m mm BoxAct2.Psc object_helpers._cur_obj_scale object_helpers.f_cur_obj_scale _ _ _ a0 object_helpers.prog J (LinkedTwelve.linked12_LO_object_helpers lp H12) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Es R
     ltac:(unfold BoxAct2.Psc, Po; intros; lia) (proj1 (proj2 AT)) ltac:(lia)) as Jm.
   assert (Fin : forall P fid f a, (prog_defmap behavior_actions.prog) ! fid = Some (Gfun (Internal f)) -> RedRoom.vt_has fid = true -> eval_funcall function_entry2 G mm (Internal f) [] t1 m1 vr1 ->
     SurfXf.fr (BoxUpd.Rg pool oo P) mm m1 -> (forall d, P d -> Po d) -> Mem.load Mint32 m1 pool (oo + 332) = Some (Vint (Int.repr a)) -> 0 <= a <= 5 -> JT bco bcc k0 m0 st0 m1).
   { intros P fid f a D Vt Ev3 F HP La Ha. exact (St mm m1 P fid f [] t1 vr1 a _ Jm (linked12_LO_beh lp H12) D Vt Ev3 F HP La Ha). }
   destruct Ca as [-> | [-> | ->]]; cbn [Z.to_nat Pos.to_nat Pos.iter_op Nat.add BoxLoop.acts nth_error] in An; injection An as <-.
   - destruct (BoxNat.act0_run G Hcs pool bco oo Hco Hoo Nbp ltac:(eapply BoxNat.sf_fn; eassumption) mm t1 t0 m1 vr1 AT Er) as (R1 & a' & Ha & L).
-    apply (Fin _ behavior_actions._exclamation_box_act_0 _ a' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold Po; intros; lia | exact L | lia ].
+    apply (Fin (fun d : Z => 240 <= d < 244 \/ 332 <= d < 336) behavior_actions._exclamation_box_act_0 behavior_actions.f_exclamation_box_act_0 a' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold Po; intros; lia | exact L | lia ].
   - destruct (C7 eq_refl) as (T7 & V & Gv). change (LidPlace.by_n 3 t0) with t0 in C5. destruct (BoxLoad.box_rng _ _ _ c_xyz) as (Rx & Ry & Rz).
     destruct C1 as [(c & Wc & PO & _) _]. pose proof Wc as (W0 & _ & W2 & _).
     assert (X0 : BoxUpd.cel m pool (oo + 160) x (x + 1)) by (pose proof (LidUpd.pos_f _ _ 0 PO ltac:(lia)) as Q; unfold LidPlace.posf in Q; rewrite W0 in Q; replace (oo + 160 + 4 * 0) with (oo + 160) in Q by lia; exact Q).
@@ -134,17 +134,18 @@ Proof using All.
       mm t1 m1 vr1 x (y - 8 * t0) (y + 30 * t0) z t0 Rx ltac:(lia) ltac:(lia) Rz AT ltac:(lia)
       ltac:(refine (BoxUpd.sin_fr G pool oo _ _ _ _ R Sn); intros b Sb ->; pose proof (Genv.genv_vars_inj G _ _ Hp Sb) as Q; vm_compute in Q; discriminate Q)
       (CK _ _ _ ltac:(lia) X0) (CK _ _ _ ltac:(lia) C5) (CK _ _ _ ltac:(lia) Z0) (CK _ _ _ ltac:(lia) C4) (CK _ _ _ ltac:(lia) V) (CK _ _ _ ltac:(lia) Gv) Er) as (R1 & (_ & La & _) & _).
-    apply (Fin _ behavior_actions._exclamation_box_act_3 _ (if t0 =? 7 then 4 else 3) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold BoxUpd.P3, Po; intros; lia | exact La | destruct (t0 =? 7); lia ].
+    apply (Fin BoxUpd.P3 behavior_actions._exclamation_box_act_3 behavior_actions.f_exclamation_box_act_3 (if t0 =? 7 then 4 else 3) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold BoxUpd.P3, Po; intros; lia | exact La | destruct (t0 =? 7); lia ].
   - destruct (BoxNat.act5_run G Hcs pool bco oo Hco Hoo Nbp mm t1 t0 m1 vr1 AT Er) as (R1 & a' & Ha & L).
-    apply (Fin _ behavior_actions._exclamation_box_act_5 _ a' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold Po; intros; lia | exact L | lia ].
+    apply (Fin (fun d : Z => 240 <= d < 244 \/ 332 <= d < 336) behavior_actions._exclamation_box_act_5 behavior_actions.f_exclamation_box_act_5 a' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Er R1); [ unfold Po; intros; lia | exact L | lia ].
 Qed.
 End R.
 
 Theorem nat_row_of : own_row -> act_row 1 -> act_row 2 -> act_row 4 -> BoxRow.nat_row lp bm bc oc0 SafeB pool la.
 Proof using All.
-  intros Ho H1 H2 H4 bco bcc PB BB fl bpg gol no so bnp bsp bna bsa bdp k0 rs x y z m0 a0 t0 st0 CT HA HP Ts Bd I0 E0 V X0 m t m1 vr HI J Ev.
+  intros Ho H1 H2 H4 bco bcc PB BB fl bpg gol no so bnp bsp bna bsa bdp k0 rs x y z m0 a0 t0 st0 CT.
   assert (Ca : (a0 = 0 \/ a0 = 3 \/ a0 = 5) \/ a0 = 1 \/ a0 = 2 \/ a0 = 4) by (pose proof (proj1 (BoxPi.c_at _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT)); lia).
-  destruct Ca as [Ca | [-> | [-> | ->]]]; [ | eapply H1; eassumption | eapply H2; eassumption | eapply H4; eassumption ].
+  intros HA HP Ts Bd I0 E0 V X0 m t m1 vr HI J Ev.
+  destruct Ca as [Ca | [-> | [-> | ->]]]; [ | exact (H1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT HA HP Ts Bd I0 E0 V X0 m t m1 vr HI J Ev) | exact (H2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT HA HP Ts Bd I0 E0 V X0 m t m1 vr HI J Ev) | exact (H4 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ CT HA HP Ts Bd I0 E0 V X0 m t m1 vr HI J Ev) ].
   refine (own_keep bco bcc k0 m0 st0 _ _ _ E0 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (ex_intro _ st0 (conj eq_refl I0)) Ho CT Ca m t m1 vr HI J Ev);
     [ eapply BoxPi.c_co; exact CT | eapply BoxPi.c_cc; exact CT | eapply BoxPi.c_k; exact CT ].
 Qed.
