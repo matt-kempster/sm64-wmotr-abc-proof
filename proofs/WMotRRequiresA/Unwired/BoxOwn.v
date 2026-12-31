@@ -106,6 +106,6 @@ Proof using All.
     { intros z Z0. apply ty_off in Z0. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 F) Vm). intros i D. split; [ exact Vm | ]. intros (_ & Q). unfold BoxKeep.Po in Q. cbn [size_chunk] in D. lia. }
     exact (conj (or_introl (K _ (or_introl eq_refl))) (or_introl (K _ (or_intror eq_refl)))).
 Qed.
-Theorem nat_row_of : BoxKeep.act_row lp bm bc oc0 SafeB pool la 1 -> BoxKeep.act_row lp bm bc oc0 SafeB pool la 2 -> BoxKeep.act_row lp bm bc oc0 SafeB pool la 4 -> BoxRow.nat_row lp bm bc oc0 SafeB pool la.
+Theorem nat_row_of : BoxKeep.act_row lp bm bc oc0 SafeB pool la 1 -> BoxKeep.act_rowF lp bm bc oc0 SafeB pool la 2 -> BoxKeep.act_row lp bm bc oc0 SafeB pool la 4 -> BoxRow.nat_row lp bm bc oc0 SafeB pool la.
 Proof using All. exact (BoxKeep.nat_row_of lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl own_row). Qed.
 End S.
