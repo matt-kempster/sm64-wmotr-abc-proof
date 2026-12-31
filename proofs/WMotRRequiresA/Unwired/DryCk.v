@@ -39,7 +39,7 @@ Definition gcls (x : ident) : av :=
   else match STAB ! x with Some a => a | None => AX end.
 Definition is32 (t : type) : bool := match t with Tint I32 _ _ => true | _ => false end.
 Definition blk (a : av) : av := match a with AP _ | AG | AB _ => AT | AD => AN | _ => a end.   (* after pointer arithmetic *)
-Definition small (t : type) : bool := match t with Tint I8 _ _ | Tint I16 _ _ | Tint IBool _ _ | Tfloat _ _ | Tlong _ _ => true | _ => false end.
+Definition small (t : type) : bool := match t with Tint I8 _ _ | Tint I16 _ _ | Tfloat _ _ | Tlong _ _ => true | _ => false end.
 Definition asty (t : type) (a : av) : av := if small t then AN else match a with AD => AN | _ => a end.   (* after a cast to t *)
 Definition weak (a : av) : av := match a with AD => AN | _ => a end.
 Fixpoint flat (t : type) : bool := match t with Tint _ _ _ | Tfloat _ _ | Tlong _ _ | Tpointer _ _ => true | Tarray t _ _ => flat t | _ => false end.
