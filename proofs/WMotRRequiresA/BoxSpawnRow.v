@@ -19,16 +19,16 @@ Module OW := ObjWorld.
 Module BA := behavior_actions.
 Module OH := object_helpers.
 Import SurfXf.
-(* every box of the course stands above -8000 *)
-Lemma box_y8 : forall x y z, In (x, y, z) OW.box_xyz -> -8000 <= y.
+(* every box of the course stands above -6000 *)
+Lemma box_y8 : forall x y z, In (x, y, z) OW.box_xyz -> -6000 <= y.
 Proof. intros x y z I. vm_compute in I. repeat (destruct I as [E | I]; [ injection E as <- <- <-; lia | ]). destruct I. Qed.
 Lemma box_low : forall x y z a t m pool oo, a <> 3 -> In (x, y, z) OW.box_xyz -> LidPlace.cl m pool (oo + 164) (y - 8 * LidPlace.by_n a t) (y + 30 * LidPlace.by_n a t) ->
   exists f, Mem.load Mfloat32 m pool (oo + 164) = Some (Vsingle f) /\ OW.low_ok OW.H1SP f = true.
 Proof.
   intros x y z a t m pool oo N I (f & L & F & Lo & _). exists f. split; [ exact L | ]. pose proof (box_y8 _ _ _ I) as Y.
   assert (B : LidPlace.by_n a t <= 8) by (unfold LidPlace.by_n; rewrite (proj2 (Z.eqb_neq a 3) N); destruct ((a <=? 1) || (a =? 2) && negb (t =? 0)); lia).
-  unfold OW.low_ok, OW.sink_lo. rewrite Pos.eqb_refl. apply ChildLow.ge_low; [ exact F | lia | ].
-  apply (Rle_trans _ _ _ (IZR_le (-8191) (y - 8 * LidPlace.by_n a t) ltac:(lia)) Lo).
+  unfold OW.low_ok, OW.sink_lo. rewrite Pos.eqb_refl. apply andb_true_intro. split; [ exact F | ]. apply ChildLow.ge_low; [ exact F | lia | ].
+  apply (Rle_trans _ _ _ (IZR_le (-7000) (y - 8 * LidPlace.by_n a t) ltac:(lia)) Lo).
 Qed.
 Section S.
 Variable lp : Clight.program.
