@@ -52,7 +52,7 @@ def main(path):
     for i, m in enumerate(comp_iter):
         start = m.end()
         end = comp_iter[i + 1].start() if i + 1 < len(comp_iter) \
-            else text.find('nil)', start)
+            else text.find('nil).', start)
         body = m.group(2) + ' ' + text[start:end]
         comp_bodies[m.group(1)] = re.sub(r'\s+', ' ', body).strip()
 

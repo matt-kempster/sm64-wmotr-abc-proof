@@ -132,7 +132,6 @@ PYEOF
 # composite env.  (camera.c's globals -- gPlayerCameraState, gCamera,
 # gCameraMovementFlags, gCutsceneFocus -- are not here: camera.c is linked.)
 # Defining file:line, in vendor/sm64:
-#   gBodyStates            80  src/game/mario_misc.c:73  [2] x 40
 #   gCurGraphNodeRoot       4  src/game/rendering_graph_node.c:120  = NULL
 #   gCurGraphNodeMasterList 4  src/game/rendering_graph_node.c:121  = NULL
 #   gCurGraphNodeCamFrustum 4  src/game/rendering_graph_node.c:122  = NULL
@@ -159,7 +158,6 @@ import re, sys
 path = sys.argv[1]
 s = open(path).read()
 BSS = [
-    ("gBodyStates", 80),
     ("gCurGraphNodeRoot", 4), ("gCurGraphNodeMasterList", 4),
     ("gCurGraphNodeCamFrustum", 4), ("gCurGraphNodeCamera", 4),
     ("gCurGraphNodeObject", 4), ("gAreaUpdateCounter", 2),
@@ -315,6 +313,55 @@ if done:
     print(f"anim-data completion: {', '.join(done)} in {path}")
 PYEOF
 fi
+
+# Segment 2 completion, and three single declarations (TRUST 2.4, 2026-12-31;
+# the same class as the rules above).  bin/segment2.c defines the font, HUD,
+# shadow and transition tables that hud.c, print.c, ingame_menu.c, shadow.c,
+# skybox.c and screen_transition.c only declare, some with another element
+# type (`extern void *main_font_lut[]` for `const Texture *const x[]`).  The
+# DECL side takes the definer's (gvar_info, gvar_readonly); init stays nil.
+# NAN (lib/src/NaN.c) is a union written with its members in the other order
+# in sinf.c / cosf.c.  tiny_bubble_dl_0B006AB0 (bin/effect.c, not linked) is a
+# `void *` in envfx_snow.c and the display list it is in envfx_bubbles.c.
+python3 - "$TMP" "$(dirname "$0")/../generated" "$TUNAME" <<'PYEOF'
+import os, re, sys
+path, gen, tu = sys.argv[1:]
+VAR = (r'(Definition v_(\w+) := \{\|\s*gvar_info := )(.*?)(;\s*gvar_init := )(.*?)(;'
+       r'\s*gvar_readonly := )(true|false);')
+defs = {}
+for f in ('segment2', 'libultra_NaN'):
+    if tu == f or not os.path.exists(f'{gen}/{f}.v'):
+        continue
+    d = open(f'{gen}/{f}.v').read()
+    # a composite's ident constant may be missing or numbered differently in
+    # the declaring TU; spell it $"name" (the same ident: ident_of_string)
+    ids = dict(re.findall(r'Definition (\S+) : ident := \$"([^"]*)"\.', d))
+    for m in re.finditer(VAR, d, re.S):
+        if m.group(5).strip() != 'nil':
+            info = re.sub(r'(Tstruct|Tunion) (_\w+)', lambda x: f'{x.group(1)} $"{ids[x.group(2)]}"', m.group(3))
+            defs[m.group(2)] = (info, m.group(7))
+s = open(path).read()
+if tu == 'envfx_snow':
+    gfx = re.search(r'\(_gfx, \(tptr (\(Tunion \w+ noattr\))\)\)', s).group(1)
+    defs['tiny_bubble_dl_0B006AB0'] = (f'(tarray {gfx} 0)', 'true')
+done = []
+def sub(m):
+    if m.group(2) not in defs or m.group(5).strip() != 'nil':
+        return m.group(0)
+    done.append(m.group(2))
+    info, ro = defs[m.group(2)]
+    return m.group(1) + info + m.group(4) + 'nil' + m.group(6) + ro + ';'
+s2 = re.sub(VAR, sub, s, flags=re.S)
+# sinf.c and cosf.c name their static tables alike, and CompCert's linker keys
+# statics by name: prefix them with the TU name, as the string literals above.
+if tu in ('libultra_sinf', 'libultra_cosf'):
+    for n in ('P', 'rpi', 'pihi', 'pilo', 'zero'):
+        s2, k = re.subn(r'(Definition _' + n + r' : ident := \$")' + n + '"', r'\g<1>' + f'{tu}_{n}"', s2)
+        assert k == 1, n
+if s2 != s:
+    open(path, 'w').write(s2)
+    print(f"segment2 completion: {', '.join(done)} in {path}")
+PYEOF
 
 {
   echo "(* ======================================================================"

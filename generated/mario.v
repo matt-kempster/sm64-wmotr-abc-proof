@@ -839,7 +839,7 @@ Definition v_gShowDebugText := {|
 
 Definition v_gBodyStates := {|
   gvar_info := (tarray (Tstruct _MarioBodyState noattr) 2);
-  gvar_init := (Init_space 80 :: nil);
+  gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.

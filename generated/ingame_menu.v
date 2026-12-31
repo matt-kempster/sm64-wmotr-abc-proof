@@ -943,42 +943,42 @@ Definition v_gCurrCourseStarFlags := {|
 |}.
 
 Definition v_seg2_course_name_table := {|
-  gvar_info := (tarray tuchar 0);
+  gvar_info := (tarray (tptr tuchar) 27);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_seg2_act_name_table := {|
-  gvar_info := (tarray tuchar 0);
+  gvar_info := (tarray (tptr tuchar) 98);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_rgba16_text_begin := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 7);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_rgba16_text_end := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 8);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_ia_text_begin := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 8);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_ia_text_end := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 8);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
@@ -992,49 +992,49 @@ Definition v_main_hud_lut := {|
 |}.
 
 Definition v_main_font_lut := {|
-  gvar_info := (tarray (tptr tvoid) 0);
+  gvar_info := (tarray (tptr tuchar) 256);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_ia_text_tex_settings := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 8);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_rgba16_load_tex_block := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 6);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_main_credits_font_lut := {|
-  gvar_info := (tarray (tptr tvoid) 0);
+  gvar_info := (tarray (tptr tuchar) 37);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_draw_text_bg_box := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 7);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_draw_triangle := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 10);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_seg2_dialog_table := {|
-  gvar_info := (tarray (tptr tvoid) 0);
+  gvar_info := (tarray (tptr (Tstruct $"DialogEntry" noattr)) 171);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false

@@ -33,6 +33,14 @@ SM64_CGP := $(SM64_CG) -include pipeline/proof_n64.h
 # game-code UB sites, TRUST 2.2; no libultra file is on its list).
 ULTRA_CG := $(SM64_CG)
 ULTRA   := $(SM64)/lib/src
+# The libultra C the drawing code calls, and the two files that hold its storage
+# (osTimer.c: osGetTime's counters; __osViInit.c: osViSwapBuffer's __osViNext; NaN.c: sinf's NAN).
+DRAW_ULTRA := guMtxF2L guOrthoF guPerspectiveF guRotateF guScaleF guTranslateF guLookAtRef \
+  math/cosf math/sinf NaN osGetTime osTimer osViSwapBuffer __osViInit
+DRAW_ULTRA_GENERATED := $(foreach f,$(DRAW_ULTRA),generated/libultra_$(patsubst __%,%,$(notdir $(f))).v)
+# The game files of the drawing code that were not linked before (docs/drawing-plan.md).
+DRAW_GAME := geo_misc level_geo envfx_snow envfx_bubbles skybox screen_transition profiler
+DRAW_GENERATED := $(DRAW_GAME:%=generated/%.v) generated/exec_display_list.v generated/segment2.v
 # The libultra C under save_file_do_save (2026-10-21, TRUST 3.5 / 4.1):
 # the EEPROM write path, the SI access queue, osCreateMesgQueue, and the two
 # TUs that hold the storage it touches (osContInit.c: __osContLastCmd and the
@@ -40,7 +48,7 @@ ULTRA   := $(SM64)/lib/src
 ULTRA_GENERATED := generated/libultra_osEepromLongWrite.v generated/libultra_osEepromWrite.v \
   generated/libultra_osSiCreateAccessQueue.v generated/libultra_osCreateMesgQueue.v \
   generated/libultra_osContInit.v generated/libultra_osInitialize.v \
-  generated/libultra_osContStartReadData.v
+  generated/libultra_osContStartReadData.v $(DRAW_ULTRA_GENERATED)
 
 TEXT_H := $(SM64)/build/us/include/text_strings.h
 ANIM_C := $(SM64)/build/us/assets/mario_anim_data.c
@@ -60,7 +68,7 @@ GENERATED := generated/toy.v generated/shadow.v \
   generated/area.v generated/surface_load.v generated/mario_anim_data.v generated/camera.v generated/rendering_graph_node.v generated/ingame_menu.v generated/debug_course.v \
   generated/audio_external.v generated/sound_init.v generated/print.v generated/behavior_script.v generated/platform_displacement.v \
   generated/spawn_sound.v generated/debug.v generated/hud.v generated/level_script.v \
-  $(ULTRA_GENERATED)
+  $(DRAW_GENERATED) $(ULTRA_GENERATED)
 
 # clightgen reads a patched copy of vendor/sm64 (pipeline/patches/, TRUST.md 2.2).
 PATCHED := build/patched/.stamp
@@ -222,10 +230,15 @@ generated/behavior_data.v: $(SM64)/data/behavior_data.c pipeline/clightgen.sh pi
 
 # The behavior-script completion in pipeline/clightgen.sh (TRUST 2.4) reads the
 # script lengths off generated/behavior_data.v, so every other TU depends on it.
-$(filter-out generated/behavior_data.v generated/wmotr_level_data.v generated/toy.v $(ULTRA_GENERATED),$(GENERATED)): generated/behavior_data.v
+$(filter-out generated/behavior_data.v generated/wmotr_level_data.v generated/toy.v generated/segment2.v $(ULTRA_GENERATED),$(GENERATED)): generated/behavior_data.v
 # The level-data completion reads the mesh lengths off generated/wmotr_level_data.v
 # (it holds no bhv* reference, so it is generated first).
-$(filter-out generated/wmotr_level_data.v generated/toy.v $(ULTRA_GENERATED),$(GENERATED)): generated/wmotr_level_data.v
+$(filter-out generated/wmotr_level_data.v generated/toy.v generated/segment2.v $(ULTRA_GENERATED),$(GENERATED)): generated/wmotr_level_data.v
+
+# The segment 2 completion reads generated/segment2.v and generated/libultra_NaN.v.
+$(filter-out generated/segment2.v generated/libultra_NaN.v generated/toy.v $(ULTRA_GENERATED) \
+  generated/behavior_data.v generated/wmotr_level_data.v,$(GENERATED)): generated/segment2.v
+generated/libultra_sinf.v generated/libultra_cosf.v: generated/libultra_NaN.v
 
 # The object layer around the behaviors (GOAL 2 object census: what WMotR's
 # objects can spawn, BehaviorScripts.v).  object_helpers.c has a `1.0l`
@@ -421,3 +434,21 @@ generated/libultra_osInitialize.v: $(ULTRA)/osInitialize.c pipeline/clightgen.sh
 # game_init.c) calls osContGetReadData(&gControllerPads[0]).
 generated/libultra_osContStartReadData.v: $(ULTRA)/osContStartReadData.c pipeline/clightgen.sh
 	$(CLIGHTGEN) $< $@ $(ULTRA_CG)
+
+$(DRAW_GAME:%=generated/%.v): generated/%.v: $(SM64)/src/game/%.c pipeline/clightgen.sh pipeline/proof_n64.h
+	$(CLIGHTGEN) $< $@ $(SM64_CGP)
+
+generated/exec_display_list.v: pipeline/tu/exec_display_list.c $(SM64)/src/game/main.c pipeline/clightgen.sh pipeline/proof_n64.h
+	bash -c 'f() { sed -n "/^void exec_display_list/,/^}/p" $$1; }; diff <(f $<) <(f $(SM64)/src/game/main.c)'
+	$(CLIGHTGEN) $< $@ $(SM64_CGP)
+
+# main_hud_lut and seg2_dialog_table, with zero textures (TRUST.md 2.2).
+generated/segment2.v: $(SM64)/bin/segment2.c pipeline/segment2_inputs.sh pipeline/clightgen.sh $(PATCHED)
+	bash pipeline/segment2_inputs.sh
+	$(CLIGHTGEN) $< $@ $(SM64_CG)
+
+define draw_ultra_rule
+generated/libultra_$(patsubst __%,%,$(notdir $(1))).v: $(ULTRA)/$(1).c pipeline/clightgen.sh
+	$$(CLIGHTGEN) $$< $$@ $$(ULTRA_CG)
+endef
+$(foreach f,$(DRAW_ULTRA),$(eval $(call draw_ultra_rule,$(f))))

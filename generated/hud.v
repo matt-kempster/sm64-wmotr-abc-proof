@@ -624,21 +624,21 @@ Definition v_main_hud_lut := {|
 |}.
 
 Definition v_dl_hud_img_load_tex_block := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 6);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_hud_img_begin := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 7);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_hud_img_end := {|
-  gvar_info := (tarray (Tunion __549 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 7);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false

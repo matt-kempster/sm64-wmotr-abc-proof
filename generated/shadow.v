@@ -42,7 +42,7 @@ Definition _Waypoint : ident := $"Waypoint".
 Definition __215 : ident := $"_anon_c9b4bb0e4774".
 Definition __217 : ident := $"_anon_e8b0a4cbb468".
 Definition __219 : ident := $"_anon_3c05f577debd".
-Definition __2245 : ident := $"_anon_3ca4fa941078".
+Definition __2245 : ident := $"_anon_636fbd08e110".
 Definition __303 : ident := $"_anon_50f496f0a47e".
 Definition __305 : ident := $"_anon_131e7c54ee22".
 Definition __764 : ident := $"_anon_2a845cdd6eb9".
@@ -493,35 +493,35 @@ Definition v_gCurGraphNodeObject := {|
 |}.
 
 Definition v_dl_shadow_circle := {|
-  gvar_info := (tarray (Tunion __305 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 9);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_shadow_square := {|
-  gvar_info := (tarray (Tunion __305 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 9);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_shadow_9_verts := {|
-  gvar_info := (tarray (Tunion __305 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 5);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_shadow_4_verts := {|
-  gvar_info := (tarray (Tunion __305 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 2);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_dl_shadow_end := {|
-  gvar_info := (tarray (Tunion __305 noattr) 0);
+  gvar_info := (tarray (Tunion $"_anon_131e7c54ee22" noattr) 5);
   gvar_init := nil;
   gvar_readonly := false;
   gvar_volatile := false

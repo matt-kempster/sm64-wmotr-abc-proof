@@ -480,7 +480,8 @@ Every formal proof has these. They cannot be removed.
 
 **2.4, the edits to generated files** (tables in `pipeline/clightgen.sh`):
 
-- String literals and anonymous structs are renamed so files can be linked.
+- String literals, anonymous structs and the static tables of `sinf.c` and `cosf.c` are renamed so
+  files can be linked.
 - A global that a file only declares, such as `extern T x[]`, gets the size its real definition has.
   Without that, the model gives it no storage and code that touches it has no execution. The groups:
   - arrays from a fixed table: `gMarioStates`, `gSineTable`, `gDebugInfo`, `gDebugInfoOverwrite`,
@@ -488,9 +489,13 @@ Every formal proof has these. They cannot be removed.
     `gPlayerSpawnInfos`, `gObjectPool`, `gAreaData`;
   - every behavior script (`bhv*`), which also become writable. That allows more runs, never fewer;
   - level collision, macro-object and object-animation tables;
-  - `gMarioAnims`, read-only as in the ROM.
+  - `gMarioAnims`, read-only as in the ROM;
+  - the tables and display lists of `bin/segment2.c`, some declared with another element type
+    (`void *` for `const Texture *`), which also become writable; `NAN`, declared with its union
+    members in the other order; `tiny_bubble_dl_0B006AB0`, declared `void *`, gets the array type
+    `envfx_bubbles.c` gives it (its file is not linked).
 - Zero-initialized globals whose defining file is not linked get their real size filled with zeros:
-  `gBodyStates`, the renderer's current-node pointers, `gAreaUpdateCounter`, the main loop's message
+  the renderer's current-node pointers, `gAreaUpdateCounter`, the main loop's message
   queues and debug flags, `gDialogResponse`, `gPaintingMarioYEntry`, `gObjParentGraphNode`,
   `gGlobalSoundSource`, `gResetTimer`, `gSoundMode`, `gSequencePlayers`, `gSequenceChannelNone`.
 - `tools/size0_globals.py`, run by the audit, fails if code reached by a frame or level entry still
@@ -528,6 +533,8 @@ Classes:
 | `mtxf_to_mtx` (`math_util.c:577`) | hand-written fixed-point loop → library call `guMtxF2L` | **not checked.** Rendering only. The file is linked but `guMtxF2L` has no body; no capstone walks it |
 | 44 signatures of geo callbacks (`pipeline/patches/geo-callback-void.patch`) | matrix parameter `Mat4 *` or `Mat4` → `void *`, as `GraphNodeFunc` has it | same: the US ROM built with the patch by the original compiler is byte-identical. Without it the call has no execution in CompCert |
 | `create_gfx_task_structure` (`game_init.c:254`, `pipeline/patches/boot-size-avoid-ub.patch`) | `rspF3DBootEnd - rspF3DBootStart` → `0xD0` | same: the difference in the ROM's link map. The value only goes to the graphics chip |
+| The 180 textures in `bin/segment2.c` (`pipeline/segment2_inputs.sh`) | ROM texture bytes → zeros, same sizes | **picked value**: textures come from a ROM and are in no repository. Only the graphics chip reads them. The font, HUD and dialog tables and all texts are the decomp's |
+| `exec_display_list` (`main.c:394`, `pipeline/tu/exec_display_list.c`) | alone, without the rest of `main.c` | same: the build compares the function with `main.c` |
 | `shadow.c:191` | missing `return` → `return waterLevel` | **not checked.** The file is not linked |
 
 ---
