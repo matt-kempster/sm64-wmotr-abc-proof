@@ -62,6 +62,11 @@ if [ "$#" -eq 0 ]; then
          SM64.Proofs.WMotRRequiresA.TerrainRun terrain_runs \
          SM64.Proofs.WMotRRequiresA.HeightFrame wmotr_noA_height_bound_linked12 \
          SM64.Proofs.WMotRRequiresA.HeightFrame wmotr_noA_star_linked12 \
+         SM64.Proofs.WMotRRequiresA.HeightFrame wmotr_noA_entry_height_bound_linked12 \
+         SM64.Proofs.WMotRRequiresA.HeightFrame wmotr_noA_entry_star_linked12 \
+         SM64.Proofs.NoAImpliesNoFly.NoAImpliesNoFlyFrame noA_never_flying_frame_linked12 \
+         SM64.Proofs.NoAImpliesNoFly.NoAImpliesNoFlyFrame noA_entry_never_flying_frame_linked12 \
+         SM64.Proofs.WMotRRequiresA.StartCarry goal2_start_caps \
          SM64.Proofs.WMotRRequiresA.StartSat goal2_start_sat \
          SM64.Proofs.NoAImpliesNoFly.BootRun boot_frames_run
 fi
