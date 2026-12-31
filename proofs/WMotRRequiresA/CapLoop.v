@@ -96,7 +96,7 @@ Ltac sw := apply wp_switch; [ exact Hcenv | ]; evs; intros n _; unfold select_sw
   repeat match goal with |- context [zeq ?a n] => destruct (zeq a n) end; cbn [seq_of_labeled_statement].
 Ltac fin := cbn [outcome_switch]; match goal with q := retQ _ _ |- _ => unfold q end; evs; try assumption.
 Theorem ini_run : forall m t m' vr, W m -> evf m (Internal OB.f_bhv_wing_cap_init) [] t m' vr -> W m'.
-Proof using All. intros m t m' vr H0 H. fstart OB.f_bhv_wing_cap_init. repeat s1. all: fin. Qed.
+Proof using Hcenv Hco O1 O2 Wcu Wi Wa Wf Wh. intros m t m' vr H0 H. fstart OB.f_bhv_wing_cap_init. repeat s1. all: fin. Qed.
 Theorem sc_run : forall m t m' vr, W m -> evf m (Internal OB.f_cap_scale_vertically) [] t m' vr -> W m'.
 Proof using All. intros m t m' vr H0 H. fstart OB.f_cap_scale_vertically. repeat s1. all: fin. Qed.
 Theorem qs_run : forall m t m' vr, W m -> evf m (Internal OB.f_cap_check_quicksand) [] t m' vr -> W m'.
@@ -137,5 +137,22 @@ Proof using All.
     stp. callee Ftan m2 EV. split; [ reflexivity | exact (Rtan _ _ _ _ H1 EV) ]. }
   intros o2 L2 m2 (-> & H2). wk. stp. stp. callee Fdes m3 EV. pose proof (des_run _ _ _ _ H2 EV) as H3. clear EV. evs.
   stp. callee Fset m4 EV. fin. exact (Rset _ _ _ _ H3 EV).
+Qed.
+Ltac at_ a S := match type of S with Mem.store _ _ _ ?z _ = _ => replace z with (oo + a) in S by lia end.
+Theorem tan_run : forall m t m' vr, W m -> evf m (Internal OH.f_cur_obj_become_tangible) [] t m' vr -> W m'.
+Proof using Hcenv Hco O1 O2 Wcu Wi.
+  intros m t0 m' vr H0 H. fstart OH.f_cur_obj_become_tangible.
+  assert (Hco' : Genv.find_symbol ge OH._gCurrentObject = Some bco) by exact Hco.
+  cu H0. put. intros m1 S. at_ 156 S. unfold Post. evs. exact (Wi _ 156 _ _ H0 eq_refl S).
+Qed.
+Theorem fli_run : forall m d t m' vr, W m -> evf m (Internal OB.f_obj_flicker_and_disappear) [Vptr pool (Ptrofs.repr oo); d] t m' vr -> W m'.
+Proof using Hcenv O1 O2 Wh.
+  intros m d t m' vr HJ H. fstart OB.f_obj_flicker_and_disappear.
+  Ltac ua := repeat first [ lazymatch goal with |- wp _ _ (Sset _ _) _ _ _ => sany | |- wp _ _ (Sifthenelse _ _ _) _ _ _ => apply BuddyCalls.wp_if_any; evs end | stp | progress anyv | (split; [ reflexivity | ]) ]; evs.
+  ua.
+  all: try (unfold Post; evs; anyv; exact HJ).
+  - intros m1 S. ofs S. at_ 2 S. pose proof (Wh _ _ _ _ HJ (or_introl eq_refl) S) as J1. stp. unfold Post. evs. anyv. exact J1.
+  - intros m1 S. ofs S. at_ 2 S. pose proof (Wh _ _ _ _ HJ (or_introl eq_refl) S) as J1. stp. unfold Post. evs. anyv. exact J1.
+  - intros m1 S. ofs S. at_ 116 S. pose proof (Wh _ _ _ _ HJ (or_intror eq_refl) S) as J1. stp. unfold Post. evs. anyv. exact J1.
 Qed.
 End RUN.
