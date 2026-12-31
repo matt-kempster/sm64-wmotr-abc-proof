@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two resets at nim’s T11 · PSS cuboids</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f4;color:#182835;font:16px/1.5 system-ui,sans-serif}main,header,footer{width:min(1150px,95%);margin:auto}header{padding:28px 0 0}h1,h2,h3,p,dl{margin:0 0 .65rem}h1{font:600 clamp(1.93rem,4.2vw,3rem)/1.14 Georgia,serif;letter-spacing:-.03em}h2{font-size:1.3rem;line-height:1.24}h3{font-size:1rem}strong,th{font-weight:650}a{color:#006357;text-decoration-thickness:1.5px;text-underline-offset:3px}p{max-width:80ch}.tag{font-weight:700;letter-spacing:.09em;font-size:.75rem;text-transform:uppercase;color:#006357;margin-bottom:9px}.muted,small{color:#536572;font-size:.88rem}.notice{border-left:4px solid #147265;background:#e1f3ea;padding:13px 16px;margin-block:15px;line-height:1.44}.notice.out{background:#f7eee1;border-color:#af500a}.wrap{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:16px 0}.panel{background:white;border:1px solid #d7dfdd;border-radius:13px;padding:clamp(12px,2vw,23px);min-width:0}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.spread{justify-content:space-between}.tabs{margin-top:20px;border-bottom:2px solid #ccd8d5}button,input,select{font:inherit;padding:8px 11px;color:inherit;background:white;border:1px solid #a2b1b4;border-radius:7px;max-width:100%;min-width:0}button{cursor:pointer;font-weight:600;font-size:.9rem}button:hover{border-color:#006357;background:#eef7f5}button:disabled{cursor:default;opacity:.45}button[aria-pressed=true]{background:#103e41;color:white;border-color:#103e41}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d17d17;outline-offset:2px}.tabs button{border:0;border-radius:7px 7px 0 0;font-size:1.02rem;padding:11px 18px}.steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:18px 0 12px}.steps button{font-size:.82rem;padding:9px 3px}.steps b{display:block;font:600 1rem/1.5 ui-monospace,monospace}.steps .launch{border-bottom:4px solid #c86b1f}
+dt{font-size:.89rem;color:#536572}dd{margin:0;font-size:.92rem;overflow-wrap:anywhere}dl{display:grid;grid-template-columns:minmax(93px,1.3fr) minmax(0,2fr);gap:8px 15px}dd,.num,td,output{font-variant-numeric:tabular-nums}dd .num{white-space:nowrap} .minor{margin:12px 0 8px;padding-top:12px;border-top:1px solid #d7dfdd}label{display:block;font-size:.87rem;font-weight:600;min-width:0}label>input,label>select{display:block;width:100%;margin-top:4px;font-weight:400}#map{display:block;width:100%;max-height:400px;touch-action:manipulation;cursor:crosshair;user-select:none}svg text{font:13px system-ui;fill:#284959}svg .light{fill:#ecfbf7}#point{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;margin:13px 0}#point input{font-variant-numeric:tabular-nums;font-size:.88rem}.key{display:inline-block;height:10px;width:10px;border-radius:10px;margin:0 3px 0 5px}.label{background:#e1f3ea;color:#1d5f55;font-size:.82rem;border-radius:5px;padding:4px 8px;font-weight:650}.note{font-size:.93rem;line-height:1.5}.around{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:.88rem}th,td{padding:9px 8px;border-bottom:1px solid #dde4e1}th{background:#eef4f1}td{white-space:nowrap}details{margin:15px 0}summary{font-weight:650;cursor:pointer}.bar>*{min-width:0}#other{padding-top:18px}footer{font-size:.88rem;color:#536572;padding:22px 0}#positionResult{min-height:84px}#otherDetails dt{overflow-wrap:anywhere}#otherDetails dd{font-size:.9rem}#pair{max-width:100%}input[type=range]{accent-color:#006357;padding:0}#path b{font-size:1.02rem} #path button{margin:2px;padding:6px 10px}#heightNote{font-variant-numeric:tabular-nums}#evidence{margin-top:15px} #mainstage{margin-top:5px}.examples{margin:12px 0}.examples button{padding:7px 9px}.under{color:#85500b}.guide{margin:20px 0 10px}
+@media(max-width:875px){.steps{grid-template-columns:repeat(4,1fr)}.wrap{grid-template-columns:1fr}.panel{padding:15px}.tabs button{font-size:.95rem;padding:10px}.steps b{display:inline;margin-right:6px}.steps button{min-height:48px}#map{max-height:370px}}@media(max-width:505px){.steps{grid-template-columns:repeat(2,1fr)}#point{grid-template-columns:1fr}dl{gap:7px 10px;grid-template-columns:1fr}dt{font-size:.8rem}dd{margin-bottom:4px}.bar{gap:6px}.num{font-size:.86rem}.tabs button{font-size:.89rem}.panel{padding:13px}.steps button{min-height:39px}}
+</style>
+<header>
+<div class="tag">Princess’s Secret Slide &nbsp; / &nbsp; 0.5×A &nbsp; / &nbsp; Offline calculator</div>
+<h1>Two resets at nim’s T11</h1>
+<p>Mario can leave the rail twice and collect the box star from a supplied start. Can he get there from the window? That part is still open.</p>
+<div class="bar tabs"><button id="tab1" aria-pressed="true" aria-controls="chain">Seven checkpoints</button><button id="tab2" aria-pressed="false" aria-controls="other">Other cuboids</button></div>
+</header>
+<main>
+<noscript>Turn on JavaScript to use the local calculator, or read the <a href="twin-cuboids.md">text and tables</a>.</noscript>
+<section id="chain">
+<div id="steps" class="steps" aria-label="Checkpoint"></div>
+<div class="bar spread"><label>Initial speed &nbsp;<select id="lane" style="display:inline-block;width:auto"><option value="reference">+310.340484619140625</option><option value="lower">+310.3404541015625</option></select></label><span class="muted">Update 0 is the first takeoff. A stays held.</span></div>
+<div class="wrap">
+<section class="panel">
+<div class="bar spread"><h2 id="mainstage"></h2><span class="label" id="matched"></span></div>
+<p id="description" class="note"></p>
+<p class="muted">Top view, magnified separately on each axis. Select a point or choose a matched pair below.</p>
+<svg id="map" viewBox="0 0 470 326" role="img" aria-label="Map of exact X and Z pairs across the selected position box"></svg>
+<div class="muted"><i class="key" style="background:#ffb85d"></i> From the 50 entries <i class="key" style="background:#82dfef"></i> Other exact matches <i class="key" style="background:#ecebde;border:1px solid #08282a"></i> Selected</div>
+<div class="bar spread minor"><label for="pair">Choose an X/Z match</label><select id="pair"></select></div>
+<div class="bar examples"><button id="original">Reference</button><button id="step1">X + 1 step</button><button id="step2">X + 2 steps</button><button id="next">Follow match →</button></div>
+<p id="sizes" class="muted"></p>
+<div id="point">
+<label>X<input id="x" autocomplete="off" inputmode="decimal"></label>
+<label>Z<input id="z" autocomplete="off" inputmode="decimal"></label>
+<label>Feet Y<input id="y" autocomplete="off" inputmode="decimal"></label>
+<label id="heightNote">Height in box<input id="hy" type="range" min="0" max="22631"></label>
+</div>
+<button id="check" style="width:100%">Check position at this movement state</button>
+<div role="status" class="notice" id="positionResult"></div>
+<p class="muted">The check rounds coordinates to single precision. It assumes the movement, action, camera condition and inputs on this page. It does not check a route from entry.</p>
+</section>
+<section class="panel">
+<div class="tag">Required movement at this checkpoint</div>
+<h2 id="action"></h2><dl id="state"></dl>
+<h3 class="minor">Position bounds, inclusive</h3><dl id="extent"></dl>
+<h3 class="minor">For the next update</h3><dl id="move"></dl>
+<div class="notice note" id="help"></div>
+<details><summary>Why are there two velocity vectors?</summary><p class="note">Immediately after a takeoff the movement can still exceed 300 while the stored slide vector is capped near 100. Keep the two initial speeds separate through reset 1. They share a displayed forward speed there but have different X velocities. The following air update rebuilds the vectors.</p></details>
+<h3 class="minor">Where the selected pair leads</h3>
+<div id="path" class="note"></div><p class="muted" id="source"></p>
+</section>
+</div>
+<section class="panel">
+<h2>How much freedom is there?</h2>
+<p class="note">The whole incoming box yields both resets in the local calculation. Only the highlighted pairs reproduce the reference movement at the second takeoff. A different takeoff might also work. Starting later opens up pairs that the original 50 never reach.</p>
+<div class="around"><table><thead><tr><th>Checkpoint</th><th>Pairs in box</th><th>Exact matches</th><th>From the original 50</th></tr></thead><tbody id="totals"></tbody></table></div>
+<details><summary>Eight quarter-steps before landing</summary><p class="note">The last row shows feet height before snapping to the road. The other checkpoints use the actual height after movement.</p><div class="around"><table><thead><tr><th>Quarter</th><th>Floor</th><th>X</th><th>Raw Y</th><th>Z</th></tr></thead><tbody id="quarters"></tbody></table></div></details>
+<p class="muted">Rocq checks the two incoming neutral movements and their floor comparisons under the stated hypotheses. The calculator checks walls, surface selection and the subsequent resets. Only the earlier supplied run has full pickup evidence for this particular continuation.</p>
+</section>
+</section>
+<section id="other" hidden>
+<div class="panel">
+<div class="tag">Other routes and endpoints</div>
+<h2>Which box belongs to which approach?</h2>
+<p>The two-reset line is the higher of the nine prepared finishes. Eight others pass through the low window suggested by BBMaths. The exposed-star target requires a prior box break.</p>
+<div class="bar"><label>Table<select id="family"></select></label>
+<label>Find a floor, stage or value<input type="search" id="filter" placeholder="Try 1601 or a floor ID"></label><span class="label" id="found"></span></div>
+<p class="guide note" id="tableNote"></p>
+<div class="bar"><button id="back">← Previous</button><label for="item">Row</label><select id="item"></select><button id="ahead">Next →</button></div>
+</div>
+<div class="wrap">
+<section class="panel"><div class="tag" id="tag"></div><h2 id="rowTitle"></h2><p id="otherBounds" class="note"></p>
+<svg id="cube" role="img" aria-label="Diagram of the three position ranges" viewBox="0 0 450 265"></svg>
+<p class="muted">Axes are scaled separately. A flat cell, line or point can be intentional. For sloped surfaces the game determines Y from X and Z. A possible box can include points the route cannot use.</p>
+<p id="related"></p></section>
+<section class="panel"><h2>Conditions in the selected row</h2><dl id="otherDetails"></dl></section></div>
+</section></main>
+<footer><p>Credit to nim for T11, Kieran for the original files and opening inputs, Rory Coughlan for the guardrail pin and BBMaths for the pickup cuboid idea.</p>
+<p><a href="twin-cuboids.md">Conditions and assumptions</a> · <a href="../instrumentation/fast-reset/t11-cuboids.csv">Full movement values</a> · <a href="../instrumentation/fast-reset/t11-links.csv">All matched pairs</a> · <a href="../proofs/TwinCuboids.v">Rocq proof</a> · <a href="box-star-overview.md">PSS overview</a></p></footer>
+<script>
+'use strict'
+const db=/*CSV*/;
+const {rows,stages,groups,q,other}=db
+const $=s=>document.getElementById(s)
+const nameOf=['Incoming','Neutral','Land 1510','Reset 1','Cross rail','Land 1033','Reset 2']
+const desc=['Start in airborne butt slide, moving west and falling. Keep the bounce unused.','Keep the stick centered for one more movement. Height still has a range here.','Mario’s feet snap to the road. He must have a fresh grounded butt slide for the next input.','The first quarter contacts 903 and 1034 together. Mario leaves the road over floor 1653, far below.','The railing brings all 50 matching entries to the same movement. This is the first update after the timer reset.','The first quarter puts Mario on the sloping rail. One fresh ground movement is available.','Mario leaves on the fourth ground quarter. The slide timer goes back to zero. Only the recorded movement point is used as the exact target.']
+const tips=['Try one X step to the right of the reference, then two. Both give two takeoffs, but only the second rejoins the exact movement.','The ground is still below the feet. Passing through the correct height on quarter seven matters as much as reaching it on quarter eight.','47 of these 97 pairs are extra entry targets. They give the same later movement even though the original 50 do not produce them.','127 of these 170 pairs are additional targets. Floor 1653 is the death plane. Mario is airborne far above it.','The camera range here is inferred. Only one of 4,096 direction bins fits the next recorded movement with the stated stick. Actual camera control still needs checking.','The bounce is unused. Landing here switches to a ground slide because of the slope.','On the supplied line, freefall arrives before Z at +59, the box breaks at +62, the child star appears at +71 and Mario collects it at +174. Matching this row alone does not certify that ending.']
+const num=n=>String(n).replace(/^-/,'−')
+const interval=(l,h)=>l===h?num(l):num(l)+' to '+num(h)
+const signed=v=>v>0?'+'+v:num(v)
+const pair=(a,b)=>'('+num(a)+', '+num(b)+')'
+const fmt=n=>n.toLocaleString('en-US')
+const list=(el,items)=>{
+  const dl=$(el);dl.replaceChildren()
+  for(const [key,x] of items){
+    const a=document.createElement('dt'),b=document.createElement('dd')
+    a.textContent=key;b.textContent=x;dl.append(a,b)
+  }
+}
+const btn=(txt,fn,parent)=>{const b=document.createElement('button');b.textContent=txt;b.onclick=fn;$(parent).append(b);return b}
+const row=(parent,data)=>{const t=document.createElement('tr');for(const x of data){const d=document.createElement('td');d.textContent=x;t.append(d)}$(parent).append(t)}
+const ref=[1]
+for(let j=0;j<6;j++)ref.push(groups[j][ref[j]-1].reference_next_pair)
+const unit=n=>2**(Math.floor(Math.log2(Math.abs(n)))-23)
+const size=(a,b)=>Math.round((b-a)/unit(a))+1
+const count=b=>size(b.x_min,b.x_max)*size(b.z_min,b.z_max)
+function classify(i,b,x,y,z){
+  x=Math.fround(x);y=Math.fround(y);z=Math.fround(z)
+  if(!(x>=b.x_min&&x<=b.x_max&&z>=b.z_min&&z<=b.z_max&&y>=b.y_min&&y<=b.y_max))return -1
+  return groups[i].find(r=>r.x===x&&r.z===z)?.pair||0
+}
+let i=0,b,group,lane,choice
+const stagesUI=stages.map((s,k)=>{
+  const x=rows.find(r=>r.stage===s)
+  const e=btn(nameOf[k],()=>visit(k,ref[k]),'steps')
+  const n=document.createElement('b');n.textContent=signed(k-3);e.prepend(n)
+  if(k===3||k===6)e.className='launch'
+  row('totals',[signed(k-3)+'   '+nameOf[k],fmt(count(x)),groups[k].length,groups[k].filter(p=>p.reference_incoming_pairs).length])
+  return e
+})
+for(const v of q)row('quarters',[v.quarter,v.floor,interval(v.x_min,v.x_max),interval(v.y_min_raw,v.y_max_raw),interval(v.z_min,v.z_max)])
+const mapX=x=>42+388*(x-b.x_min)/(b.x_max-b.x_min)
+const mapZ=z=>33+251*(b.z_max-z)/(b.z_max-b.z_min)
+function chart(x,z,inside){
+  let s='<rect x="30" y="21" width="412" height="275" rx="10" fill="#123c42"/>'
+  for(let j=0;j<=4;j++){
+    const X=42+97*j,Y=33+62.75*j
+    s+='<path d="M '+X+' 33v251 M42 '+Y+'h388" stroke="#366167" fill="none"/>'
+  }
+  s+='<text x="30" y="15">Z max</text><text x="30" y="316">Z min</text><text x="235" y="316" text-anchor="middle">X min → X max</text>'
+  for(const p of group){
+    const color=p[lane+'_incoming_pairs']?'#ffb85d':'#82dfef'
+    s+='<circle cx="'+mapX(p.x)+'" cy="'+mapZ(p.z)+'" r="'+(group.length===1?5:2.6)+'" fill="'+color+'"><title>Pair '+p.pair+'</title></circle>'
+  }
+  if(inside){
+    const a=mapX(x),c=mapZ(z)
+    s+='<g stroke="#fff" fill="none"><circle cx="'+a+'" cy="'+c+'" r="8" stroke-width="2"/><path d="M '+a+' 24v268 M33 '+c+'h404" stroke-dasharray="3 4" opacity=".55"/></g>'
+  }
+  $('map').innerHTML=s
+}
+function trace(index){
+  $('path').replaceChildren()
+  const n=group[index-1][lane+'_incoming_pairs']
+  $('source').textContent=n?fmt(n)+' of the 50 initial pairs reach this match.':'This match begins outside the line produced by the original 50.'
+  for(let j=i;j<7;j++){
+    const k=index
+    btn(signed(j-3)+' · pair '+index,()=>visit(j,k),'path')
+    index=groups[j][k-1][lane+'_next_pair']
+  }
+}
+function check(){
+  const read=id=>$(id).value.trim()?Math.fround(Number($(id).value.trim().replace(/−/g,'-'))):NaN
+  const x=read('x'),y=read('y'),z=read('z')
+  choice=classify(i,b,x,y,z)
+  const res=$('positionResult')
+  res.className=choice>0?'notice':'notice out'
+  $('pair').value=choice>0?String(choice):''
+  $('next').disabled=choice<=0||i===6
+  $('path').textContent='No exact link selected.'
+  $('source').textContent=''
+  if(choice>0){
+    res.textContent='Pair '+choice+' matches. '+(i===6?'This is the reference second takeoff.':'Following the required inputs produces the reference second takeoff in the calculator.')
+    trace(choice)
+  }else if(choice===0)res.textContent=i===6?'Inside the enclosing box, away from the recorded takeoff. A successful arrival or pickup here is unverified.':'Inside this box. The remaining reset sequence works in the calculator. The second takeoff differs from the recorded movement.'
+  else res.textContent=[x,y,z].every(Number.isFinite)?'Outside this checked box. Other positions and approaches may still work.':'Enter three numeric coordinates.'
+  if(y>=b.y_min&&y<=b.y_max)$('hy').value=Math.round((y-b.y_min)/unit(b.y_min))
+  for(const [key,v] of [['x',x],['y',y],['z',z]])if(Number.isFinite(v))$(key).value=v
+  chart(x,z,choice>=0)
+}
+function choose(k){
+  const p=group[k-1]
+  $('x').value=p.x;$('z').value=p.z
+  if(!(Number($('y').value)>=b.y_min&&Number($('y').value)<=b.y_max))$('y').value=b.y_min
+  check()
+}
+function visit(stage,k,y){
+  i=stage;lane=$('lane').value;group=groups[i]
+  b=rows.find(r=>r.stage===stages[i]&&(r.lane===lane||r.lane==='both'))
+  stagesUI.forEach((e,j)=>e.setAttribute('aria-pressed',j===i))
+  $('mainstage').textContent=signed(i-3)+' · '+nameOf[i]
+  $('description').textContent=desc[i];$('help').textContent=tips[i]
+  $('matched').textContent=group.length+' of '+fmt(count(b))+' pairs'
+  $('action').textContent=(b.butt_slide==='airborne'?'Airborne':'Grounded')+' butt slide'
+  list('state',[[b.butt_slide==='airborne'?'Floor below':'Floor',b.floor],['Speed',signed(b.speed)],['Facing',interval(b.facing_min,b.facing_max)],['Stored yaw',String(b.stored_yaw_options).split('|').map(num).join(' or ')],['Vertical speed',signed(b.vy)],['Timer',b.timer],['Action state',b.action_state+' · bounce unused'],['Velocity X, Z',pair(b.vx,b.vz)],['Stored slide X, Z',pair(b.slide_vx,b.slide_vz)]])
+  list('extent',['x','y','z'].map(a=>[a.toUpperCase(),interval(b[a+'_min'],b[a+'_max'])]))
+  list('move',i===6?[['Next','Continue the recorded finish'],['Recorded camera','14018']]:[['Raw stick',pair(b.next_stick_x,b.next_stick_y)],['Camera yaw',b.camera_min===''?'Any for neutral input':interval(b.camera_min,b.camera_max)+(i===4?' (inferred)':'')],['A button','Keep holding']])
+  $('sizes').textContent='Grid of '+fmt(size(b.x_min,b.x_max))+' X values × '+fmt(size(b.z_min,b.z_max))+' Z values. One X step is '+unit(b.x_min)+'.'
+  $('pair').replaceChildren(new Option('Select a pair',''))
+  for(const p of group)$('pair').add(new Option('Pair '+p.pair+(p.pair===ref[i]?' · reference':'')+(p[lane+'_incoming_pairs']?' · from entry box':''),p.pair))
+  $('hy').max=size(b.y_min,b.y_max)-1;$('hy').disabled=b.y_min===b.y_max
+  $('y').value=y??(i<=1?-2270.000244140625-48*i:b.y_min)
+  choose(k)
+}
+$('original').onclick=()=>visit(i,ref[i])
+$('step1').onclick=()=>{ $('x').value=group[ref[i]-1].x+unit(b.x_min);$('z').value=group[ref[i]-1].z;check() }
+$('step2').onclick=()=>{ $('x').value=group[ref[i]-1].x+2*unit(b.x_min);$('z').value=group[ref[i]-1].z;check() }
+$('hy').oninput=()=>{$('y').value=b.y_min+unit(b.y_min)*Number($('hy').value);check()}
+$('pair').onchange=()=>{if($('pair').value)choose(Number($('pair').value))}
+$('lane').onchange=()=>{const old=['x','y','z'].map(a=>$(a).value);visit(i,ref[i]);['x','y','z'].forEach((a,j)=>$(a).value=old[j]);check()}
+$('check').onclick=check
+$('next').onclick=()=>{if(choice>0&&i<6)visit(i+1,group[choice-1][lane+'_next_pair'],i===0?Math.fround(Number($('y').value)-48):undefined)}
+for(const a of ['x','y','z']){
+  $(a).onkeydown=e=>{if(e.key==='Enter')check()}
+  $(a).oninput=()=>{$('positionResult').textContent='Check the edited coordinates to refresh the result.';$('next').disabled=true;$('path').replaceChildren();$('source').textContent='';$('pair').value=''}
+}
+$('map').onclick=e=>{
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('map').getScreenCTM().inverse())
+  const clamp=x=>Math.min(1,Math.max(0,x))
+  $('x').value=b.x_min+clamp((p.x-42)/388)*(b.x_max-b.x_min)
+  $('z').value=b.z_max-clamp((p.y-33)/251)*(b.z_max-b.z_min)
+  check()
+}
+function openTab(n){
+  $('tab1').setAttribute('aria-pressed',n===1);$('tab2').setAttribute('aria-pressed',n===2)
+  $('chain').hidden=n!==1;$('other').hidden=n!==2
+}
+$('tab1').onclick=()=>openTab(1);$('tab2').onclick=()=>openTab(2)
+function cube(l){
+  const [a,b,c,d,e,f]=l
+  if(!l.every(Number.isFinite)||b<a||d<c||f<e){
+    $('cube').innerHTML='<text x="12" y="110">No ordered region in this row.</text>';return
+  }
+  const w=b>a?193:0,h=d>c?118:0,z=f>e?85:0
+  const x=225-(w+z)/2,y=135+(h+z*.56)/2
+  const pt=(i,j,k)=>[x+i*w+k*z,y-j*h-k*z*.56].join(',')
+  let data=''
+  for(const [fill,face] of [['#c3e6dd','000 100 110 010'],['#89c6bb','100 101 111 110'],['#eaf4e7','010 110 111 011'],['none','000 001 011 010'],['none','000 100 101 001']]){
+    data+='<polygon points="'+face.split(' ').map(t=>pt(...t)).join(' ')+'" stroke="#20665b" stroke-width="1.6" fill="'+fill+'" fill-opacity=".87"/>'
+  }
+  data+='<circle cx="'+x+'" cy="'+y+'" r="4" fill="#ba5311"/>'
+  if(w)data+='<text x="'+(x+w/2)+'" y="'+(y+22)+'" text-anchor="middle">X</text>'
+  if(h)data+='<text x="'+(x-16)+'" y="'+(y-h/2)+'">Y</text>'
+  if(z)data+='<text x="'+(x+w+z+11)+'" y="'+(y-.56*z)+'">Z</text>'
+  if(!w&&!h&&!z)data+='<text x="225" y="165" text-anchor="middle">One position</text>'
+  $('cube').innerHTML=data
+}
+let matches=[],family
+other.forEach((v,j)=>$('family').add(new Option(v.name+' · '+v.data.length,j)))
+function showRow(){
+  const j=$('item').selectedIndex
+  $('back').disabled=j<1;$('ahead').disabled=j<0||j===matches.length-1
+  $('rowTitle').textContent=j<0?'No matching row':family.name+' · '+(matches[j]+1)
+  if(j<0){$('otherBounds').textContent='Clear the search to see all rows.';$('cube').replaceChildren();$('otherDetails').replaceChildren();return}
+  const r=family.data[matches[j]]
+  const bounds=family.bounds.map(k=>r[family.headers.indexOf(k)])
+  const excl=family.bounds.includes('x_exclusive')
+  $('otherBounds').replaceChildren()
+  for(const [j,label] of ['X','Y','Z'].entries()){
+    const t=document.createElement('div')
+    t.textContent=label+'  '+interval(bounds[j*2],bounds[j*2+1])+(excl&&j!==1?' (upper excluded)':'')
+    $('otherBounds').append(t)
+  }
+  cube(bounds)
+  list('otherDetails',family.headers.map((key,j)=>[key.replaceAll('_',' '),r[j]===''?'—':r[j]]).filter(([k,v])=>v!=='—'))
+}
+function showTable(){
+  family=other[Number($('family').value)]
+  $('tag').textContent=family.tag;$('tableNote').textContent=family.note
+  $('related').innerHTML='<a href="'+family.doc+'.md">Read the conditions</a> · <a href="../instrumentation/fast-reset/'+family.file+'.csv">Related data</a>'
+  const term=$('filter').value.trim().replace(/−/g,'-').toLowerCase()
+  matches=[]
+  $('item').replaceChildren()
+  family.data.forEach((r,j)=>{
+    if(term&&!r.some(v=>String(v).toLowerCase().includes(term)))return
+    matches.push(j)
+    $('item').add(new Option(String(j+1)+' · '+r.slice(0,2).join(' / ').slice(0,38),j))
+  })
+  $('found').textContent=fmt(matches.length)+' of '+fmt(family.data.length)+' rows'
+  showRow()
+}
+$('family').onchange=()=>{$('filter').value='';showTable()}
+$('filter').oninput=showTable;$('item').onchange=showRow
+$('back').onclick=()=>{$('item').selectedIndex--;showRow()}
+$('ahead').onclick=()=>{$('item').selectedIndex++;showRow()}
+showTable();visit(0,1)
+if(location.hash==='#other')openTab(2)
+</script></html>

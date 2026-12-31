@@ -14,7 +14,7 @@ The [pickup table](../instrumentation/fast-reset/finish_targets.csv) records sep
 | Freefall at Rory Coughlan’s corner | 2 | Same late pickup timing. These starts have a different incoming action and need a separate entry test. |
 | Two resets near nim’s T11 | 1 | The higher line through 1510 and 1033 takes the star on update 174. |
 
-The first eight enter [BBMaths’s sufficient inner cuboid](box-star.md) before Z. Its X range is [−6467.7314453125, −6302.2685546875], Y is [−4424, −4370) and Z is [5687.2685546875, 5852.7314453125]. T11 works at (−6487, −4280.146973, 5750.198730), outside that cuboid in both X and Y. Using the low cuboid as a mandatory condition would discard a real ending.
+The first eight enter [BBMaths’s sufficient inner cuboid](box-star.md) before Z. Its X range is [−6467.7314453125, −6302.2685546875], Y is [−4424, −4370) and Z is [5687.2685546875, 5852.7314453125]. T11 works at (−6487, −4280.146973, 5750.198730), outside that cuboid in both X and Y. Using the low cuboid as a mandatory condition would discard a real ending. The [offline cuboid calculator](t11-cuboids.html#other) lists the nine comparison points and the [seven movement boxes at T11](twin-cuboids.md).
 
 ### How tightly do we need to match 1585?
 

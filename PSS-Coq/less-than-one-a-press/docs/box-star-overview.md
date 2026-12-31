@@ -4,6 +4,8 @@
 
 The central issue is getting **position, velocity, facing and action on the same update**. A backward speed of −401 on a lower rail, a useful facing on a slow approach and an airborne landing at the right spot cannot be combined without showing how the game gets between them.
 
+**[Compare the cuboids offline](t11-cuboids.html#other)**. The [two resets](twin-cuboids.md) have seven linked checkpoints. The other tables keep BBMaths’s low press, the exposed star, Rory’s approaches, the 1541 and 1220 landings, rebound regions and four-reset exclusions separate. A successful finish can pass outside the low box, as the supplied T11 approach does.
+
 ## How close are we?
 
 The [private route overview](https://pss-route-wiki.tra38.chatgpt.site/#verdict) groups [29 overlapping research routes](route-priorities.md). None has a complete controller pickup or a proof excluding the whole family. The first three priorities remain the two resets at nim’s T11, Rory Coughlan’s pin and the bypass through 1541 or 1220. The latest [two-visit lead at wall 784](https://pss-route-wiki.tra38.chatgpt.site/#spot/w784) still needs an airborne entry with enough height to clear the bend. It belongs to the existing finish-room route.

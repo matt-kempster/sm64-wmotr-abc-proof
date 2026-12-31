@@ -4,7 +4,7 @@
 
 Credit goes to nim for T11 and Kieran for the original files and opening inputs. BBMaths suggested using a volume around the pickup. Here we apply that idea earlier, to each movement near the railing.
 
-[All seven checkpoints](../instrumentation/fast-reset/t11-cuboids.csv) · [The 50 columns](../instrumentation/fast-reset/t11-columns.csv) · [Matched pairs at each stage](../instrumentation/fast-reset/t11-links.csv) · [Quarter-steps](../instrumentation/fast-reset/t11-quarters.csv)
+[Inspect a position](t11-cuboids.html) · [Other cuboids](t11-cuboids.html#other) · [All seven checkpoints](../instrumentation/fast-reset/t11-cuboids.csv) · [The 50 columns](../instrumentation/fast-reset/t11-columns.csv) · [Matched pairs at each stage](../instrumentation/fast-reset/t11-links.csv) · [Quarter-steps](../instrumentation/fast-reset/t11-quarters.csv)
 
 ## Which target should I aim at?
 
@@ -102,6 +102,8 @@ g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -I../../../reference-sm64-decomp/i
   -Iinstrumentation/fast-reset instrumentation/fast-reset/t11_cuboids.cpp -o build/t11_cuboids
 (cd ../../../build/pss-tyler/corner-study && "../../../$p/build/t11_cuboids" "../../../$p/build")
 ~~~
+
+The offline viewer reads no external files when opened. To rebuild the HTML from the calculator's CSV tables, run `node instrumentation/fast-reset/t11_view.js`. Add `--check` to verify the table counts, movement links, reference values and generated output without rewriting it.
 
 For the proof audit use the Ubuntu pipeline with the existing memory limits.
 
