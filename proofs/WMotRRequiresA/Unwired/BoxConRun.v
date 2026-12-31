@@ -61,6 +61,8 @@ Proof. intros v m w E. destruct v; cbn in E; try discriminate E; congruence. Qed
 Lemma cst_ii : forall m v (Q : val -> Prop), Q v -> cst m v tint tint Q.
 Proof. intros m v Q H. unfold cst. destruct v; try exact H; intros w E; apply ii_cast in E; subst w; exact H. Qed.
 Ltac cas := lazymatch goal with |- forall v, sem_cast (?C _) _ _ _ = Some v -> _ => let v := fresh "v" in let E := fresh "E" in intros v E; cbn in E; injection E as <- end.
+Ltac bnp := lazymatch goal with |- bop _ _ _ _ _ _ _ _ => apply BoxPart.bop_np; [ reflexivity | reflexivity | intros ? ?; evs ] end.
+Ltac cnp := lazymatch goal with |- cst _ ?v _ _ _ => apply BoxPart.cst_np; [ left; first [ assumption | discriminate ] | intros ? ?; evs ] end.
 (* a step, a known global or load, a pointer's or a known word's cast *)
 Ltac ste := first [ stp | gl | ldk | csp | cas | progress (unfold vK at 1; evs) | split; [ reflexivity | ] ]; rewrite ?add_repr; cbn [Z.add]; evs.
 Section S.
@@ -116,12 +118,14 @@ Ltac fs := lazymatch goal with |- wp _ _ (Sset _ (Efield (Ederef (Etempvar BA._c
   match f with BA._bhvParams1stByte => fail | BA._model => fld f_mdl | BA._behavior => fld f_beh end end.
 Ltac sf := lazymatch goal with |- wp _ _ (Sset _ (Efield (Ederef (Etempvar BA._contents _) _) _ _)) _ _ _ => fs | |- _ => ste end.
 Notation AN := (BoxCon.nia_ang lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 rs0 B).
+Notation OP := (BoxCon.own_put lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 rs0 B).
 Notation KS := (BoxCon.kid_step lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 rs0 B).
 Theorem con_ok : forall m tb N y t m' vr, J_ m -> BoxKeep.act5 pool m oo -> Yh m y -> Genv.find_symbol G BA._sExclamationBoxContents = Some tb -> N = 0 \/ N = 7 ->
   eval_funcall function_entry2 G m (Internal BA.f_exclamation_box_spawn_contents) [Vptr tb Ptrofs.zero; Vint (Int.repr N)] t m' vr -> J_ m' /\ Kb m m'.
 Proof using All.
   intros m tb N y t m' vr J Ac HY Stb HN H. destruct (FA m J) as (_ & _ & Tb). destruct (Tb tb Stb) as (Tid & Tkid). clear Tb.
   destruct (Tkid N HN) as ((im & Lim & _) & c & bsc & Ic & Sbc & Lb).
+  assert (Hoo : 0 <= oo /\ oo + 608 <= 4294967295) by (pose proof (BoxRows.b_k B); unfold OW.OSZ, OW.NSLOT in *; lia).
   pose proof (LidReal.Hcs lp H12) as Hcenv. assert (Sco : Genv.find_symbol G BA._gCurrentObject = Some bco) by exact Hco.
   pose proof (LidReal.is_fn_of lp OH.prog OH._spawn_object OH.f_spawn_object (linked12_LO_object_helpers lp H12) ObjDroplet.dm_so) as Fso.
   assert (Lc : Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr oo))) by exact (proj1 (proj2 (proj1 J))).
@@ -161,7 +165,20 @@ Proof using All.
   assert (A3 : BoxKeep.act5 pool m3 oo) by (destruct Ac as (a & La & Ra); exists a; split; [ apply (proj2 K3 Mint32 332 _ ltac:(cbn [size_chunk]; lia) La) | exact Ra ]).
   evs. repeat sf. intros v9 Lv9. evs. repeat sf.
   eapply (BoxPart.wp_set_fld G _ 2); [ exact (ce_ba _ H12) | exact f_par | reflexivity | reflexivity | intros v10 N10 ]. evs.
-  idtac.
+  repeat (first [ sf | bnp | cnp ]). intros m4 St4. ofs St4. replace (oo + 136 + 0 + 4 * 64) with (oo + 392) in St4 by lia.
+  destruct (OP m3 _ m4 J3 A3 ltac:(eassumption) St4) as (J4 & K4).
+  assert (Kf : Kb m m4) by (split; [ intros Q; exact (proj1 K4 (proj1 K3 Q)) | intros ch d w Hd Lw; exact (proj2 K4 ch d w Hd (proj2 K3 ch d w Hd Lw)) ]).
+  destruct (FA m4 J4) as (_ & _ & Tb4). destruct (proj2 (Tb4 tb Stb) N HN) as ((im4 & Lim4 & N122) & _).
+  evs. repeat sf. intros vc Ec. cbn in Ec. injection Ec as <-. rewrite N122. unfold Val.of_bool, Vfalse. evs. change (Int.eq Int.zero Int.zero) with true. cbv iota.
+  repeat sf. unfold Post. evs. exact (conj J4 Kf).
 Qed.
 End D.
+Theorem con_row_ok : BoxRows.con_row lp bm bc oc0 SafeB pool la.
+Proof using All.
+  intros bco bcc k0 m0 st0 rs B m va t m' vr (tb & p & v & -> & Stb & (y & Hy) & Lp & Cv) J Ac H.
+  destruct (BoxCon.facts lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl bco bcc k0 m0 st0 rs B m J) as ((q & Lq & Cq) & _).
+  rewrite Lq in Lp. injection Lp as <-.
+  assert (Ev : v = Vint (Int.repr q)) by (cbn in Cv; injection Cv as <-; f_equal; destruct Cq as [-> | ->]; apply Int.same_if_eq; vm_compute; reflexivity).
+  subst v. exact (con_ok bco bcc k0 m0 st0 rs B m tb q y t m' vr J Ac Hy Stb Cq H).
+Qed.
 End S.

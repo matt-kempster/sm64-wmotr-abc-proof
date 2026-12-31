@@ -593,6 +593,7 @@ proofs/WMotRRequiresA/Unwired/BoxPin.v
 proofs/WMotRRequiresA/Unwired/BoxPart.v
 proofs/WMotRRequiresA/Unwired/BoxCon.v
 proofs/WMotRRequiresA/Unwired/BoxConRun.v
+proofs/WMotRRequiresA/Unwired/BoxDone.v
 proofs/WMotRRequiresA/Unwired/BoxSpawnRow.v
 proofs/WMotRRequiresA/Unwired/LidHole.v
 proofs/WMotRRequiresA/Unwired/LidLoop.v
