@@ -416,7 +416,7 @@ Section CS.
             + right. rewrite <- Z.add_assoc in Lj. rewrite Lj in Le.
               assert (E : OW.slot_v pool j1 = OW.slot_v pool j) by congruence.
               apply (OW.slot_v_inj pool j1 j Hj1 Hj) in E. subst j1. exact Nc.
-          - left. split; [ exists n1; rewrite <- L3; exact (conj Ln1 Hn1) | exact Le ]. }
+          - left. split; [ exists n1; exact (conj (eq_trans (eq_sym L3) Ln1) Hn1) | exact Le ]. }
         subst k' off ch. destruct Hv as (_ & V2 & _). destruct (V2 ltac:(lia)) as (j1 & -> & Hj1 & Mj).
         destruct (Mj Lg') as (_ & _ & Nc). rewrite L2 in Le.
         change (Some (OW.slot_v pool j1) = Some (OW.slot_v pool j)) in Le.
