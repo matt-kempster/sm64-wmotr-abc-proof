@@ -863,8 +863,8 @@ Section HeightLinked12.
     intros m m' Hok Hphi How Hle Hc.
     destruct (linkorder_resolves_symbol lp object_list_processor.prog object_list_processor._gObjectPool _ (ObjPhase.LO_olp lp H12) ltac:(vm_compute; reflexivity)) as (pool & Sp).
     destruct (linkorder_resolves_symbol lp object_list_processor.prog object_list_processor._gObjectListArray _ (ObjPhase.LO_olp lp H12) ltac:(vm_compute; reflexivity)) as (la & Sl).
-    pose proof (proj1 (Hle pool la Sp Sl)) as H. pose proof update_camera_ok_linked12 as Uc. pose proof Hls as La.
-    eapply CamPhi.post_cut with (m := m); eassumption.
+    exact (CamPhi.post_cut lp H12 bm Hbm_sym bc oc0 SafeB pool la Sp Sl HSafeB_syms Hbc_sym Hoc0 Hdma_floor Hsqrtf Hls
+             update_camera_ok_linked12 m m' Hc Hok Hphi How (proj1 (Hle pool la Sp Sl))).
   Qed.
   Lemma lvl_post_linked12 :
     forall m m', mem_ok_lp bm MWF m -> Phi m -> OWl m -> HoldReal.lid_out lp bm bc oc0 SafeB m -> seg_level_post_spec lp m m' ->
