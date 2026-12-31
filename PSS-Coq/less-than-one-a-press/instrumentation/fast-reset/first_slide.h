@@ -2,8 +2,8 @@
 // Include after relaunch_mesh.cpp for the static motion and geometry types.
 // Positive deceleration reconstructs the uncapped horizontal vector.
 // Direction is relative to stored slide yaw and magnitude is normalized.
-Motion slide303(const M& m,int d,float mag){
-    float vx=m.s*sn(m.a),vz=m.s*cs(m.a),f=cs(d);
+inline Motion slideVector303(const M& m,float vx,float vz,int d,float mag){
+    float f=cs(d);
     float n=sqrtf(vx*vx+vz*vz);
     if(f<0)f*=.5f+.5f*m.s/100.f;
     float loss=(m.f>=1782?.96f:.98f)+mag*f*.02f;
@@ -17,4 +17,7 @@ Motion slide303(const M& m,int d,float mag){
     int yaw=angle(vz,vx),diff=s16(yaw-m.a);
     assert(abs(diff)<16384);
     return {vx,vz,sqrtf(vx*vx+vz*vz),s16(m.a+clamp(diff,-512,512))};
+}
+inline Motion slide303(const M& m,int d,float mag){
+    return slideVector303(m,m.s*sn(m.a),m.s*cs(m.a),d,mag);
 }

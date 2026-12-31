@@ -50,6 +50,13 @@ dt{font-size:.89rem;color:#536572}dd{margin:0;font-size:.92rem;overflow-wrap:any
 </section>
 </div>
 <section class="panel">
+<div class="bar spread"><h2>Has a controller route reached this box?</h2><button id="pillar">See the pillar at sample 2175</button></div>
+<p class="note">Across all seven checkpoints, one saved controller observation reached the right coordinates. It came in too slowly. The table shows the closest recorded visit to the box selected above, measured in 3D. A row with zero distance can still miss the required movement.</p>
+<div class="around"><table><thead><tr><th>A history</th><th>Distance</th><th>Sample</th><th>Floor</th><th>Action</th><th>Speed</th><th>Facing</th><th>Timer</th></tr></thead><tbody id="compare"></tbody></table></div>
+<p class="notice" id="contrast"></p>
+<p class="muted">The archive includes 10,243 observations with A held and 5,314 with A released, counting shared branches. The continuation shown here assumes inherited A. These records cover a small part of the possible inputs. <a href="../instrumentation/fast-reset/t11-forward.csv">All comparison rows</a></p>
+</section>
+<section class="panel">
 <h2>How much freedom is there?</h2>
 <p class="note">The whole incoming box yields both resets in the local calculation. Only the highlighted pairs reproduce the reference movement at the second takeoff. A different takeoff might also work. Starting later opens up pairs that the original 50 never reach.</p>
 <div class="around"><table><thead><tr><th>Checkpoint</th><th>Pairs in box</th><th>Exact matches</th><th>From the original 50</th></tr></thead><tbody id="totals"></tbody></table></div>
@@ -172,12 +179,30 @@ function choose(k){
   if(!(Number($('y').value)>=b.y_min&&Number($('y').value)<=b.y_max))$('y').value=b.y_min
   check()
 }
+function observations(){
+  const all=db.forward.filter(r=>r.stage===b.stage&&r.subset==='all')
+  $('compare').replaceChildren()
+  for(const h of all)row('compare',[h.history,h.nearest_3d.toFixed(3),h.sample,h.floor,h.action,signed(+h.speed.toFixed(3)),num(h.yaw),h.timer])
+  const hit=all.find(r=>r.in_box)
+  const msg=$('contrast')
+  if(hit){
+    msg.textContent='The pillar slide on 1510 has the right stored yaw ('+num(hit.stored)+'). It needs '+(b.speed-hit.speed).toFixed(3)+' more speed. Its timer reads 5, and the target needs a new slide at 0. The best of all 65,536 stick pairs at the recorded camera gave +66.912 on the next movement. None took off.'
+  }else{
+    msg.textContent='No recorded position inside this box. The closest held-A visit is '+all.find(r=>r.history==='held').nearest_3d.toFixed(3)+' units away. You also need the action, speed, yaw and timer shown above.'
+  }
+}
+function pillarSample(){
+  const h=db.forward.find(r=>r.subset==='all'&&r.in_box)
+  visit(2,ref[2]);$('x').value=h.x;$('y').value=h.y;$('z').value=h.z;check()
+  $('positionResult').textContent='Sample 2175 is inside the position box, two Z steps from the reference. It misses the 97 exact pairs and has the wrong movement. The recorded slide cannot take off here with any stick pair at that camera angle.'
+}
+$('pillar').onclick=()=>{pillarSample();$('mainstage').scrollIntoView({block:'start'})}
 function visit(stage,k,y){
   i=stage;lane=$('lane').value;group=groups[i]
   b=rows.find(r=>r.stage===stages[i]&&(r.lane===lane||r.lane==='both'))
   stagesUI.forEach((e,j)=>e.setAttribute('aria-pressed',j===i))
   $('mainstage').textContent=signed(i-3)+' · '+nameOf[i]
-  $('description').textContent=desc[i];$('help').textContent=tips[i]
+  $('description').textContent=desc[i];$('help').textContent=tips[i];observations()
   $('matched').textContent=group.length+' of '+fmt(count(b))+' pairs'
   $('action').textContent=(b.butt_slide==='airborne'?'Airborne':'Grounded')+' butt slide'
   list('state',[[b.butt_slide==='airborne'?'Floor below':'Floor',b.floor],['Speed',signed(b.speed)],['Facing',interval(b.facing_min,b.facing_max)],['Stored yaw',String(b.stored_yaw_options).split('|').map(num).join(' or ')],['Vertical speed',signed(b.vy)],['Timer',b.timer],['Action state',b.action_state+' · bounce unused'],['Velocity X, Z',pair(b.vx,b.vz)],['Stored slide X, Z',pair(b.slide_vx,b.slide_vz)]])
@@ -273,4 +298,5 @@ $('back').onclick=()=>{$('item').selectedIndex--;showRow()}
 $('ahead').onclick=()=>{$('item').selectedIndex++;showRow()}
 showTable();visit(0,1)
 if(location.hash==='#other')openTab(2)
+if(location.hash==='#pillar')pillarSample()
 </script></html>

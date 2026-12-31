@@ -72,7 +72,21 @@ assert.equal(ends.filter(r=>r.bbmaths_inner).length,8);
 const pick=read('aimboxes');
 assert.equal(pick.length,15);
 assert.equal(pick.reduce((s,r)=>s+r.accepted_pairs,0),495296512);
-const db={rows,stages,groups,q};
+const forward=read('t11-forward');
+for(const history of ['held','released'])for(const stage of stages){
+    const subset=forward.filter(r=>r.history===history&&r.stage===stage);
+    assert.equal(subset.length,4);
+    assert.equal(subset.find(r=>r.subset==='all').rows,history==='held'?10243:5314);
+    for(const r of subset)assert.equal(r.all_fields,0);
+}
+const inside=forward.filter(r=>r.subset==='all'&&r.in_box);
+assert.equal(inside.length,1);
+const a=inside[0];
+assert.deepEqual([a.stage,a.in_box,a.in_column,a.prefix,a.sample,a.timer,a.camera],
+    ['land1510',1,0,'timer-pillar-held',2175,5,8991]);
+assert.deepEqual([a.x,a.y,a.z,a.speed,a.yaw,a.stored,a.slide_vx,a.slide_vz],
+    [993.0001220703125,-2369.000244140625,-5614.00146484375,65.945709228515625,-26552,-14225,-64.53907012939453,13.547867774963379]);
+const db={rows,stages,groups,q,forward};
 function put(name,tag,note,doc,file,records,bounds){
     const headers=Object.keys(records[0]);
     db.other.push({name,tag,note,doc,file,headers,bounds,data:records.map(r=>headers.map(h=>r[h]))});

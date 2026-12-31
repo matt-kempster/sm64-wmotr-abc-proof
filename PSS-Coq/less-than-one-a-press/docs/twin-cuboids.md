@@ -85,6 +85,26 @@ For example, the reference uses pair 1 at −3. Follow the appropriate next-pair
 
 The [nine recorded endings](reset-chain.md) use two different heights. Eight go through [BBMaths’s low pickup window](box-star.md). This one reaches freefall before Z at update +59, at (−6487, −4280.146973, 5750.198730), outside the low inner cuboid. A filter requiring that cuboid would throw away a real pickup. The [waiting-star cuboid](pickup-windows.md) is for an exposed star. At +59 the box is still intact. The [1541 and 1220 landings](aim-boxes.md) and [earlier rebound groups](rebound19.md) describe other approaches. They are not extra steps required on this one.
 
+## Has a controller route entered one of these cuboids?
+
+One reached the coordinates. **None in the current controller archive had the complete movement at any of the seven checkpoints.** The [comparison](t11-cuboids.html#pillar) includes the action, signed speed and timer. Distances are to the nearest point in the enclosing position box. Several routes use some of the same inputs.
+
+| Checkpoint | Closest inherited A | Action and speed at that visit | Closest released A |
+| --- | ---: | --- | ---: |
+| Incoming | 23.679 | Decelerating at −293.673 | 23.679 |
+| After one neutral movement | 23.845 | Decelerating at −282.360 | 23.845 |
+| Landing on 1510 | **0** | Butt slide at +65.946 | 47.488 |
+| First takeoff | 15.153 | Freefall at +273.346 | 15.153 |
+| Across the rail | 72.165 | Butt slide at +66.603 | 78.986 |
+| Landing on 1033 | 114.058 | Butt slide at +66.833 | 143.754 |
+| Second takeoff | 223.156 | Decelerating at −304.784 | 241.850 |
+
+The pillar route at sample **2175** reaches (993.0001220703125, −2369.000244140625, −5614.00146484375). The stored yaw −14225 is one of the two we want. Its Z is two binary32 steps more negative than the reference at that X, and it falls outside all 97 exact landing pairs. More important, its timer reads 5, facing is −26552 and speed is +65.945709. The target needs a fresh slide, at least 12,328 yaw units of facing change and about 241.695 more speed. Changing only the X/Z pair cannot supply that.
+
+The [ground calculator](../instrumentation/fast-reset/t11_cuboids.cpp) tried all 65,536 raw X/Y stick pairs for that next ordinary slide with camera yaw 8991 and the stored slide vector. It reproduced the archived next position with (9, 60). Speed ranged from +64.458954 to +66.912056 with a maximum at (−127, 110). No first contact on 903, paired T11 push or takeoff occurred. This still leaves opportunities to change the approach earlier or to switch actions.
+
+The [archive comparison](../instrumentation/fast-reset/t11-forward.csv) uses 51 inherited-A routes with 10,243 recorded observations and 28 A-released routes with 5,314. Shared branches count more than once. The comparator also keeps the subsets meeting the speed threshold, the action and timer, or the action, timer and floor. This limited collection is separate from the larger calculator projections in the other studies. A route outside these observations can still reach these checkpoints.
+
 ## How this was checked
 
 * [TwinCuboids.v](../proofs/TwinCuboids.v) checks both versions' direction tables, the two neutral speed calculations, the horizontal and vertical binary32 additions, coordinate truncation, triangle containment and road-height comparisons. It proves the implication from each incoming cuboid to the next across eight uninterrupted air quarters. It also checks the adjacent heights outside the stated band. One step lower reaches the previous road height on quarter seven. One step higher ends quarter eight at exactly −2369, above the required floor.
@@ -102,6 +122,8 @@ g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -I../../../reference-sm64-decomp/i
   -Iinstrumentation/fast-reset instrumentation/fast-reset/t11_cuboids.cpp -o build/t11_cuboids
 (cd ../../../build/pss-tyler/corner-study && "../../../$p/build/t11_cuboids" "../../../$p/build")
 ~~~
+
+Run `node instrumentation/fast-reset/t11_forward.js --check` from this directory to repeat the controller comparison from the saved timer calculator archive. Omit `--check` to refresh its table.
 
 The offline viewer reads no external files when opened. To rebuild the HTML from the calculator's CSV tables, run `node instrumentation/fast-reset/t11_view.js`. Add `--check` to verify the table counts, movement links, reference values and generated output without rewriting it.
 

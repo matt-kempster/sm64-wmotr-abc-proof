@@ -6,6 +6,8 @@ The central issue is getting **position, velocity, facing and action on the same
 
 **[Compare the cuboids offline](t11-cuboids.html#other)**. The [two resets](twin-cuboids.md) have seven linked checkpoints. The other tables keep BBMaths’s low press, the exposed star, Rory’s approaches, the 1541 and 1220 landings, rebound regions and four-reset exclusions separate. A successful finish can pass outside the low box, as the supplied T11 approach does.
 
+**[One controller visit reaches the 1510 coordinates](t11-cuboids.html#pillar).** At sample 2175 the pillar slide has the right stored yaw but only +65.946 speed. All 65,536 stick pairs at the recorded camera stay grounded on the next ordinary slide. None of the 15,557 archived observations matches any of the seven complete movement states.
+
 ## How close are we?
 
 The [private route overview](https://pss-route-wiki.tra38.chatgpt.site/#verdict) groups [29 overlapping research routes](route-priorities.md). None has a complete controller pickup or a proof excluding the whole family. The first three priorities remain the two resets at nim’s T11, Rory Coughlan’s pin and the bypass through 1541 or 1220. The latest [two-visit lead at wall 784](https://pss-route-wiki.tra38.chatgpt.site/#spot/w784) still needs an airborne entry with enough height to clear the bend. It belongs to the existing finish-room route.

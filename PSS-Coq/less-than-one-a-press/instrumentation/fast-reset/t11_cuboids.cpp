@@ -339,6 +339,48 @@ void checkInputs(){
     auto miss=here(0,198,0,0);
     assert(ref.reach(0,miss)<6);
 }
+
+// The one archive visit inside the land1510 position box. This is
+// an existing slide. Use the stored vector, not facing times speed.
+void pillar(){
+    const M state={993.0001220703125f,-2369.000244140625f,-5614.00146484375f,
+                   65.945709228515625f,-26552,1510};
+    assert(bodyFree(state));
+    const float sx=-64.53907012939453f,sz=13.547867774963379f;
+    assert(angle(sz,sx)==-14225&&sqrtf(sx*sx+sz*sz)==state.s);
+    int count=0,takeoffs=0,pairs=0,first903=0;
+    float best=0,low=1e6,lowX=1e6;
+    Pad bestPad;
+    for(int i=-128;i<128;++i)for(int j=-128;j<128;++j){
+        auto c=stick({i,j},8991,-14225);
+        auto u=slideVector303(state,sx,sz,c.d,c.m);
+        if(best<u.s){best=u.s;bestPad={i,j};}
+        low=min(low,u.s);
+        lowX=min(lowX,state.x+ts[1510].y*(u.vx*.25f));
+        float x=state.x,y=state.y,z=state.z,h;
+        int f=1510; Contacts hits{};
+        for(int q=1;q<=4;q++){
+            x+=ts[f].y*(u.vx*.25f);z+=ts[f].y*(u.vz*.25f);
+            wall(x,y+30,z,24,q,hits);
+            wall(x,y+60,z,50,q,hits);
+            if(q==1&&hits.size&&hits.hits[0].id==903)first903++;
+            f=floorAt(x,y,z,h);
+            assert(f&&ceiling(x,z,h)>max(h,y)+160);
+            if(y>h+100.f){++takeoffs;break;}
+            y=h;
+        }
+        ++count;pairs+=hits.t11;
+        if(i==9&&j==60){
+            assert(x==984.2100830078125f&&y==-2381.440673828125f&&z==-5675.76611328125f);
+            assert(f==1511&&u.s==66.15399932861328f&&u.yaw==-26040);
+            assert(u.vx==-65.3644027709961f&&u.vz==10.1905059814453125f);
+        }
+    }
+    printf("pillar: %d stick pairs, speeds %.9f .. %.9f, best (%d,%d), min intended q1 X %.9f, first 903 %d, T11 pairs %d, takeoffs %d\n",
+        count,low,best,bestPad.first,bestPad.second,lowX,first903,pairs,takeoffs);
+    assert(count==65536&&takeoffs==0&&pairs==0&&first903==0);
+}
+
 void generate(const string& dir){
     ostringstream csv,joins,quarters,links;
     csv<<setprecision(17)<<"stage,lane,update,butt_slide,floor,timer,action_state,x_min,x_max,y_min,y_max,z_min,z_max,"
@@ -349,6 +391,7 @@ void generate(const string& dir){
     inputs();
     band(quarters);
     checkInputs();
+    pillar();
     for(int i=0;i<=6;i++){
         Stats s;
         if(i<6){
