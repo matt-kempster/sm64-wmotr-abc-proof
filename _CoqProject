@@ -585,6 +585,7 @@ proofs/WMotRRequiresA/Unwired/BoxSlab.v
 proofs/WMotRRequiresA/Unwired/BoxLoadRow.v
 proofs/WMotRRequiresA/Unwired/BoxAct2Row.v
 proofs/WMotRRequiresA/Unwired/BoxSpawnNv.v
+proofs/WMotRRequiresA/Unwired/BoxSpawnRow.v
 proofs/WMotRRequiresA/Unwired/LidHole.v
 proofs/WMotRRequiresA/Unwired/LidLoop.v
 proofs/WMotRRequiresA/Unwired/LidOpen.v
