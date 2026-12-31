@@ -76,7 +76,7 @@ Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types thro
 ## 5. Order of work
 | # | Step | Size [S] | Likely trouble |
 |---|---|---|---|
-| 0 | Decisions: SafeB symbols (hole 2), C edits (hole 1) | none | a premise and TRUST 2.2 change |
+| 0 | Decision left: SafeB symbols (hole 2). C edits: decided by Matt 2026-12-31, `pipeline/patches/` (not applied yet): `geo-callback-void` (44 signatures, no body; the US ROM built with it by the original compiler is byte-identical) and `boot-size-avoid-ub` (0xD0 under `AVOID_UB` only, from the ROM's link map) | none | a premise and TRUST 2.2 change |
 | 1 | C edits, new units, link certificate, in one landing | 10 units, 1 big rebuild | storage table, segment2 |
 | 2 | Clauses: `gDisplayListHead`; Mario's `prevObj` is NULL | 2 (no objects or level code writes the first) | the flame's row must use `R_noA` |
 | 3 | HUD, text, frame ends, transitions, sky (`LevelWalk`, `PrintBodies`) | 90 functions | `mem_pool_free` is unproved |
