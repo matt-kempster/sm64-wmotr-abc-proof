@@ -187,6 +187,7 @@ Section TXT.
       (Sifthenelse (Ebinop Oeq (Etempvar PR._t'2 (tptr TL)) (Ecast (Econst_int (Int.repr 0) tint) (tptr tvoid)) tint) (Sreturn None) Sskip).
     Definition labs (tc tl : ident) (s : statement) : statement :=
       Ssequence (Sset tc (Evar PR._sTextLabelsCount tshort)) (Ssequence (Sset tl (Ederef (slot tc tshort) (tptr TL))) s).
+    Section ENV.
     Variable e : env.
     Hypothesis He : forall g, In g GN -> e ! g = None.
     Lemma in_own : forall g, In g own -> In g GN. Proof. intros g I. apply in_or_app. left. exact I. Qed.
@@ -265,6 +266,107 @@ Section TXT.
       - apply wp_ife. intros le v bb A E B. apply ev_bin in E as (w1 & w2 & E1 & E2 & E). apply ev_tmp in E1. rewrite (A _ _ F2) in E1. injection E1 as <-.
         apply ev_cast in E2 as (w3 & E2 & E3). apply ev_int in E2. subst w3. cbn in E3. injection E3 as <-.
         pose proof (nul_p ge pb _ _ _ _ _ _ _ _ _ (or_introl eq_refl) E B) as Y. cbn in Y. subst bb. apply wp_skip. exact (H1 _ _ _ _ Sub Bn (S2 _ _ eq_refl)).
+    Qed.
+    (* the lvalues of a label's fields *)
+    Lemma lvs_f : forall f ty d Lx le m tl z, fo1 (prog_comp_env PR.prog) PR._TextLabel f d = true -> agree Lx le -> fnd Lx tl = Some (ptr z) ->
+      LVs ge e le m (Efield (Ederef (Etempvar tl (tptr TL)) TL) f ty) pb (z + d).
+    Proof. intros f ty d Lx le m tl z F A Fl. eapply lvs_fld; [ exact (lvs_dt ge e _ _ _ _ _ _ _ _ A Fl) | reflexivity | reflexivity | exact F | exact Hcp ]. Qed.
+    Lemma buf_ev : forall Lx le m tl tj z j v, agree Lx le -> fnd Lx tl = Some (ptr z) -> fnd Lx tj = Some (Vint (Int.repr j)) -> 0 <= j <= 1000 ->
+      eval_expr ge e le m (Ebinop Oadd (Efield (Ederef (Etempvar tl (tptr TL)) TL) PR._buffer (tarray tuchar 50)) (Etempvar tj tint) (tptr tuchar)) v -> v = ptr (z + 10 + j).
+    Proof.
+      intros Lx le m tl tj z j v A F1 F2 Hj H. apply ev_bin in H as (v1 & v2 & K1 & K2 & K). apply ev_tmp in K2. rewrite (A _ _ F2) in K2. injection K2 as <-.
+      eapply lvs_ev in K1; [ | exact (lvs_f _ _ _ _ _ m _ _ FB A F1) | left; reflexivity | reflexivity ]. subst v1. cbn [typeof] in K. exact (c_add ge pb (z + 10) j m v ltac:(lia) K).
+    Qed.
+    Lemma lvs_buf : forall Lx le m tl tj z j, agree Lx le -> fnd Lx tl = Some (ptr z) -> fnd Lx tj = Some (Vint (Int.repr j)) -> 0 <= j <= 1000 ->
+      LVs ge e le m (Ederef (Ebinop Oadd (Efield (Ederef (Etempvar tl (tptr TL)) TL) PR._buffer (tarray tuchar 50)) (Etempvar tj tint) (tptr tuchar)) tuchar) pb (z + 10 + j).
+    Proof.
+      intros Lx le m tl tj z j A F1 F2 Hj b o bf H. inv H. match goal with K : eval_expr _ _ _ _ _ _ |- _ => apply (buf_ev _ _ _ _ _ _ _ _ A F1 F2 Hj) in K; injection K as -> -> end. repeat split; reflexivity.
+    Qed.
+    Lemma st_f : forall f ty ch d tl z rhs (Q : post) Lx m, fnd Lx tl = Some (ptr z) -> fo1 (prog_comp_env PR.prog) PR._TextLabel f d = true -> access_mode ty = By_value ch ->
+      0 <= z + d <= 4294967295 -> (forall v m', Mem.store ch m pb (z + d) v = Some m' -> Q Out_normal Lx m') -> wp ge e (Sassign (Efield (Ederef (Etempvar tl (tptr TL)) TL) f ty) rhs) Q Lx m.
+    Proof. intros f ty ch d tl z rhs Q Lx m F Fo Am Hz H. exact (wp_sta ge e _ _ ch pb (z + d) Q Lx m (fun le A => lvs_f _ _ _ _ _ _ _ _ Fo A F) Am Hz H). Qed.
+    Lemma st_b : forall tl tj z j rhs (Q : post) Lx m, fnd Lx tl = Some (ptr z) -> fnd Lx tj = Some (Vint (Int.repr j)) -> 0 <= j <= 1000 -> 0 <= z -> z + 10 + j <= 4294967295 ->
+      (forall v m', Mem.store Mint8unsigned m pb (z + 10 + j) v = Some m' -> Q Out_normal Lx m') ->
+      wp ge e (Sassign (Ederef (Ebinop Oadd (Efield (Ederef (Etempvar tl (tptr TL)) TL) PR._buffer (tarray tuchar 50)) (Etempvar tj tint) (tptr tuchar)) tuchar) rhs) Q Lx m.
+    Proof. intros tl tj z j rhs Q Lx m F1 F2 Hj H0 H1 H. exact (wp_sta ge e _ _ Mint8unsigned pb _ Q Lx m (fun le A => lvs_buf _ _ m _ _ _ _ A F1 F2 Hj) eq_refl ltac:(lia) H). Qed.
+    Lemma cnt_st : forall t (Q : post) Lx m live L n, St m live L n -> 0 <= n < 52 -> (forall L1 m', St m' live L (n + 1) -> Q Out_normal L1 m') ->
+      wp ge e (Ssequence (Sset t (Evar PR._sTextLabelsCount tshort)) (Sassign (Evar PR._sTextLabelsCount tshort) (Ebinop Oadd (Etempvar t tshort) (Econst_int (Int.repr 1) tint) tint))) Q Lx m.
+    Proof.
+      intros t Q Lx m live L n S Hn H. pose proof S as (J & _). destruct (Hex PR._sTextLabelsCount ltac:(right; right; left; reflexivity)) as (bc & Sc).
+      pose proof (He _ (in_own _ ltac:(right; right; left; reflexivity)) : e ! PR._sTextLabelsCount = None) as Ec.
+      apply wp_seq. apply (wp_ld ge e _ _ Mint16signed bc 0); [ intros le _; exact (lvs_var ge e le m _ _ _ Ec Sc) | reflexivity | reflexivity | lia | ].
+      intros v E. rewrite (c_cnt _ _ _ _ _ _ _ _ J _ Sc) in E. injection E as <-.
+      eapply (wp_assign ge Hcs); [ reflexivity | ]. cbn [lvP]. unfold vK. rewrite Ec. intros b Sb. rewrite Sc in Sb. injection Sb as <-. split; [ reflexivity | ].
+      cbn [evP]. rewrite fnd_up, Pos.eqb_refl. evs. rewrite add_repr, sext_small by lia. intros m' W. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in W.
+      exact (H _ _ (st_cnt _ _ _ _ _ _ _ S Sc W ltac:(lia))).
+    Qed.
+    End ENV.
+
+    Lemma nth_app : forall (A : Type) (l : list A) x, nth_error (l ++ [x]) (length l) = Some x.
+    Proof. intros A l x. rewrite nth_error_app2 by lia. rewrite Nat.sub_diag. reflexivity. Qed.
+    Lemma str_lit : forall g, In g STR -> exists bs, In (g, bs) LIT /\ (2 <= length bs <= 5)%nat /\ last bs Int.one = Int.zero.
+    Proof.
+      intros g I. change STR with (map fst LIT) in I. apply in_map_iff in I as ((g' & bs) & <- & I). exists bs. split; [ exact I | ].
+      pose proof LIT_len as B. rewrite forallb_forall in B. specialize (B _ I). cbn [snd] in B. apply andb_prop in B as (B & B3). apply andb_prop in B as (B1 & B2).
+      split; [ split; apply Nat.leb_le; assumption | exact (Int.same_if_eq _ _ B3) ].
+    Qed.
+    Lemma nptr : forall v i m w, (forall b o, v <> Vptr b o) -> sem_binary_operation ge Oadd v (tptr tuchar) (Vint i) tint m = Some w -> forall K, dK w K.
+    Proof. intros v i m w Nv H K. destruct v; try (cbn in H; discriminate H); [ cbn in H; injection H as <-; exact I | destruct (Nv _ _ eq_refl) ]. Qed.
+    Lemma fin_st : forall m L a s n, St m (L ++ [(a, s)]) (L ++ [(a, s)]) n -> Z.of_nat (length L) < 52 -> n = Z.of_nat (length L) + 1 -> JX lp pb pa N m /\ Mem.unchanged_on KP mi m.
+    Proof.
+      intros m L a s n (J & U) B ->. split; [ | exact U ]. exists (L ++ [(a, s)]). rewrite app_length. cbn [length]. rewrite Nat2Z.inj_add. change (Z.of_nat 1) with 1. split; [ lia | exact J ].
+    Qed.
+    Lemma st0 : JX lp pb pa N mi -> exists L, Z.of_nat (length L) <= 52 /\ St mi L L (Z.of_nat (length L)).
+    Proof. intros (L & B & J). exists L. split; [ exact B | split; [ exact J | apply Mem.unchanged_on_refl ] ]. Qed.
+
+    (* H : St m live (L ++ [(a, s)]) (length L), the label at a + 8 being filled *)
+    Ltac lab E0 H Bn := refine (lab_st _ E0 _ _ _ _ _ _ _ _ _ _ _ _ H eq_refl Bn (nth_app _ _ _) _); evs.
+    Ltac wsub := let z := fresh in let w := fresh in let Fz := fresh in intros z w Fz; match goal with K : lsub _ ?L |- fnd ?L _ = _ => apply K end; revert Fz; cbn [fnd];
+      repeat match goal with |- context [Pos.eqb z ?q] => destruct (Pos.eqb_spec z q) as [ -> | _ ]; [ intros Fz; injection Fz as <-; reflexivity | ] end; discriminate.
+    Theorem text_ok : forall x y vs t m' v, (forall b o, vs = Vptr b o -> o = Ptrofs.zero /\ exists g, In g STR /\ Genv.find_symbol ge g = Some b) ->
+      JX lp pb pa N mi -> eval_funcall function_entry2 ge mi (Internal PR.f_print_text) [x; y; vs] t m' v -> JX lp pb pa N m' /\ Mem.unchanged_on KP mi m'.
+    Proof.
+      intros x y vs t m' v Hs J0 H. destruct (st0 J0) as (L & Bl & S0). clear J0. fstart PR.f_print_text.
+      assert (E0 : forall g, In g GN -> empty_env ! g = None) by (intros g _; apply PTree.gempty). do 2 stp. uca. nrm. do 4 stp.
+      apply wp_seq. refine (alloc_st empty_env E0 PR._t'15 PR._t'14 _ _ _ L S0 Bl _ eq_refl _ _); [ reflexivity | | ].
+      { intros L1 m1 S1. unfold Post, retQ. evs. destruct S1 as (J1 & U1). split; [ exists L; split; assumption | exact U1 ]. }
+      intros L1 m1 a s Sub Bn S1. assert (Ia : In (a, s) (L ++ [(a, s)])) by (apply in_or_app; right; left; reflexivity).
+      assert (HL : lsub [(PR._str, vs); (PR._length, Vint (Int.repr 0)); (PR._srcIndex, Vint (Int.repr 0))] L1) by wsub.
+      refine (wp_weak _ _ _ _ _ _ _ HL _). clear HL Sub L1 S0. pose proof (chunk_in _ _ _ _ _ _ S1 Ia) as Rg.
+      apply wp_seq. lab E0 S1 Bn.
+      eapply (st_f empty_env); [ reflexivity | exact FX | reflexivity | lia | ]. intros v1 m2 W1. pose proof (st_lab _ _ _ _ _ _ _ _ _ _ S1 Ia W1 ltac:(lia) ltac:(cbn [size_chunk]; lia)) as S2. clear S1 W1 m1.
+      apply wp_seq. lab E0 S2 Bn.
+      eapply (st_f empty_env); [ reflexivity | exact FY | reflexivity | lia | ]. intros v2 m1 W1. pose proof (st_lab _ _ _ _ _ _ _ _ _ _ S2 Ia W1 ltac:(lia) ltac:(cbn [size_chunk]; lia)) as S1. clear S2 W1 m2.
+      assert (NP : (forall b o, vs <> Vptr b o) \/ exists b, vs = Vptr b (Ptrofs.repr 0) /\ exists g, In g STR /\ Genv.find_symbol ge g = Some b).
+      { destruct vs as [ | | | | | b o ]; try (left; intros ? ?; discriminate). right. destruct (Hs _ _ eq_refl) as (-> & G). exists b. split; [ reflexivity | exact G ]. }
+      clear Hs. do 3 stp. destruct NP as [ NP | (b & -> & g & G & Sg) ]; [ destruct vs; try (destruct (NP _ _ eq_refl)); evs; intros w Ew; exact (nptr _ _ _ _ NP Ew _) | ].
+      destruct (str_lit _ G) as (bs & Il & Lb & Eb).
+      assert (Ch : forall m k ck, St m (L ++ [(a, s)]) (L ++ [(a, s)]) (Z.of_nat (length L)) -> nth_error bs k = Some ck -> Mem.load Mint8unsigned m b (Z.of_nat k) = Some (Vint ck) /\ Int.zero_ext 8 ck = ck).
+      { intros m k ck (J & _) Nt. pose proof (c_lit _ _ _ _ _ _ _ _ J _ _ _ _ _ Il Sg Nt) as Ld. split; [ exact Ld | ]. pose proof (Mem.load_cast _ _ _ _ _ Ld) as C. cbn in C. injection C as C. symmetry. exact C. }
+      evs. cp. intros w Ew. ofs Ew.
+      assert (B0 : exists c0, nth_error bs 0 = Some c0) by (destruct bs as [ | c0 ? ]; [ cbn in Lb; lia | exists c0; reflexivity ]). destruct B0 as (c0 & N0). destruct (Ch m1 0%nat c0 S1 N0) as (Lc & Zc).
+      change (0 + 0) with 0 in Ew. change (Z.of_nat 0) with 0 in Lc. rewrite Lc in Ew. injection Ew as <-. evs. stp. uca. rewrite Zc. evs. stp.
+      set (LI := fun k ck => [(PR._str, Vptr b (Ptrofs.repr 0)); (PR._length, Vint (Int.repr k)); (PR._srcIndex, Vint (Int.repr k)); (PR._c, Vint ck)]).
+      unfold Swhile. apply (wp_loop _ _ (fun L1 m => St m (L ++ [(a, s)]) (L ++ [(a, s)]) (Z.of_nat (length L)) /\ exists k ck, nth_error bs k = Some ck /\ lsub (LI (Z.of_nat k) ck) L1)).
+      { split; [ exact S1 | ]. exists 0%nat, c0. split; [ exact N0 | unfold LI; known ]. }
+      clear m1 S1 c0 N0 Lc Zc. intros L1 m1 (S1 & k & ck & Nk & HL). refine (wp_weak _ _ _ _ _ _ _ HL _). clear HL L1. unfold LI.
+      assert (Bk : (k < length bs)%nat) by (apply nth_error_Some; congruence).
+      do 2 stp. bv1. rewrite negb_involutive. destruct (Int.eq ck (Int.repr 0)) eqn:Z0; evs; stp.
+      - apply wp_seq. lab E0 S1 Bn.
+        eapply (st_f empty_env); [ reflexivity | exact FL | reflexivity | lia | ]. intros v3 m2 W1. pose proof (st_lab _ _ _ _ _ _ _ _ _ _ S1 Ia W1 ltac:(lia) ltac:(cbn [size_chunk]; lia)) as S2. clear S1 W1 m1.
+        apply (cnt_st empty_env E0 _ _ _ _ _ _ _ S2 ltac:(lia)). intros L1 m1 S1. unfold Post, retQ. evs. exact (fin_st _ _ _ _ _ S1 Bn eq_refl).
+      - assert (Bk2 : (S k < length bs)%nat).
+        { destruct (Nat.eq_dec (S k) (length bs)) as [ E | E ]; [ exfalso | lia ].
+          assert (X : ck = Int.zero).
+          { rewrite <- Eb. destruct (exists_last (l := bs)) as (r & w & Er); [ intros ->; cbn in Bk; lia | ]. rewrite Er in Nk |- *. rewrite last_last. rewrite Er, app_length in E. cbn [length] in E.
+            replace k with (length r) in Nk by lia. rewrite nth_app in Nk. injection Nk as <-. reflexivity. }
+          subst ck. discriminate Z0. }
+        apply wp_seq. lab E0 S1 Bn.
+        eapply (st_b empty_env); [ reflexivity | reflexivity | lia | lia | lia | ].
+        intros v3 m2 W1. pose proof (st_lab _ _ _ _ _ _ _ _ _ _ S1 Ia W1 ltac:(lia) ltac:(cbn [size_chunk]; lia)) as S2. clear S1 W1 m1. do 6 stp.
+        destruct (nth_error bs (S k)) as [ c1 | ] eqn:N1; [ | apply nth_error_None in N1; lia ]. destruct (Ch m2 (S k) c1 S2 N1) as (Lc & Zc).
+        rewrite !add_repr. replace (Z.of_nat k + 1) with (Z.of_nat (S k)) by lia. cp. intros w Ew. ofs Ew. change (0 + Z.of_nat (S k)) with (Z.of_nat (S k)) in Ew. rewrite Lc in Ew. injection Ew as <-. evs. stp. uca. rewrite Zc. evs. stp.
+        split; [ exact S2 | ]. exists (S k), c1. split; [ exact N1 | unfold LI; known ].
     Qed.
   End CALL.
 End TXT.
