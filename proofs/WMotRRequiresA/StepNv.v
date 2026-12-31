@@ -8,7 +8,8 @@ From SM64.Proofs.WMotRRequiresA Require BhvStep FpuFloor NvTab SpawnNv NvWalk Co
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
-Definition IDS : list (ident * nat) := [(obj_behaviors._obj_find_wall, 5%nat); (memory._alloc_display_list, 1%nat); (math_util._mtxf_align_terrain_normal, 4%nat)].
+Definition IDS : list (ident * nat) := [(obj_behaviors._obj_find_wall, 5%nat); (memory._alloc_display_list, 1%nat); (math_util._mtxf_align_terrain_normal, 4%nat);
+  (obj_behaviors._turn_obj_away_from_steep_floor, 4%nat); (obj_behaviors._obj_update_pos_vel_xz, 0%nat)].
 Definition NEED : list ident := surface_collision._find_wall_collisions_from_list :: surface_collision._find_wall_collisions :: obj_behaviors._turn_obj_away_from_surface
   :: math_util._atan2s :: math_util._atan2_lookup :: math_util._vec3f_set :: math_util._vec3f_normalize :: math_util._vec3f_cross :: map fst IDS.
 Definition ENTS : list CouNv.ent := Eval vm_compute in filter (fun e : CouNv.ent => mem_id (snd (fst (fst e))) NEED) CouNv.ENTS.
