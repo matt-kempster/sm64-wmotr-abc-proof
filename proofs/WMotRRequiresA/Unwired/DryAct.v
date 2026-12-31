@@ -14,7 +14,7 @@ Definition PAS : ident := mario_step._perform_air_step.
 Definition PGS : ident := mario_step._perform_ground_step.
 Definition STEPS : list ident := [PAS; PGS].
 Definition SPWN : ident := mario._play_sound_and_spawn_particles.
-Definition LV : list ident := SP ++ map ident_of_string ["osRecvMesg"; "osPiStartDma"; "osInvalDCache"; "sqrtf"]%string.
+Definition LV : list ident := SP ++ map ident_of_string ["dma_read"; "sqrtf"]%string.
 Notation calls := (list (ident * list av)).
 Definition cls (W : list (Z * Z)) (roots : calls) : calls := let '(_, done, _, _) := go W RET (LV ++ STEPS) 3000 roots [] [] [] in done.
 (* the handlers, the steps being leaves *)
