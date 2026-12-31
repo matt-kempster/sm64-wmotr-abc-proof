@@ -828,11 +828,13 @@ proofs/WMotRRequiresA/Unwired/DryActCk.v
 proofs/WMotRRequiresA/Unwired/DryActSound.v
 proofs/WMotRRequiresA/Unwired/DryActOne.v
 proofs/WMotRRequiresA/Unwired/DryActStep.v
+proofs/WMotRRequiresA/Unwired/DryActRed.v
 proofs/WMotRRequiresA/Unwired/DryAct.v
 proofs/WMotRRequiresA/Unwired/DryActIn.v
 proofs/WMotRRequiresA/Unwired/DryActLeaf.v
 proofs/WMotRRequiresA/Unwired/DryActSpawn.v
 proofs/WMotRRequiresA/Unwired/DryActRun.v
+proofs/WMotRRequiresA/Unwired/DryActDisp.v
 proofs/WMotRRequiresA/Unwired/DryRestCk.v
 proofs/WMotRRequiresA/Unwired/DryRestIn.v
 proofs/WMotRRequiresA/Unwired/DryRestPost.v

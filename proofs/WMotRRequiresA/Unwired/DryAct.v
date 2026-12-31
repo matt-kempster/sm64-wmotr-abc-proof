@@ -6,7 +6,7 @@ From compcert Require Import Coqlib Maps Integers Floats Values AST Events Ctype
 From SM64.Generated Require level_update mario interaction mario_step.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require ObjTable ObjKit.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne Unwired.DryActStep.
+From SM64.Proofs.WMotRRequiresA Require Import Unwired.DryActCk Unwired.DryActSound Unwired.DryActOne Unwired.DryActStep Unwired.DryActRed.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 300.
@@ -17,8 +17,8 @@ Definition SPWN : ident := mario._play_sound_and_spawn_particles.
 Definition LV : list ident := SP ++ map ident_of_string ["dma_read"; "sqrtf"]%string.
 Notation calls := (list (ident * list av)).
 Definition cls (W : list (Z * Z)) (roots : calls) : calls := let '(_, done, _, _) := go W RET (LV ++ STEPS) 3000 roots [] [] [] in done.
-(* the handlers, the steps being leaves *)
-Definition ACL : calls := Eval vm_compute in cls W0 cHS.
+(* the handlers and what the dispatchers call beside them, the steps being leaves *)
+Definition ACL : calls := Eval vm_compute in cls W0 (cHS ++ cDS).
 (* inside a step *)
 Definition BCL : calls := Eval vm_compute in cls W1 (cl (ckf W1 RET mario_step.f_perform_air_step [AP 0; AN] AN) ++ cl (ckf W1 RET mario_step.f_perform_ground_step [AP 0] AN)).
 (* after a step's sound store *)
@@ -64,6 +64,13 @@ Lemma one_ind : forallb (fun g => negb (memi g ONES)) (CAMF ++ INTF ++ ACTF) = t
 Proof. vm_compute. reflexivity. Qed.
 Lemma st_ones : forallb (fun f => memi f ONES) STEPS = true /\ forallb (fun c => inl ACL c) cHS = true.
 Proof. split; vm_compute; reflexivity. Qed.
+
+(* the dispatchers, their switch cut to one arm *)
+Definition dsp_c (d : ident) (n : Z) : bool := match fbody d with
+  | Some f => match fn_vars f, pb (ckD d n) with [], [] => forallb (inl ACL) (cl (ckD d n)) && Nat.leb (cnt ONES (red n (fn_body f))) 1 && les (infer RET f [AP 0]) (fn_params f) [AP 0] | _, _ => false end
+  | None => false end.
+Lemma dsp_ok : forallb (fun d => forallb (dsp_c d) NoAActions.R_noA_list) DISP5 = true.
+Proof. vm_compute. reflexivity. Qed.
 
 Lemma aveq_t : forall a b, aveq a b = true -> a = b.
 Proof. intros a b H; destruct a, b; try discriminate H; try reflexivity; first [ apply Z.eqb_eq in H | apply Pos.eqb_eq in H ]; subst; reflexivity. Qed.
@@ -196,5 +203,19 @@ Proof using All.
   - destruct (proj2 (run1 lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c ACL) ONES (hok0 4448 KA (or_introl (conj eq_refl eq_refl)))
       (fun x => hok0 0 (KX x) (or_intror (conj eq_refl (ex_intro _ x eq_refl)))) ind_free hok1) _ _ _ _ _ _ Ev h [AP 0] IA M R (F 4448) I0) as (_ & G). exact (proj1 (G Gm)).
   - exact (proj1 (proj2 (runA lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c ACL) ONES (hok0 4448 KA (or_introl (conj eq_refl eq_refl)))) _ _ _ _ _ _ Ev h [AP 0] (conj IA M) R (F 4448) I0)).
+Qed.
+Theorem disp_dry : forall d n f, In d DISP5 -> In n NoAActions.R_noA_list -> fbody d = Some f -> forall le0 m t le' m' out, bind_parameter_temps (fn_params f) [Vptr bm Ptrofs.zero] (create_undef_temps (fn_temps f)) = Some le0 ->
+  exec_stmt function_entry2 ge empty_env le0 m (red n (fn_body f)) t le' m' out -> Iv 4448 KA m -> Good m' -> Iv 4448 KA m'.
+Proof using All.
+  intros d n f Hd Hn F le0 m t le' m' out B X I0 Gm. pose proof (fa _ _ _ _ (fa _ _ _ _ dsp_ok Hd) Hn) as C. unfold dsp_c in C. rewrite F in C.
+  destruct (fn_vars f); [ | discriminate C ]. destruct (pb (ckD d n)) eqn:P; [ | discriminate C ]. apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2). apply Nat.leb_le in C2.
+  assert (F1 : Forall2 (vc 4448) [AP 0] [Vptr bm Ptrofs.zero]) by (constructor; [ apply ptr_vc; split; reflexivity | constructor ]).
+  pose proof (hok0 4448 KA (or_introl (conj eq_refl eq_refl))) as HA.
+  pose proof (bind_ok lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA (DryActOne.ka0 bm rb) HQ RET _ HA (infer RET f [AP 0]) _ _ _ _ _ C3 F1 B (undef_ok lp bm gb ab tb rb yx SafeB 4448 _ _)) as T1.
+  unfold ckD in P, C1. rewrite F in P, C1.
+  refine (proj1 (proj2 (proj1 (run1 lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c ACL) ONES HA
+      (fun x => hok0 0 (KX x) (or_intror (conj eq_refl (ex_intro _ x eq_refl)))) ind_free hok1) _ _ _ _ _ _ _ _ X [] _ AN _ T1 I0 (conj P _) C2) Gm)).
+  - intros x. apply PTree.gempty.
+  - intros c Hc. exact (inl_t _ _ (fa _ _ _ _ C1 Hc)).
 Qed.
 End S.
