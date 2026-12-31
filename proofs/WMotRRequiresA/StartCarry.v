@@ -636,7 +636,7 @@ End CARRY.
 Module FR := FreeResidue.
 Module FS := FreeResidueStart.
 Definition refs_ids : list ident := platform_displacement._gMarioPlatform :: surface_load._gStaticSurfacePartition :: PollKeep.ow_ids.
-Lemma refs_store : forall ge id b0 ch z v m m2, Genv.find_symbol ge id = Some b0 -> existsb (Pos.eqb id) refs_ids = false ->
+Lemma refs_store : forall (ge : genv) id b0 ch z v m m2, Genv.find_symbol ge id = Some b0 -> existsb (Pos.eqb id) refs_ids = false ->
   Mem.store ch m b0 z v = Some m2 -> FR.obj_refs ge m /\ FS.plat_null ge m -> FR.obj_refs ge m2 /\ FS.plat_null ge m2.
 Proof.
   intros ge id b0 ch z v m m2 S0 N St (Hr & Hn).
@@ -722,7 +722,7 @@ Qed.
 
 (* the lid rule: no carried write reaches a cell it reads, but for the save slot and the save buffer *)
 Module LC := LidCarry.
-Lemma same_store : forall ge bm pool rs m0 m1 b0 ch z v m2, LC.same_lid ge bm pool rs m0 m1 -> Mem.store ch m1 b0 z v = Some m2 ->
+Lemma same_store : forall (ge : genv) bm pool rs m0 m1 b0 ch z v m2, LC.same_lid ge bm pool rs m0 m1 -> Mem.store ch m1 b0 z v = Some m2 ->
   ~ Ple (Genv.genv_next ge) b0 -> (forall id b, In id LC.lc_ids -> Genv.find_symbol ge id = Some b -> b <> b0) ->
   (b0 = bm -> forall ch' z', LC.ms_cell ch' z' -> z' + size_chunk ch' <= z \/ z + size_chunk ch <= z') ->
   (b0 = pool -> exists k off, z = k * OW.OSZ + off /\ ~ In k (concat rs) /\ 104 <= off /\ off + size_chunk ch <= OW.OSZ) ->
@@ -784,7 +784,7 @@ Proof.
     + intros E1. destruct (Ne _ _ _ _ Hp Hbm eq_refl E1).
     + intros _. exists k, off. auto.
 Qed.
-Lemma same_swap : forall ge bm pool rs m0 m1 m2, LC.same_lid ge bm pool rs m0 m1 -> LC.same_lid ge bm pool rs m0 m2 -> LC.same_lid ge bm pool rs m1 m2.
+Lemma same_swap : forall (ge : genv) bm pool rs m0 m1 m2, LC.same_lid ge bm pool rs m0 m1 -> LC.same_lid ge bm pool rs m0 m2 -> LC.same_lid ge bm pool rs m1 m2.
 Proof.
   intros ge bm pool rs m0 m1 m2 [A B C D E] [A' B' C' D' E']. constructor; intros.
   - rewrite A, A' by assumption. reflexivity.
@@ -793,9 +793,9 @@ Proof.
   - rewrite D, D' by assumption. reflexivity.
   - rewrite E, E' by assumption. reflexivity.
 Qed.
-Lemma same_refl : forall ge bm pool rs m, LC.same_lid ge bm pool rs m m.
+Lemma same_refl : forall (ge : genv) bm pool rs m, LC.same_lid ge bm pool rs m m.
 Proof. intros. constructor; reflexivity. Qed.
-Lemma view_unl : forall ge m v, LidHold.rd_view ge m = Some v -> LidHold.rd_unl ge m = Some (LidHold.v_unl v).
+Lemma view_unl : forall (ge : genv) m v, LidHold.rd_view ge m = Some v -> LidHold.rd_unl ge m = Some (LidHold.v_unl v).
 Proof.
   intros ge m v V. unfold LidHold.rd_view in V. destruct (Genv.find_symbol ge object_list_processor._gObjectPool); [ | discriminate V ].
   destruct (Genv.find_symbol ge object_list_processor._gObjectListArray); [ | discriminate V ].
@@ -816,8 +816,8 @@ Proof.
   destruct (LidStart.hold_start lp H12 m0 Hinit) as (n & n4 & nu & nu4 & Ea & (_ & v & V & _ & _ & U & _) & _ & _ & Eu' & (_ & w & W & _ & _ & U' & _) & _).
   rewrite Hwit in Ea. injection Ea as <-. rewrite Eu in Eu'. injection Eu' as <-. apply view_unl in V, W. rewrite U in V. rewrite U' in W.
   assert (Cu : carried lp bm SafeB m mu).
-  { eapply cr_step; [ | apply cr_refl ]. unfold LidStart.unlock in Eu. destruct (Genv.find_symbol _ _) as [b|] eqn:Sb; [ | discriminate Eu ].
-    destruct (LidHold.zs _); [ | discriminate Eu ]. destruct (LidHold.zs _); [ | discriminate Eu ]. rewrite LidHold.CM.store_eq in Eu.
+  { eapply cr_step; [ | apply cr_refl ]. unfold LidStart.unlock in Eu. destruct (Genv.find_symbol (lp_ge lp) save_file._gSaveBuffer) as [b|] eqn:Sb; [ | discriminate Eu ].
+    do 2 match type of Eu with match ?A with _ => _ end = _ => destruct A; [ | discriminate Eu ] end. rewrite LidHold.CM.store_eq in Eu.
     refine (cs_glob lp bm SafeB _ b _ _ _ _ _ _ Sb Eu). apply ObjPhase.existsb_in. vm_compute. reflexivity. }
   pose proof (carried_keep lp H12 bm bc SafeB Hbm Hbc Hsy m mu Cu HS) as HU.
   pose proof HS as (_ & P1 & _ & O1 & _). pose proof HU as (_ & P2 & _ & O2 & _).
@@ -876,7 +876,7 @@ Theorem goal2_start_carried : forall lp, linked12 lp ->
          /\ PlatformKeep.plat_still lp m' /\ ObjWorld.obj_w (lp_ge lp) bm m'
          /\ (save_ok (lp_ge lp) m' -> HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m').
 Proof.
-  intros lp H12. destruct (linked12_init_mem lp H12) as (m0 & Hinit).
+  intros lp H12. destruct (MarioModel.InitMemSat.linked12_init_mem lp H12) as (m0 & Hinit).
   destruct (spawn_symbols_resolve lp H12) as (bm & bc & Hbm & Hbc).
   destruct (StartSat.start_sat_lp lp H12 m0 Hinit bm bc Hbm Hbc)
     as (SafeB & m & Hwit & Hsy & Hall & Hok & Hphi & Hpl & Hrc & Hw & _ & _ & _ & How & _).
