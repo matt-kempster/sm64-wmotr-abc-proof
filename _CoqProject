@@ -900,6 +900,7 @@ proofs/WMotRRequiresA/Unwired/BitSat.v
 proofs/WMotRRequiresA/Unwired/DrawWalk.v
 proofs/WMotRRequiresA/Unwired/DrawHud.v
 proofs/WMotRRequiresA/Unwired/DrawKeep.v
+proofs/WMotRRequiresA/Unwired/DrawMenu.v
 proofs/WMotRRequiresA/Unwired/DrawPool.v
 proofs/WMotRRequiresA/Unwired/DrawLabels.v
 proofs/WMotRRequiresA/Unwired/DrawFmt.v
