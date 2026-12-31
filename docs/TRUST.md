@@ -269,7 +269,12 @@ those marked †.
     frame, `cameraToObject`, `oAnimState`. `throwMatrix` stays or becomes NULL.
   - `gGfxPoolEnd` still points into `gGfxPools`; a level that is ending is still ending.
   This was read from the C source, not proved.
-- **Paused frames** are steps in which only the poll runs. `play_mode_paused` itself is not walked.
+- **Paused frames** are steps in which only the poll runs. That is not what the game does: it also runs `play_mode_paused` and
+  draws the menu. The real `play_mode_paused` call is proved to keep the invariant (`Unwired/PauseKeep`), but the step does not use
+  it yet. Two things found on the way must be repaired first (2026-12-31):
+  - the invariant says "no warp pending" only while the mode is normal, so it says nothing at an unpause;
+  - "drawing leaves the camera movement flags alone" is false of a paused frame: the menu's camera option can change one bit
+    (`cam_select_alt_mode`). Today's step assumes it only of frames that are not paused.
 - **A run is one WMotR visit.** A frame that ends in another level is not a step (`in_wmotr`). This
   is needed: falling out puts Mario at y = 4500 on the castle grounds.
 - **Runs end early at:** a level change, a frame in a mode other than normal or paused, and an
