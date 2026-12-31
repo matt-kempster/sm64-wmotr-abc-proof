@@ -1,5 +1,5 @@
 (* CalcDW.v -- calc_new_obj_vel_and_pos_y keeps SinkTurn.DW at any finite height and speed (dw_calc): MoveCalc.calc_J with CutDW.DN. *)
-From compcert Require Import Coqlib Integers Floats Values AST Clight ClightBigstep Memory Memdata Maps Globalenvs.
+From compcert Require Import Coqlib Integers Floats Values AST Ctypes Clight ClightBigstep Memory Memdata Maps Globalenvs.
 From SM64.Generated Require object_list_processor behavior_script level_update mario surface_collision.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit FrameCalls NoAImpliesNoFlyLinked AGates SpawnInit.
@@ -14,7 +14,7 @@ Set Default Timeout 120.
 Module SF := SinkSwap.SF.
 Notation NoP := (fun _ : block => False).
 Notation PH := PreKeep.PreHole.
-From SM64.Proofs.WMotRRequiresA Require GsfrKeep SinkTurn ObjGlob ObjStepRun ObjStepGlb ObjNat CutDW StepNv MoveCalc OrientFoot WpKit ObjAlloc LidReal.
+From SM64.Proofs.WMotRRequiresA Require GsfrKeep SinkTurn ObjGlob ObjStepRun ObjStepGlb ObjNat CutDW StepNv StepPins MoveCalc OrientFoot WpKit ObjAlloc LidReal.
 From SM64.Proofs Require MathBodies MtxfBody SymbolicLinking.
 From SM64.Generated Require obj_behaviors memory math_util surface_collision buffers surface_load.
 Module OB := SM64.Generated.obj_behaviors.
@@ -78,15 +78,19 @@ Lemma sne : forall i j b c, Genv.find_symbol G i = Some b -> Genv.find_symbol G 
 Proof. intros i j b c A B E ->. apply Pos.eqb_neq in E. exact (E (Genv.genv_vars_inj _ _ _ A B)). Qed.
 Lemma o_rng : 0 <= oo /\ oo + 608 <= 4294967295.
 Proof. clear -Hk0. unfold ObjWorld.OSZ, ObjWorld.NSLOT in *. lia. Qed.
+Notation gv := (CutDW.dn_gv lp bm bc oc0 SafeB bco pool bcc k0 Hco Hp Hcc Sd ls hd).
 Lemma jc_nb : forall N m, Jc N m -> Ple N (Mem.nextblock m) /\ Plt bg N /\ Plt pool N.
-Proof. intros N m (D & _). split; [ exact (proj1 D) | ]. split; eapply (CutDW.dn_gv lp bm bc oc0 SafeB bco pool bcc k0 Hco Hp Hcc Sd ls hd); eassumption. Qed.
+Proof. intros N m (D & _). exact (conj (proj1 D) (conj (gv N m _ bg D Hgp) (gv N m _ pool D Hp))). Qed.
 (* EN and GP read three old symbols off the slot and the display pool *)
 Lemma jc_side : forall N m m' (F : SurfXf.reg), Jc N m -> SurfXf.fr F m m' -> (forall b i, F b i -> b = pool \/ b = bg \/ ~ Plt b N) -> EN m' /\ GP m'.
 Proof.
   intros N m m' F (D & ((E1 & n & E2) & (o & Lp))) K R.
   assert (S : forall id b, Genv.find_symbol G id = Some b -> Pos.eqb id object_list_processor._gObjectPool = false -> Pos.eqb id buffers._gGfxPools = false -> forall i, ~ F b i).
-  { intros id b Sb A B i X. destruct (R _ _ X) as [E | [E | E]]; [ exact (sne _ _ _ _ Sb Hp A E) | exact (sne _ _ _ _ Sb Hgp B E) | exact (E (CutDW.dn_gv lp bm bc oc0 SafeB bco pool bcc k0 Hco Hp Hcc Sd ls hd N m id b D Sb)) ]. }
-  split; [ split; [ | exists n ] | exists o ]; eapply SurfXf.fr_keep; try eassumption; intros i _; eapply S; first [ eassumption | reflexivity ].
+  { intros id b Sb A B i X. destruct (R _ _ X) as [E | [E | E]]; [ exact (sne _ _ _ _ Sb Hp A E) | exact (sne _ _ _ _ Sb Hgp B E) | exact (E (gv N m id b D Sb)) ]. }
+  split; [ split; [ | exists n ] | exists o ].
+  - exact (SurfXf.fr_keep F m m' Mint32 bmp 0 _ K E1 (fun i _ => S _ bmp Hmp eq_refl eq_refl i)).
+  - exact (SurfXf.fr_keep F m m' Mint32 bm 12 _ K E2 (fun i _ => S _ bm Hbm eq_refl eq_refl i)).
+  - exact (SurfXf.fr_keep F m m' Mint32 bpe 0 _ K Lp (fun i _ => S _ bpe Hpe eq_refl eq_refl i)).
 Qed.
 Lemma jc_slot : forall N m ch a v m', Jc N m -> (forall i, a <= i < a + size_chunk ch -> CutDW.okc i = true) -> BhvStep.cvok (NvTab.PVr lp m) ch v -> Mem.store ch m pool (oo + a) v = Some m' -> Jc N m'.
 Proof.
@@ -111,24 +115,10 @@ Proof.
   - apply (CutDW.nvN_B N _ _ _ (proj1 D)). exact (StepNv.step_nv lp H12 Hsq bm bmp Hmp id b fd m vs t m' v SafeB I S Ff H (DWA CutDW.dn_safe N m D) E).
 Qed.
 Let Hcenv : forall id co, (prog_comp_env surface_load.prog) ! id = Some co -> (genv_cenv G) ! id = Some co := LidReal.Hcs lp H12.
-Lemma pin : forall q id f, Linking.linkorder q lp -> (prog_defmap q) ! id = Some (Gfun (Ctypes.Internal f)) -> MathGeomGated.resolves_to G id f.
-Proof. intros q id f L D bf g S F. apply (ObjAlloc.fun_res lp q id f L D bf g S). rewrite Genv.find_funct_find_funct_ptr. exact F. Qed.
-Lemma dms : (prog_defmap math_util.prog) ! math_util._atan2_lookup = Some (Gfun (Ctypes.Internal math_util.f_atan2_lookup))
-  /\ (prog_defmap math_util.prog) ! math_util._atan2s = Some (Gfun (Ctypes.Internal math_util.f_atan2s))
-  /\ (prog_defmap math_util.prog) ! math_util._mtxf_align_terrain_normal = Some (Gfun (Ctypes.Internal math_util.f_mtxf_align_terrain_normal))
-  /\ (prog_defmap math_util.prog) ! math_util._vec3f_set = Some (Gfun (Ctypes.Internal math_util.f_vec3f_set))
-  /\ (prog_defmap math_util.prog) ! math_util._vec3f_normalize = Some (Gfun (Ctypes.Internal math_util.f_vec3f_normalize))
-  /\ (prog_defmap math_util.prog) ! math_util._vec3f_cross = Some (Gfun (Ctypes.Internal math_util.f_vec3f_cross)).
-Proof. repeat match goal with |- _ /\ _ => split end; vm_compute; reflexivity. Qed.
-Lemma dmo : (prog_defmap OB.prog) ! OB._obj_orient_graph = Some (Gfun (Ctypes.Internal OB.f_obj_orient_graph))
-  /\ (prog_defmap OB.prog) ! OB._calc_obj_friction = Some (Gfun (Ctypes.Internal OB.f_calc_obj_friction))
-  /\ (prog_defmap memory.prog) ! memory._alloc_display_list = Some (Gfun (Ctypes.Internal memory.f_alloc_display_list)).
-Proof. repeat match goal with |- _ /\ _ => split end; vm_compute; reflexivity. Qed.
-Notation LM := (linked12_LO_math lp H12).
 Lemma a2_int : forall va m v m', WpKit.calls G obj_behaviors._atan2s va m v m' -> m' = m /\ exists n, v = Vint n.
 Proof.
-  intros va m v m' (b & fd & t & Hs & Hff & Hev). pose proof dms as (D1 & D2 & _). rewrite (ObjAlloc.fun_res lp _ _ _ LM D2 b fd Hs Hff) in Hev.
-  exact (MathBodies.atan2s_value_contract G (pin _ _ _ LM D1) _ _ _ _ _ Hev).
+  intros va m v m' (b & fd & t & Hs & Hff & Hev). rewrite (ObjAlloc.fun_res lp _ _ _ (linked12_LO_math lp H12) StepPins.dm2 b fd Hs Hff) in Hev.
+  exact (MathBodies.atan2s_value_contract G (StepPins.r_lookup lp H12) _ _ _ _ _ Hev).
 Qed.
 Lemma sq_calls : forall va m v m', WpKit.calls G obj_behaviors._sqrtf va m v m' -> m' = m.
 Proof. intros va m v m' (b & fd & t & Hs & Hff & Hev). exact (MtxfBody.sqrtf_memid lp H12 Hsq b fd m va t m' v Hs Hff Hev). Qed.
@@ -136,12 +126,13 @@ Lemma ga_pvr : forall m id b, NvTab.mem_id id NvTab.gsv = true -> Genv.find_symb
 Proof. intros m id b I S Q L. exact (proj1 L id b I S). Qed.
 Lemma jc_al : forall N m va t m' vr, Jc N m -> eval_funcall function_entry2 G m (Ctypes.Internal memory.f_alloc_display_list) [va] t m' vr -> Jc N m'.
 Proof.
-  intros N m va t m' vr J H. destruct J as (D & E & (o & Lp)) eqn:EJ. clear EJ. assert (J : Jc N m) by (split; [ exact D | split; [ exact E | exists o; exact Lp ] ]).
-  destruct (OrientFoot.alloc_run G Hcenv m bpe bg o va t m' vr Hpe Lp H) as (K & Lp' & _). pose proof dmo as (_ & _ & D3).
-  destruct (SymbolicLinking.linkorder_resolves_internal lp memory.prog _ _ (linked12_LO_memory lp H12) D3) as (b & Sb & Fb). set (fd := Ctypes.Internal memory.f_alloc_display_list) in *.
-  split; [ | split; [ | exact Lp' ] ].
-  - eapply (jc_call N m memory._alloc_display_list b fd [va] t m' vr _ J); try eassumption; [ right; left; reflexivity | rewrite Genv.find_funct_find_funct_ptr; exact Fb | intros b0 i X; left; exact X ].
-  - destruct E as (E1 & n & E2). split; [ | exists n ]; (eapply SurfXf.fr_keep; [ exact K | eassumption | intros i _ X; cbv beta in X; refine (sne _ _ _ _ _ Hpe _ X); [ eassumption | reflexivity ] ]).
+  intros N m va t m' vr J H. pose proof J as (D & (E1 & n & E2) & (o & Lp)).
+  destruct (OrientFoot.alloc_run G Hcenv m bpe bg o va t m' vr Hpe Lp H) as (K & Lp' & _).
+  destruct (StepPins.has_alloc lp H12) as (b & Sb & Fb). revert H Fb. generalize (Ctypes.Internal memory.f_alloc_display_list). intros fd H Fb.
+  split; [ | split; [ split; [ | exists n ] | exact Lp' ] ].
+  - exact (jc_call N m memory._alloc_display_list b fd [va] t m' vr _ J (or_intror (or_introl eq_refl)) Sb Fb H K (fun b0 i X => or_introl X)).
+  - exact (SurfXf.fr_keep _ m m' Mint32 bmp 0 _ K E1 (fun i _ => sne _ _ bmp bpe Hmp Hpe eq_refl)).
+  - exact (SurfXf.fr_keep _ m m' Mint32 bm 12 _ K E2 (fun i _ => sne _ _ bm bpe Hbm Hpe eq_refl)).
 Qed.
 Theorem dw_calc : forall m fl h vx vz y v g t m' vr, dwp m -> EN m -> GP m -> Mem.load Mfloat32 m pool (oo + 164) = Some (Vsingle y) -> Mem.load Mfloat32 m pool (oo + 176) = Some (Vsingle v) ->
   Mem.load Mfloat32 m pool (oo + 228) = Some (Vsingle g) -> Binary.is_finite 24 128 y = true -> Binary.is_finite 24 128 v = true -> Binary.is_finite 24 128 g = true -> MoveCalc.low h ->

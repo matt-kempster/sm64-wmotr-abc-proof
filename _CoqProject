@@ -833,6 +833,7 @@ proofs/WMotRRequiresA/StepNv.v
 proofs/WMotRRequiresA/MoveFoot.v
 proofs/WMotRRequiresA/MoveCalc.v
 proofs/WMotRRequiresA/CutDW.v
+proofs/WMotRRequiresA/StepPins.v
 proofs/WMotRRequiresA/CalcDW.v
 proofs/WMotRRequiresA/SplashRun.v
 proofs/WMotRRequiresA/SplashTurn.v
