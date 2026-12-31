@@ -13,15 +13,16 @@ From SM64.Proofs.WMotRRequiresA Require Import WpKit.
 From SM64.Proofs.WMotRRequiresA Require Import DrawPool.
 Import ListNotations.
 Local Open Scope Z_scope.
-Set Default Timeout 60.
+Set Default Timeout 120.
 Module PR := print.
 
-Lemma wp_unroll : forall ge e a b (Q : post) L m,
-  wp ge e a (fun o L1 m1 => match o with
-     | Out_normal | Out_continue => wp ge e b (fun o2 L2 m2 => match o2 with
-          | Out_normal => wp ge e (Sloop a b) Q L2 m2 | Out_break => Q Out_normal L2 m2 | Out_return _ => Q o2 L2 m2 | Out_continue => False end) L1 m1
-     | Out_break => Q Out_normal L1 m1
-     | Out_return _ => Q o L1 m1 end) L m -> wp ge e (Sloop a b) Q L m.
+(* what is left to run, folded: the goal of a long run stays small *)
+Definition kq (ge : genv) (e : env) (b : statement) (Q : post) : post := fun o L m => match o with Out_normal => wp ge e b Q L m | _ => Q o L m end.
+Definition kc (ge : genv) (e : env) (a b : statement) (Q : post) : post := fun o L m =>
+  match o with Out_normal => wp ge e (Sloop a b) Q L m | Out_break => Q Out_normal L m | Out_return _ => Q o L m | Out_continue => False end.
+Definition kb (ge : genv) (e : env) (a b : statement) (Q : post) : post := fun o L m =>
+  match o with Out_normal | Out_continue => wp ge e b (kc ge e a b Q) L m | Out_break => Q Out_normal L m | Out_return _ => Q o L m end.
+Lemma wp_unroll : forall ge e a b (Q : post) L m, wp ge e a (kb ge e a b Q) L m -> wp ge e (Sloop a b) Q L m.
 Proof.
   intros ge e a b Q L m H le t le' m' out A X. inv X.
   - match goal with X : exec_stmt _ _ _ _ _ a _ _ _ _ |- _ => destruct (H _ _ _ _ _ A X) as (L1 & A1 & K) end. exists L1. split; [ exact A1 | ].
@@ -224,3 +225,83 @@ Section FMT.
           split; [ exact U2 | ]. exists (i - 1). split; [ lia | rewrite sub_repr; unfold LI; known ].
   Qed.
 End FMT.
+
+(* one step of a run whose ints and offsets are all known: ld loads in the context, blocks apart by hypothesis *)
+Ltac cptr := let v := fresh "v" in let E := fresh "E" in intros v E; cbn in E; injection E as <-;
+  repeat match goal with |- context [Vptr ?b ?o] => lazymatch o with Ptrofs.repr _ => fail | Ptrofs.zero => fail | _ => idtac end;
+    let z := eval vm_compute in (Ptrofs.unsigned o) in isz z; replace o with (Ptrofs.repr z) by (apply Ptrofs.same_if_eq; vm_compute; reflexivity) end.
+Ltac ub := let v := fresh "v" in let E := fresh "E" in intros v E;
+  match type of E with sem_binary_operation _ ?op (Vint ?a) _ (Vint ?b) _ _ = Some ?v => change (ires op a b = Some v) in E; eapply ires_ok in E; [ | reflexivity ]; subst v end.
+Ltac uca := let v := fresh "v" in let E := fresh "E" in intros v E; cbn in E; injection E as <-.
+Ltac clm m := repeat match goal with K : Mem.load _ m _ _ = _ |- _ => clear K end.
+(* H : P b i is absurd for the block or byte i just stored *)
+Ltac offP H := destruct H as (? & ? & ? & ?); solve [ congruence | contradiction ].
+(* the store S: the invariant U : unchanged_on P m0 m, the cell itself, the other known cells *)
+Ltac sts := let m1 := fresh "m" in let S := fresh "S" in let K := fresh "K" in intros m1 S; ofs S; carry S;
+  pose proof (Mem.load_store_same _ _ _ _ _ _ S) as K; cbn [Val.load_result] in K; revert K; nrm; intros K;
+  match type of S with Mem.store _ ?m _ _ _ = _ => clm m;
+    match goal with U : Mem.unchanged_on ?P ?m0 m |- _ => let U' := fresh "U" in
+      assert (U' : Mem.unchanged_on P m0 m1) by (apply (un_st _ _ _ _ _ _ _ _ U S); let H := fresh in intros ? _ H; offP H); clear U S end end.
+Ltac cst1 := first [ progress nrm | lazymatch goal with
+  | |- wp ?g ?e (Ssequence ?a ?b) ?Q ?L ?m => apply (wp_seq g e a b Q L m); change (wp g e a (kq g e b Q) L m)
+  | |- wp _ _ (Sloop _ _) _ _ _ => apply wp_unroll
+  | |- kq _ _ _ _ _ _ _ => unfold kq
+  | |- kc _ _ _ _ _ _ _ _ => unfold kc
+  | |- kb _ _ _ _ _ _ _ _ => unfold kb
+  | |- wp _ _ _ _ _ _ => stp
+  | |- forall _, Mem.load _ _ _ _ = Some _ -> _ => ldk
+  | |- forall _, sem_binary_operation _ _ (Vptr _ _) _ _ _ _ = Some _ -> _ => cptr
+  | |- forall _, sem_binary_operation _ _ (Vint _) _ (Vint _) _ _ = Some _ -> _ => ub
+  | |- forall _, sem_cast _ _ _ _ = Some _ -> _ => uca
+  | |- forall _, sem_unary_operation _ _ _ _ = Some _ -> _ => uca
+  | |- vK _ _ _ _ => unfold vK
+  | |- Full = Full /\ _ => split; [ reflexivity | ]
+  | |- forall _, Mem.store _ _ _ _ _ = Some _ -> _ => sts end ]; evs.
+
+(* the three formats, with srcIndex, width and zeroPad after the call at srcIndex 1 *)
+Definition PW : list (list Z * (Z * Z * Z)) := [([37; 100; 0], (1, 0, 0)); ([37; 48; 100; 0], (2, 0, 1)); ([37; 48; 50; 100; 0], (3, 2, 1))].
+Section PARSE.
+  Variable ge : genv.
+  Hypothesis Hcs : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Definition bytes (m : mem) (b : block) (l : list Z) : Prop := forall k c, nth_error l k = Some c -> Mem.load Mint8unsigned m b (Z.of_nat k) = Some (Vint (Int.repr c)).
+  Definition P3 (m : mem) (bi bw bz b : block) (_ : Z) : Prop := Mem.valid_block m b /\ b <> bi /\ b <> bw /\ b <> bz.
+  Theorem parse_ok : forall m bs bi bw bz l i w z t m' v, In (l, (i, w, z)) PW -> bytes m bs l ->
+    bs <> bi -> bs <> bw -> bs <> bz -> bi <> bw -> bi <> bz -> bw <> bz ->
+    Mem.load Mint32 m bi 0 = Some (Vint (Int.repr 1)) -> Mem.load Mint8unsigned m bw 0 = Some (Vint (Int.repr 0)) -> Mem.load Mint8signed m bz 0 = Some (Vint (Int.repr 0)) ->
+    eval_funcall function_entry2 ge m (Internal PR.f_parse_width_field) [Vptr bs Ptrofs.zero; Vptr bi Ptrofs.zero; Vptr bw Ptrofs.zero; Vptr bz Ptrofs.zero] t m' v ->
+    Mem.unchanged_on (P3 m bi bw bz) m m' /\ Mem.load Mint32 m' bi 0 = Some (Vint (Int.repr i)) /\ Mem.load Mint8unsigned m' bw 0 = Some (Vint (Int.repr w))
+      /\ Mem.load Mint8signed m' bz 0 = Some (Vint (Int.repr z)).
+  Proof.
+    intros m bs bi bw bz l i w z t m' v Il By N1 N2 N3 N4 N5 N6 Li Lw Lz H.
+    pattern v, m'. match goal with |- ?Q v m' => refine (fn_wpv ge _ _ _ _ _ _ Q H _) end. clear H v m' t.
+    intros e m1 Al. inv Al. match goal with X : alloc_variables _ _ _ _ _ _ |- _ => inv X end.
+    match goal with A : Mem.alloc _ _ _ = (_, ?b) |- _ => rename b into bd; rename A into Al end.
+    pose proof (Mem.alloc_unchanged_on (P3 m bi bw bz) _ _ _ _ _ Al) as U.
+    assert (Kd : forall ch b x vl, Mem.load ch m b x = Some vl -> b <> bd /\ Mem.load ch m1 b x = Some vl).
+    { intros ch b x vl L. split; [ | rewrite (Mem.load_alloc_unchanged _ _ _ _ _ Al _ _ _ (ldp _ _ _ _ _ L)); exact L ].
+      intros ->. exact (Mem.fresh_block_alloc _ _ _ _ _ Al (ldp _ _ _ _ _ L)). }
+    assert (Vd : ~ Mem.valid_block m bd) by exact (Mem.fresh_block_alloc _ _ _ _ _ Al).
+    apply Kd in Li as (D1 & Li). apply Kd in Lw as (D2 & Lw). apply Kd in Lz as (D3 & Lz).
+    assert (D4 : bs <> bd). { destruct Il as [ E | [ E | [ E | [] ] ] ]; injection E as <- _ _ _; exact (proj1 (Kd _ _ _ _ (By 0%nat _ eq_refl))). }
+    assert (Fin : forall m2 mf, Mem.unchanged_on (P3 m bi bw bz) m m2 -> Mem.load Mint32 m2 bi 0 = Some (Vint (Int.repr i)) -> Mem.load Mint8unsigned m2 bw 0 = Some (Vint (Int.repr w)) ->
+      Mem.load Mint8signed m2 bz 0 = Some (Vint (Int.repr z)) -> Mem.free_list m2 (blocks_of_env ge (PTree.set PR._digits (bd, tarray tschar 12) empty_env)) = Some mf ->
+      Mem.unchanged_on (P3 m bi bw bz) m mf /\ Mem.load Mint32 mf bi 0 = Some (Vint (Int.repr i)) /\ Mem.load Mint8unsigned mf bw 0 = Some (Vint (Int.repr w)) /\ Mem.load Mint8signed mf bz 0 = Some (Vint (Int.repr z))).
+    { intros m2 mf U2 L1 L2 L3 Fr. change (blocks_of_env ge (PTree.set PR._digits (bd, tarray tschar 12) empty_env)) with [(bd, 0, 12)] in Fr. cbn [Mem.free_list] in Fr.
+      destruct (Mem.free m2 bd 0 12) eqn:Fe; [ | discriminate Fr ]. injection Fr as ->. split.
+      - apply (Mem.unchanged_on_trans _ _ _ _ U2). apply (Mem.free_unchanged_on _ _ _ _ _ _ Fe). intros x _ (V & _). exact (Vd V).
+      - repeat split; rewrite (Mem.load_free _ _ _ _ _ Fe) by (left; congruence); assumption. }
+    set (Post := retQ (fn_return PR.f_parse_width_field) _).
+    assert (Pn : forall L m2, Mem.unchanged_on (P3 m bi bw bz) m m2 -> Mem.load Mint32 m2 bi 0 = Some (Vint (Int.repr i)) -> Mem.load Mint8unsigned m2 bw 0 = Some (Vint (Int.repr w)) ->
+      Mem.load Mint8signed m2 bz 0 = Some (Vint (Int.repr z)) -> Post Out_normal L m2 /\ Post (Out_return None) L m2)
+      by (intros L m2 A1 A2 A3 A4; split; intros mf Fr; exact (Fin m2 mf A1 A2 A3 A4 Fr)).
+    clearbody Post. clear Fin Al.
+    unfold PR.f_parse_width_field. cbn [fn_body fn_params]. evs. change Ptrofs.zero with (Ptrofs.repr 0).
+    destruct Il as [ E | [ E | [ E | [] ] ] ]; injection E as <- <- <- <-.
+    - pose proof (proj2 (Kd _ _ _ _ (By 0%nat _ eq_refl))) as B0. pose proof (proj2 (Kd _ _ _ _ (By 1%nat _ eq_refl))) as B1. pose proof (proj2 (Kd _ _ _ _ (By 2%nat _ eq_refl))) as B2.
+      clear By Kd. cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in *. repeat cst1. first [ refine (proj1 (Pn _ _ _ _ _ _)) | refine (proj2 (Pn _ _ _ _ _ _)) ]; assumption.
+    - pose proof (proj2 (Kd _ _ _ _ (By 0%nat _ eq_refl))) as B0. pose proof (proj2 (Kd _ _ _ _ (By 1%nat _ eq_refl))) as B1. pose proof (proj2 (Kd _ _ _ _ (By 2%nat _ eq_refl))) as B2. pose proof (proj2 (Kd _ _ _ _ (By 3%nat _ eq_refl))) as B3.
+      clear By Kd. cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in *. repeat cst1. first [ refine (proj1 (Pn _ _ _ _ _ _)) | refine (proj2 (Pn _ _ _ _ _ _)) ]; assumption.
+    - pose proof (proj2 (Kd _ _ _ _ (By 0%nat _ eq_refl))) as B0. pose proof (proj2 (Kd _ _ _ _ (By 1%nat _ eq_refl))) as B1. pose proof (proj2 (Kd _ _ _ _ (By 2%nat _ eq_refl))) as B2. pose proof (proj2 (Kd _ _ _ _ (By 3%nat _ eq_refl))) as B3. pose proof (proj2 (Kd _ _ _ _ (By 4%nat _ eq_refl))) as B4.
+      clear By Kd. cbn [Z.of_nat Pos.of_succ_nat Pos.succ] in *. repeat cst1. first [ refine (proj1 (Pn _ _ _ _ _ _)) | refine (proj2 (Pn _ _ _ _ _ _)) ]; assumption.
+  Qed.
+End PARSE.

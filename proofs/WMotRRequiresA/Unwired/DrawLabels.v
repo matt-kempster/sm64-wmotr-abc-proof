@@ -5,8 +5,8 @@
 (* label functions write.                                                     *)
 (*   pb, pa, N  gEffectsMemoryPool's block, offset and size; the block is the  *)
 (*              main pool's, so everything about it is a byte range           *)
-(*   lab        the labels sTextLabels[0 .. sTextLabelsCount) hold; a chunk of *)
-(*              68 bytes is the 8-byte header and struct TextLabel            *)
+(*   JC         the pool, its labels and the count, at any moment; a label's   *)
+(*              chunk is an 8-byte header and struct TextLabel, 68 bytes       *)
 (* True when alloc_pool returns (one free chunk, count 0).  The other clients  *)
 (* of the pool (envfx, paintings) free only what they allocated.              *)
 (* ======================================================================= *)
@@ -40,46 +40,80 @@ Section LAB.
   Hypothesis Hr : 0 <= pa /\ 0 <= N /\ pa + 16 + N <= 4294967295.
   Definition SR (b : block) (z : Z) : Prop :=
     inp pb pa N b z \/ Genv.find_symbol ge print._sTextLabels = Some b \/ Genv.find_symbol ge print._sTextLabelsCount = Some b.
-  Record JX (m : mem) : Prop := {
-    j_pool : forall b, Genv.find_symbol ge print._gEffectsMemoryPool = Some b -> Mem.load Mint32 m b 0 = Some (Vptr pb (Ptrofs.repr pa));
-    j_lab : exists free lab, PST pb pa N m free lab /\ Forall (fun p => 68 <= snd p) lab
-      /\ (forall b, Genv.find_symbol ge print._sTextLabelsCount = Some b -> Mem.load Mint16signed m b 0 = Some (Vint (Int.repr (Z.of_nat (length lab)))))
-      /\ (forall b i p, Genv.find_symbol ge print._sTextLabels = Some b -> nth_error lab i = Some p ->
-            Mem.load Mint32 m b (4 * Z.of_nat i) = Some (Vptr pb (Ptrofs.repr (fst p + 8))));
-    j_size : forall b, Genv.find_symbol ge print._sTextLabels = Some b -> Mem.valid_block m b /\ (forall z k p, Mem.perm m b z k p -> z < 208);
-    j_lit : forall g bs b i c, In (g, bs) LIT -> Genv.find_symbol ge g = Some b -> nth_error bs i = Some c ->
+  (* live: the labels' chunks still handed out; L: what the slots of sTextLabels name, from slot 0; n: sTextLabelsCount.
+     The three differ only inside the label functions. *)
+  Record JC (m : mem) (live L : list (Z * Z)) (n : Z) : Prop := {
+    c_pool : forall b, Genv.find_symbol ge print._gEffectsMemoryPool = Some b -> Mem.load Mint32 m b 0 = Some (Vptr pb (Ptrofs.repr pa));
+    c_pst : exists free, PST pb pa N m free live;
+    c_len : Forall (fun p => 68 <= snd p) live;
+    c_cnt : forall b, Genv.find_symbol ge print._sTextLabelsCount = Some b -> Mem.load Mint16signed m b 0 = Some (Vint (Int.repr n));
+    c_lab : forall b i p, Genv.find_symbol ge print._sTextLabels = Some b -> nth_error L i = Some p ->
+      Mem.load Mint32 m b (4 * Z.of_nat i) = Some (Vptr pb (Ptrofs.repr (fst p + 8)));
+    c_size : forall b, Genv.find_symbol ge print._sTextLabels = Some b -> Mem.valid_block m b /\ (forall z k p, Mem.perm m b z k p -> z < 208);
+    c_lit : forall g bs b i c, In (g, bs) LIT -> Genv.find_symbol ge g = Some b -> nth_error bs i = Some c ->
       Mem.load Mint8unsigned m b (Z.of_nat i) = Some (Vint c) }.
+  Definition JX (m : mem) : Prop := exists L, JC m L L (Z.of_nat (length L)).
 
   Lemma ld_valid : forall ch m b z v, Mem.load ch m b z = Some v -> Mem.valid_block m b.
   Proof.
     intros ch m b z v L. apply (Mem.valid_access_valid_block _ ch _ z). apply Mem.valid_access_implies with Readable; [ exact (Mem.load_valid_access _ _ _ _ _ L) | constructor ].
   Qed.
-  Lemma JX_unch : forall P m m', Mem.unchanged_on P m m' -> (forall z, P pb z) ->
-    (forall g b z, In g own -> Genv.find_symbol ge g = Some b -> P b z) -> JX m -> JX m'.
+  Lemma pw_two : forall l p q, pw l -> In p l -> In q l -> p = q \/ dsj p q.
   Proof.
-    intros P m m' U Hp Hg [ J1 (free & lab & J2 & J3 & J4 & J5) J6 J7 ].
+    induction l as [ | r l IH ]; intros p q W Ip Iq; [ destruct Ip | ]. destruct W as (W1 & W2). rewrite Forall_forall in W1.
+    destruct Ip as [ -> | Ip ], Iq as [ -> | Iq ]; [ left; reflexivity | right; exact (W1 _ Iq) | right; apply dsj_sym; exact (W1 _ Ip) | exact (IH _ _ W2 Ip Iq) ].
+  Qed.
+  Lemma fl_in : forall m l z a s, fl pb m z l -> In (a, s) l -> (exists v, Mem.load Mint32 m pb a = Some v) /\ exists v, Mem.load Mint32 m pb (a + 4) = Some v.
+  Proof.
+    intros m. induction l as [ | (a0, s0) l IH ]; intros z a s F I; [ destruct I | ]. destruct F as (F1 & F2 & F3). destruct I as [ E | I ]; [ | exact (IH _ _ _ F3 I) ].
+    injection E as -> ->. split; [ eexists; exact (fl_hd _ _ _ _ F3) | eexists; exact F2 ].
+  Qed.
+  (* the handed-out chunks' insides are nobody's business but their owner's *)
+  Definition hdr (live : list (Z * Z)) (z : Z) : Prop := forall a s, In (a, s) live -> ~ (a + 8 <= z < a + s).
+  Lemma PST_off : forall P m m' free live, Mem.unchanged_on P m m' -> (forall z, pa <= z < pa + 16 + N -> hdr live z -> P pb z) -> PST pb pa N m free live -> PST pb pa N m' free live.
+  Proof.
+    intros P m m' free live U HP (F & (W1 & W2) & H). rewrite Forall_forall in W1. unfold rng in W1.
+    assert (K : forall x v, Mem.load Mint32 m pb x = Some v -> pa <= x -> x + 4 <= pa + 16 + N -> (forall a s, In (a, s) live -> x + 4 <= a + 8 \/ a + s <= x) -> Mem.load Mint32 m' pb x = Some v).
+    { intros x v L A B C. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact L ]. cbn [size_chunk]. intros i Hi. apply HP; [ lia | ]. intros a s I. specialize (C a s I). lia. }
+    assert (Kh : forall a s, In (a, s) (live ++ free) -> forall x, x = a \/ x = a + 4 -> forall b t, In (b, t) live -> x + 4 <= b + 8 \/ b + t <= x).
+    { intros a s I x X b t J. pose proof (W1 _ I) as R1. pose proof (W1 _ (in_or_app _ _ _ (or_introl J))) as R2. cbn [fst snd] in R1, R2.
+      destruct (pw_two _ _ _ W2 I (in_or_app _ _ _ (or_introl J))) as [ E | D ]; [ injection E as -> ->; lia | unfold dsj in D; cbn [fst snd] in D; lia ]. }
+    split; [ | split; [ split; [ apply Forall_forall; exact W1 | exact W2 ] | ] ].
+    - apply (fl_k _ _ _ _ _ F).
+      + pose proof (fl_hd _ _ _ _ F) as L. rewrite L. apply (K _ _ L); [ lia | lia | ]. intros a s I. pose proof (W1 _ (in_or_app _ _ _ (or_introl I))) as R. cbn [fst snd] in R. lia.
+      + intros a s I. pose proof (in_or_app live _ _ (or_intror I)) as I'. pose proof (W1 _ I') as R. cbn [fst snd] in R. destruct (fl_in _ _ _ _ _ F I) as ((v1 & L1) & (v2 & L2)).
+        rewrite L1, L2. split; [ apply (K _ _ L1); [ lia | lia | exact (Kh _ _ I' _ (or_introl eq_refl)) ] | apply (K _ _ L2); [ lia | lia | exact (Kh _ _ I' _ (or_intror eq_refl)) ] ].
+    - rewrite Forall_forall in *. intros (a, s) I. pose proof (in_or_app _ free _ (or_introl I)) as I'. pose proof (W1 _ I') as R. cbn [fst snd] in *. apply (K _ _ (H _ I)); cbn [fst]; try lia.
+      exact (Kh _ _ I' _ (or_intror eq_refl)).
+  Qed.
+  Lemma JC_off : forall P m m' live L n, Mem.unchanged_on P m m' -> (forall z, pa <= z < pa + 16 + N -> hdr live z -> P pb z) ->
+    (forall g b z, In g own -> Genv.find_symbol ge g = Some b -> P b z) -> JC m live L n -> JC m' live L n.
+  Proof.
+    intros P m m' live L n U Hp Hg [ J1 (free & J2) J3 J4 J5 J6 J7 ].
     assert (K : forall ch g b z v, In g own -> Genv.find_symbol ge g = Some b -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v).
-    { intros ch g b z v I S L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ intros i _; exact (Hg _ _ _ I S) | exact L ]. }
-    constructor.
+    { intros ch g b z v I S Ld. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ intros i _; exact (Hg _ _ _ I S) | exact Ld ]. }
+    constructor; [ | | exact J3 | | | | ].
     - intros b S. exact (K _ _ _ _ _ (or_introl eq_refl) S (J1 b S)).
-    - exists free, lab. split; [ | split; [ exact J3 | split ] ].
-      + refine (PST_unch pb pa N Hr _ _ _ _ _ U _ (fun z _ => Hp z) J2). destruct J2 as (F & _). destruct free as [ | (a, s) r ]; [ exact (ld_valid _ _ _ _ _ F) | exact (ld_valid _ _ _ _ _ (proj1 F)) ].
-      + intros b S. exact (K _ _ _ _ _ (or_intror (or_intror (or_introl eq_refl))) S (J4 b S)).
-      + intros b i p S I. exact (K _ _ _ _ _ (or_intror (or_introl eq_refl)) S (J5 b i p S I)).
+    - exists free. exact (PST_off _ _ _ _ _ U Hp J2).
+    - intros b S. exact (K _ _ _ _ _ (or_intror (or_intror (or_introl eq_refl))) S (J4 b S)).
+    - intros b i p S I. exact (K _ _ _ _ _ (or_intror (or_introl eq_refl)) S (J5 b i p S I)).
     - intros b S. destruct (J6 b S) as (V & Pm). split; [ exact (Plt_Ple_trans _ _ _ V (Mem.unchanged_on_nextblock _ _ _ U)) | ].
       intros z k p H. apply (Pm z k p). exact (Mem.perm_unchanged_on_2 _ _ _ _ _ _ _ U (Hg _ _ z (or_intror (or_introl eq_refl)) S) V H).
     - intros g bs b i c I S Nt. refine (K _ g _ _ _ _ S (J7 g bs b i c I S Nt)). right; right; right. exact (in_map fst _ _ I).
   Qed.
   (* draw_call's premise about JX: the walk's own stores leave it alone *)
-  Theorem JX_walk : forall m0 m m', (forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b) -> Mem.valid_block m0 pb ->
-    (forall g, In g (WG ++ PG) -> Genv.find_symbol ge g <> Some pb) -> Mem.unchanged_on (R lp WG PG m0) m m' -> JX m -> JX m'.
+  Theorem JC_walk : forall m0 m m' live L n, (forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b) -> Mem.valid_block m0 pb ->
+    (forall g, In g (WG ++ PG) -> Genv.find_symbol ge g <> Some pb) -> Mem.unchanged_on (R lp WG PG m0) m m' -> JC m live L n -> JC m' live L n.
   Proof.
-    intros m0 m m' Hv Vp Np U. apply (JX_unch _ _ _ U).
-    - intros z. split.
+    intros m0 m m' live L n Hv Vp Np U. apply (JC_off _ _ _ _ _ _ U).
+    - intros z _ _. split.
       + intros [ (g & G & S) | F ]; [ exact (Np g (in_or_app _ _ _ (or_introl G)) S) | exact (F Vp) ].
       + intros (g & G & S). exact (Np g (in_or_app _ _ _ (or_intror G)) S).
     - intros g b z G S. split.
       + intros [ (w & W & S') | F ]; [ exact (disj_ne lp _ _ _ _ _ own_ok G (in_or_app _ _ _ (or_introl W)) S S') | exact (F (Hv _ _ S)) ].
       + intros (w & W & S'). exact (disj_ne lp _ _ _ _ _ own_ok G (in_or_app _ _ _ (or_intror W)) S S').
   Qed.
+  Theorem JX_walk : forall m0 m m', (forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b) -> Mem.valid_block m0 pb ->
+    (forall g, In g (WG ++ PG) -> Genv.find_symbol ge g <> Some pb) -> Mem.unchanged_on (R lp WG PG m0) m m' -> JX m -> JX m'.
+  Proof. intros m0 m m' Hv Vp Np U (L & J). exists L. exact (JC_walk _ _ _ _ _ _ Hv Vp Np U J). Qed.
 End LAB.
