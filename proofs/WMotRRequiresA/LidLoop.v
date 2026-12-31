@@ -9,7 +9,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import SurfXf.
 From SM64.Proofs.WMotRRequiresA Require TurnRow ObjWorld ObjInv ObjRows ObjStep ObjLoop BhvStep ClearKeep StepFree CouPerm HoldTer.
 From SM64.Proofs.WMotRRequiresA Require SndXc LidHold LidStep LidReal LidView LidUpd.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidTurn GhostSwap LidNat LidHole.
+From SM64.Proofs.WMotRRequiresA Require LidTurn GhostSwap LidNat LidHole.
 From SM64.Proofs.WMotRRequiresA Require CollWalk ObjRing NativeVals NvTab RedRoom FpuFloor.
 Local Open Scope Z_scope.
 Set Default Timeout 60.

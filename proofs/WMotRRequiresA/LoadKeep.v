@@ -9,8 +9,8 @@ From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec FfWorld AnimData AnimWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ClearKeep StepFree SpawnNv NvTab BhvStep BhvVM SlotHole PollKeep CollWalk FfComplete.
 From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfXf SurfTov SurfObj SurfLocm SurfWhich SurfFull SurfPut SurfAdds LidSurf.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LoadWff LoadData LidLoad.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LoadSurf LoadPhi LoadObj LoadNv LoadSwap LoadTy.
+From SM64.Proofs.WMotRRequiresA Require Import LoadWff LoadData LidLoad.
+From SM64.Proofs.WMotRRequiresA Require LoadSurf LoadPhi LoadObj LoadNv LoadSwap LoadTy.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

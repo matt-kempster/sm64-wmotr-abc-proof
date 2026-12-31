@@ -7,7 +7,7 @@ From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit FrameCalls
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRing CollWalk StepFree ObjRows ObjStep ObjFamily ObjLoop ObjPhase ClearKeep BhvStep SlotUpd FpuFloor FpuValue SurfXf CannonKeep BlindKeep.
 From SM64.Proofs.WMotRRequiresA Require LidHold LidView LidUpd LidPlace SurfObj TabDef TabsSine HoldTer HoldRow HoldWalk NonTerWalk TurnRow.
-From SM64.Proofs.WMotRRequiresA.Unwired Require TurnWalk LidPi LidTurn LidEnt.
+From SM64.Proofs.WMotRRequiresA Require TurnWalk LidPi LidTurn LidEnt.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

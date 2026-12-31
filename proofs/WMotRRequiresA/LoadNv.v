@@ -5,7 +5,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require surface_load object_helpers math_util memory mario level_update object_list_processor.
 From SM64.Proofs Require Import CensusV2 LinkedTwelve RealFrameLinked Generic.PermWalk Generic.PermTab.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase FpuFloor FpuValue BuddyCalls BhvStep NvTab SpawnNv NvWalk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LoadWalk.
+From SM64.Proofs.WMotRRequiresA Require LoadWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

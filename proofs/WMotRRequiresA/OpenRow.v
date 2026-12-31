@@ -8,7 +8,7 @@ From SM64.Proofs Require SpawnBodies WMotRWorld Interp.CMem.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjStep ObjLoop ObjMake ObjCreate ObjCopy ObjOrigin ObjCensus ClearKeep BhvStep FpuFloor NvTab SurfXf SpawnNv SpawnerRun StoreKeeps
   StepFree CannonKeep PostKeep PollKeep UnloadRows NativeSpawn ObjRows LidStep LidReal LidUpd LidHold BuddyFit.
-From SM64.Proofs.WMotRRequiresA.Unwired Require TurnWalk LidTurn LidNat LidLoop LidOpen LidSpawn LidCan CanPin.
+From SM64.Proofs.WMotRRequiresA Require TurnWalk LidTurn LidNat LidLoop LidOpen LidSpawn LidCan CanPin.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

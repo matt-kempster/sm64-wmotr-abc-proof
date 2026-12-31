@@ -6,7 +6,7 @@ From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange FloorExec FfWorld AnimData AnimWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
 From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfXf SurfTov SurfObj SurfLocm SurfWhich SurfFull SurfPut SurfAdds LidSurf.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LoadWff LoadData LidLoad.
+From SM64.Proofs.WMotRRequiresA Require Import LoadWff LoadData LidLoad.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.

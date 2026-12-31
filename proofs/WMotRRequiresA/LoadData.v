@@ -8,8 +8,8 @@ From SM64.Generated Require surface_load surface_collision.
 From SM64.Proofs.WMotRRequiresA Require Import HeightFloatSteps PoleFloat FloorList FloorBound FloorHeight TerrainBound CeilPair AirMatch WMotRLevel SquishGap SquishData.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld LidPlace PoolData.
 From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfXf SurfVerts SurfWind SurfTov SurfRead SurfFloat SurfObj SurfNy WallProj SurfWhich SurfFull SurfPut SurfAdds LoadAdds LidSurf.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LoadWff LoadFloor.
-From SM64.Proofs.WMotRRequiresA.Unwired Require FlatHit LoadWind.
+From SM64.Proofs.WMotRRequiresA Require Import LoadWff LoadFloor.
+From SM64.Proofs.WMotRRequiresA Require FlatHit LoadWind.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.

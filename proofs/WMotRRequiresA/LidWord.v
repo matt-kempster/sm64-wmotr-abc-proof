@@ -6,7 +6,7 @@ From SM64.Proofs Require Import RealFrameLinked LinkedTwelve MWFReal CensusV2 Sp
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjStep ObjLoop ClearKeep BhvStep FpuFloor FpuValue PollKeep HoldTer NvTab RedRoom SurfXf.
 From SM64.Proofs.WMotRRequiresA Require LidHold LidStep LidReal LidView LidUpd.
-From SM64.Proofs.WMotRRequiresA.Unwired Require TurnWalk LidPi LidTurn LidRow LidEnt LidLoop LidStay LidOpen OpenRow.
+From SM64.Proofs.WMotRRequiresA Require TurnWalk LidPi LidTurn LidRow LidEnt LidLoop LidStay LidOpen OpenRow.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.

@@ -5,7 +5,7 @@ From SM64.Generated Require object_list_processor behavior_script.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRows PostKeep BhvStep ClearKeep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidTurn GhostSwap.
+From SM64.Proofs.WMotRRequiresA Require LidTurn GhostSwap.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
 #[local] Existing Instance ClearKeep.pf_on.

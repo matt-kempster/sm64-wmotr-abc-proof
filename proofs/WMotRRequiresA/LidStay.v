@@ -7,7 +7,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld LidHold LidStep LidReal LidView LidUpd.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfXf SurfObj.
 From SM64.Proofs.WMotRRequiresA Require SlotUpd BhvStep LidPlace LidMove FpuFloor FpuValue.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPi LidEnt LidOpen.
+From SM64.Proofs.WMotRRequiresA Require LidPi LidEnt LidOpen.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.

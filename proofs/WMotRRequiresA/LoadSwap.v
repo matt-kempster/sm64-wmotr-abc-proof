@@ -5,7 +5,7 @@ From compcert Require Import Coqlib Integers Values AST Memory Globalenvs Clight
 From SM64.Generated Require surface_load.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList SurfLists SurfLeaves SurfAdd SurfXf SurfRead SurfObj SurfFull SurfWhich SurfPut.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LoadTy.
+From SM64.Proofs.WMotRRequiresA Require LoadTy.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.

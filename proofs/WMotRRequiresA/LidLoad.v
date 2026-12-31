@@ -9,7 +9,7 @@ From SM64.Generated Require surface_load mario behavior_script object_list_proce
 From SM64.Proofs Require Import RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange FloorExec FfWorld AnimData AnimWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld SurfXf SurfObj SurfTov SurfLocm.
-From SM64.Proofs.WMotRRequiresA.Unwired Require GhostSwap.
+From SM64.Proofs.WMotRRequiresA Require GhostSwap.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.

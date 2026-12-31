@@ -14,7 +14,7 @@ From SM64.Proofs.WMotRRequiresA Require AnimKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep PlatformKeep ClearKeep BhvStep.
 From SM64.Proofs.WMotRRequiresA Require ObjExit FieldWin ObjVmSwap ObjInv.
 From SM64.Proofs.WMotRRequiresA Require BlindKeep ObjPhase SurfXf RedRoom ObjAlloc ObjCreate ObjFrame SpawnOw NvTab ObjRows SpawnPc UnloadRows StepFree GsfrKeep PreKeep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidCan.
+From SM64.Proofs.WMotRRequiresA Require LidCan.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
 Import ListNotations.

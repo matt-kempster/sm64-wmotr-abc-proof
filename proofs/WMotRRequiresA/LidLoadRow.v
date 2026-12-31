@@ -7,8 +7,8 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked CensusV2 SpawnInit 
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRows ObjStep ObjLoop BhvStep ClearKeep StepFree SpawnNv NvTab TurnRow HoldTer CtrCall FpuFloor FpuValue SurfRel CannonKeep PollKeep LidView FfWorld.
 From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfXf SurfTov SurfObj SurfLocm SurfWhich SurfFull SurfPut SurfAdds LidSurf LoadAdds.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LoadData LidLoad.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidTurn LidNat LidPi LidEnt LidRun LidLoop GhostSwap LoadNv LoadSwap LoadTy LoadKeep.
+From SM64.Proofs.WMotRRequiresA Require Import LoadData LidLoad.
+From SM64.Proofs.WMotRRequiresA Require LidTurn LidNat LidPi LidEnt LidRun LidLoop GhostSwap LoadNv LoadSwap LoadTy LoadKeep.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.

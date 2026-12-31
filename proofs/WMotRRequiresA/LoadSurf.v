@@ -5,7 +5,7 @@ From SM64.Generated Require surface_load.
 From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfXf SurfObj.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld FloorList.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LoadWff.
+From SM64.Proofs.WMotRRequiresA Require Import LoadWff.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.

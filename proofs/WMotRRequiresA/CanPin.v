@@ -11,7 +11,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjCreate ObjM
   ObjFamily ObjInv ObjRows ObjCensus ObjChild ObjDroplet SpawnOw SpawnNv SpawnPc FullPool UnloadObj AudioInv LsContract FfWorld UnloadRows SpawnRow StepFree FloorList
   ObjStep ObjExit SurfXf SurfVerts NativeSpawn SinkSwap SinkTurn SpawnerRun.
 From SM64.Proofs.WMotRRequiresA Require KidPin NvTab RedRoom.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidCan CanSwap.
+From SM64.Proofs.WMotRRequiresA Require LidCan CanSwap.
 From SM64.Proofs Require SpawnBodies.
 Import ListNotations.
 Local Open Scope Z_scope.

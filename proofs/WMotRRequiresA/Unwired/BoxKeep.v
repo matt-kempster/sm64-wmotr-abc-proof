@@ -7,7 +7,8 @@ From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit FrameCalls
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRing LidReal ObjStep ObjLoop ObjPhase ClearKeep BhvStep SlotUpd FpuFloor FpuValue SurfXf SurfObj BoxLoad BoxHold BoxNat BoxEntry SpawnHold CollWalk.
 From SM64.Proofs.WMotRRequiresA Require LidHold LidView LidUpd LidPlace TabDef TabsSine HoldTer HoldRow HoldWalk NonTerWalk TurnRow.
-From SM64.Proofs.WMotRRequiresA.Unwired Require TurnWalk BoxTurn BoxPi BoxRow BoxSplit.
+From SM64.Proofs.WMotRRequiresA Require TurnWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require BoxTurn BoxPi BoxRow BoxSplit.
 From SM64.Generated Require save_file.
 From SM64.Proofs.WMotRRequiresA Require WpKit SurfLeaves LidStep LidUpd BoxUpd BoxAct2 BoxLoop RedRoom NvTab ObjRows NativeVals SpawnNv.
 Import ListNotations.

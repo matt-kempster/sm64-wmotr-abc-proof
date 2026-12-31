@@ -10,8 +10,8 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ClearKeep PlatformKeep 
 From SM64.Proofs.WMotRRequiresA Require Import NoAActions.
 From SM64.Proofs Require MarioModel.MtxfBody.
 From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfXf SurfTov SurfObj SurfLocm SurfWhich SurfFull SurfPut SurfAdds LidSurf.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LoadWff LoadData LidLoad.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LoadFfw LoadSurf LoadPhi.
+From SM64.Proofs.WMotRRequiresA Require Import LoadWff LoadData LidLoad.
+From SM64.Proofs.WMotRRequiresA Require LoadFfw LoadSurf LoadPhi.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
