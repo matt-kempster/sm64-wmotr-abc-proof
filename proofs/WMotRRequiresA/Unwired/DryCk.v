@@ -57,6 +57,8 @@ Definition loadc (t : type) (a : av) : av :=
   | By_reference | By_copy => a end.
 Definition dryn (n : Z) : bool := Z.land n 4448 =? 0.
 
+Definition glc (x : ident) (A a : av) : av := match A with AX => match a with AT => AI x | _ => a end | _ => a end.
+
 (* (class of the address, class of the value) *)
 Fixpoint ax (L : list ident) (T : tenv) (e : expr) : av * av :=
   match e with
@@ -75,7 +77,7 @@ Fixpoint ax (L : list ident) (T : tenv) (e : expr) : av * av :=
       | Oand => if is32 (typeof a) && is32 (typeof b) then match A, B with AD, _ | _, AD => AD | _, _ => AN end else AN
       | Oshl => match a, b with Econst_int x (Tint I32 _ _), Econst_int y (Tint I32 _ _) => if dryn (Int.unsigned (Int.shl x y)) then AD else AN | _, _ => AN end
       | _ => AN end)
-  | Evar x t => let A := if memi x L then AH else gcls x in (A, if negb (memi x L) && Pos.eqb x interaction._gGlobalTimer && match access_mode t with By_value _ => true | _ => false end then AN else match A, loadc t A with AX, AT => AI x | _, a => a end)
+  | Evar x t => let A := if memi x L then AH else gcls x in (A, if negb (memi x L) && Pos.eqb x interaction._gGlobalTimer && match access_mode t with By_value _ => true | _ => false end then AN else glc x A (loadc t A))
   | Ederef a t => let A := snd (ax L T a) in (A, loadc t A)
   | Efield a f t =>
       let d := match typeof a with Tstruct sn _ => fo sn f | _ => None end in
@@ -120,12 +122,13 @@ Definition szc t := match access_mode t with By_value c => size_chunk c | _ => 1
 Definition safe (a : av) := match a with AN | AD | AS => true | _ => false end.
 Definition W : list (Z * Z) := [(8,4);(20,4);(104,4);(112,4);(118,2);(160,4)].
 Definition npc (a : av) := match a with AN | AD => true | _ => false end.
+Definition same (L : list ident) (l : expr) (a : av) : bool := match l with Evar x _ => match a with AI y => negb (memi x L) && Pos.eqb x y | _ => false end | _ => false end.
 Definition store_ok (L : list ident) (T : tenv) (l r : expr) : bool :=
   match access_mode (typeof l) with By_value _ =>
   match al L T l with
   | AH => true
   | AS => safe (asty (typeof l) (ae L T r))
-  | AX => safe (asty (typeof l) (ae L T r)) || match l, asty (typeof l) (ae L T r) with Evar x _, AI y => negb (memi x L) && Pos.eqb x y | _, _ => false end
+  | AX => safe (asty (typeof l) (ae L T r)) || same L l (asty (typeof l) (ae L T r))
   | AQ => npc (asty (typeof l) (ae L T r))
   | AP z => let n := szc (typeof l) in
      if z =? 8 then is32 (typeof l) && is32 (typeof r) && match ae L T r with AD => true | _ => false end
