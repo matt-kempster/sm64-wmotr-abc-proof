@@ -52,7 +52,7 @@ Section LAB.
     c_size : forall b, Genv.find_symbol ge print._sTextLabels = Some b -> Mem.valid_block m b /\ (forall z k p, Mem.perm m b z k p -> z < 208);
     c_lit : forall g bs b i c, In (g, bs) LIT -> Genv.find_symbol ge g = Some b -> nth_error bs i = Some c ->
       Mem.load Mint8unsigned m b (Z.of_nat i) = Some (Vint c) }.
-  Definition JX (m : mem) : Prop := exists L, JC m L L (Z.of_nat (length L)).
+  Definition JX (m : mem) : Prop := exists L, Z.of_nat (length L) <= 52 /\ JC m L L (Z.of_nat (length L)).
 
   Lemma ld_valid : forall ch m b z v, Mem.load ch m b z = Some v -> Mem.valid_block m b.
   Proof.
@@ -119,5 +119,5 @@ Section LAB.
   Qed.
   Theorem JX_walk : forall m0 m m', (forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b) -> Mem.valid_block m0 pb ->
     (forall g, In g (WG ++ PG) -> Genv.find_symbol ge g <> Some pb) -> Mem.unchanged_on (R lp WG PG m0) m m' -> JX m -> JX m'.
-  Proof. intros m0 m m' Hv Vp Np U (L & J). exists L. exact (JC_walk _ _ _ _ _ _ Hv Vp Np U J). Qed.
+  Proof. intros m0 m m' Hv Vp Np U (L & B & J). exists L. split; [ exact B | exact (JC_walk _ _ _ _ _ _ Hv Vp Np U J) ]. Qed.
 End LAB.

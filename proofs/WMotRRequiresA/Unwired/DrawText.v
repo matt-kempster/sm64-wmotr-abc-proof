@@ -50,7 +50,7 @@ Lemma FB : fo1 (prog_comp_env PR.prog) PR._TextLabel PR._buffer 10 = true. Proof
 Lemma TZ : sz1 (prog_comp_env PR.prog) PR._TextLabel 60 = true. Proof. vm_compute. reflexivity. Qed.
 (* a slot of sTextLabels *)
 Definition slot (t : ident) (ty : type) : expr := Ebinop Oadd (Evar PR._sTextLabels (tarray (tptr TL) 52)) (Etempvar t ty) (tptr (tptr TL)).
-Lemma s_add : forall ge b j m v ty, ty = tshort \/ ty = tint -> 0 <= j < 52 ->
+Lemma s_add : forall ge b j m v ty, ty = tshort \/ ty = tint -> 0 <= j <= 52 ->
   sem_binary_operation ge Oadd (Vptr b (Ptrofs.repr 0)) (tarray (tptr TL) 52) (Vint (Int.repr j)) ty m = Some v -> v = Vptr b (Ptrofs.repr (4 * j)).
 Proof.
   intros ge b j m v ty T Hj H. destruct T as [ -> | -> ]; cbn in H; injection H as <-; f_equal; rewrite Ptrofs.add_zero_l; unfold Ptrofs.mul, Ptrofs.of_ints; rewrite Int.signed_repr by num;
@@ -175,6 +175,96 @@ Section TXT.
       - rewrite nth_error_app1 in I by exact C. exact (H5 _ _ _ S' I).
       - rewrite nth_error_app2 in I by exact C. destruct (i - length L)%nat as [ | [ | ] ] eqn:E; try discriminate I. injection I as <-. replace i with (length L) by lia.
         rewrite S in S'. injection S' as <-. rewrite (Mem.load_store_same _ _ _ _ _ _ W). reflexivity.
+    Qed.
+
+    (* ---- the statements both print functions share ---- *)
+    Definition allocs (tp tc : ident) : statement := Ssequence (Ssequence
+      (Ssequence (Ssequence (Sset tp (Evar PR._gEffectsMemoryPool (tptr (Tstruct PR._MemoryPool noattr))))
+          (Scall (Some PR._t'1) (Evar PR._mem_pool_alloc (Tfunction ((tptr (Tstruct PR._MemoryPool noattr)) :: tuint :: nil) (tptr tvoid) cc_default))
+            ((Etempvar tp (tptr (Tstruct PR._MemoryPool noattr))) :: (Esizeof TL tuint) :: nil)))
+        (Sset PR._t'2 (Ecast (Etempvar PR._t'1 (tptr tvoid)) (tptr TL))))
+      (Ssequence (Sset tc (Evar PR._sTextLabelsCount tshort)) (Sassign (Ederef (slot tc tshort) (tptr TL)) (Etempvar PR._t'2 (tptr TL)))))
+      (Sifthenelse (Ebinop Oeq (Etempvar PR._t'2 (tptr TL)) (Ecast (Econst_int (Int.repr 0) tint) (tptr tvoid)) tint) (Sreturn None) Sskip).
+    Definition labs (tc tl : ident) (s : statement) : statement :=
+      Ssequence (Sset tc (Evar PR._sTextLabelsCount tshort)) (Ssequence (Sset tl (Ederef (slot tc tshort) (tptr TL))) s).
+    Variable e : env.
+    Hypothesis He : forall g, In g GN -> e ! g = None.
+    Lemma in_own : forall g, In g own -> In g GN. Proof. intros g I. apply in_or_app. left. exact I. Qed.
+    Lemma in_bd : forall g f, In (g, f) BD -> In g GN. Proof. intros g f I. apply in_or_app. right. exact (in_map fst _ _ I). Qed.
+    Lemma lvs_slot : forall Lx le m t ty b j, agree Lx le -> ty = tshort \/ ty = tint -> fnd Lx t = Some (Vint (Int.repr j)) -> 0 <= j <= 52 -> Genv.find_symbol ge PR._sTextLabels = Some b ->
+      LVs ge e le m (Ederef (slot t ty) (tptr TL)) b (4 * j).
+    Proof.
+      intros Lx le m t ty b j A T F Hj S b' o' bf H. inv H. match goal with K : eval_expr _ _ _ _ _ _ |- _ => apply ev_bin in K as (v1 & v2 & K1 & K2 & K) end.
+      apply ev_tmp in K2. rewrite (A _ _ F) in K2. injection K2 as <-.
+      eapply lvs_ev in K1; [ | exact (lvs_var ge e le m _ (tarray (tptr TL) 52) _ (He _ (in_own _ ltac:(right; left; reflexivity))) S) | left; reflexivity | reflexivity ]. subst v1.
+      match goal with X : sem_binary_operation _ _ _ _ _ _ _ = Some _ |- _ => cbn [typeof] in X; apply (s_add ge b j m _ ty T Hj) in X; injection X as -> -> end. repeat split; reflexivity.
+    Qed.
+    Lemma lab_st : forall tc tl s (Q : post) Lx m live L n i a sz, St m live L n -> n = Z.of_nat i -> n < 52 -> nth_error L i = Some (a, sz) ->
+      wp ge e s Q (up tl (ptr (a + 8)) (up tc (Vint (Int.repr n)) Lx)) m -> wp ge e (labs tc tl s) Q Lx m.
+    Proof.
+      intros tc tl s Q Lx m live L n i a sz (J & _) En Hn Nt H. unfold labs.
+      destruct (Hex PR._sTextLabelsCount ltac:(right; right; left; reflexivity)) as (bc & Sc). destruct (Hex PR._sTextLabels ltac:(right; left; reflexivity)) as (bt & Sl).
+      apply wp_seq. apply (wp_ld ge e _ _ Mint16signed bc 0); [ intros le _; exact (lvs_var ge e le m _ _ _ (He _ (in_own _ ltac:(right; right; left; reflexivity))) Sc) | reflexivity | reflexivity | lia | ].
+      intros v E. rewrite (c_cnt _ _ _ _ _ _ _ _ J _ Sc) in E. injection E as <-.
+      apply wp_seq. apply (wp_ld ge e _ _ Mint32 bt (4 * n)); [ | reflexivity | reflexivity | lia | ].
+      - intros le A. apply (lvs_slot _ _ _ _ _ _ _ A (or_introl eq_refl)); [ rewrite fnd_up, Pos.eqb_refl; reflexivity | lia | exact Sl ].
+      - intros v E. subst n. rewrite (c_lab _ _ _ _ _ _ _ _ J _ _ _ Sl Nt) in E. injection E as <-. exact H.
+    Qed.
+    Lemma alloc_st : forall tp tc (Q : post) Lx m L, St m L L (Z.of_nat (length L)) -> Z.of_nat (length L) <= 52 ->
+      forallb (fun x => match fnd Lx x with None => true | _ => false end) [tp; tc; PR._t'1; PR._t'2] = true -> Pos.eqb PR._t'2 tc = false ->
+      (forall L1 m1, St m1 L L (Z.of_nat (length L)) -> Q (Out_return None) L1 m1) ->
+      (forall L1 m1 a s, lsub Lx L1 -> Z.of_nat (length L) < 52 -> St m1 (L ++ [(a, s)]) (L ++ [(a, s)]) (Z.of_nat (length L)) -> Q Out_normal L1 m1) ->
+      wp ge e (allocs tp tc) Q Lx m.
+    Proof.
+      intros tp tc Q Lx m L (J & U) Bl Nf Ntc H0 H1. unfold allocs.
+      destruct (Hex PR._sTextLabelsCount ltac:(right; right; left; reflexivity)) as (bc & Sc). destruct (Hex PR._sTextLabels ltac:(right; left; reflexivity)) as (bt & Sl).
+      destruct (Hex PR._gEffectsMemoryPool ltac:(left; reflexivity)) as (bp & Sp).
+      do 4 apply wp_seq. apply (wp_ld ge e _ _ Mint32 bp 0); [ intros le _; exact (lvs_var ge e le m _ _ _ (He _ (in_own _ ltac:(left; reflexivity))) Sp) | reflexivity | reflexivity | lia | ].
+      intros v E. rewrite (c_pool _ _ _ _ _ _ _ _ J _ Sp) in E. injection E as <-.
+      apply wp_callx; [ exact (He _ (in_bd _ _ (or_introl eq_refl))) | ]. intros le vargs vres m1 A El (b & fd & t0 & F1 & F2 & Ev).
+      rewrite (body_of _ _ _ _ (or_introl eq_refl) F1 F2) in Ev. clear F1 F2 b fd.
+      assert (Va : vargs = [ptr pa; Vint (Int.repr 60)]).
+      { inv El. match goal with X : eval_exprlist _ _ _ _ (_ :: nil) _ _ |- _ => inv X end. match goal with X : eval_exprlist _ _ _ _ nil _ _ |- _ => inv X end.
+        match goal with X : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply ev_tmp in X; rewrite (A tp (ptr pa)) in X by (rewrite fnd_up, Pos.eqb_refl; reflexivity); injection X as <- end.
+        match goal with X : eval_expr _ _ _ _ (Esizeof _ _) _ |- _ => apply ev_sz in X; subst end.
+        replace (sizeof ge TL) with 60 in * by (symmetry; exact (sz1_lift _ (genv_cenv ge) PR._TextLabel 60 TZ Hcp)).
+        repeat match goal with X : sem_cast _ _ _ _ = Some _ |- _ => cbn in X; injection X as <- end. reflexivity. }
+      subst vargs. clear A El le. destruct (c_pst _ _ _ _ _ _ _ _ J) as (free & Fr).
+      destruct (alloc_ok ge Hcs Hcm pb pa N Hr m free L (Int.repr 60) t0 m1 vres Fr ltac:(vm_compute; discriminate) Ev) as (O & Res). clear Ev.
+      assert (J1 : exists live', JC m1 live' L (Z.of_nat (length L)) /\ ((vres = Vint Int.zero /\ live' = L) \/ exists a s, vres = ptr (a + 8) /\ live' = L ++ [(a, s)])).
+      { assert (Ow : forall g b z, In g own -> Genv.find_symbol ge g = Some b -> ~ inp pb pa N b z) by (intros g b z G S (-> & _); exact (Np _ G S)).
+        destruct Res as [ (-> & F') | (a & s & free' & -> & Hs & F') ].
+        - exists L. split; [ exact (JC_re lp pb pa N _ _ _ _ _ _ _ O Ow (ex_intro (fun f => PST pb pa N m1 f L) _ F') (c_len _ _ _ _ _ _ _ _ J) J) | left; split; reflexivity ].
+        - exists (L ++ [(a, s)]). split; [ | right; exists a, s; split; reflexivity ].
+          refine (JC_re lp pb pa N _ _ _ _ _ _ _ O Ow _ _ J).
+          + exists free'. exact (PST_perm pb pa N _ _ _ _ (Permutation_cons_append _ _) F').
+          + apply Forall_app. split; [ exact (c_len _ _ _ _ _ _ _ _ J) | constructor; [ | constructor ] ]. change (Int.unsigned (asz (Int.repr 60))) with 68 in Hs. exact Hs. }
+      assert (U1 : Mem.unchanged_on KP mi m1).
+      { apply (Mem.unchanged_on_trans _ _ _ _ U). eapply Mem.unchanged_on_implies; [ exact O | ]. intros b z (_ & Ns) _ X. apply Ns. left. exact X. }
+      destruct J1 as (live' & J1 & R). clear O Res Fr free J U m.
+      apply (wp_set ge Hcs). cbn [evP]. rewrite fnd_up, Pos.eqb_refl.
+      assert (X : forall w, w = vres -> St m1 live' L (Z.of_nat (length L))) by (intros w _; split; assumption).
+      assert (Cv : forall (K : val -> Prop), K vres -> cst m1 vres (tptr tvoid) (tptr TL) K) by (intros K HK; destruct R as [ (-> & _) | (a & s & -> & _) ]; exact HK).
+      cbn [typeof]. apply Cv. clear Cv. set (L2 := up PR._t'2 vres _).
+      apply wp_seq. apply (wp_ld ge e _ _ Mint16signed bc 0); [ intros le _; exact (lvs_var ge e le m1 _ _ _ (He _ (in_own _ ltac:(right; right; left; reflexivity))) Sc) | reflexivity | reflexivity | lia | ].
+      intros v E. rewrite (c_cnt _ _ _ _ _ _ _ _ J1 _ Sc) in E. injection E as <-.
+      set (L3 := up tc _ L2).
+      assert (F2 : fnd L3 PR._t'2 = Some vres) by (unfold L3, L2; rewrite fnd_up, Ntc, fnd_up, Pos.eqb_refl; reflexivity).
+      assert (Sub : lsub Lx L3).
+      { intros x w Fx. unfold L3, L2. rewrite !fnd_up. cbn [forallb] in Nf.
+        repeat match goal with |- context [Pos.eqb x ?y] => destruct (Pos.eqb_spec x y) as [ -> | _ ]; [ rewrite Fx, ?andb_false_r in Nf; discriminate Nf | ] end. exact Fx. }
+      apply (wp_assign ge Hcs e _ _ Mint32); [ reflexivity | ]. unfold slot. cbn [lvP evP]. unfold vK. rewrite (He _ (in_own _ ltac:(right; left; reflexivity))). intros b Sb. rewrite Sl in Sb. injection Sb as <-.
+      cbn [drf access_mode tarray]. unfold L3 at 1. rewrite fnd_up, Pos.eqb_refl. cbn [typeof].
+      intros v Ea. apply (s_add _ _ _ _ _ _ (or_introl eq_refl)) in Ea; [ | lia ]. subst v. cbn [dK]. split; [ reflexivity | ]. rewrite F2.
+      assert (Cv : forall (K : val -> Prop), K vres -> cst m1 vres (tptr TL) (tptr TL) K) by (intros K HK; destruct R as [ (-> & _) | (a & s & -> & _) ]; exact HK).
+      apply Cv. clear Cv. intros m2 W. rewrite Ptrofs.unsigned_repr in W by num.
+      destruct (st_slot _ _ _ _ _ _ _ (X _ eq_refl) Sl W) as (Bn & S1 & S2). destruct R as [ (-> & ->) | (a & s & -> & ->) ].
+      - apply wp_ife. intros le v bb A E B. apply ev_bin in E as (w1 & w2 & E1 & E2 & E). apply ev_tmp in E1. rewrite (A _ _ F2) in E1. injection E1 as <-.
+        apply ev_cast in E2 as (w3 & E2 & E3). apply ev_int in E2. subst w3. cbn in E3. injection E3 as <-.
+        pose proof (nul_i ge _ _ _ _ _ _ _ _ (or_introl eq_refl) E B) as Y. cbn in Y. subst bb. apply wp_ret0. exact (H0 _ _ S1).
+      - apply wp_ife. intros le v bb A E B. apply ev_bin in E as (w1 & w2 & E1 & E2 & E). apply ev_tmp in E1. rewrite (A _ _ F2) in E1. injection E1 as <-.
+        apply ev_cast in E2 as (w3 & E2 & E3). apply ev_int in E2. subst w3. cbn in E3. injection E3 as <-.
+        pose proof (nul_p ge pb _ _ _ _ _ _ _ _ _ (or_introl eq_refl) E B) as Y. cbn in Y. subst bb. apply wp_skip. exact (H1 _ _ _ _ Sub Bn (S2 _ _ eq_refl)).
     Qed.
   End CALL.
 End TXT.
