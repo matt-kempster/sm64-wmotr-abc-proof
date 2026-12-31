@@ -845,6 +845,7 @@ proofs/WMotRRequiresA/SpawnerRun.v
 proofs/WMotRRequiresA/KidPin.v
 proofs/WMotRRequiresA/SpawnerTurn.v
 proofs/WMotRRequiresA/DwCell.v
+proofs/WMotRRequiresA/DwSpawn.v
 proofs/WMotRRequiresA/WalkRun.v
 proofs/WMotRRequiresA/WalkLoop.v
 proofs/WMotRRequiresA/WalkTurn.v

@@ -6,7 +6,7 @@ From SM64.Generated Require memory buffers.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld NoAImpliesNoFlyLinked SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld RenderKeep BhvVM.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ClearKeep FpuFloor SinkPick SinkTurn SurfXf SurfVerts LidHold ObjLoop ObjPhase NativeBulk NativeRun DwCell WalkRun WalkLoop WalkTurn CoinRun UpNat FfWorld BuddyFit PollKeep LidReal.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ClearKeep FpuFloor SinkPick SinkTurn SurfXf SurfVerts LidHold ObjLoop ObjPhase NativeBulk NativeRun DwCell DwSpawn SpawnerTurn NativeSpawn WalkRun WalkLoop WalkTurn CoinRun UpNat FfWorld BuddyFit PollKeep LidReal.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 120.
@@ -27,6 +27,10 @@ Lemma dm_fli : (prog_defmap (Ctypes.program_of_program obj_behaviors.prog)) ! ob
 Proof. vm_compute. reflexivity. Qed.
 Lemma dm_tan : (prog_defmap (Ctypes.program_of_program object_helpers.prog)) ! obj_behaviors._cur_obj_become_tangible = Some (Gfun (Ctypes.Internal object_helpers.f_cur_obj_become_tangible)).
 Proof. vm_compute. reflexivity. Qed.
+Lemma kid_sp : NativeSpawn.kidf behavior_data._bhvSparkleSpawn = true. Proof. vm_compute. reflexivity. Qed.
+Lemma tab_sp : exists s, v_s s = behavior_data._bhvSparkleSpawn /\ In s vm_tab.
+Proof. destruct (SpawnerTurn.at0_get behavior_data._bhvSparkleSpawn vm_tab ltac:(vm_compute; reflexivity)) as (s & E & I). exists s. split; [ rewrite E; reflexivity | exact I ]. Qed.
+Lemma ncf_sp : behavior_data._bhvSparkleSpawn <> ObjWorld.COINFS. Proof. intros E. vm_compute in E. discriminate E. Qed.
 Section W.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -130,24 +134,33 @@ Lemma wi_h : forall st, In st vm_tab -> forall m a v m1, WI st m -> a = 2 \/ a =
 Proof using All.
   intros st It m a v m1 I [-> | ->] S; [ exact (wi_c st m Mint16signed 2 v m1 It I eq_refl (fun P => Logic.I) S) | exact (wi_c st m Mint16signed 116 v m1 It I eq_refl (fun P => Logic.I) S) ].
 Qed.
-(* the loop's five other callees *)
-Definition step_ok : Prop := forall st m t m1 vr, In st vm_tab -> WI st m -> evf m (Ctypes.Internal obj_behaviors.f_object_step) [] t m1 vr -> WI st m1.
 Definition spark_ok : Prop := forall st m b t m1 vr, In st vm_tab -> WI st m -> Genv.find_symbol G behavior_data._bhvSparkleSpawn = Some b ->
   evf m (Ctypes.Internal object_helpers.f_spawn_object) [Vptr pool (Ptrofs.repr oo); Vint (Int.repr 0); Vptr b Ptrofs.zero] t m1 vr -> WI st m1.
+Theorem spark_run : spark_ok.
+Proof using All.
+  intros st m b t m1 vr It (I & Vm) Sb Ev. pose proof I as (D & Gl & Ow).
+  destruct (DwSpawn.so_frame lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 bco pool bcc k0 Hco Hp Hcc Hk0 (SinkPick.pick WK) WalkTurn.sd_12 ls hd behavior_data._bhvSparkleSpawn b Sb kid_sp tab_sp ncf_sp m _ t m1 vr D Ev) as (Fo & Fg).
+  destruct (DwSpawn.so_dw lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 bco pool bcc k0 Hco Hp Hcc Hk0 (SinkPick.pick WK) WalkTurn.sd_12 ls hd behavior_data._bhvSparkleSpawn b Sb kid_sp tab_sp ncf_sp m st _ t m1 vr It D Vm Ev) as (D1 & V1).
+  split; [ | exact V1 ]. refine (WT WalkTurn.ist_s 0%nat m m1 D1 _ _ I).
+  - intros x Hx v L. rewrite <- L. destruct Hx as [-> | [-> | ->]]; [ exact (Fg _ _ _ _ Hmp eq_refl) | exact (Fg _ _ _ _ Hbm eq_refl) | exact (Fg _ _ _ _ Hpe eq_refl) ].
+  - intros ch x Ix Sz. unfold WalkTurn.ocell in Ix. apply Fo; rewrite ?Sz; unfold ObjWorld.OSZ; lia.
+Qed.
+(* the loop's four other callees *)
+Definition step_ok : Prop := forall st m t m1 vr, In st vm_tab -> WI st m -> evf m (Ctypes.Internal obj_behaviors.f_object_step) [] t m1 vr -> WI st m1.
 Definition snd_ok : Prop := forall st m i b t m1 vr, In st vm_tab -> WI st m -> Genv.find_symbol G obj_behaviors._gGlobalSoundSource = Some b ->
   evf m (Ctypes.Internal audio_external.f_play_sound) [Vint i; Vptr b Ptrofs.zero] t m1 vr -> WI st m1.
 Definition int_ok : Prop := forall st m t m1 vr, In st vm_tab -> WI st m -> evf m (Ctypes.Internal obj_behaviors.f_bhv_1up_interact) [] t m1 vr -> WI st m1.
 Definition vis_ok : Prop := forall st m d t m1 vr, In st vm_tab -> WI st m -> evf m (Ctypes.Internal obj_behaviors.f_set_object_visibility) [Vptr pool (Ptrofs.repr oo); d] t m1 vr -> WI st m1.
-Theorem lop_ok : step_ok -> spark_ok -> snd_ok -> int_ok -> vis_ok -> nat_ok obj_behaviors.f_bhv_1up_walking_loop.
+Theorem lop_ok : step_ok -> snd_ok -> int_ok -> vis_ok -> nat_ok obj_behaviors.f_bhv_1up_walking_loop.
 Proof using All.
-  intros Hs Hk Hn Hi Hv st m t m1 vr It I Ev.
+  intros Hs Hn Hi Hv st m t m1 vr It I Ev.
   destruct (BuddyFit.sym_ex lp mario.prog mario._gSineTable (linked12_LO_mario lp H12) ltac:(vm_compute; reflexivity)) as (bs & Sb).
   pose proof (linked12_LO_obj_behaviors lp H12) as LO. pose proof (linked12_LO_object_helpers lp H12) as LH.
   exact (WalkLoop.loop_run G (LidReal.Hcs lp H12) pool bco bs oo Hco Sb o1 o2 (WI st) (wi_cu st) (fun m => fun J => sin_w st m bs J Sb) (wi_i st It) (wi_fl st It) (wi_h st It)
     (LidReal.is_fn_of lp _ _ _ LO dm_step) (LidReal.is_fn_of lp _ _ _ LH LidReal.dm_so) (LidReal.is_fn_of lp _ _ _ (linked12_LO_audio_external lp H12) CoinRun.dm_ps)
     (LidReal.is_fn_of lp _ _ _ LO UpNat.dm_upi) (LidReal.is_fn_of lp _ _ _ LO UpNat.dm_vis) (LidReal.is_fn_of lp _ _ _ LO dm_air)
     (LidReal.is_fn_of lp _ _ _ LH dm_tan) (LidReal.is_fn_of lp _ _ _ LO dm_fli)
-    (fun m t m1 vr => Hs st m t m1 vr It) (fun m b t m1 vr => Hk st m b t m1 vr It) (fun m i b t m1 vr => Hn st m i b t m1 vr It) (fun m t m1 vr => Hi st m t m1 vr It)
+    (fun m t m1 vr => Hs st m t m1 vr It) (fun m b t m1 vr => spark_run st m b t m1 vr It) (fun m i b t m1 vr => Hn st m i b t m1 vr It) (fun m t m1 vr => Hi st m t m1 vr It)
     (fun m d t m1 vr => Hv st m d t m1 vr It) m t m1 vr I Ev).
 Qed.
 End SLOT.
