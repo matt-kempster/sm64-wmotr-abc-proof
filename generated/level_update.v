@@ -1603,7 +1603,7 @@ Definition v_gDebugLevelSelect := {|
 
 Definition v_gShowProfiler := {|
   gvar_info := tschar;
-  gvar_init := nil;
+  gvar_init := (Init_space 1 :: nil);
   gvar_readonly := false;
   gvar_volatile := false
 |}.

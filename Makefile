@@ -35,7 +35,7 @@ ULTRA_CG := $(SM64_CG)
 ULTRA   := $(SM64)/lib/src
 # The libultra C the drawing code calls, and the two files that hold its storage
 # (osTimer.c: osGetTime's counters; __osViInit.c: osViSwapBuffer's __osViNext; NaN.c: sinf's NAN).
-DRAW_ULTRA := guMtxF2L guOrthoF guPerspectiveF guRotateF guScaleF guTranslateF guLookAtRef \
+DRAW_ULTRA := guMtxF2L guNormalize guOrthoF guPerspectiveF guRotateF guScaleF guTranslateF guLookAtRef \
   math/cosf math/sinf NaN osGetTime osTimer osViSwapBuffer __osViInit
 DRAW_ULTRA_GENERATED := $(foreach f,$(DRAW_ULTRA),generated/libultra_$(patsubst __%,%,$(notdir $(f))).v)
 # The game files of the drawing code that were not linked before (docs/drawing-plan.md).

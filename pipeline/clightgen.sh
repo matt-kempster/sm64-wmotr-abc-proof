@@ -153,6 +153,8 @@ PYEOF
 #   gSoundMode              1  src/audio/load.c:93
 #   gSequencePlayers      960  src/audio/load.c:32  [3] x 320
 #   gSequenceChannelNone  192  src/audio/load.c:36
+#   gShowProfiler           1  src/game/main.c:58        = FALSE
+#   gNmiResetBarsTimer      1  src/game/main.c:54        = 0
 python3 - "$TMP" <<'PYEOF'
 import re, sys
 path = sys.argv[1]
@@ -166,7 +168,7 @@ BSS = [
     ("gDialogResponse", 4), ("gPaintingMarioYEntry", 4),
     ("gObjParentGraphNode", 20), ("gGlobalSoundSource", 12),
     ("gResetTimer", 1), ("gSoundMode", 1), ("gSequencePlayers", 960),
-    ("gSequenceChannelNone", 192),
+    ("gSequenceChannelNone", 192), ("gShowProfiler", 1), ("gNmiResetBarsTimer", 1),
 ]
 done = []
 for name, n in BSS:

@@ -497,7 +497,8 @@ Every formal proof has these. They cannot be removed.
 - Zero-initialized globals whose defining file is not linked get their real size filled with zeros:
   the renderer's current-node pointers, `gAreaUpdateCounter`, the main loop's message
   queues and debug flags, `gDialogResponse`, `gPaintingMarioYEntry`, `gObjParentGraphNode`,
-  `gGlobalSoundSource`, `gResetTimer`, `gSoundMode`, `gSequencePlayers`, `gSequenceChannelNone`.
+  `gGlobalSoundSource`, `gResetTimer`, `gSoundMode`, `gSequencePlayers`, `gSequenceChannelNone`,
+  `gShowProfiler`, `gNmiResetBarsTimer`.
 - `tools/size0_globals.py`, run by the audit, fails if code reached by a frame or level entry still
   touches a global with no storage.
 

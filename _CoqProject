@@ -61,6 +61,30 @@ generated/libultra_osInitialize.v
 generated/libultra_osContStartReadData.v
 generated/hud.v
 generated/level_script.v
+generated/geo_misc.v
+generated/level_geo.v
+generated/envfx_snow.v
+generated/envfx_bubbles.v
+generated/skybox.v
+generated/screen_transition.v
+generated/profiler.v
+generated/exec_display_list.v
+generated/segment2.v
+generated/libultra_NaN.v
+generated/libultra_cosf.v
+generated/libultra_guLookAtRef.v
+generated/libultra_guMtxF2L.v
+generated/libultra_guNormalize.v
+generated/libultra_guOrthoF.v
+generated/libultra_guPerspectiveF.v
+generated/libultra_guRotateF.v
+generated/libultra_guScaleF.v
+generated/libultra_guTranslateF.v
+generated/libultra_osGetTime.v
+generated/libultra_osTimer.v
+generated/libultra_osViInit.v
+generated/libultra_osViSwapBuffer.v
+generated/libultra_sinf.v
 
 # --- shared infrastructure (used by GOAL 1; reusable) ---
 proofs/Generic/Frame.v

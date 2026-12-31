@@ -35,7 +35,8 @@ From SM64.Generated Require mario mario_actions_stationary mario_actions_moving
   camera rendering_graph_node ingame_menu debug_course mario_anim_data
   audio_external sound_init print behavior_script obj_behaviors
   platform_displacement libultra_osContStartReadData
-  spawn_sound debug object_collision obj_behaviors_2 hud wmotr_script level_script.
+  spawn_sound debug object_collision obj_behaviors_2 hud wmotr_script level_script
+  mario_misc geo_misc level_geo envfx_snow envfx_bubbles skybox screen_transition profiler exec_display_list segment2 libultra_guMtxF2L libultra_guOrthoF libultra_guPerspectiveF libultra_guRotateF libultra_guScaleF libultra_guTranslateF libultra_guLookAtRef libultra_cosf libultra_sinf libultra_NaN libultra_osGetTime libultra_osTimer libultra_osViSwapBuffer libultra_osViInit libultra_guNormalize.
 From SM64.Proofs Require Import SymbolicLinking ActionValueFrame AGates Taint
   RealFrameLinked RealFrameValue CensusV2 MWFReal OsDmaFloor ActWriterSurface LinkedTwelve.
 From SM64.Proofs Require OutParamSurface RestSurface.
@@ -383,6 +384,56 @@ Lemma os_ni_wmotr_script : no_internal_ids wmotr_script.prog os_ids = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma os_ni_level_script : no_internal_ids level_script.prog os_ids = true.
 Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_mario_misc : no_internal_ids mario_misc.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_geo_misc : no_internal_ids geo_misc.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_level_geo : no_internal_ids level_geo.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_envfx_snow : no_internal_ids envfx_snow.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_envfx_bubbles : no_internal_ids envfx_bubbles.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_skybox : no_internal_ids skybox.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_screen_transition : no_internal_ids screen_transition.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_profiler : no_internal_ids profiler.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_exec_display_list : no_internal_ids exec_display_list.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_segment2 : no_internal_ids segment2.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_guMtxF2L : no_internal_ids libultra_guMtxF2L.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_guOrthoF : no_internal_ids libultra_guOrthoF.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_guPerspectiveF : no_internal_ids libultra_guPerspectiveF.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_guRotateF : no_internal_ids libultra_guRotateF.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_guScaleF : no_internal_ids libultra_guScaleF.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_guTranslateF : no_internal_ids libultra_guTranslateF.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_guLookAtRef : no_internal_ids libultra_guLookAtRef.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_cosf : no_internal_ids libultra_cosf.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_sinf : no_internal_ids libultra_sinf.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_NaN : no_internal_ids libultra_NaN.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_osGetTime : no_internal_ids libultra_osGetTime.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_osTimer : no_internal_ids libultra_osTimer.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_osViSwapBuffer : no_internal_ids libultra_osViSwapBuffer.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_osViInit : no_internal_ids libultra_osViInit.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma os_ni_libultra_guNormalize : no_internal_ids libultra_guNormalize.prog os_ids = true.
+Proof. vm_compute. reflexivity. Qed.
 
 Definition ext_named (o : option (globdef Clight.fundef type)) (n : String.string) : bool :=
   match o with
@@ -562,7 +613,7 @@ Section LptFrame.
       destruct (link_chain_internal_origin _ _ _ _ _ Hlink Hdm')
         as [Hbase | (q & Hq & Hqdm)].
       + exact (no_internal_ids_correct _ _ _ _ os_ni_mario Hid Hbase).
-      + destruct Hq as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]].
+      + destruct Hq as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]].
         * exact (no_internal_ids_correct _ _ _ _ os_ni_sta Hid Hqdm).
         * exact (no_internal_ids_correct _ _ _ _ os_ni_mov Hid Hqdm).
         * exact (no_internal_ids_correct _ _ _ _ os_ni_air Hid Hqdm).
@@ -615,6 +666,31 @@ Section LptFrame.
         * exact (no_internal_ids_correct _ _ _ _ os_ni_hud Hid Hqdm).
         * exact (no_internal_ids_correct _ _ _ _ os_ni_wmotr_script Hid Hqdm).
         * exact (no_internal_ids_correct _ _ _ _ os_ni_level_script Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_mario_misc Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_geo_misc Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_level_geo Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_envfx_snow Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_envfx_bubbles Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_skybox Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_screen_transition Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_profiler Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_exec_display_list Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_segment2 Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_guMtxF2L Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_guOrthoF Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_guPerspectiveF Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_guRotateF Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_guScaleF Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_guTranslateF Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_guLookAtRef Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_cosf Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_sinf Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_NaN Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_osGetTime Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_osTimer Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_osViSwapBuffer Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_osViInit Hid Hqdm).
+        * exact (no_internal_ids_correct _ _ _ _ os_ni_libultra_guNormalize Hid Hqdm).
   Qed.
 
   (* the external call a libultra Scall makes *)

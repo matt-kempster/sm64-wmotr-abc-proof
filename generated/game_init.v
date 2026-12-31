@@ -642,14 +642,14 @@ Definition v_gResetTimer := {|
 
 Definition v_gNmiResetBarsTimer := {|
   gvar_info := tschar;
-  gvar_init := nil;
+  gvar_init := (Init_space 1 :: nil);
   gvar_readonly := false;
   gvar_volatile := false
 |}.
 
 Definition v_gShowProfiler := {|
   gvar_info := tschar;
-  gvar_init := nil;
+  gvar_init := (Init_space 1 :: nil);
   gvar_readonly := false;
   gvar_volatile := false
 |}.

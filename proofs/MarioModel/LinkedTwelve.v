@@ -61,7 +61,9 @@ From SM64.Generated Require mario mario_actions_stationary
   camera rendering_graph_node ingame_menu debug_course mario_anim_data
   audio_external sound_init print behavior_script obj_behaviors
   platform_displacement libultra_osContStartReadData
-  spawn_sound debug object_collision obj_behaviors_2 hud wmotr_script level_script.
+  spawn_sound debug object_collision obj_behaviors_2 hud wmotr_script level_script
+  mario_misc geo_misc level_geo envfx_snow envfx_bubbles skybox screen_transition profiler exec_display_list segment2 libultra_guMtxF2L libultra_guOrthoF libultra_guPerspectiveF libultra_guRotateF libultra_guScaleF libultra_guTranslateF libultra_guLookAtRef libultra_cosf libultra_sinf libultra_NaN libultra_osGetTime libultra_osTimer libultra_osViSwapBuffer libultra_osViInit
+  libultra_guNormalize.
 From SM64.Proofs Require Import SymbolicLinking CensusV2 RealFrameLinked
   EngineV2Consumer RestSurface.
 
@@ -216,7 +218,10 @@ Fixpoint link_chain (p : Clight.program) (l : list Clight.program)
    hud (game/hud.c) is TU 51 (2026-10-24): update_camera's call tree calls
    set_hud_camera_status, whose real body stores the hud.c static
    sCameraHUDStatus (UpdateCameraBody).  TUs 47-50 come before it in every
-   per-TU list (spliced 2026-10-25). *)
+   per-TU list (spliced 2026-10-25).
+   From mario_misc on: the drawing code (docs/drawing-plan.md).  shadow.c is
+   not here: its Gfx union differs from rendering_graph_node.c's, so the two
+   do not link (tools/link_check.py shadow). *)
 Definition tu_rest : list Clight.program :=
   [ mario_actions_stationary.prog;
     mario_actions_moving.prog;
@@ -273,7 +278,32 @@ Definition tu_rest : list Clight.program :=
        and engine/level_script.c (the real level_cmd_place_object,
        run per OBJECT command to build the area's SpawnInfo list) *)
     wmotr_script.prog;
-    level_script.prog ].
+    level_script.prog;
+    mario_misc.prog;
+    geo_misc.prog;
+    level_geo.prog;
+    envfx_snow.prog;
+    envfx_bubbles.prog;
+    skybox.prog;
+    screen_transition.prog;
+    profiler.prog;
+    exec_display_list.prog;
+    segment2.prog;
+    libultra_guMtxF2L.prog;
+    libultra_guOrthoF.prog;
+    libultra_guPerspectiveF.prog;
+    libultra_guRotateF.prog;
+    libultra_guScaleF.prog;
+    libultra_guTranslateF.prog;
+    libultra_guLookAtRef.prog;
+    libultra_cosf.prog;
+    libultra_sinf.prog;
+    libultra_NaN.prog;
+    libultra_osGetTime.prog;
+    libultra_osTimer.prog;
+    libultra_osViSwapBuffer.prog;
+    libultra_osViInit.prog;
+    libultra_guNormalize.prog ].
 
 Definition linked12 (lp : Clight.program) : Prop :=
   link_chain mario.prog tu_rest = Some lp.
@@ -508,6 +538,106 @@ Section Linked12LO.
   Lemma linked12_LO_behavior_data : linkorder behavior_data.prog lp.
   Proof.
     exact (link_chain_linkorder_in _ _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_cons _ _ _ (in_eq _ _))))))))))))))))))))))))))))) H12).
+  Qed.
+  Lemma linked12_LO_mario_misc : linkorder mario_misc.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 52 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_geo_misc : linkorder geo_misc.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 53 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_level_geo : linkorder level_geo.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 54 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_envfx_snow : linkorder envfx_snow.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 55 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_envfx_bubbles : linkorder envfx_bubbles.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 56 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_skybox : linkorder skybox.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 57 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_screen_transition : linkorder screen_transition.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 58 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_profiler : linkorder profiler.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 59 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_exec_display_list : linkorder exec_display_list.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 60 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_segment2 : linkorder segment2.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 61 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_guMtxF2L : linkorder libultra_guMtxF2L.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 62 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_guOrthoF : linkorder libultra_guOrthoF.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 63 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_guPerspectiveF : linkorder libultra_guPerspectiveF.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 64 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_guRotateF : linkorder libultra_guRotateF.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 65 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_guScaleF : linkorder libultra_guScaleF.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 66 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_guTranslateF : linkorder libultra_guTranslateF.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 67 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_guLookAtRef : linkorder libultra_guLookAtRef.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 68 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_cosf : linkorder libultra_cosf.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 69 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_sinf : linkorder libultra_sinf.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 70 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_NaN : linkorder libultra_NaN.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 71 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_osGetTime : linkorder libultra_osGetTime.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 72 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_osTimer : linkorder libultra_osTimer.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 73 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_osViSwapBuffer : linkorder libultra_osViSwapBuffer.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 74 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_osViInit : linkorder libultra_osViInit.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 75 apply in_cons. apply in_eq.
+  Qed.
+  Lemma linked12_LO_libultra_guNormalize : linkorder libultra_guNormalize.prog lp.
+  Proof.
+    refine (link_chain_linkorder_in _ _ _ _ _ H12). unfold tu_rest. do 76 apply in_cons. apply in_eq.
   Qed.
 End Linked12LO.
 
@@ -836,6 +966,81 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma no_internal_level_script :
   no_internal_ids level_script.prog truly_ext_pin_ids = true.
 Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_mario_misc :
+  no_internal_ids mario_misc.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_geo_misc :
+  no_internal_ids geo_misc.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_level_geo :
+  no_internal_ids level_geo.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_envfx_snow :
+  no_internal_ids envfx_snow.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_envfx_bubbles :
+  no_internal_ids envfx_bubbles.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_skybox :
+  no_internal_ids skybox.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_screen_transition :
+  no_internal_ids screen_transition.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_profiler :
+  no_internal_ids profiler.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_exec_display_list :
+  no_internal_ids exec_display_list.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_segment2 :
+  no_internal_ids segment2.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_guMtxF2L :
+  no_internal_ids libultra_guMtxF2L.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_guOrthoF :
+  no_internal_ids libultra_guOrthoF.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_guPerspectiveF :
+  no_internal_ids libultra_guPerspectiveF.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_guRotateF :
+  no_internal_ids libultra_guRotateF.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_guScaleF :
+  no_internal_ids libultra_guScaleF.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_guTranslateF :
+  no_internal_ids libultra_guTranslateF.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_guLookAtRef :
+  no_internal_ids libultra_guLookAtRef.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_cosf :
+  no_internal_ids libultra_cosf.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_sinf :
+  no_internal_ids libultra_sinf.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_NaN :
+  no_internal_ids libultra_NaN.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_osGetTime :
+  no_internal_ids libultra_osGetTime.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_osTimer :
+  no_internal_ids libultra_osTimer.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_osViSwapBuffer :
+  no_internal_ids libultra_osViSwapBuffer.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_osViInit :
+  no_internal_ids libultra_osViInit.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma no_internal_libultra_guNormalize :
+  no_internal_ids libultra_guNormalize.prog truly_ext_pin_ids = true.
+Proof. vm_compute. reflexivity. Qed.
 
 (* resolves_lp -> defmap entry (the genv->defmap bridge, spike-style) *)
 Lemma resolves_defmap :
@@ -865,7 +1070,7 @@ Proof.
   destruct (link_chain_internal_origin _ _ _ _ _ H12 Hres)
     as [Hbase | (q & Hq & Hqdm)].
   - exact (no_internal_ids_correct _ _ _ _ no_internal_mario Hmem Hbase).
-  - destruct Hq as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]].
+  - destruct Hq as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]].
     + exact (no_internal_ids_correct _ _ _ _ no_internal_sta Hmem Hqdm).
     + exact (no_internal_ids_correct _ _ _ _ no_internal_mov Hmem Hqdm).
     + exact (no_internal_ids_correct _ _ _ _ no_internal_air Hmem Hqdm).
@@ -918,6 +1123,31 @@ Proof.
     + exact (no_internal_ids_correct _ _ _ _ no_internal_hud Hmem Hqdm).
     + exact (no_internal_ids_correct _ _ _ _ no_internal_wmotr_script Hmem Hqdm).
     + exact (no_internal_ids_correct _ _ _ _ no_internal_level_script Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_mario_misc Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_geo_misc Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_level_geo Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_envfx_snow Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_envfx_bubbles Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_skybox Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_screen_transition Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_profiler Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_exec_display_list Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_segment2 Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_guMtxF2L Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_guOrthoF Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_guPerspectiveF Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_guRotateF Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_guScaleF Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_guTranslateF Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_guLookAtRef Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_cosf Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_sinf Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_NaN Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_osGetTime Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_osTimer Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_osViSwapBuffer Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_osViInit Hmem Hqdm).
+    + exact (no_internal_ids_correct _ _ _ _ no_internal_libultra_guNormalize Hmem Hqdm).
 Qed.
 
 (* ---------------------------------------------------------------------- *)
