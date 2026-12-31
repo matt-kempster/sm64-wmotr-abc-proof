@@ -61,7 +61,7 @@ Lemma sd_12 : ~ In (SinkPick.pick WK) ObjCensus.live12. Proof. apply SinkPick.nm
 Lemma low_of : forall y, MoveCalc.low y -> ObjWorld.low_ok WK y = true.
 Proof.
   intros y (F & B). unfold ObjWorld.low_ok, ObjWorld.sink_lo. change (Pos.eqb WK ObjWorld.H1SP) with false. cbv iota.
-  apply ChildLow.ge_low; [ exact F | lia | lra ].
+  apply andb_true_intro; split; [ exact F | ]. apply ChildLow.ge_low; [ exact F | lia | lra ].
 Qed.
 Lemma dm_ini : (prog_defmap (Ctypes.program_of_program obj_behaviors.prog)) ! INI = Some (Gfun (Ctypes.Internal obj_behaviors.f_bhv_1up_common_init)).
 Proof. vm_compute. reflexivity. Qed.
@@ -317,7 +317,7 @@ Definition nat_all (f : Clight.function) : Prop := forall pool bco bcc k0 ls hd 
   Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G behavior_script._gCurrentObject = Some bco ->
   Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> 0 <= k0 < ObjWorld.NSLOT -> Genv.find_symbol G mario._gMarioState = Some bmp ->
   Genv.find_symbol G memory._gGfxPoolEnd = Some bpe -> Genv.find_symbol G buffers._gGfxPools = Some bg -> nat_ok pool bco bcc k0 ls hd bmp bpe bg f.
-(* the invariant has only -9000 <= y, infinity included; object_step needs a finite y at -8192 or above *)
+(* object_step needs a finite y at -8192 or above; proved in WalkDone *)
 Definition y_fin : Prop := TurnRow.at_syms lp (fun pool la => forall L k m, In L ObjLists.nt_rings -> NonTerWalk.FS lp bm bc oc0 SafeB pool la (NonTerWalk.si L) m ->
   NonTerWalk.at_turn lp pool la m L k WK -> exists y, Mem.load Mfloat32 m pool (k * ObjWorld.OSZ + 164) = Some (Vsingle y) /\ MoveCalc.low y).
 Theorem walk_turn_nt : nat_all obj_behaviors.f_bhv_1up_common_init -> nat_all obj_behaviors.f_bhv_1up_walking_loop -> y_fin -> TurnRow.at_syms lp (fun pool la => forall L k m m', In L ObjLists.nt_rings -> NonTerWalk.FS lp bm bc oc0 SafeB pool la (NonTerWalk.si L) m ->

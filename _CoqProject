@@ -889,6 +889,7 @@ proofs/WMotRRequiresA/WalkRun.v
 proofs/WMotRRequiresA/WalkLoop.v
 proofs/WMotRRequiresA/WalkTurn.v
 proofs/WMotRRequiresA/WalkNat.v
+proofs/WMotRRequiresA/WalkDone.v
 proofs/WMotRRequiresA/MarioDryRow.v
 proofs/WMotRRequiresA/MarioLoopJ.v
 proofs/WMotRRequiresA/MarioCall.v

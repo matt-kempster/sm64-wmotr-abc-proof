@@ -942,8 +942,8 @@ Section HeightLinked12.
      memory where cur_obj_update starts, with the invariant and the lid rule's facts there. Why not
      per native call: those facts are not known there, and the per-call rows were FALSE without
      them. The box also gives ObjStep.ter_abd; the cannon lid's update is proved (LidDone). The pinned scripts (ObjWorld.sink_at:
-      two 1-Ups, wing cap) are here because obj_w fixes their height; the turns of the splash, the buddy and
-      the 1-Up's spawner are proved (MarioDryRow.done_turns). Mario's own turn is proved from mario_dry (MarioDryRow):
+      the 1-Up in the pole, the wing cap) are here because obj_w fixes their height; the turns of the splash, the buddy,
+      the walking 1-Up and the pole 1-Up's spawner are proved (MarioDryRow.done_turns). Mario's own turn is proved from mario_dry (MarioDryRow):
      without A his action code asks for no water particle.
      Counts: TurnRow.turn_counts. *)
   Hypothesis Hobj_turns : LidDone.box_ter lp bm bc oc0 SafeB
