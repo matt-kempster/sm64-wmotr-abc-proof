@@ -151,23 +151,24 @@ Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
 Notation ge := (lp_ge lp).
 Variables bm gb ab tb rb : block.
+Variable yx : xblk.
 Variable SafeB : block -> Prop.
 Hypothesis Sbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
 Hypothesis Sgb : Genv.find_symbol ge mario._gMarioState = Some gb.
 Hypothesis Sab : Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab.
 Hypothesis Stb : Genv.find_symbol ge interaction._gGlobalTimer = Some tb.
 Hypothesis Srb : Genv.find_symbol ge mario._sTerrainSounds = Some rb.
-Hypothesis Hrb : forall b, SafeB b -> b <> rb.
+Hypothesis Hrb : Xok ge SafeB rb yx.
 Hypothesis Hsyms : SafeB_syms_ok lp SafeB.
 Hypothesis HQ : forall b, SafeB b -> ~ QB lp b.
 Notation evf := (eval_funcall function_entry2 ge).
 Notation exs := (exec_stmt function_entry2 ge).
 Notation Ld m ch z := (Mem.load ch m bm z).
-Notation Iv := (DryActSound.Iv lp bm gb ab tb rb SafeB).
-Notation vc := (DryActSound.vc lp bm gb ab tb rb SafeB).
-Notation TT := (DryActSound.TT lp bm gb ab tb rb SafeB).
+Notation Iv := (DryActSound.Iv lp bm gb ab tb rb yx SafeB).
+Notation vc := (DryActSound.vc lp bm gb ab tb rb yx SafeB).
+Notation TT := (DryActSound.TT lp bm gb ab tb rb yx SafeB).
 Notation EE := (DryActSound.EE lp bm gb ab tb rb SafeB).
-Notation FG := (DryActSound.FG lp bm gb ab tb rb SafeB).
+Notation FG := (DryActSound.FG lp bm gb ab tb rb yx SafeB).
 Notation KA := (DryActOne.KA bm rb).
 Notation KB := (DryActOne.KB bm rb).
 Notation Good := (DryActOne.Good bm).
@@ -185,8 +186,8 @@ Definition HoksW (W : list (Z * Z)) (K : mem -> Prop) (ok : ident * list av -> P
   (exists fn, fd = Internal fn /\ pb (ckf W RT fn l (RT f l)) = [] /\ forall c, In c (cl (ckf W RT fn l (RT f l))) -> ok c) \/ FG 4448 K RT f l fd.
 Hypothesis HokB : HoksW W1 KB okB.
 Hypothesis HokR : forall v x, HoksW W0 (KR v x) okR.
-Definition runB := run_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W1 (or_intror eq_refl) KB (DryActOne.kb1 bm rb) HQ RT okB HokB.
-Definition runR v x := run_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) (KR v x) (kr0 v x) HQ RT okR (HokR v x).
+Definition runB := run_ok lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W1 (or_intror eq_refl) KB (DryActOne.kb1 bm rb) HQ RT okB HokB.
+Definition runR v x := run_ok lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) (KR v x) (kr0 v x) HQ RT okR (HokR v x).
 
 Lemma ts_store : forall e le m r t le' m' out, exs e le m (Sassign (Efield (Ederef (Etempvar mario._m FrameSplit.tyMSp) (Tstruct mario._MarioState noattr)) mario._terrainSoundAddend Ctypesdefs.tuint) (Etempvar r Ctypesdefs.tuint)) t le' m' out ->
   exists b o v w, le' = le /\ out = Out_normal /\ le ! mario._m = Some (Vptr b o) /\ le ! r = Some v /\ sem_cast v Ctypesdefs.tuint Ctypesdefs.tuint m = Some w /\ (o = Ptrofs.zero -> Mem.store Mint32 m b 20 w = Some m').
@@ -250,28 +251,28 @@ Qed.
 Theorem step_ok : forall f fn R, shape (fn_body fn) R ->
   forall l, pb (ckf W1 RT fn l (RT f l)) = [] -> (forall c, In c (cl (ckf W1 RT fn l (RT f l))) -> okB c) ->
   (let T := infer RT fn l in gt T mario._m = AP 0 /\ CR okR (ck W0 RT (RT f l) (map fst (fn_vars fn)) T R)) ->
-  DryActOne.FG1 lp bm gb ab tb rb SafeB RT f l (Internal fn).
+  DryActOne.FG1 lp bm gb ab tb rb yx SafeB RT f l (Internal fn).
 Proof using All.
   intros f fn R Sh l P Q (TM & CRr) vs m t m3 vr Ev F I0A.
   assert (I0 : Iv 4448 KB m) by (destruct I0A as (V & Pr & D & (_ & K) & A); exact (conj V (conj Pr (conj D (conj K A))))).
   unfold ckf in P, Q. cbn [pb cl] in P, Q. apply app_eq_nil in P as (P1 & P2). apply chk_nil in P1. set (T := infer RT fn l) in *. clearbody T.
   inversion Ev as [ ? ? ? ? e le1 le2 m1 m2 out ? ? En Ex Or Fr | ]; subst. clear Ev. inv En.
-  match goal with A : alloc_variables _ _ _ _ _ _ |- _ => destruct (iv_vars lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W1 (or_intror eq_refl) KB (DryActOne.kb1 bm rb) HQ _ _ _ _ _ A I0 (fun x b t H => ltac:(rewrite PTree.gempty in H; discriminate H))) as (I1 & O1 & X1) end.
+  match goal with A : alloc_variables _ _ _ _ _ _ |- _ => destruct (iv_vars lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W1 (or_intror eq_refl) KB (DryActOne.kb1 bm rb) HQ _ _ _ _ _ A I0 (fun x b t H => ltac:(rewrite PTree.gempty in H; discriminate H))) as (I1 & O1 & X1) end.
   assert (HE : EE (map fst (fn_vars fn)) e).
   { intros x. specialize (X1 x). destruct (D.memi x (map fst (fn_vars fn))) eqn:M.
     - destruct (proj1 X1 (or_introl eq_refl)) as ([b t0] & E). exists b, t0. split; [ exact E | exact (O1 x b t0 E) ].
     - destruct (e ! x) as [p | ] eqn:E; [ | reflexivity ]. destruct (proj2 X1 (ex_intro _ p eq_refl)) as [Z1 | (p' & Z1)]; [ discriminate Z1 | rewrite PTree.gempty in Z1; discriminate Z1 ]. }
   match goal with B : bind_parameter_temps _ _ _ = Some _ |- _ =>
-    pose proof (bind_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W1 (or_intror eq_refl) KB (DryActOne.kb1 bm rb) HQ RT okB HokB T _ _ _ _ _ P1 F B (undef_ok lp bm gb ab tb rb SafeB 4448 T _)) as T1 end.
+    pose proof (bind_ok lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W1 (or_intror eq_refl) KB (DryActOne.kb1 bm rb) HQ RT okB HokB T _ _ _ _ _ P1 F B (undef_ok lp bm gb ab tb rb yx SafeB 4448 T _)) as T1 end.
   destruct (proj1 runB _ _ _ _ _ _ _ _ Ex _ T (RT f l) HE T1 I1 (conj P2 Q)) as (I2 & _ & RR).
   assert (FB : forall b lo hi, In (b, lo, hi) (blocks_of_env ge e) -> b <> bm /\ b <> rb).
   { intros b lo hi X. unfold blocks_of_env in X. apply in_map_iff in X as ([x [b0 t0]] & E & X). unfold block_of_binding in E. injection E as -> _ _.
     apply PTree.elements_complete in X. destruct (proj1 (proj1 (O1 x b t0 X))) as (Y1 & _ & _ & _ & Y2). exact (conj Y1 Y2). }
-  pose proof (rv lp bm gb ab tb rb SafeB RT 4448 f l fn _ _ _ RR Or) as V.
-  pose proof (freeM lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ) as FM.
-  assert (IT : Iv 0 (fun _ => True) m2) by exact (DryActOne.iv0 lp bm gb ab tb rb SafeB 4448 _ _ m2 (or_introl eq_refl) I I2).
-  split; [ split; [ exact (FM 0 (or_intror eq_refl) _ (DryActOne.kt0 bm rb) _ _ _ Fr FB IT) | exact (DryActOne.vc0 lp bm gb ab tb rb SafeB _ _ V) ] | ].
-  intros Gm. destruct (FM 0 (or_intror eq_refl) _ (DryActOne.kx0 bm rb (Ld m2 Mfloat32 112)) _ _ _ Fr FB (DryActOne.ivk lp bm gb ab tb rb SafeB 0 _ _ _ eq_refl IT)) as (_ & _ & _ & K3 & _).
+  pose proof (rv lp bm gb ab tb rb yx SafeB RT 4448 f l fn _ _ _ RR Or) as V.
+  pose proof (freeM lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ) as FM.
+  assert (IT : Iv 0 (fun _ => True) m2) by exact (DryActOne.iv0 lp bm gb ab tb rb yx SafeB 4448 _ _ m2 (or_introl eq_refl) I I2).
+  split; [ split; [ exact (FM 0 (or_intror eq_refl) _ (DryActOne.kt0 bm rb) _ _ _ Fr FB IT) | exact (DryActOne.vc0 lp bm gb ab tb rb yx SafeB _ _ V) ] | ].
+  intros Gm. destruct (FM 0 (or_intror eq_refl) _ (DryActOne.kx0 bm rb (Ld m2 Mfloat32 112)) _ _ _ Fr FB (DryActOne.ivk lp bm gb ab tb rb yx SafeB 0 _ _ _ eq_refl IT)) as (_ & _ & _ & K3 & _).
   pose proof (shape_run _ _ Sh _ _ _ _ _ _ _ _ _ _ Ex (conj P2 Q) CRr HE T1 TM I1 (DryActOne.good_eq bm _ _ K3 Gm)) as I4.
   split; [ exact (FM 4448 (or_introl eq_refl) _ (DryActOne.ka0 bm rb) _ _ _ Fr FB I4) | exact V ].
 Qed.

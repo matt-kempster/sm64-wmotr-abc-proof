@@ -19,13 +19,14 @@ Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
 Notation ge := (lp_ge lp).
 Variables bm gb ab tb rb : block.
+Variable yx : xblk.
 Variable SafeB : block -> Prop.
 Hypothesis Sbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
 Hypothesis Sgb : Genv.find_symbol ge mario._gMarioState = Some gb.
 Hypothesis Sab : Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab.
 Hypothesis Stb : Genv.find_symbol ge interaction._gGlobalTimer = Some tb.
 Hypothesis Srb : Genv.find_symbol ge mario._sTerrainSounds = Some rb.
-Hypothesis Hrb : forall b, SafeB b -> b <> rb.
+Hypothesis Hrb : Xok ge SafeB rb yx.
 Hypothesis Hsyms : SafeB_syms_ok lp SafeB.
 Hypothesis HQ : forall b, SafeB b -> ~ QB lp b.
 Notation evf := (eval_funcall function_entry2 ge).
@@ -53,12 +54,12 @@ Proof. intros x m m' E _ A. unfold KX in *. rewrite (E Mfloat32 112 ltac:(cbn; a
 Lemma kt0 : Kst W0 (fun _ => True).
 Proof. intros m m' _ _ _. exact I. Qed.
 
-Notation Iv := (DryActSound.Iv lp bm gb ab tb rb SafeB).
-Notation vc := (DryActSound.vc lp bm gb ab tb rb SafeB).
-Notation TT := (DryActSound.TT lp bm gb ab tb rb SafeB).
+Notation Iv := (DryActSound.Iv lp bm gb ab tb rb yx SafeB).
+Notation vc := (DryActSound.vc lp bm gb ab tb rb yx SafeB).
+Notation TT := (DryActSound.TT lp bm gb ab tb rb yx SafeB).
 Notation EE := (DryActSound.EE lp bm gb ab tb rb SafeB).
-Notation RO := (DryActSound.RO lp bm gb ab tb rb SafeB).
-Notation FG := (DryActSound.FG lp bm gb ab tb rb SafeB).
+Notation RO := (DryActSound.RO lp bm gb ab tb rb yx SafeB).
+Notation FG := (DryActSound.FG lp bm gb ab tb rb yx SafeB).
 Notation IvA := (Iv 4448 KA).
 Notation IvT := (Iv 0 (fun _ => True)).
 Notation IvX x := (Iv 0 (KX x)).
@@ -93,8 +94,8 @@ Definition FG1 (f : ident) (l : list av) (fd : Clight.fundef) : Prop := forall v
 Hypothesis Hok1 : forall f l, ok (f, l) -> memi f ONE = true -> forall fd, resolves lp f fd ->
   (exists fn, fd = Internal fn /\ pb (ckf W0 RT fn l (RT f l)) = [] /\ (cnt ONE (fn_body fn) <= 1)%nat /\ forall c, In c (cl (ckf W0 RT fn l (RT f l))) -> ok c) \/ FG1 f l fd.
 
-Definition runA := run_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ RT ok0 HokA.
-Definition runX x := run_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 0 (or_intror eq_refl) W0 (or_introl eq_refl) (KX x) (kx0 x) HQ RT ok0 (HokX x).
+Definition runA := run_ok lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ RT ok0 HokA.
+Definition runX x := run_ok lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 0 (or_intror eq_refl) W0 (or_introl eq_refl) (KX x) (kx0 x) HQ RT ok0 (HokX x).
 
 (* a statement without the step calls nothing of ONE *)
 Lemma cnt0_cl : forall L T r s, cnt ONE s = O -> CR ok (ck W0 RT r L T s) -> CR ok0 (ck W0 RT r L T s).
@@ -114,7 +115,7 @@ Proof using Hind.
   - exact (FL l N H).
   - exact (F s N H).
 Qed.
-Definition freeM mk Hmk K (HK : Kst W0 K) := iv_free_list lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms mk Hmk W0 (or_introl eq_refl) K HK HQ.
+Definition freeM mk Hmk K (HK : Kst W0 K) := iv_free_list lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms mk Hmk W0 (or_introl eq_refl) K HK HQ.
 Lemma res_A : forall (Q0 Q1 : Prop) m, IvA m -> Q1 -> (Q1 -> Q0) -> Res Q0 Q1 m.
 Proof. intros Q0 Q1 m I0 H F. split; [ split; [ exact (iv0 4448 _ _ _ (or_introl eq_refl) I I0) | exact (F H) ] | intros _; auto ]. Qed.
 Lemma ro0 : forall r out, RO 4448 r out -> RO 0 r out.
@@ -133,7 +134,7 @@ Lemma rv : forall mk f l fn out vr m, RO mk (RT f l) out -> outcome_result_value
 Proof.
   intros mk f l fn out vr m RR Or. unfold rty. cbn [type_of_fundef]. unfold type_of_function. unfold outcome_result_value in Or. destruct out as [ | | | [[v0 ty] | ] ]; try contradiction.
   - destruct (fn_return fn); try contradiction. rewrite Or. apply undef_vc'.
-  - destruct Or as (_ & Or). pose proof (asty_ok lp bm gb ab tb rb SafeB mk _ _ _ _ _ _ Or (RR v0 ty eq_refl)) as V. unfold rcl, asty in *. destruct (small (fn_return fn)); [ exact V | ]. unfold weak. destruct (RT f l); exact V.
+  - destruct Or as (_ & Or). pose proof (asty_ok lp bm gb ab tb rb yx SafeB mk _ _ _ _ _ _ Or (RR v0 ty eq_refl)) as V. unfold rcl, asty in *. destruct (small (fn_return fn)); [ exact V | ]. unfold weak. destruct (RT f l); exact V.
   - destruct (fn_return fn); try contradiction. rewrite Or. apply undef_vc'.
 Qed.
 Definition PS1 (e : env) (le : temp_env) (m : mem) (s : statement) (t : trace) (le' : temp_env) (m' : mem) (out : outcome) : Prop :=
@@ -169,17 +170,17 @@ Proof using All.
     assert (R : resolves lp g fd).
     { pose proof (HE g) as X. change (D.memi g L = false) in C1. rewrite C1 in X. inv E1. match goal with X1 : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv X1; [ congruence | ] end.
       match goal with X1 : deref_loc _ _ _ _ _ _ |- _ => inv X1; try (match goal with X2 : access_mode _ = _ |- _ => discriminate X2 end) end. eexists; split; eassumption. }
-    pose proof (args_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ RT ok0 HokA e L T le m HE HT I0 al tyargs vargs E2) as AV.
+    pose proof (args_ok lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ RT ok0 HokA e L T le m HE HT I0 al tyargs vargs E2) as AV.
     pose proof (IH g (args L T (Evar g (Tfunction tyargs tyres cc)) al) (Q _ (or_introl eq_refl)) MO R AV I0) as Z.
     assert (B : forall mk, TT mk T le -> vc mk (rcl (rty fd) (RT g (args L T (Evar g (Tfunction tyargs tyres cc)) al))) vr -> TT mk T (set_opttemp o vr le) /\ RO mk r Out_normal).
     { intros mk H1 V. split; [ | discriminate ]. destruct o as [ x | ]; [ | exact H1 ]. cbn [set_opttemp]. apply tt_set; [ exact H1 | ].
-      refine (le_ok lp bm gb ab tb rb SafeB Sbm Sgb Sab Stb Hrb Hsyms mk HQ _ _ _ Cx _). unfold rty in V. rewrite Ty in V. exact V. }
+      refine (le_ok lp bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Hrb Hsyms mk HQ _ _ _ Cx _). unfold rty in V. rewrite Ty in V. exact V. }
     destruct Z as ((I1 & V) & G). split; [ split; [ exact I1 | exact (B 0 (tt0 _ _ HT) V) ] | intros Gm; destruct (G Gm) as (I2 & V2); split; [ exact I2 | exact (B 4448 HT V2) ] ].
   - intros. intros L T r HE HT I0 (C & _). discriminate C.
   - (* sequence *)
     intros e le m s1 s2 t1 le1 m1 t2 le2 m2 out X1 IH1 X2 IH2. destruct (cnt ONE (Ssequence s1 s2)) eqn:N0; [ apply z_ps; [ eapply exec_Sseq_1; eassumption | exact N0 ] | ].
     intros L T r HE HT I0 C N. cbn [cnt] in N, N0. cbn [ck] in C. destruct (psd L T s1 s2) eqn:PD.
-    { destruct (psd_run lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ e L T le m s1 s2 t1 le1 m1 _ t2 le2 m2 out PD HE HT I0 X1) as (_ & Z1).
+    { destruct (psd_run lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ e L T le m s1 s2 t1 le1 m1 _ t2 le2 m2 out PD HE HT I0 X1) as (_ & Z1).
       destruct (Z1 X2) as (Z2 & Z3 & ->). apply res_A; [ exact Z2 | split; [ exact Z3 | discriminate ] | intros (A & B); split; [ exact (tt0 _ _ A) | discriminate ] ]. }
     apply cr_app in C as (C1 & C2). destruct (cnt ONE s1) as [ | k ] eqn:N1.
     + destruct (zero _ _ _ _ _ _ _ _ L T r X1 N1 HE HT I0 C1) as (I1 & T1 & _). exact (IH2 L T r HE T1 I1 C2 N).
@@ -187,7 +188,7 @@ Proof using All.
       destruct (tail _ _ _ _ _ _ _ _ L T r X2 N2 HE T1 I1 C2) as (I2 & T2 & R2 & E). split; [ auto | ]. intros Gm. destruct (G (good_eq _ _ E Gm)) as (J1 & U1 & _).
       destruct (zero _ _ _ _ _ _ _ _ L T r X2 N2 HE U1 J1 C2) as (J2 & U2 & V2). auto.
   - intros e le m s1 s2 t1 le1 m1 out X1 IH1 N1. intros L T r HE HT I0 C N. cbn [cnt] in N. cbn [ck] in C. destruct (psd L T s1 s2) eqn:PD.
-    { destruct (psd_run lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ e L T le m s1 s2 t1 le1 m1 _ t1 le1 m1 out PD HE HT I0 X1) as (Z1 & _). destruct (N1 Z1). }
+    { destruct (psd_run lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ e L T le m s1 s2 t1 le1 m1 _ t1 le1 m1 out PD HE HT I0 X1) as (Z1 & _). destruct (N1 Z1). }
     apply cr_app in C as (C1 & C2). exact (IH1 L T r HE HT I0 C1 ltac:(lia)).
   - intros e le m a s1 s2 v1 b t le' m' out _ _ _ IH L T r HE HT I0 C N. cbn [cnt] in N. cbn [ck] in C. apply cr_app in C as (C1 & C2). destruct b; [ exact (IH L T r HE HT I0 C1 ltac:(lia)) | exact (IH L T r HE HT I0 C2 ltac:(lia)) ].
   - z0. - z0. - z0. - z0.
@@ -202,13 +203,13 @@ Proof using All.
     destruct (Hok1 f l O MO _ R) as [(fn' & E & P & N & Q) | G]; [ | exact (G vargs m t m3 vres Ev F I0) ].
     injection E as <-. unfold ckf in P, Q. cbn [pb cl] in P, Q. apply app_eq_nil in P as (P1 & P2). apply chk_nil in P1.
     set (T := infer RT fn l) in *. clearbody T. inv En.
-    match goal with A : alloc_variables _ _ _ _ _ _ |- _ => destruct (iv_vars lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ _ _ _ _ _ A I0 (fun x b t H => ltac:(rewrite PTree.gempty in H; discriminate H))) as (I1 & O1 & X1) end.
+    match goal with A : alloc_variables _ _ _ _ _ _ |- _ => destruct (iv_vars lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ _ _ _ _ _ A I0 (fun x b t H => ltac:(rewrite PTree.gempty in H; discriminate H))) as (I1 & O1 & X1) end.
     assert (HE : EE (map fst (fn_vars fn)) e).
     { intros x. specialize (X1 x). destruct (D.memi x (map fst (fn_vars fn))) eqn:M.
       - destruct (proj1 X1 (or_introl eq_refl)) as ([b t0] & E). exists b, t0. split; [ exact E | exact (O1 x b t0 E) ].
       - destruct (e ! x) as [p | ] eqn:E; [ | reflexivity ]. destruct (proj2 X1 (ex_intro _ p eq_refl)) as [Z1 | (p' & Z1)]; [ discriminate Z1 | rewrite PTree.gempty in Z1; discriminate Z1 ]. }
     match goal with B : bind_parameter_temps _ _ _ = Some _ |- _ =>
-      pose proof (bind_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ RT ok0 HokA T _ _ _ _ _ P1 F B (undef_ok lp bm gb ab tb rb SafeB 4448 T _)) as T1 end.
+      pose proof (bind_ok lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms 4448 (or_introl eq_refl) W0 (or_introl eq_refl) KA ka0 HQ RT ok0 HokA T _ _ _ _ _ P1 F B (undef_ok lp bm gb ab tb rb yx SafeB 4448 T _)) as T1 end.
     destruct (IH _ T (RT f l) HE T1 I1 (conj P2 Q) N) as ((I2 & _ & RR) & G).
     assert (FB : forall b lo hi, In (b, lo, hi) (blocks_of_env ge e) -> b <> bm /\ b <> rb).
     { intros b lo hi X. unfold blocks_of_env in X. apply in_map_iff in X as ([x [b0 t0]] & E & X). unfold block_of_binding in E. injection E as -> _ _.

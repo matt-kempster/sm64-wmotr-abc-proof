@@ -5,6 +5,7 @@ From Coq Require Import ZArith List Bool String.
 From compcert Require Import Memdata Coqlib Maps Integers AST Ctypes Cop Clight Ctypesdefs.
 From SM64.Generated Require camera mario mario_step interaction level_update mario_actions_moving.
 From SM64.Proofs.WMotRRequiresA Require LsContract ObjTable NoAActions ParticleBits FrameSplit.
+From SM64.Proofs.WMotRRequiresA Require Import AnimData.
 From SM64.Proofs Require CensusV2 SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require Unwired.DryProbe.
 Import ListNotations.
@@ -22,15 +23,20 @@ Inductive av :=
   | AG             (* gMarioState *)
   | AN             (* no pointer *)
   | AD             (* a number without the bits WAT *)
-  | AS             (* a block of SafeB *)
+  | AS             (* a block of SafeB, not sTerrainSounds *)
+  | AO             (* AS, and neither the area's block nor sMarioCamState (the object pool, a body state, a camera state) *)
+  | AE (z : Z)     (* what m->area points to, byte z *)
+  | AF (z : Z)     (* what gMarioAnimsBuf.bufTarget points to, byte z *)
+  | AU             (* a block of SafeB *)
   | AQ             (* an audio block (LsContract.ls_ids) *)
   | AI (x : ident) (* what global x holds: a block of SafeB if x is one *)
   | AH             (* none of: Mario's state, gMarioState, gMarioAnimsBuf, gGlobalTimer, an audio block, a block of SafeB *)
   | AX             (* AS or AH *)
   | AT.            (* anything *)
-Definition aveq (a b : av) : bool := match a, b with AP z, AP y | AB z, AB y => z =? y | AI x, AI y => Pos.eqb x y | AQ, AQ | AG, AG | AN, AN | AD, AD | AS, AS | AH, AH | AX, AX | AT, AT => true | _, _ => false end.
-Definition le_av (a b : av) : bool := aveq a b || match a, b with _, AT => true | AD, _ => true | AN, _ => true | (AS | AH), AX => true | _, _ => false end && negb (aveq b AD).
-Definition jn (a b : av) : av := if le_av a b then b else if le_av b a then a else match a, b with AS, AH | AH, AS => AX | _, _ => AT end.
+Definition aveq (a b : av) : bool := match a, b with AP z, AP y | AB z, AB y | AE z, AE y | AF z, AF y => z =? y | AI x, AI y => Pos.eqb x y | AQ, AQ | AG, AG | AN, AN | AD, AD | AS, AS | AO, AO | AU, AU | AH, AH | AX, AX | AT, AT => true | _, _ => false end.
+Definition le_av (a b : av) : bool := aveq a b || match a, b with _, AT => true | AD, _ => true | AN, _ => true | (AS | AO | AE _ | AF _ | AH), AX => true | (AO | AE _ | AF _), AS => true | (AS | AO | AE _ | AF _), AU => true | _, _ => false end && negb (aveq b AD).
+Definition dn (a : av) : av := match a with AO | AE _ | AF _ => AS | _ => a end.
+Definition jn (a b : av) : av := if le_av a b then b else if le_av b a then a else match dn a, dn b with AS, AS => AS | AS, AU | AU, AS | AU, AU => AU | AS, AH | AH, AS => AX | _, _ => AT end.
 Definition tenv := PTree.t av.
 Definition gt (T : tenv) x := match T ! x with Some a => a | None => AN end.
 Definition SROOTS : list Z := [120;124;128;132;136;144;148;152].   (* CensusV2.chase_root_fields *)
@@ -41,7 +47,7 @@ Definition gcls (x : ident) : av :=
   if Pos.eqb x mario._gMarioState then AG else if Pos.eqb x level_update._gMarioStates then AP 0 else if Pos.eqb x mario._gMarioAnimsBuf then AB 0 else if Pos.eqb x interaction._gGlobalTimer then AT else if Pos.eqb x mario._sTerrainSounds then AT
   else match STAB ! x with Some a => a | None => AX end.
 Definition is32 (t : type) : bool := match t with Tint I32 _ _ => true | _ => false end.
-Definition blk (a : av) : av := match a with AP _ | AG | AB _ => AT | AD => AN | _ => a end.   (* after pointer arithmetic *)
+Definition blk (a : av) : av := match a with AP _ | AG | AB _ => AT | AE _ | AF _ => AS | AD => AN | _ => a end.   (* after pointer arithmetic *)
 Definition small (t : type) : bool := match t with Tint I8 _ _ | Tint I16 _ _ | Tfloat _ _ | Tlong _ _ => true | _ => false end.
 Definition asty (t : type) (a : av) : av := if small t then AN else match a with AD => AN | _ => a end.   (* after a cast to t *)
 Definition weak (a : av) : av := match a with AD => AN | _ => a end.
@@ -50,15 +56,17 @@ Definition psz (t : type) : option Z := match t with Tpointer t' _ | Tarray t' _
 Definition loadc (t : type) (a : av) : av :=
   match access_mode t with
   | By_value Mint32 => match a with
-      | AG => AP 0 | AS => AS
-      | AP z => if z =? 8 then AD else if existsb (Z.eqb z) SROOTS then AS else if z =? 160 then AB 0 else AT
-      | AB z => if z =? 8 then AS else AT
+      | AG => AP 0 | AS | AO | AU | AF _ => AU
+      | AE z => if z =? 36 then AS else AU
+      | AP z => if z =? 8 then AD else if z =? 144 then AE 0 else if existsb (Z.eqb z) SROOTS then AO else if z =? 160 then AB 0 else AT
+      | AB z => if z =? 8 then AF 0 else AT
       | _ => AT end
   | By_value _ | By_nothing => AN
   | By_reference | By_copy => a end.
 Definition dryn (n : Z) : bool := Z.land n 4448 =? 0.
 
-Definition glc (x : ident) (A a : av) : av := match A with AX => match a with AT => AI x | _ => a end | _ => a end.
+(* sMarioCamState points to gPlayerCameraState (FfWorld.cam_pins) *)
+Definition glc (x : ident) (A a : av) : av := match A with AX => match a with AT => AI x | _ => a end | AS => if Pos.eqb x camera._sMarioCamState then match a with AU => AS | _ => a end else a | _ => a end.
 
 (* (class of the address, class of the value) *)
 Fixpoint ax (L : list ident) (T : tenv) (e : expr) : av * av :=
@@ -85,13 +93,15 @@ Fixpoint ax (L : list ident) (T : tenv) (e : expr) : av * av :=
       let A := match snd (ax L T a) with
         | AP z => match d with Some d => AP (z + d) | None => AT end
         | AB z => match d with Some d => AB (z + d) | None => AT end
+        | AE z => match d with Some d => AE (z + d) | None => AS end
+        | AF z => match d with Some d => AF (z + d) | None => AS end
         | AG => AT | AN | AD => AT | A => A end in (A, loadc t A)
   end.
 Definition ae L T e := snd (ax L T e).
 Definition al L T e := fst (ax L T e).
 
 (* NULL passed for a pointer counts as a pointer to SafeB *)
-Definition wid (t : type) (a : av) : av := match t, a with Tpointer _ _, (AN | AD) => AS | _, _ => a end.
+Definition wid (t : type) (a : av) : av := match t, a with Tpointer _ _, (AN | AD) => AO | _, _ => a end.
 Definition isfun (t : type) : bool := match t with Tfunction _ _ _ => true | _ => false end.
 (* an indirect call: by its type, the functions of that type (every unit) *)
 Definition ofty (t : type) : list ident := nodup Pos.eq_dec (flat_map (fun M => flat_map (fun x => match snd x with Gfun fd => if type_eq (type_of_fundef fd) t then [fst x] else [] | _ => [] end) (PTree.elements M)) maps).
@@ -123,7 +133,9 @@ Definition infer (f : function) (l : list av) : tenv :=
   let T0 := fold_left (fun T x => PTree.set (fst (fst x)) (snd x) T) (combine (fn_params f) l) (PTree.empty _) in
   D.iter 4 (fun T => tstep (map fst (fn_vars f)) T (fn_body f) T0) T0.
 Definition szc t := match access_mode t with By_value c => size_chunk c | _ => 1000 end.
-Definition safe (a : av) := match a with AN | AD | AS => true | _ => false end.
+Definition safe (a : av) := match a with AN | AD | AS | AO | AE _ | AF _ => true | _ => false end.
+Definition safeU (a : av) := match a with AU => true | _ => safe a end.
+Definition rootv (a : av) := match a with AN | AD | AO => true | _ => false end.
 Definition W0 : list (Z * Z) := [(8,4);(20,4);(104,4);(112,4);(118,2);(160,4)].
 Definition W1 : list (Z * Z) := [(8,4);(118,2);(160,4)].   (* inside a step *)
 Definition npc (a : av) := match a with AN | AD => true | _ => false end.
@@ -132,17 +144,19 @@ Definition store_ok (L : list ident) (T : tenv) (l r : expr) : bool :=
   match access_mode (typeof l) with By_value _ =>
   match al L T l with
   | AH => true
-  | AS => safe (asty (typeof l) (ae L T r))
+  | AS | AE _ => safe (asty (typeof l) (ae L T r))
+  | AO => safeU (asty (typeof l) (ae L T r))
+  | AF z => (0 <=? z) && (z + szc (typeof l) <=? BUFSZ) && safeU (asty (typeof l) (ae L T r))
   | AX => safe (asty (typeof l) (ae L T r)) || same L l (asty (typeof l) (ae L T r))
   | AQ => npc (asty (typeof l) (ae L T r))
   | AP z => let n := szc (typeof l) in
      if z =? 8 then is32 (typeof l) && is32 (typeof r) && match ae L T r with AD => true | _ => false end
      else forallb (fun w => (z + n <=? fst w) || (fst w + snd w <=? z)) W
-       && (negb (existsb (Z.eqb z) SROOTS) || safe (asty (typeof l) (ae L T r)))
+       && (negb (existsb (Z.eqb z) SROOTS) || negb (z =? 144) && rootv (asty (typeof l) (ae L T r)))
        && forallb (fun w => (z =? w) || (z + n <=? w) || (w + 4 <=? z)) SROOTS && (0 <=? z) && (z + n <=? 200)
   | AB z => let n := szc (typeof l) in (0 <=? z) && ((z + n <=? 8) || (12 <=? z)) && (z + n <=? 200)
   | _ => false end | _ => false end.
-Definition avs (a : av) : string := match a with AP _ => "M" | AB _ => "B" | AG => "G" | AN => "n" | AD => "d" | AS => "S" | AH => "H" | AQ => "Q" | AI _ => "I" | AX => "X" | AT => "T" end.
+Definition avs (a : av) : string := match a with AP _ => "M" | AB _ => "B" | AG => "G" | AN => "n" | AD => "d" | AS => "S" | AO => "O" | AU => "U" | AE _ => "E" | AF _ => "F" | AH => "H" | AQ => "Q" | AI _ => "I" | AX => "X" | AT => "T" end.
 Record res := R { pb : list string; cl : list (ident * list av) }.
 Definition app r1 r2 := R (pb r1 ++ pb r2) (cl r1 ++ cl r2).
 Definition chkb (b : bool) (s : string) := if b then [] else [s].
@@ -195,11 +209,12 @@ Definition SP : list ident := map ident_of_string ["vec3f_set"; "vec3s_set"; "ve
 (* the class of a result, checked at each Sreturn; AT for what is not checked *)
 Definition RAT : list ident := SP ++ map ident_of_string ["save_file_get_flags"; "set_mario_action_cutscene"; "set_mario_action_submerged"; "set_mario_action_airborne"; "set_mario_action_moving"; "approach_s32";
   "area_get_warp_node"; "resolve_and_return_wall_collisions"; "determine_knockback_action"; "take_damage_from_interact_object"; "update_and_return_cap_flags"; "common_landing_cancels"]%string.
+Definition RAU : list ident := map ident_of_string ["virtual_to_segmented"; "find_ceil_from_list"; "find_floor_from_list"]%string.
 Definition RET (f : ident) (l : list av) : av := if memi f RAT then AT else if Pos.eqb f (ident_of_string "segmented_to_virtual") then hd AT l else
-  match fbody f with Some fd => match fn_return fd with Tint _ _ _ => AN | Tpointer _ _ => AS | _ => AT end | None => AT end.
+  match fbody f with Some fd => match fn_return fd with Tint _ _ _ => AN | Tpointer _ _ => if memi f RAU then AU else AS | _ => AT end | None => AT end.
 Definition HI := nodup Pos.eq_dec (flat_map (fun d => match d with Init_addrof f _ => [f] | _ => [] end) (gvar_init interaction.v_sInteractionHandlers)).
 
-Definition cHI := map (fun h => (h, [AP 0; AN; AS])) HI.
+Definition cHI := map (fun h => (h, [AP 0; AN; AO])) HI.
 Definition cHS := map (fun h => (h, [AP 0])) D.HS.
 
 (* a run makes at most this many calls of ONE *)

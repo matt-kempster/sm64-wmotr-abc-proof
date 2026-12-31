@@ -102,19 +102,20 @@ Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
 Notation ge := (lp_ge lp).
 Variables bm gb ab tb rb : block.
+Variable yx : xblk.
 Variable SafeB : block -> Prop.
 Hypothesis Sbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
 Hypothesis Sgb : Genv.find_symbol ge mario._gMarioState = Some gb.
 Hypothesis Sab : Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab.
 Hypothesis Stb : Genv.find_symbol ge interaction._gGlobalTimer = Some tb.
 Hypothesis Srb : Genv.find_symbol ge mario._sTerrainSounds = Some rb.
-Hypothesis Hrb : forall b, SafeB b -> b <> rb.   (* open: SafeB_syms_ok does not say it *)
+Hypothesis Hrb : Xok ge SafeB rb yx.
 Hypothesis Hsyms : SafeB_syms_ok lp SafeB.
 Hypothesis HQ : forall b, SafeB b -> ~ QB lp b.
 Notation evf := (eval_funcall function_entry2 ge).
-Notation Iv := (DryActSound.Iv lp bm gb ab tb rb SafeB).
-Notation vc := (DryActSound.vc lp bm gb ab tb rb SafeB).
-Notation FG := (DryActSound.FG lp bm gb ab tb rb SafeB).
+Notation Iv := (DryActSound.Iv lp bm gb ab tb rb yx SafeB).
+Notation vc := (DryActSound.vc lp bm gb ab tb rb yx SafeB).
+Notation FG := (DryActSound.FG lp bm gb ab tb rb yx SafeB).
 Notation KA := (DryActOne.KA bm rb).
 Notation KB := (DryActOne.KB bm rb).
 Notation KX := (DryActOne.KX bm).
@@ -139,7 +140,7 @@ Lemma leaf_fg : forall mk W K L f l, mk = 4448 \/ mk = 0 -> W = W0 \/ W = W1 -> 
 Proof using All.
   intros mk W K L f l A B C D E M N fd R. refine (leaves mk W K A B C f l _ fd R). apply filter_In. split; [ exact (D _ E) | ]. cbn [fst]. rewrite M. destruct (Pos.eqb_spec f SPWN); [ contradiction | reflexivity ].
 Qed.
-Lemma hok_g : forall W K L, W = W0 \/ W = W1 -> Kst W K -> forallb (good_c W L) L = true -> incl L (BCL ++ RCL) -> DryActStep.HoksW lp bm gb ab tb rb SafeB RET W K (fun c => In c L).
+Lemma hok_g : forall W K L, W = W0 \/ W = W1 -> Kst W K -> forallb (good_c W L) L = true -> incl L (BCL ++ RCL) -> DryActStep.HoksW lp bm gb ab tb rb yx SafeB RET W K (fun c => In c L).
 Proof using All.
   intros W K L A B C D f l I0 fd R. pose proof (fa _ _ _ _ C I0) as G. destruct (memi f LV) eqn:M.
   - right. refine (leaf_fg 4448 W K L f l (or_introl eq_refl) A B (fun x Hx => in_or_app _ _ _ (or_intror (D x Hx))) I0 M _ fd R).
@@ -150,12 +151,12 @@ Definition hokB := hok_g W1 KB BCL (or_intror eq_refl) (DryActOne.kb1 bm rb) bcl
 Definition hokR v x := hok_g W0 (KR v x) RCL (or_introl eq_refl) (DryActStep.kr0 bm rb v x) rcl_ok (fun x H => in_or_app _ _ _ (or_intror H)).
 
 (* the two steps; inside them the quarter steps and check_ledge_grab are covered by the check of mode B *)
-Lemma step_fg : forall f l, In (f, l) ACL -> memi f STEPS = true -> forall fd, resolves lp f fd -> DryActOne.FG1 lp bm gb ab tb rb SafeB RET f l fd.
+Lemma step_fg : forall f l, In (f, l) ACL -> memi f STEPS = true -> forall fd, resolves lp f fd -> DryActOne.FG1 lp bm gb ab tb rb yx SafeB RET f l fd.
 Proof using All.
   intros f l I0 M fd R. pose proof (fa _ _ _ _ st_args I0) as A. cbn [fst snd] in A. rewrite M in A. cbn [negb orb] in A.
-  assert (G : forall fn a Rs, shape (fn_body fn) Rs -> stepc fn a Rs = true -> RET f a = AN -> DryActOne.FG1 lp bm gb ab tb rb SafeB RET f a (Internal fn)).
+  assert (G : forall fn a Rs, shape (fn_body fn) Rs -> stepc fn a Rs = true -> RET f a = AN -> DryActOne.FG1 lp bm gb ab tb rb yx SafeB RET f a (Internal fn)).
   { intros fn a Rs Sh C E. unfold stepc in C. apply andb_prop in C as (C & C5). apply andb_prop in C as (C & C4). apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2).
-    refine (step_ok lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c BCL) (fun c => In c RCL) hokB hokR f fn Rs Sh a _ _ _); rewrite E.
+    refine (step_ok lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c BCL) (fun c => In c RCL) hokB hokR f fn Rs Sh a _ _ _); rewrite E.
     - destruct (pb (ckf W1 RET fn a AN)); [ reflexivity | discriminate C1 ].
     - intros c Hc. exact (inl_t _ _ (fa _ _ _ _ C2 Hc)).
     - split; [ exact (aveq_t _ _ C3) | ]. split; [ unfold ckR in C4; destruct (pb (ck W0 RET AN (map fst (fn_vars fn)) (infer RET fn a) Rs)); [ reflexivity | discriminate C4 ] | intros c Hc; exact (inl_t _ _ (fa _ _ _ _ C5 Hc)) ]. }
@@ -166,7 +167,7 @@ Proof using All.
 Qed.
 Lemma one_stp : forall f, memi f STEPS = true -> memi f ONES = true.
 Proof. intros f M. exact (fa _ _ _ _ (proj1 st_ones) (DryActSound.memi_in f STEPS M)). Qed.
-Lemma hok0 : forall mk K, (mk = 4448 /\ K = KA) \/ (mk = 0 /\ exists x, K = KX x) -> DryActOne.Hoks lp bm gb ab tb rb SafeB RET (fun c => In c ACL) ONES mk K.
+Lemma hok0 : forall mk K, (mk = 4448 /\ K = KA) \/ (mk = 0 /\ exists x, K = KX x) -> DryActOne.Hoks lp bm gb ab tb rb yx SafeB RET (fun c => In c ACL) ONES mk K.
 Proof using All.
   intros mk K Mo f l (I0 & N1) fd R. cbn [fst] in N1. pose proof (fa _ _ _ _ acl_ok I0) as G. cbn [fst] in G.
   destruct (memi f STEPS) eqn:MS; [ rewrite (one_stp f MS) in N1; discriminate N1 | ]. cbn [orb] in G. destruct (memi f LV) eqn:M.
@@ -179,7 +180,7 @@ Proof using All.
     pose proof (fa _ _ _ _ one_free I0) as Z. unfold ck1 in Z. cbn [fst snd] in Z. rewrite N1, M, Fb in Z. cbn [orb] in Z. apply negb_true_iff. exact (fa _ _ _ _ Z Hc).
 Qed.
 Lemma hok1 : forall f l, In (f, l) ACL -> memi f ONES = true -> forall fd, resolves lp f fd ->
-  (exists fn, fd = Internal fn /\ pb (ckf W0 RET fn l (RET f l)) = [] /\ (cnt ONES (fn_body fn) <= 1)%nat /\ forall c, In c (cl (ckf W0 RET fn l (RET f l))) -> In c ACL) \/ DryActOne.FG1 lp bm gb ab tb rb SafeB RET f l fd.
+  (exists fn, fd = Internal fn /\ pb (ckf W0 RET fn l (RET f l)) = [] /\ (cnt ONES (fn_body fn) <= 1)%nat /\ forall c, In c (cl (ckf W0 RET fn l (RET f l))) -> In c ACL) \/ DryActOne.FG1 lp bm gb ab tb rb yx SafeB RET f l fd.
 Proof using All.
   intros f l I0 M1 fd R. destruct (memi f STEPS) eqn:MS; [ right; exact (step_fg f l I0 MS fd R) | left ].
   pose proof (fa _ _ _ _ one_cnt (DryActSound.memi_in f ONES M1)) as Z. cbv beta in Z. rewrite MS in Z. cbn [orb] in Z. apply andb_prop in Z as (Z & M). apply negb_true_iff in M. apply Nat.leb_le in Z.
@@ -192,8 +193,8 @@ Proof using All.
   assert (IA : In (h, [AP 0]) ACL) by exact (inl_t _ _ (fa _ _ _ _ (proj2 st_ones) (in_map (fun h => (h, [AP 0])) _ _ Hh))).
   assert (F : forall mk, Forall2 (vc mk) [AP 0] [Vptr bm Ptrofs.zero]) by (intros mk; constructor; [ apply ptr_vc; split; reflexivity | constructor ]).
   destruct (memi h ONES) eqn:M.
-  - destruct (proj2 (run1 lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c ACL) ONES (hok0 4448 KA (or_introl (conj eq_refl eq_refl)))
+  - destruct (proj2 (run1 lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c ACL) ONES (hok0 4448 KA (or_introl (conj eq_refl eq_refl)))
       (fun x => hok0 0 (KX x) (or_intror (conj eq_refl (ex_intro _ x eq_refl)))) ind_free hok1) _ _ _ _ _ _ Ev h [AP 0] IA M R (F 4448) I0) as (_ & G). exact (proj1 (G Gm)).
-  - exact (proj1 (proj2 (runA lp H12 bm gb ab tb rb SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c ACL) ONES (hok0 4448 KA (or_introl (conj eq_refl eq_refl)))) _ _ _ _ _ _ Ev h [AP 0] (conj IA M) R (F 4448) I0)).
+  - exact (proj1 (proj2 (runA lp H12 bm gb ab tb rb yx SafeB Sbm Sgb Sab Stb Srb Hrb Hsyms HQ RET (fun c => In c ACL) ONES (hok0 4448 KA (or_introl (conj eq_refl eq_refl)))) _ _ _ _ _ _ Ev h [AP 0] (conj IA M) R (F 4448) I0)).
 Qed.
 End S.
