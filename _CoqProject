@@ -588,6 +588,7 @@ proofs/WMotRRequiresA/Unwired/BoxSpawnNv.v
 proofs/WMotRRequiresA/Unwired/BoxRows.v
 proofs/WMotRRequiresA/Unwired/BoxMdl.v
 proofs/WMotRRequiresA/Unwired/BoxModel.v
+proofs/WMotRRequiresA/Unwired/BoxKid.v
 proofs/WMotRRequiresA/Unwired/BoxSpawnRow.v
 proofs/WMotRRequiresA/Unwired/LidHole.v
 proofs/WMotRRequiresA/Unwired/LidLoop.v
