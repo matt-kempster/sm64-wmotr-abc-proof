@@ -101,6 +101,8 @@ From Coq Require Import List. Import ListNotations.
 From SM64.Generated Require mario level_update object_list_processor.
 From SM64.Proofs Require Import ReachableRun RealFrameLinked LinkedTwelve SpawnInit MWFReal.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
+From SM64.Proofs Require Import AGates.
+From SM64.Proofs Require NoAImpliesNoFlyTwelve.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
   ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue TurnRow LidDone.
@@ -173,3 +175,21 @@ Section NoAImpliesNoFlyFrame.
                     init m1 is m Hok Hphi Hst How Hh He HA Hr))).
   Qed.
 End NoAImpliesNoFlyFrame.
+
+(* GOAL 1 for Mario's code alone (repeated execute_mario_action, no level named): NoAImpliesNoFlyTwelve's
+   theorem at the defined pointer set, so SafeB is not left to the reader *)
+Theorem noA_never_flying_mario_linked12 :
+  forall lp, linked12 lp -> forall (bm bc : block) (heap : block -> Prop), SafeSet.heap_ok lp heap ->
+    Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
+    Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc ->
+    FpuFloor.sqrtf_spec -> AudioInv.ls_frame_ai lp -> OsDmaFloor.os_dma_floor ->
+    forall (init : mem) (is : list mem) (m : mem),
+      mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero (SafeSet.safe_set lp heap)) init ->
+      Forall (fun i => a_pressed_real bm i = false) is ->
+      reachable mem mem (step_real lp) init is m ->
+      ~ mem_flying_lp bm m.
+Proof.
+  intros lp H12 bm bc heap Hh Hbm Hbc Hq Hls Hd.
+  apply NoAImpliesNoFlyTwelve.noA_no_spawn_never_flying_linked12;
+    first [ assumption | reflexivity | exact (SafeSet.safe_set_ok lp heap Hh) ].
+Qed.
