@@ -83,10 +83,9 @@ Proof.
   destruct (ld32 m la _); [ exact (ring_from_rng _ _ _ _ _ _ _ _ E k Hk) | discriminate E ].
 Qed.
 
-Lemma free_rng : forall m pool fl fs, free_list m pool fl = Some fs -> forall k, In k fs -> 0 <= k < NSLOT.
+Lemma free_from_rng : forall m pool n cur l, free_from m pool cur n = Some l -> forall k, In k l -> 0 <= k < NSLOT.
 Proof.
-  intros m pool fl fs. unfold free_list. destruct (ld32 m fl O_NEXT) as [v|]; [ | discriminate ].
-  revert v fs. induction WFUEL as [| n IH]; intros cur l H k Hk; cbn [free_from] in H; [ discriminate H | ].
+  intros m pool n. induction n as [| n IH]; intros cur l H k Hk; cbn [free_from] in H; [ discriminate H | ].
   destruct (veqb cur Vnullptr); [ injection H as <-; destruct Hk | ]. destruct cur as [| | | | | b o]; try discriminate H.
   destruct (eq_block b pool); [ | discriminate H ].
   destruct (slot_of (Ptrofs.unsigned o)) as [j|] eqn:E; [ | discriminate H ].
@@ -94,6 +93,8 @@ Proof.
   destruct (free_from m pool nx n) eqn:F; [ | discriminate H ].
   injection H as <-. destruct Hk as [<- | Hk]; [ exact (proj2 (slot_of_eq _ _ E)) | exact (IH _ _ F k Hk) ].
 Qed.
+Lemma free_rng : forall m pool fl fs, free_list m pool fl = Some fs -> forall k, In k fs -> 0 <= k < NSLOT.
+Proof. intros m pool fl fs. unfold free_list. destruct (ld32 m fl O_NEXT); [ apply free_from_rng | discriminate ]. Qed.
 
 Lemma in_nth_concat : forall (rs : list (list Z)) i k, In k (nth i rs []) -> In k (concat rs).
 Proof.
@@ -104,7 +105,7 @@ Qed.
 
 Local Ltac sl := unfold OSZ, O_NEXT, O_PREV, O_FLAGS, O_CMD, O_BHV, O_SIDX, O_STK, O_ACTION, O_HSCOUNT, O_BP2, O_BPARAMS, O_COLL,
   O_TIMER, O_PREVACT, O_HOMEX, O_HOMEY, O_HOMEZ, O_RTYPE, O_RINFO, G_PREV, G_NEXT, G_PAR, O_PARENT, O_NCOLL, O_COLLS, O_INTSTAT,
-  O_OFLAGS, O_SCALEY, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF, HITBOX_H_OFF, RAW_OFF in *; cbn [size_chunk]; lia.
+  O_OFLAGS, O_SCALEY, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF, HITBOX_H_OFF, RAW_OFF; cbn [size_chunk]; lia.
 
 Lemma vm_tab_depth : forallb (fun st => (List.length (BhvVM.v_k st) <=? 8)%nat) BhvVM.vm_tab = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -151,36 +152,45 @@ Proof. intros b H z. unfold ld32. rewrite !CM.load_eq. apply H. Qed.
 Lemma ld32_head : forall k off, 0 <= k < NSLOT -> 0 <= off -> off + 4 <= 104 -> ld32 m' pool (k * OSZ + off) = ld32 m pool (k * OSZ + off).
 Proof. intros k off Hk H1 H2. unfold ld32. rewrite !CM.load_eq. exact (re_head _ _ _ _ R k Mint32 off Hk H1 H2). Qed.
 
-Lemma rings_same : forall la, (forall z, ld32 m' la z = ld32 m la z) -> rings m' pool la = rings m pool la.
+Lemma ring_from_same : forall hb, (forall z, ld32 m' hb z = ld32 m hb z) ->
+  forall n ho prev cur, ring_from m' pool hb ho prev cur n = ring_from m pool hb ho prev cur n.
 Proof.
-  intros la Kl. unfold rings. f_equal. apply map_ext. intros i. unfold ring_i. rewrite Kl.
-  destruct (ld32 m la _) as [v|]; [ | reflexivity ].
-  generalize (Vptr la (Ptrofs.repr (Z.of_nat i * NODESZ))) as prev. revert v. generalize (Z.of_nat i * NODESZ) as ho.
-  intros ho. induction WFUEL as [| n IH]; intros cur prev; cbn [ring_from]; [ reflexivity | ].
+  intros hb Kl n. induction n as [| n IH]; intros ho prev cur; cbn [ring_from]; [ reflexivity | ].
   destruct cur as [| | | | | b o]; try reflexivity.
-  destruct (eq_block b la && Z.eqb (Ptrofs.unsigned o) ho); [ rewrite Kl; reflexivity | ].
+  destruct (eq_block b hb && Z.eqb (Ptrofs.unsigned o) ho); [ rewrite Kl; reflexivity | ].
   destruct (eq_block b pool); [ | reflexivity ].
   destruct (slot_of (Ptrofs.unsigned o)) as [k|] eqn:E; [ | reflexivity ].
-  destruct (slot_of_eq _ _ E) as (Eo & Hk). rewrite Eo, !(ld32_head k) by (try exact Hk; sl).
-  destruct (ld32 m pool (k * OSZ + O_PREV)); [ | reflexivity ].
-  destruct (ld32 m pool (k * OSZ + O_NEXT)); [ | reflexivity ].
-  destruct (veqb v prev); [ rewrite IH; reflexivity | reflexivity ].
+  destruct (slot_of_eq _ _ E) as (Eo & Hk). rewrite Eo.
+  rewrite (ld32_head k O_PREV Hk) by sl. rewrite (ld32_head k O_NEXT Hk) by sl.
+  destruct (ld32 m pool (k * OSZ + O_PREV)) as [p|]; [ | reflexivity ].
+  destruct (ld32 m pool (k * OSZ + O_NEXT)) as [nx|]; [ | reflexivity ].
+  destruct (veqb p prev); [ rewrite IH; reflexivity | reflexivity ].
 Qed.
-Lemma free_same : forall fl, (forall z, ld32 m' fl z = ld32 m fl z) -> free_list m' pool fl = free_list m pool fl.
+Lemma rings_same : forall la, (forall z, ld32 m' la z = ld32 m la z) -> rings m' pool la = rings m pool la.
 Proof.
-  intros fl Kl. unfold free_list. rewrite Kl. destruct (ld32 m fl O_NEXT) as [v|]; [ | reflexivity ].
-  revert v. induction WFUEL as [| n IH]; intros cur; cbn [free_from]; [ reflexivity | ].
+  intros la Kl. unfold rings.
+  assert (E : map (ring_i m' pool la) (seq 0 NLIST) = map (ring_i m pool la) (seq 0 NLIST)).
+  { apply map_ext. intros i. unfold ring_i. rewrite Kl. destruct (ld32 m la (Z.of_nat i * NODESZ + O_NEXT)); [ | reflexivity ].
+    apply ring_from_same. exact Kl. }
+  rewrite E. reflexivity.
+Qed.
+Lemma free_from_same : forall n cur, free_from m' pool cur n = free_from m pool cur n.
+Proof.
+  intros n. induction n as [| n IH]; intros cur; cbn [free_from]; [ reflexivity | ].
   destruct (veqb cur Vnullptr); [ reflexivity | ]. destruct cur as [| | | | | b o]; try reflexivity.
   destruct (eq_block b pool); [ | reflexivity ].
   destruct (slot_of (Ptrofs.unsigned o)) as [k|] eqn:E; [ | reflexivity ].
-  destruct (slot_of_eq _ _ E) as (Eo & Hk). rewrite Eo, (ld32_head k) by (try exact Hk; sl).
+  destruct (slot_of_eq _ _ E) as (Eo & Hk). rewrite Eo, (ld32_head k O_NEXT Hk) by sl.
   destruct (ld32 m pool (k * OSZ + O_NEXT)); [ rewrite IH; reflexivity | reflexivity ].
 Qed.
+Lemma free_same : forall fl, (forall z, ld32 m' fl z = ld32 m fl z) -> free_list m' pool fl = free_list m pool fl.
+Proof. intros fl Kl. unfold free_list. rewrite Kl. destruct (ld32 m fl O_NEXT); [ apply free_from_same | reflexivity ]. Qed.
 
 Section SLOT.
 Variable k : Z.
 Hypothesis Hk : In k (concat rs).
-Let S := re_list _ _ _ _ R k Hk.
+Lemma S : forall ch off, 0 <= off -> off + size_chunk ch <= OSZ -> Mem.load ch m' pool (k * OSZ + off) = Mem.load ch m pool (k * OSZ + off).
+Proof. exact (re_list _ _ _ _ R k Hk). Qed.
 
 Lemma runs_l : forall id, runs ge pool m' k id = runs ge pool m k id.
 Proof. intros id. unfold runs, ld32. rewrite !CM.load_eq, S by sl. reflexivity. Qed.
@@ -198,8 +208,8 @@ Proof.
   split; [ exists b; rewrite S by sl; exact (conj Hs L1) | split ].
   - rewrite S by sl. exact L2.
   - intros n f Hn. pose proof (F n f Hn) as Fn.
-    assert (Hlt : (n < List.length (BhvVM.v_k st))%nat) by (apply nth_error_Some; congruence).
-    unfold stk_cell in *. rewrite <- Z.add_assoc in *. rewrite S by sl. exact Fn.
+    assert (Hlt : (n < List.length (BhvVM.v_k st))%nat) by (apply nth_error_Some; rewrite Hn; discriminate).
+    unfold stk_cell in Fn |- *. rewrite <- Z.add_assoc in Fn |- *. rewrite S; [ exact Fn | sl | sl ].
 Qed.
 Lemma sp_l : sp_vm ge pool m k -> sp_vm ge pool m' k.
 Proof. intros (st & Hin & Hsp & V). exists st. exact (conj Hin (conj Hsp (vm_l st Hin V))). Qed.
@@ -236,7 +246,7 @@ End SLOT.
 
 Lemma slot_is : forall gmo k j, Mem.load Mint32 m gmo 0 = Some (slot_v pool k) -> 0 <= k < NSLOT ->
   In k (concat rs) -> 0 <= j < NSLOT -> Mem.load Mint32 m gmo 0 = Some (slot_v pool j) -> In j (concat rs).
-Proof. intros gmo k j L Hk Hin Hj L'. rewrite L in L'. rewrite <- (slot_v_inj pool k j Hk Hj ltac:(congruence)). exact Hin. Qed.
+Proof. intros gmo k j L Hk Hin Hj L'. rewrite L in L'. rewrite <- (slot_v_inj pool k j Hk Hj (f_equal (fun o => match o with Some v => v | None => Vundef end) L')). exact Hin. Qed.
 
 Lemma part_same : forall id bp, In id FloorList.part_ids -> Genv.find_symbol ge id = Some bp ->
   forall ch z, Mem.load ch m' bp z = Mem.load ch m bp z.
@@ -336,11 +346,13 @@ Proof.
   intros ge bm m m' Nbm Q0 R0 (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
   pose proof (ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as Cr. pose proof (Q0 pool la gmo rs S1 S2 S5 Cr) as Q.
   pose proof (R0 pool la rs S1 S2 Cr) as R. pose proof (rings_rng m pool la rs Cr) as Rng. specialize (Nbm pool S1).
-  pose proof (sym_same ge pool rs m m' S1 R) as K. pose proof (re_list _ _ _ _ R) as S.
+  assert (K : forall id b, Genv.find_symbol ge id = Some b -> Pos.eqb id object_list_processor._gObjectPool = false ->
+    forall ch z, Mem.load ch m' b z = Mem.load ch m b z) by (intros id b Hs N; exact (sym_same ge pool rs m m' S1 R id b N Hs)).
+  pose proof (re_list _ _ _ _ R) as S.
   assert (Kbm : forall ch z, Mem.load ch m' bm z = Mem.load ch m bm z) by (intros; exact (re_off _ _ _ _ R bm ch z Nbm)).
-  assert (Km := K _ gmo eq_refl S5).
-  assert (Ng : gmo <> pool) by exact (Genv.global_addresses_distinct ge ltac:(discriminate) S5 S1).
-  assert (Er : rings m' pool la = rings m pool la) by exact (rings_same pool rs m m' R la (ld32_same m m' la (K _ la eq_refl S2))).
+  assert (Km := K _ gmo S5 eq_refl).
+  assert (Ng : gmo <> pool) by (eapply (Genv.global_addresses_distinct ge); [ | exact S5 | exact S1 ]; apply Pos.eqb_neq; reflexivity).
+  assert (Er : rings m' pool la = rings m pool la) by exact (rings_same pool rs m m' R la (ld32_same m m' la (K _ la S2 eq_refl))).
   assert (Hm : forall k, 0 <= k < NSLOT -> Mem.load Mint32 m gmo 0 = Some (slot_v pool k) -> In k (concat rs)).
   { destruct (ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (k & Hk & Lg & _). apply in_nth_concat in Hk.
     intros j Hj L. exact (slot_is pool rs m gmo k j Lg (Rng k Hk) Hk Hj L). }
@@ -358,9 +370,9 @@ Proof.
   destruct C as [Cg _ Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
                  Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24 Cpca Cfix].
   constructor.
-  - rewrite (K _ gol eq_refl S4). exact Cg.
+  - rewrite (K _ gol S4 eq_refl). exact Cg.
   - rewrite Er. exact Cr.
-  - rewrite (free_same pool rs m m' R fl (ld32_same m m' fl (K _ fl eq_refl S3))). exact Cf.
+  - rewrite (free_same pool rs m m' R fl (ld32_same m m' fl (K _ fl S3 eq_refl))). exact Cf.
   - exact Cp.
   - intros k Hk. destruct (Z_le_dec 0 k) as [H0 | H0]; [ destruct (Z_lt_dec k NSLOT) as [H1 | H1] | ].
     + rewrite (re_flag _ _ _ _ R k (conj H0 H1)). exact (Cfo k Hk).
@@ -374,13 +386,13 @@ Proof.
   - intros k Hk. destruct (Crd k Hk) as (N & H). split.
     + intros B. exact (N (proj1 (isb_l ge pool rs m m' R k Hk _) B)).
     + intros B. destruct (H (proj1 (isb_l ge pool rs m m' R k Hk _) B)) as (c & Lc & Hc). exists c. rewrite (S k Hk) by sl. exact (conj Lc Hc).
-  - destruct Cdb as (Cd1 & Cd2). split; [ rewrite (K _ sdp eq_refl S6); exact Cd1 | ].
-    apply (dflags_ok_ext ge m m'); [ | exact Cd2 ]. intros b Sb. exact (K _ b eq_refl Sb _ _).
+  - destruct Cdb as (Cd1 & Cd2). split; [ rewrite (K _ sdp S6 eq_refl); exact Cd1 | ].
+    apply (dflags_ok_ext ge m m'); [ | exact Cd2 ]. intros b Sb. exact (K _ b Sb eq_refl _ _).
   - intros z Hz. rewrite Kbm. exact (Cst z Hz).
-  - destruct Co as (b & Sb & L). exists b. split; [ exact Sb | ]. intros j Hj. rewrite (K _ b eq_refl Sb). exact (L j Hj).
+  - destruct Co as (b & Sb & L). exists b. split; [ exact Sb | ]. intros j Hj. rewrite (K _ b Sb eq_refl). exact (L j Hj).
   - intros k Hk. pose proof (in_nth_concat _ _ _ Hk) as Hk'. destruct (Cd12 k Hk) as (id & b & o & Hin & Hs & L).
     exists id, b, o. rewrite (S k Hk') by sl. exact (conj Hin (conj Hs L)).
-  - destruct Cct as (b & Sb & L). exists b. split; [ exact Sb | ]. intros j id Hj. rewrite (K _ b eq_refl Sb). exact (L j id Hj).
+  - destruct Cct as (b & Sb & L). exists b. split; [ exact Sb | ]. intros j id Hj. rewrite (K _ b Sb eq_refl). exact (L j id Hj).
   - intros k Hk. destruct (proj1 (vm_ok_at ge pool m k) (Cvm k Hk)) as (st & Hin & V). apply vm_ok_at. exists st.
     exact (conj Hin (vm_l ge pool rs m m' R k Hk st Hin V)).
   - destruct Csp as (P & no & so & HP & G1 & G2 & G3 & G4 & G5). exists P, no, so. split; [ exact HP | ].
@@ -393,7 +405,7 @@ Proof.
   - destruct Cctr as (a & G & H). exists a. split; [ apply Kc; [ reflexivity | exact G ] | exact H ].
   - destruct Cter as (T1 & T2 & T3 & T4 & T5 & T6).
     assert (Kme : forall id l, Pos.eqb id object_list_processor._gObjectPool = false -> mesh_ok ge id l m -> mesh_ok ge id l m').
-    { intros id l N (b & Hs & L). exists b. split; [ exact Hs | ]. intros j x Hj. rewrite (K id b N Hs). exact (L j x Hj). }
+    { intros id l N (b & Hs & L). exists b. split; [ exact Hs | ]. intros j x Hj. rewrite (K id b Hs N). exact (L j x Hj). }
     split; [ | split; [ | split; [ | split; [ | split; apply Kme; first [ reflexivity | assumption ] ] ] ] ].
     + intros i k Hk. rewrite (sdyn_l ge pool rs m m' R k (in_nth_concat _ _ _ Hk)). exact (T1 i k Hk).
     + intros i k Hi Hk. rewrite !(Rn k (in_nth_concat _ _ _ Hk)). exact (T2 i k Hi Hk).
@@ -410,9 +422,9 @@ Proof.
     destruct Hor as [Hor | (no & Hg & Hin)]; [ left; exact Hor | right; exists no; split; [ apply Kc; [ reflexivity | exact Hg ] | exact Hin ] ].
   - intros bpg Hbpg. destruct (Cgfx bpg Hbpg) as (G1 & G2). split.
     + intros k Hk. rewrite !(re_head _ _ _ _ R k) by (try exact Hk; sl). exact (G1 k Hk).
-    + rewrite !(K _ bpg eq_refl Hbpg). exact G2.
+    + rewrite !(K _ bpg Hbpg eq_refl). exact G2.
   - intros z v Hz L. rewrite Kbm in L. destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
-    exists b, o. split; [ exact E | ]. intros P so G. apply (Hs P so). exact (proj1 (gcell_same ge pool rs m m' S1 R _ _ _ eq_refl) G).
+    exists b, o. split; [ exact E | ]. intros P so G. apply (Hs P so). revert G; apply (gcell_same ge pool rs m m' S1 R); reflexivity.
   - destruct Cpar as (P1 & P2). split.
     + intros k Hk. rewrite (S k Hk) by sl. exact (P1 k Hk).
     + intros k id Hk Hid Hr. rewrite (Rn k Hk) in Hr. rewrite (S k Hk) by sl. exact (P2 k id Hk Hid Hr).
