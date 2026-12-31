@@ -1,5 +1,5 @@
 (* BoxSpawnRow.v -- BoxKeep.act_row 1 and 4 (the box's two spawning actions) from one row per call (BoxRows).                          *)
-From Coq Require Import ZArith Lia List Bool.
+From Coq Require Import ZArith Lia List Bool RIneq.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Clight ClightBigstep Memory Maps Globalenvs.
 From SM64.Generated Require object_list_processor behavior_data behavior_script behavior_actions object_helpers level_update mario surface_load area.
 From SM64.Proofs Require SpawnBodies CensusV2.
@@ -9,7 +9,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRing LidReal ObjStep 
 From SM64.Proofs.WMotRRequiresA Require WpKit SurfLeaves LidHold LidStep LidUpd LidPlace NativeVals SpawnNv BoxUpd BoxAct2 BoxLoop RedRoom NvTab.
 From SM64.Proofs.WMotRRequiresA.Unwired Require TurnWalk BoxTurn BoxPi BoxSplit BoxKeep BoxHole BoxOwn BoxHit BoxSpawnNv BoxRows BoxModel.
 From SM64.Generated Require spawn_sound save_file.
-From SM64.Proofs.WMotRRequiresA Require StoreKeeps PostKeep CannonKeep StepFree BoxSpawn ObjKit ObjRows PollKeep.
+From SM64.Proofs.WMotRRequiresA Require ChildLow StoreKeeps PostKeep CannonKeep StepFree BoxSpawn ObjKit ObjRows PollKeep.
 From SM64.Proofs Require Interp.CMem.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -19,6 +19,17 @@ Module OW := ObjWorld.
 Module BA := behavior_actions.
 Module OH := object_helpers.
 Import SurfXf.
+(* every box of the course stands above -8000 *)
+Lemma box_y8 : forall x y z, In (x, y, z) OW.box_xyz -> -8000 <= y.
+Proof. intros x y z I. vm_compute in I. repeat (destruct I as [E | I]; [ injection E as <- <- <-; lia | ]). destruct I. Qed.
+Lemma box_low : forall x y z a t m pool oo, a <> 3 -> In (x, y, z) OW.box_xyz -> LidPlace.cl m pool (oo + 164) (y - 8 * LidPlace.by_n a t) (y + 30 * LidPlace.by_n a t) ->
+  exists f, Mem.load Mfloat32 m pool (oo + 164) = Some (Vsingle f) /\ OW.low_ok OW.H1SP f = true.
+Proof.
+  intros x y z a t m pool oo N I (f & L & F & Lo & _). exists f. split; [ exact L | ]. pose proof (box_y8 _ _ _ I) as Y.
+  assert (B : LidPlace.by_n a t <= 8) by (unfold LidPlace.by_n; rewrite (proj2 (Z.eqb_neq a 3) N); destruct ((a <=? 1) || (a =? 2) && negb (t =? 0)); lia).
+  unfold OW.low_ok, OW.sink_lo. rewrite Pos.eqb_refl. apply ChildLow.ge_low; [ exact F | lia | ].
+  apply (Rle_trans _ _ _ (IZR_le (-8191) (y - 8 * LidPlace.by_n a t) ltac:(lia)) Lo).
+Qed.
 Section S.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -122,7 +133,8 @@ Proof using All.
   set (oo := k0 * OW.OSZ). pose proof CT as CT'. destruct CT' as [c_p c_l c_co c_cc c_f c_b c_gl c_bb c_Gl c_np c_sp c_na c_sa c_dp c_ly c_k c_r c_i c_v c_pv c_xyz (_ & c_t)].
   assert (BXx : BX bco bcc k0 m0 st0 rs) by (clear R1 R3 R4 R5 R6; constructor; first [ assumption | exact (ex_intro _ st0 (conj eq_refl I0)) ]).
   assert (Ha5 : 0 <= a <= 5) by lia. pose proof J0 as J.
-  pose proof HPI as (P & _). destruct P as [Q1 _ _ Q4 (_ & _ & TB & _ & _) [A1 A2 A3 A4 _] _].
+  pose proof HPI as (P & _). destruct P as [Q1 _ _ Q4 (_ & _ & TB & _ & _) [A1 A2 A3 A4 _] [_ _ _ _ Cy _ _ _]].
+  assert (Yb : exists fy, Mem.load Mfloat32 m pool (oo + 164) = Some (Vsingle fy) /\ OW.low_ok OW.H1SP fy = true) by exact (box_low x y z a t0 m pool oo ltac:(lia) c_xyz Cy).
   pose proof (SlotUpd.bw_o _ _ _ _ _ Q4) as Lc.
   assert (Hoo : 0 <= oo /\ oo + 608 <= 4294967295) by (unfold oo, OW.OSZ, OW.NSLOT in *; lia).
   assert (Nbp : bco <> pool) by (intros ->; pose proof (Genv.genv_vars_inj G _ _ Hp c_co) as Q; vm_compute in Q; discriminate Q).
@@ -172,13 +184,16 @@ Proof using All.
     + intros ma i t3 mb vr3 Ja E3. refine (up _ _ R1 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists i, rb. exact (conj eq_refl Srb).
     + intros ma v1 t3 mb vr3 Ja E3. refine (up _ _ (BoxModel.model_ok lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl) _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists v1. reflexivity.
     + exact (proj1 (proj1 (proj1 Q))).
-  - unshelve epose proof (BoxSpawnNv.act4_run G Hcs pool bco oo c_co Hoo Nbp (Oh OH._cur_obj_hide OH.f_cur_obj_hide _) (Oh OH._obj_mark_for_deletion OH.f_obj_mark_for_deletion _)
+  - set (YL := fun mx => exists y0, Mem.load Mfloat32 mx pool (oo + 164) = Some (Vsingle y0) /\ OW.low_ok OW.H1SP y0 = true).
+    assert (Yms : YL ms).
+    { destruct Yb as (fy & Ly & Fy). exists fy. split; [ | exact Fy ]. refine (BoxUpd.ld_fr pool oo _ _ _ _ _ _ R _ Ly). cbn [size_chunk]. unfold BoxAct2.Psc. intros. lia. }
+    unshelve epose proof (BoxSpawnNv.act4_run G Hcs pool bco oo c_co Hoo Nbp (Oh OH._cur_obj_hide OH.f_cur_obj_hide _) (Oh OH._obj_mark_for_deletion OH.f_obj_mark_for_deletion _)
       BA.f_exclamation_box_spawn_contents BA.f_spawn_mist_particles_variable BA.f_spawn_triangle_break_particles spawn_sound.f_create_sound_spawner
       (Bh _ BA.f_exclamation_box_spawn_contents _) (Bh _ BA.f_spawn_mist_particles_variable _) (Bh _ BA.f_spawn_triangle_break_particles _)
       (LidReal.is_fn_of lp spawn_sound.prog spawn_sound._create_sound_spawner spawn_sound.f_create_sound_spawner (ObjKit.oLO lp H12 46 spawn_sound.prog eq_refl) _)
-      II KK RR Rr Rt Rk Row Rdl Kc Kl tb Stb _ _ _ _ ms t1 t0 m1 vr1 g6 AT JJ L6 Er) as Q.
+      II KK RR Rr Rt Rk Row Rdl Kc Kl tb Stb YL _ _ _ _ ms t1 t0 m1 vr1 g6 AT JJ Yms L6 Er) as Q.
     1-6: vm_compute; reflexivity.
-    + intros ma v t3 mb vr3 Ja (p & Lp & Cp) E3. refine (up _ _ R3 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists tb, p, v. exact (conj eq_refl (conj Stb (conj Lp Cp))).
+    + intros ma v t3 mb vr3 Ja Ya (p & Lp & Cp) E3. refine (up _ _ R3 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists tb, p, v. exact (conj eq_refl (conj Stb (conj Ya (conj Lp Cp)))).
     + intros ma v1 v2 v3 t3 mb vr3 Ja E3. refine (up _ _ R4 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists v1, v2, v3. reflexivity.
     + intros ma v1 i v3 v4 t3 mb vr3 N4 Ja E3. refine (up _ _ R5 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists v1, i, v3, v4. exact (conj eq_refl N4).
     + intros ma i t3 mb vr3 Ja E3. refine (up _ _ R6 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists i. reflexivity.

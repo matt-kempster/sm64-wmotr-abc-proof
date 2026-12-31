@@ -52,6 +52,7 @@ Definition row_of (f : function) (P : block -> Z -> mem -> list val -> Prop) : P
 Definition mark_row : Prop := row_of OH.f_spawn_object (fun bco k0 m va => exists i rb, va = [Vptr pool (Ptrofs.repr (k0 * OW.OSZ)); Vint i; Vptr rb Ptrofs.zero] /\ Genv.find_symbol G BA._bhvRotatingExclamationMark = Some rb).
 Definition model_row : Prop := row_of OH.f_cur_obj_set_model (fun _ _ _ va => exists v, va = [v]).
 Definition con_row : Prop := row_of BA.f_exclamation_box_spawn_contents (fun bco k0 m va => exists tb p v, va = [Vptr tb Ptrofs.zero; v] /\ Genv.find_symbol G BA._sExclamationBoxContents = Some tb
+  /\ (exists y, Mem.load Mfloat32 m pool (k0 * OW.OSZ + 164) = Some (Vsingle y) /\ OW.low_ok OW.H1SP y = true)
   /\ Mem.load Mint32 m pool (k0 * OW.OSZ + 324) = Some p /\ Cop.sem_cast p (Tint I32 Signed noattr) (Tint I8 Unsigned noattr) m = Some v).
 Definition mist_row : Prop := row_of BA.f_spawn_mist_particles_variable (fun _ _ _ va => exists v1 v2 v3, va = [v1; v2; v3]).
 Definition tri_row : Prop := row_of BA.f_spawn_triangle_break_particles (fun _ _ _ va => exists v1 i v3 v4, va = [v1; Vint i; v3; v4] /\ forall b o, v4 <> Vptr b o).
