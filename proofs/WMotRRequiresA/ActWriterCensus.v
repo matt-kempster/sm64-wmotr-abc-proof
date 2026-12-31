@@ -26,7 +26,7 @@
 (*    type is bhv_cmd_call_native's script word (all void(void)), and no *)
 (*    function pointer leaves its type -- so the call sites of clos see   *)
 (*    only functions of their own type (out-of-bounds table reads stay a  *)
-(*    3.2 point).  2217 functions (a dispatch table confined to its      *)
+(*    3.2 point).  2228 functions (a dispatch table confined to its      *)
 (*    reader, LevelScriptJumpTable, is not counted: dispatch_confined);  *)
 (*    the externals reached (osSetTimer, __osSiRawStartDma, osRecvMesg,   *)
 (*    osSendMesg, bcopy, load_sequence, sqrtf) are GOAL 1's model-        *)
@@ -137,7 +137,7 @@ Definition init_addrs_raw (p : Clight.program) : list ident :=
    script's LevelScriptJumpTable holds the 61 void(void) level_cmd_*
    handlers; counted as address-taken, every void(void) call site of clos
    (a behavior native, an oAction entry) would reach them, and through them
-   the whole level loader (2217 -> 2423 functions, with spurious
+   the whole level loader (about 200 more functions, with spurious
    set_mario_action events).  It is not counted, by four vm-checked facts
    (dispatch_confined below): (1) the only body naming the table is
    level_script_execute; (2) no initializer holds the table's address;
@@ -353,7 +353,7 @@ Lemma dispatch_confined :
   /\ memi level_script._level_script_execute clos = false.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
-Lemma clos_size : List.length clos = 2217%nat.
+Lemma clos_size : List.length clos = 2228%nat.
 Proof. vm_compute. reflexivity. Qed.
 
 (* THE CENSUS: two action events in the whole objects + camera closure

@@ -227,8 +227,8 @@ Lemma natives_walked_count :
 Proof. vm_compute. reflexivity. Qed.
 
 (* the other three: Mario's own update (the frame the capstones walk) and the
-   two mario_misc.c natives with no linked body (BehaviorScripts'
-   wmotr_live_natives_unlinked, a census over-approximation) *)
+   two natives of bhvUnlockDoorStar (mario_misc.c), which only Mario's
+   unlocking-a-door action spawns (a census over-approximation) *)
 Lemma natives_not_walked :
   map string_of_ident (filter (fun x => negb (nullary_walked x)) BehaviorScripts.wmotr_live_natives)
   = ["bhv_mario_update"; "bhv_unlock_door_star_init"; "bhv_unlock_door_star_loop"]%string.

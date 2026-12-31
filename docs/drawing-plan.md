@@ -29,20 +29,20 @@ over the same ASTs; everything else is only read. Nothing here is proved. Units 
 `render_menus_and_dialogs`, and `render_screen_transition` during a transition. The scene is drawn on paused and dialog frames too.
 Normal frame: the menu call returns at once. Paused: `render_pause_screen` (36 functions [S]). Dialog: `render_dialog_entries` (35 [S]).
 
-Call closure [S], an over-approximation: **329 functions, 108 of them in 10 units that are not linked.** On a normal WMotR frame (no menu,
-`gEnvFxMode` 0, no profiler display): 228 and 75. The 22 callbacks come from 79 layouts: WMotR's, Mario's, every model the level loads. `--funcs` lists all.
+Call closure [S], an over-approximation: **348 functions (with the library's helpers), all in linked units.** On a normal WMotR frame (no menu,
+`gEnvFxMode` 0, no profiler display): 228 without them. The 22 callbacks come from 79 layouts: WMotR's, Mario's, every model the level loads. `--funcs` lists all.
 
-| Linked unit | Reached / all | | Not linked | Reached / all | `generated/` |
+| Unit | Reached / all | | Linked for the drawing code | Reached / all | |
 |---|---|---|---|---|---|
-| ingame_menu | 55 / 65 | | shadow | 29 / 29 | yes |
-| rendering_graph_node | 26 / 26 | | envfx_bubbles, envfx_snow | 17 / 17, 13 / 13 | no |
-| camera, math_util | 25 / 518, 23 / 39 | | screen_transition | 17 / 17 | no |
-| hud, audio_external | 16 / 17, 15 / 64 | | mario_misc | 13 / 25 | yes |
-| game_init, memory, print | 13 / 21, 11 / 32, 10 / 11 | | skybox, level_geo, geo_misc | 8 / 8, 2 / 2, 2 / 6 | no |
-| 10 others | 27 | | profiler, main | 6 / 9, 1 / 26 | no |
+| ingame_menu | 55 / 65 | | shadow | 29 / 29 | |
+| rendering_graph_node | 26 / 26 | | envfx_bubbles, envfx_snow | 17 / 17, 13 / 13 | |
+| camera, math_util | 25 / 518, 23 / 39 | | screen_transition | 17 / 17 | |
+| hud, audio_external | 16 / 17, 15 / 64 | | mario_misc | 13 / 25 | |
+| game_init, memory, print | 13 / 21, 11 / 32, 10 / 11 | | skybox, level_geo, geo_misc | 8 / 8, 2 / 2, 2 / 6 | |
+| 10 others | 27 | | profiler, main | 6 / 9, 1 / 26 | |
 
-17 more have no C in these units [S]. C in `lib/src`, clightgen accepts it: `guMtxF2L guOrtho guPerspective guRotate guScale guTranslate
-guLookAtReflect cosf sinf osGetTime osViSwapBuffer`. Contract exists: `sqrtf osRecvMesg osSendMesg load_sequence`. New: `bzero osWritebackDCacheAll`.
+Still external [S], 9: `sqrtf osRecvMesg osSendMesg load_sequence` (a contract exists), `bzero osWritebackDCacheAll __osDisableInt
+__osRestoreInt osGetCount` (new; the last three are called by `osGetTime`).
 
 ## 2. The stores
 
