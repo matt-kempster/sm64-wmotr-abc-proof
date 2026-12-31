@@ -19,7 +19,7 @@ for s,i,f in sites:
 for x in st:
     d=[y for y in st if y['c']==x['c']]
     if len(d)>1: x['t']=x['t'].replace(' keeps',f" (call {d.index(x)+1} of {len(d)} from `{x['script']}`) keeps")
-FALSE={('bhvCannonClosed','10'):'False as written: the facts let a moving lid be up to 30 units under its home, and its collision would then be loaded where the level has no floor. In the game the lid only goes down 15. The planned fix is to state its exact place.'}  # (script, word) -> why its claim is false as written
+FALSE={}  # (script, word) -> why its claim is false as written
 for x in st:
     if (x['script'],x['id'].rsplit('-',1)[1]) in FALSE: x['s']='false';x['w']=FALSE[x['script'],x['id'].rsplit('-',1)[1]]
 sec=open(W+'HeightFrame.v').read().split('Section HeightLinked12.')[1]
