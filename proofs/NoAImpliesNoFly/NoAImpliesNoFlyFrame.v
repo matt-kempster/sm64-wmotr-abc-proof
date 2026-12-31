@@ -104,7 +104,7 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
   ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue TurnRow LidDone.
-From SM64.Proofs.WMotRRequiresA Require HoldReal SqrtIeee DmaContent.
+From SM64.Proofs.WMotRRequiresA Require HoldReal PauseCall SqrtIeee DmaContent.
 
 Section NoAImpliesNoFlyFrame.
   Variable lp : Clight.program.
@@ -141,17 +141,17 @@ Section NoAImpliesNoFlyFrame.
   Theorem noA_never_flying_frame_linked12 :
     forall (init : mem) (is : list mem) (m : mem),
       mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init ->
-      HoldReal.lid_rule lp bm bc oc0 SafeB init ->
+      HoldReal.lid_rule lp bm bc oc0 SafeB init -> PauseCall.pause_w lp init ->
       Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
       reachable mem mem (HeightFrame.frame_step lp bm MWF Phi OWl) init is m ->
       ~ mem_flying_lp bm m.
   Proof.
-    intros init is m Hok Hphi Hst How Hh HA Hr.
+    intros init is m Hok Hphi Hst How Hh Hpw HA Hr.
     apply (mem_ok_not_flying_lp bm MWF m).
     exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hsqrtf_val
-                    init is m Hok Hphi Hst How Hh HA Hr)).
+                    init is m Hok Hphi Hst How Hh Hpw HA Hr)).
   Qed.
   (* the same for the run as the game does it: init is the memory after the level load, m1 the end of
      the tick that enters (HeightFrame.entry_frame_step: no poll between them) *)

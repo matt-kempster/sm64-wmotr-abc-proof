@@ -255,7 +255,7 @@ Section POST.
     assert (Hcs : cam_step lp m1 m2) by exact (ex_intro _ le1 (ex_intro _ t3 (ex_intro _ le2 (ex_intro _ Out_normal Hc)))).
     pose proof (LevelKeep.area_safe_of_w lp SafeB HSafeB_syms m1 (proj1 (proj2 (proj2 (proj2 (proj2 (lvl_of m1 Hphi1))))))) as Hca1.
     pose proof (LevelKeep.cam_mem_ok lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 Huc m1 m2 Hcs Hok1 Hca1) as Hok2.
-    assert (N1 : fx lp bm LvlSave.NY m m1) by (eapply LvlSave.nbs; try eassumption; vr).
+    assert (N1 : fx lp bm LvlSave.NY m m1) by (assert (X : OF m1 /\ fx lp bm LvlSave.NY m m1) by (eapply LvlSave.nbs; try eassumption; vr); exact (proj2 X)).
     pose proof (Hphi_row m1 m2 Hcs (HQ m1 N1) Hphi1) as Hphi2.
     apply seq_inv in Hx as [(t5 & le3 & m3 & t6 & Hp & Hx) | (Hp & Hout)];
       [ | exfalso; apply Hout; exact (LevelKeep.plain_normal _ _ _ _ _ _ _ _ _ Hp ltac:(assumption)) ].
