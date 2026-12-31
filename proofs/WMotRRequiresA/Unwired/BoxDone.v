@@ -2,7 +2,7 @@
 From Coq Require Import ZArith List.
 From compcert Require Import Coqlib Integers Values AST Clight Memory Globalenvs.
 From SM64.Generated Require object_list_processor behavior_script level_update mario.
-From SM64.Proofs Require Import RealFrameLinked LinkedTwelve CensusV2 WMotRWorld.
+From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 SpawnInit WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjStep ClearKeep FpuFloor FpuValue HoldTer LidHold NonTerWalk TurnRow SurfRel.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LoadKeep LidLoad BoxKeep BoxRow BoxOwn BoxAct2Row BoxSpawnRow BoxPart BoxConRun.
 Import ListNotations.
