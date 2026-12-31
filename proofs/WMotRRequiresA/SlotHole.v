@@ -71,7 +71,8 @@ Section PHI.
     Mem.load ch m' mb z = Mem.load ch m mb z.
   Hypothesis Scol : forall i co, 0 <= i < 4 ->
     Mem.load Mint32 m mb (u mo + COLL_OFF + 4 * i) = Some (Vptr mb co) ->
-    Sl co \/ (coll_obj_ok m (Vptr mb co) -> coll_obj_ok m' (Vptr mb co)).
+    Sl co \/ ((exists n, Mem.load Mint16signed m mb (u mo + NUMCOLL_OFF) = Some (Vint n) /\ i < Int.signed n) ->
+      coll_obj_ok m (Vptr mb co) -> coll_obj_ok m' (Vptr mb co)).
   Hypothesis Suse : forall uo, Mem.load Mint32 m bm USED_OFF = Some (Vptr mb uo) ->
     (low_pole_obj m mb (u uo) -> low_pole_obj m' mb (u uo)) /\ (cannon_obj_ok m mb (u uo) -> cannon_obj_ok m' mb (u uo)).
   Hypothesis CL : forall gp, closed_by gp m -> gp mb <> None ->
@@ -150,7 +151,7 @@ Section PHI.
       rewrite mLo in Hl2 by rd.
       pose proof (Hall i v Hi Hl2) as Hok. pose proof Hok as (cb & co & t & -> & _).
       destruct (eq_block cb mb) as [-> | N]; [ | exact (m_coll cb co (or_introl N) Hok) ].
-      destruct (Scol i co ltac:(lia) Hl2) as [S | S]; [ exact (m_coll mb co (or_intror S) Hok) | exact (S Hok) ].
+      destruct (Scol i co ltac:(lia) Hl2) as [S | S]; [ exact (m_coll mb co (or_intror S) Hok) | exact (S (ex_intro _ n (conj Ln (proj2 Hi))) Hok) ].
   Qed.
 
   Lemma m_mobj : mobj_apart bm m -> mobj_apart bm m'.
