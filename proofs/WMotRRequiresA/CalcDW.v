@@ -122,7 +122,7 @@ Proof.
 Qed.
 Lemma sq_calls : forall va m v m', WpKit.calls G obj_behaviors._sqrtf va m v m' -> m' = m.
 Proof. intros va m v m' (b & fd & t & Hs & Hff & Hev). exact (MtxfBody.sqrtf_memid lp H12 Hsq b fd m va t m' v Hs Hff Hev). Qed.
-Lemma ga_pvr : forall m id b, NvTab.mem_id id NvTab.gsv = true -> Genv.find_symbol G id = Some b -> NvTab.PVr lp m b.
+Lemma ga_pvr : forall m id b, CensusV2.mem_id id NvTab.gsv = true -> Genv.find_symbol G id = Some b -> NvTab.PVr lp m b.
 Proof. intros m id b I S Q L. exact (proj1 L id b I S). Qed.
 Lemma jc_al : forall N m va t m' vr, Jc N m -> eval_funcall function_entry2 G m (Ctypes.Internal memory.f_alloc_display_list) [va] t m' vr -> Jc N m'.
 Proof.
@@ -134,6 +134,30 @@ Proof.
   - exact (SurfXf.fr_keep _ m m' Mint32 bmp 0 _ K E1 (fun i _ => sne _ _ bmp bpe Hmp Hpe eq_refl)).
   - exact (SurfXf.fr_keep _ m m' Mint32 bm 12 _ K E2 (fun i _ => sne _ _ bm bpe Hbm Hpe eq_refl)).
 Qed.
+Lemma jc_cu : forall N m, Jc N m -> Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr oo)).
+Proof. intros N m (D & _). exact (CutDW.dn_cur lp bm bc oc0 SafeB bco pool bcc k0 Hco Hp Hcc Sd ls hd N m D). Qed.
+Lemma ok4 : forall a, forallb CutDW.okc [a; a + 1; a + 2; a + 3] = true -> forall i, a <= i < a + 4 -> CutDW.okc i = true.
+Proof. clear. intros a H i Hi. apply (proj1 (forallb_forall _ _) H i). cbn [In]. lia. Qed.
+Lemma jc_st : forall N m a v m', Jc N m -> a = 164 \/ a = 176 \/ a = 184 -> Mem.store Mfloat32 m pool (oo + a) v = Some m' -> Jc N m'.
+Proof. intros N m a v m' J [-> | [-> | ->]] S;
+  [ exact (jc_slot N m Mfloat32 164 v m' J (ok4 164 eq_refl) Logic.I S) | exact (jc_slot N m Mfloat32 176 v m' J (ok4 176 eq_refl) Logic.I S) | exact (jc_slot N m Mfloat32 184 v m' J (ok4 184 eq_refl) Logic.I S) ]. Qed.
+Lemma jc_yw : forall N m n m', Jc N m -> Mem.store Mint32 m pool (oo + 200) (Vint n) = Some m' -> Jc N m'.
+Proof. intros N m n m' J S. exact (jc_slot N m Mint32 200 (Vint n) m' J (ok4 200 eq_refl) Logic.I S). Qed.
+Lemma gfx_in : CensusV2.mem_id buffers._gGfxPools NvTab.gsv = true. Proof. clear. vm_compute. reflexivity. Qed.
+Lemma jc_th : forall N m o m', Jc N m -> Mem.store Mint32 m pool (oo + 80) (Vptr bg o) = Some m' -> Jc N m'.
+Proof. intros N m o m' J S. exact (jc_slot N m Mint32 80 (Vptr bg o) m' J (ok4 80 eq_refl) (ga_pvr m buffers._gGfxPools bg gfx_in Hgp) S). Qed.
+Lemma jc_ag : forall N m o bu ou a b t m' vr, Jc N m -> ~ Plt bu N -> Mem.valid_block m bu ->
+  eval_funcall function_entry2 G m (Ctypes.Internal math_util.f_mtxf_align_terrain_normal) [Vptr bg o; Vptr bu ou; a; b] t m' vr -> Jc N m'.
+Proof.
+  intros N m o bu ou a b t m' vr J Nu Vu H. pose proof J as (D & (E1 & n & E2) & (o1 & Lp)).
+  assert (Vg : Mem.valid_block m bg) by exact (Plt_Ple_trans _ _ _ (gv N m _ bg D Hgp) (proj1 D)).
+  pose proof (OrientFoot.align_fr G Hcenv sq_calls (StepPins.r_ap lp H12) m bg o bu ou a b t m' vr Vg Vu H) as K.
+  destruct (StepPins.has_align lp H12) as (bf & Sb & Fb). revert H Fb. generalize (Ctypes.Internal math_util.f_mtxf_align_terrain_normal). intros fd H Fb.
+  assert (R : forall b0 (i : Z), b0 = bg \/ b0 = bu -> b0 = bg \/ ~ Plt b0 N) by (intros b0 _ [-> | ->]; [ left; reflexivity | right; exact Nu ]).
+  split.
+  - exact (jc_call N m math_util._mtxf_align_terrain_normal bf fd [Vptr bg o; Vptr bu ou; a; b] t m' vr _ J (or_intror (or_intror (or_introl eq_refl))) Sb Fb H K (fun b0 i X => or_intror (R b0 i X))).
+  - exact (jc_side N m m' _ J K (fun b0 i X => or_intror (R b0 i X))).
+Qed.
 Theorem dw_calc : forall m fl h vx vz y v g t m' vr, dwp m -> EN m -> GP m -> Mem.load Mfloat32 m pool (oo + 164) = Some (Vsingle y) -> Mem.load Mfloat32 m pool (oo + 176) = Some (Vsingle v) ->
   Mem.load Mfloat32 m pool (oo + 228) = Some (Vsingle g) -> Binary.is_finite 24 128 y = true -> Binary.is_finite 24 128 v = true -> Binary.is_finite 24 128 g = true -> MoveCalc.low h ->
   eval_funcall function_entry2 G m (Ctypes.Internal OB.f_calc_new_obj_vel_and_pos_y) [fl; Vsingle h; vx; vz] t m' vr ->
@@ -141,12 +165,12 @@ Theorem dw_calc : forall m fl h vx vz y v g t m' vr, dwp m -> EN m -> GP m -> Me
   /\ exists y' v', Mem.load Mfloat32 m' pool (oo + 164) = Some (Vsingle y') /\ Mem.load Mfloat32 m' pool (oo + 176) = Some (Vsingle v') /\ MoveCalc.low y' /\ Binary.is_finite 24 128 v' = true.
 Proof.
   intros m fl h vx vz y v g t m' vr D E Gp Ly Lv Lg Fy Fv Fg Hh H. set (N := Mem.nextblock m).
-  assert (J0 : Jc N m) by (split; [ exact (DWA CutDW.dn_in m D) | split; assumption ]). destruct o_rng as (O1 & O2). clearbody N.
+  assert (J0 : Jc N m) by (exact (conj (DWA CutDW.dn_in m D) (conj E Gp))). destruct o_rng as (O1 & O2). clearbody N.
   assert (X : Jc N m' /\ SurfXf.fr (MoveCalc.Cr pool bpe bg oo) m m' /\ exists y' v', Mem.load Mfloat32 m' pool (oo + 164) = Some (Vsingle y') /\ Mem.load Mfloat32 m' pool (oo + 176) = Some (Vsingle v') /\ MoveCalc.low y' /\ Binary.is_finite 24 128 v' = true).
-  2: { destruct X as ((D' & E' & G') & K & R). split; [ exact (DWA CutDW.dn_out N m' D') | auto ]. }
-  assert (LOB := linked12_LO_obj_behaviors lp H12).
-  eapply (MoveCalc.calc_J G) with (bco := bco) (N := N) (J := Jc N); try eassumption; try exact (jc_nb N); try exact (jc_new N); try exact a2_int; try exact sq_calls; try exact (jc_al N).
-   idtac.
-  all: admit.
-Admitted.
+  2: { destruct X as ((D' & E' & G') & K & R). exact (conj (DWA CutDW.dn_out N m' D') (conj E' (conj G' (conj K R)))). }
+  exact (MoveCalc.calc_J G Hcenv pool bco bpe bg oo Hco Hpe O1 O2 (sne _ _ _ _ Hgp Hpe eq_refl) (sne _ _ _ _ Hp Hpe eq_refl) (sne _ _ _ _ Hp Hgp eq_refl)
+    (sne _ _ _ _ Hco Hp eq_refl) (sne _ _ _ _ Hco Hgp eq_refl) (sne _ _ _ _ Hco Hpe eq_refl)
+    (StepPins.r_alloc lp H12) (StepPins.r_align lp H12) (StepPins.r_orient lp H12) (StepPins.r_friction lp H12) (StepPins.r_ap lp H12) sq_calls a2_int N (Jc N)
+    (jc_cu N) (fun m1 J1 => proj2 (proj2 J1)) (jc_nb N) (jc_new N) (jc_st N) (jc_yw N) (jc_th N) (jc_al N) (jc_ag N) m fl h vx vz y v g t m' vr J0 Ly Lv Lg Fy Fv Fg Hh H).
+Qed.
 End S.
