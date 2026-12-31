@@ -27,16 +27,16 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 
 | Open | Where | State |
 |---|---|---|
-| Mario's actions | `NaSplit.naFA_proved` | PROVED, given the invariant when `execute_mario_action` starts. It uses `PoolData.pool_w` (floor and listed surfaces in the pool, `m->area` = `gCurrentArea`), now in `ffw`; the camera rows must keep it. Mario's whole object update is proved (`MarioTurnW.mario_turn_nt`) with `MarioDryRow.mario_dry` (next line) |
+| Mario's actions | `NaSplit.naFA_proved` | PROVED, given the invariant when `execute_mario_action` starts. It uses `PoolData.pool_w` (floor and listed surfaces in the pool, `m->area` = `gCurrentArea`), now in `ffw`. Mario's whole object update is proved (`MarioTurnW.mario_turn_nt`) with `MarioDryRow.mario_dry` (next line) |
 | No particle bit of water | `DryRow.mario_dry_ok` | PROVED: the result of `execute_mario_action` has none of the bits 32, 64, 256, 4096 without A |
 | Objects' whole updates | `LidDone.turns_ter_ok`, `MarioTurnW.turns_nt_of` | PROVED for every turn script (the second from `mario_dry`): one run keeps the invariant, from the lid rule's facts at its start. No native call is left on its own (`TurnTab.row_sites` = []) |
 | Lid rule | `HoldReal.lid_rule` | PROVED across the frame, Mario's update included (`EmaRow.mario_turn_real`), given `seg_rest_spec`'s cells and `sqrtf_ieee` |
 | Terrain counter | `CtrRow.hobj_ter_ctr` | PROVED, for real slots (`0 <= k < NSLOT`), from `TABS`, `node24` and `coll_set` (`ObjWorld`, true at the start and after frame 1); `native_res_on` must keep the last two |
-| Camera | `Hcam_phi`, `Hcam_ow_res` | the only open rows about game code. Next: derive both from the camera walk that exists (`CamUpd.upd_run`, `CamEnd.cam_ok`), which needs `lid_out` as a hypothesis of the post row |
+| Camera | `CamPhi.cam_phi`, `CamKeep.cam_ow_res` | PROVED, from the invariant and `lid_out` at the end of the objects phase |
 | Audio, OS / DMA, sqrtf | `Hls`, `Hdma_*`, `Hsqrtf*` | accepted floors; `Hls` asks only from audio memory's own invariant (`AudioInv`) |
 | **Start condition vs real layout** | `Unwired/OneBlock.one_block`, `StartTerrain` S7 | Separation is by byte range, so sharing the main pool's block no longer contradicts it (TRUST 0.4, 3.6): `one_block` derives the clauses from the allocation order. Not shown: a real entry has that order; the witness keeps buffer and table in their own blocks. Left: put them in the pool block in the witness (`docs/anim-layout-plan.md` 3.7); camera vs DMA table: `FfWorld.cam_tb`, which `one_block` does not derive yet |
 | Render walk outside Mario's node | `seg_rest_spec`, inside `frame_step` | assumed by definition, so not a visible premise (TRUST 0.5). GAP: the step should be one real pass of `thread5_game_loop`'s loop body; missing: drawing, pause / unpause, level script |
-| Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` reads it off `obj_w`; the objects phase keeps it (PROVED), so it rests on the camera rows and `seg_rest_spec` |
+| Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` reads it off `obj_w`; the objects phase keeps it (PROVED), so it rests on `seg_rest_spec` |
 | Real ways into WMotR | `docs/wmotr-entry-census.md` | one start witness, with any old data in free slots (`StartCarry.goal2_start_carried`, under its conditions); both goals also from the real first frame, which has no poll (`entry_frame_step`). Open: run that frame from the witness; pool order |
 
 **GOAL 1**: proved over one `execute_mario_action` (`NoAImpliesNoFlyTwelve.v`, conditional on
