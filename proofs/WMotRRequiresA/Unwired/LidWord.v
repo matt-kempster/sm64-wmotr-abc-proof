@@ -63,15 +63,21 @@ Proof using All.
   exact (LidLoop.stay lp H12 bm bc oc0 SafeB Hbm Hbc pool la bco bcc Hp Hl w_co w_cc k0 m0 st0 w_k rs w_r w_i w_d E0 Is0 Hsq
     (TurnWalk.scr_s lp SafeB Hsyms) (NvTab.gsv_safe lp SafeB Hsyms)).
 Qed.
+Lemma w_ul : forall m, LidUpd.Am lp pool la bco PB no so bcc k0 m0 rs l m -> LidStep.unl_ok G (LidHold.v_unl v) m.
+Proof using H12 CT.
+  clear - H12 CT. intros m HA. destruct CT.
+  assert (Un : forall mm, SurfXf.fr (LidStep.Ro pool oo (LidReal.Qs lp)) m mm -> LidStep.unl_ok G (LidHold.v_unl v) mm) by (eapply LidUpd.am_unl; eassumption).
+  exact (Un m (SurfXf.fr_refl _ _)).
+Qed.
+Lemma w_sp : forall m, LidUpd.Am lp pool la bco PB no so bcc k0 m0 rs l m -> forall mx vx ms, mx = m -> Mem.load Mint32 mx bco 0 = Some (Vptr pool (Ptrofs.repr oo)) ->
+  LidStep.spawn G pool oo mx vx ms -> LidStep.sp_ok pool bco oo vx ms.
+Proof using H12 CT. clear - H12 CT. intros m HA. destruct CT. eapply LidUpd.am_sp; eassumption. Qed.
 (* the unlocked lid's init: a cannon spawned at the lid's home, then the lid's action 3 and flags 0 *)
 Lemma w_open : LidHold.v_unl v = true -> forall m m1 st, LidUpd.Am lp pool la bco PB no so bcc k0 m0 rs l m -> J0 m -> ((v_i st0 <= 4)%nat -> OW.lid_home m pool oo) ->
   In st vm_tab -> BhvStep.vmc G bcc pool oo m st -> LidOpen.ini G m m1 -> J0 m1 /\ (OW.lid_home m pool oo -> OW.lid_home m1 pool oo).
 Proof using All.
   intros Un m m1 st HA J H I V Hi. pose proof w_d as Wd. pose proof w_r as Wr. pose proof w_i as Wi. pose proof w_co as Wo. pose proof w_cc as Wc. pose proof w_k as Wk.
-  assert (Ul : LidStep.unl_ok G true m).
-  { rewrite <- Un. pose proof (SurfXf.fr_refl (LidStep.Ro pool oo (LidReal.Qs lp)) m) as F. destruct CT. eapply LidUpd.am_unl; eassumption. }
-  assert (Sp : forall mx vx ms, mx = m -> Mem.load Mint32 mx bco 0 = Some (Vptr pool (Ptrofs.repr oo)) -> LidStep.spawn G pool oo mx vx ms -> LidStep.sp_ok pool bco oo vx ms)
-    by (destruct CT; eapply LidUpd.am_sp; eassumption).
+  pose proof (w_ul m HA) as Ul. rewrite Un in Ul. pose proof (w_sp m HA) as Sp.
   destruct (OpenRow.open_ok lp H12 Hsq bm bc oc0 SafeB Hsyms Hbm Hbc pool la bco bcc Hp Hl Wo Wc k0 m0 st0 Wk rs Wr Wi Wd E0 Is0 m m1 st J H I V Ul Sp Hi) as (J1 & H1).
   exact (conj J1 (fun _ => H1)).
 Qed.
