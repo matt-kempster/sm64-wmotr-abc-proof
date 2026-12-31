@@ -844,6 +844,7 @@ proofs/WMotRRequiresA/FreshFlt.v
 proofs/WMotRRequiresA/SpawnerRun.v
 proofs/WMotRRequiresA/KidPin.v
 proofs/WMotRRequiresA/SpawnerTurn.v
+proofs/WMotRRequiresA/DwCell.v
 proofs/WMotRRequiresA/WalkRun.v
 proofs/WMotRRequiresA/WalkTurn.v
 proofs/WMotRRequiresA/MarioDryRow.v
