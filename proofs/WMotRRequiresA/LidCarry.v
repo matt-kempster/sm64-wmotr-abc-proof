@@ -238,7 +238,7 @@ Proof.
   - intros T. destruct (Hy T) as (bs & y & Sb & Ly & By). exists bs, y. split; [ exact Sb | split; [ rewrite (Ky bs Sb); exact Ly | exact By ] ].
   - destruct gmo_k as (km & I & Mo). unfold gl in Mo. rewrite Sg, CM.load_eq, Lg in Mo. unfold OW.slot_v in Mo. injection Mo as -> ->.
     pose proof (sl_slot _ _ _ _ _ _ K km I) as Q. pose proof (rng km I) as Hk.
-    exists bg, pool, (Ptrofs.repr (km * OW.OSZ)), r, h. split; [ exact Sg | split; [ rewrite (sl_glob _ _ _ _ _ _ K _ bg ltac:(inl) Sg); exact Lg | ] ].
+    exists bg, pool, (Ptrofs.repr (km * OW.OSZ)), r, h. split; [ exact Sg | split; [ rewrite (sl_glob _ _ _ _ _ _ K OLP._gMarioObject bg ltac:(inl) Sg); exact Lg | ] ].
     rewrite Ptrofs.unsigned_repr in * by (rewrite ObjLoop.maxu; unfold OW.OSZ, OW.NSLOT in *; lia).
     split; [ rewrite Q by rg; exact Lr | split; [ exact Br | split; [ rewrite Q by rg; exact Lh | exact Bh ] ] ].
   - intros D. destruct (Hd D) as (N1 & N2 & N3 & b1 & y & Sb & Ly & By). split; [ exact N1 | split; [ exact N2 | split; [ exact N3 | ] ] ].
@@ -264,23 +264,23 @@ Qed.
 Lemma env_k : BuddyEnv.buddy_env G m0 -> BuddyEnv.buddy_env G m.
 Proof.
   intros E. apply (EnvStage.env_mk lp); [ constructor | exact Sav ].
-  - intros bp bs Sb Ss. rewrite (sl_glob _ _ _ _ _ _ K _ bp ltac:(inl) Sb). exact (BuddyEnv.be_ptr _ _ E bp bs Sb Ss).
+  - intros bp bs Sb Ss. rewrite (sl_glob _ _ _ _ _ _ K mario._gMarioState bp ltac:(inl) Sb). exact (BuddyEnv.be_ptr _ _ E bp bs Sb Ss).
   - exact (EnvStage.sf_flr lp m0 m sf_k (BuddyEnv.be_flr _ _ E)).
-  - destruct (BuddyEnv.be_gfx _ _ E) as (bpe & bg & o & S1 & S2 & L). exists bpe, bg, o. rewrite (sl_glob _ _ _ _ _ _ K _ bpe ltac:(inl) S1). auto.
-  - intros b Sb. rewrite (sl_glob _ _ _ _ _ _ K _ b ltac:(inl) Sb). exact (BuddyEnv.be_rcs _ _ E b Sb).
+  - destruct (BuddyEnv.be_gfx _ _ E) as (bpe & bg & o & S1 & S2 & L). exists bpe, bg, o. rewrite (sl_glob _ _ _ _ _ _ K memory._gGfxPoolEnd bpe ltac:(inl) S1). auto.
+  - intros b Sb. rewrite (sl_glob _ _ _ _ _ _ K behavior_data._bhvBowserCourseRedCoinStar b ltac:(inl) Sb). exact (BuddyEnv.be_rcs _ _ E b Sb).
 Qed.
 Lemma lists_k : ObjLists.lists_ok G m0 -> ObjLists.lists_ok G m.
 Proof.
   intros (p1 & l1 & gmo & rs1 & S1 & S2 & S3 & R1 & (k0 & E0 & L0) & W). rewrite Hp in S1. injection S1 as <-. rewrite Hl in S2. injection S2 as <-.
   rewrite R in R1. injection R1 as <-. exists pool, la, gmo, rs. rewrite rings_k. repeat (split; [ assumption | ]).
-  split; [ exists k0; split; [ exact E0 | rewrite (sl_glob _ _ _ _ _ _ K _ gmo ltac:(inl) S3); exact L0 ] | ].
+  split; [ exists k0; split; [ exact E0 | rewrite (sl_glob _ _ _ _ _ _ K OLP._gMarioObject gmo ltac:(inl) S3); exact L0 ] | ].
   intros L k HL I. destruct (W L k HL I) as (id & b & o & A & B & C & D). exists id, b, o.
-  rewrite (sl_slot _ _ _ _ _ _ K k (FreeResidue.in_nth_concat _ _ _ I)) by rg. auto.
+  rewrite (sl_slot _ _ _ _ _ _ K k (FreeResidue.in_nth_concat _ _ _ I)) by rg. exact (conj A (conj B (conj C D))).
 Qed.
 Lemma mf_k : MarioStill.mflg G m0 -> MarioStill.mflg G m.
 Proof.
   apply MarioStill.mf_same.
-  - intros g Sg. exact (sl_glob _ _ _ _ _ _ K _ g ltac:(inl) Sg Mint32 0).
+  - intros g Sg. exact (sl_glob _ _ _ _ _ _ K OLP._gMarioObject g ltac:(inl) Sg Mint32 0).
   - intros p1 g k f E1 Sg Hk Lg L. rewrite Hp in E1. injection E1 as <-. rewrite <- L. apply (sl_slot _ _ _ _ _ _ K k); [ | rg | rg ].
     apply (gmo_in k Hk). unfold gl. rewrite Sg, CM.load_eq. exact Lg.
 Qed.
@@ -298,7 +298,7 @@ Proof.
   intros [(Hh & B & C & D & E & F & Rl) | (b & Sb & L)].
   - left. split; [ exact (hh_k Hh) | ].
     exact (conj (more_k B) (conj (place_k C) (conj (env_k D) (conj (lists_k E) (conj (mf_k F) (red_k Rl)))))).
-  - right. exists b. split; [ exact Sb | rewrite (sl_glob _ _ _ _ _ _ K _ b ltac:(inl) Sb); exact L ].
+  - right. exists b. split; [ exact Sb | rewrite (sl_glob _ _ _ _ _ _ K level_update._sCurrPlayMode b ltac:(inl) Sb); exact L ].
 Qed.
 End LC.
 
