@@ -393,7 +393,7 @@ Section DH.
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
-      + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
+      + apply OW.lst_same; [ intros k i _ Hi; rewrite <- !Z.add_assoc; apply Kd; sd | intros k _; unfold OW.O_NCOLL; apply Kd; sd ].
       + intros j s0 _ _ R. rewrite (runs_d j s0) in R. split; [ exact R | apply Kd; sd ].
       + intros j Hj (t & Lt & Ht) Hf. rewrite Kd in Lt by sd. destruct (Z.eq_dec j k0) as [-> | Nk].
         * exfalso. destruct (Cpin k0 (Hin0 la rs S2 Cr)) as (T & _). destruct (T t Lt) as (Tp & Tc & _).

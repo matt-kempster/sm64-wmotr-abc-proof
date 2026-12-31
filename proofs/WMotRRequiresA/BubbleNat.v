@@ -324,7 +324,7 @@ Section BKEEP.
   Proof. clear - Hst0. destruct Hst0 as (s & <- & H). exact H. Qed.
   Lemma opsb : (forall m, J m -> BhvStep.cur go pool (k * OW.OSZ) m)
     /\ (forall m ch b z v m1, J m -> where_ok lp pool k m ch b z v -> NativeBulk.nptr ch v -> Mem.store ch m b z v = Some m1 -> J m1 /\ mono m m1)
-    /\ (forall m j v, J m -> 0 <= j < OW.NSLOT -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV pool v)
+    /\ (forall m j v, J m -> OBJ lp pool k m j -> Mem.load Mint32 m pool (j * OW.OSZ + 104) = Some v -> SLV pool v)
     /\ (forall m gm v, J m -> Genv.find_symbol G OLP._gMarioObject = Some gm -> Mem.load Mint32 m gm 0 = Some v -> SLV pool v)
     /\ (forall m lo hi m1 b, J m -> Mem.alloc m lo hi = (m1, b) -> J m1 /\ mono m m1 /\ Ple nb0 b)
     /\ (forall m b lo hi m1, J m -> Ple nb0 b -> Mem.free m b lo hi = Some m1 -> J m1 /\ mono m m1).

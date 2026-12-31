@@ -356,9 +356,11 @@ Section COIN.
           change OW.O_INTSTAT with 308. exact (Mem.load_store_same _ _ _ _ _ _ Sg2).
         - intros j. apply LD; unfold OW.O_PARENT; cbn [size_chunk]; lia.
         - intros j Nj. split; apply LD; unfold OW.O_FLAGS, OW.O_INTSTAT, RAW_OFF; cbn [size_chunk]; lia. }
+      assert (Ij0 : In j0 (concat rs)).
+      { apply (proj2 (proj2 (proj2 (OW.ow_fix _ _ _ _ _ _ _ _ _ _ _ _ C)) k j0 Ik Rk Hj0 Lp)). unfold OW.runs in *. rewrite Cmd2, Cmd1 in R2. exact R2. }
       refine (CM'.star_mid lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv pool Hp g2 g3 j0 244 Mint32 c1 Hj0 (or_intror (conj (or_introl eq_refl) eq_refl)) Sg3
                 (proj1 (proj1 (proj2 (proj2 (proj2 J2))))) eq_refl eq_refl eq_refl R2 _ Ls2 _).
-      - refine (OW.rcount_lt8 G pool g3 rs q j0 c1 RC3 Iq _ _ Hj0 _ (Mem.load_store_same _ _ _ _ _ _ Sg3)).
+      - refine (OW.rcount_lt8 G pool g3 rs q j0 c1 RC3 Iq _ _ Ij0 _ (Mem.load_store_same _ _ _ _ _ _ Sg3)).
         + rewrite RU. exact Rq.
         + exists f. split; [ | exact Ef ]. rewrite LD; [ exact Lfq | .. ]; unfold OW.O_FLAGS; cbn [size_chunk]; lia.
         + rewrite RU. unfold OW.runs in *. rewrite Cmd2, Cmd1 in R2. exact R2.
@@ -460,10 +462,10 @@ Section COIN.
       assert (RU : forall i id, OW.runs G pool g1 i id = OW.runs G pool g i id)
         by (intros i id; unfold OW.runs, OW.ld32; rewrite !OW.CM.load_eq, LX; [ reflexivity | unfold OW.O_CMD; lia ]).
       refine (CM'.star_mid lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv pool Hp g g1 j 244 Mint32 c Hj (or_intror (conj (or_introl eq_refl) eq_refl)) Sg
-                HP eq_refl eq_refl eq_refl Rj (Lt8 j c Hj Rj Lcg) _ _).
+                HP eq_refl eq_refl eq_refl Rj (Lt8 j c HL Rj Lcg) _ _).
       - intros la' rs' Sl' R'. rewrite Sl in Sl'. injection Sl' as <-. rewrite Rg in R'. injection R' as <-. exact HL.
       - intros la' rs' Sl' R'. rewrite Sl in Sl'. injection Sl' as <-. rewrite Rg in R'. injection R' as <-.
-        apply (OW.rcount_ext G pool g g1 rs rs (fun i => RU i _) LQ); [ | exact RC ].
+        apply (OW.rcount_ext G pool g g1 rs rs (incl_refl _) (fun i => RU i _) LQ); [ | exact RC ].
         intros i. apply OW.filter_len_mono. intros y _ E. rewrite <- E. symmetry. apply OW.rc_pend_ext; [ exact (RU y _) | .. ].
         + apply LX. unfold OW.O_PARENT. lia.
         + apply (Mem.load_store_other _ _ _ _ _ _ Sg). right. unfold OW.O_FLAGS, OW.OSZ. cbn [size_chunk]. lia.
@@ -499,8 +501,8 @@ Section COIN.
       intros Ip. destruct (ObjInv.P_back st l st' Hst Hl Hin Ip) as (E & _). rewrite Es in E. vm_compute in E. discriminate E. }
     apply Fin. clear Fin.
     assert (Par : exists pv, Mem.load Mint32 m pool (oc + 104) = Some pv /\ (pv = Vint Int.zero \/ exists j, 0 <= j < OW.NSLOT /\ pv = OW.slot_v pool j)).
-    { pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & X1 & _ & _ & _ & _ & _ & _ & C)).
-      rewrite Hp in X1. injection X1 as <-. pose proof (proj1 (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k Hk) as Q. change OW.O_PARENT with 104 in Q.
+    { pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & X1 & Sl0 & _ & _ & _ & _ & _ & C)).
+      rewrite Hp in X1. injection X1 as <-. pose proof (proj1 (OW.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k (proj1 (HXr g la rs (proj2 (proj2 HG)) Sl0 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)))) as Q. change OW.O_PARENT with 104 in Q.
       rewrite <- (CS.gl_pool lp bm bc0 oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 X st g m Mint32 k 104 HJ) in Q by (cbn [size_chunk]; lia).
       destruct Q as [Q | (j & Hj & Q)]; [ exists (Vint Int.zero); split; [ exact Q | left; reflexivity ] | exists (OW.slot_v pool j); split; [ exact Q | right; exists j; exact (conj Hj eq_refl) ] ]. }
     destruct Par as (pv & C1 & Dpv).

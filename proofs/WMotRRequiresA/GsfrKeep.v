@@ -509,7 +509,8 @@ Section GK.
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
     - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | | exact Cmc ].
-      + intros k i j Hk Lg Hi _ L. pose proof (Mne k Hk Lg) as Nk. left.
+      + intros k i j Hk Lg Hi Hn _ L. pose proof (Mne k Hk Lg) as Nk. left.
+        split; [ exact (OW.coll_in_eq pool m m' k i ltac:(unfold OW.O_NCOLL; apply Kd; sd) Hn) | ].
         rewrite <- !Z.add_assoc in L |- *. rewrite Kd in L by sd. exact L.
       + intros j s0 _ Es R. rewrite (runs_d j s0) in R. pose proof (ne_of_runs j _ R ltac:(destruct Es as [-> | ->]; k6)) as Nk.
         split; [ exact R | apply Kd; sd ].

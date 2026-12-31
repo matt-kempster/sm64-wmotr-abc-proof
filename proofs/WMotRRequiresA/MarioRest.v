@@ -109,9 +109,9 @@ Hypothesis Kf : Mem.load Mint16signed m' pool (k0 * ObjWorld.OSZ + ObjWorld.O_FL
 Hypothesis Kt : Mem.load Mint32 m' pool (k0 * ObjWorld.OSZ + O_INTERACT_TYPE) = Mem.load Mint32 m pool (k0 * ObjWorld.OSZ + O_INTERACT_TYPE).
 Hypothesis Ka : Mem.load Mint32 m' pool (k0 * ObjWorld.OSZ + ObjWorld.O_ACTION) = Mem.load Mint32 m pool (k0 * ObjWorld.OSZ + ObjWorld.O_ACTION).
 Hypothesis Kb : Mem.load Mint32 m' pool (k0 * ObjWorld.OSZ + ObjWorld.O_BHV) = Mem.load Mint32 m pool (k0 * ObjWorld.OSZ + ObjWorld.O_BHV).
-Hypothesis Kc : forall i, 0 <= i < 4 -> Mem.load Mint32 m' pool (k0 * ObjWorld.OSZ + ObjWorld.O_COLLS + 4 * i) = Mem.load Mint32 m pool (k0 * ObjWorld.OSZ + ObjWorld.O_COLLS + 4 * i).
+Hypothesis Kc : Mem.load Mint16signed m' pool (k0 * ObjWorld.OSZ + ObjWorld.O_NCOLL) = Mem.load Mint16signed m pool (k0 * ObjWorld.OSZ + ObjWorld.O_NCOLL) /\ forall i, 0 <= i < 4 -> Mem.load Mint32 m' pool (k0 * ObjWorld.OSZ + ObjWorld.O_COLLS + 4 * i) = Mem.load Mint32 m pool (k0 * ObjWorld.OSZ + ObjWorld.O_COLLS + 4 * i).
 (* slot k is in his collided list *)
-Definition collk (k : Z) : Prop := exists i, 0 <= i < 4 /\ Mem.load Mint32 m pool (k0 * ObjWorld.OSZ + ObjWorld.O_COLLS + 4 * i) = Some (ObjWorld.slot_v pool k).
+Definition collk (k : Z) : Prop := exists i, 0 <= i < 4 /\ ObjWorld.coll_in pool m k0 i /\ Mem.load Mint32 m pool (k0 * ObjWorld.OSZ + ObjWorld.O_COLLS + 4 * i) = Some (ObjWorld.slot_v pool k).
 (* MarioFoot.mf_ist, mf_st, mf_use *)
 Hypothesis Ki : forall k, 0 <= k < ObjWorld.NSLOT -> k <> k0 ->
   Mem.load Mint32 m' pool (k * ObjWorld.OSZ + ObjWorld.O_INTSTAT) = Mem.load Mint32 m pool (k * ObjWorld.OSZ + ObjWorld.O_INTSTAT) \/ collk k \/ cannon_obj_ok m pool (k * ObjWorld.OSZ).
@@ -176,7 +176,7 @@ Proof.
   apply in_app_or in I as [I | I]; [ exact I | ]. exfalso. exact (N (ObjWorld.off0_zero pool m j (ObjWorld.ow_free_off _ _ _ _ _ _ _ _ _ _ _ _ W j I))).
 Qed.
 Lemma coll_nc2 : forall k, 0 <= k < ObjWorld.NSLOT -> collk k -> ObjWorld.nc2 ge pool m k.
-Proof. intros k R (i & Ri & L). exact (ObjWorld.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ W k0 i k Rk0 Lm Ri R L). Qed.
+Proof. intros k R (i & Ri & Rn & L). exact (ObjWorld.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ W k0 i k Rk0 Lm Ri Rn R L). Qed.
 
 (* his script state is bhvMario's *)
 Lemma his_st : exists st, In st BhvVM.vm_tab /\ BhvVM.v_s st = bhvM /\ ObjWorld.vm_at ge pool m' k0 st.
@@ -233,10 +233,10 @@ Proof.
     { assert (D : ObjWorld.rc_done pool m' k = ObjWorld.rc_done pool m k) by (unfold ObjWorld.rc_done, ObjWorld.ld32; rewrite !ObjWorld.CM.load_eq, (kflag k R), Es; reflexivity). rewrite D. reflexivity. }
     rewrite (red_done pool m k (ex_intro _ f (conj Lf Ef))), (red_done pool m' k); [ reflexivity | ].
     exists f. rewrite (kflag k R). exact (conj Lf Ef). }
-  intros j c Rj Rr Lc. rewrite (kruns j _ Rj) in Rr.
+  intros j c Ij Rr Lc. pose proof (rk j Ij) as Rj. rewrite (kruns j _ Rj) in Rr.
   assert (N : j <> k0) by (intros ->; rewrite (other m ObjWorld.HSTARS RUN ltac:(discriminate)) in Rr; discriminate Rr).
   rewrite (Ko j _ _ Rj N) in Lc by (ks).
-  unfold ObjWorld.rc_cnt. rewrite (filter_ext_in _ _ (concat rs) (Pd j)). exact (C j c Rj Rr Lc).
+  unfold ObjWorld.rc_cnt. rewrite (filter_ext_in _ _ (concat rs) (Pd j)). exact (C j c Ij Rr Lc).
 Qed.
 
 Lemma tie2 : forall a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
@@ -296,8 +296,8 @@ Proof.
   - split; [ | split; [ exact rcount' | exact (conj Arc Ahs) ] ].
     destruct (proj1 (ObjWorld.ow_coin2 _ _ _ _ _ _ _ _ _ _ _ _ W)) as (k & I & C). exists k. exact (conj I (coin_keep k I C)).
   - apply (ObjWorld.mc2_keep ge pool gmo m m' kgmo); [ | | | exact (ObjWorld.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ W) ].
-    + intros k i j R L Ri Rj Lj. left. rewrite Lm in L. assert (Q : ObjWorld.slot_v pool k0 = ObjWorld.slot_v pool k) by congruence. apply (ObjWorld.slot_v_inj pool k0 k Rk0 R) in Q. subst k.
-      rewrite <- (Kc i Ri). exact Lj.
+    + intros k i j R L Ri Rn Rj Lj. left. rewrite Lm in L. assert (Q : ObjWorld.slot_v pool k0 = ObjWorld.slot_v pool k) by congruence. apply (ObjWorld.slot_v_inj pool k0 k Rk0 R) in Q. subst k.
+      split; [ exact (ObjWorld.coll_in_eq pool m m' k0 i (proj1 Kc) Rn) | rewrite <- (proj2 Kc i Ri); exact Lj ].
     + intros j s R Es Rr. rewrite (kruns j _ R) in Rr. split; [ exact Rr | ].
       assert (N : j <> k0) by (intros ->; rewrite (other m s RUN ltac:(destruct Es as [-> | ->]; discriminate)) in Rr; discriminate Rr).
       apply (Ko j _ _ R N); ks.

@@ -519,7 +519,7 @@ Lemma par_slot : forall g po, GG g -> Mem.load Mint32 g pool (oo + 104) = Some (
 Proof using Hp Hk0.
   intros g po HG Lp Hpo.
   pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj1 HG)))))) as (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
-  rewrite Hp in S1. injection S1 as <-. destruct (proj1 (ObjWorld.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k0 Hk0) as [Lz | (j & Hj & Lj)]; unfold ObjWorld.O_PARENT in *.
+  rewrite Hp in S1. injection S1 as <-. destruct (proj1 (ObjWorld.ow_par _ _ _ _ _ _ _ _ _ _ _ _ C) k0 (proj1 (xs_r g la rs (proj2 (proj2 HG)) S2 (ObjWorld.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)))) as [Lz | (j & Hj & Lj)]; unfold ObjWorld.O_PARENT in *.
   - rewrite Lp in Lz. discriminate Lz.
   - exists j. split; [ exact Hj | ]. rewrite Lp in Lj. unfold ObjWorld.slot_v in Lj.
     apply (f_equal (fun ov => match ov with Some (Vptr _ o) => Ptrofs.unsigned o | _ => 0 end)) in Lj.

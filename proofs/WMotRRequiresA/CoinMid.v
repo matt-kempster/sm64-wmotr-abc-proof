@@ -171,7 +171,7 @@ Section MID.
       pose proof (CoinOw.runs_inj _ _ _ _ _ _ Rr R) as <-. vm_compute in Hs. repeat (destruct Hs as [Hs | Hs]; [ discriminate Hs | ]). exact Hs.
     - refine (CoinOw.obj_w_coin g g1 G pool j j sl_two (or_introl _) F0 S0 Rr Hp Hring bm E1 E2 E3 E4 E5 _ How).
       + apply sl_in; dz.
-      + intros la rs Sl R ND RC _. apply (OW.rcount_ext G pool g g1 rs rs); [ | | | exact RC ].
+      + intros la rs Sl R ND RC _. apply (OW.rcount_ext G pool g g1 rs rs (incl_refl _)); [ | | | exact RC ].
         * intros x. apply sl_runs.
         * intros x. apply sl_in; dz.
         * intros x. apply OW.filter_len_mono. intros y _ E. destruct (Z.eq_dec y j) as [-> | N]; [ exact (Pj x) | ].

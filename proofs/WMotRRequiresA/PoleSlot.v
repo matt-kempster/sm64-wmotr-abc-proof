@@ -163,7 +163,7 @@ Section POLE.
       destruct (OW.ow_mcoll _ _ _ _ _ _ _ _ _ _ _ _ C km Rkm Lg i Hi) as (v & Lv & Sv).
       assert (E : Mem.load Mint32 g pool (km * OW.OSZ + COLL_OFF + 4 * i) = Some v) by exact Lv. rewrite E in L. injection L as ->.
       destruct (Slot_of _ co Sv eq_refl) as (j & Hj & Eo & Ev). destruct (Z.eq_dec j k0) as [-> | Nj]; [ right | left; exists j; exact (conj Hj (conj Eo Nj)) ].
-      rewrite Ev in Lv. destruct (OW.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ C km i k0 Rkm Lg Hi Hj Lv) as (_ & _ & Nh).
+      rewrite Ev in Lv. destruct (OW.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ C km i k0 Rkm Lg Hi _ Hj Lv) as (_ & _ & Nh).
       assert (Lw : coll_pole_ok g1 pool (k0 * OW.OSZ)).
       { apply (low_new Pin). intros b Hb. apply (Nh HR). cbn [In] in Hb. lia. }
       intros (b & o & t & E1 & Lt & It & _ & Hc). injection E1 as <- <-. rewrite Eo in Lt, Hc.
