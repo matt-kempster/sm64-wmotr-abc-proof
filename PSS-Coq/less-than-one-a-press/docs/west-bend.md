@@ -1,5 +1,7 @@
 # Does the western bend give Mario a way into freefall?
 
+**Update.** Two [later climbs through 785 and 1130](west-rhythm.md) reach Y −3906.934082 on the road. Both are higher than the east line by 34.062. The four earlier tests below address freefall.
+
 **The four controller approaches stay on the slide.** The road west of X −5940 includes eight different supporting triangles in the checked region. Changing triangles never removes the slippery slope. The western rail has a real drop outside it, but its walls keep pushing Mario toward the road in the tests below.
 
 The best new line reaches Z −1833.803, 0.743 units farther uphill than before. Both positions truncate to Z −1833, so both give exactly Y −4026.227539 on floor 1408. The [east climb](climb-height.md) remains 85.232 units higher. Neither climb gets onto the charging rail or collects the exposed box star.

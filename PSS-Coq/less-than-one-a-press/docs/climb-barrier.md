@@ -1,6 +1,6 @@
 # Can a retreat buy a higher climb?
 
-**The global maximum remains unknown.** A continuous JP replay reaches Y **−3940.995849609375** after the box breaks, with its own star still waiting. That is the lower bound. The previous higher example supplied a velocity and facing. It does not count toward the record. The new search uses the window warp and controller inputs only.
+**Two [western climbs](west-rhythm.md) now reach Y −3906.93408203125 on floor 1406.** This puts Mario 680.06591796875 units above the finish-room floor. Both runs use controller inputs from the window with A held, break the box and keep the child star active. Rocq gives the same ceiling for the first four ordinary movements from a small region at the final wall contact. The global maximum remains unknown.
 
 ## What counts as a climb
 
@@ -11,12 +11,17 @@ For this investigation the record is the largest **absolute Mario Y after breaki
 | Event | Sample | Y |
 | --- | ---: | ---: |
 | Box first enters its hit action | 4245 | −4368 |
-| Landing that begins the sustained climb | 4457 | −4581.4560546875 |
-| Highest point, on 1412 | 6704 | −3940.995849609375 |
+| East landing | 4457 | −4581.4560546875 |
+| East peak on 1412 | 6704 | −3940.995849609375 |
+| West landing, first line | 4488 | −4582.89013671875 |
+| West peak on 1406, first line | 7111 | −3906.93408203125 |
+| West peak on 1406, second line | 7099 | −3906.93408203125 |
 
-The peak is **427.004150390625** above the box hit, **640.460205078125** above this landing and **646.004150390625** above the Y −4587 finish-room floor. The child of this particular box appears on 4254 and remains active through 6733. The [replay checker](../instrumentation/fast-reset/climb_continuous.py) uses Kieran’s opening with the inherited-A changes, then the project’s controller sequences. It verifies the ordered stream of 6,700 raw polls numbered 34 through 6733. The numbering follows the movie convention. The launcher handles the initial spawn and idle polls. Both a fresh reconstruction and an independent run from the exported raw inputs matched the archived JP trace on X, Y, Z, signed speed, facing and action at every one of those 6,700 samples. This is a calculator replay with a trace comparison. Rocq has not executed the game from those inputs.
+The old east peak is **427.004150390625** above the box hit, **640.460205078125** above the east landing and **646.004150390625** above the Y −4587 finish-room floor. The child of this particular box appears on 4254 and remains active through 6733. The [replay checker](../instrumentation/fast-reset/climb_continuous.py) uses Kieran’s opening with the inherited-A changes, then the project’s controller sequences. It verifies the ordered stream of 6,700 raw polls numbered 34 through 6733. The numbering follows the movie convention. The launcher handles the initial spawn and idle polls. Both a fresh reconstruction and an independent run from the exported raw inputs matched the archived JP trace on X, Y, Z, signed speed, facing and action at every one of those 6,700 samples. This is a calculator replay with a trace comparison. Rocq has not executed the game from those inputs.
 
-## Where the first improvement could occur
+## Where the first improvement over the east climb could occur
+
+**Scope of the earlier checks below.** The terms “peak” and “record” in the earlier searches refer to the east threshold of −3940.995849609375. In particular, the eight first-crossing boxes use that fixed threshold. They do not cover all improvements over the new western peak.
 
 Look for the first crossing above the replay peak. It could happen on any attempt, even after many retreats. These checks apply to JP and US static geometry. Only JP has the new replay.
 
@@ -263,11 +268,11 @@ The [new controller replay](../instrumentation/fast-reset/climb_west_turn.py) fo
 | Earlier turn | 4485 | −6593.166 | 3990.262 | +16108 | 225.8345 |
 | Slower walking turn | 4481 | −6801.361 | 4051.094 | +17577 | 17.6387 |
 
-The new landing is **208.196 units closer** to the straight west wall. It also changes the approach. Mario goes into a stomach slide on 4482, then reaches X −6804.119 facing +16553 on 4483 with no wall push on either update. This is where the test stops. We have not demonstrated a sustained climb from this landing. One open question is whether alternating a missed contact with a reflection can carry a useful facing to wall 785.
+The new landing is **208.196 units closer** to the straight west wall. It also changes the approach. Mario goes into a stomach slide on 4482, then reaches X −6804.119 facing +16553 on 4483 with no wall push on either update. This is where the test stops. The [later controller runs](west-rhythm.md) change the turn and jump kick to land directly on the contact line. Alternating missed contacts with reflections does carry the needed facing to 785.
 
 ## Reproduce
 
-The selected audit passed with Coq 8.16.1 and CompCert 3.15. All 213 modules were connected to the main theorem. It used six allowed foundations. ClimbRoute and HillRoute each used four. These checks leave the movement assumptions and controller reachability to be assessed separately.
+The earlier selected audit passed with Coq 8.16.1 and CompCert 3.15. All 213 modules were connected to the main theorem. It used six allowed foundations. ClimbRoute and HillRoute each used four. These checks leave the movement assumptions and controller reachability to be assessed separately.
 
 Use the established PSS project directory. Run the calculator in Ubuntu-24.04 and the proof audit in Ubuntu with the usual memory cap.
 

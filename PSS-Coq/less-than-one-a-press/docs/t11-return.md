@@ -1,6 +1,8 @@
 # Break the box, climb to 982, then fly through T11?
 
-**The T11 flight can collect the star left by the rollout. Two controller connections are still missing.** The climb comes alongside rail 981 in a stomach slide. We need a way to grab the rail and reach the charging edge on 982. Even after supplying the one action that lets Mario grab it, we still need to turn that backward speed into a westward slide at nim’s T11.
+**The T11 flight can collect the star left by the rollout. Two controller connections are still missing.** The east climb comes alongside rail 981 in a stomach slide. We need a way to grab the rail and reach the charging edge on 982. Even after supplying the one action that lets Mario grab it, we still need to turn that backward speed into a westward slide at nim’s T11.
+
+**The [west climb](west-rhythm.md) now peaks 18.309 units above the charging position on 982.** The approach is on the opposite wall. The best east-wall return among 1,008 tested descents is 80.027 units below that charging position. In [Kieran’s original US T11 recording](../rail-entry/README.md), Mario enters nim’s overlap at +333.845001. This is a benchmark for that approach, separate from gaining access to 982.
 
 These are two separate JP Wafel experiments with inherited A. Neither is a continuous 0.5× solution. Kieran supplied the original files and opening inputs. nim found T11. BBMaths suggested working backward from a pickup volume.
 

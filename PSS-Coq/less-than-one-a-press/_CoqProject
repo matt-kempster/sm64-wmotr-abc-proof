@@ -224,4 +224,6 @@ proofs/BelowSeam.v
 proofs/FirstAscent.v
 proofs/SlideOffset.v
 proofs/GlanceExit.v
+proofs/WestRhythm.v
+proofs/WestCrest.v
 proofs/MainTheorem.v
