@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Skipping 1510 and joining on rail 1033](join1033.md)** saves the first landing. The controller route reaches the rail near +100. The existing finish uses +301.093. The calculator finds a local takeoff input for every camera and stored slide-angle difference at the reference landing. Delivering the velocity there is still open.
+
 **[Returning to floor 982](rail-783.md)** after the box break still requires a way into the air. Both east slides reach wall 783. The road under the bend prevents an ordinary drop into freefall under the verified conditions. At the earlier sample 6400 a ledge query could reach 982 directly from wall 784 if we could enter suitable freefall.
 
 **[Wall-assisted climbing after the box break](west-rhythm.md)** now reaches Y −3906.934 on the west and [−3940.996 on the east](climb-height.md), gains of 680.066 and 646.004 from the room. Both [controller returns](rollout-height.md) can repeat the rollout from the deck. Both peak 31 units too low. [The road and flight bounds](climb-thresholds.md) exclude the specified combinations of ordinary climbs and final flights. The global maximum remains open.

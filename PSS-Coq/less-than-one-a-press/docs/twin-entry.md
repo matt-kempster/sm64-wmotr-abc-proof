@@ -1,5 +1,7 @@
 # How can Mario enter the T11 boxes?
 
+**[The other entry point is 1033](join1033.md).** The upper bypass gets Mario onto this rail already sliding, about 201 speed short at the closest grounded sample. Working backward from the second landing excludes a clean uninterrupted air slide and two isolated late wall queries under the stated conditions. More involved collisions remain open.
+
 **The pillar gives us one of the positions. It cannot give us the required movement in one more ordinary slide.** A separate backward calculation rules out the tested ordinary descent ending in freefall at the first landing. Those results leave open a different action, a different approach to the second landing, or a different ending. We still lack a controller-only box-star pickup.
 
 [Offline comparison](t11-cuboids.html#pillar) · [All seven position and movement boxes](twin-cuboids.md) · [Uninterrupted air slide](twin1510.md) · [Controller replays and supplied finishes](twin-replay.md)
