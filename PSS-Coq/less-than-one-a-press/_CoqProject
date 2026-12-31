@@ -208,6 +208,8 @@ proofs/TwinCuboids.v
 proofs/TwinDrift.v
 proofs/TwinPillar.v
 proofs/Join1033.v
+proofs/RailWindow.v
+proofs/RailTurn.v
 proofs/ReturnT11.v
 proofs/ClimbBarrier.v
 proofs/ClimbLimit.v

@@ -68,6 +68,8 @@ From PSS.Proofs Require Import TwinCuboids.
 From PSS.Proofs Require Import TwinDrift.
 From PSS.Proofs Require Import TwinPillar.
 From PSS.Proofs Require Import Join1033.
+From PSS.Proofs Require Import RailWindow.
+From PSS.Proofs Require Import RailTurn.
 From PSS.Proofs Require Import ReturnT11.
 From PSS.Proofs Require Import ClimbRoute.
 From PSS.Proofs Require Import CrestReturn.
@@ -293,6 +295,8 @@ Theorem pss_speed_boundary :
   TwinDrift.boundary /\
   TwinPillar.boundary /\
   Join1033.boundary /\
+  RailWindow.boundary /\
+  RailTurn.boundary /\
   ReturnT11.boundary /\
   ClimbRoute.boundary /\
   CrestReturn.boundary /\
@@ -455,6 +459,8 @@ Proof.
   split; [exact twin_drift_checked|].
   split; [exact twin_pillar_checked|].
   split; [exact join1033_checked|].
+    split; [exact rail_window_checked|].
+    split; [exact rail_turn_checked|].
   split; [exact return_t11_checked|].
   split; [exact climb_route_checked|].
   split; [exact crest_return_checked|].
