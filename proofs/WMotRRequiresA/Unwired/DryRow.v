@@ -1,7 +1,7 @@
 (* DryRow.v -- MarioDryRow.mario_dry from one statement per call of execute_mario_action (dry_rows), by DryTop.ema_dry. *)
 (* dry (PfDry): particleFlags (bm, 8) has no bit of WAT and terrainSoundAddend (bm, 20) is not the water sound. *)
 (* Until the dispatch (nd) the sound cell counts only if he has a floor: update_mario_inputs stores it only then. *)
-(* The way to the rows: DrySound.run_ok with DryCk's census lists. *)
+(* The interactions row is proved (r_int, DryInt.mpi_dry).  The way to the others: DrySound.run_ok with DryCk's census lists. *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Events Ctypes Clight ClightBigstep Memory Maps Globalenvs.
 From SM64.Generated Require level_update object_list_processor behavior_script area surface_load mario.
@@ -9,7 +9,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve AGa
 From SM64.Proofs Require OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FpuFloor ExtInert FfWorld.
 From SM64.Proofs.WMotRRequiresA Require AudioInv DmaContent MarioFoot MarioEnd EmaCall EmaTurn EmaRow FrameRun MarioDryRow ProRows CollSlots RenderKeep.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry Unwired.DryTop.
+From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry Unwired.DryTop Unwired.DryInt.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module T := DryTop.
@@ -39,11 +39,19 @@ Notation kcall := (T.kcall lp bm MWF).
 Record dry_rows : Prop := {
   r_in : kcall (fun _ => True) nd mario._update_mario_inputs;
   r_fl : kcall nd nd mario._mario_handle_special_floors;
-  r_int : kcall nd nd mario._mario_process_interactions;
   r_act : forall f, In f disps -> kcall dry dry f;
   r_post : forall f, In (OCall f) (obls_ofw (p_suf EP)) -> kcall dry dry f;
   r_any : forall f fty al fd vs m t m' vr, In (OAny f fty al) ema_live -> resolves lp f fd -> fworld lp bm m -> evf m fd vs t m' vr -> dry m -> dry m';
   r_blk : forall st le m t le' m' out, In st ema_blks -> MWF m -> fworld lp bm m -> exec_stmt function_entry2 G empty_env le m st t le' m' out -> dry m -> dry m' }.
+
+Lemma r_int : kcall nd nd mario._mario_process_interactions.
+Proof using H12 Hsyms Hbm Hls Hsq.
+  intros fd v m t m' vr c R Ok _ Pre _ _ _ _ _ Ev (D8 & K0). destruct Ok as (_ & _ & HM). destruct (int_arg m v Pre) as [-> | N].
+  - destruct (DryInt.mpi_dry lp H12 bm bc oc0 SafeB Hsyms Hls Hsq fd m t m' vr Hbm R HM Ev) as ((w & L & p & -> & Z0) & K1); [ | exact K0 | ].
+    + destruct D8 as (p & L & Z0). exists (Vint p). split; [ exact L | exists p; split; [ reflexivity | exact Z0 ] ].
+    + split; [ exists p; split; [ exact L | exact Z0 ] | exact K1 ].
+  - destruct N.
+Qed.
 
 Lemma nd_dry : forall m, nd m -> fresh bm m -> dry m.
 Proof. intros m (P & [ N | D ]) F; [ | exact (conj P D) ]. destruct (fresh_floor_nn bm m F) as (b & o & L). unfold floor_null in N. rewrite L in N. discriminate N. Qed.
@@ -60,7 +68,7 @@ Proof.
     (FrameRun.ns_bm lp bm SafeB Hsyms Hbm) (FrameRun.ns_ab lp SafeB Hsyms) (FrameRun.ns_bc lp bm bc oc0 SafeB Hsyms Hbc)
     (FrameRun.Hseg_call lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hls Hdma Hdma_anim Hsq Hsqf)
     (FrameRun.Hslot_rows lp H12 bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 Hls Hdma Hsq) (ProRows.seg_any_rows_proved lp H12 bm MWF)
-    nd dry (Int.repr MarioDryRow.WAT) (r_in R) (r_fl R) (r_int R) nd_dry (r_act R) (r_post R) (r_any R) (r_blk R) (fun m0 D => proj1 D)
+    nd dry (Int.repr MarioDryRow.WAT) (r_in R) (r_fl R) r_int nd_dry (r_act R) (r_post R) (r_any R) (r_blk R) (fun m0 D => proj1 D)
     (MarioFoot.Frame_start c m) Bc Logic.I m vs t m' vr S0 Cs Ev).
 Qed.
 End S.
