@@ -32,9 +32,11 @@ Most important first.
 1. **The whole-frame theorems rest on unproved rows, and rows of this kind have been false before.** GOAL 2
    (`wmotr_noA_height_bound_linked12`), its star form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1
    (`noA_never_flying_frame_linked12`) are proved *from* the same list of open rows. A theorem with a false
-   premise is empty. **No part is known to be false today, and none of
-   the open ones is proved.** The whole update of a cannon lid or an exclamation box (`TurnRow.turn_ter`) is one of
-   them. It was false in three ways, found on 2026-12-29 and 30; each is now excluded by what the invariant says of these
+   premise is empty. **One part is known to be false today, and none of
+   the open ones is proved.** It is the whole update of a cannon lid or an exclamation box (`TurnRow.turn_ter`): the
+   invariant keeps Mario's animation buffer and its table off the listed surfaces, but not off the unused slots of the
+   surface pools, so the collision loader could hand out a slot inside the buffer. In the game they are separate
+   allocations; the repair (`FfWorld.buf_si`) is not landed yet. The same row was false in three other ways, found on 2026-12-29 and 30; each is now excluded by what the invariant says of these
    objects (`LidPlace.places`), which the rows must keep:
    - a moving lid stands at the exact height the code gives it, at most 15 under its home, not up to 30;
    - a saved transform that the load reuses was built with the box at home, or the lid at most 15 under;
@@ -216,6 +218,15 @@ those marked †.
     surface node pool (`ObjWorld.SI_SPAN`), and that the camera, buffer and table stay off them.
     That the cells lie there is checked only on the example, at 36 to 308 bytes below, with 4 bytes
     of padding. By reading the allocator, a real entry has 0 to 12 bytes of padding, so 32 to 316.
+  - **Some real entries are excluded by three clauses (found 2026-12-30 by reading the C and simulating the slots; not
+    checked in Coq or an emulator; repair: ask them of objects in use only).** The level load does not wipe free slots, so
+    they keep old data, and these clauses speak of it. The theorems say nothing about a run that starts so. None moves Mario.
+    - `ObjWorld.par_ok`: every slot's parent is NULL or a slot. False after castle lobby, upstairs, WMotR: the upstairs
+      doors leave `gMacroObjectDefaultParent` in slots 46 to 49.
+    - `ObjWorld.rcount_ok`: a stale red-coin star with a count of 1 breaks it, e.g. after one Bob-omb Battlefield red coin.
+    - `ObjWorld.mc2_ok`: Mario's four collision entries are read past their count; no full route is known.
+  - **A and the first frame.** The start asks that A was up at Mario's last castle frame too (`m->input` is not reset). The
+    real first frame has no controller poll after the load; ours has one.
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
     invariant asks that pointers reachable from Mario's data never lead to protected blocks
     (`MWF_real`'s closure clause). Nobody has shown that for the leftovers.
