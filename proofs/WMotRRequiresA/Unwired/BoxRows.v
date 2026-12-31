@@ -49,13 +49,13 @@ Definition crow (f : function) (P : mem -> list val -> Prop) : Prop := forall rs
 End C.
 (* OPEN: the calls of actions 1 and 4 keep the ghost and the box's own cells *)
 Definition row_of (f : function) (P : block -> Z -> mem -> list val -> Prop) : Prop := forall bco bcc k0 m0 st0, crow bco bcc k0 m0 st0 f (P bco k0).
-Definition mark_row : Prop := row_of OH.f_spawn_object (fun bco k0 m va => exists v1 v2 rb, va = [v1; v2; Vptr rb Ptrofs.zero] /\ Genv.find_symbol G BA._bhvRotatingExclamationMark = Some rb).
+Definition mark_row : Prop := row_of OH.f_spawn_object (fun bco k0 m va => exists i rb, va = [Vptr pool (Ptrofs.repr (k0 * OW.OSZ)); Vint i; Vptr rb Ptrofs.zero] /\ Genv.find_symbol G BA._bhvRotatingExclamationMark = Some rb).
 Definition model_row : Prop := row_of OH.f_cur_obj_set_model (fun _ _ _ va => exists v, va = [v]).
 Definition con_row : Prop := row_of BA.f_exclamation_box_spawn_contents (fun bco k0 m va => exists tb p v, va = [Vptr tb Ptrofs.zero; v] /\ Genv.find_symbol G BA._sExclamationBoxContents = Some tb
   /\ Mem.load Mint32 m pool (k0 * OW.OSZ + 324) = Some p /\ Cop.sem_cast p (Tint I32 Signed noattr) (Tint I8 Unsigned noattr) m = Some v).
 Definition mist_row : Prop := row_of BA.f_spawn_mist_particles_variable (fun _ _ _ va => exists v1 v2 v3, va = [v1; v2; v3]).
-Definition tri_row : Prop := row_of BA.f_spawn_triangle_break_particles (fun _ _ _ va => exists v1 v2 v3 v4, va = [v1; v2; v3; v4]).
-Definition snd_row : Prop := row_of spawn_sound.f_create_sound_spawner (fun _ _ _ va => exists v, va = [v]).
+Definition tri_row : Prop := row_of BA.f_spawn_triangle_break_particles (fun _ _ _ va => exists v1 i v3 v4, va = [v1; Vint i; v3; v4] /\ forall b o, v4 <> Vptr b o).
+Definition snd_row : Prop := row_of spawn_sound.f_create_sound_spawner (fun _ _ _ va => exists i, va = [Vint i]).
 
 Section D.
 Variables (bco bcc : block) (k0 : Z) (m0 : mem) (st0 : vst) (rs : list (list Z)).

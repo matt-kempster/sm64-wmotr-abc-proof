@@ -169,7 +169,7 @@ Proof using All.
   - unshelve epose proof (BoxSpawnNv.act1_run G Hcs pool bco oo c_co Hoo Nbp (Oh OH._cur_obj_become_intangible OH.f_cur_obj_become_intangible _) Fsf (BoxNat.sfg_run G)
       OH.f_cur_obj_set_model OH.f_spawn_object (Oh OH._cur_obj_set_model OH.f_cur_obj_set_model _) (Oh OH._spawn_object OH.f_spawn_object _) II KK RR Rr Rt Rk Row Kc Kl rb Srb _ _ ms t1 t0 m1 vr1 g6 AT JJ L6 Er) as Q.
     1-3: vm_compute; reflexivity.
-    + intros ma v1 v2 t3 mb vr3 Ja E3. refine (up _ _ R1 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists v1, v2, rb. exact (conj eq_refl Srb).
+    + intros ma i t3 mb vr3 Ja E3. refine (up _ _ R1 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists i, rb. exact (conj eq_refl Srb).
     + intros ma v1 t3 mb vr3 Ja E3. refine (up _ _ (BoxModel.model_ok lp H12 Hsq Hsv bm bc oc0 SafeB Hsyms Hbm Hbc Hoc0 pool la Hp Hl) _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists v1. reflexivity.
     + exact (proj1 (proj1 (proj1 Q))).
   - unshelve epose proof (BoxSpawnNv.act4_run G Hcs pool bco oo c_co Hoo Nbp (Oh OH._cur_obj_hide OH.f_cur_obj_hide _) (Oh OH._obj_mark_for_deletion OH.f_obj_mark_for_deletion _)
@@ -180,8 +180,8 @@ Proof using All.
     1-6: vm_compute; reflexivity.
     + intros ma v t3 mb vr3 Ja (p & Lp & Cp) E3. refine (up _ _ R3 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists tb, p, v. exact (conj eq_refl (conj Stb (conj Lp Cp))).
     + intros ma v1 v2 v3 t3 mb vr3 Ja E3. refine (up _ _ R4 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists v1, v2, v3. reflexivity.
-    + intros ma v1 v2 v3 v4 t3 mb vr3 Ja E3. refine (up _ _ R5 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists v1, v2, v3, v4. reflexivity.
-    + intros ma v1 t3 mb vr3 Ja E3. refine (up _ _ R6 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists v1. reflexivity.
+    + intros ma v1 i v3 v4 t3 mb vr3 N4 Ja E3. refine (up _ _ R5 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists v1, i, v3, v4. exact (conj eq_refl N4).
+    + intros ma i t3 mb vr3 Ja E3. refine (up _ _ R6 _ _ _ _ _ rs BXx ma _ t3 mb vr3 _ Ja E3). exists i. reflexivity.
     + exact (proj1 (proj1 (proj1 Q))).
 Qed.
 End S.

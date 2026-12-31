@@ -72,13 +72,13 @@ Hypothesis Kl : forall a b ch d v, K a b -> 116 <= d /\ d + size_chunk ch <= 140
 Variables rb tb : block.
 Hypothesis Srb : Genv.find_symbol ge BA._bhvRotatingExclamationMark = Some rb.
 Hypothesis Stb : Genv.find_symbol ge BA._sExclamationBoxContents = Some tb.
-Hypothesis Ksp : forall m v1 v2 t m' vr, I m ->
-  eval_funcall function_entry2 ge m (Internal fsp) [v1; v2; Vptr rb Ptrofs.zero] t m' vr -> I m' /\ K m m'.
+Hypothesis Ksp : forall m i t m' vr, I m ->
+  eval_funcall function_entry2 ge m (Internal fsp) [Vptr Ob (Ptrofs.repr oo); Vint i; Vptr rb Ptrofs.zero] t m' vr -> I m' /\ K m m'.
 Hypothesis Kcn : forall m v t m' vr, I m -> (exists p, Mem.load Mint32 m Ob (oo + 324) = Some p /\ sem_cast p tint tuchar m = Some v) ->
   eval_funcall function_entry2 ge m (Internal fcn) [Vptr tb Ptrofs.zero; v] t m' vr -> I m' /\ K m m'.
 Hypothesis Kms : forall m v1 v2 v3 t m' vr, I m -> eval_funcall function_entry2 ge m (Internal fms) [v1; v2; v3] t m' vr -> I m' /\ K m m'.
-Hypothesis Ktr : forall m v1 v2 v3 v4 t m' vr, I m -> eval_funcall function_entry2 ge m (Internal ftr) [v1; v2; v3; v4] t m' vr -> I m' /\ K m m'.
-Hypothesis Ksn : forall m v1 t m' vr, I m -> eval_funcall function_entry2 ge m (Internal fsn) [v1] t m' vr -> I m' /\ K m m'.
+Hypothesis Ktr : forall m v1 i v3 v4 t m' vr, (forall b o, v4 <> Vptr b o) -> I m -> eval_funcall function_entry2 ge m (Internal ftr) [v1; Vint i; v3; v4] t m' vr -> I m' /\ K m m'.
+Hypothesis Ksn : forall m i t m' vr, I m -> eval_funcall function_entry2 ge m (Internal fsn) [Vint i] t m' vr -> I m' /\ K m m'.
 
 Hypothesis Kmd : forall m v1 t m' vr, I m -> eval_funcall function_entry2 ge m (Internal fmd) [v1] t m' vr -> I m' /\ K m m'.
 
@@ -108,7 +108,9 @@ Ltac stw := let m1 := fresh "mm" in let S := fresh "S" in intros m1 S; ofs S;
     trl m0 mc m1' ltac:(fun L => apply (fr_keep _ _ _ _ _ _ _ F L); unfold Rg; cbn [size_chunk]; intros ? ? (? & ?); lia); clear R0 end end; evs.
 Ltac csp := lazymatch goal with |- forall v, sem_cast (Vptr ?b ?o) _ _ _ = Some v -> _ => 
   let p := fresh "p" in let E := fresh "Ep" in intros p E; change (Some (Vptr b o) = Some p) in E; injection E as <- end.
-Ltac gw := repeat (first [ stp | csp | progress (unfold vK at 1; evs) | gl | ldk | ldu | orr | (split; [ reflexivity | ]) | stw | progress anyv | apply cond_any | glu | unk | match goal with |- if ?c then _ else _ => destruct c end ]; rewrite ?add_repr; cbn [Z.add]; evs).
+Lemma cst_sh : forall m v (Q : val -> Prop), (forall w, (forall b o, w <> Vptr b o) -> Q w) -> cst m v tint tshort Q.
+Proof. intros m v Q H. unfold cst, tint, tshort. destruct v; try (intros w E; discriminate E). apply H. discriminate. Qed.
+Ltac gw := repeat (first [ apply cst_sh; intros ? ?; evs | stp | csp | progress (unfold vK at 1; evs) | gl | ldk | ldu | orr | (split; [ reflexivity | ]) | stw | progress anyv | apply cond_any | glu | unk | match goal with |- if ?c then _ else _ => destruct c end ]; rewrite ?add_repr; cbn [Z.add]; evs).
 
 Theorem act1_run : forall m t0 t m' vr g6, at_lid Ob bco oo m 1 t -> I m -> Mem.load Mint16signed m Ob (oo + 116) = Some g6 ->
   eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_1) [] t0 m' vr ->
@@ -141,7 +143,7 @@ Proof.
   match goal with E : Mem.load Mint32 m Ob (oo + 136 + 0 + 4 * 47) = Some ?q |- _ => rename q into pz; replace (oo + 136 + 0 + 4 * 47) with (oo + 324) in E by lia; rename E into E8 end.
   callee Fcn m1 EV1. apply Kcn in EV1; [ | assumption | eexists; split; eassumption ]. clear E8 Ew. wk EV1. gw.
   callee Fms m2 EV2. apply Kms in EV2; [ | assumption ]. wk EV2. gw.
-  callee Ftr m3 EV3. apply Ktr in EV3; [ | assumption ]. wk EV3. gw.
+  callee Ftr m3 EV3. apply Ktr in EV3; [ | first [ assumption | discriminate ] | assumption ]. wk EV3. gw.
   callee Fsn m4 EV4. apply Ksn in EV4; [ | assumption ]. wk EV4. gwp.
   match goal with E : Mem.load Mint32 m4 Ob (oo + 136 + 0 + 4 * 47) = Some (Vint ?i) |- _ => replace (oo + 136 + 0 + 4 * 47) with (oo + 324) in E by lia; rename E into Ep; rename i into p end.
   rewrite negb_involutive. destruct (Int.lt (Int.repr 2) p) eqn:El; gw.
