@@ -9,7 +9,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve AGa
 From SM64.Proofs Require OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FpuFloor ExtInert FfWorld.
 From SM64.Proofs.WMotRRequiresA Require AudioInv DmaContent MarioFoot MarioEnd EmaCall EmaTurn EmaRow FrameRun MarioDryRow ProRows CollSlots RenderKeep.
-From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry Unwired.DryTop Unwired.DryInt.
+From SM64.Proofs.WMotRRequiresA Require Unwired.PfDry Unwired.DryTop Unwired.DrySound Unwired.DryInt.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module T := DryTop.
@@ -46,11 +46,11 @@ Record dry_rows : Prop := {
 
 Lemma r_int : kcall nd nd mario._mario_process_interactions.
 Proof using H12 Hsyms Hbm Hls Hsq.
-  intros fd v m t m' vr c R Ok _ Pre _ _ _ _ _ Ev (D8 & K0). destruct Ok as (_ & _ & HM). destruct (int_arg m v Pre) as [-> | N].
-  - destruct (DryInt.mpi_dry lp H12 bm bc oc0 SafeB Hsyms Hls Hsq fd m t m' vr Hbm R HM Ev) as ((w & L & p & -> & Z0) & K1); [ | exact K0 | ].
-    + destruct D8 as (p & L & Z0). exists (Vint p). split; [ exact L | exists p; split; [ reflexivity | exact Z0 ] ].
-    + split; [ exists p; split; [ exact L | exact Z0 ] | exact K1 ].
-  - destruct N.
+  intros fd v m t m' vr c R Ok _ Pre _ _ _ _ _ Ev (D8 & K0). destruct Ok as (_ & _ & HM). destruct Pre as (((gb & Sgb & Lv) & _) & _).
+  assert (Hv : forall b o, v = Vptr b o -> b = bm /\ o = Ptrofs.zero) by (intros b o ->; destruct HM as (_ & _ & _ & _ & _ & R5 & _); exact (R5 gb b o Sgb Lv)).
+  assert (D0 : DrySound.dry8 bm m) by (destruct D8 as (p & L & Z0); exists (Vint p); split; [ exact L | exists p; split; [ reflexivity | exact Z0 ] ]).
+  destruct (DryInt.mpi_dry lp H12 bm bc oc0 SafeB Hsyms Hls Hsq fd v m t m' vr Hv Hbm R HM Ev D0 K0) as ((w & L & p & -> & Z0) & K1).
+  split; [ exists p; split; [ exact L | exact Z0 ] | exact K1 ].
 Qed.
 
 Lemma nd_dry : forall m, nd m -> fresh bm m -> dry m.

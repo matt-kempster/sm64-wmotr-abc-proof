@@ -297,13 +297,13 @@ Proof using H12.
   destruct (proj1 (Genv.find_def_symbol lp _ _) D') as (b & S & _). exists b. exact S.
 Qed.
 (* mario_process_interactions, from MWF_real and `dry' before it *)
-Theorem mpi_dry : forall fd m t m' vr, Genv.find_symbol G level_update._gMarioStates = Some bm -> resolves lp interaction._mario_process_interactions fd ->
-  MWF m -> evf m fd [Vptr bm Ptrofs.zero] t m' vr -> dry8 bm m -> K m -> dry8 bm m' /\ K m'.
+Theorem mpi_dry : forall fd v m t m' vr, (forall b o, v = Vptr b o -> b = bm /\ o = Ptrofs.zero) -> Genv.find_symbol G level_update._gMarioStates = Some bm -> resolves lp interaction._mario_process_interactions fd ->
+  MWF m -> evf m fd [v] t m' vr -> dry8 bm m -> K m -> dry8 bm m' /\ K m'.
 Proof using All.
-  intros fd m t m' vr Sbm R HM Ev D8 Km.
+  intros fd v m t m' vr Hv Sbm R HM Ev D8 Km.
   destruct (sym_ex mario._gMarioState sy1) as (gb & Sgb). destruct (sym_ex mario._gMarioAnimsBuf sy2) as (ab & Sab). destruct (sym_ex interaction._gGlobalTimer sy3) as (tb & Stb).
   pose proof (cmpi_run gb ab tb Sbm Sgb Sab Stb (fun b => mwf_real_aud_safe lp bm bc oc0 SafeB m b HM) _ _ (ex_in _ _ (proj2 mpi_closed)) fd _ m t m' vr R Ev) as Q.
   destruct Q as (_ & _ & D & Km' & _); [ | exact (iv_in gb ab tb Sbm Sgb Sab Stb (fun b => mwf_real_aud_safe lp bm bc oc0 SafeB m b HM) m HM D8 Km) | exact (conj D Km') ].
-  constructor; [ | constructor ]. split; [ intros b o E; injection E as <- <-; split; reflexivity | discriminate ].
+  constructor; [ | constructor ]. split; [ exact Hv | discriminate ].
 Qed.
 End S.
