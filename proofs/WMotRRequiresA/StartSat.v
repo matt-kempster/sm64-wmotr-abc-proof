@@ -2606,6 +2606,8 @@ End Steps.
 
   Theorem start_sat_lp :
     exists SafeB m, AudioBoot.aud_wit (lp_ge lp) m0 = Some m /\ SafeB_syms_ok lp SafeB
+      (* every symbol outside nonsafe_all (what an object's old data can point at) is in SafeB *)
+      /\ (forall id b, mem_id id nonsafe_all = false -> Genv.find_symbol (lp_ge lp) id = Some b -> SafeB b)
       /\ mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero SafeB) m /\ PhiW lp bm m
       /\ PlatformKeep.plat_still lp m
       /\ read_cells bm m (entry_cells ENTRY_FH)
@@ -2659,6 +2661,7 @@ End Steps.
     { exact (aud_wit_of (lp_ge lp) m0 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
                Hbc Hab Hbw HbL HcC Hga Hpads Hs1 Hs2 Hs3 Hs4 Hs5 E1 E2 E3 E4 E5 E6 AP PW EN A1 A4 Z9 Z10a Z10 Z10b
                Z11 Z12 Z13 Z14 Z15 Z16 Z17 ZC). }
+    refine ((fun W => conj (proj1 W) (conj (fun id b N S => or_intror (ex_intro _ id (conj (or_introl N) S))) (proj2 W))) _).
     eapply witness11; eassumption.
   Qed.
 End Witness.
@@ -2723,7 +2726,7 @@ Proof.
   destruct (linked12_init_mem lp H12) as (m0 & Hinit).
   destruct (spawn_symbols_resolve lp H12) as (bm & bc & Hbm & Hbc).
   destruct (start_sat_lp lp H12 m0 Hinit bm bc Hbm Hbc)
-    as (SafeB & m & Hwit & Hs & Hok & Hphi & Hpl & Hrc & Hw & Hfd & Hsa & Hns & How & Hor
+    as (SafeB & m & Hwit & Hs & _ & Hok & Hphi & Hpl & Hrc & Hw & Hfd & Hsa & Hns & How & Hor
         & (bL & m_iw & m_ent & le' & HbL & Hiw & Hwl & Hld & Htl & Hfr & Hif & Hcs)).
   assert (Hlr : HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m).
   { destruct (RuleStart.rule_start lp H12 m0 Hinit) as (mr & mu & Ew & _ & R). rewrite Hwit in Ew. injection Ew as <-.

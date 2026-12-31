@@ -396,6 +396,10 @@ proofs/WMotRRequiresA/ObjSpawn.v
 proofs/WMotRRequiresA/FieldWinCensus.v
 proofs/WMotRRequiresA/FieldWin.v
 proofs/WMotRRequiresA/ObjWorld.v
+proofs/WMotRRequiresA/FreeResidue.v
+proofs/WMotRRequiresA/FreeResidueStart.v
+proofs/WMotRRequiresA/StartRefs.v
+proofs/WMotRRequiresA/LidCarry.v
 proofs/WMotRRequiresA/ObjRing.v
 proofs/WMotRRequiresA/ObjAlloc.v
 proofs/WMotRRequiresA/ObjCreate.v
