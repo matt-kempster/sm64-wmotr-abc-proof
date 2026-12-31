@@ -116,6 +116,13 @@ Proof using H12.
   assert (Hdm : (prog_defmap lp) ! f = Some (Gfun fd)) by (apply (Genv.find_def_symbol lp); exists b; split; assumption).
   destruct (CameraModeBody.link_chain_def_origin _ _ _ _ _ H12 Hdm) as [Hq | (q & Hq & Hqd)]; [ exists mario.prog; split; [ left; reflexivity | exact Hq ] | exists q; split; [ right; exact Hq | exact Hqd ] ].
 Qed.
+Definition K0 (m : mem) : Prop := FfWorld.floor_null bm m \/ exists i, Mem.load Mint32 m bm 20 = Some (Vint i) /\ i <> PfDry.WSND.
+Lemma K0_st : forall m m', (forall ch z, In (ch, z) CELLS -> Mem.load ch m' bm z = Mem.load ch m bm z) -> K0 m -> K0 m'.
+Proof.
+  intros m m' E [N | (i & L & D)].
+  - left. unfold FfWorld.floor_null in *. change FfWorld.FFW_FLOOR with 104 in *. rewrite (E Mint32 104 ltac:(unfold CELLS; cbn [In]; auto 10)). exact N.
+  - right. exists i. rewrite (E Mint32 20 ltac:(unfold CELLS; cbn [In]; auto 10)). auto.
+Qed.
 Section I.
 Variables gb ab tb : block.
 Hypothesis Sbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
@@ -123,13 +130,11 @@ Hypothesis Sgb : Genv.find_symbol G mario._gMarioState = Some gb.
 Hypothesis Sab : Genv.find_symbol G mario._gMarioAnimsBuf = Some ab.
 Hypothesis Stb : Genv.find_symbol G interaction._gGlobalTimer = Some tb.
 Hypothesis HQ : forall b, SafeB b -> ~ QB lp b.
-Definition K (m : mem) : Prop := FfWorld.floor_null bm m \/ exists i, Mem.load Mint32 m bm 20 = Some (Vint i) /\ i <> PfDry.WSND.
-Lemma K_st : forall m m', (forall ch z, In (ch, z) CELLS -> Mem.load ch m' bm z = Mem.load ch m bm z) -> K m -> K m'.
-Proof.
-  intros m m' E [N | (i & L & D)].
-  - left. unfold FfWorld.floor_null in *. change FfWorld.FFW_FLOOR with 104 in *. rewrite (E Mint32 104 ltac:(unfold CELLS; cbn [In]; auto 10)). exact N.
-  - right. exists i. rewrite (E Mint32 20 ltac:(unfold CELLS; cbn [In]; auto 10)). auto.
-Qed.
+Variable K : mem -> Prop.
+Hypothesis K_st : forall m m', (forall ch z, In (ch, z) CELLS -> Mem.load ch m' bm z = Mem.load ch m bm z) -> K m -> K m'.
+Variable LL : list (ident * list av).
+Hypothesis L_cl : closed LL = true.
+Hypothesis L_ext : forallb (fun c => negb (memi (fst c) vecs) || dst_ok (snd c)) LL = true.
 Notation Iv := (Iv lp bm gb ab tb SafeB K).
 Notation vc := (vc lp bm gb ab tb SafeB).
 Notation Hb := (Hb lp bm gb ab tb).
@@ -269,24 +274,24 @@ Qed.
 (* ---- the walk ---- *)
 Lemma res_eq : forall f fd, resolves lp f fd -> forall f0, f = f0 -> resolves lp f0 fd.
 Proof. intros f fd R f0 <-. exact R. Qed.
-Lemma ext_ok : forall f l fd, memi f EXT = true -> In (f, l) CMPI -> resolves lp f fd -> FG f l fd.
+Lemma ext_ok : forall f l fd, memi f EXT = true -> In (f, l) LL -> resolves lp f fd -> FG f l fd.
 Proof using All.
   intros f l fd M I0 R. destruct (memi f vecs) eqn:V.
-  - apply (vec_fg f l fd); [ exact (memi_in _ _ V) | | exact R ]. pose proof (proj1 (forallb_forall _ _) mpi_ext _ I0) as Q. cbn [fst snd] in Q. rewrite V in Q. exact Q.
+  - apply (vec_fg f l fd); [ exact (memi_in _ _ V) | | exact R ]. pose proof (proj1 (forallb_forall _ _) L_ext _ I0) as Q. cbn [fst snd] in Q. rewrite V in Q. exact Q.
   - assert (E : f = math_util._sqrtf \/ f = audio_external._load_sequence).
     { apply memi_in in M. unfold EXT, vecs in *. cbn [map memi In D.memi] in *. repeat (destruct M as [<- | M]; [ first [ left; reflexivity | right; reflexivity | vm_compute in V; discriminate V ] | ]). destruct M. }
     destruct E as [-> | ->]; [ exact (sq_fg l fd R) | exact (ls_fg l fd R) ].
 Qed.
-Lemma cmpi_ok : forall f l, In (f, l) CMPI -> forall fd, resolves lp f fd ->
-  (exists fn, fd = Internal fn /\ pb (ckf RET fn l (RET f l)) = [] /\ forall c, In c (cl (ckf RET fn l (RET f l))) -> In c CMPI) \/ FG f l fd.
+Lemma cmpi_ok : forall f l, In (f, l) LL -> forall fd, resolves lp f fd ->
+  (exists fn, fd = Internal fn /\ pb (ckf RET fn l (RET f l)) = [] /\ forall c, In c (cl (ckf RET fn l (RET f l))) -> In c LL) \/ FG f l fd.
 Proof using All.
-  intros f l I0 fd R. destruct (closed_in CMPI (proj1 mpi_closed) f l I0) as [M | (fn & Fb & A & B)]; [ right; exact (ext_ok f l fd M I0 R) | left ].
+  intros f l I0 fd R. destruct (closed_in LL L_cl f l I0) as [M | (fn & Fb & A & B)]; [ right; exact (ext_ok f l fd M I0 R) | left ].
   exists fn. split; [ exact (fb_res f fn Fb fd R) | exact (conj A B) ].
 Qed.
-Theorem cmpi_run : forall f l, In (f, l) CMPI -> forall fd vs m t m' vr, resolves lp f fd -> evf m fd vs t m' vr -> Forall2 vc l vs -> Iv m -> Iv m'.
+Theorem cmpi_run : forall f l, In (f, l) LL -> forall fd vs m t m' vr, resolves lp f fd -> evf m fd vs t m' vr -> Forall2 vc l vs -> Iv m -> Iv m'.
 Proof using All.
   intros f l I0 fd vs m t m' vr R Ev Vs I1.
-  refine (proj1 (proj2 (run_ok lp H12 bm gb ab tb SafeB Sbm Sgb Sab Stb Hsyms K K_st HQ RET (fun c => In c CMPI) cmpi_ok) m fd vs t m' vr Ev f l I0 R Vs I1)).
+  refine (proj1 (proj2 (run_ok lp H12 bm gb ab tb SafeB Sbm Sgb Sab Stb Hsyms K K_st HQ RET (fun c => In c LL) cmpi_ok) m fd vs t m' vr Ev f l I0 R Vs I1)).
 Qed.
 End I.
 
@@ -296,14 +301,19 @@ Proof using H12.
   destruct ((prog_defmap q) ! x) as [gd | ] eqn:D; [ | discriminate E ]. destruct (prog_defmap_linkorder _ _ _ _ (proj1 LO) D) as (gd' & D' & _).
   destruct (proj1 (Genv.find_def_symbol lp _ _) D') as (b & S & _). exists b. exact S.
 Qed.
-(* mario_process_interactions, from MWF_real and `dry' before it *)
-Theorem mpi_dry : forall fd v m t m' vr, (forall b o, v = Vptr b o -> b = bm /\ o = Ptrofs.zero) -> Genv.find_symbol G level_update._gMarioStates = Some bm -> resolves lp interaction._mario_process_interactions fd ->
+(* a function of a closed list, called with Mario's state, from MWF_real; K is any fact about the cells CELLS *)
+Theorem list_dry : forall (K : mem -> Prop) LL, (forall m m', (forall ch z, In (ch, z) CELLS -> Mem.load ch m' bm z = Mem.load ch m bm z) -> K m -> K m') ->
+  closed LL = true -> forallb (fun c => negb (memi (fst c) vecs) || dst_ok (snd c)) LL = true -> forall f, In (f, [AP 0]) LL ->
+  forall fd v m t m' vr, (forall b o, v = Vptr b o -> b = bm /\ o = Ptrofs.zero) -> Genv.find_symbol G level_update._gMarioStates = Some bm -> resolves lp f fd ->
   MWF m -> evf m fd [v] t m' vr -> dry8 bm m -> K m -> dry8 bm m' /\ K m'.
 Proof using All.
-  intros fd v m t m' vr Hv Sbm R HM Ev D8 Km.
+  intros K LL K_st LC LE f IL fd v m t m' vr Hv Sbm R HM Ev D8 Km.
   destruct (sym_ex mario._gMarioState sy1) as (gb & Sgb). destruct (sym_ex mario._gMarioAnimsBuf sy2) as (ab & Sab). destruct (sym_ex interaction._gGlobalTimer sy3) as (tb & Stb).
-  pose proof (cmpi_run gb ab tb Sbm Sgb Sab Stb (fun b => mwf_real_aud_safe lp bm bc oc0 SafeB m b HM) _ _ (ex_in _ _ (proj2 mpi_closed)) fd _ m t m' vr R Ev) as Q.
-  destruct Q as (_ & _ & D & Km' & _); [ | exact (iv_in gb ab tb Sbm Sgb Sab Stb (fun b => mwf_real_aud_safe lp bm bc oc0 SafeB m b HM) m HM D8 Km) | exact (conj D Km') ].
+  pose proof (cmpi_run gb ab tb Sbm Sgb Sab Stb (fun b => mwf_real_aud_safe lp bm bc oc0 SafeB m b HM) K K_st LL LC LE _ _ IL fd _ m t m' vr R Ev) as Q.
+  destruct Q as (_ & _ & D & Km' & _); [ | exact (iv_in gb ab tb Sbm Sgb Sab Stb (fun b => mwf_real_aud_safe lp bm bc oc0 SafeB m b HM) K K_st LL LC LE m HM D8 Km) | exact (conj D Km') ].
   constructor; [ | constructor ]. split; [ exact Hv | discriminate ].
 Qed.
+Theorem mpi_dry : forall fd v m t m' vr, (forall b o, v = Vptr b o -> b = bm /\ o = Ptrofs.zero) -> Genv.find_symbol G level_update._gMarioStates = Some bm -> resolves lp interaction._mario_process_interactions fd ->
+  MWF m -> evf m fd [v] t m' vr -> dry8 bm m -> K0 m -> dry8 bm m' /\ K0 m'.
+Proof using All. exact (list_dry K0 CMPI K0_st (proj1 mpi_closed) mpi_ext _ (ex_in _ _ (proj2 mpi_closed))). Qed.
 End S.

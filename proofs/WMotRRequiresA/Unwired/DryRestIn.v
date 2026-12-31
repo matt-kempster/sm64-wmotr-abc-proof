@@ -186,7 +186,6 @@ Qed.
 (* ---- the row ---- *)
 Variable MWF : mem -> Prop.
 Hypothesis Hgms : forall m, MWF m -> gms_cond_lp lp m bm.
-Hypothesis Hnoa : forall m, MWF m -> NoA_real bm m.
 Import HeightInvariant FrameSplit WMotRWorld.
 Theorem in_row : forall fd v m t m' vr c, resolves lp mario._update_mario_inputs fd -> mem_ok_lp bm MWF m -> fworld lp bm m -> pre_of lp bm mario._update_mario_inputs v m ->
   fworld lp bm m' -> read_cells bm m c -> budget_ok c -> evf m fd [v] t m' vr ->
