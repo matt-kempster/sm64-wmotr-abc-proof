@@ -386,7 +386,7 @@ own code, only `set_mario_npc_dialog` changes his action, to "reading a dialog"
 
 **Camera: PROVED** (the rows `Hcam_phi` and `Hcam_ow_res` are gone). From the invariant and the lid rule's facts, which hold when the
 objects phase ends, the real `update_camera` call keeps the height invariant and the world facts (`CamPhi.cam_phi`) and changes no cell
-of `gMarioStates` (`CamKeep.cam_ow_res`). The cutscenes that would break them cannot start in WMotR (`CamCutCensus.cut_census_wmotr`).
+of `gMarioStates` (`CamKeep.cam_mario`). The cutscenes that would break them cannot start in WMotR (`CamCutCensus.cut_census_wmotr`).
 
 **A scenario the lid rule excludes.** The platform fact says the object Mario stands on does not rotate.
 That is true of the two kinds of solid object in WMotR (`AngleVelCensus`). But an opening cannon lid
