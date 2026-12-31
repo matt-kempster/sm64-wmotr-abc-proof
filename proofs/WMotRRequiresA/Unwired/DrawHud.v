@@ -13,6 +13,7 @@ Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
 
+Definition WP : list ident := [game_init._gGfxPools].
 Definition WG : list ident := [
   game_init._gGfxPools; hud._sPowerMeterHUD; hud._sPowerMeterStoredHealth; hud._sPowerMeterVisibleTimer;
   game_init._sRenderedFramebuffer; game_init._sRenderingFramebuffer; game_init._gGlobalTimer;

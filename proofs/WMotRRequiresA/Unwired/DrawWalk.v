@@ -4,7 +4,8 @@
 (* functions, on any program that resolves their names to these bodies.      *)
 (*   WG  globals that pointers may name (gGfxPools) or that are stored        *)
 (*       directly (the HUD's statics)                                        *)
-(*   PG  pointer globals whose value names a WG block (gDisplayListHead):     *)
+(*   PG  pointer globals whose value names a WP block (gDisplayListHead; WP is *)
+(*       in WG):                                                              *)
 (*       only assigned by name, always with such a pointer                   *)
 (*   NG  globals that hold 0, so a branch on them is dead                     *)
 (*   SP  callees taken by contract, with a class for each argument            *)
@@ -43,13 +44,23 @@ Section CHK.
   Variable SP : list (ident * list acls).
   Variable T : tab.
   Section BODY.
-    Variables (lv fl nl : list ident) (rg : bool).
+    Variables (lv fl nl sl : list ident) (rg : bool).
     Definition is32 (ty : type) : bool := match access_mode ty with By_value Mint32 => true | _ => false end.
+    Definition isp (ty : type) : bool := match ty with Tpointer _ _ => true | _ => false end.
+    Definition isi (ty : type) : bool := match ty with Tint I32 _ _ => true | _ => false end.
     Definition gx (a : expr) : bool := FW.hx WG lv fl a.
     Definition from (gs : list ident) (a : expr) : bool :=
       match a with Evar g ty => mem_id g gs && negb (mem_id g lv) && is32 ty | _ => false end.
     Definition set_chk (id : ident) (a : expr) : bool :=
-      (mem_id id fl || gx a || from PG a) && (negb (mem_id id nl) || from NG a).
+      (mem_id id fl || gx a || from PG a) && (negb (mem_id id nl) || from NG a) && (negb (mem_id id sl) || from PG a).
+    (* a step from a pointer read out of PG *)
+    Fixpoint px (a : expr) : bool :=
+      match a with
+      | Etempvar t _ => mem_id t sl
+      | Ecast a1 ty => isp ty && isp (typeof a1) && px a1
+      | Ebinop Osub a1 a2 _ | Ebinop Oadd a1 a2 _ => isp (typeof a1) && isi (typeof a2) && px a1
+      | _ => false
+      end.
     Definition at_chk (gs : list ident) (a : expr) : bool :=
       match a with
       | Eaddrof (Evar g _) _ => mem_id g gs && negb (mem_id g lv)
@@ -63,7 +74,7 @@ Section CHK.
     Definition row_cls (r : row) : list acls :=
       map (fun p => if mem_id (fst p) (r_gp r) then Good else Any) (fn_params (r_f r)).
     Definition res_chk (o : option ident) (g : bool) : bool :=
-      match o with None => true | Some id => (mem_id id fl || g) && negb (mem_id id nl) end.
+      match o with None => true | Some id => (mem_id id fl || g) && negb (mem_id id nl) && negb (mem_id id sl) end.
     Definition call_chk (o : option ident) (fid : ident) (al : list expr) : bool :=
       negb (mem_id fid lv) &&
       match find_row fid T with
@@ -78,19 +89,19 @@ Section CHK.
     Fixpoint chk (s : statement) : bool :=
       match s with
       | Sskip | Sbreak | Scontinue | Sgoto _ => true
-      | Sassign l r => FW.hlv WG lv fl l || (from PG l && gx r)
+      | Sassign l r => FW.hlv WG lv fl l || (from PG l && isp (typeof l) && isp (typeof r) && px r)
       | Sset id a => set_chk id a
       | Scall o (Evar fid (Tfunction _ _ _)) al => call_chk o fid al
       | Scall _ _ _ | Sbuiltin _ _ _ _ => false
       | Ssequence a b | Sloop a b => chk a && chk b
       | Sifthenelse c a b => (dead c || chk a) && chk b
-      | Sswitch _ sl => lchk sl
+      | Sswitch _ ls => lchk ls
       | Slabel _ a => chk a
       | Sreturn None => true
       | Sreturn (Some a) => negb rg || gx a
       end
-    with lchk (sl : labeled_statements) : bool :=
-      match sl with LSnil => true | LScons _ s r => chk s && lchk r end.
+    with lchk (ls : labeled_statements) : bool :=
+      match ls with LSnil => true | LScons _ s r => chk s && lchk r end.
   End BODY.
 
   (* the untracked temps: least set closed under the body's assignments *)
@@ -111,13 +122,28 @@ Section CHK.
     Fixpoint inf (n : nat) (fl : list ident) (s : statement) : list ident :=
       match n with O => fl | S k => match bad fl s with [] => fl | l => inf k (l ++ fl) s end end.
   End INF.
-  Definition lvs (f : Clight.function) : list ident := map fst (fn_vars f).
+  (* the temps set from PG and nowhere else *)
+  Fixpoint sets (lv : list ident) (pg : bool) (s : statement) : list ident :=
+    match s with
+    | Sset id a => if Bool.eqb pg (from lv PG a) then [id] else []
+    | Scall (Some id) _ _ => if pg then [] else [id]
+    | Ssequence a b | Sloop a b | Sifthenelse _ a b => sets lv pg a ++ sets lv pg b
+    | Sswitch _ ls => lsets lv pg ls
+    | Slabel _ a => sets lv pg a
+    | _ => []
+    end
+  with lsets (lv : list ident) (pg : bool) (ls : labeled_statements) : list ident :=
+    match ls with LSnil => [] | LScons _ s r => sets lv pg s ++ lsets lv pg r end.
+  Definition lvsF (f : Clight.function) : list ident := map fst (fn_vars f).
   Definition fl_of (r : row) : list ident :=
-    inf (lvs (r_f r)) 30 (filter (fun x => negb (mem_id x (r_gp r))) (map fst (fn_params (r_f r)))) (fn_body (r_f r)).
+    inf (lvsF (r_f r)) 30 (filter (fun x => negb (mem_id x (r_gp r))) (map fst (fn_params (r_f r)))) (fn_body (r_f r)).
+  Definition sl_of (r : row) : list ident :=
+    let no := map fst (fn_params (r_f r)) ++ sets (lvsF (r_f r)) false (fn_body (r_f r)) in
+    filter (fun x => negb (mem_id x no)) (sets (lvsF (r_f r)) true (fn_body (r_f r))).
   Definition row_chk (r : row) : bool :=
-    let fl := fl_of r in
-    forallb (fun p => (mem_id (fst p) (r_gp r) || mem_id (fst p) fl) && negb (mem_id (fst p) (r_nl r))) (fn_params (r_f r))
-    && chk (lvs (r_f r)) fl (r_nl r) (r_rg r) (fn_body (r_f r)).
+    let fl := fl_of r in let sl := sl_of r in
+    forallb (fun p => (mem_id (fst p) (r_gp r) || mem_id (fst p) fl) && negb (mem_id (fst p) (r_nl r)) && negb (mem_id (fst p) sl)) (fn_params (r_f r))
+    && chk (lvsF (r_f r)) fl (r_nl r) sl (r_rg r) (fn_body (r_f r)).
   Definition tab_chk : bool := forallb (fun p => row_chk (snd p)) T.
   Definition tab_bad : list ident := map fst (filter (fun p => negb (row_chk (snd p))) T).
   Definition disj (l1 l2 : list ident) : bool := forallb (fun x => negb (mem_id x l2)) l1.
@@ -126,7 +152,7 @@ End CHK.
 Section RUN.
   Variable lp : Clight.program.
   Notation ge := (lp_ge lp).
-  Variables WG PG NG : list ident.
+  Variables WP WG PG NG : list ident.
   Variable SP : list (ident * list acls).
   Variable T : tab.
   Variable m0 : mem.
@@ -135,13 +161,14 @@ Section RUN.
 
   Definition HB := FW.HB lp WG m0.
   Definition HPv := FW.HPv lp WG m0.
+  Definition SPv (v : val) : Prop := exists g b o, In g WP /\ Genv.find_symbol ge g = Some b /\ v = Vptr b o.
   Definition PB (b : block) : Prop := exists g, In g PG /\ Genv.find_symbol ge g = Some b.
   (* what a table body's own stores leave alone *)
   Definition R (b : block) (z : Z) : Prop := ~ HB b /\ ~ PB b.
   Definition Q (b : block) (z : Z) : Prop := Mem.valid_block m0 b /\ R b z /\ ~ SR b z.
   Record Inv (m : mem) : Prop := {
     i_nb : Ple (Mem.nextblock m0) (Mem.nextblock m);
-    i_pg : forall g b v, In g PG -> Genv.find_symbol ge g = Some b -> Mem.load Mint32 m b 0 = Some v -> HPv v;
+    i_pg : forall g b, In g PG -> Genv.find_symbol ge g = Some b -> exists v, Mem.load Mint32 m b 0 = Some v /\ SPv v;
     i_ng : forall g b v, In g NG -> Genv.find_symbol ge g = Some b -> Mem.load Mint32 m b 0 = Some v -> v = Vint Int.zero;
     i_jx : JX m }.
   Definition Rel (m m' : mem) : Prop := Inv m' /\ Mem.unchanged_on Q m m'.
@@ -154,6 +181,7 @@ Section RUN.
     end.
 
   Hypothesis Hglob : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b.
+  Hypothesis Hwp : forallb (fun g => mem_id g WG) WP = true.
   Hypothesis Dwp : disj PG WG = true.
   Hypothesis Dwn : disj NG WG = true.
   Hypothesis Dpn : disj NG PG = true.
@@ -178,6 +206,8 @@ Section RUN.
   Lemma glob_nHB : forall l g b, disj l WG = true -> In g l -> Genv.find_symbol ge g = Some b -> ~ HB b.
   Proof. intros l g b D I S [ (w & Iw & Sw) | F ]; [ exact (disj_ne _ _ _ _ _ D I Iw S Sw) | exact (F (Hglob _ _ S)) ]. Qed.
 
+  Lemma SP_HP : forall v, SPv v -> HPv v.
+  Proof. intros v (g & b' & o' & G & S & ->) b o E. injection E as -> ->. left. exists g. split; [ | exact S ]. rewrite forallb_forall in Hwp. exact (mem_in _ _ (Hwp g G)). Qed.
   Lemma Rel_refl : forall m, Inv m -> Rel m m.
   Proof. intros m I. split; [ exact I | apply Mem.unchanged_on_refl ]. Qed.
   Lemma Rel_trans : forall a b c, Rel a b -> Rel b c -> Rel a c.
@@ -197,7 +227,8 @@ Section RUN.
       - intros i _. exact N. }
     constructor.
     - exact (Ple_trans _ _ _ (i_nb _ I) (Mem.unchanged_on_nextblock _ _ _ U)).
-    - intros g b v G S Lv. exact (i_pg _ I g b v G S (L b v (Hglob _ _ S) (glob_nHB _ _ _ Dwp G S) Lv)).
+    - intros g b G S. destruct (i_pg _ I g b G S) as (v & Lv & Sv). exists v. split; [ | exact Sv ].
+      apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact Lv ]. intros i _. exact (glob_nHB _ _ _ Dwp G S).
     - intros g b v G S Lv. exact (i_ng _ I g b v G S (L b v (Hglob _ _ S) (glob_nHB _ _ _ Dwn G S) Lv)).
     - exact (Hjx _ _ UR (i_jx _ I)).
   Qed.
@@ -228,7 +259,7 @@ Section RUN.
     exists g, ty. split; [ reflexivity | ]. split; [ exact (mem_in _ _ H) | ]. split; [ exact N | exact (is32_am _ A) ].
   Qed.
 
-  Lemma pg_store : forall g b ty m v m', Inv m -> In g PG -> Genv.find_symbol ge g = Some b -> access_mode ty = By_value Mint32 -> HPv v ->
+  Lemma pg_store : forall g b ty m v m', Inv m -> In g PG -> Genv.find_symbol ge g = Some b -> access_mode ty = By_value Mint32 -> SPv v ->
     assign_loc ge ty m b Ptrofs.zero Full v m' -> Rel m m'.
   Proof.
     intros g b ty m v m' I G S Am Hv A.
@@ -242,36 +273,40 @@ Section RUN.
       - intros i _. exact N. }
     constructor.
     - exact (Ple_trans _ _ _ (i_nb _ I) (Mem.unchanged_on_nextblock _ _ _ U)).
-    - intros g' b' w G' S' Lw. destruct (eq_block b' b) as [ -> | N ]; [ | exact (i_pg _ I g' b' w G' S' (L _ _ N (Hglob _ _ S') Lw)) ].
+    - intros g' b' G' S'. destruct (eq_block b' b) as [ -> | N ].
+      2: { destruct (i_pg _ I g' b' G' S') as (w & Lw & Sw). exists w. split; [ | exact Sw ].
+           apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact Lw ]. intros i _. exact N. }
       inv A; try congruence. match goal with X : access_mode ty = By_value ?c |- _ => assert (c = Mint32) by congruence; subst c end.
       match goal with X : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in X; rewrite Ptrofs.unsigned_zero in X;
-        rewrite (Mem.load_store_same _ _ _ _ _ _ X) in Lw end.
-      injection Lw as <-. intros b1 o1 E. apply (Hv b1 o1). destruct v; cbn in E; try discriminate E; try (destruct Archi.ptr64; discriminate E). exact E.
+        exists v; split; [ rewrite (Mem.load_store_same _ _ _ _ _ _ X); destruct Hv as (g1 & b1 & o1 & _ & _ & ->); reflexivity | exact Hv ] end.
     - intros g' b' w G' S' Lw. apply (i_ng _ I g' b' w G' S'). apply L; [ | exact (Hglob _ _ S') | exact Lw ].
       intros ->. exact (disj_ne _ _ _ _ _ Dpn G' G S' S).
     - exact (Hjx _ _ UR (i_jx _ I)).
   Qed.
 
   (* temps *)
-  Definition Pt (fl nl : list ident) (le : temp_env) : Prop :=
-    FW.Pt lp WG m0 fl [] le /\ (forall t v, mem_id t nl = true -> le ! t = Some v -> v = Vundef \/ v = Vint Int.zero).
-  Lemma Pt_set : forall fl nl le id v, Pt fl nl le -> (mem_id id fl = false -> HPv v) -> (mem_id id nl = true -> v = Vundef \/ v = Vint Int.zero) ->
-    Pt fl nl (PTree.set id v le).
+  Definition Pt (fl nl sl : list ident) (le : temp_env) : Prop :=
+    FW.Pt lp WG m0 fl [] le /\ (forall t v, mem_id t nl = true -> le ! t = Some v -> v = Vundef \/ v = Vint Int.zero)
+    /\ (forall t v, mem_id t sl = true -> le ! t = Some v -> v = Vundef \/ SPv v).
+  Lemma Pt_set : forall fl nl sl le id v, Pt fl nl sl le -> (mem_id id fl = false -> HPv v) -> (mem_id id nl = true -> v = Vundef \/ v = Vint Int.zero) ->
+    (mem_id id sl = true -> v = Vundef \/ SPv v) -> Pt fl nl sl (PTree.set id v le).
   Proof.
-    intros fl nl le id v (H1 & H2) A B. split.
+    intros fl nl sl le id v (H1 & H2 & H3) A B C. split; [ | split ].
     - intros t w Ht. destruct (peq t id) as [ -> | N ].
       + rewrite PTree.gss in Ht. injection Ht as <-. split; [ exact A | intros X; discriminate X ].
       + rewrite PTree.gso in Ht by exact N. exact (H1 _ _ Ht).
     - intros t w Hn Ht. destruct (peq t id) as [ -> | N ]; [ rewrite PTree.gss in Ht; injection Ht as <-; exact (B Hn) | ].
       rewrite PTree.gso in Ht by exact N. exact (H2 _ _ Hn Ht).
+    - intros t w Hn Ht. destruct (peq t id) as [ -> | N ]; [ rewrite PTree.gss in Ht; injection Ht as <-; exact (C Hn) | ].
+      rewrite PTree.gso in Ht by exact N. exact (H3 _ _ Hn Ht).
   Qed.
 
   Section EX.
-    Variables (lv fl nl : list ident) (e : env).
+    Variables (lv fl nl sl : list ident) (e : env).
     Hypothesis HE : FW.Env lp WG m0 lv e.
-    Lemma gx_ok : forall le m a v, Pt fl nl le -> gx WG lv fl a = true -> eval_expr ge e le m a v -> HPv v.
+    Lemma gx_ok : forall le m a v, Pt fl nl sl le -> gx WG lv fl a = true -> eval_expr ge e le m a v -> HPv v.
     Proof. intros le m a v (P & _) G E. exact (proj1 (FW.hx_sound lp WG m0 lv fl [] e le m HE P a) v E G). Qed.
-    Lemma glv_ok : forall le m a loc ofs bf, Pt fl nl le -> FW.hlv WG lv fl a = true -> eval_lvalue ge e le m a loc ofs bf -> HB loc.
+    Lemma glv_ok : forall le m a loc ofs bf, Pt fl nl sl le -> FW.hlv WG lv fl a = true -> eval_lvalue ge e le m a loc ofs bf -> HB loc.
     Proof. intros le m a loc ofs bf (P & _) G E. exact (proj2 (FW.hx_sound lp WG m0 lv fl [] e le m HE P a) loc ofs bf E G). Qed.
     Lemma glob_lv : forall le m g ty loc ofs bf, mem_id g lv = false -> eval_lvalue ge e le m (Evar g ty) loc ofs bf ->
       Genv.find_symbol ge g = Some loc /\ ofs = Ptrofs.zero /\ bf = Full.
@@ -289,14 +324,38 @@ Section RUN.
       match goal with D : deref_loc _ _ _ _ _ _ |- _ => inv D; cbn [typeof] in *; try congruence end.
       match goal with X : access_mode ty = By_value ?c |- _ => assert (c = Mint32) by congruence; subst c end. assumption.
     Qed.
-    Lemma set_ok : forall le m id a v, Inv m -> Pt fl nl le -> set_chk WG PG NG lv fl nl id a = true -> eval_expr ge e le m a v ->
-      Pt fl nl (PTree.set id v le).
+    Lemma set_ok : forall le m id a v, Inv m -> Pt fl nl sl le -> set_chk WG PG NG lv fl nl sl id a = true -> eval_expr ge e le m a v ->
+      Pt fl nl sl (PTree.set id v le).
     Proof.
-      intros le m id a v I P H E. unfold set_chk in H. apply andb_prop in H as (H1 & H2). apply (Pt_set _ _ _ _ _ P).
+      intros le m id a v I P H E. unfold set_chk in H. apply andb_prop in H as (H & H3). apply andb_prop in H as (H1 & H2). apply (Pt_set _ _ _ _ _ _ P).
       - intros N. rewrite N in H1. cbn [orb] in H1. apply orb_true_iff in H1 as [ H1 | H1 ]; [ exact (gx_ok _ _ _ _ P H1 E) | ].
-        destruct (from_ld _ _ _ _ _ H1 E) as (g & b & G & S & L). exact (i_pg _ I g b v G S L).
+        destruct (from_ld _ _ _ _ _ H1 E) as (g & b & G & S & L). destruct (i_pg _ I g b G S) as (w & L' & Sw).
+        rewrite L in L'. injection L' as <-. exact (SP_HP _ Sw).
       - intros N. rewrite N in H2. cbn [negb orb] in H2. right.
         destruct (from_ld _ _ _ _ _ H2 E) as (g & b & G & S & L). exact (i_ng _ I g b v G S L).
+      - intros N. rewrite N in H3. cbn [negb orb] in H3.
+        destruct (from_ld _ _ _ _ _ H3 E) as (g & b & G & S & L). destruct (i_pg _ I g b G S) as (w & L' & Sw).
+        rewrite L in L'. injection L' as <-. right. exact Sw.
+    Qed.
+    Lemma px_ok : forall le m a v, Pt fl nl sl le -> px sl a = true -> eval_expr ge e le m a v -> v = Vundef \/ SPv v.
+    Proof.
+      intros le m a v (_ & _ & P). revert v. induction a; intros v H E; try discriminate H; cbn [px] in H.
+      - inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ]. exact (P _ _ H ltac:(eassumption)).
+      - assert (H' : isp (typeof a1) && isi (typeof a2) && px sl a1 = true) by (destruct b; try discriminate H; exact H).
+        apply andb_prop in H' as (H' & H3). apply andb_prop in H' as (H1 & H2).
+        inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
+        destruct (typeof a1); try discriminate H1. destruct (typeof a2) as [ | [] ? ? | | | | | | | ]; try discriminate H2.
+        match goal with X : eval_expr _ _ _ _ a1 _ |- _ => destruct (IHa1 _ H3 X) as [ -> | (g & b1 & o1 & G & S & ->) ] end;
+          destruct b; try discriminate H;
+          match goal with X : sem_binary_operation _ _ _ _ ?w _ _ = Some _ |- _ => cbn in X; destruct w; try discriminate X;
+            try (match type of X with (if ?c then _ else _) = _ => destruct c end); try discriminate X; injection X as <- end.
+        all: right; eexists g, b1, _; split; [ exact G | split; [ exact S | reflexivity ] ].
+      - apply andb_prop in H as (H & H3). apply andb_prop in H as (H1 & H2).
+        inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
+        destruct (typeof a); try discriminate H2. destruct t; try discriminate H1.
+        match goal with X : eval_expr _ _ _ _ a _ |- _ => destruct (IHa _ H3 X) as [ -> | (g & b1 & o1 & G & S & ->) ] end;
+          match goal with X : sem_cast _ _ _ _ = Some _ |- _ => cbn in X; try discriminate X; injection X as <- end.
+        right. exists g, b1, o1. split; [ exact G | split; [ exact S | reflexivity ] ].
     Qed.
     Lemma at_ok : forall gs le m a v, at_chk lv gs a = true -> eval_expr ge e le m a v -> acl (At gs) v.
     Proof.
@@ -316,15 +375,15 @@ Section RUN.
       intros c v1 v ty1 ty m C H. destruct c as [ | | gs ]; [ exact I | | ]; intros b o ->;
         apply (sem_cast_vptr_inv _ _ _ _ _ _) in C; subst v1; exact (H b o eq_refl).
     Qed.
-    Lemma args_ok : forall le m cs al tyl vl, Pt fl nl le -> args_chk WG lv fl cs al = true -> eval_exprlist ge e le m al tyl vl -> Forall2 acl cs vl.
+    Lemma args_ok : forall le m cs al tyl vl, Pt fl nl sl le -> args_chk WG lv fl cs al = true -> eval_exprlist ge e le m al tyl vl -> Forall2 acl cs vl.
     Proof.
       intros le m cs al tyl vl P H E. revert cs H. induction E as [ | a al ty tyl v1 v vl Ea C El IH ]; intros [ | c cs ] H; try discriminate H; [ constructor | ].
       cbn [args_chk] in H. apply andb_prop in H as (H1 & H2). constructor; [ | exact (IH _ H2) ].
       apply (acl_cast _ _ _ _ _ _ C). destruct c as [ | | gs ]; cbn [arg_chk] in H1; [ exact I | exact (gx_ok _ _ _ _ P H1 Ea) | exact (at_ok _ _ _ _ _ H1 Ea) ].
     Qed.
-    Lemma dead_ok : forall le m a v b, Pt fl nl le -> dead nl a = true -> eval_expr ge e le m a v -> bool_val v (typeof a) m = Some b -> b = false.
+    Lemma dead_ok : forall le m a v b, Pt fl nl sl le -> dead nl a = true -> eval_expr ge e le m a v -> bool_val v (typeof a) m = Some b -> b = false.
     Proof.
-      intros le m a v b (_ & N) D E B.
+      intros le m a v b (_ & N & _) D E B.
       destruct a as [ | | | | | | | | | op a1 a2 ty | | | | ]; try discriminate D. destruct op; try discriminate D.
       destruct a1 as [ | | | | | t tt | | | | | | | | ]; try discriminate D. destruct tt as [ | | | | tt ta | | | | ]; try discriminate D.
       destruct a2 as [ | | | | | | | | | | a3 ty3 | | | ]; try discriminate D. destruct a3 as [ z tz | | | | | | | | | | | | | ]; try discriminate D.
@@ -342,20 +401,20 @@ Section RUN.
     Qed.
   End EX.
 
-  Lemma lchk_seq : forall lv fl nl rg sl, lchk WG PG NG SP T lv fl nl rg sl = true -> chk WG PG NG SP T lv fl nl rg (seq_of_labeled_statement sl) = true.
+  Lemma lchk_seq : forall lv fl nl sl rg ls, lchk WG PG NG SP T lv fl nl sl rg ls = true -> chk WG PG NG SP T lv fl nl sl rg (seq_of_labeled_statement ls) = true.
   Proof.
-    intros lv fl nl rg. induction sl as [ | c s r IH ]; intros H; [ reflexivity | ]. apply andb_prop in H as (A & B).
+    intros lv fl nl sl rg. induction ls as [ | c s r IH ]; intros H; [ reflexivity | ]. apply andb_prop in H as (A & B).
     apply andb_true_intro. split; [ exact A | exact (IH B) ].
   Qed.
-  Lemma lchk_sel : forall lv fl nl rg n sl, lchk WG PG NG SP T lv fl nl rg sl = true -> lchk WG PG NG SP T lv fl nl rg (select_switch n sl) = true.
+  Lemma lchk_sel : forall lv fl nl sl rg n ls, lchk WG PG NG SP T lv fl nl sl rg ls = true -> lchk WG PG NG SP T lv fl nl sl rg (select_switch n ls) = true.
   Proof.
-    intros lv fl nl rg n sl H. unfold select_switch.
-    assert (D : lchk WG PG NG SP T lv fl nl rg (select_switch_default sl) = true).
-    { revert H. induction sl as [ | c s r IH ]; cbn; intros H; [ reflexivity | ]. destruct c; [ | exact H ]. apply andb_prop in H as (_ & B). exact (IH B). }
-    assert (C : forall sl', select_switch_case n sl = Some sl' -> lchk WG PG NG SP T lv fl nl rg sl' = true).
-    { clear D. revert H. induction sl as [ | c s r IH ]; cbn; intros H sl' E; [ discriminate E | ]. pose proof H as H0. apply andb_prop in H as (_ & B).
+    intros lv fl nl sl rg n ls H. unfold select_switch.
+    assert (D : lchk WG PG NG SP T lv fl nl sl rg (select_switch_default ls) = true).
+    { revert H. induction ls as [ | c s r IH ]; cbn; intros H; [ reflexivity | ]. destruct c; [ | exact H ]. apply andb_prop in H as (_ & B). exact (IH B). }
+    assert (C : forall sl', select_switch_case n ls = Some sl' -> lchk WG PG NG SP T lv fl nl sl rg sl' = true).
+    { clear D. revert H. induction ls as [ | c s r IH ]; cbn; intros H sl' E; [ discriminate E | ]. pose proof H as H0. apply andb_prop in H as (_ & B).
       destruct c as [ c | ]; [ destruct (zeq c n); [ injection E as <-; exact H0 | ] | ]; exact (IH B _ E). }
-    destruct (select_switch_case n sl); [ exact (C _ eq_refl) | exact D ].
+    destruct (select_switch_case n ls); [ exact (C _ eq_refl) | exact D ].
   Qed.
 
   Definition Ro (rg : bool) (out : outcome) : Prop := rg = true -> forall v ty, out = Out_return (Some (v, ty)) -> HPv v.
@@ -363,18 +422,18 @@ Section RUN.
 
   Lemma entry_ok : forall r m vs e le m1, row_chk WG PG NG SP T r = true -> Inv m -> Forall2 acl (row_cl r) vs ->
     function_entry2 ge (r_f r) vs m e le m1 ->
-    FW.Env lp WG m0 (lvs (r_f r)) e /\ Pt (fl_of WG PG T r) (r_nl r) le /\ Rel m m1.
+    FW.Env lp WG m0 (lvsF (r_f r)) e /\ Pt (fl_of WG PG T r) (r_nl r) (sl_of PG r) le /\ Rel m m1.
   Proof.
     intros r m vs e le m1 C I A E. inv E.
     unfold row_chk in C. apply andb_prop in C as (C & _).
     split; [ exact (FW.entry_env lp WG m0 _ _ _ _ ltac:(eassumption) (i_nb _ I)) | ]. split.
-    - assert (B0 : Pt (fl_of WG PG T r) (r_nl r) (create_undef_temps (fn_temps (r_f r)))).
-      { split; [ apply FW.undef_Pt | ]. intros t v _ Ht. left. exact (MtxfBody.create_undef_temps_get _ _ _ Ht). }
+    - assert (B0 : Pt (fl_of WG PG T r) (r_nl r) (sl_of PG r) (create_undef_temps (fn_temps (r_f r)))).
+      { split; [ apply FW.undef_Pt | ]. split; intros t v _ Ht; apply MtxfBody.create_undef_temps_get in Ht; [ left; exact Ht | left; exact Ht ]. }
       revert B0. match goal with B : bind_parameter_temps _ _ ?te = Some le |- _ => revert B; generalize te end.
       unfold row_cl, row_cls in A. revert A C. generalize (fn_params (r_f r)) as ps. intros ps. revert vs.
       induction ps as [ | (id, ty) ps IH ]; intros vs A C te B P; destruct vs as [ | v vs ]; cbn in B; try discriminate B; [ injection B as <-; exact P | ].
-      cbn [map forallb fst] in A, C. apply andb_prop in C as (C1 & C2). apply andb_prop in C1 as (C1 & C3). apply negb_true_iff in C3. inv A.
-      refine (IH vs ltac:(assumption) C2 _ B _). apply (Pt_set _ _ _ _ _ P); [ | intros X; congruence ].
+      cbn [map forallb fst] in A, C. apply andb_prop in C as (C1 & C2). apply andb_prop in C1 as (C1 & C4). apply andb_prop in C1 as (C1 & C3). apply negb_true_iff in C3, C4. inv A.
+      refine (IH vs ltac:(assumption) C2 _ B _). apply (Pt_set _ _ _ _ _ _ P); [ | intros X; congruence | intros X; congruence ].
       intros N. rewrite N, orb_false_r in C1. rewrite C1 in *. assumption.
     - apply (Inv_hb _ _ I).
       match goal with X : alloc_variables _ _ _ _ _ _ |- _ => rename X into Av end. clear - Av. revert Av.
@@ -382,10 +441,10 @@ Section RUN.
       exact (Mem.unchanged_on_trans _ _ _ _ (Mem.alloc_unchanged_on _ _ _ _ _ _ Ha) IH).
   Qed.
 
-  Lemma res_ok : forall fl nl o g v le, res_chk fl nl o g = true -> (g = true -> HPv v) -> Pt fl nl le -> Pt fl nl (set_opttemp o v le).
+  Lemma res_ok : forall fl nl sl o g v le, res_chk fl nl sl o g = true -> (g = true -> HPv v) -> Pt fl nl sl le -> Pt fl nl sl (set_opttemp o v le).
   Proof.
-    intros fl nl [ id | ] g v le H G P; [ | exact P ]. cbn [res_chk set_opttemp] in *. apply andb_prop in H as (H1 & H2). apply negb_true_iff in H2.
-    apply (Pt_set _ _ _ _ _ P); [ | congruence ]. intros N. rewrite N in H1. exact (G H1).
+    intros fl nl sl [ id | ] g v le H G P; [ | exact P ]. cbn [res_chk set_opttemp] in *. apply andb_prop in H as (H & H3). apply andb_prop in H as (H1 & H2). apply negb_true_iff in H2, H3.
+    apply (Pt_set _ _ _ _ _ _ P); [ | congruence | congruence ]. intros N. rewrite N in H1. exact (G H1).
   Qed.
 
   Definition callable (fd : fundef) (vs : list val) (rg : bool) : Prop :=
@@ -393,84 +452,86 @@ Section RUN.
 
   Theorem run_ok :
     (forall e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out ->
-       forall lv fl nl rg, FW.Env lp WG m0 lv e -> Pt fl nl le -> chk WG PG NG SP T lv fl nl rg s = true -> Inv m ->
-       Rel m m' /\ Pt fl nl le' /\ Ro rg out)
+       forall lv fl nl sl rg, FW.Env lp WG m0 lv e -> Pt fl nl sl le -> chk WG PG NG SP T lv fl nl sl rg s = true -> Inv m ->
+       Rel m m' /\ Pt fl nl sl le' /\ Ro rg out)
     /\ (forall m fd vs t m' v, eval_funcall function_entry2 ge m fd vs t m' v ->
        forall rg, callable fd vs rg -> Inv m -> Rel m m' /\ (rg = true -> HPv v)).
   Proof.
     assert (RN : forall rg out, (forall v ty, out <> Out_return (Some (v, ty))) -> Ro rg out) by (intros rg out N _ v ty E; destruct (N v ty E)).
     apply exec_stmt_funcall_ind.
-    - intros e le m lv fl nl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ exact P | apply RN; discriminate ] ].
+    - intros e le m lv fl nl sl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ exact P | apply RN; discriminate ] ].
     - (* assign *)
-      intros e le m a1 a2 loc ofs bf v2 v m' El Er Ca As lv fl nl rg HE P C I. cbn [chk] in C.
+      intros e le m a1 a2 loc ofs bf v2 v m' El Er Ca As lv fl nl sl rg HE P C I. cbn [chk] in C.
       split; [ | split; [ exact P | apply RN; discriminate ] ].
-      apply orb_true_iff in C as [ C | C ]; [ exact (hb_store _ _ _ _ _ _ _ I (glv_ok _ _ _ _ HE _ _ _ _ _ _ P C El) As) | ].
-      apply andb_prop in C as (C1 & C2). destruct (from_inv _ _ _ C1) as (g & ty & -> & G & N & Am).
+      apply orb_true_iff in C as [ C | C ]; [ exact (hb_store _ _ _ _ _ _ _ I (glv_ok _ _ _ _ _ HE _ _ _ _ _ _ P C El) As) | ].
+      apply andb_prop in C as (C & C2). apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C4).
+      destruct (from_inv _ _ _ C1) as (g & ty & -> & G & N & Am). cbn [typeof] in *.
       destruct (glob_lv _ _ HE _ _ _ _ _ _ _ N El) as (S & -> & ->).
-      apply (pg_store _ _ _ _ _ _ I G S Am) with (2 := As). intros b o ->. apply (sem_cast_vptr_inv _ _ _ _ _ _) in Ca. subst v2.
-      exact (gx_ok _ _ _ _ HE _ _ _ _ P C2 Er b o eq_refl).
+      apply (pg_store _ _ _ _ _ _ I G S Am) with (2 := As). destruct (typeof a2); try discriminate C3. destruct ty; try discriminate C4.
+      destruct (px_ok _ _ _ _ _ _ _ _ P C2 Er) as [ -> | (g1 & b1 & o1 & G1 & S1 & ->) ]; cbn in Ca; try discriminate Ca. injection Ca as <-.
+      exists g1, b1, o1. split; [ exact G1 | split; [ exact S1 | reflexivity ] ].
     - (* set *)
-      intros e le m id a v Ev lv fl nl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ | apply RN; discriminate ] ].
-      exact (set_ok _ _ _ _ HE _ _ _ _ _ I P C Ev).
+      intros e le m id a v Ev lv fl nl sl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ | apply RN; discriminate ] ].
+      exact (set_ok _ _ _ _ _ HE _ _ _ _ _ I P C Ev).
     - (* call *)
-      intros e le m o a al tyargs tyres cc vf vargs f t m' vres Cf Ea El Ff Ty Ev IH lv fl nl rg HE P C I.
+      intros e le m o a al tyargs tyres cc vf vargs f t m' vres Cf Ea El Ff Ty Ev IH lv fl nl sl rg HE P C I.
       destruct a as [ | | | | fid fty | | | | | | | | | ]; try discriminate C. destruct fty as [ | | | | | | ta tr tc | | ]; try discriminate C.
       cbn [chk] in C. unfold call_chk in C. apply andb_prop in C as (N & C). apply negb_true_iff in N.
       assert (S : exists b, vf = Vptr b Ptrofs.zero /\ Genv.find_symbol ge fid = Some b).
       { inv Ea. match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => destruct (glob_lv _ _ HE _ _ _ _ _ _ _ N L) as (S & -> & ->) end.
         exists loc. split; [ | exact S ]. match goal with D : deref_loc _ _ _ _ _ _ |- _ => inv D; cbn in *; try discriminate end. reflexivity. }
       destruct S as (b & -> & S).
-      assert (X : exists g, res_chk fl nl o g = true /\ Rel m m' /\ (g = true -> HPv vres)).
+      assert (X : exists g, res_chk fl nl sl o g = true /\ Rel m m' /\ (g = true -> HPv vres)).
       { destruct (find_row fid T) as [ r | ] eqn:Fr.
         - apply andb_prop in C as (C1 & C2). exists (r_rg r). split; [ exact C2 | ]. apply find_row_in in Fr.
           destruct (Hres _ _ Fr) as (b' & S' & F'). rewrite S in S'. injection S' as <-. rewrite Ff in F'. injection F' as ->.
           apply IH; [ | exact I ]. exists fid, r. split; [ exact Fr | split; [ reflexivity | split; [ | reflexivity ] ] ].
-          exact (args_ok _ _ _ _ HE _ _ _ _ _ _ P C1 El).
+          exact (args_ok _ _ _ _ _ HE _ _ _ _ _ _ P C1 El).
         - destruct (find_sp fid SP) as [ cs | ] eqn:Fs; [ | discriminate C ]. apply andb_prop in C as (C1 & C2). exists false. split; [ exact C2 | ].
           split; [ | intros X; discriminate X ].
           assert (Is : In (fid, cs) SP).
           { clear - Fs. induction SP as [ | (y, s) S' IH ]; cbn in Fs; [ discriminate Fs | ].
             destruct (Pos.eqb_spec fid y) as [ -> | N ]; [ injection Fs as ->; left; reflexivity | right; exact (IH Fs) ]. }
-          exact (Hsp _ _ _ _ _ _ _ _ _ Is S Ff I (args_ok _ _ _ _ HE _ _ _ _ _ _ P C1 El) Ev). }
-      destruct X as (g & X1 & X2 & X3). split; [ exact X2 | split; [ exact (res_ok _ _ _ _ _ _ X1 X3 P) | apply RN; discriminate ] ].
-    - (* builtin *) intros. match goal with C : chk _ _ _ _ _ _ _ _ _ _ = true |- _ => discriminate C end.
+          exact (Hsp _ _ _ _ _ _ _ _ _ Is S Ff I (args_ok _ _ _ _ _ HE _ _ _ _ _ _ P C1 El) Ev). }
+      destruct X as (g & X1 & X2 & X3). split; [ exact X2 | split; [ exact (res_ok _ _ _ _ _ _ _ X1 X3 P) | apply RN; discriminate ] ].
+    - (* builtin *) intros. discriminate.
     - (* seq *)
-      intros e le m s1 s2 t1 le1 m1 t2 le2 m2 out _ IH1 _ IH2 lv fl nl rg HE P C I. apply andb_prop in C as (C1 & C2).
-      destruct (IH1 _ _ _ _ HE P C1 I) as (R1 & P1 & _). destruct (IH2 _ _ _ _ HE P1 C2 (proj1 R1)) as (R2 & P2 & O2).
+      intros e le m s1 s2 t1 le1 m1 t2 le2 m2 out _ IH1 _ IH2 lv fl nl sl rg HE P C I. apply andb_prop in C as (C1 & C2).
+      destruct (IH1 _ _ _ _ _ HE P C1 I) as (R1 & P1 & _). destruct (IH2 _ _ _ _ _ HE P1 C2 (proj1 R1)) as (R2 & P2 & O2).
       split; [ exact (Rel_trans _ _ _ R1 R2) | split; assumption ].
     - (* seq, stopped *)
-      intros e le m s1 s2 t1 le1 m1 out _ IH1 _ lv fl nl rg HE P C I. apply andb_prop in C as (C1 & _). exact (IH1 _ _ _ _ HE P C1 I).
+      intros e le m s1 s2 t1 le1 m1 out _ IH1 _ lv fl nl sl rg HE P C I. apply andb_prop in C as (C1 & _). exact (IH1 _ _ _ _ _ HE P C1 I).
     - (* if *)
-      intros e le m a s1 s2 v1 b t le' m' out Ev B _ IH lv fl nl rg HE P C I. apply andb_prop in C as (C1 & C2). apply (IH _ _ _ _ HE P); [ | exact I ].
-      destruct b; [ | exact C2 ]. apply orb_true_iff in C1 as [ D | C1 ]; [ | exact C1 ]. pose proof (dead_ok _ _ _ _ _ _ _ _ P D Ev B) as X. discriminate X.
-    - intros e le m lv fl nl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ exact P | apply RN; discriminate ] ].
+      intros e le m a s1 s2 v1 b t le' m' out Ev B _ IH lv fl nl sl rg HE P C I. apply andb_prop in C as (C1 & C2). apply (IH _ _ _ _ _ HE P); [ | exact I ].
+      destruct b; [ | exact C2 ]. apply orb_true_iff in C1 as [ D | C1 ]; [ | exact C1 ]. pose proof (dead_ok _ _ _ _ _ _ _ _ _ P D Ev B) as X. discriminate X.
+    - intros e le m lv fl nl sl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ exact P | apply RN; discriminate ] ].
     - (* return a *)
-      intros e le m a v Ev lv fl nl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ exact P | ] ].
-      intros -> v' ty' X. injection X as <- _. exact (gx_ok _ _ _ _ HE _ _ _ _ P C Ev).
-    - intros e le m lv fl nl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ exact P | apply RN; discriminate ] ].
-    - intros e le m lv fl nl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ exact P | apply RN; discriminate ] ].
+      intros e le m a v Ev lv fl nl sl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ exact P | ] ].
+      intros -> v' ty' X. injection X as <- _. exact (gx_ok _ _ _ _ _ HE _ _ _ _ P C Ev).
+    - intros e le m lv fl nl sl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ exact P | apply RN; discriminate ] ].
+    - intros e le m lv fl nl sl rg HE P C I. split; [ exact (Rel_refl _ I) | split; [ exact P | apply RN; discriminate ] ].
     - (* loop, stopped in 1 *)
-      intros e le m s1 s2 t le' m' out' out _ IH1 Ob lv fl nl rg HE P C I. apply andb_prop in C as (C1 & _).
-      destruct (IH1 _ _ _ _ HE P C1 I) as (R1 & P1 & O1). split; [ exact R1 | split; [ exact P1 | ] ].
+      intros e le m s1 s2 t le' m' out' out _ IH1 Ob lv fl nl sl rg HE P C I. apply andb_prop in C as (C1 & _).
+      destruct (IH1 _ _ _ _ _ HE P C1 I) as (R1 & P1 & O1). split; [ exact R1 | split; [ exact P1 | ] ].
       inv Ob; [ apply RN; discriminate | exact O1 ].
     - (* loop, stopped in 2 *)
-      intros e le m s1 s2 t1 le1 m1 out1 t2 le2 m2 out2 out _ IH1 _ _ IH2 Ob lv fl nl rg HE P C I. apply andb_prop in C as (C1 & C2).
-      destruct (IH1 _ _ _ _ HE P C1 I) as (R1 & P1 & _). destruct (IH2 _ _ _ _ HE P1 C2 (proj1 R1)) as (R2 & P2 & O2).
+      intros e le m s1 s2 t1 le1 m1 out1 t2 le2 m2 out2 out _ IH1 _ _ IH2 Ob lv fl nl sl rg HE P C I. apply andb_prop in C as (C1 & C2).
+      destruct (IH1 _ _ _ _ _ HE P C1 I) as (R1 & P1 & _). destruct (IH2 _ _ _ _ _ HE P1 C2 (proj1 R1)) as (R2 & P2 & O2).
       split; [ exact (Rel_trans _ _ _ R1 R2) | split; [ exact P2 | ] ]. inv Ob; [ apply RN; discriminate | exact O2 ].
     - (* loop again *)
-      intros e le m s1 s2 t1 le1 m1 out1 t2 le2 m2 t3 le3 m3 out _ IH1 _ _ IH2 _ IH3 lv fl nl rg HE P C I. pose proof C as C0. apply andb_prop in C as (C1 & C2).
-      destruct (IH1 _ _ _ _ HE P C1 I) as (R1 & P1 & _). destruct (IH2 _ _ _ _ HE P1 C2 (proj1 R1)) as (R2 & P2 & _).
-      destruct (IH3 _ _ _ _ HE P2 C0 (proj1 R2)) as (R3 & P3 & O3).
+      intros e le m s1 s2 t1 le1 m1 out1 t2 le2 m2 t3 le3 m3 out _ IH1 _ _ IH2 _ IH3 lv fl nl sl rg HE P C I. pose proof C as C0. apply andb_prop in C as (C1 & C2).
+      destruct (IH1 _ _ _ _ _ HE P C1 I) as (R1 & P1 & _). destruct (IH2 _ _ _ _ _ HE P1 C2 (proj1 R1)) as (R2 & P2 & _).
+      destruct (IH3 _ _ _ _ _ HE P2 C0 (proj1 R2)) as (R3 & P3 & O3).
       split; [ exact (Rel_trans _ _ _ R1 (Rel_trans _ _ _ R2 R3)) | split; assumption ].
     - (* switch *)
-      intros e le m a t v n sl le1 m1 out Ev Sw _ IH lv fl nl rg HE P C I.
-      destruct (IH _ _ _ _ HE P (lchk_seq _ _ _ _ _ (lchk_sel _ _ _ _ n _ C)) I) as (R1 & P1 & O1). split; [ exact R1 | split; [ exact P1 | ] ].
+      intros e le m a t v n ls le1 m1 out Ev Sw _ IH lv fl nl sl rg HE P C I.
+      destruct (IH _ _ _ _ _ HE P (lchk_seq _ _ _ _ _ _ (lchk_sel _ _ _ _ _ n _ C)) I) as (R1 & P1 & O1). split; [ exact R1 | split; [ exact P1 | ] ].
       destruct out; try exact O1; apply RN; discriminate.
     - (* internal *)
       intros m f vs t e le1 le2 m1 m2 out v m3 En _ IH Ov Fr rg (id & r & It & Fd & A & ->) I. injection Fd as ->.
       pose proof Htab as Ht. unfold tab_chk in Ht. rewrite forallb_forall in Ht. specialize (Ht _ It). cbn [snd] in Ht.
       destruct (entry_ok _ _ _ _ _ _ Ht I A En) as (HE & P & R1).
-      unfold row_chk in Ht. apply andb_prop in Ht as (_ & C). destruct (IH _ _ _ _ HE P C (proj1 R1)) as (R2 & _ & O2).
+      unfold row_chk in Ht. apply andb_prop in Ht as (_ & C). destruct (IH _ _ _ _ _ HE P C (proj1 R1)) as (R2 & _ & O2).
       split.
       + apply (Rel_trans _ _ _ (Rel_trans _ _ _ R1 R2)). apply (Inv_hb _ _ (proj1 R2)).
         apply (PollFlank.free_env_unch ge e m2 _ _ Fr). intros x b ty Hx z N. exact (N (proj1 HE x b ty Hx)).
