@@ -30,7 +30,7 @@ RUNS = {
 }
 
 
-def trial(name):
+def prepare(name):
     sample, aim_x, brake, dive, roll = RUNS[name]
     side = name.split("-")[0]
     east = side == "east"
@@ -40,9 +40,6 @@ def trial(name):
 
     def read(field):
         return g.read("gMarioState." + field)
-
-    def stored():
-        return math.hypot(read("slideVelX"), read("slideVelZ"))
 
     if east:
         source = read_csv(Path("build/climb-continuous.csv"))
@@ -64,7 +61,8 @@ def trial(name):
     if name.endswith("-up"):
         assert before["wall"] == (783 if east else 1130)
         assert before["floor"] == (1409 if east else 1408)
-        assert abs(stored() - 4) < 1e-5 and read("slideVelZ") < 0
+        assert abs(math.hypot(read("slideVelX"), read("slideVelZ")) - 4) < 1e-5
+        assert read("slideVelZ") < 0
     else:
         assert before["y"] == (CREST if east else PEAK)
 
@@ -94,6 +92,17 @@ def trial(name):
             return aim(0, B if i == roll else 0)
         return A | (Z if i == roll + 8 else 0), 0, 0
 
+    after = observe(g, faces)
+    assert after["floor"] == face and after["y"] == HEIGHT
+    assert all(after[k] == before[k] for k in ("speed", "act", "yaw", "vy"))
+    return g, faces, pads, aim, steer
+
+
+def trial(name):
+    sample, _, _, _, roll = RUNS[name]
+    east = name.startswith("east")
+    g, faces, pads, aim, steer = prepare(name)
+    pad = pads[-1]
     result = []
     apex = roll + 7
     for i in range(apex + 60):
@@ -103,9 +112,6 @@ def trial(name):
             tick(g, pad)
             pads.append(pad)
         p = observe(g, faces)
-        if not i:
-            assert p["floor"] == face and p["y"] == HEIGHT
-            assert all(p[k] == before[k] for k in ("speed", "act", "yaw", "vy"))
         assert "child" in p["events"] and "pickup" not in p["events"]
         child = _objects(g).child_hint
         keys = ("oPosX", "oPosY", "oPosZ", "oIntangibleTimer")
@@ -113,7 +119,8 @@ def trial(name):
         distance = math.hypot(p["x"] - STAR[0], p["z"] - STAR[2])
         result.append(dict(
             n=i, sample=sample+i, x=p["x"], y=p["y"], z=p["z"], signed=p["speed"],
-            stored=stored(), yaw=p["yaw"], vy=p["vy"], action=p["action"],
+            stored=math.hypot(g.read("gMarioState.slideVelX"), g.read("gMarioState.slideVelZ")),
+            yaw=p["yaw"], vy=p["vy"], action=p["action"],
             act="%08x" % p["act"], floor=p["floor"], wall=p["wall"], range=distance,
             shortfall=STAR[1]-HITBOX-p["y"], buttons=pad[0], sx=pad[1], sy=pad[2]))
 

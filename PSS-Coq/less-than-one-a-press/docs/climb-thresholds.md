@@ -46,6 +46,8 @@ For example, near the star a direct touch needs 8Y + Z strictly above −28947. 
 
 ## Four prepared returns from +799
 
+[Other movement techniques and the controller-only comparison](rollout-height.md) cover 28 further trials, including the stair punch that reaches the required height too far from the star. The separate controller replay repeats the backward rollout without a supplied start.
+
 **All four reached the horizontal target. None collected the exposed star.** The extra uphill height was gone by the time Mario reached the deck. He rolled out from Y −4484 and rose 128 units to −4356. His feet reached +231 above the room when he needed +262. Pressing Z on the next update left him in the rollout in all four trials.
 
 We replayed the JP window entry and broke the box at sample 4245 with A held throughout. Each trial then moved Mario once, keeping his recorded action, speed, facing and slide velocity. The west point was (−6596.25, −3788, −3462.25) on road floor 1416. The east point was (−5519.25, −3788, −3435.25) on 1427. We set the supporting floor and cached height along with the position. The camera, star and subsequent movements ran normally. The two climbing samples come from wall contacts **before** the records, with slide velocity still pointing uphill.

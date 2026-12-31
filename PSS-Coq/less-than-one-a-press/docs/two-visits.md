@@ -39,6 +39,8 @@ All 20 hits are in the strip. The [Rocq proof](../proofs/TwoVisits.v) checks bot
 
 ## Returning from the wall climb
 
+**[The west record also leads to a second backward rollout](rollout-height.md).** In one continuous window replay Mario breaks the box, climbs to +680.066, rolls forward, dives back uphill and rolls backward. He turns around 32.416 higher on the second dive but again leaves the same deck, 31 units too low to reach the star.
+
 **[The stair punch](return-freefall.md)** supplies the missing freefall and enough lift without a new A press, but starts too far away. Both sides of the stairs work. The new proof covers movement after an ordinary punch even if the heading can change every update. The closest tested qualifying Z start was 471.472 from the center. The older roll directly under the star is still a different route.
 
 **The climb gets Mario back underneath his star, and he can do a second rollout. The rollout is 31 units too low.** We used BBMaths's exposed-star cuboid, with feet X −6467…−6303, Y −4325…−4115 and Z 5688…5852. We also checked the game's larger rounded radius-117 disk at (−6385, 5770). The spawned child was tangible at (−6385, −4165, 5770) throughout the returns. No run reached the pickup volume.
