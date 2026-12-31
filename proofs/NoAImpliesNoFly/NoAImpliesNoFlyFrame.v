@@ -150,10 +150,8 @@ Section NoAImpliesNoFlyFrame.
   (* the camera rows *)
   Hypothesis Hcam_phi : LevelKeep.cam_phi_row lp bm MWF.
 
-  (* the objects phase's one row (commentary: HeightFrame.Hobj_turns): the exclamation box's whole update, asked
-     from its start, where the lid rule holds; and MarioDryRow.mario_dry for Mario's *)
-  Hypothesis Hobj_turns : LidDone.box_ter lp bm bc oc0 SafeB
-    /\ (HeightFrame.mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB).
+  (* the objects phase's one row (HeightFrame.Hmario_dry): without A, Mario's action code asks for no water particle *)
+  Hypothesis Hmario_dry : HeightFrame.mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB.
 
   (* the camera statement's object-world footprint, its residual part
      (HeightFrame.Hcam_ow_res: Mario's object-pointer cells and, since
@@ -186,7 +184,7 @@ Section NoAImpliesNoFlyFrame.
     exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hcam_phi
-                    Hobj_turns
+                    Hmario_dry
                     Hcam_ow_res Hsqrtf_val
                     init is m Hok Hphi Hst How Hh HA Hr)).
   Qed.

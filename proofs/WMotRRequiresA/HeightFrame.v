@@ -938,12 +938,9 @@ Section HeightLinked12.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
     Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
   Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
-  (* OPEN, THE TURNS: the exclamation box's WHOLE update (LidDone.box_ter) is assumed to keep the invariant, from the memory
-     where cur_obj_update starts, with the invariant and the lid rule's facts there: the per-call rows were FALSE without them.
-     And MarioDryRow.mario_dry: without A, Mario's action code asks for no water particle. That the other turn scripts'
-     updates keep the invariant is a theorem each: LidDone.turns_ter_of (the lid), MarioTurnW.turns_nt_of (the rest). *)
-  Hypothesis Hobj_turns : LidDone.box_ter lp bm bc oc0 SafeB
-    /\ (mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB).
+  (* OPEN: without A, Mario's action code asks for no water particle (MarioDryRow.mario_dry). Everything else about the
+     objects' whole updates is a theorem: LidDone.turns_ter_ok (box, lid), MarioTurnW.turns_nt_of (the rest). *)
+  Hypothesis Hmario_dry : mario_hole lp bm MWF Phi -> MarioDryRow.mario_dry lp bm bc oc0 SafeB.
   (* THE STEP ROWS, PROVED (ObjStep.step_f / ter_f) for every other script;
      TurnRow.ter_row / nt_row add the turns (objects_linked12 below) *)
   Lemma obj_step_terrain : forall f, ObjStep.two f ->
@@ -1231,8 +1228,8 @@ Section HeightLinked12.
               Pobjl m' /\ HoldFrame.X5 lp bm bc oc0 SafeB pool la (NonTerWalk.EX lp) HoldFrame.Se m').
     { intros pool la Sp Sl.
       pose proof (SqrtIeee.sqrtf_ieee_value Hsqrtf_val) as SV.
-      destruct Hobj_ter_ctr as (C1 & C2). destruct Hobj_turns as (Bt & Tn0). pose proof (Tn0 Hh) as Dry.
-      pose proof (LidDone.turns_ter_of lp bm bc oc0 SafeB H12 Hsqrtf SV HSafeB_syms Hbm_sym Hbc_sym Hoc0 Bt) as Tt.
+      destruct Hobj_ter_ctr as (C1 & C2). pose proof (Hmario_dry Hh) as Dry.
+      pose proof (LidDone.turns_ter_ok lp bm bc oc0 SafeB H12 Hsqrtf SV HSafeB_syms Hbm_sym Hbc_sym Hoc0) as Tt.
       pose proof (MarioTurnW.turns_nt_of lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float Hsqrtf_val Dry) as Tn.
       assert (T1 : HoldTer.ter_sp lp bm bc oc0 SafeB pool la false object_list_processor.f_update_objects_starting_at)
         by (refine (TurnRow.ter_row lp H12 SV Hsqrtf bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Sp Sl false _ C1 (Tt pool la Sp Sl)); exact (obj_step_terrain _ (or_introl eq_refl))).

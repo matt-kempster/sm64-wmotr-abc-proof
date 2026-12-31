@@ -8,7 +8,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FfWorld BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjInv ObjRing LidReal ObjStep ObjLoop ObjPhase ClearKeep BhvStep SlotUpd FpuFloor FpuValue SurfXf SurfObj BoxLoad BoxHold BoxNat BoxEntry SpawnHold CollWalk.
 From SM64.Proofs.WMotRRequiresA Require LidHold LidView LidUpd LidPlace TabDef TabsSine HoldTer HoldRow HoldWalk NonTerWalk TurnRow.
 From SM64.Proofs.WMotRRequiresA Require TurnWalk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require BoxTurn BoxPi BoxRow BoxSplit.
+From SM64.Proofs.WMotRRequiresA Require BoxTurn BoxPi BoxRow BoxSplit.
 From SM64.Generated Require save_file.
 From SM64.Proofs.WMotRRequiresA Require WpKit SurfLeaves LidStep LidUpd BoxUpd BoxAct2 BoxLoop RedRoom NvTab ObjRows NativeVals SpawnNv.
 Import ListNotations.
@@ -51,6 +51,15 @@ Definition act_row (a : Z) : Prop :=
   A m0 -> HoldTer.PW lp pool la m0 -> OW.tsa G m0 = false -> OW.ctrv G m0 + 12 <= OW.NS + OW.DS ->
   In st0 vm_tab -> v_s st0 = OW.BOXS -> BhvStep.Vo lp pool (k0 * OW.OSZ) m0 st0 -> XK k0 m0 m0 ->
   forall m t m1 vr, BoxPi.PI lp pool la bco PB BB fl gol no so bnp bsp bna bsa bdp k0 rs x y z m0 a t0 8 m -> JT bco bcc k0 m0 st0 m ->
+  (exists st, In st vm_tab /\ BhvStep.vmc G bcc pool (k0 * OW.OSZ) m st) ->
+  eval_funcall function_entry2 G m (Internal behavior_actions.f_bhv_exclamation_box_loop) [] t m1 vr -> JT bco bcc k0 m0 st0 m1.
+(* act_row, told that the update has written only its own slot and the cursor so far (BoxFr) *)
+Definition act_rowF (a : Z) : Prop :=
+  forall bco bcc PB BB fl bpg gol no so bnp bsp bna bsa bdp k0 rs x y z m0 t0 st0,
+  CTXx bco bcc PB BB fl bpg gol no so bnp bsp bna bsa bdp k0 rs x y z m0 a t0 ->
+  A m0 -> HoldTer.PW lp pool la m0 -> OW.tsa G m0 = false -> OW.ctrv G m0 + 12 <= OW.NS + OW.DS ->
+  In st0 vm_tab -> v_s st0 = OW.BOXS -> BhvStep.Vo lp pool (k0 * OW.OSZ) m0 st0 -> XK k0 m0 m0 ->
+  forall m t m1 vr, BoxPi.PI lp pool la bco PB BB fl gol no so bnp bsp bna bsa bdp k0 rs x y z m0 a t0 8 m -> SurfXf.fr (BoxHold.Ow pool bcc k0) m0 m -> JT bco bcc k0 m0 st0 m ->
   (exists st, In st vm_tab /\ BhvStep.vmc G bcc pool (k0 * OW.OSZ) m st) ->
   eval_funcall function_entry2 G m (Internal behavior_actions.f_bhv_exclamation_box_loop) [] t m1 vr -> JT bco bcc k0 m0 st0 m1.
 
@@ -142,12 +151,12 @@ Proof using All.
 Qed.
 End R.
 
-Theorem nat_row_of : own_row -> act_row 1 -> act_row 2 -> act_row 4 -> BoxRow.nat_row lp bm bc oc0 SafeB pool la.
+Theorem nat_row_of : own_row -> act_row 1 -> act_rowF 2 -> act_row 4 -> BoxRow.nat_row lp bm bc oc0 SafeB pool la.
 Proof using All.
   intros Ho H1 H2 H4 bco bcc PB BB fl bpg gol no so bnp bsp bna bsa bdp k0 rs x y z m0 a0 t0 st0 CT.
   assert (Ca : (a0 = 0 \/ a0 = 3 \/ a0 = 5) \/ a0 = 1 \/ a0 = 2 \/ a0 = 4) by (pose proof CT as CT0; destruct CT0; cbv beta in *; lia).
-  intros HA HP Ts Bd I0 E0 V X0 m t m1 vr HI J Vc Ev.
-  destruct Ca as [Ca | [-> | [-> | ->]]]; [ | eapply H1 with (1 := CT) (m := m); [ exact HA | exact HP | exact Ts | exact Bd | exact I0 | exact E0 | exact V | exact X0 | exact HI | exact J | exact Vc | exact Ev ] | eapply H2 with (1 := CT) (m := m); [ exact HA | exact HP | exact Ts | exact Bd | exact I0 | exact E0 | exact V | exact X0 | exact HI | exact J | exact Vc | exact Ev ] | eapply H4 with (1 := CT) (m := m); [ exact HA | exact HP | exact Ts | exact Bd | exact I0 | exact E0 | exact V | exact X0 | exact HI | exact J | exact Vc | exact Ev ] ].
+  intros HA HP Ts Bd I0 E0 V X0 m t m1 vr HI Fr J Vc Ev.
+  destruct Ca as [Ca | [-> | [-> | ->]]]; [ | eapply H1 with (1 := CT) (m := m); [ exact HA | exact HP | exact Ts | exact Bd | exact I0 | exact E0 | exact V | exact X0 | exact HI | exact J | exact Vc | exact Ev ] | eapply H2 with (1 := CT) (m := m); [ exact HA | exact HP | exact Ts | exact Bd | exact I0 | exact E0 | exact V | exact X0 | exact HI | exact Fr | exact J | exact Vc | exact Ev ] | eapply H4 with (1 := CT) (m := m); [ exact HA | exact HP | exact Ts | exact Bd | exact I0 | exact E0 | exact V | exact X0 | exact HI | exact J | exact Vc | exact Ev ] ].
   pose proof CT as CT'. destruct CT' as [_ _ Q1 Q2 _ _ _ _ _ _ _ _ _ _ _ Q3 _ _ _ _ _ _].
   eapply own_keep with (m := m); [ exact Q1 | exact Q2 | exact Q3 | exact E0 | exact (ex_intro _ st0 (conj eq_refl I0)) | exact Ho | exact CT | exact Ca | exact HI | exact J | exact Ev ].
 Qed.
