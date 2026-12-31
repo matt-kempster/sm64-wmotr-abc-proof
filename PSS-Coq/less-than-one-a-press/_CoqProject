@@ -208,4 +208,9 @@ proofs/TwinCuboids.v
 proofs/TwinDrift.v
 proofs/TwinPillar.v
 proofs/ReturnT11.v
+proofs/ClimbBarrier.v
+proofs/ClimbLimit.v
+proofs/ClimbBand.v
+proofs/ClimbTrip.v
+proofs/ClimbRoute.v
 proofs/MainTheorem.v

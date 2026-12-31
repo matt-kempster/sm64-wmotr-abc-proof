@@ -4,7 +4,7 @@
 
 **[How high can we get?](climb-height.md)** The new west-wall stomach slide reaches Y −4026.228 on floor 1408, still 85.232 below the east-wall peak. The ordinary two-stretch east approach has a conditional upper bound of −3939.062. Even reaching −3815 on the road would leave the earlier return-flight restrictions in force. A descending ledge grab would use a different test. Its height comparison passes near both climbs, but getting airborne there remains open.
 
-**Mario can climb 640.460 units after breaking the box.** A single jump kick followed by repeated wall contacts carries him across the seam onto floor 1412 for one update. His star is still waiting when he rolls back. The controller routes use the established castle setup and Kieran’s opening. From the PSS entry onward they use only controller inputs, with A already held. Continuing to the top and collecting the star on a return visit remain open.
+**The butt slide gains 640.460 units and the stomach slide gains 641.703 from their respective landings.** Both end at the same height. The [repeated-attempt proof](climb-barrier.md) allows Mario to slide downhill before trying again. A single jump kick followed by repeated wall contacts carries him across the seam onto floor 1412 for one update. His star is still waiting when he rolls back. The controller routes use the established castle setup and Kieran’s opening. From the PSS entry onward they use only controller inputs, with A already held. Continuing to the top and collecting the star on a return visit remain open.
 
 ## Can we collect the star from here?
 

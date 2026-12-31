@@ -1,6 +1,6 @@
 # How high does the return climb go?
 
-**The highest point reached with controller inputs is still Y −3940.995850.** The climb gains 640.460 units after the box break. The best new west-wall line turns back 85.232 units lower. The tightest upper bound we have for the ordinary east bend is Y −3939.062, less than 1.934 units above the replay. That bound is conditional. The highest possible point across all ways of climbing is unknown.
+**The highest point reached with controller inputs is still Y −3940.995850.** The butt-slide climb gains 640.460 units. The stomach slide starts a little lower and gains 641.703 to reach the same peak. The best west-wall line turns back 85.232 units lower. The tightest upper bound for the ordinary two-stretch east bend is Y −3939.062, less than 1.934 units above the replay. A [broader bound allowing repeated attempts](climb-barrier.md) gives Y ≤ −3864.375 under its own conditions. The maximum across all ways of climbing is unknown.
 
 The more important result for collecting the waiting star is that **a few more units of height will not be enough for the same return**. The road can climb all the way to Y −3815 and remain inside the bounds used by the [return-flight exclusions](return-freefall.md). A ledge grab deserves separate attention. It uses a different floor query, and the numerical height tests work at two places on the climbs.
 

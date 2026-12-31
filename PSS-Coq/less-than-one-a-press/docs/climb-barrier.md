@@ -1,0 +1,67 @@
+# Can a retreat buy a higher climb?
+
+**Mario can already climb for about 75 seconds. The question is whether he can keep gaining height at the turn.** The controller peak remains Y −3940.995850. A new conditional proof caps the low-speed road route at **Y −3864.375**, even with an unlimited number of attempts. We have no replay at that ceiling and no maximum over arbitrary actions.
+
+## Three measurements of the climb
+
+The shorter starts give different net gains because the two landings differ. Both replays start from the normal PSS window after the established castle setup, use Kieran’s opening and hold A without another press. The box breaks on sample 4245. The waiting star stays in the level.
+
+| Start | Start Y | Peak sample | Peak Y | Net gain |
+| --- | ---: | ---: | ---: | ---: |
+| [Butt slide, landing 4457](../instrumentation/fast-reset/glance1067.csv) | −4581.456055 | 6704 | −3940.995850 | 640.460205 |
+| [Stomach slide, landing 4458](../instrumentation/fast-reset/rail783_trace.csv) | −4582.698730 | 6709 | −3940.995850 | 641.702881 |
+| Measured from the room floor | −4587 | Either | −3940.995850 | 646.004150 |
+
+The first two durations are 2,247 and 2,251 updates. The difference in peak height is zero. From the same room floor, the new ceiling permits a total rise of **722.625**. Only **76.620850** separates it from the highest controller replay. Relative to the two landing heights it permits 717.081055 and 718.323730 respectively.
+
+## Why coming back does not guarantee a better wall hit
+
+A wall brush can push Mario back onto the road. A reflection can also restore his speed to four. A small retreat is worth considering if it lets Mario hit the next wall at a better angle.
+
+We now have two bounds with different scopes.
+
+* The [local calculation on 1067](climb-height.md#bounds-at-the-bend) caps one particular two-stretch approach at −3939.062. It assumes an entry box, two travel budgets and particular floor choices. We already know that a supplied parallel alignment can escape it.
+* The new result looks farther up the road, from Z −2925 toward −2960. It allows a fresh attempt from either side after a retreat. It never sets a maximum number of wall contacts or attempts. The price is a looser ceiling and explicit restrictions on movement in that strip.
+
+On the east near 1066/1067, the road under Mario is on the part of the bend that slopes away from the railing. The same problem occurs on the west near 1128/1129. The proof checks both maps and the actual table-derived slope components. The component into the nearby wall gets at most −0.6 from the slope. Steering, renormalization and rounding can add at most 0.25 on that axis under the assumptions. The velocity toward the wall therefore either falls by at least 0.33 per update or points away by at least 0.17.
+
+The proof compares the remaining gap to the amount Mario can still move toward a wall. Sufficient separation stays sufficient on the following update. A qualifying reflection also leaves him separated. This prevents another such restoration on the same pass through the strip. Glancing contacts are allowed before separation. On leaving and coming back he gets a fresh allowance.
+
+In parallel the proof tracks the velocity toward negative Z. The slope subtracts at least 23/16 on that axis. Under the same steering bounds Mario loses at least one unit per update or is already moving back at two or more units. Combining the two estimates gives **Z ≥ −2960** at the checked ground samples. The static floor survey gives Y ≤ −3864.5 on the triangle planes, with a further 0.125 allowance for the binary32 floor height.
+
+## Precisely what the proof assumes
+
+[ClimbRoute](../proofs/ClimbRoute.v) starts on a supported lower-road sample with Z > −2925 and Y ≤ −3101. Each ground sample uses an upward JP or US triangle passing the horizontal floor tests, with horizontal integer lookup errors below one, Y ≥ −8190 and no more than 100 units of rise per transition. The eight raised rail triangles in [ClimbRoad](../proofs/ClimbRoad.v) are excluded. Outside the strip the proof imposes no particular direction or speed except on entry.
+
+* Each crossing into the strip ends at Z ≥ −2930.5. The stored slide vector at entry and at both ends of a strip movement has magnitude at most 4.5. This is a bound on the two slide components, not the signed forward-speed display.
+* The two steering operations use the same normalized stick, the checked loss factor and the slope of the selected floor. The normalization ratio is in [0.998, 1.002]. Residual error before friction is at most 0.001 per component.
+* The movement comparisons in [ClimbTrip](../proofs/ClimbTrip.v) allow loss of up to 6.5 units of clearance per poll, and forward travel beyond the computed uphill component of at most 1.35 with a possible contact or 0.2 without one. Cancellation or downhill motion can cost zero. A reflection must have a possible contact and leave inward speed at most 0.1 at a nearby wall. The exact gap, contact, no-hit displacement and rounding conditions are in [ClimbLimit](../proofs/ClimbLimit.v) and [ClimbBand](../proofs/ClimbBand.v).
+* [ClimbBarrier](../proofs/ClimbBarrier.v) checks the planes of the four walls, both static lists of 1,126 triangles, and the game’s direction tables. The proof uses the generated wall restoration and slide source checks. It does not derive the per-poll conditions from every execution of the game.
+
+A faster entry, temporary acceleration above the bound, a different impact, airborne motion, a rail grab or a change of action can take a route outside this result. The [conditional grab at sample 6569](t11-return.md) is well before the strip. The new result leaves that possibility open.
+
+## What happened to the faster movements?
+
+The [calculator](../instrumentation/fast-reset/climb_barrier.cpp) sampled three Z rows, ten wall distances, three starting speeds, all 4,096 direction bins, neutral and nine full-stick relative directions on each side. These are hypothetical starting positions and velocities. The scanner compares a brush and, for a last-quarter contact, a possible reflection. It does not establish which controller histories can supply them.
+
+| One-poll test | East | West |
+| --- | ---: | ---: |
+| Movements | 3,686,400 | 3,686,400 |
+| At least one wall push | 480,894 | 462,244 |
+| Non-reflected result above 4.5 | 1,249,332 | 1,226,940 |
+| Of those, moved toward negative Z | 93,978 | 0 |
+| Of those above 4.5, gained actual floor height | 0 | 0 |
+
+All 93,978 east-side cases that advanced in Z also moved sideways onto lower ground. The largest advance along negative Z was about 1.673. Even the smallest height loss in this group was about 0.017. None ended in a last-quarter contact. This is why Z alone cannot score a climb. No sampled movement contradicted the checked wall or error tests. This finite experiment cannot exclude a faster multi-poll route.
+
+## Reproduce
+
+Use the established PSS project directory. Run the calculator in Ubuntu-24.04 and the proof audit in Ubuntu with the usual memory cap.
+
+```bash
+node instrumentation/fast-reset/t11_static.js
+g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ibuild/t11-static instrumentation/fast-reset/climb_barrier.cpp -o build/t11-static/climb_barrier
+(cd build/t11-static && ./climb_barrier)
+OCAMLRUNPARAM=o=12,i=1048576 bash pipeline/discipline-check.sh --build-timeout 600 --assumption-timeout 360 \
+  PSS.Proofs.MainTheorem pss_speed_boundary PSS.Proofs.ClimbRoute climb_route_checked
+```
