@@ -267,32 +267,6 @@ Section POOL.
   Lemma i_cast : forall i t a1 m v, sem_cast (Vint i) tint (Tpointer t a1) m = Some v -> v = Vint i.
   Proof. intros i t a1 m v H. cbn in H. injection H as <-. reflexivity. Qed.
 
-  Ltac ag := match goal with A : agree ?L ?le, K : ?le ! ?x = Some ?v |- _ =>
-    let F := fresh in assert (F := A x); cbn [fnd up binds] in F; revert F; clo; intros F; specialize (F _ eq_refl); rewrite F in K; clear F; injection K as <- end.
-  Ltac rv := repeat match goal with
-    | H : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => apply ev_bin in H as (? & ? & ? & ? & H); cbn [typeof] in H
-    | H : eval_expr _ _ _ _ (Ecast _ _) _ |- _ => apply ev_cast in H as (? & ? & H); cbn [typeof] in H
-    | H : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply ev_tmp in H; ag
-    | H : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => apply ev_int in H; subst
-    | H : eval_expr _ _ _ _ (Esizeof _ _) _ |- _ => apply ev_sz in H; rewrite szb in H; subst
-    | H : sem_cast (Vptr _ _) (Tpointer _ _) (Tpointer _ _) _ = Some _ |- _ => apply pt_cast in H; subst
-    | H : sem_cast (Vint _) tint (Tpointer _ _) _ = Some _ |- _ => apply i_cast in H; subst
-    | H : sem_binary_operation _ Oadd (Vptr _ _) _ _ _ _ = Some _ |- _ => apply pt_add in H; subst
-    | H : sem_binary_operation _ Osub (Vptr _ _) _ _ _ _ = Some _ |- _ => apply pt_sub in H; subst
-    | H : sem_binary_operation _ Oadd (Vint _) tuint (Vint _) tuint _ = Some _ |- _ => apply u_add in H; subst
-    | H : sem_binary_operation _ Osub (Vint _) tuint (Vint _) tuint _ = Some _ |- _ => apply u_sub in H; subst end.
-  Ltac fld := lazymatch goal with
-    | |- fo1 _ ME._MemoryBlock ME._next _ = true => exact FN | |- fo1 _ ME._MemoryBlock ME._size _ = true => exact FS
-    | |- fo1 _ ME._MemoryPool ME._freeList _ = true => exact FF end.
-  (* the address of x->f, or of x->g.f *)
-  Ltac lva := intros ? ?; first
-    [ eapply lvs_fld; [ eapply lvs_dt; [ eassumption | fd ] | reflexivity | reflexivity | fld | exact Hcm ]
-    | eapply lvs_fld; [ eapply lvs_fld; [ eapply lvs_dt; [ eassumption | fd ] | reflexivity | reflexivity | fld | exact Hcm ] | reflexivity | reflexivity | fld | exact Hcm ] ].
-  Ltac zz := try change Mptr with Mint32 in *; rewrite ?Z.add_0_r in *.
-  Ltac get := eapply wp_ld; [ lva | reflexivity | reflexivity | lia | let v := fresh "v" in let E := fresh "E" in intros v E; zz;
-    match goal with K : Mem.load Mint32 ?m pb ?z = Some _, E' : Mem.load Mint32 ?m pb ?z = Some v |- _ => rewrite K in E'; injection E' as <- end; evs ].
-  Ltac put S := eapply wp_st; [ exact Hcs | lva | reflexivity | lia | evs; let m1 := fresh "m" in intros m1 S; zz ].
-  Ltac sq := repeat (apply wp_seq; evs).
 
   Lemma ev_adr : forall e le m a ty b z v, LVs ge e le m a b z -> eval_expr ge e le m (Eaddrof a ty) v -> v = Vptr b (Ptrofs.repr z).
   Proof. intros e le m a ty b z v L H. inv H; [ destruct (L _ _ _ ltac:(eassumption)) as (-> & -> & _); reflexivity | match goal with K : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv K end ]. Qed.
@@ -361,6 +335,47 @@ Section POOL.
       apply (fl_k _ _ _ _ F3 K1). intros b t I. exact (Kn b t (or_intror I)).
   Qed.
 
+  Ltac sq := repeat (apply wp_seq; evs).
+  Ltac ag := match goal with A : agree ?L ?le, K : ?le ! ?x = Some ?v |- _ =>
+    let F := fresh in assert (F := A x); cbn [fnd up binds] in F; revert F; clo; intros F; specialize (F _ eq_refl); rewrite F in K; clear F; injection K as <- end.
+  Ltac rv := repeat match goal with
+    | H : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => apply ev_bin in H as (? & ? & ? & ? & H); cbn [typeof] in H; unfold tptr in H
+    | H : eval_expr _ _ _ _ (Ecast _ _) _ |- _ => apply ev_cast in H as (? & ? & H); cbn [typeof] in H; unfold tptr in H
+    | H : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply ev_tmp in H; ag
+    | H : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => apply ev_int in H; subst
+    | H : eval_expr _ _ _ _ (Esizeof _ _) _ |- _ => apply ev_sz in H; rewrite szb in H; subst
+    | H : sem_cast (Vptr _ _) (Tpointer _ _) (Tpointer _ _) _ = Some _ |- _ => apply pt_cast in H; subst
+    | H : sem_cast (Vint _) tint (Tpointer _ _) _ = Some _ |- _ => apply i_cast in H; subst
+    | H : sem_binary_operation _ Oadd (Vptr _ _) _ _ _ _ = Some _ |- _ => apply pt_add in H; subst
+    | H : sem_binary_operation _ Osub (Vptr _ _) _ _ _ _ = Some _ |- _ => apply pt_sub in H; subst
+    | H : sem_binary_operation _ Oadd (Vint _) tuint (Vint _) tuint _ = Some _ |- _ => apply u_add in H; subst
+    | H : sem_binary_operation _ Osub (Vint _) tuint (Vint _) tuint _ = Some _ |- _ => apply u_sub in H; subst end.
+  Ltac fld := lazymatch goal with
+    | |- fo1 _ ME._MemoryBlock ME._next _ = true => exact FN | |- fo1 _ ME._MemoryBlock ME._size _ = true => exact FS
+    | |- fo1 _ ME._MemoryPool ME._freeList _ = true => exact FF end.
+  (* the address of x->f, or of x->g.f *)
+  Ltac lva := intros ? ?; first
+    [ eapply lvs_fld; [ eapply lvs_dt; [ eassumption | fd ] | reflexivity | reflexivity | fld | exact Hcm ]
+    | eapply lvs_fld; [ eapply lvs_fld; [ eapply lvs_dt; [ eassumption | fd ] | reflexivity | reflexivity | fld | exact Hcm ] | reflexivity | reflexivity | fld | exact Hcm ] ].
+  Ltac zz := try change Mptr with Mint32 in *; rewrite ?Z.add_0_r in *.
+  Ltac get := sq; eapply wp_ld; [ lva | reflexivity | reflexivity | lia | let v := fresh "v" in let E := fresh "E" in intros v E; zz;
+    match goal with K : Mem.load Mint32 ?m pb ?z = Some _, E' : Mem.load Mint32 ?m pb ?z = Some v |- _ => rewrite K in E'; injection E' as <- end; evs ].
+  Ltac put := sq; eapply wp_st; [ exact Hcs | lva | reflexivity | lia | evs ].
+  (* the known pool cells over the store S *)
+  Ltac fwd S := match type of S with Mem.store Mint32 ?m pb ?z ?v = Some ?m1 =>
+    first [ pose proof (st_p _ _ _ _ S) | pose proof (st_i _ _ _ _ S) | pose proof (st_hd _ _ _ _ S) ];
+    repeat match goal with K : Mem.load Mint32 m pb ?x = Some ?w |- _ => lazymatch goal with _ : Mem.load Mint32 m1 pb x = Some w |- _ => fail | _ =>
+      assert (Mem.load Mint32 m1 pb x = Some w) by (rewrite (st_o _ _ _ _ _ S) by lia; exact K) end end end.
+  Ltac nm S := let m1 := fresh "m" in intros m1 S; zz; fwd S; evs.
+  Ltac uc := first [ apply cst_u | let v := fresh "v" in let E := fresh "E" in intros v E; cbn in E; injection E as <- ].
+  Lemma sep : forall m l1 z a s K, seg m (pa + 8) l1 z -> wfc ((a, s) :: K) -> (forall q, In q l1 -> In q K) -> z + 8 <= a \/ a + s <= z.
+  Proof.
+    intros m l1 z a s K Sg W I. destruct (seg_end _ _ _ _ Sg) as [ (_ & ->) | (r & t & ->) ].
+    - pose proof (proj1 (Forall_forall _ _) (proj1 W) _ (or_introl eq_refl)) as G. unfold rng in G. cbn [fst snd] in G. lia.
+    - destruct (wfc_in _ _ (z, t) W ltac:(apply I; apply in_or_app; right; left; reflexivity)) as (_ & G & D). unfold rng, dsj in *. cbn [fst snd] in *. lia.
+  Qed.
+  Lemma sub_u : forall s k, 0 <= s <= 4294967295 -> Int.sub (Int.repr s) k = Int.repr (s - Int.unsigned k).
+  Proof. intros s k H. unfold Int.sub. rewrite Int.unsigned_repr by (change Int.max_unsigned with 4294967295; lia). reflexivity. Qed.
   (* ALIGN4(n) + 8 *)
   Definition asz (n : int) : int := Int.add (Int.and (Int.add n (Int.repr 3)) (Int.not (Int.repr 3))) (Int.repr 8).
   Lemma ev_asz : forall e L le m n v, agree L le -> fnd L ME._size = Some (Vint n) ->
@@ -391,24 +406,43 @@ Section POOL.
     apply (wp_weak _ _ _ _ _ [(ME._freeBlock, ptr z); (ME._addr, Vint Int.zero); (ME._size, Vint k)]); [ apply fnd_all; repeat constructor; assumption | ].
     clear L F1 F2 F3. assert (Rl : Forall rng (l1 ++ l2)) by exact (proj1 (proj2 (wfc_app _ _ HW))).
     pose proof (seg_rng _ _ _ Sg (proj1 (proj1 (Forall_app _ _ _) Rl))) as Rz. pose proof (fl_hd _ _ _ Fl) as Hz.
-    sq. get. destruct l2 as [ | (a, s) R ]; cbn [hdv].
-    { apply wp_ife. intros le2 v2 bb A2 E2 B2. rv. apply (nul_i _ _ _ _ One) in B2; [ | right; reflexivity | eassumption ]. subst bb. apply wp_break. evs.
+    get. destruct l2 as [ | (a, s) R ]; cbn [hdv].
+    { apply wp_ife. intros le2 v2 bb A2 E2 B2. rv. pose proof (nul_i _ _ _ _ _ _ _ _ (or_intror eq_refl) E2 B2) as X; cbn in X; subst bb. apply wp_break. evs.
       apply wp_ret; [ exact Hcs | ]. evs. unfold Post, retQ. evs. split; [ apply OUT_refl | left; split; [ reflexivity | split; [ exact HF | split; assumption ] ] ]. }
     destruct Fl as (Fz & Fs & Fr). cbn [hdv] in *.
     assert (Ra : rng (a, s)) by (apply (proj1 (Forall_forall _ _) Rl); apply in_or_app; right; left; reflexivity).
     unfold rng in Ra. cbn [fst snd] in Ra.
-    apply wp_ife. intros le2 v2 bb A2 E2 B2. rv. apply (nul_p _ _ _ _ _ One) in B2; [ | right; reflexivity | eassumption ]. subst bb. apply wp_skip. evs.
-    sq. get. get. apply wp_ife. intros le3 v3 bb A3 E3 B3. rv. destruct bb.
+    apply wp_ife. intros le2 v2 bb A2 E2 B2. rv. pose proof (nul_p _ _ _ _ _ _ _ _ _ (or_intror eq_refl) E2 B2) as X; cbn in X; subst bb. apply wp_skip. evs.
+    get. get. apply wp_ife. intros le3 v3 bb A3 E3 B3. rv. destruct bb.
     2: { apply wp_skip. evs. get. apply wp_skip. evs. split; [ reflexivity | ].
          exists (l1 ++ [(a, s)]), R, a. split; [ rewrite <- app_assoc; reflexivity | ]. split; [ exact (seg_snoc _ _ _ _ _ _ Sg Fz Fs) | split; [ exact Fr | split; [ fd | split; fd ] ] ]. }
     pose proof (u_ge _ _ _ _ _ E3 B3 eq_refl) as Hs. rewrite Int.unsigned_repr in Hs by (change Int.max_unsigned with 4294967295; lia).
-    sq. get. apply wp_sete. intros le4 v4 A4 E4. rv. evs. change (Int.unsigned (Int.repr 8)) with 8. sq. get. get.
+    get. sq. apply wp_sete. intros le4 v4 A4 E4. rv. evs. change (Int.unsigned (Int.repr 8)) with 8. get. get.
     assert (W : wfc ([(a, s)] ++ live ++ l1 ++ R)).
     { refine (wfc_perm _ _ _ HW). cbn [app]. rewrite !app_assoc. apply Permutation_sym, Permutation_middle. }
+    pose proof (sep _ _ _ _ _ _ Sg W ltac:(intros q I; rewrite !in_app_iff; auto)) as Sp.
     apply wp_ife. intros le5 v5 bb A5 E5 B5. rv. pose proof (fl_hd _ _ _ Fr) as Hn1. destruct bb.
-    - clear E5 B5. sq. get. get. put S1. apply cst_hd. evs. intros m1 S1. zz.
-      idtac.
-      admit.
-    - admit.
-  Admitted.
+    - clear E5 B5. get. get. put. apply cst_hd. nm S1. apply wp_break. evs. apply wp_ret; [ exact Hcs | ]. evs. unfold Post, retQ. evs.
+      split; [ apply (OUT_st _ _ _ _ _ S1); cbn [size_chunk]; lia | right; exists a, s, (l1 ++ R); split; [ reflexivity | split; [ exact Hs | ] ] ].
+      destruct (reb _ m0 _ _ _ _ _ Sg W HL (fun x _ D _ => st_o _ _ _ _ _ S1 D)) as (Sg1 & Hd1 & Fl1).
+      split; [ | split; [ exact W | constructor; [ assumption | exact Hd1 ] ] ].
+      apply fl_app. exists z. split; [ exact Sg1 | apply (Fl1 a z Fr); congruence ].
+    - pose proof (u_le _ _ _ _ _ E5 B5 eq_refl) as Hk. rewrite sub_u in Hk by lia. change (Int.unsigned (Int.repr 8)) with 8 in Hk.
+      set (kk := Int.unsigned k) in *. assert (Hk' : kk + 8 < s) by (rewrite Int.unsigned_repr in Hk by (change Int.max_unsigned with 4294967295; lia); lia). clear E5 B5 Hk.
+      get. sq. apply wp_sete. intros le6 v6 A6 E6. rv. evs. fold kk.
+      get. get. put. intros v7 E7. apply u_sub in E7. subst v7. rewrite sub_u by lia. fold kk. apply cst_u. nm S1.
+      get. get. put. apply cst_hd. nm S2.
+      get. put. uc. nm S3.
+      put. nm S4. apply wp_break. evs. apply wp_ret; [ exact Hcs | ]. evs. unfold Post, retQ. evs.
+      match type of S4 with _ = Some ?mm => destruct (reb _ mm _ _ _ _ _ Sg W HL) as (Sg1 & Hd1 & Fl1) end.
+      { intros x _ D Q. pose proof (Q _ (or_introl eq_refl)) as D'. cbn [fst snd] in D'.
+        rewrite (st_o _ _ _ _ _ S4), (st_o _ _ _ _ _ S3), (st_o _ _ _ _ _ S2), (st_o _ _ _ _ _ S1) by lia. reflexivity. }
+      split; [ | right; exists a, kk, (l1 ++ (a + kk, s - kk) :: R); split; [ reflexivity | split; [ lia | ] ] ].
+      { eapply OUT_tr; [ apply (OUT_st _ _ _ _ _ S1); cbn [size_chunk]; lia | ]. eapply OUT_tr; [ apply (OUT_st _ _ _ _ _ S2); cbn [size_chunk]; lia | ].
+        eapply OUT_tr; [ apply (OUT_st _ _ _ _ _ S3); cbn [size_chunk]; lia | apply (OUT_st _ _ _ _ _ S4); cbn [size_chunk]; lia ]. }
+      split; [ | split ].
+      + apply fl_app. exists z. split; [ exact Sg1 | ]. cbn [fl]. split; [ assumption | split; [ assumption | apply (Fl1 a (a + kk) Fr); congruence ] ].
+      + refine (wfc_perm _ _ _ (wfc_split a s kk _ W Hn ltac:(lia))). cbn [app]. constructor. rewrite !app_assoc. apply Permutation_middle.
+      + constructor; [ cbn [fst snd]; unfold kk; rewrite Int.repr_unsigned; assumption | exact Hd1 ].
+  Qed.
 End POOL.
