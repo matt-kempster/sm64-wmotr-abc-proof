@@ -9,12 +9,13 @@ From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlace LidStep LidMove 
 From Coq Require Import Lra.
 Import ListNotations.
 Local Open Scope Z_scope.
-Definition Pn (d : Z) : Prop := Pvs d \/ Ptg d \/ Pin d \/ 164 <= d < 168 \/ 176 <= d < 180 \/ 220 <= d < 236 \/ 252 <= d < 256 \/ 332 <= d < 336.
+Definition Pq (d : Z) : Prop := Ptg d \/ Pin d \/ 164 <= d < 168 \/ 176 <= d < 180 \/ 220 <= d < 236 \/ 252 <= d < 256 \/ 332 <= d < 336.
+Definition Pn (d : Z) : Prop := Pvs d \/ Pq d.
 Ltac stk2 := let m1 := fresh "mm" in let S := fresh "S" in intros m1 S; ofs S; carry S;
   match type of S with Mem.store ?ch ?mc ?b ?z ?v = Some ?m1' =>
     let K := fresh "K" in pose proof (Mem.load_store_same _ _ _ _ _ _ S) as K; cbn [Val.load_result] in K;
     match goal with F : fr ?R ?m0 mc |- _ =>
-    let F' := fresh "F" in assert (F' : fr R m0 m1') by (eapply fr_trans; [ exact F | eapply fr_store; [ exact S | cbn [size_chunk]; unfold Rg, Pn, P2, Ph, Ptg, Pvs, Pin, Psc; intros; split; [ reflexivity | num ] ] ]); clear F end end; clear S; evs.
+    let F' := fresh "F" in assert (F' : fr R m0 m1') by (eapply fr_trans; [ exact F | eapply fr_store; [ exact S | cbn [size_chunk]; unfold Rg, Pn, Pq, P2, Ph, Ptg, Pvs, Pin, Psc; intros; split; [ reflexivity | num ] ] ]); clear F end end; clear S; evs.
 Ltac glu := lazymatch goal with |- forall b, Genv.find_symbol _ _ = Some b -> _ => intros ? _ end.
 Ltac unk := match goal with |- dK ?v _ => is_var v; destruct v; cbn [dK]; try exact I | |- True => exact I | |- forall (_ : ptrofs) (_ : bitfield), _ => intros ? ?; apply drf_any; intros ? | |- bop _ _ _ _ _ _ _ _ => apply bop_any; intros end; evs.
 Ltac orr := match goal with
@@ -38,12 +39,41 @@ Notation RG := (Rg Ob oo).
 Definition tkb (i0 : int) (m m' : mem) : Prop :=
   (Mem.load Mint32 m' Ob (oo + 304) = Mem.load Mint32 m Ob (oo + 304) \/ Mem.load Mint32 m' Ob (oo + 304) = Some (Vint i0))
   /\ exists f, Mem.load Mint32 m' Ob (oo + 140) = Some (Vint f) /\ Int.and f (Int.repr 2582) = Int.zero.
+(* the bytes of the graph node's flags (2): kept, or no part of a pointer *)
+Definition nof (v : memval) : Prop := match v with Fragment _ _ _ => False | _ => True end.
+Definition NF (m m' : mem) : Prop := forall i, oo + 2 <= i < oo + 4 -> Mem.perm m Ob i Cur Readable -> Mem.perm m' Ob i Cur Readable
+  /\ (ZMap.get i (Mem.mem_contents m') !! Ob = ZMap.get i (Mem.mem_contents m) !! Ob \/ nof (ZMap.get i (Mem.mem_contents m') !! Ob)).
+Lemma ld_vb : forall ch m b z v, Mem.load ch m b z = Some v -> Mem.valid_block m b.
+Proof. intros ch m b z v L. apply Mem.load_valid_access in L. apply (Mem.valid_access_valid_block m ch b z), (Mem.valid_access_implies _ _ _ _ Readable); [ exact L | constructor ]. Qed.
+Lemma nf_t : forall a b c, NF a b -> NF b c -> NF a c.
+Proof. intros a b c A B i Hi P. destruct (A i Hi P) as (P1 & Q1). destruct (B i Hi P1) as (P2 & [Q2 | Q2]); (split; [ exact P2 | ]); [ rewrite Q2; exact Q1 | right; exact Q2 ]. Qed.
+Lemma nf_fr : forall P a b, Mem.valid_block a Ob -> fr (RG P) a b -> (forall d, P d -> ~ 2 <= d < 4) -> NF a b.
+Proof.
+  intros P a b V (_ & U) N i Hi Pi. assert (K : ~ RG P Ob i) by (intros (_ & Q); apply N in Q; lia).
+  split; [ exact (proj1 (Mem.unchanged_on_perm _ _ _ U Ob i Cur Readable (conj V K) V) Pi) | left; exact (Mem.unchanged_on_contents _ _ _ U Ob i (conj V K) Pi) ].
+Qed.
+Lemma enc16 : forall v x, In x (encode_val Mint16signed v) -> nof x.
+Proof.
+  intros v x I. destruct v; cbn [encode_val] in I; try (apply repeat_spec in I; subst x; exact Logic.I).
+  unfold inj_bytes in I. apply in_map_iff in I as (y & <- & _). exact Logic.I.
+Qed.
+Lemma nf_st : forall a b v, Mem.store Mint16signed a Ob (oo + 2) v = Some b -> NF a b.
+Proof.
+  intros a b v S i Hi P. split; [ exact (Mem.perm_store_1 _ _ _ _ _ _ S _ _ _ _ P) | right ].
+  rewrite (Mem.store_mem_contents _ _ _ _ _ _ S), PMap.gss. apply (enc16 v). apply Mem.setN_in. rewrite encode_val_length. change (Z.of_nat (size_chunk_nat Mint16signed)) with 2. lia.
+Qed.
 Theorem tan_run : forall m t m' vr, cur m -> eval_funcall function_entry2 ge m (Internal OH.f_cur_obj_become_tangible) [] t m' vr -> fr (RG Ptg) m m'.
 Proof. intros; eapply BoxAct2.tan_run; eassumption. Qed.
 Theorem itn_run : forall m t m' vr, cur m -> eval_funcall function_entry2 ge m (Internal OH.f_cur_obj_become_intangible) [] t m' vr -> fr (RG Ptg) m m'.
 Proof. intros; eapply BoxAct2.itn_run; eassumption. Qed.
 Theorem unh_run : forall m t m' vr, cur m -> eval_funcall function_entry2 ge m (Internal OH.f_cur_obj_unhide) [] t m' vr -> fr (RG Pvs) m m'.
 Proof. intros; eapply BoxAct2.unh_run; eassumption. Qed.
+Theorem unh_nf : forall m t m' vr, cur m -> eval_funcall function_entry2 ge m (Internal OH.f_cur_obj_unhide) [] t m' vr -> NF m m'.
+Proof.
+  intros m t m' vr Lc H. fstart OH.f_cur_obj_unhide.
+  repeat (first [ stp | progress (unfold vK at 1; evs) | gl | ldk | orr | ldu | fop | (split; [ reflexivity | ]) | progress anyv | apply cond_any | glu | unk | sany ]; rewrite ?add_repr; cbn [Z.add]; evs).
+  all: intros m1 S; ofs S; unfold Post; evs; replace (oo + 0 + 0 + 0 + 2) with (oo + 2) in S by lia; exact (nf_st _ _ _ S).
+Qed.
 Hypothesis Fgpp : is_fn ge OH._cur_obj_is_mario_ground_pounding_platform OH.f_cur_obj_is_mario_ground_pounding_platform.
 Hypothesis Ftan : is_fn ge OH._cur_obj_become_tangible OH.f_cur_obj_become_tangible.
 Hypothesis Fitn : is_fn ge OH._cur_obj_become_intangible OH.f_cur_obj_become_intangible.
@@ -82,6 +112,8 @@ Proof.
   all: unfold Post; evs; (split; [ | first [ exists f; split; [ kept | exact Ef ] | exists (Int.or f (Int.shl (Int.repr 1) (Int.repr 30))); split; [ kept | exact Ef' ] ] ]).
   all: first [ right; kept | left; rewrite Lj; kept ].
 Qed.
+Lemma fr_pq : forall (P : Z -> Prop) m m1 m2, (forall d, P d -> Pq d) -> fr (RG Pq) m m1 -> fr (RG P) m1 m2 -> fr (RG Pq) m m2.
+Proof. intros P m m1 m2 S F1 F2. eapply fr_trans; [ exact F1 | refine (fr_impl _ _ _ _ _ F2) ]. intros b i _ (E & K). exact (conj E (S _ K)). Qed.
 Lemma fr_pn : forall (P : Z -> Prop) m m1 m2, (forall d, P d -> Pn d) -> fr (RG Pn) m m1 -> fr (RG P) m1 m2 -> fr (RG Pn) m m2.
 Proof. intros P m m1 m2 S F1 F2. eapply fr_trans; [ exact F1 | refine (fr_impl _ _ _ _ _ F2) ]. intros b i _ (E & K). exact (conj E (S _ K)). Qed.
 Hypothesis Fhit : is_fn ge OH._obj_set_hitbox OH.f_obj_set_hitbox.
@@ -89,19 +121,27 @@ Hypothesis Fatk : is_fn ge OH._cur_obj_was_attacked_or_ground_pounded OH.f_cur_o
 Notation ldrun := (ldrun ge).
 Notation tl2 := BoxAct2.tl2.
 Notation hbx := (hbx ge Ob).
-Definition Rn (m m' : mem) (t H lo hi : Z) : Prop := exists mm a', ldrun mm m' /\ fr (RG Pn) m mm /\ bcs mm a' t H lo hi
+Definition Rq (m m' : mem) (t H lo hi : Z) : Prop := exists mm a', ldrun mm m' /\ fr (RG Pq) m mm /\ bcs mm a' t H lo hi
   /\ (a' = 2 \/ a' = 3 /\ cl mm Ob (oo + 176) 0 30 /\ cl mm Ob (oo + 228) (-8) 0).
-Lemma tl2_ty : forall m mk t H lo hi L, bcs mk 2 t H lo hi -> fr (RG Pn) m mk ->
-  wp ge empty_env tl2 (retQ tvoid (fun _ m' => Rn m m' t H lo hi)) L mk.
+Definition Rn (m m' : mem) (t H lo hi : Z) : Prop := exists mm a', ldrun mm m' /\ fr (RG Pn) m mm /\ NF m mm /\ bcs mm a' t H lo hi
+  /\ (a' = 2 \/ a' = 3 /\ cl mm Ob (oo + 176) 0 30 /\ cl mm Ob (oo + 228) (-8) 0).
+Lemma pq2 : forall d, Pq d -> ~ 2 <= d < 4. Proof. unfold Pq, Ptg, Pin. intros. lia. Qed.
+Lemma rq_rn : forall m m2 m' t H lo hi, Mem.valid_block m2 Ob -> fr (RG Pn) m m2 -> NF m m2 -> Rq m2 m' t H lo hi -> Rn m m' t H lo hi.
+Proof.
+  intros m m2 m' t H lo hi V F N (mm & a' & R1 & R2 & R3 & R4). exists mm, a'.
+  exact (conj R1 (conj (fr_pn Pq _ _ _ (fun d Q => or_intror Q) F R2) (conj (nf_t _ _ _ N (nf_fr Pq _ _ V R2 pq2)) (conj R3 R4)))).
+Qed.
+Lemma tl2_ty : forall m mk t H lo hi L, bcs mk 2 t H lo hi -> fr (RG Pq) m mk ->
+  wp ge empty_env tl2 (retQ tvoid (fun _ m' => Rq m m' t H lo hi)) L mk.
 Proof.
   intros m mk t H lo hi L J F. assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
   pose proof (j_cur _ _ _ _ _ _ _ _ _ J) as Lc. unfold BoxAct2.tl2, BA.f_exclamation_box_act_2; cbn [fn_body].
   forget. set (Post := retQ tvoid _). g3. callee Fatk m1 EV1. pose proof (atk_run _ _ _ _ Lc EV1) as F1.
   pose proof (bcs_fr Pin _ _ _ _ _ _ _ F1 ltac:(unfold Pin; intros; lia) J) as J1.
-  pose proof (fr_pn Pin _ _ _ ltac:(unfold Pn, Pin; intros; lia) F F1) as F'. clear EV1 J F F1 Lc. evs. stp. apply cond_any.
+  pose proof (fr_pq Pin _ _ _ ltac:(unfold Pq, Pin; intros; lia) F F1) as F'. clear EV1 J F F1 Lc. evs. stp. apply cond_any.
   - g3. pose proof (j_cur _ _ _ _ _ _ _ _ _ J1) as Lc. callee Fitn m2 EV2. pose proof (itn_run _ _ _ _ Lc EV2) as F2.
     pose proof (bcs_fr Ptg _ _ _ _ _ _ _ F2 ltac:(unfold Ptg; intros; lia) J1) as J2.
-    pose proof (fr_pn Ptg _ _ _ ltac:(unfold Pn, Ptg; intros; lia) F' F2) as F. clear EV2 J1 F' F2 Lc. evs.
+    pose proof (fr_pq Ptg _ _ _ ltac:(unfold Pq, Ptg; intros; lia) F' F2) as F. clear EV2 J1 F' F2 Lc. evs.
     destruct J2 as [Lc La Lt (f & Lf & Ef) (y & Ly & By) (h & Lh & Bh) (j & Lj & Ej)]. g3.
     intros vl ml (bl & fdl & tl & Q1 & Q2 & EVl). unfold Post; evs. eexists; exists 3. split; [ exists bl, fdl, tl, vl; exact (conj Q1 (conj Q2 EVl)) | split; [ eassumption | split ] ].
     + constructor; [ assumption | kept | kept | exists f; split; [ kept | exact Ef ] | exists y; split; [ kept | exact By ] | exists h; split; [ kept | exact Bh ] | exists j; split; [ kept | exact Ej ] ].
@@ -111,7 +151,7 @@ Qed.
 Definition hb5 (m : mem) : Prop := exists bh, Genv.find_symbol ge BA._sExclamationBoxHitbox = Some bh /\ bh <> Ob /\ Mem.load Mint32 m bh 0 = Some (Vint (Int.repr 512)).
 Theorem act2_ty : forall m t0 m' vr t H lo hi, 0 <= t <= Int.max_signed -> bcs m 2 t H lo hi -> hb5 m ->
   eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_2) [] t0 m' vr ->
-  exists mm a', ldrun mm m' /\ fr (RG P2) m mm /\ bcs mm a' t H (if t =? 0 then H else lo) (if t =? 0 then H else hi) /\ tkb (Int.repr 512) m mm
+  exists mm a', ldrun mm m' /\ fr (RG P2) m mm /\ bcs mm a' t H (if t =? 0 then H else lo) (if t =? 0 then H else hi) /\ tkb (Int.repr 512) m mm /\ NF m mm
     /\ (a' = 2 \/ a' = 3 /\ cl mm Ob (oo + 176) 0 30 /\ cl mm Ob (oo + 228) (-8) 0).
 Proof.
   intros m t0 m' vr t H lo hi Ht J (bh & Sbh & Nbh & Li) Ev. set (i0 := Int.repr 512) in *. assert (Ei : Int.and i0 (Int.repr 2052) = Int.zero) by (vm_compute; reflexivity). pose proof (fr_refl (RG Pn) m) as F.
@@ -128,15 +168,16 @@ Proof.
   pose proof (hit_ty _ _ _ _ _ i0 Lc (j_fl _ _ _ _ _ _ _ _ _ J) Nbh Li Ei (j_it _ _ _ _ _ _ _ _ _ J) EV1) as T1.
   eapply (wp_impl ge empty_env _ (retQ tvoid (fun _ m2 => Rn m1 m2 t H (if t =? 0 then H else lo) (if t =? 0 then H else hi)))).
   2: { subst Post. intros o L2 m2 Q. unfold retQ in *. cbn beta in *.
-    assert (Z1 : Rn m1 m2 t H (if t =? 0 then H else lo) (if t =? 0 then H else hi) -> exists mm a', ldrun mm m2 /\ fr (RG P2) m mm /\ bcs mm a' t H (if t =? 0 then H else lo) (if t =? 0 then H else hi) /\ tkb i0 m mm
+    assert (Z1 : Rn m1 m2 t H (if t =? 0 then H else lo) (if t =? 0 then H else hi) -> exists mm a', ldrun mm m2 /\ fr (RG P2) m mm /\ bcs mm a' t H (if t =? 0 then H else lo) (if t =? 0 then H else hi) /\ tkb i0 m mm /\ NF m mm
       /\ (a' = 2 \/ a' = 3 /\ cl mm Ob (oo + 176) 0 30 /\ cl mm Ob (oo + 228) (-8) 0)).
-    { intros (mm & a' & R1 & R2 & R3 & R4). exists mm, a'. split; [ exact R1 | split; [ | split; [ exact R3 | split; [ | exact R4 ] ] ] ].
-      - eapply fr_trans; [ refine (fr_impl _ _ _ _ _ F1) | refine (fr_impl _ _ _ _ _ R2) ]; intros b i _ (E & K); (split; [ exact E | unfold P2, Pn, Ph, Pvs, Ptg, Pin in *; lia ]).
+    { intros (mm & a' & R1 & R2 & RN & R3 & R4). exists mm, a'. split; [ exact R1 | split; [ | split; [ exact R3 | split; [ | split; [ | exact R4 ] ] ] ] ].
+      - eapply fr_trans; [ refine (fr_impl _ _ _ _ _ F1) | refine (fr_impl _ _ _ _ _ R2) ]; intros b i _ (E & K); (split; [ exact E | unfold P2, Pn, Pq, Ph, Pvs, Ptg, Pin in *; lia ]).
       - destruct T1 as (T1 & f1 & T2 & T3). split; [ | exists f1; split; [ | exact T3 ] ].
         + destruct T1 as [T1 | T1]; [ left | right ]; rewrite <- T1.
-          * destruct (j_it _ _ _ _ _ _ _ _ _ J1) as (i1 & L1 & _). rewrite L1. apply (ld_fr Ob oo Pn _ m1 mm _ _ R2); [ cbn [size_chunk]; unfold Pn, Pvs, Ptg, Pin; intros; lia | exact L1 ].
-          * rewrite T1. apply (ld_fr Ob oo Pn _ m1 mm _ _ R2); [ cbn [size_chunk]; unfold Pn, Pvs, Ptg, Pin; intros; lia | exact T1 ].
-        + apply (ld_fr Ob oo Pn _ m1 mm _ _ R2); [ cbn [size_chunk]; unfold Pn, Pvs, Ptg, Pin; intros; lia | exact T2 ]. }
+          * destruct (j_it _ _ _ _ _ _ _ _ _ J1) as (i1 & L1 & _). rewrite L1. apply (ld_fr Ob oo Pn _ m1 mm _ _ R2); [ cbn [size_chunk]; unfold Pn, Pq, Pvs, Ptg, Pin; intros; lia | exact L1 ].
+          * rewrite T1. apply (ld_fr Ob oo Pn _ m1 mm _ _ R2); [ cbn [size_chunk]; unfold Pn, Pq, Pvs, Ptg, Pin; intros; lia | exact T1 ].
+        + apply (ld_fr Ob oo Pn _ m1 mm _ _ R2); [ cbn [size_chunk]; unfold Pn, Pq, Pvs, Ptg, Pin; intros; lia | exact T2 ].
+      - refine (nf_t _ _ _ (nf_fr Ph _ _ _ F1 _) RN); [ exact (ld_vb _ _ _ _ _ (j_a _ _ _ _ _ _ _ _ _ J)) | unfold Ph; intros; lia ]. }
     destruct o as [ | | | [[v tv]|] ]; first [ exact I | exact (Z1 Q) | destruct v; cbn [cst tvoid] in Q |- *; intros; apply Z1; eapply Q; eassumption ]. }
   clear Post. set (Post := retQ tvoid _). clear F; pose proof (fr_refl (RG Pn) m1) as F'. clear EV1 S1 I1 J Lc. pose proof J1 as [Lc La Lt _ _ _ _]. evs.
   g3. assert (Eq0 : Int.eq (Int.repr t) (Int.repr 0) = (t =? 0)).
@@ -144,16 +185,23 @@ Proof.
     rewrite <- (Int.signed_repr t), E by (pose proof Int.min_signed_neg; lia). reflexivity. }
   rewrite ?Eq0. clear Eq0.
   destruct (t =? 0) eqn:E0; cbn [negb]; evs; g3.
-  - callee Funh m2 EV2. pose proof (unh_run _ _ _ _ Lc EV2) as F2.
+  - callee Funh m2 EV2. pose proof (unh_run _ _ _ _ Lc EV2) as F2. pose proof (unh_nf _ _ _ _ Lc EV2) as N2.
     pose proof (bcs_fr Pvs _ _ _ _ _ _ _ F2 ltac:(unfold Pvs; intros; lia) J1) as J2.
-    pose proof (fr_pn Pvs _ _ _ ltac:(unfold Pn; intros; tauto) F' F2) as F. clear EV2 J1 F' F2 Lc La Lt. evs. pose proof (j_cur _ _ _ _ _ _ _ _ _ J2) as Lc. g3.
+    pose proof (fr_pn Pvs _ _ _ ltac:(unfold Pn; intros; tauto) F' F2) as F0. clear EV2 J1 F' F2 Lc La Lt. evs. pose proof (j_cur _ _ _ _ _ _ _ _ _ J2) as Lc.
+    pose proof (fun m3 => rq_rn m1 m2 m3 t H H H (ld_vb _ _ _ _ _ (j_a _ _ _ _ _ _ _ _ _ J2)) F0 N2) as Z1.
+    clear F0 N2. pose proof (fr_refl (RG Pq) m2) as F. g3.
     callee Ftan m3 EV3. pose proof (tan_run _ _ _ _ Lc EV3) as F3.
     pose proof (bcs_fr Ptg _ _ _ _ _ _ _ F3 ltac:(unfold Ptg; intros; lia) J2) as J3.
-    pose proof (fr_pn Ptg _ _ _ ltac:(unfold Pn, Ptg; intros; lia) F F3) as F'. clear EV3 J2 F F3 Lc. evs.
+    pose proof (fr_pq Ptg _ _ _ ltac:(unfold Pq, Ptg; intros; lia) F F3) as F'. clear EV3 J2 F F3 Lc. evs.
     destruct J3 as [Lc La Lt (f & Lf & Ef) (y & Ly & By) (h & Lh & Bh) (j & Lj & Ej)]. g3.
     all: match goal with |- wp _ _ _ _ _ ?mk => assert (JK : bcs mk 2 t H H H);
       [ constructor; [ assumption | kept | kept | exists f; split; [ kept | exact Ef ] | exists h; split; [ kept | exact Bh ] | exists h; split; [ kept | exact Bh ] | exists j; split; [ kept | exact Ej ] ]
-      | refine (tl2_ty m1 mk t H H H _ JK _); assumption ] end.
-  - refine (tl2_ty m1 m1 t H lo hi _ J1 F').
+      | eapply (wp_impl ge empty_env _ (retQ tvoid (fun _ m3 => Rq m2 m3 t H H H))); [ refine (tl2_ty m2 mk t H H H _ JK _); assumption | ] ] end.
+    subst Post. intros o L9 m9 Q. unfold retQ in *. cbn beta in *.
+    destruct o as [ | | | [[v tv]|] ]; first [ exact I | exact (Z1 _ Q) | destruct v; cbn [cst tvoid] in Q |- *; intros; apply Z1; eapply Q; eassumption ].
+  - eapply (wp_impl ge empty_env _ (retQ tvoid (fun _ m3 => Rq m1 m3 t H lo hi))); [ exact (tl2_ty m1 m1 t H lo hi _ J1 (fr_refl (RG Pq) m1)) | ].
+    subst Post. intros o L2 m3 Q. unfold retQ in *. cbn beta in *.
+    pose proof (rq_rn m1 m1 m3 t H lo hi (ld_vb _ _ _ _ _ La) F' (nf_fr (fun _ => False) _ _ (ld_vb _ _ _ _ _ La) (fr_refl _ m1) (fun d Q => False_ind _ Q))) as Z1.
+    destruct o as [ | | | [[v tv]|] ]; first [ exact I | exact (Z1 Q) | destruct v; cbn [cst tvoid] in Q |- *; intros; apply Z1; eapply Q; eassumption ].
 Qed.
 End B.
