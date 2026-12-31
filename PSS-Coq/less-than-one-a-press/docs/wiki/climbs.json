@@ -46,7 +46,7 @@
     "intro": "Five updates separate the two arrivals. Mario reaches wall 783 on his backside in one replay and on his stomach in the other. The box has already broken in both.",
     "need": "Use sample 6698 on the butt slide or 6703 on the stomach slide. Both put Mario at the same floor lookup, X −5872 and Z −2607. The ledge check requires a freefall or another action that actually checks for ledges, with Mario’s feet still above the road.",
     "found": "Both runs have exactly zero space under Mario’s feet. The next update brings the first hit on 1067. Both reach Y −3940.996 on floor 1412 before turning back. The Japanese game model kept Mario grounded for all 262,144 single-update stick trials across the two approaches and two updates.",
-    "gap": "On the stomach slide, (84, −33) produces the right direction for a hypothetical grab on 981. At vertical speed −4 the calculation needs roughly 0.89 to 4.02 units of initial clearance. The actual input carries Mario into 1067.",
+    "gap": "The real slides stay on the road. Earlier, at 6569 on the stomach slide, giving Mario just the freefall action changes the outcome. He can grab 981, reach 982 and charge to −401.114 with the star waiting. The unaltered replay never gets the grab.",
     "talk": "Kieran’s opening is common to both lines. The useful comparison comes much later, when the floor under Mario’s feet is the same down to the last stored digit. Only the stomach slide would go straight into freefall if he slid off an edge.",
     "refs": [
       "docs/rail-783.md",
@@ -55,7 +55,11 @@
       "instrumentation/fast-reset/rail783_quarters.csv",
       "proofs/RailApproach.v",
       "proofs/ClimbLedge.v",
-      "proofs/ClimbPeak.v"
+      "proofs/ClimbPeak.v",
+      "docs/t11-return.md",
+      "proofs/ReturnT11.v",
+      "docs/climb-thresholds.md",
+      "proofs/EastRange.v"
     ],
     "moves": [
       "slidewall",
@@ -81,17 +85,25 @@
     "author": "Scout",
     "group": "finish",
     "verdict": "reachable",
-    "intro": "I nearly crossed the west climb off the list. It turns back 85 units lower than the east climb. Then I looked at what’s on the other side of the wall.",
-    "need": "Follow the stomach slide to floor 1408. On 6731, a push still restores four units of speed. Two glancing contacts later Mario is about to slip back down.",
-    "found": "The west line reaches Y −4026.228 on 6733. Every one of the 65,536 sticks tested from there led to a lower position. Over by wall 785, a separate geometry test found a ledge on 1133 with just under three units of room for Mario’s feet above the road.",
-    "gap": "The controller run stays on the ground. Can we come in from above and catch the far side? Getting from that rail to the west charge on 1131 would be another experiment.",
+    "intro": "I had the west wall pegged as the shorter climb. The trick was to miss it on purpose every other time, then stick to it through the bend. That took Mario 34.062 units higher than the east climb.",
+    "need": "Start with Kieran’s opening and keep A held through the box break. On the first west line, turn slowly and jump kick on 4478. Alternate hits and misses on 779 and 772. From 6760, hit 785 every update and keep that rhythm on 1130.",
+    "found": "Two controller runs reach floor 1406 with the star still waiting. One peaks on 7111, the other on 7099, both at Y −3906.934. That’s 680.066 above the room. We’d tried every stick from the old peak on 1408 and gone downhill each time. Changing the approach beat it by more than 119 units.",
+    "gap": "Can we get off the road and catch 1133? The ledge test leaves just under three units of space above the road. The actual climb stays grounded. Even a grab would leave a trip to the charging rail on 1131.",
     "talk": "I’d race the climbs to the first real grab. East wins on height, but the whole point of going back up is to get another shot at building speed. An earlier exit on the west side could do more for us than another inch on 1412.",
     "refs": [
       "docs/climb-height.md",
       "instrumentation/fast-reset/west_climb.py",
       "instrumentation/fast-reset/west_crest.csv",
       "proofs/ClimbLedge.v",
-      "proofs/ClimbRoad.v"
+      "proofs/ClimbRoad.v",
+      "docs/west-rhythm.md",
+      "docs/climb-barrier.md",
+      "docs/climb-thresholds.md",
+      "docs/rollout-height.md",
+      "proofs/WestRange.v",
+      "proofs/HillRoute.v",
+      "instrumentation/fast-reset/west_rhythm.py",
+      "proofs/WestCrest.v"
     ],
     "moves": [
       "kick",
@@ -103,6 +115,11 @@
         "west",
         "open",
         "A ledge query on 1133 fits with airborne clearance. Reaching 1131 and rebuilding speed after the box break remain open."
+      ],
+      [
+        "rollout",
+        "reachable",
+        "Ride down from the new peak and try both directions of rollout."
       ]
     ]
   }

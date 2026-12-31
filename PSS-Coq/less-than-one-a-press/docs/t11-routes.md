@@ -2,7 +2,11 @@
 
 **[Returning to floor 982](rail-783.md)** after the box break still requires a way into the air. Both east slides reach wall 783. The road under the bend prevents an ordinary drop into freefall under the verified conditions. At the earlier sample 6400 a ledge query could reach 982 directly from wall 784 if we could enter suitable freefall.
 
-**[Wall-assisted climb after the box break](climb-height.md)** reaches Y −3940.996 on the east and −4026.228 on the west. Even a climb to Y −3815 stays within the ordinary return bounds on the road. A ledge grab onto 981 or 1133 passes the local height test in two cells. Neither climb reaches those cells in the required airborne action.
+**[Wall-assisted climbing after the box break](west-rhythm.md)** now reaches Y −3906.934 on the west and [−3940.996 on the east](climb-height.md), gains of 680.066 and 646.004 from the room. Both [controller returns](rollout-height.md) can repeat the rollout from the deck. Both peak 31 units too low. [The road and flight bounds](climb-thresholds.md) exclude the specified combinations of ordinary climbs and final flights. The global maximum remains open.
+
+**[A return through T11](t11-return.md)** has two separate gaps. Starting with the controller climb, supplying freefall at 6569 allows Mario to grab 981 and charge on 982. Reaching T11 from that charge with the star still waiting is a separate problem. Six supplied T11 starts collected the exposed star without Z. The unchanged climbs with those inputs missed.
+
+**[Two resets at T11 with the box intact](twin-replay.md)** remain the first research priority. All 239,976 supplied JP starts in six grids collected with inherited A. From the actual pillar arrival the next ordinary slide stays below +70. The fast visit from 982 goes east in deceleration. A later entry on 1033 is still open.
 
 **[Rising freefall after 1412](return-freefall.md)** works at both corners of the top stair. A punch releases +26 after inherited A is let go. Z works and Mario clears the star’s lower Y threshold. The horizontal gap rules out ordinary punch steering under the verified bounds. The closest tested high freefall is 471.472 from the center.
 

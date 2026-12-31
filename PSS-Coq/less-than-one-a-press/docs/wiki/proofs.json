@@ -1470,5 +1470,41 @@
     "open": "The calculations give the ledge check an airborne Mario. The controllers still have to get him there, leave space overhead, complete the climb and reach a useful charge.",
     "spots": ["w783", "w785", "w784", "west"],
     "refs": ["docs/climb-height.md", "proofs/ClimbRoad.v", "proofs/ClimbLedge.v", "instrumentation/fast-reset/climb_ledge.cpp"]
+  },
+  {
+    "author": "Jules",
+    "title": "One stick cannot turn the pillar slide into the T11 launch",
+    "claim": "Freeze the pillar run on 2175. Mario has the corner and the stored direction. Grant him any camera angle on his next ordinary slide and he still comes out below +70. The comparison takes off at +306.168.",
+    "scope": "TwinPillar checks the ordinary next slide from the recorded velocity components. Separately, the JP calculator tried all 65,536 stick pairs with A held alone. The fastest gave +66.912056. Two selected sequences matched the JP emulator over 2,317 samples each.",
+    "open": "A different approach before 2175, another action, or a direct arrival on 1033 changes the question. The 239,976 successful supplied starts establish a working finish under the tested conditions. None connects the controller run to it.",
+    "spots": ["reset1510", "rail1033", "t11"],
+    "refs": ["proofs/TwinPillar.v", "docs/twin-entry.md", "docs/twin-replay.md"]
+  },
+  {
+    "author": "Kit",
+    "title": "Why the grab that leads back to 982 is still conditional",
+    "claim": "After the box breaks, the stomach slide reaches 1409 on 6569. Change only the action to freefall and Mario can grab 981 on the next input. The recorded follow-up charges to −401.114 on 982. With the actual action he keeps sliding.",
+    "scope": "ReturnT11 checks four ground quarters from the recorded approach on both maps. The corrected integer floor queries must move by at most 9 along X and 94 along Z each quarter and select an admitted floor. Slippery support continues and there is no ordinary drop of more than 100.",
+    "open": "We need an earlier departure, a different action or a path outside that strip. The six T11 trials that collected the waiting star supplied their own starts. They did not follow the charge.",
+    "spots": ["w783", "w784", "charge982", "returnstar"],
+    "refs": ["docs/t11-return.md", "proofs/ReturnT11.v", "instrumentation/fast-reset/t11-waiting.csv"]
+  },
+  {
+    "author": "Tess",
+    "title": "Can a longer climb pay for the flight home?",
+    "claim": "Give Mario as many retreats as he likes under the road model. The climb reaches at most 709.2005 units above the room. The long return flights in the generous travel test need a launch at least 799 up. The two ranges miss by 89.7995.",
+    "scope": "HillRoute assumes bounds on speed, road support and the effects of walls and slope changes. ReturnHeight checks static surfaces on both maps. For example, a direct flight with one ordinary butt-slide rebound gets 150 units of extra travel once, plus 192 per update toward increasing Z. The limit counts wall pushes too.",
+    "open": "Neither number is an unrestricted maximum or minimum. A rail grab, a different source of lift or a faster flight could leave these assumptions. Starting at 799 alone guarantees nothing. In four supplied returns from that height Mario rolled from the same low deck.",
+    "spots": ["w785", "w783", "rollout", "returnstar"],
+    "refs": ["docs/climb-thresholds.md", "docs/climb-barrier.md", "proofs/HillRoute.v", "proofs/ReturnHeight.v", "docs/rollout-height.md"]
+  },
+  {
+    "author": "Tess",
+    "title": "Where the west record is exact",
+    "claim": "Two different approaches end on 1406 at the same Y, −3906.934082. Subtract the room floor at −4587 and you get a gain of 680.066. The proof matches that record for the next four ordinary movements from the checked release region.",
+    "scope": "WestCrest bounds the release position and stored slide velocity after the last reflection. The calculation uses the slope on 1406, ordinary steering and the stated movement conditions. Both controller examples reach the ceiling within that short window.",
+    "open": "An earlier turn, a different release or a later return could do better. The old peak on 1408 also resisted every next stick. The new approach passed it by changing inputs much earlier.",
+    "spots": ["w785", "firstvisit"],
+    "refs": ["docs/west-rhythm.md", "proofs/WestCrest.v", "proofs/WestRange.v", "instrumentation/fast-reset/west_rhythm.py"]
   }
 ]

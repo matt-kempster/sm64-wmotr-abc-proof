@@ -6,8 +6,8 @@
 
 | Question | Break the box and return | Two timer resets at nim’s T11 |
 | --- | --- | --- |
-| What can the controller do from the window? | Break the box with a rollout, leave its star waiting, climb 640.460 units and come back directly underneath. | Reach the first landing coordinates from the upper pillar. A different trip from 982 visits the same floor at high speed, heading east in deceleration. |
-| What fails on a real return? | The second rollout peaks 0.484 units from center horizontally and 31 too low. The stair punch gives freefall too far from the star. | The pillar arrival is an ongoing slide at +65.946. A fresh landing in the example carries +307.640 into the next movement. |
+| What can the controller do from the window? | Break the box with a rollout, leave its star waiting, climb [680.066 units west](west-rhythm.md) or 646.004 east and come back underneath. | Reach the first landing coordinates from the upper pillar. A different trip from 982 visits the same floor at high speed, heading east in deceleration. |
+| What fails on a real return? | The [east rollout](rollout-height.md) peaks 0.484 units from center horizontally, the west backward rollout 1.775. Both fall 31 short vertically. The stair punch gives freefall too far from the star. | The pillar arrival is an ongoing slide at +65.946. A fresh landing in the example carries +307.640 into the next movement. |
 | What works after supplying one flight? | A descent onto pillar 1393, a relaunch and a rebound on 1585. All 675 tested starts with inherited A collected the waiting child. | A descent onto 1510, an immediate relaunch through T11 and a second relaunch on 1033. All 352 in-box trials in the initial JP comparison with inherited A broke the box and collected its child. |
 | What would change the verdict? | Supply lift in the pickup area or a sufficiently fast fall onto 1585. | Connect a fast slide to a fresh launch, possibly entering the sequence later on 1033. |
 

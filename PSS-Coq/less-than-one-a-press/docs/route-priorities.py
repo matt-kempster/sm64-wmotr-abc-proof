@@ -43,6 +43,10 @@ def render():
         yield f"### {i}. {q['name']} · {q['chance']}"
         yield q["why"]
         yield "**Next test**  " + q["test"]
+        if q.get("reading"):
+            for _, target in q["reading"]:
+                assert (DOCS / target.split("#")[0]).is_file(), target
+            yield " · ".join(f"[{label}]({target})" for label, target in q["reading"])
         yield " · ".join(f"[{spots[k]['title']}]({SITE}/#spot/{k})" for k in routes[q["name"]])
 
 

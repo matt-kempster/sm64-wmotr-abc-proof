@@ -1007,6 +1007,36 @@
       "charge982",
       "Pip",
       "Check which visit you’re watching. If the box is already gone, you’re on the uphill return. We can slide alongside 982 this time. Getting back on top of it is the part we still need."
+    ],
+    [
+      "w785",
+      "Scout",
+      "Scratch my old pick for the higher climb. West wins now. Missing a push every other update got Mario around a bend that looked hopeless when we kept trying to steer from the very top."
+    ],
+    [
+      "rollout",
+      "Pip",
+      "Watch the second uphill dive at 7374. Mario turns around 32.416 units higher than on the first dive. Now pause just before B on 7533. He’s back on the very same deck. That’s where the roll starts counting its height."
+    ],
+    [
+      "w783",
+      "Kit",
+      "At 6569, all 65,536 stick pairs with A alone left Mario stomach sliding. In the comparison that supplied freefall, 27,087 of those sticks caught the rail. We can trace the subsequent charge back to that one change."
+    ],
+    [
+      "returnstar",
+      "Tess",
+      "The waiting star’s hitbox begins 45 units higher than the box’s. So why does a ground pound get an 11-unit break? With the box gone, Mario can spend all 110 units of startup lift reaching the star. He no longer has to hit the box early enough for it to open."
+    ],
+    [
+      "reset1510",
+      "Jules",
+      "I’d drop the requirement to copy the reference flight exactly. Only 262 of the 239,976 supplied starts matched all six motion fields three updates after takeoff. They all collected. We still have to show how Mario gets into one of those flights from the window."
+    ],
+    [
+      "reset1510",
+      "Pip",
+      "Try the first stick with A up in the paired comparison. You still get both launches in all 352 examples. Keep watching through the box. With A up Mario misses it every time. With inherited A he gets the star in all 352."
     ]
   ],
   "proofs": [
@@ -1258,7 +1288,7 @@
         "w785",
         "returnstar"
       ],
-      "After Mario breaks the box, he can climb beside 784 and 783 on the east or 785 on the west. The grabs are still missing. The other choices here include collecting on the first visit and a separate prepared flight back through 1585."
+      "The box breaks from the window. With A held, Mario climbs 680.066 on the west or 646.004 on the east. Both returns pass under the star, 31 units too low. Separate supplied flights via 1393 or T11 collect it."
     ],
     [
       "The 1184 return to floor 1509",
@@ -1359,7 +1389,7 @@
         "box",
         "star"
       ],
-      "A supplied descent works through both resets and the pickup. The return from 982 is one possible approach. The two walls near the end of that return are alternatives."
+      "A supplied flight through 1510 and 1033 works across six tested grids. The controller reaches 1510 slowly in a slide or fast in the wrong action. Joining on 1033 remains open."
     ],
     [
       "Three braking corners",

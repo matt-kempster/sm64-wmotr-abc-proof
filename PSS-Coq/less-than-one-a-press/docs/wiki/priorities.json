@@ -23,8 +23,26 @@
         "w1187",
         "w1188"
       ],
-      "why": "One supplied descent gives both relaunches and the box star with inherited A. The fast return from 982 gets to 1510 at +313.284 in deceleration, going east. The best fresh landing in the upper crossing search is only +120.585.",
-      "test": "Find a landing at an edge that ends first-person deceleration before T11. Check for a westward butt slide on its first ground movement. Compare against +307.640472 at yaw −14216 on 1510, then play through both resets and verify the box’s own star."
+      "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
+      "test": "Try an action change before the first landing or join later on 1033. The ordinary airborne slide into the 1510 target fails the backward check at +304 to +320 and facing −15100 to −12600. A separate check excludes a narrower freefall arrival. Both assume ordinary gravity, completed quarter-steps and static support at the last lift.",
+      "reading": [
+        [
+          "JP tests",
+          "twin-replay.md#six-slices-through-the-entry-cuboid"
+        ],
+        [
+          "Ordinary airborne slide",
+          "twin1510.md"
+        ],
+        [
+          "Pillar and freefall limits",
+          "twin-entry.md"
+        ],
+        [
+          "Seven movement regions",
+          "twin-cuboids.md"
+        ]
+      ]
     },
     {
       "id": "rory-brake",
@@ -171,8 +189,38 @@
         "w785",
         "returnstar"
       ],
-      "why": "Mario can leave the box open, climb uphill and come back beneath its star. Both east slides stay grounded beside the charging rail. A separate supplied descent onto the pillar leads to a pickup. One visit also works from a supplied freefall 85 units east of center and 60 above the platform.",
-      "test": "Try to enter the air before wall 770 gives way to 784. At sample 6400 on the stomach slide, a freefall calculation with vertical speed −1 and stick (70, 0) finds 982 directly. The controller still has to supply that action. A separate option is to reach 1585 from above for the rebound."
+      "why": "Mario breaks the box, climbs 680.066 units on the west or 646.004 on the east, then rolls beneath the star. Both rolls fall 31 units short. Separate supplied flights through T11 or the pillar on 1393 collect. A single visit also works from a supplied freefall 85 units east of center and 60 above the deck.",
+      "test": "Look for a fresh rebound on 1585 or an interruption before the slide reaches the charging rail. Ordinary drops fail in the checked east and west bends. At 6569, supplying freefall enables a grab of 981 and a charge on 982. The real slide stays grounded, and we still need a route from the charge to T11.",
+      "reading": [
+        [
+          "Three rollouts",
+          "rollout-height.md"
+        ],
+        [
+          "West climb",
+          "west-rhythm.md"
+        ],
+        [
+          "East crossing",
+          "seam-770.md"
+        ],
+        [
+          "West bend",
+          "west-bend.md"
+        ],
+        [
+          "Height bounds",
+          "climb-thresholds.md"
+        ],
+        [
+          "Return through T11",
+          "t11-return.md"
+        ],
+        [
+          "Pillar return",
+          "two-visits.md"
+        ]
+      ]
     },
     {
       "id": "brake-1507",
@@ -397,7 +445,7 @@
   "overview": {
     "title": "How close are we to deciding PSS?",
     "author": "Kit",
-    "lead": "All 29 route families remain open. Mario can break the box from the castle window with A already held (0.5×) or up throughout (0×). The successful pickups still need a supplied change. The exclusions below rule out specific ways of joining the two halves.",
+    "lead": "The box breaks with inherited A (0.5×) and with A up throughout (0×). No uninterrupted controller run from the PSS window has collected that box’s star. All 29 route families remain open. The strongest working finish is at nim’s T11. The longest demonstrated round trip breaks the box and returns 31 units too low.",
     "example": "Look at floor 1541 on sample 3689. On the controller run Mario is faster and just 1/8192 of a unit away in X. Y and Z match exactly. Watch what he does next and the resemblance vanishes.",
     "compare": [
       [
@@ -440,9 +488,9 @@
     "sections": [
       {
         "title": "nim’s T11",
-        "done": "One floor 982 run gets to sample 3670 at −314.473. Changing just the facing from −24158 to −7553 gives the turn into 1189 and a pickup. In a separate test all 255 prepared even-yaw finishes collected with inherited A. With A up they landed and missed. Other 0× endings remain open.",
-        "limit": "With a clear start on 1510, an undisturbed quarter and corrected X of at least 919, the minimum is about +306.046 when speed and facing set the velocity, or +305.987 with independent slide components. These thresholds cover one exit through T11.",
-        "gap": "Get the first westward slide on 1510 at speed. A +313.284 visit was in deceleration. A fresh slide landed at only +120.585. The supplied two-reset comparison lands at +307.640 and collects.",
+        "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
+        "limit": "Rocq bounds the next ordinary pillar slide below +70. Working backward from 1510 excludes ordinary airborne slides at +304 to +320 and facing −15100 to −12600 into the reference region, plus a narrower freefall approach. These tests assume a supported last lift, ordinary gravity and completed quarter-steps. A supplied start partway through a flight skips that test.",
+        "gap": "Reach the corner already heading west in a fresh, fast slide or enter later on 1033. The pillar gives +65.946 in an ongoing slide. A different landing gives +120.585. Floor 982 gets there at +313.284 in deceleration going east.",
         "routes": [
           "two-resets",
           "last-turn",
@@ -485,9 +533,9 @@
       },
       {
         "title": "Rory Coughlan’s corner and the bypass",
-        "done": "A prepared +288 braking approach collects. A supplied freefall can also use the wall pair just once. Supplied earlier rebounds on 1599, 1601, 1602 and 1606 lead to pickups on the bypass.",
+        "done": "A prepared +288 braking approach collects. A supplied freefall can also use the wall pair just once. On the bypass, 855 fast controller visits reach 316 distinct positions on 1541. Supplied earlier bounces on 1599, 1601, 1602 and 1606 lead to pickups.",
         "limit": "One continuous fixed-heading brake needs +281.633423 at first contact. From entry the paired brake reaches +118.178 for one update. Every stick after the slow +53.038 launch gives knockback. The 19 ordinary rebound groups fail their entry tests. A separate set of 987 delayed timings falls at least 249.163 units short to the east.",
-        "gap": "The faster controller visits come in moving uphill. From the observed heading on 1541 we’d need at least 38 ordinary local turns. The speed budget permits 14. Arrive on 1541 or 1220 already moving west and downhill, or spend the first bounce another way.",
+        "gap": "The fast visits face uphill in deceleration. The heading change on 1541 would cost at least 38 ordinary local turns with time for only 14. Reach 1541 or 1220 already moving west and downhill, or use the first bounce another way.",
         "routes": [
           "rory-brake",
           "skip-pin",
@@ -522,13 +570,13 @@
       },
       {
         "title": "Break the box and come back uphill",
-        "done": "Mario leaves the star waiting and reaches 1585 with either A history. With A held, two slides climb to Y −3940.996 on 1412. On a separate return from a supplied flight onto 1393, all 675 tested starts collected with inherited A and all missed with A released.",
-        "limit": "The rollout falls 31 units short of direct pickup and ignores Z in flight. The stair punch rises high enough too far away for ordinary steering. The road beside 784 and 783 stays continuous across 79,135 floor queries. Under the checked conditions the usual ground step cannot start freefall there.",
-        "gap": "Get airborne before the bend. In a calculation at sample 6400, Mario can catch floor 982 directly from wall 784. The replay stays grounded. Another way back needs a bounce on 1585 at +37.5 vertical speed where the controller run currently slides along the floor.",
+        "done": "After breaking the box, Mario climbs 680.066 units on the west or 646.004 on the east with A held. Both returns get under the live star. The east rollout passes just 0.484 units from center horizontally. In separate tests, six supplied T11 flights and 675 supplied pillar approaches with inherited A collected.",
+        "limit": "The deck is 103 above the room. An ordinary roll adds 128 and ignores Z, leaving Mario 31 below direct contact. Under the checked support, speed and wall conditions, repeated climbing caps at 709.2005. The long flights in the higher travel allowance test need at least 799. Four supplied starts at 799 and 28 alternative returns from them all missed.",
+        "gap": "A rollout needs a higher takeoff in range. A fresh ground pound needs a suitable action at least 49 above the deck. Farther uphill, switching to freefall at 6569 would allow a grab and a charge on 982. The controller run stays grounded. No global climb ceiling has been proved.",
         "routes": [
           "finish-room"
         ],
-        "spot": "w784"
+        "spot": "w785"
       }
     ],
     "refs": [
@@ -552,7 +600,23 @@
       "instrumentation/even-1189/README.md",
       "docs/four-returns.md",
       "docs/pin-sustain.md",
-      "docs/pickup-windows.md"
+      "docs/pickup-windows.md",
+      "docs/twin-replay.md",
+      "docs/twin-entry.md",
+      "proofs/TwinPillar.v",
+      "docs/t11-return.md",
+      "proofs/ReturnT11.v",
+      "docs/west-rhythm.md",
+      "docs/climb-barrier.md",
+      "docs/climb-thresholds.md",
+      "docs/rollout-height.md",
+      "proofs/HillRoute.v",
+      "proofs/ReturnHeight.v",
+      "proofs/WestCrest.v",
+      "docs/twin1510.md",
+      "docs/twin-cuboids.md",
+      "docs/seam-770.md",
+      "docs/west-bend.md"
     ]
   }
 }

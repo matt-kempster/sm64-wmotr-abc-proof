@@ -55,9 +55,11 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. Two resets at T11 · 1–3%
 
-[Every X/Z pair in six supplied slices](twin-replay.md#six-slices-through-the-entry-cuboid) gave both relaunches and the box star with inherited A. Only 262 of the 239,976 tests matched all six reference fields on the second launch. The fast return from 982 gets to 1510 at +313.284 in deceleration, going east. The best fresh landing in the upper crossing search is only +120.585. The [T11 table](twin-cuboids.md) keeps the 50 incoming, 97 grounded and 170 first-takeoff X/Z matches as reproducible examples. Other finishes work too.
+All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.
 
-**Next test**  Check freefall landings and changes into a grounded butt slide right at the turn. The [backward search](twin1510.md) leaves no ordinary airborne butt-slide approach to the reference landing box at +304 to +320 with facing −15100 to −12600 under its stated assumptions. Faster and differently directed entries need separate checks.
+**Next test**  Try an action change before the first landing or join later on 1033. The ordinary airborne slide into the 1510 target fails the backward check at +304 to +320 and facing −15100 to −12600. A separate check excludes a narrower freefall arrival. Both assume ordinary gravity, completed quarter-steps and static support at the last lift.
+
+[JP tests](twin-replay.md#six-slices-through-the-entry-cuboid) · [Ordinary airborne slide](twin1510.md) · [Pillar and freefall limits](twin-entry.md) · [Seven movement regions](twin-cuboids.md)
 
 [The east charge on floor 982](https://pss-route-wiki.tra38.chatgpt.site/#spot/charge982) · [Three exits from 1136](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1136) · [A bounce too early on 1187](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1187) · [Downhill at 1188, still on the road](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1188) · [Three different arrivals on 1510](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1510) · [Two timer resets and the box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/reset1510) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
@@ -127,11 +129,11 @@ The longer supported approach to the +315.642700 exit narrows to 1041 or 1045 un
 
 ### 10. The finish room · 1–2%
 
-Mario can leave the box open, climb uphill and come back beneath its star. The [second rollout](twin-replay.md) peaks 31 units too low, only 0.484 from center horizontally. Both east slides stay grounded beside the charging rail. A separate supplied descent onto the pillar leads to a pickup. One visit also works from a supplied freefall 85 units east of center and 60 above the platform.
+Mario breaks the box, climbs 680.066 units on the west or 646.004 on the east, then rolls beneath the star. Both rolls fall 31 units short. Separate supplied flights through T11 or the pillar on 1393 collect. A single visit also works from a supplied freefall 85 units east of center and 60 above the deck.
 
-[Combining the climb with T11](t11-return.md) works at the pickup end. The waiting child is collectible in freefall. At 6569, supplying only freefall opens a −401.114 charge on 982. Both controller access to that grab and a usable exit into T11 are missing. The two gaps keep this variant in the finish-room family.
+**Next test**  Look for a fresh rebound on 1585 or an interruption before the slide reaches the charging rail. Ordinary drops fail in the checked east and west bends. At 6569, supplying freefall enables a grab of 981 and a charge on 982. The real slide stays grounded, and we still need a route from the charge to T11.
 
-**Next test**  Work backward from a rebound on 1585 to a controller-reachable launch. The [western bend](west-bend.md) now joins the [east crossing](seam-770.md) in the local ground-drop exclusion. Both slides stay grounded at the rail. Leaving the checked road or interrupting the slide before the vertical reset remains open.
+[Three rollouts](rollout-height.md) · [West climb](west-rhythm.md) · [East crossing](seam-770.md) · [West bend](west-bend.md) · [Height bounds](climb-thresholds.md) · [Return through T11](t11-return.md) · [Pillar return](two-visits.md)
 
 [The finish platform](https://pss-route-wiki.tra38.chatgpt.site/#spot/rollout) · [The platform lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/stored) · [One ground pound beside the box](https://pss-route-wiki.tra38.chatgpt.site/#spot/onez) · [A second pound from the box top](https://pss-route-wiki.tra38.chatgpt.site/#spot/twoz) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [A slide kick after the break](https://pss-route-wiki.tra38.chatgpt.site/#spot/rebound) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star) · [Break the box and leave](https://pss-route-wiki.tra38.chatgpt.site/#spot/firstvisit) · [Back beside the charging rail at 784](https://pss-route-wiki.tra38.chatgpt.site/#spot/w784) · [The last contact with 783](https://pss-route-wiki.tra38.chatgpt.site/#spot/w783) · [The opposite wall at 785](https://pss-route-wiki.tra38.chatgpt.site/#spot/w785) · [Come back for the exposed star](https://pss-route-wiki.tra38.chatgpt.site/#spot/returnstar)
 

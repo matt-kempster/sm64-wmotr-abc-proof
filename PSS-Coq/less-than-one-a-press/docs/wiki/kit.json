@@ -340,10 +340,10 @@
     "author": "Kit",
     "group": "finish",
     "verdict": "reachable",
-    "intro": "Mario returns for the star he left behind. After climbing to floor 1412 he slides down, dives and rolls backward under it. At the top of the roll he’s less than half a unit from the center in a view from above.",
-    "need": "From level ground B starts a recovery with upward speed 30. The eight rising movements add up to 128 units. With the full standing hitbox Mario can reach 288 above the floor.",
-    "found": "From the side, the gap is clear. His head stops 31 units below the star. A ground pound could supply the missing lift. The Japanese game registered 14,976 fresh Z presses across two returns with A held. He stayed in the roll every time.",
-    "gap": "An ordinary wall hit kills horizontal speed. Mario keeps rolling until he lands. By then he’s too low to start a ground pound from the deck. A return in freefall at least 49 units above the platform would give him a chance.",
+    "intro": "The west replay shows three rollouts in one trip. Mario hits the box from below, climbs the west wall, then comes back for the star. He rolls forward underneath it and tries again backward. Both times he rises to exactly the same height.",
+    "need": "On the first visit Mario dives uphill and slides back down facing uphill. Pressing B on 4238 starts the backward roll. The sign of his forward speed selects the direction on a dive slide. Both rolls start with +30 upward speed and can gain 128 units.",
+    "found": "The first roll reaches the box on 4243. After the climb, B on 7254 and 7533 sends Mario up from the same deck, 103 units above the room. He peaks at 231, just 3.080 and 1.775 units from center horizontally. The east return gets within 0.484. All three fall 31 short of the waiting star.",
+    "gap": "Mario needs his feet at least 262 units above the room for direct contact. For an ordinary rollout that means taking off at 134 or higher and arriving in range. The deck is too low. Z has no effect in the air during a rollout. Freefall with a fresh Z press could work as low as 49 above the deck.",
     "talk": "A gap of 31 units sounds small enough to bridge with one more kick. There’s a snag in the order of events. Neither a rollout nor a jump kick can lead straight into a ground pound.",
     "refs": [
       "docs/two-visits.md",
@@ -351,7 +351,12 @@
       "instrumentation/fast-reset/rollout_exit.csv",
       "instrumentation/fast-reset/rollout_exit.py",
       "README.md",
-      "docs/t11-routes.md"
+      "docs/t11-routes.md",
+      "docs/rollout-height.md",
+      "docs/climb-thresholds.md",
+      "proofs/ReturnHeight.v",
+      "instrumentation/fast-reset/west_rollouts.py",
+      "instrumentation/fast-reset/return_799_moves.py"
     ],
     "moves": [
       "diveair",
@@ -378,6 +383,11 @@
         "returnstar",
         "conditional",
         "A separate return from a supplied flight onto the pillar reaches the star after a bounce on 1585."
+      ],
+      [
+        "w785",
+        "reachable",
+        "See how Mario climbs 680.066 units before those last two rolls."
       ]
     ]
   },

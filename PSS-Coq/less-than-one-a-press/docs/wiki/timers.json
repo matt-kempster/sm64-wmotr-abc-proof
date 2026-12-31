@@ -5,17 +5,23 @@
     "author": "Kit",
     "group": "return",
     "verdict": "conditional",
-    "intro": "Mario touches the road twice on his way to the box. Each time, his feet stay down for just one movement. The star he collects came out of the yellow box. To see what still needs solving, rewind to the moment the test places Mario in midair.",
+    "intro": "Mario touches down twice on his way to the box. Each landing buys another takeoff, a fresh steering timer and a bounce. The Japanese game model awarded the box star from all 239,976 tested combinations of position and speed with A held. Every one of those tests began with a supplied descent.",
     "need": "After 654 inputs on the approach using Kieran’s opening, the unaltered run is at +41.099. The successful test supplies a descending airborne butt slide at X 1596.456, Y −2270.000 and Z −5740.786, moving at +310.340485 with vertical speed −48. In the corrected test, the flight is 12 updates old. Mario’s facing and the angle saved from his ground slide are both −14216.",
     "found": "He lands on 1510 at +307.640472. On the next input, (9, 60), walls 903 and 1034 push him through nim’s T11. He leaves at +306.167755 with a fresh flight timer and another bounce available. He lands on 1033 and takes off again three updates after the first launch. With A inherited, the box breaks at +62 and Mario collects its star at +174. All those times count from the first relaunch.",
-    "gap": "The controller replay from the window still has to supply the first landing. The fast return reaches 1510 heading east in deceleration. The fresh slide from the upper road arrives at only +120.585. Neither run continues into this pickup.",
+    "gap": "From the window, the pillar run reaches the landing position on 2175 already sliding at +65.946. The next stick can take it to +66.912 at best with A alone. A fresh landing on a different line reaches +120.585. The fast visit from 982 reaches +313.284 going east in deceleration. We still need a fast westward slide here or a way to join on 1033.",
     "talk": "In the original test both angles read −14224. That facing can appear in flight, but the game’s ground slide calculation skips over it when saving the angle. With both angles corrected to −14216, Mario still collects the box star at +174.",
     "refs": [
       "docs/timer-routes.md",
       "docs/incoming1510.md",
       "docs/relaunch.md",
       "instrumentation/fast-reset/timer_reference.py",
-      "docs/return303.md"
+      "docs/return303.md",
+      "docs/twin-replay.md",
+      "docs/twin-entry.md",
+      "proofs/TwinPillar.v",
+      "docs/t11-return.md",
+      "docs/twin1510.md",
+      "docs/twin-cuboids.md"
     ],
     "moves": [
       "timerreset",
@@ -38,6 +44,11 @@
         "star",
         "conditional",
         "With inherited A, this continuation breaks the box and collects the star it releases. The initial descent is supplied."
+      ],
+      [
+        "returnstar",
+        "conditional",
+        "The same corner can also deliver Mario to an already exposed star in a separate test."
       ]
     ]
   },

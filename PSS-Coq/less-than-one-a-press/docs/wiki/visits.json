@@ -8,7 +8,7 @@
     "intro": "You can leave a star behind. Mario breaks the box, waits for the star to appear, then runs back down the stairs and dives uphill. The star stays put.",
     "need": "Turn around on the platform, dive toward the road on sample 4076 and let Mario slide back up the stairs backwards. Press B again on 4238. The backward rollout lifts him into the box on the sixth movement.",
     "found": "The box starts breaking on 4245. Its star is ready on 4356. On 4470 Mario is back on floor 1585. The Japanese replay works with A held or released, using the existing setup outside the level and only controller inputs from the window entry.",
-    "gap": "The wall climb takes him as high as floor 1412. On his way back he can match the successful bounce position on 1585 exactly, riding along the floor. The pickup run is already rising at +37.5 there.",
+    "gap": "The west climb gains 680.066 from the room floor and the east climb gains 646.004. One return even matches a working rebound position on 1585 exactly. Mario is sliding along the floor there. In the pickup replay he’s already rising at +37.5.",
     "talk": "Try moving B one sample at a time. Press on 4230 and Mario touches the box going down. Nothing happens. Press on 4231 and he’s still rising. The box breaks. All twenty timings through 4250 work.",
     "refs": [
       "docs/two-visits.md",
@@ -20,7 +20,9 @@
       "docs/pickup-windows.md",
       "docs/near-finish.md",
       "docs/box-star.md",
-      "instrumentation/fast-reset/near-pound.md"
+      "instrumentation/fast-reset/near-pound.md",
+      "docs/west-rhythm.md",
+      "docs/rollout-height.md"
     ],
     "moves": [
       "diveair",
@@ -31,7 +33,7 @@
       [
         "rollout",
         "reachable",
-        "With A held, climb to 1412 and come back for a second backward rollout underneath the star."
+        "With A held, return from either climb and make another backward rollout beneath the star."
       ],
       [
         "returnstar",
@@ -42,6 +44,11 @@
         "twoz",
         "conditional",
         "Compare two Z presses in one visit."
+      ],
+      [
+        "w785",
+        "reachable",
+        "Follow the higher climb with A held."
       ]
     ]
   },
@@ -54,7 +61,7 @@
     "intro": "That little pillar works. Land on 1393 with the first bounce already used, slide off immediately and you get a fresh bounce for the trip home. We had to put Mario in the air just before the pillar.",
     "need": "Break the box first. Keep its star alive. Our Japanese test then supplies an airborne butt slide at X −4670, Y −2990, Z −3358, speed +257.5 and yaw −10240. Mario is falling at −75. He has one movement left before the timer would send him into freefall over the gap.",
     "found": "At 29 he bounces on 1585. Turn for three movements, straighten out and watch 44. His feet are inside the star. At 45 the game awards the box’s own star. One stick sequence worked from all 675 tested starts with A held. Release A and all 675 miss.",
-    "gap": "On the way back down, pause at 6807 on the western line. Check vertical speed. Zero means Mario slid there. You need the +37.5 rebound for these last 16 inputs to work. The stair punch gets him off the ground far past 1585.",
+    "gap": "On the earlier west return, pause at 6807 and check vertical speed. Zero means Mario slid there. You need the +37.5 rebound for these last 16 inputs to work. Another option is to go back through T11. Six supplied approaches collected this same waiting star without Z. None of the six unchanged climbs did.",
     "talk": "Pause after the bounce. Both versions get +37.5. Advance one update. With A held it’s +33.5. Let go and it’s +9.375. That’s where the two flights part company.",
     "refs": [
       "docs/two-visits.md",
@@ -69,7 +76,10 @@
       "proofs/PickupWindows.v",
       "instrumentation/fast-reset/pickup_return.csv",
       "instrumentation/fast-reset/pickup_return.cpp",
-      "instrumentation/fast-reset/pickup1585.csv"
+      "instrumentation/fast-reset/pickup1585.csv",
+      "docs/t11-return.md",
+      "proofs/ReturnT11.v",
+      "docs/rollout-height.md"
     ],
     "moves": [
       "bounce",
@@ -81,6 +91,11 @@
         "star",
         "conditional",
         "The calculated overlap presumes that the star is already available."
+      ],
+      [
+        "reset1510",
+        "conditional",
+        "Try the two launches again with the box already gone. The camera changes the first stick."
       ]
     ]
   }
