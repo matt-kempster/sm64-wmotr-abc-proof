@@ -50,7 +50,7 @@ Notation XF := (ObjStep.XN lp (ObjStep.XT lp bm ObjLoop.ter_ls m0)).
 Notation X := (XF hd pool k0).
 Notation GP := (ObjRows.GP lp bm bc oc0 SafeB pool oo st0 X).
 Notation nb0 := (Mem.nextblock m0).
-Definition JT (m : mem) : Prop := Ple nb0 (Mem.nextblock m) /\ cur m /\ exists g, GP g /\ Ple (Mem.nextblock g) nb0 /\ Mem.unchanged_on Pfr g m /\ BhvStep.nvB scr g m.
+Definition JT (m : mem) : Prop := Ple nb0 (Mem.nextblock m) /\ cur m /\ exists g, GP g /\ Mem.unchanged_on Pfr g m /\ BhvStep.nvB scr g m.
 
 Lemma xs : ObjStep.xf_st lp bm bc oc0 SafeB XF.
 Proof using Type. apply ObjStep.xn_st. apply ObjStep.xt_st. Qed.
@@ -78,18 +78,18 @@ Proof using HS E0 Hp. intros g (H & _). exact (ObjInv.sym_valid lp bm bc oc0 Saf
 (* ---- the ghost through the script's words ---- *)
 Lemma jt_pfr : forall m m', BhvStep.PfrN lp pool oo bcc m m' -> JT m -> JT m'.
 Proof using HS E0 Hco Hp Hcc.
-  intros m m' (U & NV) (L & C & g & HG & Lg & Ug & Ng). pose proof (Mem.unchanged_on_nextblock _ _ _ U) as N. split; [ exact (Ple_trans _ _ _ L N) | split ].
+  intros m m' (U & NV) (L & C & g & HG & Ug & Ng). pose proof (Mem.unchanged_on_nextblock _ _ _ U) as N. split; [ exact (Ple_trans _ _ _ L N) | split ].
   - unfold BhvStep.cur in *. rewrite <- C. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U).
     + pose proof (Mem.load_valid_access _ _ _ _ _ C) as (P & _). exact (Mem.perm_valid_block _ _ _ _ _ (P 0 ltac:(cbn [size_chunk]; lia))).
     + intros i _. split; [ exact (sne _ _ _ _ Hco Hcc eq_refl) | intros (E & _); exact (sne _ _ _ _ Hco Hp eq_refl E) ].
-  - exists g. split; [ exact HG | split; [ exact Lg | split; [ exact (Mem.unchanged_on_trans _ _ _ _ Ug U) | exact (BhvStep.nvB_trans _ _ _ _ Ng NV (Mem.unchanged_on_nextblock _ _ _ Ug)) ] ] ].
+  - exists g. split; [ exact HG | split; [ exact (Mem.unchanged_on_trans _ _ _ _ Ug U) | exact (BhvStep.nvB_trans _ _ _ _ Ng NV (Mem.unchanged_on_nextblock _ _ _ Ug)) ] ].
 Qed.
 Lemma jt_st : forall m ch z v m1, (forall g g1, GP g -> Mem.unchanged_on Pfr g m -> Mem.store ch g pool z v = Some g1 -> GP g1) -> Mem.store ch m pool z v = Some m1 -> JT m -> JT m1.
 Proof using HS E0 Hco Hp Hcc.
-  intros m ch z v m1 K S (L & C & g & HG & Lg & U & NV). split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ S); exact L | split ].
+  intros m ch z v m1 K S (L & C & g & HG & U & NV). split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ S); exact L | split ].
   - unfold BhvStep.cur in *. rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact C | left; exact (sne _ _ _ _ Hco Hp eq_refl) ].
   - destruct (ObjRows.gr_store _ _ g m ch pool z v m1 U NV (gp_v g HG) S) as (g1 & Sg & U1 & NV1).
-    exists g1. split; [ exact (K g g1 HG U Sg) | split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ Sg); exact Lg | exact (conj U1 NV1) ] ].
+    exists g1. split; [ exact (K g g1 HG U Sg) | exact (conj U1 NV1) ].
 Qed.
 Lemma g_ld : forall g m ch z, GP g -> Mem.unchanged_on Pfr g m -> (forall i, z <= i < z + size_chunk ch -> ~ (oo + 460 <= i < oo + 502)) -> Mem.load ch m pool z = Mem.load ch g pool z.
 Proof using HS E0 Hp Hcc.
@@ -110,7 +110,7 @@ Proof.
     exact (ObjStep.setf_g lp bm Hbm bc oc0 SafeB Hbc XF xs pool hd k0 st0 Hp Hk0 I0 g st w g1 HG I Fm W1 O Sg).
   - refine (jt_st _ _ _ _ _ _ S J). intros g g1 HG U Sg. rewrite <- E in Hn.
     exact (ObjStep.lcd_g lp H12 bm Hbm bc oc0 SafeB Hbc scr_s XF xs pool hd k0 st0 Hp Hk0 I0 g st w ta oa bt g1 HG I Fm W1 O Hn Sb Sg).
-  - destruct J as (Ln & C & g & HG & Lg & U & NV). pose proof (gp_v g HG) as Vg.
+  - destruct J as (Ln & C & g & HG & U & NV). pose proof (gp_v g HG) as Vg.
     destruct (ObjRows.gr_store _ _ g m _ pool _ _ a1 U NV Vg S1) as (g1 & T1 & U1 & NV1).
     assert (V1 : Mem.valid_block g1 pool) by exact (Mem.store_valid_block_1 _ _ _ _ _ _ T1 _ Vg).
     destruct (ObjRows.gr_store _ _ g1 a1 _ pool _ _ a2 U1 NV1 V1 S2) as (g2 & T2 & U2 & NV2).
@@ -133,7 +133,6 @@ Proof.
     split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ S3), (Mem.nextblock_store _ _ _ _ _ _ S2), (Mem.nextblock_store _ _ _ _ _ _ S1); exact Ln | split ].
     + unfold BhvStep.cur in *. rewrite (Mem.load_store_other _ _ _ _ _ _ S3), (Mem.load_store_other _ _ _ _ _ _ S2), (Mem.load_store_other _ _ _ _ _ _ S1);
         [ exact C | left; exact (sne _ _ _ _ Hco Hp eq_refl) .. ].
-    + exists g3. split; [ exact HG3 | split; [ | exact (conj U3 NV3) ] ].
-      rewrite (Mem.nextblock_store _ _ _ _ _ _ T3), (Mem.nextblock_store _ _ _ _ _ _ T2), (Mem.nextblock_store _ _ _ _ _ _ T1). exact Lg.
+    + exists g3. exact (conj HG3 (conj U3 NV3)).
 Qed.
 End S.

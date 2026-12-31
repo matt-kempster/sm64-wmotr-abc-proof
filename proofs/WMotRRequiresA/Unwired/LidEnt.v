@@ -63,22 +63,34 @@ Proof using All.
   assert (S : exists st1, In st1 vm_tab /\ LidUpd.QL st1 /\ BhvStep.Vo lp pool oo m0 st1 /\ l_off l = 4 * Z.of_nat (v_i st1) /\ (v_i st1 = 0 \/ v_i st1 = 8)%nat)
     by (eapply LidUpd.start_st; eassumption).
   destruct S as (st1 & J1 & Q1 & ((b1 & S1 & L1) & _) & O1 & I1). destruct HV as ((b & S & L) & _).
-  rewrite L in L1. injection L1 as _ E. pose proof (lid_b st Hst HQ) as B. pose proof (lid_b st1 J1 Q1) as B1.
-  assert (Es : v_i st = v_i st1).
-  { pose proof (f_equal Ptrofs.unsigned E) as X. rewrite !Ptrofs.unsigned_repr in X by (change Ptrofs.max_unsigned with 4294967295; lia). lia. }
+  rewrite L in L1. assert (E : Ptrofs.repr (4 * Z.of_nat (v_i st)) = Ptrofs.repr (4 * Z.of_nat (v_i st1))) by (clear - L1; congruence). pose proof (lid_b st Hst HQ) as B. pose proof (lid_b st1 J1 Q1) as B1.
+  apply (f_equal Ptrofs.unsigned) in E. assert (Em : Ptrofs.max_unsigned = 4294967295) by reflexivity.
+  rewrite !Ptrofs.unsigned_repr in E by lia. assert (Es : v_i st = v_i st1) by lia.
   rewrite Es. exact (conj O1 I1).
 Qed.
-Theorem pi_start : forall st m, In st vm_tab -> v_s st = LIDS -> BhvStep.Vo lp pool oo m0 st -> fr (SlotUpd.PRg pool k0) m0 m -> PI (v_i st) m.
+Theorem pi_start : forall st m, In st vm_tab -> v_s st = LIDS -> BhvStep.Vo lp pool oo m0 st -> fr (SlotUpd.PRg pool k0) m0 m -> SlotUpd.act_kept pool k0 m0 m -> PI (v_i st) m.
 Proof using All.
-  intros st m Hst HQ HV F1. destruct (word0 st Hst HQ HV) as (O & I8). destruct CT.
+  intros st m Hst HQ HV F0 Ak. destruct (word0 st Hst HQ HV) as (O & I8). destruct CT.
+  assert (F1 : fr (LidUpd.PRg pool k0) m0 m)
+    by (refine (fr_impl _ _ _ _ _ F0); intros b z _ (Eb & D); split; [ exact Eb | exists (z - oo); split; [ lia | exact D ] ]).
   assert (F2 : fr (LidUpd.RAg pool bcc k0) m0 m) by (apply (fr_impl _ _ _ _ (fun b z _ h => LidUpd.prg_ra pool bcc k0 b z h) F1)).
   assert (R0 : LidUpd.Rst lp pool la bco PB no so k0 m0 rs (live l) (l_a l) (l_p l) (l_t l) m0) by (eapply LidUpd.rst0; eassumption).
+  assert (Eap : l_a l = l_p l) by (eapply proj1; eapply LidUpd.apt0; eassumption).
   assert (A1 : LidUpd.Am lp pool la bco PB no so bcc k0 m0 rs l m).
-  { split; [ exact F2 | ]. eapply LidUpd.rst_fr; [ .. | exact R0 ]; try eassumption.
-    apply (fr_impl _ _ _ _ (fun b z _ h => LidUpd.ra_fr pool bcc k0 b z h) F2). }
+  { split; [ exact F2 | ]. destruct R0 as [K (A1 & A2 & A3) P (g & G1 & G2)].
+    assert (Kp : forall d x, In d [332; 396; 340] -> Mem.load Mint32 m0 pool (oo + d) = Some x -> Mem.load Mint32 m pool (oo + d) = Some x).
+    { destruct Ak as [Ak | (a & p & Na & L1 & L2)]; [ exact Ak | exfalso ]. rewrite A2 in L1. rewrite P in L2. injection L1 as <-. injection L2 as <-. apply Na. rewrite Eap. reflexivity. }
+    assert (K' : LidUpd.rk lp pool la PB no so k0 m0 rs m)
+    by (refine (LidUpd.rk_fr lp pool la gmo c_p0 c_l0 PB c_Gl0 no so k0 m0 rs c_v1 m0 m _ K);
+      exact (fr_impl _ _ _ _ (fun b z _ h => LidUpd.ra_fk lp pool PB no so bcc c_cc0 k0 b z h) F2)).
+    constructor.
+    - exact K'.
+    - split; [ eapply LidUpd.rk_cur; eassumption | split; [ exact (Kp 332 _ (or_introl eq_refl) A2) | exact (Kp 340 _ (or_intror (or_intror (or_introl eq_refl))) A3) ] ].
+    - exact (Kp 396 _ (or_intror (or_introl eq_refl)) P).
+    - exists g. split; [ | exact G2 ]. apply (fr_keep _ _ _ _ _ _ _ F1 G1). intros i Hi (_ & d & E1 & D). cbn [size_chunk] in Hi. lia. }
   assert (K1 : LidUpd.KK lp pool bco PB no so bnp bsp bsa bdp k0 m0 m).
-  { eapply LidUpd.kk_fr with (m := m0); [ .. | exact F1 | | split; [ eassumption | apply Mem.unchanged_on_refl ] ]; try eassumption.
-    intros b z h. eapply LidUpd.ra_lv; try eassumption. exact (LidUpd.prg_ra pool bcc k0 b z h). }
+  { refine (LidUpd.kk_fr lp pool bco PB no so bnp bsp bsa bdp k0 c_k0 m0 _ m0 m F1 _ (conj c_kk0 (Mem.unchanged_on_refl _ _))).
+    intros b z h. pose proof (LidUpd.prg_ra pool bcc k0 b z h) as h1. revert b z h1 h. intros b z h1 _. revert b z h1. eapply LidUpd.ra_lv; eassumption. }
   assert (M1 : l_off l = 32 -> LidUpd.MS pool k0 BL m).
   { intros E. apply (fr_keep _ _ _ _ _ _ _ F1 (c_ms0 E)). intros i Hi (_ & d & E1 & D). cbn [size_chunk] in Hi. lia. }
   assert (PQ : LidUpd.Pn lp pool PB no so bnp bsp bna bsa bdp k0 m0 l (LidUpd.Cs l) m).
