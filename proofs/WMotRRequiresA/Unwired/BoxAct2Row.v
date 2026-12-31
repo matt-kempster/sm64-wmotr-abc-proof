@@ -134,7 +134,7 @@ Proof using All.
       destruct (Z.eqb_spec t0 0) as [E | _]; [ destruct (N E) | ]. cbn [negb andb orb]. lia. }
   destruct J as (lo & hi & J & Ey).
   destruct (BoxHit.act2_ty G (LidReal.Hcs lp H12) pool bco oo c_co Hoo Nbp ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
-    ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) (fun id co Hc => SymbolicLinking.linkorder_comp_env_extends lp object_helpers.prog id co (linked12_LO_object_helpers lp H12) Hc) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
+    ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) (fun id co Hc => SymbolicLinking.linkorder_comp_env_extends lp object_helpers.prog id co (linked12_LO_object_helpers lp H12) Hc) ltac:(apply Oh; vm_compute; reflexivity)
     ms t1 m1 vr1 t0 y lo hi c_t J HB Ev) as (mm & a' & E1 & LR & F & Jm & T & _ & Ha).
   assert (Jm' : BoxAct2.bcs pool bco oo mm a' t0 y y y).
   { destruct (Z.eqb_spec t0 0) as [E | N0]; [ exact Jm | destruct (Ey N0) as (-> & ->); exact Jm ]. }
