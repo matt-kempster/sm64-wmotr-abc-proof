@@ -163,11 +163,11 @@ Per kind of writer, for `SG`:
 
 **What `HeightFrame` must call** (none of it written). Let `D m` be `SG m`, `INFO_OK m`, `lists_g calmF m`; `Lb`, `Ls`, `Le` become today's lid rule and `D`.
 - `Hh_poll`: `D` through `rci_call` and what `at_cut` leaves between the cuts: none of them names a slot, the table or an info (to check, item 5).
-- `Hh_pre`: `D` through `seg_level_pre_spec`. `Hh_post`: through `seg_level_post_spec`; a level load would reset the slots (`clear_objects`), but a frame of the run has none.
+- `Hh_pre`: `D` through `seg_level_pre_spec`. `Hh_post`: through `seg_level_post_spec`; a level load would reset the slots (`clear_objects`), so that one must not run in a frame (to check).
 - `Hobjects`: `D` through `seg_objects_spec`, by `HoldAll`'s order: clear, terrain, collisions, non-terrain, unload, counter. Two ways in: `D` as a clause of `NonTerWalk.EX`
   (then `EX` at every stage of `HoldEx.ex_pieces` and `HoldTerX.ter_ex`), or a second walk beside it that takes `FS` as given. `EX` is less text: each object step already has `FS` there.
 - In that walk, rings 6, 8, 12 call `ObjTurnSg.turn_sg`; ring 10 the pole's turn; ring 0 Mario's (item 4); rings 4, 9 the terrain twin. The last three are not proved.
-- `Hh_draw`: `seg_render_spec` writes slots' matrices and animation words (bytes 24 to 95), not 16 to 23 or 108: to prove. `Hh_rest`: as `Hh_poll`.
+- `Hh_draw`: `seg_render_spec` must leave bytes 16 to 23 and 108 of every slot alone (not looked at). `Hh_rest`: as `Hh_poll`.
 - The start: `D` of the memory after the level load; only `PartInfo.info_init` exists.
 
 **Rejected:** a clause in `obj_w` (about 280 files, and five writers owe it at once); `calm` without the flame (same files, `PrevObj.calmF` is enough).
