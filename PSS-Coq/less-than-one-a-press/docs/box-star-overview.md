@@ -18,6 +18,23 @@ The central issue is getting **position, velocity, facing and action on the same
 
 **[One controller visit reaches the 1510 coordinates](t11-cuboids.html#pillar).** At sample 2175 the pillar slide has the right stored yaw but only +65.946 speed. All 65,536 stick pairs at the recorded camera stay grounded on the next ordinary slide. None of the 15,557 archived observations matches any of the seven complete movement states. The [new proof and backward calculation](twin-entry.md) keep that slide below +70 independently of camera yaw and exclude an ordinary descent ending in freefall to the narrow 1510 target.
 
+## Which returns could collect the star after climbing?
+
+The [29 route families](route-priorities.md) overlap. The finish room is ranked tenth in that list, yet the two-visit route has the longest continuous chain of relevant controller milestones. The figures in the ranking are subjective estimates of a solution, not percentages of a proof. The following breakdown starts **after the box is gone** and concerns its own tangible child.
+
+The [contact test](pickup-windows.md) calls for horizontal distance strictly below 117 from (−6385, 5770). Direct pickup with the normal hitbox requires feet 159–369 above the deck. Starting a stationary ground pound can work from 49 above the deck if the action accepts Z and the full rise is available. Both routes still require actual overlap.
+
+| Return | What is settled | Remaining possibility |
+|---|---|---|
+| [Slide or walk across the deck](two-visits.md) | The deck is 159 too low. The direct slide gets within 29.804 horizontally. | Need a separate source of height. |
+| [Forward or backward rollout](rollout-height.md) | Both are controller-reachable. A normal deck rollout rises 128, missing by 31. Neither ordinary airborne handler accepts Z. | Higher launch, extra lift or an external interruption. |
+| [Jump kick](kick-climb.md), slide kick or dive | A controller jump kick gets within 8.524 but is 99 too low and ignores Z. The other tested deck attacks also miss. | The finite attack tests leave different launches open. |
+| [Edge fall or stair punch into Z](return-freefall.md) | The punch preserves +26 vertical speed. The ordinary edge and punch bounds leave the approach out of range even with variable steering. | Arrive already in high freefall nearer the center or gain an extra displacement. |
+| [Pillar 1393 into a fresh bounce on 1585](two-visits.md) | The controller gets the same western rebound position on the ground. A supplied flight collects in 675 of 675 inherited-A starts. | Get there airborne with a fresh bounce. The successful example leaves 1585 at +214.004 and vertical +37.5. |
+| [Other 1585 approaches](pickup-windows.md) | A waiting star allows airborne slide pickup. The tested early 1220 rebound regions miss. | Another rebound position or a different launch and timer history. |
+| [Rail grab, charge and nim’s T11](t11-return.md) | Six supplied T11 flights collect the waiting star. A supplied change to freefall separately permits the grab and charge. | Enter freefall beside the rail and then carry the charge to T11 using only the controller. |
+| [Climb higher and make a long flight](climb-thresholds.md) | The [conditional ceiling](climb-barrier.md#testing-the-ceiling-against-controller-histories) of 709.0855 is 89.9145 below the 799 necessary for the specified flights. | Faster travel, exceptional support, extra relaunches or a climb outside the model. No unrestricted maximum is known. |
+
 ## How close are we?
 
 The [private route overview](https://pss-route-wiki.tra38.chatgpt.site/#verdict) groups [29 overlapping research routes](route-priorities.md). None has a complete controller pickup or a proof excluding the whole family. The first three priorities remain the two resets at nim’s T11, Rory Coughlan’s pin and the bypass through 1541 or 1220. The latest [two-visit lead at wall 784](https://pss-route-wiki.tra38.chatgpt.site/#spot/w784) still needs an airborne entry with enough height to clear the bend. It belongs to the existing finish-room route.
