@@ -1147,6 +1147,11 @@
       "rail1033",
       "Jules",
       "We went back through 571 starting groups. I even let Mario turn up at +246.806, just shy of what it takes to leave the rail. That still left zero ways in by a single flight. What about landing partway through? At +284 I can keep 20 on paper. Trouble is, the calculator can borrow the speed from one takeoff and the position from another. I’d like to see both on the same line of the same run."
+    ],
+    [
+      "rail1033",
+      "Jules",
+      "If I counted 20 approaches at +284 and another 52 at +270.480, I’d have counted those first 20 twice. They all survive the cheaper test. Here’s what I’d spend the controller search on. Give me one landing where the high speed and the takeoff edge occur under the same pair of shoes. Then check how many genuinely different ways we have to get there."
     ]
   ],
   "proofs": [
@@ -1500,7 +1505,7 @@
         "box",
         "star"
       ],
-      "The supplied T11 flight collects the star. A different finish works in the calculator from about +270.21 on rail 1033. We need an approach that delivers that landing and still has the first grounded slide available."
+      "The supplied T11 flight collects the star. From rail 1033 the calculator also finds a finish just below +270. We need a controller approach that arrives facing −13863 with the first grounded slide still available."
     ],
     [
       "Three braking corners",

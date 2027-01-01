@@ -1686,5 +1686,14 @@
     "open": "There are about 16.95 speed units between the two answers with 116 units of help. That is how much room we have for a better answer. It doesn’t tell us that any slower flight works. No ordinary direct approach from our 571 groups reaches the landing. A second flight remains open.",
     "spots": ["rail1033", "box", "star"],
     "refs": ["docs/t11-turns.md", "docs/t11-lip.md", "docs/t11-census.md", "proofs/RailLip.v", "instrumentation/fast-reset/t11_turns.cpp", "instrumentation/fast-reset/t11_trade.cpp"]
+  },
+  {
+    "author": "Tess",
+    "title": "How can we know the slowest speed without trying every flight?",
+    "claim": "Imagine Mario stops a hair short of the edge. How much can better steering in midair save him? Nothing. He never takes off. On rail 1033 the last 16 turn values in our test run from +2752 to +2767. At +269.956878662109375 a turn of +2758 just gets Mario off the rail. With the right air inputs he bounces on 1417 and collects at 448 of the 66,177 starting points in the calculator.",
+    "scope": "Read the speed before the first grounded slide. Mario faces −13863, with A already held. Measure the stick direction from his stored slide angle of −14480. At lower speeds every direction from −32768 through +2767 fails the fourth-quarter takeoff. Across all turns the road and timing checks still require at least +256.3089599609375 for one rebound and an early ground pound. They allow up to 116 units of wall pushes through the bounce and none afterward. Rocq checks the movement rules used here. The calculator checks the numbers.",
+    "open": "Try +2812. That turn works at every point at +269.995574951171875. Could it or another larger turn work at just one point more slowly than +269.956879? We also need to get to that point from the window with the same movement and camera.",
+    "spots": ["rail1033", "box", "star"],
+    "refs": ["docs/t11-bend.md", "docs/t11-road.md", "docs/t11-census.md", "proofs/RailRoad.v", "proofs/RailLip.v", "instrumentation/fast-reset/t11_bins.cpp", "instrumentation/fast-reset/t11_bend.cpp", "instrumentation/fast-reset/t11_road.cpp"]
   }
 ]

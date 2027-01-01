@@ -24,10 +24,18 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Aim for the working finish at about +270.21 on 1033, facing −13863 near X 680, Z −5775. Check that Mario leaves the intermediate landing with enough speed in the same place where he can take off. The broad calculation lets those come from separate places.",
+      "test": "Try turns above +2767 to see whether Mario can arrive any slower than +269.956879 on 1033. The calculator needs him near X 680, Z −5775, facing −13863. On the approach, check that the speed and the edge for the second takeoff occur at the same place.",
       "reading": [
         [
-          "New ground turn and lower limits",
+          "A finish below +270",
+          "t11-bend.md"
+        ],
+        [
+          "Lower bound across all turns",
+          "t11-road.md"
+        ],
+        [
+          "Earlier turns and wall pushes",
           "t11-turns.md"
         ],
         [
@@ -575,7 +583,7 @@
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "A different turn now gets Mario to the box from about +270.21 in the calculator. No ordinary single flight from 571 starting groups reaches that landing on 1033, even at +246.806 or more. Two flights leave 52 possible approaches at +270.48. The latest finish is cheaper, so there could be more. Matching the position, action and camera from normal entry remains open.",
+        "gap": "On 1033, +269.956879 works in the calculator at 448 points. Smaller speeds cannot leave the rail with a ground turn through +2767. Larger turns are open. All 571 ordinary single-flight approaches miss this patch, even at +246.806 or more. The 52 possible two-flight approaches at +270.480 include all 20 at +284. Neither count covers the new finish. We still need a controller route into it.",
         "routes": [
           "two-resets",
           "last-turn",
