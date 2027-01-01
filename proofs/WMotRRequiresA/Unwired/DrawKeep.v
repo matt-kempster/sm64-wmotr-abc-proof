@@ -129,6 +129,42 @@ Section CALL.
   Proof.
     intros fid cs b fd m vs t m' v I S F HI A E.
     assert (Vg : forall g b, In g own -> Genv.find_symbol ge g = Some b -> Mem.valid_block m b) by (intros g b0 _ Sg; exact (Plt_Ple_trans _ _ _ (o_val _ _ _ _ HO _ _ Sg) (i_nb _ _ _ _ _ _ _ HI))).
-    idtac.
-  Admitted.
+    assert (V : Mem.valid_block m pb) by exact (Plt_Ple_trans _ _ _ Vp (i_nb _ _ _ _ _ _ _ HI)).
+    assert (Np' : forall g, In g own -> Genv.find_symbol ge g <> Some pb) by (intros g Ig; apply Npa; apply in_or_app; left; exact Ig).
+    assert (Hb : forall g f, In (g, f) BD -> exists b, Genv.find_symbol ge g = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f)) by (intros g f Ig; apply Hbd; apply in_or_app; left; exact Ig).
+    assert (Hg : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b) by exact (o_val _ _ _ _ HO).
+    destruct I as [ Q | [ Q | [] ] ]; injection Q as <- <-.
+    - rewrite (body _ print.f_print_text _ _ ltac:(apply in_or_app; right; apply (in_map (fun p => (fst p, fst (snd p))) CL (print._print_text, (print.f_print_text, [Any; Any; At STR]))); apply in_or_app; right; left; reflexivity) S F) in E.
+      inv A. match goal with K : Forall2 _ _ _ |- _ => inv K end. match goal with K : Forall2 _ _ _ |- _ => inv K end. match goal with K : Forall2 _ [] _ |- _ => inv K end.
+      destruct (text_ok lp Hcs Hcm Hcp Hb Hex pb pa N Hr Np' m Vg V _ _ _ _ _ _ ltac:(eassumption) (i_jx _ _ _ _ _ _ _ HI) E) as (J & U). exact (sr_rel lp pb pa N Npa m0 Hg _ _ _ _ HI J U).
+    - rewrite (body _ print.f_print_text_fmt_int _ _ ltac:(apply in_or_app; right; apply (in_map (fun p => (fst p, fst (snd p))) CL (print._print_text_fmt_int, (print.f_print_text_fmt_int, [Any; Any; At STRF; Any]))); apply in_or_app; right; right; left; reflexivity) S F) in E.
+      inv A. match goal with K : Forall2 _ _ _ |- _ => inv K end. match goal with K : Forall2 _ _ _ |- _ => inv K end. match goal with K : Forall2 _ _ _ |- _ => inv K end. match goal with K : Forall2 _ [] _ |- _ => inv K end.
+      destruct (fmt_text_ok lp Hcs Hcm Hcp Hb Hex pb pa N Hr Np' m Vg V _ _ _ _ _ _ _ ltac:(eassumption) (i_jx _ _ _ _ _ _ _ HI) E) as (J & U). exact (sr_rel lp pb pa N Npa m0 Hg _ _ _ _ HI J U).
+  Qed.
+
+  (* a call of any of the 42 functions in CL from m0; by contract only SP *)
+  Theorem draw_call : forall id f cs b fd vs t m' v, In (id, (f, cs)) CL -> Genv.find_symbol ge id = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+    Forall2 (acl lp WG m0) cs vs -> IV m0 -> eval_funcall function_entry2 ge m0 fd vs t m' v ->
+    RL m0 m' /\ HoldRest.rest_cells lp bm m0 m' /\ (forall ch z, Mem.load ch m' bm z = Mem.load ch m0 bm z)
+    /\ (PlatformKeep.plat_still lp m0 -> PlatformKeep.plat_still lp m').
+  Proof.
+    intros id f cs b fd vs t m' v I S F A HI E.
+    assert (Hg : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b) by exact (o_val _ _ _ _ HO).
+    assert (Hj : forall m m', Mem.unchanged_on (R lp WG PG m0) m m' -> JX m -> JX m') by exact (jx_r lp pb pa N Hr Npa m0 Hg Vp).
+    assert (HT : forall i q, In (i, q) T -> exists bi, Genv.find_symbol ge i = Some bi /\ Genv.find_funct ge (Vptr bi Ptrofs.zero) = Some (Internal (r_f q))).
+    { intros i q Iq. apply Hbd. apply in_or_app. right. apply (in_map (fun p => (fst p, fst (snd p))) CL (i, (r_f q, row_cl q))). apply in_or_app. left. exact (in_map (fun p => (fst p, (r_f (snd p), row_cl (snd p)))) T (i, q) Iq). }
+    assert (HR : RL m0 m').
+    { apply in_app_or in I as [ I | I ].
+      - apply in_map_iff in I as ((i, r) & Q & I). cbn [fst snd] in Q. injection Q as <- <- <-.
+        refine (proj1 (call_ok lp WP WG PG NG (HP ++ SP) T m0 SR JX Hg _ _ _ _ Hj T_chk HT _ i r b fd m0 vs t m' v I S F A HI E)); try (vm_compute; reflexivity).
+        intros fid cs' bf fd1 x ws t1 x' w Is. apply in_app_or in Is as [ Is | Is ]; [ exact (hand_ok _ _ _ _ _ _ _ _ _ Is) | exact (Hsp _ _ _ _ _ _ _ _ _ Is) ].
+      - assert (Ih : In (id, cs) HP \/ id = print._render_text_labels /\ f = print.f_render_text_labels /\ cs = []).
+        { destruct I as [ Q | [ Q | [ Q | [] ] ] ]; injection Q as <- <- <-; [ left; left; reflexivity | left; right; left; reflexivity | right; auto ]. }
+        destruct Ih as [ Ih | (-> & -> & ->) ]; [ exact (hand_ok _ _ _ _ _ _ _ _ _ Ih S F HI A E) | ].
+        rewrite (body _ print.f_render_text_labels _ _ ltac:(apply in_or_app; right; apply (in_map (fun p => (fst p, fst (snd p))) CL (print._render_text_labels, (print.f_render_text_labels, []))); apply in_or_app; right; right; right; left; reflexivity) S F) in E.
+        inv A. refine (render_ok lp Hcs Hcm Hcp _ Hex pb pa N Hr Npa m0 Hg Vp HT _ _ _ _ _ HI E).
+        + intros g f0 Ig. apply Hbd. apply in_or_app. left. exact Ig.
+        + intros b0 fd0 m vs t0 m1 v0 S0 F0 I1 A0. refine (Hsp print._guOrtho _ b0 fd0 m vs t0 m1 v0 _ S0 F0 I1 A0). left. reflexivity. }
+    split; [ exact HR | split; [ exact (draw_rest_cells _ _ _ _ _ _ HO HR) | split; [ exact (bm_ld _ _ _ _ _ _ HO HR) | exact (draw_plat_still _ _ _ _ _ _ HO HR) ] ] ].
+  Qed.
 End CALL.

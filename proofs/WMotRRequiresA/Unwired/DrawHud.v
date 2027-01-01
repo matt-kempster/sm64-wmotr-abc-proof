@@ -13,8 +13,8 @@ Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
 
-(* written by the SP callees that have no C here: exec_display_list, profiler_log_thread5_time, osViSwapBuffer (through __osViNext) *)
-Definition XG : list ident := Eval vm_compute in map ident_of_string ["sCurrentDisplaySPTask"; "sNextDisplaySPTask"; "gIntrMesgQueue"; "gIntrMesgBuf"; "gProfilerFrameData"; "gCurrentFrameIndex1"; "sViContexts"]%string.
+(* written by the SP callees that have no C here: exec_display_list, the two profiler calls, osViSwapBuffer (through __osViNext) *)
+Definition XG : list ident := Eval vm_compute in map ident_of_string ["sCurrentDisplaySPTask"; "sNextDisplaySPTask"; "gIntrMesgQueue"; "gIntrMesgBuf"; "gProfilerFrameData"; "gCurrentFrameIndex1"; "gProfilerMode"; "sViContexts"]%string.
 Definition WP : list ident := [game_init._gGfxPools].
 Definition WG : list ident := [
   game_init._gGfxPools; hud._sPowerMeterHUD; hud._sPowerMeterStoredHealth; hud._sPowerMeterVisibleTimer;
