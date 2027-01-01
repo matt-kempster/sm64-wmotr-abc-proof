@@ -1,0 +1,4 @@
+archive 4410 descent, matched 56 movements; rebound 35.1 freefall 49
+quarter 84 coarse allowance -2.240466475
+last excluded 268.812866210937500
+incoming first unresolved 268.812896728515625 yaw -13800 bin 189 mag 1.000000000000 margin 0.001681005
