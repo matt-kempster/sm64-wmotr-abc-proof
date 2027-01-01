@@ -1,6 +1,8 @@
 # The slowest successful turn through +2767
 
-**+269.956878662109375 is the exact incoming speed needed at some point on the 1033 patch, if the signed ground turn is at most +2767.** The static [takeoff calculation](../instrumentation/fast-reset/t11_bins.cpp) and the [successful pickup calculation](../instrumentation/fast-reset/t11_bend.cpp) meet at that value. With larger positive turns, a slower finish remains possible. Finding a controller route to this patch from the PSS window is still open.
+**Update.** The [larger positive turns](t11-positive.md) now give a slower finish at +269.942230224609375. The exact result below still holds under its original turn limit.
+
+**+269.956878662109375 is the exact incoming speed needed at some point on the 1033 patch, if the signed ground turn is at most +2767.** The static [takeoff calculation](../instrumentation/fast-reset/t11_bins.cpp) and the [successful pickup calculation](../instrumentation/fast-reset/t11_bend.cpp) meet at that value. The larger turn +2776 now beats that speed. Finding a controller route to this patch from the PSS window is still open.
 
 The question concerns the [same 66,177 positions](t11-turns.md), incoming horizontal velocity along facing −13863, the first uncapped grounded butt-slide movement, A already held, no new A press and no more than 116 units of total horizontal wall correction through the rebound. No correction is allowed afterward. The pickup test uses BBMaths’s low ground-pound timing and the full horizontal disk of radius 117.
 
@@ -32,7 +34,7 @@ A second calculation suggested a lower-speed approach east of the pillar. Its sm
 
 ## What remains
 
-The uncovered ground directions start at +2768 and extend through +32767. Some can leave more slowly. Their launch direction, wall contacts, live-floor clearance and final displacement must work together. Searching turns and freezing successes supplies upper bounds. The departure interval scan supplies a lower bound for its stated subset. These are external calculator results with the existing [Rocq movement lemmas](t11-lip.md). No emulator, prepared game state, controller history from the PSS window or new global Rocq theorem is involved.
+Ground directions outside this exact result start at +2768 and extend through +32767. Some can leave more slowly. Their launch direction, wall contacts, live-floor clearance and final displacement must work together. Searching turns and freezing successes supplies upper bounds. The departure interval scan supplies a lower bound for its stated subset. These are external calculator results with the existing [Rocq movement lemmas](t11-lip.md). No emulator, prepared game state, controller history from the PSS window or new global Rocq theorem is involved.
 
 ## Reproduce
 

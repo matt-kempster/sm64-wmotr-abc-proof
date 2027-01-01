@@ -330,6 +330,7 @@ void optimize(Plan init,float first,float step,int count,int seedNum,int iters,b
     }
 }
 }
+#ifndef T11_BEND_LIBRARY
 int main(int argc,char**argv){
     assert(argc>=2);init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();
     bend::center=middle::cell(270);bend::partial();
@@ -369,3 +370,4 @@ int main(int argc,char**argv){
     else if(argc==3)bend::play(270.25,bend::seed(),false,nullptr,nullptr,true);
     else bend::verify();
 }
+#endif
