@@ -1162,6 +1162,21 @@
       "rail1033",
       "Jules",
       "I checked the starting areas. Of the 52 groups at +270.480, 49 share at least one 16-unit patch of the same floor with another group. Twelve use one patch on 1509. I’d still keep group 37 separate from 35. They can start on the same square facing very different ways. A wall that stops one might let the other through."
+    ],
+    [
+      "rail1033",
+      "Pip",
+      "Count from the instant Mario leaves 1033. Stop at the end of movement 21. In the +268.90 calculation his Z reads −3251.003. The corner starts at −3251. Check again a quarter of a move later. He’s behind the diagonal. Now follow him to 1402. That shove from the back of the pillar is the one I’d miss if I only watched his speed."
+    ],
+    [
+      "rail1033",
+      "Tess",
+      "How far short was the first attempt, 1.14 units or 12? Both. The game checks the drop under Mario. It needs more than 500 and it finds 498.86. Keep Mario at that height and follow the sloping road downhill. The first column low enough is at Z 3414. He was at 3402. In the successful comparison his height changes too, so his target moves to 3423."
+    ],
+    [
+      "rail1033",
+      "Jules",
+      "I’d put two labels on the map. The pillars at the upper arch come before nim’s T11. The small flat-topped pillar at the lower tunnel comes after it. Triangle 1393 is on top. Mario slips past its side. The proposed first reset gets Mario off 1510 at T11. The second takes him off 1033. We start our calculation just before that second takeoff, so he could also get there some other way. That +268.899719 is his speed on 1033. By the time he slips behind the pillar he’s been flying for 21 movements."
     ]
   ],
   "proofs": [
@@ -1515,7 +1530,7 @@
         "box",
         "star"
       ],
-      "The supplied T11 flight collects the star. On 1033, a turn of +2776 gets a calculator finish from +269.942230. We still need a controller approach that arrives facing −13863 with the first grounded slide available."
+      "The supplied T11 flight collects the star. In the calculator, Mario can also start on rail 1033 at +268.89971923828125 and turn +3034 toward the corner of the pillar. We still need a controller arrival facing −13863 with the first grounded slide available."
     ],
     [
       "Three braking corners",
