@@ -210,12 +210,12 @@ Proof. intros m1 m2 m3 A B b n S L. destruct (A b n S L) as (k & L2). exact (B b
 
 (* gMarioAnimsBuf: its table and its buffer *)
 Definition an_ok (m m' : mem) : Prop := forall b, Genv.find_symbol ge mario._gMarioAnimsBuf = Some b -> same m m' Mint32 b 0 /\ same m m' Mint32 b 8.
-(* bytes off the animation buffer and off the Camera *)
+(* bytes off the animation buffer and off the Camera, gCamera being a pointer (FfWorld.cam_pins allows none) *)
 Definition dyn_off (m : mem) (b : block) (z n : Z) : Prop :=
   (forall ab bt ot, Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab -> Mem.load Mint32 m ab 8 = Some (Vptr bt ot) ->
      b <> bt \/ z + n <= u ot \/ u ot + AnimData.BUFSZ <= z)
-  /\ (forall bc cb co, Genv.find_symbol ge camera._gCamera = Some bc -> Mem.load Mint32 m bc 0 = Some (Vptr cb co) ->
-     b <> cb \/ z + n <= u co \/ u co + CAM_SZ <= z).
+  /\ (exists bc cb co, Genv.find_symbol ge camera._gCamera = Some bc /\ Mem.load Mint32 m bc 0 = Some (Vptr cb co)
+     /\ (b <> cb \/ z + n <= u co \/ u co + CAM_SZ <= z)).
 Definition dyn_ok (m m' : mem) : Prop := forall ch b z, Plt b (Mem.nextblock m) -> Ple (Genv.genv_next ge) b ->
   dyn_off m b z (size_chunk ch) -> same m m' ch b z.
 
@@ -406,7 +406,8 @@ Proof.
   - exact (eq_trans (mf_bs _ _ B) (mf_bs _ _ A)).
   - intros ch b z V G (O1 & O2). refine (eq_trans (mf_dynk _ _ B ch b z (Plt_Ple_trans _ _ _ V (mf_nb _ _ A)) G _) (mf_dynk _ _ A ch b z V G (conj O1 O2))). split.
     + intros ab bt ot S L. rewrite (proj2 (mf_an _ _ A ab S)) in L. exact (O1 ab bt ot S L).
-    + intros bc cb co S L. rewrite (mf_gl _ _ A camera._gCamera bc Mint32 0 ltac:(unfold mf_ids; cbn [In app]; auto 20) S) in L. exact (O2 bc cb co S L).
+    + destruct O2 as (bc & cb & co & S & L & O2). exists bc, cb, co. split; [ exact S | split; [ | exact O2 ] ].
+      rewrite (mf_gl _ _ A camera._gCamera bc Mint32 0 ltac:(unfold mf_ids; cbn [In app]; auto 20) S). exact L.
 Qed.
 Lemma MFz_trans : forall m1 m2 m3, MFz m1 m2 -> MFz m2 m3 -> MFz m1 m3.
 Proof.

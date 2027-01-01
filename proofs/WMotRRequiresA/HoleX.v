@@ -347,7 +347,7 @@ Section HX.
       { intros ch z H. apply (LD ch bm z); [| right; exact H | left; exact NBO].
         apply (nchg_safe _ _ Hbm); [vm_compute; reflexivity | | vm_compute; reflexivity].
         apply existsb_exists. exists level_update._gMarioStates. split; [left; reflexivity | apply Pos.eqb_refl]. }
-      refine (proj1 (MarioFoot.mf_hole ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ _ _ _ _ _ _ _ _)).
+      refine (proj1 (MarioFoot.mf_hole ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ _ _ _ _ _ _ _ _ _)).
       - rewrite MarioFoot.mf_free_app, FR. vm_compute. reflexivity.
       - destruct HC as [HC | HC]; [left | right; exact HC]. rewrite existsb_app. apply orb_false_iff. split; [vm_compute; reflexivity | exact HC].
       - intros ch b z _ N Nb O. apply LD; [| left; exact Nb |].
@@ -359,6 +359,7 @@ Section HX.
       - apply MarioFoot.us_keep. intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
         destruct Ho as [-> | [-> | ->]]; hsi.
       - apply MarioFoot.st_same. intros o Ho. apply BM. destruct Ho as [-> | [-> | [-> | ->]]]; hsi.
+      - apply BM. unfold FFW_BODY. hsi.
     Qed.
     (* ... and the time-stop word, when XG does not have it either *)
     Theorem hx_MFt : ffw ge bm m -> lvl_w ge m -> MarioFoot.mf_freet XG = true ->
@@ -385,7 +386,7 @@ Section HX.
       - destruct FG as [FG | FG]; [left | right; exact FG]. rewrite existsb_app. apply orb_false_iff. split; [vm_compute; reflexivity | exact FG].
       - intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
         destruct Ho as [-> | [-> | ->]]; hsi.
-      - intros o Ho. apply BM. destruct Ho as [-> | [-> | ->]]; hsi.
+      - intros o Ho. apply BM. destruct Ho as [-> | [-> | [-> | ->]]]; hsi.
     Qed.
     Corollary hx_MF : ffw ge bm m -> lvl_w ge m -> MarioFoot.mf_freet XG = true ->
       (existsb (Pos.eqb camera._sObjectCutscene) XG = false

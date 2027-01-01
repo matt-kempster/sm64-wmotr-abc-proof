@@ -170,6 +170,19 @@ Proof using Hbm F.
   - apply (N memory._gMainReceivedMesg); [ unfold ffw_reg_ids; cbn [In]; auto 20 | exact (ff_S8 _ _ _ _ F) ].
   - apply (N mario._gMarioAnimsBuf); [ unfold ffw_reg_ids; cbn [In]; auto 20 | exact (ff_S5 _ _ _ _ F) ].
 Qed.
+(* the animation list: its current address only *)
+Lemma fm_ab : forall b i, Genv.find_symbol G mario._gMarioAnimsBuf = Some b -> FM b i -> 4 <= i < 8.
+Proof using Hbm F.
+  intros b i S W. destruct W as [(E & _) | [[[W | [W | [W | W]]] | W] | W]].
+  6: exact (proj2 W).
+  all: exfalso; try (apply proj1 in W; revert W).
+  - exact (sym_ne _ _ _ _ S Hbm eq_refl E).
+  - intros ->. pose proof (ff_Dbt _ _ _ _ F). pose proof (Genv.genv_symb_range _ _ S). unfold Plt, Ple in *. lia.
+  - exact (sym_ne _ _ _ _ S (ff_S6 _ _ _ _ F) eq_refl).
+  - exact (sym_ne _ _ _ _ S (ff_S7 _ _ _ _ F) eq_refl).
+  - exact (sym_ne _ _ _ _ S (ff_S8 _ _ _ _ F) eq_refl).
+  - exact (sym_ne _ _ _ _ S (ff_Spool _ _ _ _ F) eq_refl).
+Qed.
 Lemma fm_bm : forall i, FM bm i -> SpawnStay.Fv bm bm i.
 Proof using Hbm F.
   intros i [W | W]; [ exact W | exfalso ].
@@ -246,6 +259,7 @@ Proof using All.
   - intros dd ch I. apply KO. unfold FfKeepCheck.own_cells in I. cbn [In] in I.
     repeat (destruct I as [I | I]; [ injection I as <- <-; cbn [size_chunk]; lia | ]). destruct I.
   - intros o Ho. apply KM. cbn [size_chunk]. lia.
+  - intros b S. split; apply (SurfXf.fr_load _ _ _ _ _ _ F3 (sym_v _ _ S)); intros i Hi W; cbn [size_chunk] in Hi; pose proof (fm_ab b i S W); lia.
 Qed.
 
 (* ---- 3. the handler ---- *)

@@ -468,7 +468,8 @@ Proof.
       | intros U k dd ch Rk Ap (I1 & I2 & I3); change (MarioFoot.apart_mo oo k) in Ap; destruct (US0 U) as (k0 & Rk0 & Euo); unfold MarioFoot.apart_mo in Ap; unfold MarioFoot.MF_IST in I3;
           apply OBU; unfold SZ_OBJECT; [ clear - Ap I1 I2; lia | rewrite Euo; clear - I1 I2 I3; destruct (Z.eq_dec k k0) as [-> | Nk]; lia ]
       | intros dd ch I; exact (CO dd ch (fk_own RM RO RLD dd ch I))
-      | intros o [-> | [-> | [-> | ->]]]; apply CM; mem_tac ] |].
+      | intros o [-> | [-> | [-> | [-> | ->]]]]; apply CM; mem_tac
+      | intros bA SA; rewrite S5 in SA; injection SA as <-; split; apply CL; mem_tac ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0P G)) = RL0 ++ [Some (Vptr bo uo)]).
   { rewrite <- RL. eapply map_den_ext; [| exact X].

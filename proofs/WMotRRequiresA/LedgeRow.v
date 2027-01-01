@@ -470,7 +470,8 @@ Proof.
       | apply MarioFoot.coll4; apply CO; mem_tac
       | exact (CO 504 Mfloat32 ltac:(mem_tac))
       | intros dd ch I; exact (CO dd ch (fk_own RM RO RLD dd ch I))
-      | intros o [-> | [-> | [-> | ->]]]; apply CM; mem_tac ] |].
+      | intros o [-> | [-> | [-> | [-> | ->]]]]; apply CM; mem_tac
+      | intros bA SA; rewrite S5 in SA; injection SA as <-; split; apply CL; mem_tac ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0F G)) = RL0).
   { rewrite <- RL. eapply map_den_ext; [| exact X].

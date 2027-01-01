@@ -355,5 +355,11 @@ Section HC.
         right. right. lia.
       + intros b S. exact (LG CW _ b S ltac:(vm_compute; reflexivity) _ _).
       + exact FG.
+      + intros b S. split; exact (LG CW _ b S ltac:(vm_compute; reflexivity) _ _).
+      + intros ch b z _ G (_ & bc & cb' & co' & S & L & O). apply LD; [exact (HoleX.xg_dyn lp XG b G) |].
+        destruct CW as (_ & _ & (PIN & _) & _). destruct (PIN bc S cb' co' L) as (ga & bad & o1 & Sg & Lg & Lc).
+        destruct CMB as (ga' & bad' & o1' & Sg' & Lg' & Lc').
+        rewrite Sg in Sg'. injection Sg' as <-. rewrite Lg in Lg'. injection Lg' as <- <-. rewrite Lc in Lc'. injection Lc' as <- <-.
+        unfold CAM_SZ in O. destruct O as [O | [O | O]]; [left; exact O | right; left; exact O | right; right; lia].
   Qed.
 End HC.

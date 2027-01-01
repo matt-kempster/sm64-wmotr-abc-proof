@@ -634,6 +634,15 @@ Section MK.
         assert (KO : z = 120 \/ z = 128 -> MarioFoot.same m m' Mint32 bm z \/ exists k, 0 <= k < 240 /\ Mem.load Mint32 m' bm z = Some (Vptr pb (Ptrofs.repr (k * 608)))).
         { intros Z. destruct (proj2 (proj1 (proj2 HI)) z Z) as [E | (k & C & L)]; [left; exact E | right; exists k; exact (conj (proj1 C) L)]. }
         destruct I as [<- | [<- | [<- | [<- | []]]]]; [apply KO; auto | left; apply KB; auto | apply KO; auto | left; apply KB; auto].
+      - intros b S. split; (apply (GL mario._gMarioAnimsBuf b);
+          [ apply in_or_app; right; apply in_or_app; left;
+            assert (T : existsb (Pos.eqb mario._gMarioAnimsBuf) HoleX.safe_ids = true) by (vm_compute; reflexivity);
+            apply existsb_exists in T as (x & Hx & E); apply Pos.eqb_eq in E; subst x; exact Hx
+          | exact S
+          | intros ->; pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as X; vm_compute in X; discriminate X
+          | intros ->; pose proof (Genv.genv_vars_inj _ _ _ S Hpb) as X; vm_compute in X; discriminate X ]).
+      - apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hbm)). intros i Hi.
+        apply (IF.nfp_bm lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn). unfold IF.bm_prot, FFW_BODY in *. cbn [size_chunk] in Hi. lia.
     Qed.
   End STEP.
 End MK.

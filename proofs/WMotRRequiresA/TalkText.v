@@ -316,6 +316,8 @@ Proof using All.
   - intros p mo z M I. change MARIOOBJ_OFF with 136 in M. rewrite Lo in M. injection M as <- <-. unfold MarioFoot.ST_CELLS in I. cbn [In] in I.
     destruct I as [<- | [<- | [<- | [<- | []]]]]; [ right; exists k; exact (conj Rk t3_io) | left | right; exists k; exact (conj Rk t3_us) | left ];
       (apply t3_ld; [ intros E; exfalso; exact (Npb (eq_sym E)) | intros _; cbn [size_chunk]; lia ]).
+  - intros b S. split; apply (GL _ b _ _ S); intros E; vm_compute in E; discriminate E.
+  - apply t3_ld; [ intros E; exfalso; exact (Npb (eq_sym E)) | intros _; change FFW_BODY with 152; cbn [size_chunk]; lia ].
 Qed.
 Lemma t3_atb : forall x y z, gl G m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm 136 -> CollSlots.used_slot bm m -> atb x y z m -> atb x y z m3.
 Proof using All.

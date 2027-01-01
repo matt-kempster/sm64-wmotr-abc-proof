@@ -1057,7 +1057,7 @@ Section PR.
       - left. vm_compute. reflexivity.
       - intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
         destruct Ho as [-> | [-> | ->]]; hside.
-      - intros o Ho. apply BM. destruct Ho as [-> | [-> | ->]]; hside.
+      - intros o Ho. apply BM. destruct Ho as [-> | [-> | [-> | ->]]]; hside.
     Qed.
   End HOLE.
 
