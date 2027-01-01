@@ -515,6 +515,7 @@ Section HeightLinked12.
   Hypothesis Hheap : SafeSet.heap_ok lp heap.  (* a heap block is not a global *)
   Lemma HSafeB_syms : SafeB_syms_ok lp SafeB.
   Proof. exact (SafeSet.safe_set_ok lp heap Hheap). Qed.
+  Ltac sasm := first [ eassumption | exact HSafeB_syms ].
   (* bm / bc / oc0 are the gMarioStates / gControllers blocks and offset 0 *)
   Hypothesis Hbm_sym :
     Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm.
@@ -973,7 +974,7 @@ Section HeightLinked12.
   Proof.
     intros bf fd m vargs t m' vr Hs Hf HP Hev. apply pobj_of_pc.
     eapply CollWalk.detect_keeps with (lp := lp) (bm := bm) (bc := bc) (oc0 := oc0) (SafeB := SafeB);
-      first [ exact (pc_of_pobj m HP) | eassumption ].
+      first [ exact (pc_of_pobj m HP) | sasm ].
   Qed.
   (* THE PER-OBJECT ROWS: the loop body up to the cursor advance, run on a node of a walked ring,
      keeps Pobj and leaves the node in its ring. Terrain lists (11, 9) need no Mario hole. *)
@@ -1226,7 +1227,7 @@ Section HeightLinked12.
     intros Hh m m' HP HL Hc.
     assert (R : forall pool la, Genv.find_symbol (lp_ge lp) object_list_processor._gObjectPool = Some pool ->
               Genv.find_symbol (lp_ge lp) object_list_processor._gObjectListArray = Some la ->
-              Pobjl m' /\ HoldFrame.X5 lp bm bc oc0 SafeB pool la (NonTerWalk.EX lp) HoldFrame.Se m').
+              Pobjl m' /\ HoldFrame.X5 lp bm bc oc0 SafeB pool la (NonTerWalk.EXm lp true) HoldFrame.Se m').
     { intros pool la Sp Sl.
       pose proof (SqrtIeee.sqrtf_ieee_value Hsqrtf_val) as SV.
       destruct Hobj_ter_ctr as (C1 & C2). pose proof mario_dry_linked12 as Dry.
@@ -1253,25 +1254,25 @@ Section HeightLinked12.
     PollFlank.pif_a_real (lp_ge lp) i = false -> PollFlank.rci_call lp i m0 -> LR m0.
   Proof.
     intros m i0 i m0 F F0 Fi H S M Na R pool la Sp Sl. pose proof (H pool la Sp Sl) as H0. cbv beta in H0 |- *.
-    eapply HoldReal.poll_real with (m := m) (i0 := i0) (i := i); eassumption.
+    eapply HoldReal.poll_real with (m := m) (i0 := i0) (i := i); sasm.
   Qed.
   Lemma h_pre_linked12 : forall m m', at_cut bm MWF Phi OWl m -> LR m -> seg_level_pre_spec lp m m' -> HoldReal.lid_in lp bm bc oc0 SafeB m'.
   Proof.
     intros m m' F H S pool la Sp Sl. pose proof (H pool la Sp Sl) as H0. cbv beta in H0 |- *.
-    eapply HoldReal.pre_real with (m0 := m); eassumption.
+    eapply HoldReal.pre_real with (m0 := m); sasm.
   Qed.
   Lemma h_post_linked12 : forall m m', at_cut bm MWF Phi OWl m -> HoldReal.lid_out lp bm bc oc0 SafeB m -> seg_level_post_spec lp m m' -> LR m'.
   Proof.
     intros m m' F H S pool la Sp Sl. pose proof (H pool la Sp Sl) as H0. cbv beta in H0 |- *.
     pose proof update_camera_ok_linked12 as Uc. pose proof Hls as La.
-    eapply HoldReal.post_real with (m3 := m); try eassumption.
-    - intros a b Cs Ha Pa. eapply CamPhi.cam_phi; eassumption.
-    - intros a b Cs Ha Oa Pa Wa. eapply CamPhi.cam_ow with (m := a); eassumption.
+    eapply HoldReal.post_real with (m3 := m); try sasm.
+    - intros a b Cs Ha Pa. eapply CamPhi.cam_phi; sasm.
+    - intros a b Cs Ha Oa Pa Wa. eapply CamPhi.cam_ow with (m := a); sasm.
   Qed.
   Lemma h_draw_linked12 : forall m m', at_cut bm MWF Phi OWl m -> LR m -> seg_render_spec lp bm m m' -> LR m'.
   Proof.
     intros m m' F H S pool la Sp Sl. pose proof (H pool la Sp Sl) as H0. cbv beta in H0 |- *.
-    eapply HoldReal.draw_real with (m5 := m); eassumption.
+    eapply HoldReal.draw_real with (m5 := m); sasm.
   Qed.
 
   (* the pause (PauseKeep, PauseTail): at a frame boundary the lid rule, and in PLAY_MODE_PAUSED no warp is pending *)
@@ -1282,7 +1283,7 @@ Section HeightLinked12.
     PollFlank.pif_a_real (lp_ge lp) i = false -> PollFlank.rci_call lp i m0 -> BR m0.
   Proof.
     intros m i0 i m0 F F0 Fi (H & P) S M Na R. split; [ exact (h_poll_linked12 m i0 i m0 F F0 Fi H S M Na R) | ].
-    eapply PauseKeep.poll_pause with (m := m) (i0 := i0) (i := i); eassumption.
+    eapply PauseKeep.poll_pause with (m := m) (i0 := i0) (i := i); sasm.
   Qed.
   Lemma b_pre : forall m m', at_cut bm MWF Phi OWl m -> BR m -> seg_level_pre_spec lp m m' -> HoldReal.lid_in lp bm bc oc0 SafeB m'.
   Proof. intros m m' F (H & _). exact (h_pre_linked12 m m' F H). Qed.
@@ -1291,12 +1292,12 @@ Section HeightLinked12.
     intros m m' F H S. split; [ exact (h_post_linked12 m m' F H S) | ]. pose proof F as (Ok & Ph & O).
     assert (M : PauseCall.mode_is lp 0 m).
     { destruct O as (p0 & l0 & ? & ? & ? & ? & ? & ? & ? & Sp & Sl & _). exact (HoldReal.out_mode lp bm bc oc0 SafeB m (ex_intro _ p0 Sp) (ex_intro _ l0 Sl) H). }
-    eapply PauseKeep.post_pause_real with (m := m); eassumption.
+    eapply PauseKeep.post_pause_real with (m := m); first [ sasm | exact update_camera_ok_linked12 ].
   Qed.
   Lemma b_draw : forall m m', at_cut bm MWF Phi OWl m -> BR m -> seg_render_spec lp bm m m' -> BR m'.
   Proof.
     intros m m' F (H & P) S. split; [ exact (h_draw_linked12 m m' F H S) | ]. destruct S as [-> | S]; [ exact P | ].
-    eapply PauseKeep.draw_pause with (m := m); eassumption.
+    eapply PauseKeep.draw_pause with (m := m); sasm.
   Qed.
   Lemma b_rest : forall m m', at_cut bm MWF Phi OWl m -> BR m -> seg_rest_spec lp bm MWF Phi OWl m m' -> BR m'.
   Proof.
@@ -1308,7 +1309,7 @@ Section HeightLinked12.
   Proof.
     intros m m' F St (H & P) C M.
     assert (Q : PauseCall.mode_is lp 4 m' \/ (at_cut bm MWF Phi OWl m' /\ PlatformKeep.plat_still lp m' /\ LR m' /\ PWl m' /\ (PauseCall.mode_is lp 2 m' \/ PauseCall.mode_is lp 0 m')))
-      by (eapply PauseKeep.pause_keeps with (m := m); eassumption).
+      by (eapply PauseKeep.pause_keeps with (m := m); sasm).
     destruct Q as [E | (F' & St' & H' & P' & _)]; [ exfalso | exact (conj F' (conj St' (conj H' P'))) ].
     destruct (linkorder_resolves_symbol lp level_update.prog level_update._sCurrPlayMode _ (linked12_LO_lvl lp H12) ltac:(vm_compute; reflexivity)) as (b & S).
     destruct M as [N | N]; specialize (E b S); specialize (N b S); rewrite E in N; vm_compute in N; discriminate N.
