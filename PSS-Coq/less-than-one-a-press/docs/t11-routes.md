@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Can a button interrupt the climb?](belly-interrupt.md)** Mario keeps sliding even when he slows down below four. The game checks whether the road is a slope before it considers a stop. Rocq checks the local guards on the 29 return faces. The JP calculator finds no change in action or measured movement in 68,103 one-update comparisons across four climbs. Even allowing a kick against the wall to reset speed to −48 on each update, the 70 east arrivals still yield no drop for 32 quarters under the road model.
+
 **[Stomach slide to the eight charging rails](belly-rail.md).** A one-unit change on 6302 transfers the last 46 east windows to stomach slide. All three earlier starts now have the right action, but all 65,536 sticks with inherited A at each one leave Mario grounded. Rocq bounds ordinary intended steps at 26 cells per axis for stored speeds 20–101 on the checked roads. The separate calculator finds no nearby drop at that rate from starts up to 810 above the room, even allowing all four quarters and the initial wall check. Starting from the 70 measured arrivals, the calculator excludes an ordinary departure for eight more updates.
 
 **[Both climbs and the height needed to return](climb-cuboids.md).** The west and east records stand at 680.066 and 646.004 above the finish floor. Varying the final turns over the checked cuboids gives the same peaks. The easiest of six long-flight tests needs at least 1,148 units. Reaching a charging rail with a different action remains open.

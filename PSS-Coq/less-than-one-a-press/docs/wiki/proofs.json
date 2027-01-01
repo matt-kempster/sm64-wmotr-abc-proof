@@ -1578,5 +1578,14 @@
     "open": "A takeoff there would still leave at least 512 cells to the closest grab. An ordinary fall from the checked road height allows only 400 under the earlier travel limits. Look for a new burst of speed, extra lift or an interruption closer to the rail.",
     "spots": ["w784", "w783", "w779"],
     "refs": ["docs/belly-rail.md", "docs/belly-inputs.md", "docs/belly-actions.md", "docs/belly-outside.md"]
+  },
+  {
+    "author": "Tess",
+    "title": "Why a kick against the wall can’t add 48",
+    "claim": "Add 48 to a speed of 46 and you get 94. But the kick code throws away the old velocity and sets forward speed to −48. Even allowing a hit every update, the calculator gets through 32 quarters from all 70 east arrivals without a drop.",
+    "scope": "Rocq checks how the game skips a kick when the attack flags are clear, and why the ordinary slide skips the rollout and slow stop. Both floor tests succeed on all 29 road faces. The extra kicks are an allowance in the calculation. On four actual input histories the last kick flag disappeared before the slide began.",
+    "open": "By update eight some possible positions extend downhill past the edge we checked. Mario could still arrive from somewhere else, with different support or time in the air.",
+    "spots": ["w784", "w779", "w783"],
+    "refs": ["docs/belly-interrupt.md", "proofs/BellyInterrupt.v", "proofs/BellyContact.v", "proofs/BellyCancels.v", "instrumentation/fast-reset/belly_poll.py", "instrumentation/fast-reset/belly_speed.py", "instrumentation/fast-reset/belly_refresh.py"]
   }
 ]

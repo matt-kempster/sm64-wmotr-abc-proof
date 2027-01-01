@@ -191,7 +191,7 @@
         "returnstar"
       ],
       "why": "Mario breaks the box, climbs 680.066 units on the west or 646.004 on the east, then rolls beneath the star. Both rolls fall 31 units short. Separate supplied flights through T11 or the pillar on 1393 collect. A single visit also works from a supplied freefall 85 units east of center and 60 above the deck.",
-      "test": "Can a change of action give Mario a fresh, fast first slide near the rail? Within the ordinary climb ceiling he needs over 175.99 on one axis before a wall push to escape the new movement bound. All 67 east windows now have stomach-slide arrivals, but the next eight updates of ordinary sliding keep him grounded.",
+      "test": "Can Mario arrive already airborne from another support near the rail? Waiting until he’s sliding there leaves him grounded. Across four climbs, 68,103 one-update button tests left the measured movement unchanged. Even allowing a kick against the wall to replace speed with −48 on every update, the calculator finds no drop for eight updates from the 70 east arrivals.",
       "reading": [
         [
           "Three rollouts",
@@ -228,6 +228,10 @@
         [
           "Can the stomach slide leave the road?",
           "belly-rail.md"
+        ],
+        [
+          "Why B leaves Mario on his stomach",
+          "belly-interrupt.md"
         ],
         [
           "Return through T11",
@@ -629,6 +633,7 @@
       "docs/climb-cuboids.md",
       "docs/ledge-flight.md",
       "docs/belly-rail.md",
+      "docs/belly-interrupt.md",
       "docs/ledge-cells.md",
       "docs/ledge-lead.md",
       "docs/ledge-histories.md",

@@ -1092,6 +1092,11 @@
       "w783",
       "Jules",
       "I wanted to know whether the old 50-cell limit was hiding a useful wall push. The new scan lets the wall do its worst. Even starting 810 above the room, Mario still can’t slide off here at 26 cells per quarter. At 820 some candidates survive on the east. We’ve actually climbed 646 on that side."
+    ],
+    [
+      "w784",
+      "Pip",
+      "Try counting from the landing. On 4459 the slide timer ticks up to one. It hits five on 4463. Press B on 4464 and you’ve got the timing right. So why no rollout? The game checks the road first. As long as that slippery-floor flag is on, it skips the button check. Watch for a change under his feet."
     ]
   ],
   "proofs": [

@@ -41,7 +41,7 @@ To check the split, reproduce the two linked calculations in `build/t11-static`.
 
 ## Where a drop could still come from
 
-The following is a source review of the ordinary dry, unladen climb. It does not certify all possible actions or rails.
+The following is a source review of the ordinary dry, unladen climb. It does not certify all possible actions or rails. The [Rocq follow-up](belly-interrupt.md) checks the ordinary stomach-slide branches and the pre-action guards.
 
 * **Turning against a wall.** In `mario_actions_moving.c`, `common_slide_action` can reflect the slide velocity on a slippery wall. It does not repeat the initial slide choice. Butt slide needs a fresh A press for its jump. Stomach slide allows B to roll out once its timer reaches five only with `INPUT_ABOVE_SLIDE` clear. Both actions skip the ordinary low-speed stop while the floor counts as a slope. On slide terrain a floor normal Y below 0.9998477 suffices for both slope and slipperiness.
 * **Losing the floor.** In `mario_step.c`, `perform_ground_quarter_step` needs a floor more than 100 below Mario after wall corrections, with room under the ceiling. It keeps his old Y and records the lower floor. Stomach slide then sets freefall for the next poll. Any direct exit of this kind must end with that height gap. Every measured window instead ends at floor height. Another poll can move Mario back over the road, so a search must include the intervening wall corrections.
