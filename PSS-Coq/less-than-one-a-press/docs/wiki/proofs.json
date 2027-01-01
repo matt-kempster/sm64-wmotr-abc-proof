@@ -1492,11 +1492,11 @@
   {
     "author": "Tess",
     "title": "Can a longer climb pay for the flight home?",
-    "claim": "Give Mario as many retreats as he likes under the road model. The climb reaches at most 709.0855 units above the room. The long return flights in the generous travel test need a launch at least 799 up. The two ranges miss by 89.9145.",
-    "scope": "HillRoute assumes bounds on speed, road support and the effects of walls and slope changes. ReturnHeight checks static surfaces on both maps. For example, a direct flight with one ordinary butt-slide rebound gets 150 units of extra travel once, plus 192 per update toward increasing Z. The limit counts wall pushes too.",
-    "open": "Neither number is an unrestricted maximum or minimum. A rail grab, a different source of lift or a faster flight could leave these assumptions. Starting at 799 alone guarantees nothing. In four supplied returns from that height Mario rolled from the same low deck.",
+    "claim": "The west climb reaches 680.066. Another 29.020 would put Mario at the road model’s ceiling of 709.0855, even with repeated retreats. Now give him a slide kick and let him move sideways for free. He needs a launch surface at least 1,148 above the room. That leaves a gap of 438.9145 before rounding allowances.",
+    "scope": "HillRoute restricts speed, support and the effects of walls and slope changes. ReturnBands checks six flight cases on both maps. Give the kick 242 units toward the room per update plus 150 once. Even 36 updates only reach the edge of the pickup region in the decisive band. After 37 the kick has lost 888 units of height.",
+    "open": "The old 799 estimate kept whole triangles. Slicing them by height ruled out more starts. No one has shown a successful launch at 1,148. A rail grab, another source of lift or faster travel could change the comparison.",
     "spots": ["w785", "w783", "rollout", "returnstar"],
-    "refs": ["docs/climb-thresholds.md", "docs/climb-barrier.md", "proofs/HillRoute.v", "proofs/ReturnHeight.v", "docs/rollout-height.md"]
+    "refs": ["docs/climb-cuboids.md", "docs/climb-thresholds.md", "docs/climb-barrier.md", "proofs/HillRoute.v", "proofs/ReturnHeight.v", "proofs/ReturnBands.v", "instrumentation/fast-reset/return_bands.py", "instrumentation/fast-reset/return_horizontal.py"]
   },
   {
     "author": "Tess",
@@ -1515,5 +1515,23 @@
     "open": "A different approach could change the initial ratio or the facing. Prolonging a charge would still leave the problem of turning that speed uphill.",
     "spots": ["w784", "w779"],
     "refs": ["docs/wall784.md", "proofs/BrushEntry.v", "proofs/BrushSlow.v", "proofs/Brush784.v", "instrumentation/fast-reset/steer784_bounds.py"]
+  },
+  {
+    "author": "Jules",
+    "title": "Where a repeated turn stops helping",
+    "claim": "The two records survive a much harder test than changing one stick. On the left, 1,043 heading groups still leave Mario moving downhill by the fourth move. On the right, the calculator reaches the recorded peak even when it allows a different amount of steering on each approach to the second hit.",
+    "scope": "WestFan checks four completed moves on the 1406 plane. The calculators go farther. They allow repeated contacts within the stated speed and wall limits on 1406 and 1408 to the west or 1409 and 1412 to the east.",
+    "open": "The weak point is entry. A faster arrival, another floor or a different action could skip the positions that these checks start from. A ceiling here cannot settle the entire climb.",
+    "spots": ["w785", "w783"],
+    "refs": ["docs/climb-cuboids.md", "docs/east-tube.md", "docs/west-tube.md", "proofs/WestFan.v", "proofs/HillFuel.v", "instrumentation/fast-reset/east_tube.py", "instrumentation/fast-reset/west_tube.py"]
+  },
+  {
+    "author": "Tess",
+    "title": "How close is close enough for a step onto the rail?",
+    "claim": "Suppose the game checks the next floor 30 cells farther in X and 40 in Z. Use the larger change, 40. Even if we allow 129 on both axes, Mario needs extra lift to step onto any of the eight rails.",
+    "scope": "Start on a different static floor between Y −8192 and −3877.9145. Count movement after the walls have pushed Mario. Rocq needs at least 0.026 of extra height at 129 cells and 10.7 at 26. The calculator finds the first pairs needing no lift at 132 on the east and 139 on the west.",
+    "open": "The game may pick a different floor at those coordinates. A ledge grab also checks much higher up. We still need to see whether Mario can make that request in the right place.",
+    "spots": ["w785", "w783", "charge982"],
+    "refs": ["docs/rail-tube.md", "proofs/RailBands.v", "instrumentation/fast-reset/rail_tube.py"]
   }
 ]

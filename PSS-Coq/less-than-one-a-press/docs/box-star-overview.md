@@ -33,7 +33,7 @@ The [contact test](pickup-windows.md) calls for horizontal distance strictly bel
 | [Pillar 1393 into a fresh bounce on 1585](two-visits.md) | The controller gets the same western rebound position on the ground. A supplied flight collects in 675 of 675 inherited-A starts. | Get there airborne with a fresh bounce. The successful example leaves 1585 at +214.004 and vertical +37.5. |
 | [Other 1585 approaches](pickup-windows.md) | A waiting star allows airborne slide pickup. The tested early 1220 rebound regions miss. | Another rebound position or a different launch and timer history. |
 | [Rail grab, charge and nim’s T11](t11-return.md) | Six supplied T11 flights collect the waiting star. A supplied change to freefall separately permits the grab and charge. | Enter freefall beside the rail and then carry the charge to T11 using only the controller. |
-| [Climb higher and make a long flight](climb-thresholds.md) | The [conditional ceiling](climb-barrier.md#testing-the-ceiling-against-controller-histories) of 709.0855 is 89.9145 below the 799 necessary for the specified flights. | Faster travel, exceptional support, extra relaunches or a climb outside the model. No unrestricted maximum is known. |
+| [Climb higher and make a long flight](climb-cuboids.md) | The conditional ceiling of 709.0855 falls 438.9145 below the lowest launch threshold of 1,148 across six flight tests, before projection error. | Faster travel, exceptional support, extra relaunches or a climb outside the model. Both global extrema remain open. |
 
 ## How close are we?
 

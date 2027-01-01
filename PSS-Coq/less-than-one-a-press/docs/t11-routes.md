@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Both climbs and the height needed to return](climb-cuboids.md).** The west and east records stand at 680.066 and 646.004 above the finish floor. Varying the final turns over the checked cuboids gives the same peaks. The easiest of six long-flight tests needs at least 1,148 units. Reaching a charging rail with a different action remains open.
+
 **[Comparing the climbs and the turn across the road](cross779.md)** separates turning uphill from actually recovering height. With the star still waiting, the 784 charge can send Mario to 779 at Y −4066.416 and gain 4.537 from the bottom of his turn. A higher crossing reaches 772 at −4047.042 moving uphill. Neither has surpassed the straight climbs. The conditional 709.0855 ceiling still needs a proof that it covers every legal history.
 
 **[Skipping 1510 and joining on rail 1033](join1033.md)** saves the first landing. The controller route reaches the rail near +100. The existing finish lands at +301.093 and takes off at +302.047. [Checking the entire rail](rail-window.md) rules out delivering this exit from the archived returns by one ground slide and an uninterrupted air leg with ordinary steering. The known landing requires at least two separate wall queries with hits after the last lift in the checked model. One ordinary bounce gives Mario longer to turn, but the approach and required rebound positions are separated by at least 608.65 units along Z for the known landing on 1033. A different landing after a bounce remains open.

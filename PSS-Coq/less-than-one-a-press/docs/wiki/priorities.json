@@ -191,7 +191,7 @@
         "returnstar"
       ],
       "why": "Mario breaks the box, climbs 680.066 units on the west or 646.004 on the east, then rolls beneath the star. Both rolls fall 31 units short. Separate supplied flights through T11 or the pillar on 1393 collect. A single visit also works from a supplied freefall 85 units east of center and 60 above the deck.",
-      "test": "Look for a fresh rebound on 1585 or an interruption before the slide reaches the charging rail. Ordinary drops fail in the checked east and west bends. At 6569, supplying freefall enables a grab of 981 and a charge on 982. The real slide stays grounded, and we still need a route from the charge to T11.",
+      "test": "Work backward from a raised floor lookup on either charging rail. From a nonrail floor at or under the road ceiling, stepping onto the rail without extra lift needs a change of at least 132 cells on the east or 139 on the west in a single quarter-step. A ledge grab checks 160 units higher. Can Mario enter the right action before the wall?",
       "reading": [
         [
           "Three rollouts",
@@ -216,6 +216,10 @@
         [
           "Height bounds",
           "climb-thresholds.md"
+        ],
+        [
+          "How high can each wall take us? How far short are we?",
+          "climb-cuboids.md"
         ],
         [
           "Return through T11",
@@ -576,7 +580,7 @@
       {
         "title": "Break the box and come back uphill",
         "done": "After breaking the box, Mario climbs 680.066 units on the west or 646.004 on the east with A held. Both returns get under the live star. The east rollout passes just 0.484 units from center horizontally. In separate tests, six supplied T11 flights and 675 supplied pillar approaches with inherited A collected.",
-        "limit": "The deck is 103 above the room. An ordinary roll adds 128 and ignores Z, leaving Mario 31 below direct contact. Under the checked support, speed and wall conditions, repeated climbing caps at 709.0855. The long flights in the higher travel allowance test need at least 799. Four supplied starts at 799 and 28 alternative returns from them all missed.",
+        "limit": "A roll off the deck peaks 31 below the star and ignores Z. Farther up the road, the ordinary climb has a conditional ceiling of 709.0855 above the room. The least demanding of six long-flight calculations requires 1,148 even when sideways movement costs nothing. Neither wall has a proved global maximum or a known minimum climb for a successful pickup.",
         "gap": "A rollout needs a higher takeoff in range. A fresh ground pound needs a suitable action at least 49 above the deck. Farther uphill, switching to freefall at 6569 would allow a grab and a charge on 982. The controller run stays grounded. No global climb ceiling has been proved.",
         "routes": [
           "finish-room"
@@ -614,6 +618,10 @@
       "docs/west-rhythm.md",
       "docs/climb-barrier.md",
       "docs/climb-thresholds.md",
+      "docs/climb-cuboids.md",
+      "proofs/ReturnBands.v",
+      "proofs/RailBands.v",
+      "proofs/WestFan.v",
       "docs/rollout-height.md",
       "proofs/HillRoute.v",
       "proofs/ReturnHeight.v",

@@ -2,7 +2,7 @@
 
 **No exact minimum or maximum is known for all controller histories.** We can answer two narrower questions. First, how high must Mario be beside the exposed star? Second, where could his last flight start if it follows one of the familiar movement patterns? The second question depends heavily on speed.
 
-**The faster flights in the table require at least 799 units.** That bound alone gives no successful launch. In [four prepared returns](#four-prepared-returns-from-799), both walls led to a rollout 31 units too low. The 709.0855 figure is a conditional upper bound for the climb on both sides. Even if Mario could attain that ceiling, a gap of 89.9145 units would remain. The actual record gaps to 799 are 118.93 west and 153.00 east.
+**The least demanding of these six final flights needs a launch surface at least 1,148 units above the room.** The [new cuboid calculation](climb-cuboids.md) replaces 799 with a threshold for each case. Under the road assumptions the climb caps at 709.0855 on either side. That leaves 438.9145 before allowing for the difference between projected and measured height. The west and east records are 467.934 and 501.996 below 1,148 respectively. We have no controller route from that height to the star.
 
 ## At the star
 
@@ -21,7 +21,7 @@ A successful route must actually meet the contact test. In the second row Mario 
 
 [ReturnHeight](../proofs/ReturnHeight.v) checks all 1,126 static triangles on each of the JP and US maps, including rail tops. It bounds how high Mario can still be by the time he enters the disk. It deliberately gives him the best X imaginable, two extra units of height relative to the projected support and a one-time allowance of 150 units in Z. Count actual net movement toward increasing Z, including wall corrections.
 
-| Final movement | Rate for the 2,560-unit bound | Rate for the 799-unit bound, direct | Rate for the 799-unit bound, pound start |
+| Final movement | Rate for the 2,560-unit bound | Higher rate, direct | Higher rate, pound start |
 | --- | ---: | ---: | ---: |
 | Ordinary gravity, initial upward velocity 0 through 30 | 150 | 234 | 173 |
 | Slide kick without a rebound | 135 | 242 | 199 |
@@ -32,7 +32,7 @@ Take the **192** example. Start counting at takeoff and include both legs of the
 The slide kick and the jump kick have different gravity. In the table, all rates measure Z travel in game units per update.
 
 * **At the rates in the first numeric column**, the last static launch must be at Y −2027 or above, a gain of at least **2,560**. The first whole triangles left by the calculator are 759 and 760, the top of the room. We have no demonstrated way onto them or through the roof to the star.
-* **Even at the higher allowances in the last two columns**, the launch must be at Y −3788 or above, a gain of at least **799**. The first whole triangles that survive this conservative test are 1125 and 1132. Some of their points may still fail. The result does not promise a successful flight from either face.
+* **At the higher rates**, [ReturnBands](../proofs/ReturnBands.v) splits the triangles by height. Ordinary gravity requires 1,530 units for direct contact or 2,560 for the start of a fresh pound. For a slide kick the corresponding numbers are 1,148 and 1,440. For one ordinary butt-slide rebound they are 1,184.5 and 2,416.5. The [earlier whole-triangle test](../proofs/ReturnHeight.v) left 1125 and 1132 at 799. Neither of those first points survives the tighter check.
 
 These bounds use a single final flight. They apply at every candidate launch regardless of how many earlier trips Mario made. An extra impulse, unusual landing, faster travel, a launch without local static support or an action that changes gravity needs separate analysis. The clean arc uses integral starting vertical velocity. From the deck or lower its pound case assumes at most +17 initial lift, since ordinary rollouts cannot pound. The one-bounce pound case assumes at least 30 updates. See [ReturnFlight](../proofs/ReturnFlight.v) and [NearFinish](../proofs/NearFinish.v) for the flight models.
 
@@ -42,7 +42,7 @@ On any eligible triangle above deck level and below −2027, one of **4Y + Z ≤
 
 For example, near the star a direct touch needs 8Y + Z strictly above −28947. The third inequality therefore requires an increase greater than 3926. After the two allowances, Mario still needs more than 3760. The ordinary arc at rate 234 can supply at most 3750. The one-bounce bound at rate 192 gives at most 3736. Rocq checks the capped gravity tails too, so waiting longer does not evade those rates.
 
-[HillRoute](../proofs/HillRoute.v) allows arbitrarily many retreats on **either** wall under the [documented speed, wall response and support assumptions](climb-barrier.md). It caps measured height at Y −3877.9145, or **709.0855** above the room. The new theorem connects that entire family to the second launch test, even allowing a static projection up to two units above the measurement. Within those assumptions the climb and flight cannot connect. The physical gap to 799 is 89.9145 units before the projection allowance.
+[HillRoute](../proofs/HillRoute.v) allows arbitrarily many retreats on **either** wall under the [documented speed, wall response and support assumptions](climb-barrier.md). It caps measured height at Y −3877.9145, or **709.0855** above the room. The earlier proof already separated that family from launches at 799. With the new thresholds even a static projection two units above the measurement leaves at least 436.9145 to find.
 
 ## Four prepared returns from +799
 
