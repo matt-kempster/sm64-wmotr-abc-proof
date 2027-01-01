@@ -40,14 +40,14 @@ def components(u,v):
     return -NX*u-NZ*v, NZ*u-NX*v
 
 
-def replay(g,mesh,state,first,pads):
+def replay(g,mesh,state,first,pads,action="butt slide"):
     g.load_state(state)
     rows=[]
     for i,pad in enumerate(pads,first+1):
         tick(g,pad)
         p=observe(g,mesh)
         assert "child" in p["events"] and "pickup" not in p["events"]
-        assert p["action"]=="butt slide"
+        assert p["action"]==action
         u,v=(g.read("gMarioState.slideVel"+a) for a in "XZ")
         a=g.read("gMarioState.slideYaw")
         rows.append((i,*pad,p["x"],p["y"],p["z"],u,v,p["yaw"],a,p["floor"],p["wall"],
