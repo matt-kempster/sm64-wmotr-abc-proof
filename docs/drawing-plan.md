@@ -117,8 +117,8 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
 | `geo_move_mario_part_from_parent` | hole 5; `geo_envfx_main` with mode 0, skybox, cannon circle: no node but their own |
 
 ## 7. The facts drawing reads, kept by the rest of the frame
-**HOLE: nothing in the spine carries these facts.** `Unwired/SlotGfx.v` states a clause `SG` and has its keep lemma for part of the writers only; no start
-memory is shown to have it. Counts are [vm censuses over `generated/`], except where marked [S] (read in the source).
+**HOLE: nothing in the spine carries these facts.** `Unwired/SlotGfx.v` states a clause `SG`; the pieces below keep it or its cells for part of the code, and
+no one joins them. No start memory is shown to have it (`clear_objects` NULLs all three cells in every slot, free ones too [S]). Counts are [vm censuses over `generated/`], except where marked [S] (read in the source).
 
 `SG`: every slot's `children` (byte 16) is NULL; its `sharedChild` (20) is NULL or what `gLoadedGraphNodes` holds for an id of `ModelIds.LOADED`;
 Mario's `prevObj` (108) is NULL.
@@ -127,10 +127,10 @@ Mario's `prevObj` (108) is NULL.
   obligations: `Hh_poll`, `Hh_pre`, `Hobjects`, `Hh_post`, `Hh_draw`, `Hh_rest`. In the objects phase the slot is `NonTerWalk.EX` and its twin for terrain
   objects: one step per object, proved by cases on the script. `HoldAll`, `NonTerWalk`, `NonTerTurn`, `HoldTerX` and `HeightFrame` rebuild; `BhvStep` does not.
 
-| Fact | Writers in `RUN` (1375+ functions a frame can run without A) | Already said | Left |
+| Fact | Writers in `RUN` (what a frame can run without A: 1375 functions before the camera, HUD and play-mode roots were added) | Already said | Left |
 |---|---|---|---|
 | `children` of a slot | 1 by name, `geo_add_child` (the PARENT's; a slot's parent is `gObjParentGraphNode`, `gfx_ok`), and `geo_remove_child` through a pointer to the same | bytes 4-19 of the running slot: `ObjFrame.XBn`; of other slots: `MarioFoot.mf_all` | Mario's own slot; the spawns |
-| `sharedChild` | 5, all an entry of `gLoadedGraphNodes` | the id is loaded: `ModelIds.sites_ok`, `tables_ok`, `scripts_ok`; `SlotGfx.sg_mdl` | run each writer's body to that store (`BoxMdl.mdl_run` has the cells of `cur_obj_set_model`, not the value) |
+| `sharedChild` | 5, all an entry of `gLoadedGraphNodes` | the id is loaded: `ModelIds.sites_ok`, `tables_ok`, `scripts_ok`; `SlotGfx.sg_mdl` | nothing of the writers: `SpawnShc.origin_shc` (a spawn), `SetMdl.sg_set_model`; the other three never run (`dead_writers`) |
 | Mario's `prevObj` | 4: two store NULL, `bhv_cmd_spawn_obj` is not in his script, `bhv_flame_mario_loop` needs the fire bit | `FireRow`, `PrevObj.fire_row`, `calmF_list` | `lists_g calmF` through his turn and the spawns |
 | table and its pointer | none (3 level-script commands, at level load) | `ModelIds.table_kept` | the blocks join `MarioFoot.mf_more` or a footprint beside it |
 | static nodes' bytes | none by name; the main pool is also written by the surface loader, the camera, the animation load and the respawn bits [S] | those four ranges are in `ffw` and `lvl_w` | their separation from the nodes: one clause of ranges (ONE BLOCK), and its start proof |
@@ -138,9 +138,11 @@ Mario's `prevObj` (108) is NULL.
 
 Per kind of writer, for `SG`:
 1. Object natives that keep to their slot: 154 of `self_tab_n`'s 157 bodies, done (`SlotGfxTab.tab_d_ok`, `SlotGfx.sg_self`). The 3 others set a model.
-2. Natives that spawn: `SpawnWalk.w_fun_ok` takes `W`, cells of the running slot that must stay. Instantiate it at [20,24) and [108,112). It tracks only slots
-   on lists other than 12, so list 12's other slots need either that or the clause restricted to listed slots, as drawing needs it.
-3. The spawn itself: `geo_obj_init`'s store for the fresh slot. `ObjGeo.geo_facts` forgets byte 20 today: new, one body.
+2. Natives that spawn: `SpawnOwn.own_kept`, 35 of `LinkWalk.ltab`'s 37 bodies (the 2 others set a model): the running slot's three cells, and `children` and
+   `sharedChild` of a tracked slot. **Gaps:** Mario's `prevObj`, because `SpawnWalk.Dq` leaves byte 108 out of every tracked slot for the flame's native (make `Dq` a
+   parameter; `SpawnWalk` and its dependents rebuild); a slot of list 12 or a free slot that is not the one handed out (not tracked; drawing walks free slots too, they
+   stay in the graph); the second-layer bodies of `OtherTab.xtab`, walked with no own cells.
+3. The spawn itself: `SpawnShc.origin_shc` gives the fresh slot's `sharedChild`; its `children` still to be read off the slot's state before (bytes 16-19 are in `KP`).
 4. Mario's turn: other slots by `mf_all`. His own slot: bytes 16, 20 and 108 are not in `FfKeepCheck.own_cells`. Adding them is one line and no new proof is
    expected, but every `FfKeep` row rebuilds (`MarioFoot`, about 7 CPU-hours): do it together with the next change there.
 5. The rest of the frame (input, level, camera, pause): `PollKeep` and `LevelWalk` name no slot byte but `obj_w`'s; to check, not expected to write one.
