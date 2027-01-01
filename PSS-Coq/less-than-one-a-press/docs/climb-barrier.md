@@ -53,6 +53,43 @@ To repeat, first generate the [raw controller files](west-rhythm.md) and use the
 OCAMLRUNPARAM=o=9,i=524288 bash pipeline/discipline-check.sh --build-timeout 900 --assumption-timeout 900 PSS.Proofs.HillRoute hill_screen_checked
 ```
 
+## Can a downhill retreat build sideways speed against a wall?
+
+**Yes, for sustained stretches. No tested release converted it into a higher climb.** The [JP controller search](../instrumentation/fast-reset/hill_brush.py) starts at the window with inherited A, breaks the box and climbs to the west peak on 7111 or the east peak on 6704. It searches only the raw inputs after those climbs. It measures the component of the stored slide velocity pointing into the reported wall after the game responds. That component can grow while the wall keeps Mario from actually moving sideways.
+
+A contact counts when this inward component exceeds 1. The [results](../instrumentation/fast-reset/hill_brush.txt) cover 2,589 steering schedules from the west and 2,564 from the east. Each schedule changes the requested stick angle relative to the current slide yaw. The search first tries two stretches, then changes directions and durations on promising lines. Different requests can quantize to the same inputs. The 14 distinct winning pad sequences were independently replayed from the window, checking the same child star and the endpoint. These are separate runs.
+
+| Approach | Consecutive updates | What happened |
+|---|---:|---|
+| West, along 1130, 785, 772 and 779 | 98 | Lost 440.105 height between the first and last contacts. Ended with 32.998 inward speed. |
+| East, along 783, 784 and 770 | 94 | Lost 503.439 height. Ended with 16.873 inward speed. |
+| West to the opposite wall, 770 | 18 | Inward speed grew from 43.183 to 69.166. Z velocity was still +40.065 downhill. |
+| East, on 784 alone | 13 | Reached 21.226 inward speed at Z −1781.907. At that point the stored vector was (+20.201, +37.354), already near the downhill end of 784 at Z −1778. |
+
+### A specific limit of the proof
+
+On a [different east descent](../instrumentation/fast-reset/brush-east-gain.csv), compare samples 6732 and 6741. All ten samples have floor 1404 and wall 784. Across those nine movements the observed D above increased from −1287.010 to −1227.033, gaining **59.977**. This cannot be attributed to a seam between two endpoint floors.
+
+Here is why that matters. In a [HillRoute](../proofs/HillRoute.v) `move` with final squared speed above 16.01, the speed-four response is unavailable. Adding the ordinary response inequality to [HillFuel.cost](../proofs/HillFuel.v) gives K′ + 20h′ ≤ K + 20h. If that held on every movement, the intermediate terms would cancel. The endpoint height errors of at most 0.4 each could then allow D to rise by at most 16. The [exact rational comparison](../instrumentation/fast-reset/hill_brush_exit.py) of the recorded binary32 values shows an excess over this allowance of **43.977**. At least one of the nine movements therefore fails the full ordinary slide conditions for any consistent choice of h. The calculation uses the existing theorem and a separate arithmetic check of the replay.
+
+This rules out a proposed shortcut to the universal proof, namely applying the ordinary slide inequality everywhere. **It does not violate the actual conditional ceiling.** Every stored slide sample in the search still passed D ≤ 0, where HillRoute accepts the movement regardless of the slide conditions. The new challenge is whether such gains can accumulate before the road ends. On 784, try reducing downhill travel earlier while retaining inward motion.
+
+### What happens when Mario tries to turn back?
+
+The [release comparison](../instrumentation/fast-reset/hill_brush_exit.txt) replays six approaches from the window. From 237 contacts it tries each of 32 fixed relative stick directions for up to 64 updates, stopping on a change of action, Z above 4200 or Y below −4484. Across 7,584 branches and 386,283 checked slide updates, no endpoint regained its own starting height. Even the smallest stored Z velocity was +3.034 downhill. A changing direction after release, earlier turns, other actions and longer returns remain open.
+
+### Can this reach the pillar on 1393?
+
+The entire top of 1393 is at Y −3057, or **1,530 above the room**. That is 849.934 above the west record, 883.996 above the east record and 820.9145 above the conditional ceiling. The [successful second visit](two-visits.md#visit-two-from-a-supplied-descent-to-a-real-pickup) lands at +257.650 there, then relaunches and bounces on 1585. Neither current climb reaches that pillar. Another origin for a similar bounce could avoid it.
+
+To reproduce, use the controller files and JP runtime above and the static table from `node instrumentation/fast-reset/t11_static.js`. Run in the PSS project directory. The second script reads the first script's traces in the build directory.
+
+```powershell
+$jp = '../../SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.exe'
+& $jp -B instrumentation/fast-reset/hill_brush.py
+& $jp -B instrumentation/fast-reset/hill_brush_exit.py
+```
+
 ## What counts as a climb
 
 Start at the normal PSS window warp with A already held. The existing launcher puts Mario at the window in the castle, outside the measured run. Entering the castle from a fresh save is outside this question. The window performs the warp. No Mario, camera or object values are supplied in PSS. This replay keeps A held throughout. An upper bound must also allow releasing A without pressing it again.
