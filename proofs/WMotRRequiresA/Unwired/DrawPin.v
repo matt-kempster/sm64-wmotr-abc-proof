@@ -252,10 +252,10 @@ Section PIN.
         repeat split. }
       destruct X as (-> & -> & ->). match goal with X : assign_loc _ _ _ _ _ _ _ _ |- _ => rename X into As end.
       apply (sx_step _ _ I); [ | exact (flg_off _ _ (assign_off lp _ _ _ _ _ _ _ As)) ].
-      inv As; cbn [typeof access_mode] in *; try discriminate.
-      match goal with X : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in X; eapply Mem.store_unchanged_on; [ exact X | ] end.
-      intros i Hi N. apply N. right. split; [ reflexivity | ]. destruct si; match goal with X : By_value _ = By_value _ |- _ => injection X as <- end;
-        change (Ptrofs.unsigned (Ptrofs.repr 173)) with 173 in Hi; cbn in Hi; lia.
+      inv As; destruct si; cbn [typeof access_mode] in *; try discriminate.
+      all: match goal with X : By_value _ = By_value _ |- _ => injection X as <- end.
+      all: match goal with X : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in X; refine (Mem.store_unchanged_on _ _ _ _ _ _ _ X _) end.
+      all: intros i Hi N; apply N; right; split; [ reflexivity | ]; change (Ptrofs.unsigned (Ptrofs.repr 173)) with 173 in Hi; cbn in Hi; lia.
     Qed.
     Lemma XL_ok : forall s le m tr le' m' out, XL lv fl sl s = true -> IV m -> P le -> exec_stmt function_entry2 ge e le m s tr le' m' out -> RM m m' /\ P le'.
     Proof.
@@ -296,16 +296,38 @@ Section PIN.
   Proof.
     intros SP T ex f X Ht Hr Hs m vs t m' v I A E. unfold rowX in X. cbv zeta in X. apply andb_prop in X as (X1 & X2). inv E.
     match goal with En : function_entry2 _ _ _ _ _ _ _, Ex : exec_stmt _ _ _ _ _ _ _ _ _ _, Fr : Mem.free_list _ _ = Some _ |- _ =>
-      destruct (entry_gen lp WP WGm PGm [] m0 SRm JXm Hglob eq_refl eq_refl eq_refl eq_refl JXm_un (r0 f) _ _ _ _ _ _ _ X1 I A En) as (HE & HP & R1);
+      destruct (entry_gen lp WP WGm PGm [] m0 SRm JXm Hglob eq_refl eq_refl JXm_un (r0 f) _ _ _ _ _ _ _ X1 I A En) as (HE & HP & R1);
       destruct (chkX_ok _ _ _ _ _ _ HE Ht Hr Hs _ _ _ _ _ _ _ X2 (proj1 R1) HP Ex) as (R2 & _);
-      apply (Rel_trans _ _ _ _ _ _ _ _ _ _ _ (Rel_trans _ _ _ _ _ _ _ _ _ _ _ R1 R2)); apply (Inv_hb lp WP WGm PGm [] m0 SRm JXm Hglob eq_refl eq_refl eq_refl eq_refl JXm_un _ _ (proj1 R2));
-      apply (PollFlank.free_env_unch ge e m2 _ _ Fr); intros x b ty Hx z N; exact (N (proj1 HE x b ty Hx)) end.
+      apply (Rel_trans _ _ _ _ _ _ _ _ _ _ _ (Rel_trans _ _ _ _ _ _ _ _ _ _ _ R1 R2)); apply (Inv_hb lp WP WGm PGm [] m0 SRm JXm Hglob eq_refl eq_refl JXm_un _ _ (proj1 R2));
+      apply (PollFlank.free_env_unch ge e _ _ _ Fr); intros x b ty Hx z N; exact (N (proj1 HE x b ty Hx)) end.
   Qed.
 
   Lemma trig_ok : forall m t m' v, IV m -> eval_funcall function_entry2 ge m (Internal camera.f_trigger_cutscene_dialog) [Vint (Int.repr 2)] t m' v -> RM m m'.
   Proof.
-    intros m t m' v I E. inv E. admit.
-  Admitted.
+    intros m t m' v I E. inv E.
+    match goal with X : function_entry2 _ _ _ _ _ _ _ |- _ => inv X end.
+    match goal with X : alloc_variables _ _ _ _ _ _ |- _ => inv X end.
+    match goal with X : Mem.free_list _ _ = Some _ |- _ => cbn in X; injection X as <- end.
+    match goal with X : bind_parameter_temps _ _ _ = Some _ |- _ => cbn in X; injection X as <- end.
+    assert (K : m3 = m2); [ | subst m3; exact (Rel_refl lp WP WGm PGm [] m0 SRm JXm _ I) ].
+    match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => rename X into Ex end. cbn [fn_body camera.f_trigger_cutscene_dialog] in Ex.
+    repeat match goal with
+    | X : exec_stmt _ _ _ _ _ (Ssequence _ _) _ _ _ _ |- _ => inv X
+    | X : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv X
+    | X : exec_stmt _ _ _ _ _ Sskip _ _ _ _ |- _ => inv X
+    | X : exec_stmt _ _ _ _ _ (Sreturn _) _ _ _ _ |- _ => inv X
+    end; try reflexivity; try congruence.
+    all: match goal with X : exec_stmt _ _ _ _ _ (Sifthenelse _ _ _) _ _ _ _ |- _ => inv X end.
+    all: match goal with X : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ] end.
+    all: repeat match goal with
+    | X : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => solve [ inv L ] end ]
+    | X : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => solve [ inv L ] end ]
+    end.
+    all: match goal with X : _ ! camera._trigger = Some _ |- _ => vm_compute in X; injection X as <- end.
+    all: match goal with X : sem_binary_operation _ _ _ _ _ _ _ = Some _ |- _ => cbn in X; injection X as <- end.
+    all: match goal with X : bool_val _ _ _ = Some _ |- _ => cbn in X; injection X as <- end.
+    all: match goal with X : exec_stmt _ _ _ _ _ (if _ then _ else _) _ _ _ _ |- _ => cbn in X; inv X end; reflexivity.
+  Qed.
 
   Hypothesis Hsp0 : forall fid cs b fd m vs t m' v, In (fid, cs) SP0 -> Genv.find_symbol ge fid = Some b ->
     Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> Inv lp WP PGm [] m0 JX0 m -> Forall2 (acl lp WGm m0) cs vs ->
