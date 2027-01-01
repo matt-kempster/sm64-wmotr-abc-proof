@@ -12,6 +12,7 @@ constexpr int first=85,last=97,M=last-first+1;
 struct Point {int j;double speed,remain;};
 vector<Point> precursors[M];
 double W[N],Z[N],gain[65];
+bool portal=false;
 void setup(const char* table){
    for(int j=0;j<N;j++){int a=(j-C)*16-7680; W[j]=-sn(a);Z[j]=cs(a);}
    for(int d=-32;d<=32;d++){
@@ -33,7 +34,10 @@ void setup(const char* table){
       counts[m-first][bi]++;
       precursors[m-first].push_back({C+(y+7680)/16,v+.0301,116.-(bi?budgets[bi-1]:0)});
    }
-   for(auto& row:counts)for(int i:row)assert(i>0);
+   if(portal){
+       assert(counts[0][0]&&counts[1][0]);
+       for(int j=0;j<M;j++)for(int k=0;k<K;k++)if(j>1||k)assert(!counts[j][k]);
+   }else for(auto& row:counts)for(int i:row)assert(i>0);
 }
 struct Line{double a[2][N],b[2][N];};
 struct Desk{Line p,q,t;};
@@ -73,6 +77,16 @@ struct Test{
         auto late=[](double x,double z){return z>0?abs(x)+.029*z:hypot(x,z);};
         double pay=max({hypot(tx,tz),late(bx,bz),late(tx,bz)});
         double wall=max({hypot(tx,tz),hypot(bx,bz),hypot(tx,bz),hypot(sx,1.),hypot(dx,1.)});
+        if(portal&&tf>=112&&tl<=116&&tx>=0&&bz>=0){
+            // Price W just BEFORE the crossing probes. Z is measured
+            // after the crossing or on the preceding quarter as above.
+            // See t11_portal.cpp and t11-window.md for the wall cases.
+            double diag=tx*.86684+abs(tz)*.49860;
+            double post=late(bx,bz);
+            double early=(43*abs(tz)+73*max(hypot(tx,tz),post))/116;
+            pay=max({abs(tz),diag,post,early});
+            pay+=.00001*wall;
+        }
         need-=2*wall+.00001;
         auto *out=&desk.p,*next=&desk.q;auto& tmp=desk.t;
         int l=C-4-(e-22)*32,u=C+265+(e-22)*32;
@@ -205,7 +219,15 @@ void run(const char* file){
             }
         }
         assert(in>>line);
-        if(open){for(int j=0;j<3;j++)mask[j]&=stoi(line.substr(j,1),nullptr,16);live.push_back(mask);h.dz+=1.9*4825./456;checks.push_back(h);}
+        if(portal){
+            mask.fill(0);
+            open=h.p>=132&&h.p<=134&&h.n==25&&h.k>=14&&h.k<=(h.p==132?19:18);
+            if(open){mask[0]=15;if(h.p==133)mask[1]=15;}
+        }
+        if(open){
+            if(!portal)for(int j=0;j<3;j++)mask[j]&=stoi(line.substr(j,1),nullptr,16);
+            live.push_back(mask);h.dz+=1.9*4825./456;checks.push_back(h);
+        }
     }
     vector<Result> output(checks.size());
     #pragma omp parallel num_threads(3)
@@ -230,22 +252,23 @@ void run(const char* file){
         }
       }
     }
-    int opened[M]{};
+    int opened[M]{},cnt=portal?2:M;
     printf("Clock and maximum signed margin per precursor. -- means closed earlier.\n");
     for(int i=0;i<(int)checks.size();i++){
         auto h=checks[i];printf("%d %2d %2d [%8.2f,%8.2f] %7.1f ",h.p,h.n,h.k,h.lo,h.hi,h.dz);
-        for(int j=0;j<M;j++){
+        for(int j=0;j<cnt;j++){
             double v=output[i][j];
             if(live[i][j])printf(" %8.3f",max(-999.,v));else printf("       --");
             if(v>=-.001)opened[j]++;
         }
         puts("");
     }
-    for(int j=0;j<M;j++)printf("Precursor %d open %d/102\n",first+j,opened[j]);
+    for(int j=0;j<cnt;j++)printf("Precursor %d open %d/%d\n",first+j,opened[j],portal?(j?5:16):102);
 }
 }
 int main(int argc,char**argv){
-    assert(argc==4);
+    if(argc==5&&string(argv[4])=="portal")window::portal=true;
+    else assert(argc==4);
     init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();lip::start=middle::cell(284);
     window::setup(argv[2]);window::run(argv[3]);
 }

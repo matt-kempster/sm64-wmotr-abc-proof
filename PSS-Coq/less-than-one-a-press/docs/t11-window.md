@@ -54,6 +54,20 @@ For 98 or later the only cases left by the earlier summary have rebound 130 or 1
 
 These are external finite checks. [RailPrice](../proofs/RailPrice.v) proves a local interpolation rule. It does not verify these numerical tables, collision certificates or the full game execution. A minimum across unrestricted turns is still open.
 
+## Can a tunnel collision rescue a slower arrival?
+
+**At +266.75 incoming or below, none of the remaining corner timings survives.** The [last-contact check](t11-clock-last.md) shows that the approach to quarter 85 or 86 has no wall correction. At that cutoff the [speed table](../instrumentation/fast-reset/t11-clock-clear266.75.txt) grants the two precursors at most +250.0001 and +261.23922 respectively. The first figure includes the conservative 250 allowance for lower speeds. The [travel check](../instrumentation/fast-reset/t11-window-portal.txt) leaves 0 of 16 timings for 85 and 0 of 5 for 86. The first unresolved binary32 incoming value is **+266.750030517578125**. This is a necessary condition. It does not say that any flight succeeds there.
+
+The improvement comes from checking **where** Mario could use wall 770. That wall pushes west inside the tunnel. Counting the push toward getting into the opening gives him too much help.
+
+Use W = −X. For each possible last crossing of Z −1824 on quarters 112 through 116, the [geometry check](../instrumentation/fast-reset/t11_portal.cpp) tracks possible probes before and on the crossing. For all other crossing times the older inequality suffices. The quarter after the corner must advance more than 49.99 downhill, so the speed on movement 22 exceeds 235. With up to seven steering updates left, every raw step through this crossing still moves west and downhill. The [mesh results](../instrumentation/fast-reset/t11-portal.txt) check each possible wall direction, using the speed loss limit of 2.86 per update to keep Mario clear of lower rails.
+
+* **On the crossing itself**, Mario must already have W at least 5845 before corrections. Otherwise his only chance of a positive W push is 758 or 770. That requires W at least 5795 and Z above −1778.1. The preceding quarter is below −1824 and raw travel is under 70. In that narrow strip the upper probe must also hit 768 and send Z to −1828. No other push there can increase Z. This contradicts the crossing.
+* **If he contacts 758 or 770 earlier**, he must return from Z above −1778.1 to below −1824 by the quarter before the crossing. Raw travel only increases Z. Every push that decreases Z in the remaining strip is straight uphill. Even with two units of rounding allowance this costs more than 43 of the 116 units, leaving at most 73 to use freely.
+* **With neither earlier contact**, any push before the crossing that helps westward travel has west and absolute downhill components at most 0.86684 and 0.49860 of its length. The tunnel and rebound calculations still allow a push on the crossing toward a later goal.
+
+For nonnegative west weight through the opening and nonnegative Z weight just afterward, the new test takes the larger of the two earlier-contact allowances. It measures west travel up to the uncorrected crossing point, then gives the crossing probes the later west weight. The Z weight on the crossing is nonnegative, so the crossing probes cannot improve the Z contribution. The other weight choices retain the older, more generous allowance. The geometry and finite travel calculations are external to Rocq.
+
 ## Reproduce
 
 From the PSS project with the [static data](rail-all.md#reproduce-the-result) in Ubuntu, regenerate the intermediate speed tables locally. The second test reuses the earlier exclusions in `t11-price.txt`.
@@ -74,6 +88,13 @@ do
     ./t11_window "$f/t11-waiting.csv" "../seam$c.txt" "$f/t11-price.txt" > "../window$c.txt"
 done
 for name in quarter85 window window266
+do
+    diff -u --strip-trailing-cr "$f/t11-$name.txt" "../$name.txt"
+done
+g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -I. -I"$f" "$f/t11_portal.cpp" -o t11_portal
+./t11_portal > ../portal.txt
+./t11_window "$f/t11-waiting.csv" "$f/t11-clock-clear266.75.txt" "$f/t11-price.txt" portal > ../window-portal.txt
+for name in portal window-portal
 do
     diff -u --strip-trailing-cr "$f/t11-$name.txt" "../$name.txt"
 done
