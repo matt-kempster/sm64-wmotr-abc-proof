@@ -1177,6 +1177,26 @@
       "rail1033",
       "Jules",
       "I’d put two labels on the map. The pillars at the upper arch come before nim’s T11. The small flat-topped pillar at the lower tunnel comes after it. Triangle 1393 is on top. Mario slips past its side. The proposed first reset gets Mario off 1510 at T11. The second takes him off 1033. We start our calculation just before that second takeoff, so he could also get there some other way. That +268.899719 is his speed on 1033. By the time he slips behind the pillar he’s been flying for 21 movements."
+    ],
+    [
+      "rail1033",
+      "Kit",
+      "At 3714, the run from floor 982 has more than +272 speed. There’s a catch in the replay. Mario’s feet are already below the rail. Center the stick and he hits the front of the striped pillar on 3738. Press Z and he’s on top of 1033 by 3730, at zero speed. Five JP replays agree with the simulator on 9,552 movements, including the shared opening each time. The level menu started these checks. We compared the available window records separately."
+    ],
+    [
+      "rail1033",
+      "Pip",
+      "Pause on 555 in the launch run. See +100.061? Look at the other two numbers. Facing and slide yaw both read −23383. The finish wants −13863 and −14480, and the stick that works there assumes a different camera. Advance once. He’s already in the air over 1511. If you want to fix the approach, wind back."
+    ],
+    [
+      "rail1033",
+      "Jules",
+      "Does every route need this rail? The second reset in the T11 plan takes off here. Joining directly skips the first reset and still needs this takeoff. Rory’s guardrail route and the return for an exposed star can use different launches. Even on this rail, checking a small patch at one facing leaves the rest of the triangle open."
+    ],
+    [
+      "rail1033",
+      "Scout",
+      "I’d race the slower line against the easy input. At +268.195435, centering the stick at the end misses by 0.636. Push in one of four directions and Mario can get in. Which direction? That depends on the camera. A second line at +268.207825 takes a centered stick. I’d keep both until we see what a run from the window does to the camera earlier in the flight."
     ]
   ],
   "proofs": [
@@ -1530,7 +1550,7 @@
         "box",
         "star"
       ],
-      "The supplied T11 flight collects the star. In the calculator, Mario can also start on rail 1033 at +268.89971923828125 and turn +3034 toward the corner of the pillar. We still need a controller arrival facing −13863 with the first grounded slide available."
+      "The assisted T11 flight collects the star. The second reset takes off from rail 1033. A direct approach could join there. The calculator now accepts 32,832 positions at +268.25 with the right movement and camera. The controller runs reach the rail at much lower speeds."
     ],
     [
       "Three braking corners",

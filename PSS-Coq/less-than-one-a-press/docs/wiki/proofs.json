@@ -1736,18 +1736,36 @@
     "author": "Tess",
     "title": "Why can’t Mario take the speed of a straight run into a sharp turn?",
     "claim": "Suppose the map says Mario can travel 265 units straight ahead or turn hard to reach the other side of the road. If the turn costs speed, giving him all 265 in the new direction is too generous. We have to keep track of what the turn costs him on the following movement too.",
-    "scope": "Within a narrow range of directions the calculation bounds Mario’s remaining travel by a straight line on a speed graph. Rocq checks when comparing two lines at both ends of a speed interval suffices for the whole interval. The calculator uses that rule with wall and timing checks. It requires at least +265.050811767578125 before the slide across all turns, or +265.279296875 for the rebound on quarter 133 with 25 movements left and 16 before freefall.",
-    "open": "The slower of those numbers comes from the west of pillar 1393. If Mario gets there from the east and crosses back to the west, a late bounce requires over +269.65 measured after the ground slide. Nobody has produced a flight at the lower limit. The calculation allows one ordinary bounce, up to 116 units of wall pushes through it, none later and the early pickup. Rocq hasn’t verified the tables themselves.",
+    "scope": "Within a narrow range of directions the calculation bounds Mario’s remaining travel by a straight line on a speed graph. Rocq checks when comparing two lines at both ends of a speed interval suffices for the whole interval. The first calculation gave +265.050811767578125 before the slide across all turns. The tighter western check now gives +267.399444580078125 for that side.",
+    "open": "When a westward trip is near the limit, the wall has to push in a useful direction. In one early crossing, each unit Mario gets from the wall can add at most 0.499 downhill. Multiply 116 by 0.499. He gets at most 57.884, and it can be a lot less. The calculator handles the geometry and timings. The complete search is outside the Rocq result.",
     "spots": ["rail1033", "box", "star"],
-    "refs": ["docs/t11-price.md", "docs/t11-clock.md", "docs/t11-east.md", "docs/t11-late.md", "proofs/RailPrice.v", "instrumentation/fast-reset/t11-price265.txt"]
+    "refs": ["docs/t11-west.md", "docs/t11-price.md", "docs/t11-clock.md", "docs/t11-east.md", "docs/t11-late.md", "proofs/RailPrice.v", "instrumentation/fast-reset/t11-price265.txt"]
   },
   {
     "author": "Tess",
     "title": "How much slower could the corner cut be?",
-    "claim": "Try subtracting +268.812896728515625 from +268.89971923828125. The difference is just 0.086822509765625. At this speed the game stores 2,845 separate steps in that gap. One step can decide which side of a wall Mario reaches.",
-    "scope": "The smaller value is the first speed left open for reaching the corner on air quarter 84 and cutting through on quarter 85. The larger value works from a particular corner of the 1033 patch, with quarter 84 just short of the tip. Both speeds describe Mario immediately before his ground slide. The calculator checks whole ranges of turns and stick magnitudes for the lower limit.",
+    "claim": "Subtract +268.83251953125 from +268.840576171875. That little gap of 0.008056640625 still fits 264 steps in the way the game stores speed. Moving the cut one quarter later saved considerably more.",
+    "scope": "The smaller number is the first speed left open for reaching the corner on air quarter 84 and cutting through on 85. The larger number works from a point on rail 1033. Both are measured before the grounded slide. The later cut lets Mario stay in front through 85 and slip behind on 86.",
     "open": "Falling short of an exclusion means we still have to check the rest of the trip. And if Mario approaches the tip later or passes on the other side, this narrow range needn’t apply.",
     "spots": ["rail1033", "box", "star"],
-    "refs": ["docs/t11-clock-focus.md", "docs/t11-clock.md", "docs/t11-east.md", "instrumentation/fast-reset/t11-clock-focus.txt", "instrumentation/fast-reset/t11-clock-unit.txt", "instrumentation/fast-reset/t11-clock-scan.txt"]
+    "refs": ["docs/t11-clock-tight.md", "docs/t11-clock-access.md", "docs/t11-clock-focus.md", "docs/t11-clock.md", "docs/t11-east.md", "instrumentation/fast-reset/t11-clock-focus.txt", "instrumentation/fast-reset/t11-clock-unit.txt", "instrumentation/fast-reset/t11-clock-scan.txt"]
+  },
+  {
+    "author": "Tess",
+    "title": "How much of 1033 works at more than one speed?",
+    "claim": "Try a rectangle with 277 choices for X and 16 for Z. That gives 4,432 points at one height. Now keep that rectangle fixed and run the same steering plan at each of 100 consecutive speeds. All 443,200 combinations pass the pickup test.",
+    "scope": "The speed range runs from +268.246978759765625 to +268.25. Add the smaller patches outside the rectangle and there are 7,845 points that work at every one of those speeds. At +268.25 alone a larger rectangle gives 32,832 good positions. Mario must arrive at Y −2348.819091796875 in a fresh grounded butt slide with the right speed, heading and stored slide direction. The raw sticks use camera angles from another run.",
+    "open": "These counts describe the finish. A player still has to reach one of those points at the right instant. The closest grounded visit in the recorded approaches is about 39 horizontal units away. Its speed is +100.061.",
+    "spots": ["rail1033", "box", "star"],
+    "refs": ["docs/t11-clock-cover.md", "docs/t11-window.md", "docs/t11-rails-jp.md", "instrumentation/fast-reset/t11-clock-cover.csv", "instrumentation/fast-reset/t11-clock-sweep.csv"]
+  },
+  {
+    "author": "Jules",
+    "title": "What does +266.75 rule out?",
+    "claim": "Give Mario +266.75 on the little patch of 1033 before his first grounded slide movement. He can’t take the western line. That side alone needs at least +267.399444580078125. On the east the useful trick is slipping behind the tip of the pillar. A push before the cut spoils the approach. Keeping the speed and angle he has left for the tunnel rules out all 16 timings at quarter 85 and all five at quarter 86.",
+    "scope": "The resulting lower limit is strict. At the other end we have a calculated finish at +268.1954345703125. It helps only if Mario can spend his first grounded slide movement there. We fixed the initial facing at −13863 and the stored direction at −14480, allowed all ground turns, one rebound and 116 units of wall correction through impact. Afterward we allowed no push. The raw inputs borrow the camera through movement 58.",
+    "open": "There are still 47,363 smaller speeds between the limits. Already at +266.8125 seven timings pass the travel check for quarter 85. None has shown a pickup at that speed. A controller run has the separate job of delivering this particular arrival. Moving the takeoff or changing the pickup timing also changes which limits apply.",
+    "spots": ["rail1033", "box", "star"],
+    "refs": ["docs/t11-west.md", "docs/t11-window.md", "docs/t11-clock-last.md", "docs/t11-clock-edge.md", "docs/t11-rails-jp.md"]
   }
 ]

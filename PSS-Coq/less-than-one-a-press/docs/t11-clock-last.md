@@ -35,6 +35,7 @@ For each intermediate facing bin, the cost of turning from the allowed launch ra
 | [+268.25](../instrumentation/fast-reset/t11-clock-clear268.25.txt) | 264.198121 | 262.435529 |
 | [+267.5](../instrumentation/fast-reset/t11-clock-clear267.5.txt) | 263.132589 | 261.970811 |
 | [+266.875](../instrumentation/fast-reset/t11-clock-clear266.875.txt) | 261.100141 | 261.453515 |
+| [+266.8125](../instrumentation/fast-reset/t11-clock-clear266.8125.txt) | 260.401351 | 261.394797 |
 | [+266.75](../instrumentation/fast-reset/t11-clock-clear266.75.txt) | 250.000100 | 261.239213 |
 | [+266.625](../instrumentation/fast-reset/t11-clock-clear266.625.txt) | 250.000100 | 261.130183 |
 
@@ -52,7 +53,7 @@ do
 done
 (cd build/t11-static && ./t11-clock-last) > build/t11-clock-last.txt
 diff -u --strip-trailing-cr "$f/t11-clock-last.txt" build/t11-clock-last.txt
-for v in 268.25 267.5 266.875 266.75 266.625
+for v in 268.25 267.5 266.875 266.8125 266.75 266.625
 do
     (cd build/t11-static && ./t11-clock-clear ../../instrumentation/fast-reset/t11-waiting.csv "$v") > "build/t11-clock-clear$v.txt"
     diff -u --strip-trailing-cr "$f/t11-clock-clear$v.txt" "build/t11-clock-clear$v.txt"

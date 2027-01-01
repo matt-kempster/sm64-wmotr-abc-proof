@@ -58,6 +58,8 @@ These are external finite checks. [RailPrice](../proofs/RailPrice.v) proves a lo
 
 **At +266.75 incoming or below, none of the remaining corner timings survives.** The [last-contact check](t11-clock-last.md) shows that the approach to quarter 85 or 86 has no wall correction. At that cutoff the [speed table](../instrumentation/fast-reset/t11-clock-clear266.75.txt) grants the two precursors at most +250.0001 and +261.23922 respectively. The first figure includes the conservative 250 allowance for lower speeds. The [travel check](../instrumentation/fast-reset/t11-window-portal.txt) leaves 0 of 16 timings for 85 and 0 of 5 for 86. The first unresolved binary32 incoming value is **+266.750030517578125**. This is a necessary condition. It does not say that any flight succeeds there.
 
+Raising the comparison to **+266.8125** leaves [seven timing rows open](../instrumentation/fast-reset/t11-window-portal266.8125.txt). These are all precursor 85 with a rebound on quarter 133 and 14 through 18 more sliding movements, or quarter 134 and 15 or 16 more sliding movements. Each needs 25 total movements after the rebound. The [prefix](../instrumentation/fast-reset/t11-clock-clear266.8125.txt) now allows +260.40136 at 85. No trajectory at this speed is established.
+
 The improvement comes from checking **where** Mario could use wall 770. That wall pushes west inside the tunnel. Counting the push toward getting into the opening gives him too much help.
 
 Use W = −X. For each possible last crossing of Z −1824 on quarters 112 through 116, the [geometry check](../instrumentation/fast-reset/t11_portal.cpp) tracks possible probes before and on the crossing. For all other crossing times the older inequality suffices. The quarter after the corner must advance more than 49.99 downhill, so the speed on movement 22 exceeds 235. With up to seven steering updates left, every raw step through this crossing still moves west and downhill. The [mesh results](../instrumentation/fast-reset/t11-portal.txt) check each possible wall direction, using the speed loss limit of 2.86 per update to keep Mario clear of lower rails.
@@ -94,7 +96,8 @@ done
 g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -I. -I"$f" "$f/t11_portal.cpp" -o t11_portal
 ./t11_portal > ../portal.txt
 ./t11_window "$f/t11-waiting.csv" "$f/t11-clock-clear266.75.txt" "$f/t11-price.txt" portal > ../window-portal.txt
-for name in portal window-portal
+./t11_window "$f/t11-waiting.csv" "$f/t11-clock-clear266.8125.txt" "$f/t11-price.txt" portal > ../window-portal266.8125.txt
+for name in portal window-portal window-portal266.8125
 do
     diff -u --strip-trailing-cr "$f/t11-$name.txt" "../$name.txt"
 done
