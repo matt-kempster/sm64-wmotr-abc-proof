@@ -6,11 +6,12 @@
 (*              of EXC; the functions of POS are called by name only (pos_called)                                              *)
 (*   scripts_ok, tables_ok   what the 8 read: a script's words, and the `model' fields of five tables' structs, never stored    *)
 (*   writers    who stores sharedChild, children, prevObj and a graph node's fields in RUN                                     *)
-(* LOADED is read off levels/scripts.c, which is not generated.  No level reloads an id of the main script, so an entry there   *)
+(*   level_ok   the slots filled at level load: the level script's object commands and Mario's, the macro list               *)
+(* LEVEL is read off levels/scripts.c, which is not generated.  No level reloads an id of the main script, so an entry there   *)
 (* never names a later level's freed pool.                                                                                     *)
 From Coq Require Import ZArith Lia List Bool String.
 From compcert Require Import Coqlib Maps Integers Values AST Ctypes Clight Clightdefs.
-From SM64.Generated Require object_list_processor behavior_data behavior_actions behavior_script spawn_object mario object_helpers graph_node.
+From SM64.Generated Require object_list_processor behavior_data behavior_actions behavior_script spawn_object mario object_helpers graph_node wmotr_script wmotr_level_data macro_special_objects.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require ObjTable ObjWorld ObjCensus ObjLists ParticleBits BhvVM BehaviorScripts DryProbe.
 Import ListNotations.
@@ -18,8 +19,12 @@ Local Open Scope Z_scope.
 Module PB := ParticleBits.
 Module OW := ObjWorld.
 (* the ids level_main_scripts_entry and script_func_global_1, _3, _18 load (levels/scripts.c), and 0, never loaded *)
-Definition LOADED : list Z := [0; 1; 84; 86; 87; 100; 101; 102; 103; 104; 116; 117; 118; 119; 120; 121; 122; 124; 127; 128; 129; 130; 131; 132; 133; 134; 135; 136; 137; 138; 139; 140; 142; 143; 144; 145; 148; 149; 150;
+Definition LEVEL : list Z := [0; 1; 84; 86; 87; 100; 101; 102; 103; 104; 116; 117; 118; 119; 120; 121; 122; 124; 127; 128; 129; 130; 131; 132; 133; 134; 135; 136; 137; 138; 139; 140; 142; 143; 144; 145; 148; 149; 150;
   156; 158; 159; 160; 161; 162; 163; 164; 165; 166; 167; 168; 170; 180; 185; 186; 187; 188; 190; 192; 194; 195; 200; 201; 202; 203; 204; 205; 206; 207; 212; 215; 216; 217; 218; 219; 220; 223; 224; 225].
+(* those of them some slot of WMotR can have: 223 (chuckya, whose node calls geo_update_held_mario_pos) is not one.  204 is bhv_celebration_star_init's, which never runs (dead_writers) *)
+Definition LOADED : list Z := [0; 1; 116; 117; 118; 121; 122; 127; 128; 129; 130; 131; 132; 134; 135; 136; 137; 138; 139; 142; 143; 144; 148; 149; 150; 158; 159; 160; 161; 162; 163; 164; 165; 166; 167; 168; 185; 190; 195; 201; 204; 212; 215; 219].
+Lemma loaded_level : forallb (fun z => existsb (Z.eqb z) LEVEL) LOADED = true /\ existsb (Z.eqb 223) LEVEL = true /\ existsb (Z.eqb 223) LOADED = false.
+Proof. vm_compute. auto. Qed.
 Definition loadedb (z : Z) : bool := existsb (Z.eqb z) LOADED.
 (* the functions that take a model id, and where *)
 Definition POS : list (ident * nat) := map (fun p => (ident_of_string (fst p), snd p)) [
@@ -123,4 +128,18 @@ Lemma dead_writers : filter (fun x => existsb (fun d => match d with Init_int32 
 Proof. vm_compute. repeat split; reflexivity. Qed.
 Lemma model_setters : map nam (filter inr (PB.names (fun s => match s with Scall _ (Evar g _) _ => Pos.eqb g (ident_of_string "cur_obj_set_model") | _ => false end)))
   = ["bhv_spawned_star_init"; "bhv_yellow_coin_init"; "bhv_coin_formation_spawn_loop"; "jumping_box_free_update"; "bhv_jumping_box_loop"; "exclamation_box_act_1"]%string.
+Proof. vm_compute. reflexivity. Qed.
+
+(* ---- the level's own objects: its script's object commands (0x24, the model the first word's low byte), its macro list ---- *)
+Definition w32 (l : list init_data) : list Z := flat_map (fun i => match i with Init_int32 w => [Int.unsigned w] | _ => [] end) l.
+Definition lvl_ids : list Z := flat_map (fun v => flat_map (fun w => if w / 65536 =? 9240 then [w mod 256] else []) (w32 (gvar_init v)))
+  [wmotr_script.v_script_func_local_1; wmotr_script.v_script_func_local_2; wmotr_script.v_level_wmotr_entry].
+(* his: 0x25, the next word's low byte *)
+Fixpoint mario_ids (l : list init_data) : list Z := match l with Init_int32 w :: r => (if Int.unsigned w / 16777216 =? 37 then match r with Init_int32 z :: _ => [Int.unsigned z mod 256] | _ => [-1] end else []) ++ mario_ids r | _ :: r => mario_ids r | [] => [] end.
+Fixpoint presets (n : nat) (l : list init_data) : list Z := match n, l with
+  | S n, Init_int16 w :: r => let p := Int.unsigned w mod 512 in if p <=? 30 then [] else (p - 31) :: presets n (skipn 4 r) | _, _ => [-1] end.
+Definition macro_ids : list Z := map (fun p => match nth_error (gvar_init macro_special_objects.v_sMacroObjectPresets) (Z.to_nat (3 * p + 1)) with
+  | Some (Init_int16 z) => Int.unsigned z | _ => -1 end) (presets 200 (gvar_init wmotr_level_data.v_wmotr_seg7_macro_objs)).
+(* the collision data's one special object is preset 0 (WMotRLevel.terrain_tail) *)
+Lemma level_ok : (List.length lvl_ids, mario_ids (gvar_init wmotr_script.v_level_wmotr_entry), List.length macro_ids, forallb loadedb (lvl_ids ++ macro_ids)) = (8%nat, [1], 26%nat, true).
 Proof. vm_compute. reflexivity. Qed.
