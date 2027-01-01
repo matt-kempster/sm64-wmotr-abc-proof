@@ -144,12 +144,12 @@ Per kind of writer, for `SG`:
    has `SG`'s first three clauses (`SGL`), bytes 20-23 of every slot are in `DFX`, a model argument has kind `KMat` (a constant of the list; a body with a
    model parameter is checked once per id, `exps`), and the spawn leaf is proved in `spawn_wr`. `SgWalk` runs both layers of `OtherTab` with it on
    (`nat_sg`; `cur_obj_set_model` is a leaf). `cur_obj_spawn_particles` takes its model from
-   byte 2 of a `SpawnParticlesInfo`: `PartInfo.csp_w` is its body for any struct whose byte 2 is a loaded id and stays; `PartInfo.info_sg` its four callers on
-   `sGlobalMistParticles`, `sSandParticles`, `sSnowParticles`, from `INFO_OK` (those three bytes, which the walk's relation keeps). **Not covered:**
-   `apply_drag_to_value`'s two callers (own-slot bodies: `SlotGfx.sg_self`) and the callers of `spawn_mist_particles_variable`. That one writes `sMistParticles`
-   (not its model byte), so `LinkWalk.al4` allows the whole struct and the relation says nothing of it. A full table does not help: an id WMotR does not load
-   can still hold an earlier level's freed node. Cheapest design: take the struct out of `al4`, list its cells but byte 2 in `LinkWalk.xcs` (as
-   `gMarioStates`' lives), and prove `spawn_mist_particles_variable` as a leaf; `csp_w` then applies. It rebuilds all of `LinkWalk`'s dependents.
+   byte 2 of a `SpawnParticlesInfo`: `PartInfo.csp_w` is its body for any struct whose byte 2 is a loaded id and stays; `PartInfo.info_sg` the callers in
+   its list `gl` (each checked over those before it), from `INFO_OK` (the model bytes of `sGlobalMistParticles`, `sSandParticles`, `sSnowParticles`,
+   `sMistParticles`; true at the start: `PartInfo.info_init`; kept by the walk's relation). `spawn_mist_particles_variable` writes `sMistParticles` but for that
+   byte (`LinkWalk.mst`, `al4s`). **Not covered:** `apply_drag_to_value`'s two callers (own-slot bodies, for `SlotGfx.sg_self`; not checked), and
+   `bhv_hidden_red_coin_star_loop` (`StarNat`), which also spawns a star. A full table does not help: an id WMotR does not load can still hold an earlier
+   level's freed node.
 3. The spawn itself: `SpawnSg.origin_sg`, all of `SG`, for every slot, from a loaded model id.
 4. Mario's turn: `MarioSg.ema_sg` takes `SG` through `execute_mario_action`, from his own slot's bytes 16, 20 and 108 (`FfKeepCheck.own_cells` lacks them) and the
    table kept (`MarioFoot.mf_ids` lacks it, and `INFO_OK`'s structs). The particle spawns after it: `PartSg.part_sg`, one row. Left: to run

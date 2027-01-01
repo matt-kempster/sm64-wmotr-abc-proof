@@ -3,13 +3,14 @@
 (*   INFO_OK    the clause: what those bytes hold; info_keep: SpawnWalk's relation keeps it                                              *)
 (*   csp_w      the body, for any info whose model byte is a loaded id that the walk's relation keeps                                    *)
 (*   info_sg    gl, the bodies that call it on such an info, or call one of these; sMistParticles is written but for that byte (LinkWalk.mst) *)
+(*   info_init  INFO_OK in the program's initial memory                                                                                    *)
 From Coq Require Import ZArith List Lia Bool String.
-From compcert Require Import Coqlib Maps AST Integers Values Events Memory Globalenvs Ctypes Ctypesdefs Cop Clight ClightBigstep.
+From compcert Require Import Coqlib Maps AST Integers Values Events Memory Globalenvs Ctypes Ctypesdefs Cop Clight ClightBigstep Linking.
 From SM64.Generated Require object_list_processor area object_helpers behavior_actions.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn TabDef LinkWalk SpawnWalk SpawnHold.
 From SM64.Proofs Require SpawnNv MathGeomGated.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop RenderAnim WpKit.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop RenderAnim WpKit Tabs.
 From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds SlotGfx PrevNull SgWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -307,3 +308,30 @@ Section PI.
     exact (SW.sg_of lp pool Hp m' (SW.won_sgl _ _ _ _ _ _ _ _ _ _ _ m' I') (SW.prev_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q L9 L4 [] m m' I R MQ (SX.sg_prv G m S0))).
   Qed.
 End PI.
+
+(* ---- 4. the start: what the initializers put there ---- *)
+Definition ivar (c : ident * Z) : bool :=
+  match (prog_defmap BA.prog) ! (fst c) with
+  | Some (Gvar v) => negb (gvar_volatile v) && Nat.ltb 1 (List.length (gvar_init v)) && existsb (fun d => match d with (2, Init_int8 n) => Int.eq (Int.zero_ext 8 n) (Int.repr (snd c)) | _ => false end) (Tabs.cells 0 (gvar_init v))
+  | _ => false
+  end.
+Lemma infos_ivar : forallb ivar infos = true.
+Proof. vm_compute. reflexivity. Qed.
+Section INIT.
+Variable lp : Clight.program.
+Hypothesis H12 : linked12 lp.
+Theorem info_init : forall m0, Genv.init_mem lp = Some m0 -> INFO_OK lp m0.
+Proof.
+  intros m0 Hi g z b Ig Hs. pose proof (proj1 (forallb_forall _ _) infos_ivar _ Ig) as C. unfold ivar in C. cbn [fst snd] in C.
+  destruct ((prog_defmap BA.prog) ! g) as [[fd | v] |] eqn:Hd; try discriminate C. apply andb_prop in C as (C & Cx). apply andb_prop in C as (Cv & Cl). apply negb_true_iff in Cv. apply Nat.ltb_lt in Cl.
+  pose proof (linked12_LO_beh lp H12) as LO. Local Transparent Linker_program. unfold linkorder, Linker_program, linkorder_program in LO. destruct LO as (LOast & _).
+  destruct (prog_defmap_linkorder _ _ _ _ LOast Hd) as (gd' & Hgd' & Hlo). inversion Hlo as [| v1 v2 Lv]; subst; clear Hlo.
+  apply Genv.find_def_symbol in Hgd' as (b' & Hfs & Hfd). change (Genv.find_symbol (Genv.globalenv lp) g = Some b) in Hs. rewrite Hs in Hfs. injection Hfs as <-.
+  assert (GI : Genv.globals_initialized (Genv.globalenv lp) (Genv.globalenv lp) m0) by (apply Genv.init_mem_characterization_gen; exact Hi).
+  specialize (GI b _ Hfd). cbv beta iota in GI. destruct GI as (_ & _ & Hli & _).
+  inversion Lv as [info1 info2 i1 i2 ro vo Lt Li]; subst. cbn [gvar_init gvar_volatile] in *. specialize (Hli Cv).
+  assert (E : i2 = i1) by (inversion Li; subst; cbn [List.length] in Cl; [ reflexivity | lia | lia ]). subst i2.
+  apply existsb_exists in Cx as ((k & d) & Ic & Ed). destruct k as [| [p | [p | p |] |] | p]; try discriminate Ed. destruct d as [n | | | | | | |]; try discriminate Ed.
+  apply Int.same_if_eq in Ed. pose proof (Tabs.lsi_cell (lp_ge lp) m0 b _ 0 _ _ Hli Ic) as L. cbn [Tabs.cell_val] in L. rewrite Ed in L. exact L.
+Qed.
+End INIT.
