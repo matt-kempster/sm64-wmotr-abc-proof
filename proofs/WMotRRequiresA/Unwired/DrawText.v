@@ -377,7 +377,6 @@ Section TXT.
     Qed.
 
     (* ---- print_text_fmt_int ---- *)
-    Definition STRF : list ident := [hud.___stringlit_3; hud.___stringlit_8; hud.___stringlit_9].
     Definition VP (b : block) (_ : Z) : Prop := Mem.valid_block mi b.
     Lemma strf_lit : forall g, In g STRF -> exists l r, In (g, map Int.repr l) LIT /\ In (l, r) PW.
     Proof.

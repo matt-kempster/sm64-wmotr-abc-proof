@@ -3,7 +3,7 @@
 (* docs/drawing-plan.md) -- DrawWalk's table for the HUD, the text glyphs    *)
 (* and the frame ends.                                                       *)
 (* ======================================================================= *)
-From Coq Require Import ZArith Lia List Bool.
+From Coq Require Import String ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require hud print ingame_menu game_init memory.
@@ -13,17 +13,24 @@ Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
 
+(* written by the SP callees that have no C here: exec_display_list, profiler_log_thread5_time, osViSwapBuffer (through __osViNext) *)
+Definition XG : list ident := Eval vm_compute in map ident_of_string ["sCurrentDisplaySPTask"; "sNextDisplaySPTask"; "gIntrMesgQueue"; "gIntrMesgBuf"; "gProfilerFrameData"; "gCurrentFrameIndex1"; "sViContexts"]%string.
 Definition WP : list ident := [game_init._gGfxPools].
 Definition WG : list ident := [
   game_init._gGfxPools; hud._sPowerMeterHUD; hud._sPowerMeterStoredHealth; hud._sPowerMeterVisibleTimer;
   game_init._sRenderedFramebuffer; game_init._sRenderingFramebuffer; game_init._gGlobalTimer;
-  game_init._gMainReceivedMesg; game_init._gGameVblankQueue; game_init._gGfxVblankQueue].
+  game_init._gMainReceivedMesg; game_init._gGameVblankQueue; game_init._gGfxVblankQueue] ++ XG.
 Definition PG : list ident := [game_init._gDisplayListHead; game_init._gGfxPoolEnd; game_init._gGfxPool; game_init._gGfxSPTask].
 Definition NG : list ident := [game_init._gGoddardVblankCallback].
 Definition STR : list ident := [hud.___stringlit_1; hud.___stringlit_2; hud.___stringlit_3; hud.___stringlit_4; hud.___stringlit_5;
   hud.___stringlit_6; hud.___stringlit_7; hud.___stringlit_8; hud.___stringlit_9].
+(* what the HUD passes to print_text_fmt_int *)
+Definition STRF : list ident := [hud.___stringlit_3; hud.___stringlit_8; hud.___stringlit_9].
+(* walked by hand (DrawText) *)
+Definition HP : list (ident * list acls) := [
+  (print._print_text, [Any; Any; At STR]); (print._print_text_fmt_int, [Any; Any; At STRF; Any])].
+(* no body in generated/ *)
 Definition SP : list (ident * list acls) := [
-  (print._print_text, [Any; Any; At STR]); (print._print_text_fmt_int, [Any; Any; At STR; Any]);
   (print._guOrtho, [Good; Any; Any; Any; Any; Any; Any; Any]); (ingame_menu._guTranslate, [Good; Any; Any; Any]);
   (ingame_menu._guRotate, [Good; Any; Any; Any; Any]);
   (game_init._osRecvMesg, [At [game_init._gGameVblankQueue; game_init._gGfxVblankQueue]; At [game_init._gMainReceivedMesg]; Any]);
@@ -71,7 +78,7 @@ Definition T : tab := [
   (ingame_menu._create_dl_rotation_matrix, r0 ingame_menu.f_create_dl_rotation_matrix);
   (ingame_menu._create_dl_translation_matrix, r0 ingame_menu.f_create_dl_translation_matrix);
   (ingame_menu._render_hud_cannon_reticle, r0 ingame_menu.f_render_hud_cannon_reticle)].
-Lemma T_bad : tab_bad WG PG NG SP T = [].
+Lemma T_bad : tab_bad WG PG NG (HP ++ SP) T = [].
 Proof. vm_compute. reflexivity. Qed.
-Lemma T_chk : tab_chk WG PG NG SP T = true.
+Lemma T_chk : tab_chk WG PG NG (HP ++ SP) T = true.
 Proof. vm_compute. reflexivity. Qed.

@@ -13,7 +13,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require mario level_update object_list_processor camera surface_load platform_displacement buffers.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld HoldRest BuddyGeo PlatformKeep.
-From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawHud.
+From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawHud DrawPool DrawLabels DrawText DrawRender.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
@@ -93,21 +93,42 @@ Section KEEP.
     Proof. intros V. exact (Plt_Ple_trans _ _ _ V (Mem.unchanged_on_nextblock _ _ _ (proj2 HR))). Qed.
   End STEP.
 
-  (* a call of any function of the table, on a program that resolves the table's names *)
-  Theorem draw_call : forall id r b fd m vs t m' v,
-    Off m ->
-    (forall i q, In (i, q) T -> exists bi, Genv.find_symbol ge i = Some bi /\ Genv.find_funct ge (Vptr bi Ptrofs.zero) = Some (Internal (r_f q))) ->
-    (forall x x', Mem.unchanged_on (R lp WG PG m) x x' -> JX x -> JX x') ->
-    (forall fid cs bf fd1 x ws t1 x' w, In (fid, cs) SP -> Genv.find_symbol ge fid = Some bf -> Genv.find_funct ge (Vptr bf Ptrofs.zero) = Some fd1 ->
-       Inv lp WP PG NG m JX x -> Forall2 (acl lp WG m) cs ws -> eval_funcall function_entry2 ge x fd1 ws t1 x' w -> Rel lp WP WG PG NG m SR JX x x') ->
-    In (id, r) T -> Genv.find_symbol ge id = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> Forall2 (acl lp WG m) (row_cl r) vs ->
-    Inv lp WP PG NG m JX m -> eval_funcall function_entry2 ge m fd vs t m' v ->
-    Rel lp WP WG PG NG m SR JX m m' /\ HoldRest.rest_cells lp bm m m' /\ (forall ch z, Mem.load ch m' bm z = Mem.load ch m bm z)
-    /\ (PlatformKeep.plat_still lp m -> PlatformKeep.plat_still lp m').
-  Proof.
-    intros id r b fd m vs t m' v HO Hres Hjx Hsp I S F A HI E.
-    assert (HR : Rel lp WP WG PG NG m SR JX m m').
-    { refine (proj1 (call_ok lp WP WG PG NG SP T m SR JX (o_val _ HO) _ _ _ _ Hjx T_chk Hres Hsp id r b fd m vs t m' v I S F A HI E)); vm_compute; reflexivity. }
-    split; [ exact HR | split; [ exact (draw_rest_cells _ _ HO HR) | split; [ exact (bm_ld _ _ HO HR) | exact (draw_plat_still _ _ HO HR) ] ] ].
-  Qed.
 End KEEP.
+
+(* what the frame calls: the table, and the label functions DrawText and DrawRender do by hand *)
+Definition CL : list (ident * (Clight.function * list acls)) := map (fun p => (fst p, (r_f (snd p), row_cl (snd p)))) T ++ [
+  (print._print_text, (print.f_print_text, [Any; Any; At STR])); (print._print_text_fmt_int, (print.f_print_text_fmt_int, [Any; Any; At STRF; Any]));
+  (print._render_text_labels, (print.f_render_text_labels, []))].
+
+Section CALL.
+  Variable lp : Clight.program.
+  Notation ge := (lp_ge lp).
+  Hypothesis Hcs : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Hypothesis Hcm : forall id co, (prog_comp_env memory.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Hypothesis Hcp : forall id co, (prog_comp_env print.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Hypothesis Hbd : forall g f, In (g, f) (BD ++ map (fun p => (fst p, fst (snd p))) CL) ->
+    exists b, Genv.find_symbol ge g = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f).
+  Hypothesis Hex : forall g, In g own -> exists b, Genv.find_symbol ge g = Some b.
+  Variables (pb bm : block) (pa N : Z).
+  Hypothesis Hr : 0 <= pa /\ 0 <= N /\ pa + 16 + N <= 4294967295.
+  Hypothesis Npa : forall g, In g (own ++ WG ++ PG ++ NG) -> Genv.find_symbol ge g <> Some pb.
+  Variable m0 : mem.
+  Notation SR := (SR lp pb pa N).
+  Notation JX := (JX lp pb pa N).
+  Notation IV := (Inv lp WP PG NG m0 JX).
+  Notation RL := (Rel lp WP WG PG NG m0 SR JX).
+  Hypothesis HO : Off lp SR bm m0.
+  Hypothesis Vp : Mem.valid_block m0 pb.
+  Hypothesis Hsp : forall fid cs b fd m vs t m' v, In (fid, cs) SP -> Genv.find_symbol ge fid = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+    IV m -> Forall2 (acl lp WG m0) cs vs -> eval_funcall function_entry2 ge m fd vs t m' v -> RL m m'.
+
+  Lemma body : forall g f b fd, In (g, f) (BD ++ map (fun p => (fst p, fst (snd p))) CL) -> Genv.find_symbol ge g = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> fd = Internal f.
+  Proof. intros g f b fd I S F. destruct (Hbd _ _ I) as (b' & S' & F'). congruence. Qed.
+  Lemma hand_ok : forall fid cs b fd m vs t m' v, In (fid, cs) HP -> Genv.find_symbol ge fid = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+    IV m -> Forall2 (acl lp WG m0) cs vs -> eval_funcall function_entry2 ge m fd vs t m' v -> RL m m'.
+  Proof.
+    intros fid cs b fd m vs t m' v I S F HI A E.
+    assert (Vg : forall g b, In g own -> Genv.find_symbol ge g = Some b -> Mem.valid_block m b) by (intros g b0 _ Sg; exact (Plt_Ple_trans _ _ _ (o_val _ _ _ _ HO _ _ Sg) (i_nb _ _ _ _ _ _ _ HI))).
+    idtac.
+  Admitted.
+End CALL.
