@@ -1,4 +1,4 @@
-(* GeoShc.v (unwired: SlotGfx.SG through a spawn) -- geo_obj_init leaves its second argument in the slot's sharedChild (byte 20), and *)
+(* GeoShc.v -- geo_obj_init leaves its second argument in the slot's sharedChild (byte 20), and *)
 (* spawn_object_at_origin hands it gLoadedGraphNodes[model] (org_arg).                                                                 *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Values AST Ctypes Cop Clight ClightBigstep Clightdefs Memory Maps Globalenvs.

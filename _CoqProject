@@ -936,8 +936,8 @@ proofs/WMotRRequiresA/Unwired/PrevObj.v
 proofs/WMotRRequiresA/Unwired/ModelIds.v
 proofs/WMotRRequiresA/Unwired/SlotGfxTab.v
 proofs/WMotRRequiresA/Unwired/SlotGfx.v
-proofs/WMotRRequiresA/Unwired/GeoShc.v
-proofs/WMotRRequiresA/Unwired/SpawnShc.v
+proofs/WMotRRequiresA/GeoShc.v
+proofs/WMotRRequiresA/SpawnShc.v
 proofs/WMotRRequiresA/Unwired/SpawnSg.v
 proofs/WMotRRequiresA/Unwired/MarioSg.v
 proofs/WMotRRequiresA/Unwired/SetMdl.v

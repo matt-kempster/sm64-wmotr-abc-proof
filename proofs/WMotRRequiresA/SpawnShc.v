@@ -1,4 +1,4 @@
-(* SpawnShc.v (unwired: SlotGfx.SG through a spawn) -- the slot spawn_object_at_origin returns has, as its sharedChild, the entry *)
+(* SpawnShc.v -- the slot spawn_object_at_origin returns has, as its sharedChild, the entry *)
 (* gLoadedGraphNodes holds for the model id it was given (ModelIds.sites_ok: a loaded one).                                        *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Values AST Ctypes Cop Clight ClightBigstep Clightdefs Memory Maps Globalenvs.
@@ -6,7 +6,7 @@ From SM64.Proofs Require Import SymbolicLinking LinkedTwelve RealFrameLinked.
 From SM64.Proofs Require UpdateCameraBody.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjAlloc ObjCreate ObjMake ObjGeo ObjOrigin.
 From SM64.Proofs.WMotRRequiresA Require ObjSelf RenderAnim ObjLoop GeoFoot.
-From SM64.Proofs.WMotRRequiresA.Unwired Require GeoShc.
+From SM64.Proofs.WMotRRequiresA Require GeoShc.
 From SM64.Generated Require object_list_processor area.
 Import ListNotations.
 Local Open Scope Z_scope.

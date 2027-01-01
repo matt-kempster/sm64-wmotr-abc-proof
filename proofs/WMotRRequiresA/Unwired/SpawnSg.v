@@ -3,8 +3,8 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Values AST Ctypes Clight ClightBigstep Memory Maps Globalenvs.
 From SM64.Proofs Require Import SymbolicLinking LinkedTwelve RealFrameLinked.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjCreate ObjMake ObjOrigin FullPool UnloadObj LsContract AudioInv ObjRing SpawnWalk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds PrevObj SetMdl SpawnShc SlotGfx.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjCreate ObjMake ObjOrigin FullPool UnloadObj LsContract AudioInv ObjRing SpawnWalk SpawnShc.
+From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds PrevObj SetMdl SlotGfx.
 From SM64.Generated Require object_list_processor area object_helpers.
 Import ListNotations.
 Local Open Scope Z_scope.
