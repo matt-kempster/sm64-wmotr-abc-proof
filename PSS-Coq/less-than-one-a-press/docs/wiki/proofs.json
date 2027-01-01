@@ -1533,5 +1533,32 @@
     "open": "The game may pick a different floor at those coordinates. A ledge grab also checks much higher up. We still need to see whether Mario can make that request in the right place.",
     "spots": ["w785", "w783", "charge982"],
     "refs": ["docs/rail-tube.md", "proofs/RailBands.v", "instrumentation/fast-reset/rail_tube.py"]
+  },
+  {
+    "author": "Tess",
+    "title": "How long can Mario fall and still reach the rail?",
+    "claim": "Four quarters make one update. On the left Mario gets at most five full updates to reach out while he’s still over the road. The right gives him three more quarters. Even over a death plane, the limit is 45 quarters on either side.",
+    "scope": "Rocq starts from a nonrail support at Y −3877.9145 or lower. Allow 0.2 extra height over a fall from rest. Give each coordinate 40 cells plus eight per airborne quarter, counting any push from the wall. That puts even the last possible catch within 400 cells of the support.",
+    "open": "A different lift or a bigger wall push could change the clock. And even the earliest catch needs Mario to leave the road in an action that checks for ledges.",
+    "spots": ["w784", "w783", "w785", "charge982"],
+    "refs": ["docs/ledge-flight.md", "proofs/LedgeFlight.v", "docs/ledge-departure.md", "instrumentation/fast-reset/ledge_departure.py"]
+  },
+  {
+    "author": "Jules",
+    "title": "What if the climb ceiling is wrong?",
+    "claim": "Give Mario permission to climb as high as 850 units above the room. Keep each of his last two ground moves within 38 cells along each axis. Even with that head start the calculator needs at least 743.63 units on the west or 735.45 on the east for a nearby drop. Our climbs give him 680.07 and 646.00.",
+    "scope": "The calculator works backward from all eight rail tops. The two earlier supports have to be ordinary road floors at Mario’s feet, with the wall checks still in place. Count up to 424 cells from the last support to his feet at the catch. This part is a geometry calculation.",
+    "open": "Show me a fall that starts without the big drop, or a larger step that gets outside the road. The 67 east windows tell us where a freefall would help. On the recorded inputs Mario keeps sliding.",
+    "spots": ["w784", "w783", "w785"],
+    "refs": ["docs/ledge-cells.md", "docs/ledge-histories.md", "docs/ledge-lead.md", "instrumentation/fast-reset/ledge_cells.py", "instrumentation/fast-reset/ledge_distance.py"]
+  },
+  {
+    "author": "Kit",
+    "title": "One last drop, in the same place",
+    "claim": "The game checks the wall twice before Mario moves. It starts high and then checks low. With 850 units of climb allowed, 62,620 possible supports left a single pair after both checks. Mario ended in the same floor cell. The road still qualified there, so the lower floor could not take over.",
+    "scope": "This calculation follows the check at the start of the update. It keeps the same static floor list and Mario’s height at his last support. Each of the two moves can shift either coordinate by 50 cells. The grab must be within 412 cells per axis of the last support.",
+    "open": "On the next moving quarter the wall order reverses. Under the lower road ceiling and a 50-cell limit after wall pushes, the first possible drops in the calculator need an intended move reaching 40 cells on the west or 42 on the east along at least one axis. No controller path has connected one to a grab.",
+    "spots": ["w784", "w785", "w783"],
+    "refs": ["docs/ledge-flight.md", "docs/ledge-cells.md", "instrumentation/fast-reset/ledge_poll.py", "instrumentation/fast-reset/ledge_move.py"]
   }
 ]

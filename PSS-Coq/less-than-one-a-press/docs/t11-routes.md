@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Working backward from eight charging rails](ledge-flight.md).** The previous two supports and wall corrections matter more than the last stick. The calculator rejects ordinary drops up to 38 cells per axis from either record. Rocq separately limits the time available for an ordinary fall to reach the lip. Three east approaches still fit an earlier freefall geometrically. Replaying their first sticks keeps Mario on the road.
+
 **[Both climbs and the height needed to return](climb-cuboids.md).** The west and east records stand at 680.066 and 646.004 above the finish floor. Varying the final turns over the checked cuboids gives the same peaks. The easiest of six long-flight tests needs at least 1,148 units. Reaching a charging rail with a different action remains open.
 
 **[Comparing the climbs and the turn across the road](cross779.md)** separates turning uphill from actually recovering height. With the star still waiting, the 784 charge can send Mario to 779 at Y −4066.416 and gain 4.537 from the bottom of his turn. A higher crossing reaches 772 at −4047.042 moving uphill. Neither has surpassed the straight climbs. The conditional 709.0855 ceiling still needs a proof that it covers every legal history.

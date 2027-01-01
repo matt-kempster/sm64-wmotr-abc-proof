@@ -2,6 +2,8 @@
 
 **We reached the same spot on two different slides. Both stay on the road.** The shortest route to the charging rail may be 303 updates earlier, at wall 784. There the ledge check can find floor 982 directly if Mario has already entered a suitable freefall. We have yet to produce either grab through controller inputs.
 
+The [two-wall follow-up](ledge-flight.md) checks the other seven rails as well. It separates the actual slide from the conditional freefall equations and works back through both previous wall checks.
+
 ## What changed in the playthrough
 
 The [JP replay](../instrumentation/fast-reset/rail783.py) uses Kieran’s opening and the established setup outside PSS. Inside PSS it uses only the controller. A stays held across entry. The rollout breaks the box on sample 4245 and the same child star remains active through both climbs. These are JP game-model replays, with no new hardware or emulator confirmation.

@@ -52,7 +52,7 @@ The [Y and Z calculator](../instrumentation/fast-reset/return_bands.py) independ
 
 The two wall families and six final flights cannot connect under their shared assumptions. A new launch that does not require elevated static support, replenished lift before contact, more travel than the table allows or an earlier escape from the ordinary climb would require a different calculation. A short route near the deck is also a separate question. The [rollout](rollout-height.md) falls 31 units short and ignores Z.
 
-A useful next check is to work backward from the first unsupported or raised lookup on **either** rail. Require the previous quarter to have a reachable combination of speed, floor, air action and height, including the separate ledge-grab request. That would test a way out of the climb model without assuming access to the rail.
+The [backward search from all eight rail grabs](ledge-flight.md) now covers this case. Allow both earlier supports to be as high as **850 above the room** and each of the last two ground moves to change X and Z by at most 38 cells. A nearby ordinary drop still needs more than 735.45 units of climb. This calculator exclusion holds without treating 709.0855 as universal. Over the 23 recorded histories, three earlier approaches fit freefall geometry but all three real controller checks keep Mario in butt slide. The best remaining question is how to initiate a ledge-enabled fall without the usual ground drop.
 
 ## Reproduce
 
