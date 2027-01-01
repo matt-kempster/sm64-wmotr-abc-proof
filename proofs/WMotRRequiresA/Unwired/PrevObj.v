@@ -12,7 +12,7 @@ From SM64.Generated Require object_list_processor behavior_data behavior_actions
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit.
 From SM64.Proofs Require OsDmaFloor ActionValue.
 From SM64.Proofs.WMotRRequiresA Require ObjTable ObjWorld ObjCensus ObjLists ParticleBits BhvVM BehaviorScripts NativeSpawn FrameSplit.
-From SM64.Proofs.WMotRRequiresA.Unwired Require FirePf FireRow.
+From SM64.Proofs.WMotRRequiresA.Unwired Require PrevNull FirePf FireRow.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 300.
@@ -21,7 +21,7 @@ Module OW := ObjWorld.
 Module OL := ObjLists.
 Definition FIRE : ident := behavior_data._bhvFireParticleSpawner.
 Definition PREV : ident := spawn_object._prevObj.
-Definition O_PREV : Z := 108.
+Notation O_PREV := PrevNull.O_PREV.
 Lemma prev_off : match (prog_comp_env spawn_object.prog) ! spawn_object._Object with
   | Some co => field_offset (prog_comp_env spawn_object.prog) PREV (co_members co) | None => Errors.Error nil end = Errors.OK (O_PREV, Full).
 Proof. vm_compute. reflexivity. Qed.
@@ -79,9 +79,7 @@ Definition calmF_list := OL.vm_chk_step _ _ calmF_chk.
 Section PN.
 Variable G : genv.
 (* no walked slot runs the flame's script, and Mario's prevObj is NULL *)
-Definition prev_null (m : mem) : Prop := forall pool gmo k, Genv.find_symbol G object_list_processor._gObjectPool = Some pool ->
-  Genv.find_symbol G object_list_processor._gMarioObject = Some gmo -> 0 <= k < OW.NSLOT -> Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool k) ->
-  Mem.load Mint32 m pool (k * OW.OSZ + O_PREV) = Some (Vint Int.zero).
+Notation prev_null := (PrevNull.prev_null G).
 Definition PN (m : mem) : Prop := OL.lists_g calmF G m /\ prev_null m.
 Lemma pn_keep : forall m m', (OL.lists_g calmF G m -> OL.lists_g calmF G m') ->
   (forall gmo, Genv.find_symbol G object_list_processor._gMarioObject = Some gmo -> Mem.load Mint32 m' gmo 0 = Mem.load Mint32 m gmo 0) ->

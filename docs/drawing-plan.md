@@ -115,3 +115,45 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
 | master_list, append_display_list | hard: list nodes in the drawing heap, `listTails` stale unless `listHeads` is not NULL, and `flags >> 8` must be below 8 |
 | the 22 callbacks (`Unwired/DrawCbWalk.v`, `DrawCb.v`: `cb_graph`) | all walked (`DrawSky.v`: `sky_graph`, `DrawEnvfx.v`: `envfx_graph`) | `envfx_graph` asks the low half of its node's parameter (byte 24) and `gEnvFxMode` to be 0, and gives the first back; `sky_graph` asks nothing of its node; `cb_graph` asks `Cells` per call: which node cells, the drawn object's `prevObj` NULL, `playerIndex` 0; the globals of `C_WG` after the first must join `G_WG` |
 | `geo_move_mario_part_from_parent` | hole 5; `geo_envfx_main` with mode 0, skybox, cannon circle: no node but their own |
+
+## 7. The facts drawing reads, kept by the rest of the frame
+**HOLE: nothing in the spine carries these facts.** `Unwired/SlotGfx.v` states a clause `SG`; the pieces below keep it or its cells for part of the code, and
+no one joins them. No start memory is shown to have it (`clear_objects` NULLs all three cells in every slot, free ones too [S]). Counts are [vm censuses over `generated/`], except where marked [S] (read in the source).
+
+`SG`: every slot's `children` (byte 16) is NULL; its `sharedChild` (20) is NULL or what `gLoadedGraphNodes` holds for an id of `ModelIds.LOADED`;
+Mario's `prevObj` (108) is NULL.
+
+- **Where to carry it.** Not in `obj_w`, `calm` or `waves`. `HeightFrame` has a slot for facts beside them: `Lb`, `Ls`, `Le` (today the lid rule), with six
+  obligations: `Hh_poll`, `Hh_pre`, `Hobjects`, `Hh_post`, `Hh_draw`, `Hh_rest`. In the objects phase the slot is `NonTerWalk.EX` and its twin for terrain
+  objects: one step per object, proved by cases on the script. `HoldAll`, `NonTerWalk`, `NonTerTurn`, `HoldTerX` and `HeightFrame` rebuild; `BhvStep` does not.
+
+| Fact | Writers in `RUN` (what a frame can run without A: 1375 functions before the camera, HUD and play-mode roots were added) | Already said | Left |
+|---|---|---|---|
+| `children` of a slot | 1 by name, `geo_add_child` (the PARENT's; a slot's parent is `gObjParentGraphNode`, `gfx_ok`), and `geo_remove_child` through a pointer to the same | bytes 4-19 of the running slot: `ObjFrame.XBn`; of other slots: `MarioFoot.mf_all` | Mario's own slot; the spawns |
+| `sharedChild` | 5, all an entry of `gLoadedGraphNodes` | the id is loaded: `ModelIds.sites_ok`, `tables_ok`, `scripts_ok`; `SlotGfx.sg_mdl` | nothing of the writers: `SpawnShc.origin_shc` (a spawn), `SetMdl.sg_set_model`; the other three never run (`dead_writers`) |
+| Mario's `prevObj` | 4: two store NULL, `bhv_cmd_spawn_obj` is not in his script, `bhv_flame_mario_loop` needs the fire bit | `FireRow`, `PrevObj.fire_row`, `calmF_list` | `lists_g calmF` through his turn and the spawns; `PN` is not yet tied to `SG` |
+| table and its pointer | none (3 level-script commands, at level load) | `ModelIds.table_kept` | the blocks join `MarioFoot.mf_more` or a footprint beside it |
+| static nodes' bytes | none by name; the main pool is also written by the surface loader, the camera, the animation load and the respawn bits [S] | those four ranges are in `ffw` and `lvl_w` | their separation from the nodes: one clause of ranges (ONE BLOCK), and its start proof |
+| `gEnvFxMode` = 0 | none: no linked unit names it | `table_kept` | a symbol only once `envfx_snow` is linked; the same for the node's parameter (static nodes) |
+
+Per kind of writer, for `SG`:
+1. Object natives that keep to their slot: 154 of `self_tab_n`'s 157 bodies, done (`SlotGfxTab.tab_d_ok`, `SlotGfx.sg_self`). The 3 others set a model.
+2. Natives that spawn: `SpawnOwn.own_kept`, 35 of `LinkWalk.ltab`'s 37 bodies (the 2 others set a model): the running slot's three cells, and `children` and
+   `sharedChild` and `prevObj` of a tracked slot (`SpawnWalk.PKeep`, on by default; only the flame's native turns it off, `OtherTab.xtab_p` is the second layer
+   without it). Every slot, list 12 and the free ones too: `SpawnWalk.SKeep`, a switch like `PKeep`, off by default. On, it carries the list of ids: `WInv`
+   has `SG`'s first three clauses (`SGL`), bytes 20-23 of every slot are in `DFX`, a model argument has kind `KMat` (a constant of the list; a body with a
+   model parameter is checked once per id, `exps`), and the spawn leaf is proved in `spawn_wr`. `SgWalk` runs both layers of `OtherTab` with it on
+   (`nat_sg`; `cur_obj_set_model` is a leaf). `cur_obj_spawn_particles` takes its model from
+   byte 2 of a `SpawnParticlesInfo`: `PartInfo.csp_w` is its body for any struct whose byte 2 is a loaded id and stays; `PartInfo.info_sg` the callers in
+   its list `gl` (each checked over those before it), from `INFO_OK` (the model bytes of `sGlobalMistParticles`, `sSandParticles`, `sSnowParticles`,
+   `sMistParticles`; true at the start: `PartInfo.info_init`; kept by the walk's relation). `spawn_mist_particles_variable` writes `sMistParticles` but for that
+   byte (`LinkWalk.mst`, `al4s`). **Not covered:** `apply_drag_to_value`'s two callers (own-slot bodies, for `SlotGfx.sg_self`; not checked), and
+   `bhv_hidden_red_coin_star_loop` (`StarNat`), which also spawns a star. A full table does not help: an id WMotR does not load can still hold an earlier
+   level's freed node.
+3. The spawn itself: `SpawnSg.origin_sg`, all of `SG`, for every slot, from a loaded model id.
+4. Mario's turn: `MarioSg.ema_sg` takes `SG` through `execute_mario_action`, from his own slot's bytes 16, 20 and 108 (`FfKeepCheck.own_cells` lacks them) and the
+   table kept (`MarioFoot.mf_ids` lacks it, and `INFO_OK`'s structs). The particle spawns after it: `PartSg.part_sg`, one row. Left: to run
+   both through `MarioTurn`'s stages (`MarioEnd.P1`, `P3`), his other script commands, and `FireRow` for no flame.
+5. The rest of the frame (input, level, camera, pause): `PollKeep` and `LevelWalk` name no slot byte but `obj_w`'s; to check, not expected to write one.
+
+**Rejected:** a clause in `obj_w` (about 280 files, and five writers owe it at once); `calm` without the flame (same files, `PrevObj.calmF` is enough).

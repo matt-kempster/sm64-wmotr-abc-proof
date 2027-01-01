@@ -119,7 +119,7 @@ Proof.
   - destruct (LidUpd.adr_of 9 _ _ _ L9 Ha) as (-> & _). rewrite (is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) LidUpd.dm_lp _ _ Hfs Hff) in Hev.
     destruct HA as (A & K & M). destruct (rm v l) eqn:Erm.
     + assert (E1 : m1 = m).
-      { refine (loop3 G (Hcs lp H12) pool bco oo Hco _ (Npc lp pool bco Hp Hco) m t 3 (l_t l) m1 vr _ ltac:(lia) Hev); [ eapply LidUpd.Hoo; eassumption | eapply LidUpd.r_at; exact A ]. }
+      { refine (loop3 G (Hcs lp H12) pool bco oo Hco (slot_num k0 Hk0) (Npc lp pool bco Hp Hco) m t 3 (l_t l) m1 vr _ ltac:(lia) Hev). eapply LidUpd.r_at; exact A. }
       subst m1. split; [ | intros s _ H; exact H ]. split; [ | split; [ exact Np | cbn [LidUpd.Cst v_i]; unfold LidUpd.Cend; rewrite Erm; exact HP ] ].
       cbn [LidUpd.Ist v_i]. split; [ unfold LidUpd.Rend; rewrite Erm; exact A | exact (conj K M) ].
     + destruct (n_loop m t m1 vr Erm A Hev) as (R & (Nx & K1 & K2 & K4) & KP). split; [ | exact K2 ].

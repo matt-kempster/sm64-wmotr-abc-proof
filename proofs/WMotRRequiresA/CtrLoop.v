@@ -272,7 +272,7 @@ Section ROW.
     - refine (LW.dvm_inv lp Ob go la fl bpg gol Sob Sgo Sla Sfl Sbp Sgl k Hk nb0 nbg m m' HI _).
       refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z (D & NV) _. split.
       + intros ->. apply NV. left. exists BS._gCurBhvCommand. split; [ reflexivity | exact Sbc ].
-      + intros (-> & HW). destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LW.pool_PB lp Ob go Sob Sgo nb0 D) | ].
+      + intros (-> & HW). destruct D as [(D & _) | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LW.pool_PB lp Ob go Sob Sgo nb0 D) | ].
         assert (NV' : ~ (oc + 460 <= z < oc + 500)) by (intros Hq; apply NV; right; right; split; [ reflexivity | left; exact Hq ]).
         unfold W in HW. change OW.OSZ with 608 in *. cbn [LW.XL In] in Hr.
         repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd] in Hz; lia | ]). destruct Hr.
