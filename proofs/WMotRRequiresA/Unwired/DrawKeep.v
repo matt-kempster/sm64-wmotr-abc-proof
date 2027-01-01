@@ -10,7 +10,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require print memory mario level_update object_list_processor camera surface_load platform_displacement buffers.
+From SM64.Generated Require print memory libultra_guOrthoF mario level_update object_list_processor camera surface_load platform_displacement buffers.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld HoldRest BuddyGeo PlatformKeep.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawHud DrawPool DrawLabels DrawText DrawRender.
@@ -142,7 +142,7 @@ Section CALL.
       destruct (fmt_text_ok lp Hcs Hcm Hcp Hb Hex pb pa N Hr Np' m Vg V _ _ _ _ _ _ _ ltac:(eassumption) (i_jx _ _ _ _ _ _ _ HI) E) as (J & U). exact (sr_rel lp pb pa N Npa m0 Hg _ _ _ _ HI J U).
   Qed.
 
-  (* a call of any of the 42 functions in CL from m0; by contract only SP *)
+  (* a call of any function in CL from m0; by contract only SP *)
   Theorem draw_call : forall id f cs b fd vs t m' v, In (id, (f, cs)) CL -> Genv.find_symbol ge id = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
     Forall2 (acl lp WG m0) cs vs -> IV m0 -> eval_funcall function_entry2 ge m0 fd vs t m' v ->
     RL m0 m' /\ HoldRest.rest_cells lp bm m0 m' /\ (forall ch z, Mem.load ch m' bm z = Mem.load ch m0 bm z)
@@ -153,19 +153,24 @@ Section CALL.
     assert (Hj : forall m m', Mem.unchanged_on (R lp WG PG m0) m m' -> JX m -> JX m') by exact (jx_r lp pb pa N Hr Npa m0 Hg Vp).
     assert (HT : forall i q, In (i, q) T -> exists bi, Genv.find_symbol ge i = Some bi /\ Genv.find_funct ge (Vptr bi Ptrofs.zero) = Some (Internal (r_f q))).
     { intros i q Iq. apply Hbd. apply in_or_app. right. apply (in_map (fun p => (fst p, fst (snd p))) CL (i, (r_f q, row_cl q))). apply in_or_app. left. exact (in_map (fun p => (fst p, (r_f (snd p), row_cl (snd p)))) T (i, q) Iq). }
+    assert (HC : forall i r b fd m vs t m' v, In (i, r) T -> Genv.find_symbol ge i = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+      Forall2 (acl lp WG m0) (row_cl r) vs -> IV m -> eval_funcall function_entry2 ge m fd vs t m' v -> RL m m').
+    { intros i r b' fd' m vs' t' m1 v' I' S' F' A' HI' E'.
+      assert (W : forallb (fun g => mem_id g WG) WP = true /\ disj PG WG = true /\ disj NG WG = true /\ disj NG PG = true) by (vm_compute; auto). destruct W as (W1 & W2 & W3 & W4).
+      refine (proj1 (call_ok lp WP WG PG NG (HP ++ SP) T m0 SR JX Hg W1 W2 W3 W4 Hj T_chk HT _ i r b' fd' m vs' t' m1 v' I' S' F' A' HI' E')).
+      intros fid cs' bf fd1 x ws t1 x' w Is. apply in_app_or in Is as [ Is | Is ]; [ exact (hand_ok _ _ _ _ _ _ _ _ _ Is) | exact (Hsp _ _ _ _ _ _ _ _ _ Is) ]. }
     assert (HR : RL m0 m').
     { apply in_app_or in I as [ I | I ].
       - apply in_map_iff in I as ((i, r) & Q & I). cbn [fst snd] in Q. injection Q as <- <- <-.
-        assert (W : forallb (fun g => mem_id g WG) WP = true /\ disj PG WG = true /\ disj NG WG = true /\ disj NG PG = true) by (vm_compute; auto). destruct W as (W1 & W2 & W3 & W4).
-        refine (proj1 (call_ok lp WP WG PG NG (HP ++ SP) T m0 SR JX Hg W1 W2 W3 W4 Hj T_chk HT _ i r b fd m0 vs t m' v I S F A HI E)).
-        intros fid cs' bf fd1 x ws t1 x' w Is. apply in_app_or in Is as [ Is | Is ]; [ exact (hand_ok _ _ _ _ _ _ _ _ _ Is) | exact (Hsp _ _ _ _ _ _ _ _ _ Is) ].
+        exact (HC _ _ _ _ _ _ _ _ _ I S F A HI E).
       - assert (Ih : In (id, cs) HP \/ id = print._render_text_labels /\ f = print.f_render_text_labels /\ cs = []).
         { destruct I as [ Q | [ Q | [ Q | [] ] ] ]; injection Q as <- <- <-; [ left; left; reflexivity | left; right; left; reflexivity | right; auto ]. }
         destruct Ih as [ Ih | (-> & -> & ->) ]; [ exact (hand_ok _ _ _ _ _ _ _ _ _ Ih S F HI A E) | ].
         rewrite (body _ print.f_render_text_labels _ _ ltac:(apply in_or_app; right; apply (in_map (fun p => (fst p, fst (snd p))) CL (print._render_text_labels, (print.f_render_text_labels, []))); apply in_or_app; right; right; right; left; reflexivity) S F) in E.
         inv A. refine (render_ok lp Hcs Hcm _ Hex pb pa N Hr Npa m0 Hg Vp HT _ _ _ _ _ HI E).
         + intros g f0 Ig. apply Hbd. apply in_or_app. left. exact Ig.
-        + intros b0 fd0 m vs t0 m1 v0 S0 F0 I1 A0. refine (Hsp print._guOrtho _ b0 fd0 m vs t0 m1 v0 _ S0 F0 I1 A0). left. reflexivity. }
+        + intros b0 fd0 m vs t0 m1 v0 S0 F0 I1 A0. refine (HC print._guOrtho (rp libultra_guOrthoF.f_guOrtho [libultra_guOrthoF._m] false []) b0 fd0 m vs t0 m1 v0 _ S0 F0 A0 I1).
+          apply in_or_app. right. do 4 right. left. reflexivity. }
     split; [ exact HR | split; [ exact (draw_rest_cells _ _ _ _ _ _ HO HR) | split; [ exact (bm_ld _ _ _ _ _ _ HO HR) | exact (draw_plat_still _ _ _ _ _ _ HO HR) ] ] ].
   Qed.
 End CALL.

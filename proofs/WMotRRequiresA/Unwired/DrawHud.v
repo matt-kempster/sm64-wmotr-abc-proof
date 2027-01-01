@@ -7,6 +7,8 @@ From Coq Require Import String ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require hud print ingame_menu game_init memory.
+From SM64.Generated Require libultra_guMtxF2L libultra_guNormalize libultra_guOrthoF libultra_guRotateF libultra_guScaleF libultra_guTranslateF
+  libultra_sinf libultra_cosf.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk.
 Import ListNotations.
@@ -29,15 +31,28 @@ Definition STRF : list ident := [hud.___stringlit_3; hud.___stringlit_8; hud.___
 (* walked by hand (DrawText) *)
 Definition HP : list (ident * list acls) := [
   (print._print_text, [Any; Any; At STR]); (print._print_text_fmt_int, [Any; Any; At STRF; Any])].
-(* no body in generated/ *)
+(* no body in generated/; sqrtf is one machine instruction *)
+Definition SQ : list (ident * list acls) := [(libultra_guNormalize._sqrtf, [Any])].
 Definition SP : list (ident * list acls) := [
-  (print._guOrtho, [Good; Any; Any; Any; Any; Any; Any; Any]); (ingame_menu._guTranslate, [Good; Any; Any; Any]);
-  (ingame_menu._guRotate, [Good; Any; Any; Any; Any]);
   (game_init._osRecvMesg, [At [game_init._gGameVblankQueue; game_init._gGfxVblankQueue]; At [game_init._gMainReceivedMesg]; Any]);
   (game_init._exec_display_list, [Good]); (game_init._osViSwapBuffer, [Any]); (game_init._profiler_log_thread5_time, [Any]);
-  (game_init._draw_profiler, [])].
+  (game_init._draw_profiler, [])] ++ SQ.
 Definition r0 (f : Clight.function) : row := {| r_f := f; r_gp := []; r_rg := false; r_nl := [] |}.
 Definition rp (f : Clight.function) (gp : list ident) (rg : bool) (nl : list ident) : row := {| r_f := f; r_gp := gp; r_rg := rg; r_nl := nl |}.
+(* the matrix calls: each writes the matrix it is given and its own locals *)
+Definition Tg : tab := [
+  (libultra_guMtxF2L._guMtxF2L, rp libultra_guMtxF2L.f_guMtxF2L [libultra_guMtxF2L._mf; libultra_guMtxF2L._m] false []);
+  (libultra_guMtxF2L._guMtxIdentF, rp libultra_guMtxF2L.f_guMtxIdentF [libultra_guMtxF2L._mf] false []);
+  (libultra_guNormalize._guNormalize, rp libultra_guNormalize.f_guNormalize [libultra_guNormalize._x; libultra_guNormalize._y; libultra_guNormalize._z] false []);
+  (libultra_guOrthoF._guOrthoF, rp libultra_guOrthoF.f_guOrthoF [libultra_guOrthoF._m] false []);
+  (libultra_guOrthoF._guOrtho, rp libultra_guOrthoF.f_guOrtho [libultra_guOrthoF._m] false []);
+  (libultra_guRotateF._guRotateF, rp libultra_guRotateF.f_guRotateF [libultra_guRotateF._m] false []);
+  (libultra_guRotateF._guRotate, rp libultra_guRotateF.f_guRotate [libultra_guRotateF._m] false []);
+  (libultra_guScaleF._guScaleF, rp libultra_guScaleF.f_guScaleF [libultra_guScaleF._mf] false []);
+  (libultra_guScaleF._guScale, rp libultra_guScaleF.f_guScale [libultra_guScaleF._m] false []);
+  (libultra_guTranslateF._guTranslateF, rp libultra_guTranslateF.f_guTranslateF [libultra_guTranslateF._m] false []);
+  (libultra_guTranslateF._guTranslate, rp libultra_guTranslateF.f_guTranslate [libultra_guTranslateF._m] false []);
+  (libultra_sinf._sinf, r0 libultra_sinf.f_sinf); (libultra_cosf._cosf, r0 libultra_cosf.f_cosf)].
 Definition T : tab := [
   (hud._animate_power_meter_deemphasizing, r0 hud.f_animate_power_meter_deemphasizing);
   (hud._animate_power_meter_emphasized, r0 hud.f_animate_power_meter_emphasized);
@@ -77,7 +92,7 @@ Definition T : tab := [
   (ingame_menu._create_dl_ortho_matrix, r0 ingame_menu.f_create_dl_ortho_matrix);
   (ingame_menu._create_dl_rotation_matrix, r0 ingame_menu.f_create_dl_rotation_matrix);
   (ingame_menu._create_dl_translation_matrix, r0 ingame_menu.f_create_dl_translation_matrix);
-  (ingame_menu._render_hud_cannon_reticle, r0 ingame_menu.f_render_hud_cannon_reticle)].
+  (ingame_menu._render_hud_cannon_reticle, r0 ingame_menu.f_render_hud_cannon_reticle)] ++ Tg.
 Lemma T_bad : tab_bad WG PG NG (HP ++ SP) T = [].
 Proof. vm_compute. reflexivity. Qed.
 Lemma T_chk : tab_chk WG PG NG (HP ++ SP) T = true.

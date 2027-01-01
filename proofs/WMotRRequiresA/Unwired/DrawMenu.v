@@ -2,7 +2,7 @@
 (* DrawMenu.v (unwired: waits for the drawing calls in the frame,            *)
 (* docs/drawing-plan.md) -- DrawWalk's table for the pause menu, the course- *)
 (* complete screen, the dialogs, the cutscene messages and the credits.       *)
-(* By contract: the matrix calls (libultra), the sound calls, and two camera  *)
+(* By contract: sqrtf, the sound calls, and two camera                         *)
 (* calls: set_cam_angle writes one bit of gCameraMovementFlags, and           *)
 (* trigger_cutscene_dialog writes sObjectCutscene unless its argument is 2;   *)
 (* and print_hud_course_complete_coins, which writes gMarioState->numLives.   *)
@@ -33,9 +33,7 @@ Definition AUD : list (ident * list acls) := [
   (audio_external._play_race_fanfare, []); (audio_external._play_sound, [Any; At [ingame_menu._gGlobalSoundSource]]);
   (audio_external._play_star_fanfare, []); (audio_external._seq_player_fade_out, [Any; Any]);
   (audio_external._seq_player_unlower_volume, [Any; Any])].
-Definition SP0 : list (ident * list acls) := [
-  (ingame_menu._guOrtho, [Good; Any; Any; Any; Any; Any; Any; Any]); (ingame_menu._guTranslate, [Good; Any; Any; Any]);
-  (ingame_menu._guScale, [Good; Any; Any; Any]); (ingame_menu._guRotate, [Good; Any; Any; Any; Any])] ++ AUD.
+Definition SP0 : list (ident * list acls) := SQ ++ AUD.
 Definition SPm : list (ident * list acls) := [
   (camera._set_cam_angle, [Any]); (camera._trigger_cutscene_dialog, [Is (Int.repr 2)]);
   (ingame_menu._print_hud_course_complete_coins, [Any; Any])] ++ SP0.
@@ -103,7 +101,7 @@ Definition Tm : tab := [
   (save_file._save_file_get_course_star_count, r0 save_file.f_save_file_get_course_star_count);
   (save_file._save_file_get_max_coin_score, r0 save_file.f_save_file_get_max_coin_score);
   (save_file._save_file_get_star_flags, r0 save_file.f_save_file_get_star_flags);
-  (save_file._save_file_get_total_star_count, r0 save_file.f_save_file_get_total_star_count)].
+  (save_file._save_file_get_total_star_count, r0 save_file.f_save_file_get_total_star_count)] ++ Tg.
 Lemma Tm_bad : tab_bad WGm PGm [] SPm Tm = [].
 Proof. vm_compute. reflexivity. Qed.
 Lemma Tm_chk : tab_chk WGm PGm [] SPm Tm = true.

@@ -65,7 +65,7 @@ Definition FOR : statement := Eval cbv [part hd8 tl8 fn_body PR.f_render_text_la
 Definition JL : statement := Eval cbv [FOR] in match FOR with Ssequence _ (Sloop (Ssequence _ (Ssequence j _)) _) => j | _ => Sskip end.
 Definition T1 : tab := filter (fun p => mem_id (fst p) [PR._char_to_glyph_index; PR._add_glyph_texture; PR._render_textrect; PR._clip_to_bounds; PR._alloc_display_list; PR._segmented_to_virtual]) T.
 Lemma T1_len : length T1 = 6%nat. Proof. vm_compute. reflexivity. Qed.
-Definition SP1 : list (ident * list acls) := filter (fun p => Pos.eqb (fst p) PR._guOrtho) SP.
+Definition SP1 : list (ident * list acls) := [(PR._guOrtho, [Good; Any; Any; Any; Any; Any; Any; Any])].
 Lemma T1_chk : tab_chk WG PG NG [] T1 = true. Proof. vm_compute. reflexivity. Qed.
 Lemma T1_chk1 : tab_chk WG PG NG SP1 T1 = true. Proof. vm_compute. reflexivity. Qed.
 Definition ALLT : list ident := map fst (fn_temps PR.f_render_text_labels).

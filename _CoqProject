@@ -59,6 +59,14 @@ generated/libultra_osCreateMesgQueue.v
 generated/libultra_osContInit.v
 generated/libultra_osInitialize.v
 generated/libultra_osContStartReadData.v
+generated/libultra_guMtxF2L.v
+generated/libultra_guNormalize.v
+generated/libultra_guOrthoF.v
+generated/libultra_guRotateF.v
+generated/libultra_guScaleF.v
+generated/libultra_guTranslateF.v
+generated/libultra_sinf.v
+generated/libultra_cosf.v
 generated/hud.v
 generated/level_script.v
 
