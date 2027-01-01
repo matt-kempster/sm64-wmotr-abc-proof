@@ -130,6 +130,8 @@ Proof.
   - refine (script_carry_lm 12%nat S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k CQ Qca Q0 C1 C2 Npo (fun _ => eq_refl) Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N _).
     exists i. exact (conj Hi (conj Ik (fun Q => I12 (nspb_of _ _ Q eq_refl)))).
 Qed.
+Lemma car_t : forall S0 pool la bco PB no so rs k m, car S0 pool la bco PB no so rs k m (fun _ => True).
+Proof. intros S0 pool la bco PB no so rs k m LM fl gol bcc k2 _ _ _ _. split; [ | split ]; intros; exact I. Qed.
 Theorem script_hold_ow : forall S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k, scr_tab BhvVM.vm_tab S0 = true -> scr_oth S0 = true -> pol S0 = false ->
   Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
   Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl -> Genv.find_symbol G object_list_processor._gObjectLists = Some gol ->
@@ -147,6 +149,6 @@ Theorem script_hold_ow : forall S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB 
     /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v) /\ OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m' /\ SpawnWalk.GFP lp m'.
 Proof.
   intros S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Npo Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N Wh Rk Lc Cam Pin t m' vr Ev H0.
-  exact (proj2 (script_carry_ow S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k (fun _ => True) (fun _ _ _ _ _ _ _ _ _ => ScriptHold.carries_t _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) I C1 C2 Npo Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N Wh Rk Lc Cam Pin t m' vr Ev H0)).
+  exact (proj2 (script_carry_ow S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k (fun _ => True) (car_t S0 pool la bco PB no so rs k m) I C1 C2 Npo Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N Wh Rk Lc Cam Pin t m' vr Ev H0)).
 Qed.
 End ENTRY.
