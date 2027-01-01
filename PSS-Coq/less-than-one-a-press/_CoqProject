@@ -204,10 +204,12 @@ proofs/Seam770.v
 proofs/BendWest.v
 proofs/TwinLanding.v
 proofs/TwinApproach.v
+proofs/RailCut.v
 proofs/TwinCuboids.v
 proofs/TwinDrift.v
 proofs/TwinPillar.v
 proofs/Join1033.v
+proofs/ClockLanding.v
 proofs/RailWindow.v
 proofs/RailTurn.v
 proofs/RailRepeat.v

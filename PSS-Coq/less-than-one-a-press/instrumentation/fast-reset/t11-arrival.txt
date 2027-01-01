@@ -1,0 +1,18 @@
+walls r=50 checked 2415, nonempty 2031, max P<=10549.567871 wall966
+walls r=24 checked 2263, nonempty 1492, max P<=10535.975586 wall975
+Passed containment controls for both supplied descents, the two T11 landings and the below-road quarter.
+Reference +301.0932007 landing retained with its earlier 1510 support
+No new arrival via post-landing body probes
+launch n 7 pre-support boxes 5 hull x[2298.296,2697.171] y[-2275.179,-2264.764] z[-6608.953,-5953.633]
+launch n 8 pre-support boxes 57 hull x[2087.312,2986.199] y[-2271.876,-2236.757] z[-6780.703,-5668.281]
+launch n 9 pre-support boxes 96 hull x[2127.625,3306.306] y[-2261.222,-2204.749] z[-6959.578,-5603.766]
+1..9 launch cells 144 predecessors 178 before support 158 overlaps 0
+rebound n 1 pre-support boxes 53 hull x[744.951,941.990] y[-2408.196,-2348.811] z[-5846.414,-5790.974]
+rebound n 2 pre-support boxes 41 hull x[999.521,1209.265] y[-2410.142,-2344.803] z[-5930.906,-5839.991]
+rebound n 3 pre-support boxes 7 hull x[1249.551,1388.057] y[-2367.805,-2338.798] z[-6011.259,-5876.007]
+rebound n 7 pre-support boxes 5 hull x[2298.296,2697.171] y[-2288.179,-2264.764] z[-6608.953,-5953.633]
+rebound n 8 pre-support boxes 45 hull x[2043.969,2986.199] y[-2296.187,-2236.757] z[-6780.703,-5588.656]
+rebound n 9 pre-support boxes 159 hull x[2041.953,3306.306] y[-2308.195,-2204.749] z[-6959.578,-5540.281]
+1..9 rebound cells 1440 predecessors 310 before support 310 overlaps 0
+10..36 trials 525 subdivided 7 P lower 10588.226562500
+37+ terminal cells 16 open 0
