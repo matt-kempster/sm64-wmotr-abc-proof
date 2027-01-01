@@ -85,6 +85,7 @@ From PSS.Proofs Require Import ReturnHeight EastRange WestRange.
 From PSS.Proofs Require Import ReturnBands RailBands WestFan.
 From PSS.Proofs Require Import LedgeFlight.
 From PSS.Proofs Require Import BellyStep.
+From PSS.Proofs Require Import BellyContact BellyCancels BellyInterrupt.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -325,6 +326,9 @@ Theorem pss_speed_boundary :
   RailBands.boundary /\
   LedgeFlight.boundary /\
   BellyStep.boundary /\
+  BellyContact.boundary /\
+  BellyCancels.boundary /\
+  BellyInterrupt.boundary /\
   WestFan.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
@@ -498,6 +502,9 @@ Proof.
   split; [exact rail_bands_checked|].
   split; [exact ledge_flight_checked|].
   split; [exact belly_step_checked|].
+  split; [exact belly_contact_checked|].
+  split; [exact belly_cancels_checked|].
+  split; [exact belly_interrupt_checked|].
   split; [exact west_fan_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].

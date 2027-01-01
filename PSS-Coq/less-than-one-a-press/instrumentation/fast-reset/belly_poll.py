@@ -13,7 +13,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from belly_inputs import A, HERE, FIELDS, SUFFIXES, controls, history, observe, position, prefix, start, tick
+from belly_inputs import A, HERE, FIELDS, LEADS, SUFFIXES, controls, history, observe, position, prefix, start, tick
 from brush_alt784 import origin
 
 BELLY = 0x008C0453
@@ -82,10 +82,28 @@ def follow(g, mesh, name, arrival, pads):
     g.load_state(saved)
 
 
+def ledge_input(g, mesh, name, arrival, stick):
+    """The hypothetical grab's stick may differ from the recorded next input."""
+    before = g.save_state()
+    for buttons in (A, A | PULSE):
+        g.load_state(before)
+        pad = (buttons, *stick)
+        tick(g, pad)
+        row = record(g, mesh, name, arrival, "ledge", 1, pad, "lead")
+        assert row["end_floor"] == 1404
+        if buttons == A:
+            reference = position(g, mesh, True)
+        else:
+            assert reference == position(g, mesh, True)
+    g.load_state(before)
+    print("Lead", name, arrival, stick, "same movement and slide on 1404")
+
+
 def replay():
     with (HERE / "belly_inputs_windows.csv").open(newline="") as f:
         targets = {(r["suffix"], int(r["stomach_sample"])): r for r in csv.DictReader(f)}
     assert len(targets) == 70
+    leads = {(name, sample+5): stick for (name, sample), stick in LEADS.items()}
     for line, delay in (("east", 5), ("belly", 0)):
         base = prefix(True) if delay else history("belly")
         branches = {n+delay: names for n, names in SUFFIXES[line].items()}
@@ -107,7 +125,9 @@ def replay():
                     assert row["end_input"] == 0x89
                     yield row
                     yield from follow(g, mesh, name, i, pads)
-    assert not targets
+                    if (name, i) in leads:
+                        ledge_input(g, mesh, name, i, leads.pop((name, i)))
+    assert not targets and not leads
 
 
 def approach(buttons):

@@ -237,6 +237,9 @@ proofs/ReturnBands.v
 proofs/RailBands.v
 proofs/LedgeFlight.v
 proofs/BellyStep.v
+proofs/BellyCancels.v
+proofs/BellyContact.v
+proofs/BellyInterrupt.v
 proofs/WestRange.v
 proofs/WestFan.v
 proofs/EastRange.v
