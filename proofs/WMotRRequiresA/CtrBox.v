@@ -327,13 +327,13 @@ Section BOX.
     refine (proj1 (LinkWalk.d_inv lp Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk nb0 Hnb0 m m' H _)).
     refine (Mem.unchanged_on_implies _ _ _ _ (proj2 R) _). intros b z D V. split; [ exact V | ].
     intros [(-> & O & N) | (x & Hx & Sx)].
-    - destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
+    - destruct D as [(D & _) | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
       rewrite <- XB2_XL in Hr. apply (N r Hr). rewrite Ek in *.
       assert (Rr : 0 <= fst r /\ snd r <= 608).
       { cbn [XB2 In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd]; lia | ]). destruct Hr. }
       change OF.OSZ with 608 in O. change OW.OSZ with 608 in *. assert (j = k) by lia. subst j. exact Hz.
-    - assert (Ix : In x LinkWalk.al4) by (unfold LinkWalk.al4; apply in_or_app; left; exact Hx).
-      destruct D as [[-> | (_ & _ & D)] | (-> & _)].
+    - assert (Ix : In x LinkWalk.al4s) by (unfold LinkWalk.al4s; apply in_or_app; left; exact Hx).
+      destruct D as [([-> | (_ & _ & D)] & _) | (-> & _)].
       + assert (E : x = SL._gCurrentObject) by (eapply Genv.genv_vars_inj; eassumption). subst x.
         revert Hx. apply mem_i_false. reflexivity.
       + apply D. exists x. split; [ exact Ix | exact Sx ].
@@ -356,10 +356,11 @@ Section BOX.
   Proof.
     intros m m' R. refine (Mem.unchanged_on_implies _ _ _ _ (proj2 R) _). intros b z D V. split; [ exact V | ].
     pose proof (Nob G P bnp bna bdp Snp Sna Sdp Gl Ob Sob) as (O0 & _ & O2 & O3). pose proof (Nob2 G bsp bsa bco Ssp Ssa Sco Ob Sob) as (O4 & _ & _).
-    destruct D as [((Lt & Nx) & N1 & N2 & N3 & N4) | ((-> & r & Hr & Hz) & Hz2)].
-    - assert (NO : b <> Ob) by (intros ->; exact (Nx object_list_processor._gObjectPool eq_refl Sob)).
+    destruct D as [(Kx & N1 & N2 & N3 & N4) | ((-> & r & Hr & Hz) & Hz2)].
+    - pose proof (LinkWalk.gk_ne lp nb0 b z Kx) as Nx. assert (NO : b <> Ob) by (intros ->; exact (Nx object_list_processor._gObjectPool eq_refl eq_refl Sob)).
       intros [[(E & _) | (x & Hx & Sx)] | [E | [E | [E | [E | (E & _)]]]]]; try contradiction.
-      refine (Nx x _ Sx). apply (LinkWalk.skip_l x [] LinkWalk.al4 _ eq_refl). unfold LinkWalk.al4. apply in_or_app. left. exact Hx.
+      refine (Nx x _ _ Sx); [ apply (LinkWalk.skip_l x [] LinkWalk.al4 _ eq_refl); unfold LinkWalk.al4; apply in_or_app; left; exact Hx | ].
+      apply Pos.eqb_neq. intros ->. apply mem_i_in in Hx. discriminate Hx.
     - rewrite <- Ek in Hz. intros [[(_ & _ & N) | (x & Hx & Sx)] | [E | [E | [E | [E | (_ & E)]]]]]; try contradiction.
       + apply (N r); [ | exact Hz ]. cbn [LinkWalk.RSL In] in Hr. cbn [XB2 In]. tauto.
       + assert (E : x = object_list_processor._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst x.
@@ -372,13 +373,13 @@ Section BOX.
     refine (LinkWalk.dvm_inv lp Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk nb0 Hnb0 m m' H _).
     refine (Mem.unchanged_on_implies _ _ _ _ (proj2 R) _). intros b z (D & NV) V. split; [ exact V | ].
     intros [[(-> & O & N) | (x & Hx & Sx)] | F].
-    - destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
+    - destruct D as [(D & _) | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
       rewrite <- XB2_XL in Hr. apply (N r Hr). rewrite Ek in *.
       assert (Rr : 0 <= fst r /\ snd r <= 608).
       { cbn [XB2 In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd]; lia | ]). destruct Hr. }
       change OF.OSZ with 608 in O. change OW.OSZ with 608 in *. assert (j = k) by lia. subst j. exact Hz.
-    - assert (Ix : In x LinkWalk.al4) by (unfold LinkWalk.al4; apply in_or_app; left; exact Hx).
-      destruct D as [[-> | (_ & _ & D)] | (-> & _)].
+    - assert (Ix : In x LinkWalk.al4s) by (unfold LinkWalk.al4s; apply in_or_app; left; exact Hx).
+      destruct D as [([-> | (_ & _ & D)] & _) | (-> & _)].
       + assert (E : x = SL._gCurrentObject) by (eapply Genv.genv_vars_inj; eassumption). subst x.
         revert Hx. apply mem_i_false. reflexivity.
       + apply D. exists x. split; [ exact Ix | exact Sx ].
@@ -389,7 +390,7 @@ Section BOX.
       + apply NV. left. eexists. split; [ | exact Sdp ]. reflexivity.
       + apply NV. left. eexists. split; [ | exact Sna ]. reflexivity.
       + apply NV. left. eexists. split; [ | exact Ssa ]. reflexivity.
-      + destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
+      + destruct D as [(D & _) | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
         assert (NV' : ~ (oo <= z < oo + 2)) by (intros Q; apply NV; right; right; split; [ reflexivity | right; left; rewrite <- Ek; exact Q ]).
         rewrite Ek in *. change OW.OSZ with 608 in *.
         cbn [LinkWalk.XL In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd] in Hz; lia | ]). destruct Hr.

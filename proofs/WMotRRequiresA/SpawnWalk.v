@@ -434,13 +434,15 @@ Section SOUND.
   Lemma dfx_off : forall j d n z, 0 <= j < OW.NSLOT -> 0 <= d -> d + n <= OW.OSZ -> hits XL d n = false -> hits XS d n = false -> j * OW.OSZ + d <= z < j * OW.OSZ + d + n ->
     ~ QC pool z -> ~ DFX pool z.
   Proof.
-    intros j d n z Hj D0 D1 H HS Hz N [[E | (_ & K)] | [K | ((L & EL) & _ & j' & Hj' & K)]];
+    intros j d n z Hj D0 D1 H HS Hz N [[(E & _) | (_ & K)] | [K | ((L & EL) & _ & j' & Hj' & K)]];
       [ exact (pool_PB lp pool gB Hp HgB nb0 E) | exact (lk_off j d n z Hj D0 D1 H Hz K) | exact (N K) | ].
     unfold XS in HS. rewrite EL in HS. unfold hits in HS. cbn [existsb fst snd] in HS. rewrite orb_false_r in HS. change OW.OSZ with 608 in *.
     apply andb_false_iff in HS as [HS | HS]; apply Z.ltb_ge in HS; lia.
   Qed.
   Lemma dfx_np : forall b z, b <> pool -> ~ PB' b -> ~ DFX b z.
-  Proof. intros b z N1 N2 [[E | (E & _)] | [(E & _) | (_ & E & _)]]; auto. Qed.
+  Proof. intros b z N1 N2 [[(E & _) | (E & _)] | [(E & _) | (_ & E & _)]]; auto. Qed.
+  Lemma dfx_mo : forall b z, DFX b z -> ~ MO lp b z.
+  Proof. intros b z [[(_ & N) | (-> & _)] | [(-> & _) | (_ & -> & _)]]; [ exact N | exact (mo_pool lp pool Hp z) .. ]. Qed.
 
   Definition akw (k : ak) (v : val) : Prop :=
     match k with
@@ -927,7 +929,10 @@ Section SOUND.
       intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk. unfold w_store in Hchk.
       apply andb_prop in Hchk as [Hchk X3]. apply andb_prop in Hchk as [Hchk X2]. apply andb_prop in Hchk as [Hchk X1]. unfold l_store in Hchk.
       rewrite <- (sub_ty kc a1) in Ha.
-      pose proof (d_store ce Hce ss sn sf sb kc lv e le m T HE _ _ _ _ _ _ _ Hchk X1 X2 X3 (proj2 (sub_ok lp kc e le m (t_k _ _ _ _ _ _ T)) _ _ _ _ Hl1) Ha) as D.
+      pose proof (proj2 (sub_ok lp kc e le m (t_k _ _ _ _ _ _ T)) _ _ _ _ Hl1) as Hl2.
+      assert (D : DFW m m').
+      { apply orb_true_iff in Hchk as [Hchk | Hm]; [ exact (d_store ce Hce ss sn sf sb kc lv e le m T HE _ _ _ _ _ _ _ Hchk X1 X2 X3 Hl2 Ha) | ].
+        exact (Mem.unchanged_on_implies _ _ _ _ (mst_store lp pool gB Hp nb0 ce Hce lv e le m HE _ _ _ _ _ _ Hm Hl2 Ha) (fun b z N _ => dfx_mo b z N)). }
       destruct (w_inv m m' HI D) as (I' & R'). refine (conj I' (conj R' (conj T _))). noret.
     - (* Sset *) intros e le m id a v Hev. split; [ exact (exec_Sset _ _ _ _ _ _ _ _ Hev) | ].
       intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk.
