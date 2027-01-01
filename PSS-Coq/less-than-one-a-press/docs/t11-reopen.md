@@ -1,5 +1,7 @@
 # Reopening the 1033 approaches at lower speed
 
+**[Later calculation](t11-further.md)** Two earlier rebounds on 1410 and 1417 lower the incoming speed to +275 and +271.25 respectively.
+
 **The cheapest new example arrives at +284.** It passes the static finish checks on the same small [1033 patch](t11-middle.md) at yaw −13863. We still need a controller history to deliver that landing. The first takeoff screen is complete. The new flight and impact checks from those takeoffs are unfinished.
 
 ## A slower finish
