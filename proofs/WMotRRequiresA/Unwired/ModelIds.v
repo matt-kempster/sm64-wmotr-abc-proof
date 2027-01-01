@@ -27,16 +27,15 @@ Definition sites : list (ident * (ident * expr)) := flat_map (fun x : ident * fu
 Definition okc (e : expr) : bool := match PB.kval e with Some z => loadedb z | None => false end.
 Definition inot (f : ident) : bool := existsb (fun x => Pos.eqb f (fst (fst x))) ObjTable.otab.
 Definition nam := Ctypesdefs.string_of_ident.
-(* script words naming a model: 0x1B (low half), 0x1C / 0x2C / 0x29 (next word) *)
-Fixpoint smod (l : list init_data) : list Z := match l with
-  | Init_int32 w :: r => let op := Int.unsigned (Int.shru w (Int.repr 24)) in
-     (if op =? 27 then [Z.land (Int.unsigned w) 65535] else if (op =? 28) || (op =? 44) || (op =? 41) then match r with Init_int32 z :: _ => [Int.unsigned z] | _ => [-5] end else []) ++ smod r
-  | _ :: r => smod r | [] => [] end.
-Definition info_vars (t : ident) : list (string * list init_data) := flat_map (fun p : Clight.program => flat_map (fun d : ident * globdef Clight.fundef type =>
-  match d with (id, Gvar v) => if (match gvar_info v with Tstruct x _ => Pos.eqb x t | Tarray (Tstruct x _) _ _ => Pos.eqb x t | _ => false end) then [(nam id, firstn 3 (gvar_init v))] else [] | _ => [] end) (prog_defs p)) ObjTable.lprogs.
-Eval vm_compute in ("SCRIPTS"%string, flat_map (fun x => match filter (fun z => negb (loadedb z)) (smod (BhvVM.words x)) with [] => [] | l => [(nam x, l)] end) BehaviorScripts.reached_bhvs).
-Eval vm_compute in ("USES"%string, map nam (filter (fun x => negb (match smod (BhvVM.words x) with [] => true | _ => false end)) BehaviorScripts.reached_bhvs)).
-Eval vm_compute in ("LIVE"%string, map (fun x => (nam x, existsb (Pos.eqb x) OW.live_bhvs)) BehaviorScripts.reached_bhvs).
-Eval vm_compute in ("INFO"%string, info_vars (ident_of_string "SpawnParticlesInfo")).
-Eval vm_compute in ("DROP"%string, info_vars (ident_of_string "WaterDropletParams")).
-Eval vm_compute in ("PART"%string, firstn 8 (gvar_init object_list_processor.v_sParticleTypes), List.length (gvar_init object_list_processor.v_sParticleTypes)).
+(* stores by field name *)
+Definition fld (l : list ident) (s : statement) : bool := match s with Sassign (Efield _ f _) _ => PB.fmem f l | _ => false end.
+Definition live1 (l : list ident) := map (fun f => (inot f, nam f)) l.
+Definition ids1 (l : list string) : list ident := map ident_of_string l.
+Fixpoint rootv (e : expr) : option ident := match e with Evar g _ => Some g | Efield a _ _ => rootv a | Ederef a _ => rootv a | Ebinop _ a _ _ => rootv a | _ => None end.
+Definition stg (l : list ident) (s : statement) : bool := match s with Sassign a _ => match rootv a with Some g => PB.fmem g l | None => false end | _ => false end.
+Definition useg (l : list ident) (s : statement) : bool := existsb (fun e => existsb (fun g => PB.uses g e) l) (PB.st_es s).
+Definition rawst (s : statement) : bool := match s with Sassign (Ederef (Ebinop _ (Etempvar _ _) _ _) _) _ | Sassign (Ederef (Etempvar _ _) _) _ => true | _ => false end.
+Eval vm_compute in ("CH"%string, live1 (PB.names (fld (ids1 ["children"]%string)))).
+Eval vm_compute in ("STG"%string, map (fun g => (g, live1 (PB.names (stg [ident_of_string g])))) ["gEnvFxMode"; "gLoadedGraphNodes"; "D_8033A160"; "gMarioObject"]%string).
+Eval vm_compute in ("USE"%string, map (fun g => (g, live1 (PB.names (useg [ident_of_string g])))) ["gEnvFxMode"; "gLoadedGraphNodes"; "D_8033A160"]%string).
+Eval vm_compute in ("RAW"%string, map nam (filter inot (PB.names rawst))).
