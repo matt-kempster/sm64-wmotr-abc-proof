@@ -542,7 +542,7 @@
     "intro": "Mario reached the top of 1033 without a ground pound. He was within 0.04 units of the mark on the map. Look at his Z velocity before calling that a match.",
     "need": "On the upper bypass, change the approach after 524. Land on 1040 at +96.131 on 545. Stay on the rail through 1039, 1036 and 1023. The earlier ground-pound route is a separate comparison. It uses Z on 3715 after 1190 → 1037 → 1190 and lands here at rest.",
     "found": "With A held or up, the direct line reaches X 918.963, Z −5600.013 on 553 at +92.819. A second run launches at +101.031. That’s a real improvement over the ground pound, which spends all +272.949 and eventually carries Mario under the box.",
-    "gap": "Check which way Z moves. On the controller pass it decreases. In the calculator it increases. With A held, Mario arrives at X 680.341, Z −5775.426 facing −13863 at about +270.854. He slides off the edge, bounces on 1417 and gets to the box with room for a ground pound. That assumes the camera angles from another run. We still need a controller approach to this landing from the window.",
+    "gap": "Check which way Z moves. On the controller pass it decreases. In the calculator it increases. With A held, Mario arrives at X 680.341, Z −5775.426 facing −13863 at about +270.21. He slides off the edge, bounces on 1417 and gets to the box with room for a ground pound. That assumes the camera angles from another run. We still need a controller approach to this landing from the window.",
     "talk": "I’d keep the ground pound as a control. Any test that treats an 8.097-unit pass on the map as a hit has to explain the remaining 114 units of height.",
     "refs": [
       "docs/t11-routes.md",
@@ -561,6 +561,7 @@
       "docs/t11-further.md",
       "docs/t11-census.md",
       "docs/t11-lip.md",
+      "docs/t11-turns.md",
       "docs/rail1516-proof.md",
       "docs/rail-first-proof.md",
       "instrumentation/lower-t11/README.md",

@@ -397,6 +397,7 @@ void solve(){
     assert(fixed<271.25);
 }
 }
+#ifndef T11_LIP_LIBRARY
 int main(int argc,char**argv){
     assert(argc==2);
     init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();
@@ -411,3 +412,4 @@ int main(int argc,char**argv){
     necessary::solve();
     for(bool proj:{false,true})assert(patch1033::bound(lip::start,{284,-2272,2048,-2976,8832},proj));
 }
+#endif

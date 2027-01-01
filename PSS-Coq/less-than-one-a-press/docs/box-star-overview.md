@@ -2,9 +2,13 @@
 
 ## Joining on 1033
 
-**[The checked +2624 steering sequence](t11-lip.md)** Its first calculated success at the patch center is +270.853271484375 incoming. The first speed that works over the entire patch is +270.853790283203125. One binary32 step lower, wall 1374 interrupts the slide at a corner of the patch. Other steering choices remain open. With a live supporting floor at freefall, a rebound on 1410, 1417 or 1585 and at most 275 units of wall correction through that rebound and none later, the ordinary flight needs over +252.10 under the stated assumptions. Rocq checks the timing and travel inequalities. The numerical sweeps are calculator results.
+**[A fixed steering sequence works from +270.209228515625 incoming](t11-turns.md)** This is the first speed that works everywhere on the tested landing patch. Its center first works at +270.208404541015625. The +2768 ground input leaves the rail on quarter four. Mario bounces on 1417, enters freefall on air movement 48 and reaches the ground pound after movement 58. His second rise overlaps the box. This is a conditional static finish, with no controller route to its start.
 
-**[No ordinary direct arrival from these 571 groups](t11-census.md)** Even granting +246.806 as the requirement, all single-flight approaches miss once we separate their headings, speeds and positions. The two-flight calculation at this lower requirement is complete for the original 27 groups and 134 of the additional 544. The rest of the two-flight results below apply at +284.
+**[What slower approaches can we rule out?](t11-turns.md)** Under the ordinary single-rebound, live-floor and early pickup assumptions, allowing up to 275 units of total wall pushes through the bounce and none afterward leaves a lower bound of +252.663. With an allowance of 116 this rises to +253.260. Both include the current finish, which uses at most 64.451 units. The roughly 16.95 difference in the latter case is uncertainty in the minimum. Rocq checks the [timing and travel inequalities](t11-lip.md). The numerical sweeps are calculator results.
+
+**[No ordinary direct arrival from these 571 groups](t11-census.md)** Even granting +246.806 as the requirement, all single-flight approaches miss once we separate their headings, speeds and positions. At +270.480, 52 two-flight possibilities remain before connecting both flights precisely. That sweep asks for more than the current finish needs. Combining the lower-threshold collision tests with a speed and height budget leaves at most 230 groups for a two-flight arrival at +270.209 or faster. No group is confirmed.
+
+### Earlier comparisons on the same patch
 
 **[An earlier rebound gets the price down to +270.875](t11-further.md)** A bounce on floor 1417 leaves 25 movements to reach the low ground-pound region in freefall. The full horizontal radius test passes for all 66,177 positions in the specified patch at yaw −13863, including a check with the archived camera projection. Another schedule reaches the narrower inner cuboid at +271. We still need controller access. The global minimum remains open.
 

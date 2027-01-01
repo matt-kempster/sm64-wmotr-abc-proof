@@ -2,7 +2,22 @@
 
 **None of the 571 saved groups gives an ordinary direct flight into this 1033 patch, even at +246.806 or faster.** That threshold is just below the [least speed for even one fourth-quarter takeoff](t11-lip.md). Lowering the cost of the final flight cannot rescue a single uninterrupted approach from these groups within this model. The target remains a small patch at one heading. Other positions, headings and actions are open.
 
-Allow an intermediate landing and immediate relaunch, and 20 groups still overlap at +284. They are possibilities left by a generous calculation. The cheaper two-flight test is incomplete. We now have a [fixed program finishing at +270.853790](t11-lip.md) on the same patch, and no continuous controller history delivering it.
+Allow an intermediate landing and immediate relaunch, and **52 groups still overlap at +270.480**. They are possibilities left by a generous calculation. We now have a [fixed program finishing at +270.209228515625](t11-turns.md) on the same patch, and no continuous controller history delivering it.
+
+## What survived at +270.480
+
+| Test | [Original](../instrumentation/fast-reset/flight-270480-original.csv) | [Additional](../instrumentation/fast-reset/flight-270480-extra.csv) | Total |
+| --- | ---: | ---: | ---: |
+| Possible first takeoff | 27 | 544 | 571 |
+| Possible intermediate landing | 9 | 87 | 96 |
+| Then a possible immediate takeoff | 6 | 61 | 67 |
+| With nearby support | 6 | 61 | 67 |
+| With remote support | 6 | 58 | 64 |
+| Second flight overlaps the requested landing | 6 | 46 | 52 |
+
+This includes all 20 groups that survived at +284 and 32 more. Among the original groups, 50 joins 33, 34, 35, 37 and 53. The additional set now includes 1812, 1813 and 1816 starting on 1583. The direct columns in these tables precede the tighter collision checks below.
+
+The full sweep assumes at least +270.480, which covers the +2624 program. It is about 0.271 above the new +2768 whole-patch threshold. We cannot use it to exclude all other two-flight cases for that cheaper finish. The [separate budget check](#independent-checks) leaves at most **230 groups** for an arrival at +270.209 or faster, using only exclusions that still apply there. A group surviving either check may fail once speed and position must come from the same takeoff.
 
 ## What survived at +284
 
@@ -44,7 +59,7 @@ For the **544 additional groups** the pooled direct check leaves [11 at +270.480
 
 The [short-flight check](../instrumentation/fast-reset/flight_short.cpp) separates each initial tile, half-unit range of launch speeds and sequence of 16-unit heading bins. It allows a speed loss of up to 3 per air movement, which exceeds the ordinary maximum loss of 2.85. For the last [389 possible overlaps](../instrumentation/fast-reset/flight-short.csv) it keeps each starting X/Z unit square separate and splits subsequent speeds into half-unit intervals. Every overlap disappears. These counts cover calculator cells rather than distinct controller inputs.
 
-**Two-flight follow-up at +246.806** covers all 27 original groups and [134 of the additional 544](../instrumentation/fast-reset/flight-lower-partial.csv). Those 134 are the saved survivors with IDs 105–216 or 1307–1685. They allow 67 potential intermediate landings, 50 potential relaunches and 39 pooled two-flight overlaps. The other 410 extra groups have the +284 two-flight result only. Do not infer a complete two-flight count at the lower price from this subset.
+**Two-flight follow-up at +246.806** covers all 27 original groups and [134 of the additional 544](../instrumentation/fast-reset/flight-lower-partial.csv). Those 134 are the saved survivors with IDs 105–216 or 1307–1685. They allow 67 potential intermediate landings, 50 potential relaunches and 39 pooled two-flight overlaps. The other 410 extra groups have been checked at +270.480 and +284. Do not infer a complete two-flight count at the lower price from this subset.
 
 ## How to read the calculation
 
@@ -66,6 +81,19 @@ The [Python checker](../instrumentation/fast-reset/flight_census_check.py) verif
 | +271.25 | 13 | 27 | 81 | 278 |
 | +246.806 | 13 | 27 | 181 | 436 |
 
+We can reuse the +246.806 checks without assuming that a more expensive test still applies. Exclude groups already missing under that generous limit, keep all the untested ones, then require the speed, steering and height budget for the new target. This gives **upper counts** on potentially useful two-flight groups. It does not rerun the collisions.
+
+| Arrival required | Original, at most | Additional, at most |
+| --- | ---: | ---: |
+| +246.806 | 6 | 348 |
+| +252.10 | 6 | 337 |
+| +252.663 | 6 | 337 |
+| +269 | 6 | 234 |
+| +270 | 6 | 224 |
+| +270.209 | 6 | 224 |
+| +270.25 | 6 | 224 |
+| +270.48 | 6 | 221 |
+
 ## Reproduce
 
 From the PSS proof directory with the [static tables](rail-all.md#reproduce-the-result), choose fresh output names. The speed argument uses thousandths. The last two arguments pool intermediate launches and enable the wall interruption check.
@@ -77,7 +105,11 @@ g++ -std=c++17 -O2 -DRAIL_SUPPORT_TILE=64 -ffp-contract=off -fopenmp -Ibuild/t11
     cd build/t11-static
     ./flight64 ../../instrumentation/fast-reset/reopen-fine105.txt ../check-original.csv 284000 0 1
     ./flight64 ../../instrumentation/fast-reset/reopen-extra105.txt ../check-extra.csv 284000 0 1
+    ./flight64 ../../instrumentation/fast-reset/reopen-fine105.txt ../check-270480-original.csv 270480 0 1
+    ./flight64 ../../instrumentation/fast-reset/reopen-extra105.txt ../check-270480-extra.csv 270480 0 1
 )
+diff -u "$f/flight-270480-original.csv" build/check-270480-original.csv
+diff -u "$f/flight-270480-extra.csv" build/check-270480-extra.csv
 diff -u "$f/flight-original.csv" build/check-original.csv
 diff -u "$f/flight-extra.csv" build/check-extra.csv
 python3 -B "$f/flight_census_check.py" --prices 246806 271250 275000 284000 290000

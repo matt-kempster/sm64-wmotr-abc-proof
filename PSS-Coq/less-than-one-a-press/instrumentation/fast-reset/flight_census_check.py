@@ -252,7 +252,38 @@ def pooled_direct(groups, goal):
     return direct
 
 
-def check_lower(a, b):
+def cross_check_direct(combined, pooled):
+    """Compare the direct stage against a separate sweep with no second leg."""
+    with combined.open(encoding="ascii", newline="") as c, pooled.open(encoding="ascii", newline="") as d:
+        right = csv.DictReader(d)
+        for row in csv.DictReader(c):
+            direct = next(right)
+            for name, column in (("group", "group"), ("floor", "floor"), ("goal", "goal"),
+                                 ("direct", "direct"), ("bounce", "directB"),
+                                 ("landing", "directN"), ("hard", "hardDirect")):
+                assert row[column] == direct[name], (row["group"], column)
+        assert next(right, None) is None
+    print(combined.name, "direct stage matches", pooled.name)
+
+
+def no_new_sweep(groups, path, prices):
+    """Count groups still open after weaker collision checks and a new budget.
+
+    A failed trajectory box at the lower price remains closed above it.
+    Keep every unexamined group and every pooled overlap, then apply only
+    the necessary height/steering/speed budget at each requested price.
+    """
+    with path.open(encoding="ascii", newline="") as stream:
+        excluded = {int(r["group"]) for r in csv.DictReader(stream) if not int(r["two"])}
+    possible = {i: coarse(g, 2) for i, g in groups.items() if i not in excluded}
+    counts = {}
+    for speed in prices:
+        assert speed >= 246806
+        counts[speed] = sum(c is not None and c >= speed for c in possible.values())
+    return counts
+
+
+def check_lower(a, b, prices):
     goal = 246806
     direct = results(HERE / "flight-lower-original.csv", a, goal, screening(a, goal, None))
     original = check_direct(HERE / "flight-direct-original.csv", a, direct, goal, 512)
@@ -288,6 +319,21 @@ def check_lower(a, b):
     assert len(partial) == 134
     observed = results(HERE / "flight-lower-partial.csv", partial, goal, screening(partial, goal, None))
     assert observed == cheap.intersection(partial)
+    for cohort, groups, count in (("original", a, 6), ("extra", b, 46)):
+        revised = HERE / f"flight-270480-{cohort}.csv"
+        results(revised, groups, 270480, screening(groups, 270480, None))
+        if cohort == "extra":
+            cross_check_direct(revised, HERE / "flight-direct-270480.csv")
+        def kept(path):
+            with path.open(newline="", encoding="ascii") as stream:
+                return {int(r["group"]) for r in csv.DictReader(stream) if int(r["two"])}
+        second = kept(revised)
+        assert kept(HERE / f"flight-{cohort}.csv") <= second and len(second) == count
+    original_bounds = no_new_sweep(a, HERE / "flight-lower-original.csv", prices)
+    extra_bounds = no_new_sweep(b, HERE / "flight-lower-partial.csv", prices)
+    for speed in prices:
+        print(f"At least {speed/1000:g}, two-flight upper counts using only the +246.806 "
+              f"collision exclusions and the new budget: {original_bounds[speed]} + {extra_bounds[speed]}")
 
 
 if __name__ == "__main__":
@@ -317,4 +363,5 @@ if __name__ == "__main__":
         if args.only_original:
             break
     if args.lower:
-        check_lower(*data)
+        check_lower(*data, args.prices or (246806, 252100, 252663, 269000, 270000,
+                                           270209, 270250, 270480))

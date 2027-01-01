@@ -24,8 +24,12 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Aim for the working finish near +270.854 at yaw −13863 near X 680, Z −5775 on 1033. Check that Mario leaves the intermediate landing with enough speed in the same place where he can take off. The broad calculation lets those come from separate places.",
+      "test": "Aim for the working finish at about +270.21 on 1033, facing −13863 near X 680, Z −5775. Check that Mario leaves the intermediate landing with enough speed in the same place where he can take off. The broad calculation lets those come from separate places.",
       "reading": [
+        [
+          "New ground turn and lower limits",
+          "t11-turns.md"
+        ],
         [
           "The speed needed at 1033",
           "t11-lip.md"
@@ -571,7 +575,7 @@
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "A different bounce now gets Mario to the box from about +270.854 in the calculator. No ordinary single flight from 571 starting groups reaches the required landing on 1033, even at +246.806 or more. Two flights still leave possibilities. Matching the position, action and camera from normal entry remains open.",
+        "gap": "A different turn now gets Mario to the box from about +270.21 in the calculator. No ordinary single flight from 571 starting groups reaches that landing on 1033, even at +246.806 or more. Two flights leave 52 possible approaches at +270.48. The latest finish is cheaper, so there could be more. Matching the position, action and camera from normal entry remains open.",
         "routes": [
           "two-resets",
           "last-turn",

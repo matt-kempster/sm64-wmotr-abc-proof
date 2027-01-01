@@ -1677,5 +1677,14 @@
     "open": "One speed step lower, a corner of the starting patch sends Mario into wall 1374. Changing the input can change that result. We also need a controller line into the patch and a camera that supplies those directions.",
     "spots": ["rail1033", "box", "star"],
     "refs": ["docs/t11-lip.md", "docs/t11-further.md", "docs/t11-census.md", "proofs/RailLip.v", "proofs/BoxStar.v", "instrumentation/fast-reset/t11_fixed271.cpp"]
+  },
+  {
+    "author": "Tess",
+    "title": "What if the walls give Mario a push?",
+    "claim": "One wall pushes Mario 20 units left. Another pushes him 20 right. How much help did he get? He’s back on the same line, but either push could have helped him around a bend. To be generous, count all 40 units. Our latest finish uses just under 65 units of help before the bounce on 1417.",
+    "scope": "With room for 116 units of pushes by the bounce and none afterward, the calculator requires at least +253.260 on arrival at rail 1033. Allow 275 units and that falls to +252.663. The new +2768 stick direction works at +270.209228515625 across the tested landing patch. Mario starts the ground pound in freefall and overlaps the box on the second rise. These calculations assume one ordinary bounce on the same slope and a live floor below when freefall begins. Rocq checks the timing and travel inequalities.",
+    "open": "There are about 16.95 speed units between the two answers with 116 units of help. That is how much room we have for a better answer. It doesn’t tell us that any slower flight works. No ordinary direct approach from our 571 groups reaches the landing. A second flight remains open.",
+    "spots": ["rail1033", "box", "star"],
+    "refs": ["docs/t11-turns.md", "docs/t11-lip.md", "docs/t11-census.md", "proofs/RailLip.v", "instrumentation/fast-reset/t11_turns.cpp", "instrumentation/fast-reset/t11_trade.cpp"]
   }
 ]

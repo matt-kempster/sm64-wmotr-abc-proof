@@ -1,5 +1,7 @@
 # Which speed does the last flight actually need?
 
+**[Updated result](t11-turns.md)** A different ground input of +2768 and changed air turns work across the entire patch at +270.209228515625. Coupling ground loss to the edge check also raises the necessary incoming speed to +252.66302490234375 with a 275-unit early wall allowance. The +2624 thresholds below still apply to that fixed schedule.
+
 **At +270.853790283203125 the +2624 program reaches the low ground-pound target from every point of the small landing patch.** Its center first works at +270.853271484375. These minima are exact for those fixed inputs in the static calculator. With other inputs, the necessary speed for the broader ordinary flight class is only bounded below by **+252.10**, assuming at most 275 units of wall correction through the rebound and none after it. That leaves about 18.75 speed to investigate. A controller route from the window to this patch remains open.
 
 The speeds here are measured **before** the grounded slide on 1033. Use the [same 66,177 binary32 positions](t11-further.md) with center (680.3411865234375, −2348.819091796875, −5775.42578125), X within 1/64 and Z within 1/32. The incoming velocity points along facing −13863. The uncapped ground movement must still be available. Assume inherited A and no new press.

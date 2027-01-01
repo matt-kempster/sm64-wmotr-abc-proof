@@ -132,6 +132,7 @@ void trial(bool project,bool disk,Input in){
     abort();
 }
 }
+#ifndef T11_FIXED271_LIBRARY
 int main(int argc,char**argv){
     assert(argc==2);
     init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();
@@ -144,3 +145,4 @@ int main(int argc,char**argv){
         }
     }
 }
+#endif
