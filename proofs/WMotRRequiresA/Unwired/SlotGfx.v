@@ -20,6 +20,7 @@ Module OLP := object_list_processor.
 Module MI := ModelIds.
 Import ListNotations.
 Local Open Scope Z_scope.
+Local Transparent Archi.ptr64.
 Section SG.
 Variable G : genv.
 Definition LGN : ident := area._gLoadedGraphNodes.
@@ -63,7 +64,7 @@ Proof.
   - intros p j S Hj. rewrite Sp in S. injection S as <-. destruct (Z.eq_dec j k) as [-> | Ne].
     + exists v. split; [ | exact (node_keep m m' v KT N) ]. rewrite (Mem.load_store_same _ _ _ _ _ _ St).
       destruct N as [-> | (tb & z & _ & _ & L)]; [ reflexivity | f_equal ].
-      pose proof (Mem.load_result _ _ _ _ _ L) as E. rewrite E. apply decode_enc32.
+      pose proof (Mem.load_type _ _ _ _ _ L) as E. destruct v; try (destruct E; fail); reflexivity.
     + destruct (H pool j Sp Hj) as (w & L & Nw). exists w. split; [ rewrite (KP j 20 ltac:(auto)); exact L | exact (node_keep m m' w KT Nw) ].
   - intros p gmo j S1 S2 Hj E. rewrite Sp in S1. injection S1 as <-. rewrite (Gn OLP._gMarioObject gmo 0 ltac:(vm_compute; discriminate) S2) in E.
     change PrevObj.O_PREV with 108. rewrite (KP j 108 ltac:(auto)). exact (P pool gmo j Sp S2 Hj E).
@@ -101,6 +102,6 @@ Proof.
   - intros x Sx. exact (Kg LGN x 0 ltac:(vm_compute; reflexivity) ltac:(vm_compute; discriminate) Sx).
   - intros x z Sx _. exact (Kg LGT x _ ltac:(vm_compute; reflexivity) ltac:(vm_compute; discriminate) Sx).
   - intros x Sx. exact (Kg OLP._gMarioObject x 0 ltac:(vm_compute; reflexivity) ltac:(vm_compute; discriminate) Sx).
-  - intros p k d S Hk D. rewrite Sp in S. injection S as <-. exact (Kp k d Hk D).
+  - intros p k d S Hk D. change OLP._gObjectPool with POOL in S. rewrite Sp in S. injection S as <-. exact (Kp k d Hk D).
 Qed.
 End SELFK.
