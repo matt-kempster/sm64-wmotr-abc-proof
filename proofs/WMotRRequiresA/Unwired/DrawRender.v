@@ -61,9 +61,8 @@ Qed.
 Fixpoint tl8 (n : nat) (s : statement) : statement := match n, s with S k, Ssequence _ b => tl8 k b | _, _ => s end.
 Definition hd8 (s : statement) : statement := match s with Ssequence a _ => a | _ => s end.
 Definition part (n : nat) : statement := hd8 (tl8 n (fn_body PR.f_render_text_labels)).
-Definition FOR : statement := Eval cbv in part 7.
-Definition JL : statement := Eval cbv in match FOR with Ssequence _ (Sloop (Ssequence _ (Ssequence j _)) _) => j | _ => Sskip end.
-Eval cbv in (part 4).
+Definition FOR : statement := Eval cbv [part hd8 tl8 fn_body PR.f_render_text_labels] in part 7.
+Definition JL : statement := Eval cbv [FOR] in match FOR with Ssequence _ (Sloop (Ssequence _ (Ssequence j _)) _) => j | _ => Sskip end.
 Definition T1 : tab := filter (fun p => mem_id (fst p) [PR._char_to_glyph_index; PR._add_glyph_texture; PR._render_textrect; PR._clip_to_bounds; PR._alloc_display_list; PR._segmented_to_virtual]) T.
 Lemma T1_len : length T1 = 6%nat. Proof. vm_compute. reflexivity. Qed.
 Definition SP1 : list (ident * list acls) := filter (fun p => Pos.eqb (fst p) PR._guOrtho) SP.
@@ -198,11 +197,11 @@ Section REN.
     2: { stp. split; [ reflexivity | ]. replace (length L) with k by lia. exact R1. }
     stp. apply (wp_weak _ _ _ _ _ [(PR._i, Vint (Int.repr (Z.of_nat k)))]); [ known | ].
     apply (wp_mid ge empty_env JL _ _ _ _ _ (jl_ok _ _ _ _ _ (proj1 R1))). intros o Lx m2 (-> & R2 & HL). refine (wp_weak _ _ _ _ _ _ _ HL _). clear HL Lx.
-    pose proof (i_jx _ _ _ _ _ _ _ (proj1 R2)) as J2.
-    stp. stp. intros b Sb. rewrite Sp in Sb. injection Sb as <-. intros v E. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in E. rewrite (c_pool _ _ _ _ _ _ _ _ J2 _ Sp) in E. injection E as <-. evs.
+    pose proof (i_jx _ _ _ _ _ _ _ (proj1 R2)) as J2. cbv beta in J2.
+    stp. stp. intros b Sb. rewrite Sp in Sb. injection Sb as <-. intros v E. change Mptr with Mint32 in E. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in E. rewrite (c_pool _ _ _ _ _ _ _ _ J2 _ Sp) in E. injection E as <-. evs.
     destruct (nth_error L k) as [ (a, s) | ] eqn:Nk; [ | apply nth_error_None in Nk; lia ].
     apply wp_seq. apply (wp_ld ge empty_env _ _ Mint32 bt (4 * Z.of_nat k)); [ | reflexivity | reflexivity | lia | ].
-    { intros le A. refine (lvs_slot lp empty_env E0 _ _ m2 _ _ _ _ A (or_intror eq_refl) _ ltac:(lia) Sl). reflexivity. }
+    { intros le A. refine (lvs_slot lp empty_env E0 _ _ m2 _ _ _ _ A (or_intror eq_refl) _ _ Sl); [ reflexivity | lia ]. }
     intros v E. rewrite (c_lab _ _ _ _ _ _ _ _ J2 _ _ _ Sl Nk) in E. injection E as <-. evs. cbn [fst].
     apply (wp_call ge Hcs); [ reflexivity | ]. evs. intros vr m3 (b & fd & t0 & F1 & F2 & Ev). rewrite (body_of lp Hbd _ _ _ _ ltac:(right; left; reflexivity) F1 F2) in Ev. clear F1 F2 fd b.
     assert (Bs : skipn k L = (a, s) :: skipn (S k) L) by exact (skipn_nth _ _ _ _ Nk). destruct (c_pst _ _ _ _ _ _ _ _ J2) as (free & Fr). rewrite Bs in Fr.
