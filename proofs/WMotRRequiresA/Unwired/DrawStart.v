@@ -10,8 +10,6 @@
 (*   draw_root     the three together                                         *)
 (* All clauses are read in the memory BEFORE the heap exists (m0 of the       *)
 (* walk): nothing has to be moved to the memory with the heap.               *)
-(* p_pool asks main_pool_free to be DrawHeap.free_fix: the body generated on  *)
-(* branch draw-link, not the one generated/ has here.                        *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
@@ -104,7 +102,7 @@ Section START.
     p_cs : forall id co, (prog_comp_env WpKit.SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co;
     p_cm : forall id co, (prog_comp_env ME.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co;
     p_pool : forall id f b, In (id, f) [(ME._main_pool_available, ME.f_main_pool_available); (ME._alloc_only_pool_init, ME.f_alloc_only_pool_init);
-      (ME._main_pool_alloc, ME.f_main_pool_alloc); (ME._main_pool_free, DH.free_fix)] -> Genv.find_symbol ge id = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f);
+      (ME._main_pool_alloc, ME.f_main_pool_alloc); (ME._main_pool_free, ME.f_main_pool_free)] -> Genv.find_symbol ge id = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f);
     (* guLookAtReflect, guPerspective *)
     p_sdk : forall m0 JZ, (forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b) -> Graph lp G_WG G_PG G_CB m0 SR ND ->
       (forall m m', Mem.unchanged_on (fun b i => DrawWalk.R lp G_WG G_PG m0 b i /\ ~ Wr m0 ND b i) m m' -> JZ m -> JZ m') -> Lf lp m0 SR JZ ND G_LN }.

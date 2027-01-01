@@ -6,10 +6,8 @@
 (*          part is [L + 16, R), L's own header is [L, L + 16)               *)
 (*   MP     the pool outside the drawing; PL: while the heap is out          *)
 (*   Frz    what the three calls may write                                   *)
-(* main_pool_free HAS NO EXECUTION (free_stuck): it subtracts two pointers   *)
-(* cast to integers (TRUST 3.6).  So no call of geo_process_root has one on  *)
-(* a frame that gets its heap.  free_fix is the body with the difference     *)
-(* taken on the pointers (the same number); free_ok is about it.             *)
+(* main_pool_free subtracts pointers cast to u8 * (pool-free-avoid-ub.patch, *)
+(* TRUST 2.2): with the integer casts of the source it has no execution.     *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
@@ -20,25 +18,6 @@ Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
 Module ME := memory.
-
-(* (uintptr_t) a - (uintptr_t) b  ->  (u8 * ) a - (u8 * ) b *)
-Definition fixe (a : expr) : expr :=
-  match a with
-  | Ebinop Oadd x (Ebinop Osub (Ecast p _) (Ecast q _) _) ty => Ebinop Oadd x (Ebinop Osub (Ecast p (tptr tuchar)) (Ecast q (tptr tuchar)) tint) ty
-  | _ => a end.
-Fixpoint fixs (s : statement) : statement :=
-  match s with
-  | Sassign l r => Sassign l (fixe r)
-  | Ssequence a b => Ssequence (fixs a) (fixs b)
-  | Sifthenelse c a b => Sifthenelse c (fixs a) (fixs b)
-  | Sloop a b => Sloop (fixs a) (fixs b)
-  | _ => s end.
-Definition free_fix : function := Eval cbv beta iota delta [fixs fixe ME.f_main_pool_free fn_return fn_callconv fn_params fn_vars fn_temps fn_body] in
-  {| fn_return := fn_return ME.f_main_pool_free; fn_callconv := fn_callconv ME.f_main_pool_free; fn_params := fn_params ME.f_main_pool_free;
-     fn_vars := fn_vars ME.f_main_pool_free; fn_temps := fn_temps ME.f_main_pool_free; fn_body := fixs (fn_body ME.f_main_pool_free) |}.
-(* once generated/memory.v has pool-free-avoid-ub.patch (branch draw-link), this holds and free_stuck goes:
-   Lemma free_fix_gen : free_fix = ME.f_main_pool_free. Proof. reflexivity. Qed. *)
-Lemma free_fix_eq : fn_body free_fix = fixs (fn_body ME.f_main_pool_free). Proof. reflexivity. Qed.
 
 Lemma and_n : forall x y, Int.and x (Int.not y) = Int.sub x (Int.and x y).
 Proof.
@@ -261,10 +240,10 @@ Section HEAP.
     sq; eapply (wp_loop _ _ (fun L2 m2 => m2 = m /\ fnd L2 ME._block = Some (ptr L) /\ exists z', (z' = L \/ z' = R - 16) /\ fnd L2 ME._oldListHead = Some (ptr z')));
     [ split; [ reflexivity | split; [ fd | exists L; split; [ left; reflexivity | fd ] ] ] | intros L1 m1 (-> & F1 & z & Hz & F2) ];
     apply (wp_weak _ _ _ _ _ [(ME._block, ptr L); (ME._oldListHead, ptr z)]); [ apply fnd_all; repeat constructor; assumption | ]; clear L1 F1 F2.
-  Theorem free_ok : forall m t m' v, PL m -> eval_funcall function_entry2 ge m (Internal free_fix) [ptr (L + 16)] t m' v ->
+  Theorem free_ok : forall m t m' v, PL m -> eval_funcall function_entry2 ge m (Internal ME.f_main_pool_free) [ptr (L + 16)] t m' v ->
     Mem.unchanged_on (fun b i => ~ Frz b i) m m' /\ MP m'.
   Proof.
-    free_pre free_fix.
+    free_pre ME.f_main_pool_free.
     assert (G : 0 <= z /\ z + 4 <= 4294967295 /\ exists w, ld m pb (z + 4) w /\ (z = L /\ w = ptr (R - 16) \/ z = R - 16 /\ w = Vint (Int.repr 0))).
     { split; [ lia | split; [ lia | ] ]. destruct Hz as [ -> | -> ]; eexists; (split; [ | ]); [ exact P4 | auto | replace (R - 16 + 4) with (R - 12) by lia; exact P5 | auto ]. }
     destruct G as (G1 & G2 & w & G3 & G4). get. destruct G4 as [ (-> & ->) | (-> & ->) ].
@@ -276,21 +255,5 @@ Section HEAP.
         change e with tuint in K''; injection K'' as <- end.
       rewrite add_u. replace (0 + (R - 16 - L)) with (R - L - 16) by lia. nm S3. get. apply wp_ret; [ exact Hcs | ]. evs. unfold Post, retQ. evs. uc.
       split; [ frz | repeat split; assumption ].
-  Qed.
-  Lemma cast_pu : forall b o t a m v, sem_cast (Vptr b o) (Tpointer t a) tuint m = Some v -> v = Vptr b o.
-  Proof. intros b o t a m v H. assert (X : Some (Vptr b o) = Some v) by exact H. congruence. Qed.
-  Lemma sub_pu : forall b o b' o' m v, sem_binary_operation ge Osub (Vptr b o) tuint (Vptr b' o') tuint m = Some v -> False.
-  Proof. intros b o b' o' m v H. assert (X : None = Some v) by exact H. discriminate X. Qed.
-  Theorem free_stuck : forall m t m' v, PL m -> eval_funcall function_entry2 ge m (Internal ME.f_main_pool_free) [ptr (L + 16)] t m' v -> False.
-  Proof.
-    free_pre ME.f_main_pool_free.
-    assert (G : 0 <= z /\ z + 4 <= 4294967295 /\ exists w, ld m pb (z + 4) w /\ (z = L /\ w = ptr (R - 16) \/ z = R - 16 /\ w = Vint (Int.repr 0))).
-    { split; [ lia | split; [ lia | ] ]. destruct Hz as [ -> | -> ]; eexists; (split; [ | ]); [ exact P4 | auto | replace (R - 16 + 4) with (R - 12) by lia; exact P5 | auto ]. }
-    destruct G as (G1 & G2 & w & G3 & G4). get. destruct G4 as [ (-> & ->) | (-> & ->) ].
-    - apply wp_if; [ exact Hcs | ]. evs. apply wp_skip. evs. get. apply wp_skip. evs. split; [ reflexivity | split; [ fd | exists (R - 16); split; [ right; reflexivity | fd ] ] ].
-    - apply wp_if; [ exact Hcs | ]. evs. apply wp_break. evs. put. nm S1. get. put. nm S2. get. get.
-      sq. eapply wp_ste; [ lva | reflexivity | lia | intros ? ? ? ? ? ?; rv ].
-      repeat match goal with K : sem_cast (Vptr _ _) (Tpointer _ _) tuint _ = Some _ |- _ => apply cast_pu in K; subst end.
-      match goal with K : sem_binary_operation _ Osub (Vptr _ _) _ (Vptr _ _) _ _ = Some _ |- _ => exfalso; exact (sub_pu _ _ _ _ _ _ K) end.
   Qed.
 End HEAP.

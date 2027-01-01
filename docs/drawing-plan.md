@@ -115,7 +115,7 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
 
 **`geo_process_root` is proved from one clause** (`Unwired/DrawStart.v`): `draw_root` says that a call from a memory with `DrawStart` ends in one
 with `DrawStart`, and keeps `rest_cells11`, all of `gMarioStates` and `plat_still`. **HOLE: nobody establishes `DrawStart`**, and nobody keeps it
-outside the drawing (this table). `Prg` also asks that `main_pool_free` is `DrawHeap.free_fix` (true after `draw-link` is merged) and takes
+outside the drawing (this table). `Prg` also takes
 `guLookAtReflect` and `guPerspective` by contract (`p_sdk`).
 
 | Part of `DrawStart` | True at a real frame? | Established by | Kept by |
@@ -158,11 +158,10 @@ The parts that the walk alone does not need, read in the source for a normal, a 
 | `d_off`, `d_plat`: the camera, the surface pools, the kept slot cells and a slot's angle velocities (276 to 287) are off all the drawing writes (`SRt`) | yes | yes | yes | same | same |
 | `c_prev` (in `NodeC`): Mario's `prevObj` is NULL | yes | yes | yes | `allocate_object` | `flame_mario.inc.c:42` sets it on a burning Mario: WMotR has no burning surface and no flame; `Unwired/PrevObj.v` |
 
-`DrawStart` is read in the memory before the heap exists, so no clause has to be moved to the memory with the heap. In the repo's `memory.c` without
-`pool-free-avoid-ub.patch`, `main_pool_free` has no execution on a frame that gets its heap (`DrawHeap.free_stuck`, TRUST 3.6): `p_pool` is then false.
+`DrawStart` is read in the memory before the heap exists, so no clause has to be moved to the memory with the heap.
 
-**Next:** (1) merge `draw-link`, prove `free_fix_gen`, drop `free_stuck`; (2) C for the two SDK calls (`G_LN`); (3) the free-range fact, one clause that
-gives `d_mp`, `d_rng`, `d_w`, `d_off` and most separations of `Graph`, `Lists`, `NodeC`; (4) the link facts of `Graph` beside `obj_w`.
+**Next:** (1) C for the two SDK calls (`G_LN`); (2) the free-range fact, one clause that
+gives `d_mp`, `d_rng`, `d_w`, `d_off` and most separations of `Graph`, `Lists`, `NodeC`; (3) the link facts of `Graph` beside `obj_w`.
 
 ## 7. The facts drawing reads, kept by the rest of the frame
 **HOLE: nothing in the spine carries these facts.** `Unwired/SlotGfx.v` states a clause `SG`; the pieces below keep it or its cells for part of the code, and
@@ -199,8 +198,7 @@ Per kind of writer, for `SG`:
    `bhv_hidden_red_coin_star_loop` (`StarNat`), which also spawns a star. A full table does not help: an id WMotR does not load can still hold an earlier
    level's freed node.
 3. The spawn itself: `SpawnSg.origin_sg`, all of `SG`, for every slot, from a loaded model id.
-4. Mario's turn: `MarioSg.ema_sg` takes `SG` through `execute_mario_action`, from his own slot's bytes 16, 20 and 108 (`FfKeepCheck.own_cells` lacks them) and the
-   table kept (`MarioFoot.mf_ids` lacks it, and `INFO_OK`'s structs). The particle spawns after it: `PartSg.part_sg`, one row. Left: to run
+4. Mario's turn: `MarioSg.ema_sg` takes `SG` through `execute_mario_action`, from `MFw` (which does not keep `INFO_OK`'s structs). The particle spawns after it: `PartSg.part_sg`, one row. Left: to run
    both through `MarioTurn`'s stages (`MarioEnd.P1`, `P3`), his other script commands, and `FireRow` for no flame.
 5. The rest of the frame (input, level, camera, pause): `PollKeep` and `LevelWalk` name no slot byte but `obj_w`'s; to check, not expected to write one.
 
@@ -216,12 +214,12 @@ Per kind of writer, for `SG`:
 
 | Part | Mario's turn | Objects | Camera | Level code | Input |
 |---|---|---|---|---|---|
-| static nodes (`PbK`) | `pk_ffw`, `pk_dyn` from the premises of `mf_off`, `mf_dyn`; **`MF` itself does not say it** | `pk_hk`, one native | `pk_cam` | `pk_fx` | `pk_dyn` (`PollKeep`) |
-| pointers, statics, `FIX` | `mf_ids` lacks 10 of them (`mf_ptrs`, `mf_left`); two are cells, not whole globals: `gMarioAnimsBuf` 0 and 8, `gMarioStates` 152 | all but `gObjParentGraphNode` (`obj_left`): its tag and `next` are left | all (`cam_left`: `gCamera` itself is pinned) | all (`lvl_left`) | left |
-| slots (`Slt`) | `mf_slt`, given bytes 16, 20, 108 of his own slot (in `own_cells` on `draw-link`) | `SG` (section 7), `node24`, `gfx_ok`: `slt_of` | `CamPhi`'s `Kp` | `fx` (the pool is no level global) | left: `PollKeep.SKh` starts at byte 96 |
+| static nodes (`PbK`) | `mf_stay`, from `MF` (`MarioFoot.mf_dynk`) | `pk_hk`, one native | `pk_cam` | `pk_fx` | `pk_dyn` (`PollKeep`) |
+| pointers, statics, `FIX` | `mf_stay` (`mf_ids`; `mf_an` and `mf_bs` for the two that are cells) | all but `gObjParentGraphNode` (`obj_left`): its tag and `next` are left | all (`cam_left`: `gCamera` itself is pinned) | all (`lvl_left`) | left |
+| slots (`Slt`) | `mf_slt` | `SG` (section 7), `node24`, `gfx_ok`: `slt_of` | `CamPhi`'s `Kp` | `fx` (the pool is no level global) | left: `PollKeep.SKh` starts at byte 96 |
 | `heldObj`, list head, cursors | `ow_stale`, `gfx_ok`; cursors: the pool switch each frame | the same | not written | not written | not written |
 
-Left, by writer: (1) a clause `PbK` in `MFzb`, with the 8 whole globals in `mf_ids` and the two cells beside them (a core file); (2) the spawn and unload paths for `gObjParentGraphNode`'s tag and `next`;
+Left, by writer: (1) `mf_stay` needs `gCamera` to hold a pointer (`cam_pins` allows none); (2) the spawn and unload paths for `gObjParentGraphNode`'s tag and `next`;
 (3) `PbK` joined over the objects' loop; (4) `seg_rest_spec` says nothing of these bytes, but the real drawing calls replace it; (5) `gShowDebugText`, `gEnvFxMode`, `gCurGraphNode*`
 and the pool's statics have no writer in a frame outside the drawing (text search over `generated/`, not a vm census).
 

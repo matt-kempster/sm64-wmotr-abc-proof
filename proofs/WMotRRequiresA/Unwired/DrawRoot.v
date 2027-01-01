@@ -4,9 +4,7 @@
 (*   ROOT_A   the viewport and the heap (DrawHeap.init_ok)                   *)
 (*   ROOT_B   matrices, display list commands and the scene walk; run here   *)
 (*            by DrawGraph.run_g from the memory in which the heap exists    *)
-(*   ROOT_C   the debug text and main_pool_free, which has no execution      *)
-(*            (DrawHeap.free_stuck), so nothing here speaks of a call of    *)
-(*            geo_process_root: that would hold of no frame                  *)
+(*   ROOT_C   the debug text and main_pool_free (DrawHeap.free_ok)          *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight

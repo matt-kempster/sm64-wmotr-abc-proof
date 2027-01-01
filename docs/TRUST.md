@@ -639,8 +639,9 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
 - **Status:** ASSUMED (approved). In the real game it is one contiguous range of RAM.
 - **Used by:** the starting-state example (0.4), not by a capstone premise. The invariant separates
   pool objects by byte range, so sharing this block does not contradict it (0.4, block layout).
-- **No execution in the model:** `main_pool_init` and `main_pool_free`, because they do integer
-  arithmetic on pointers. The example builds their results directly (shortcuts S5, S8). A small
+- **No execution in the model:** `main_pool_init`, because it does integer arithmetic on
+  pointers. The example builds its result directly (shortcut S8), and still that of `main_pool_free`
+  (S5), which runs since `pool-free-avoid-ub.patch`. A small
   rewrite of `memory.c:120,122` would let `main_pool_init` run, at the cost of trusting that the
   region is 16-byte aligned. It has not been made.
 

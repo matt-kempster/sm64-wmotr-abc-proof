@@ -8,9 +8,9 @@
 (*   stay        PbK, PtrK, the pool's three statics, the typed globals and   *)
 (*               the slots: DrawStart holds after                            *)
 (* PbK from the footprints the phases have:                                  *)
-(*   pk_dyn   no dynamic block changes: PollKeep's KN, PreKeep.h_dyn,          *)
-(*            MarioFoot.mf_dyn                                               *)
-(*   pk_ffw   MarioFoot.mf_off's premise OFF (keepR of ffw's regions)          *)
+(*   mf_stay  MarioFoot.MFzb: Mario's turn, and the pointers and globals too;  *)
+(*            mf_slt: the slots                                               *)
+(*   pk_dyn   no dynamic block changes: PollKeep's KN, PreKeep.h_dyn           *)
 (*   pk_cam   CamPhi.keep_RL: update_camera                                  *)
 (*   pk_fx    LevelWalk.fx: the level code around the camera                  *)
 (*   pk_hk    OtherKeep.Hk: one object's native                               *)
@@ -36,17 +36,13 @@ Definition MPS : list ident := [ME._sPoolFreeSpace; ME._sPoolListHeadL; ME._sPoo
 Definition FIX : list (ident * Z * memory_chunk) := [(area._gObjParentGraphNode, 0, Mint16signed); (area._gObjParentGraphNode, 8, Mint32); (RGN._gCurGraphNodeObject, 0, Mint32);
   (RGN._gCurGraphNodeHeldObject, 0, Mint32); (RGN._gCurGraphNodeMasterList, 0, Mint32); (RGN._gShowDebugText, 0, Mint8signed); (envfx_snow._gEnvFxMode, 0, Mint8signed);
   (level_update._gMarioStates, 152, Mint32)].
-(* which of them Mario's turn is already known to keep (MarioFoot.mf_gl), and which are still to join mf_ids *)
+(* MarioFoot.mf_ids has all of them but two, whose cells MFzb keeps beside it (mf_an, mf_bs) *)
 Definition mf_has (g : ident) : bool := existsb (Pos.eqb g) MF.mf_ids.
 Lemma mf_in : forall g, mf_has g = true -> In g MF.mf_ids.
 Proof. intros g H. apply existsb_exists in H as (x & I & E). apply Pos.eqb_eq in E. subst x. exact I. Qed.
-Lemma mf_ptrs : map (fun p => mf_has (fst p)) PTRS = [true; true; true; false; false]. Proof. vm_compute. reflexivity. Qed.
-Lemma mf_left : filter (fun g => negb (mf_has g)) (MPS ++ map (fun p => fst (fst p)) FIX) =
-  [ME._sPoolFreeSpace; ME._sPoolListHeadL; ME._sPoolListHeadR; RGN._gCurGraphNodeObject; RGN._gCurGraphNodeHeldObject; RGN._gCurGraphNodeMasterList; RGN._gShowDebugText; envfx_snow._gEnvFxMode; level_update._gMarioStates].
-Proof. vm_compute. reflexivity. Qed.
-
 (* the same question for the other phases: the level code (LevelWalk.fx), update_camera (CamPhi.k_sym), an object's native (OtherKeep.hk_g) *)
 Definition ALLG : list ident := nodup Pos.eq_dec (map fst PTRS ++ MPS ++ map (fun p => fst (fst p)) FIX).
+Lemma mf_left : filter (fun g => negb (mf_has g)) ALLG = [mario._gMarioAnimsBuf; level_update._gMarioStates]. Proof. vm_compute. reflexivity. Qed.
 Lemma lvl_left : filter (fun g => existsb (Pos.eqb g) LevelGvars.level_gvars) ALLG = []. Proof. vm_compute. reflexivity. Qed.
 Lemma cam_left : filter (fun g => negb (CamPlay.off_fp g)) ALLG = [camera._gCamera]. Proof. vm_compute. reflexivity. Qed.
 Lemma obj_left : filter (fun g => negb (HK.g_ok Mint32 g 0)) ALLG = [area._gObjParentGraphNode]. Proof. vm_compute. reflexivity. Qed.
@@ -147,18 +143,6 @@ Section STAY.
   (* ---- PbK from the phases' footprints ---- *)
   Lemma pk_dyn : forall m m', Ple (Genv.genv_next ge) pb -> (forall b, Ple (Genv.genv_next ge) b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z) -> PbK m m'.
   Proof. intros m m' N K ch z v _ L. rewrite (K _ N). exact L. Qed.
-  Lemma pk_ffw : forall m m' d, FfWorld.ffw_facts ge bm m d -> FfWorld.fw_bo d = bp -> RR.keepR (FfWorld.ff_rl_of bm d) m m' -> PbK m m'.
-  Proof.
-    intros m m' d F Eo K ch z v H L. rewrite K; [ exact L | | ].
-    - exact (Mem.valid_access_valid_block _ _ _ _ (Mem.valid_access_implies _ _ _ _ _ _ (Mem.load_valid_access _ _ _ _ _ L) (perm_any_N _))).
-    - pose proof (y_pb _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Np. intros b o s I. rewrite FfWorld.ffw_rregs in I. cbn [In] in I. destruct F.
-      assert (NS : forall g b1, sym g b1 -> b1 <> pb) by (intros g b1 S Q; rewrite Q in S; exact (Np _ S)).
-      pose proof (y_bm _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Sm. pose proof (y_bp _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Sp. rewrite <- Eo in Sp.
-      assert (B : b <> pb \/ (b, o, s) = (FfWorld.fw_bt d, FfWorld.fw_ot d, Some AnimData.BUFSZ)).
-      { repeat (destruct I as [ X | I ]; [ first [ right; symmetry; exact X | left; injection X; intros _ _ X1; rewrite <- X1; eapply NS; eassumption ] | ]). destruct I. }
-      destruct B as [ B | B ]; [ left; exact B | ]. injection B as -> -> ->. destruct (eq_block (FfWorld.fw_bt d) pb) as [ Q | Q ]; [ right | left; exact Q ]. rewrite Q in ff_Lb.
-      pose proof (al_anim lp pb ND TY m 8 AnimData.BUFSZ _ _ _ ltac:(cbn; tauto) ff_S5 ff_Lb) as A. destruct (H _ _ (conj A eq_refl)); [ right; lia | left; lia ].
-  Qed.
   Lemma pk_cam : forall m m' cb co bg, RenderKeep.phiw lp bm m -> CamKeep.cam_ran lp m m' cb co -> sym camera._gCamera bg -> Mem.load Mint32 m bg 0 = Some (Vptr cb co) -> PbK m m'.
   Proof.
     intros m m' cb co bg Ph Ran S Lg ch z v H L. pose proof (CamPhi.keep_RL lp m m' cb co Ran) as KR. rewrite KR; [ exact L | | ].
@@ -236,16 +220,38 @@ Section STAY.
           | rewrite (Mp ME._sPoolListHeadR _ ltac:(cbn; tauto) (y_bR _ _ _ _ _ _ _ _ _ _ _ _ _ HY)); exact C ] ]. }
     split; [ exact HP' | split; [ exact HV' | split; [ exact (rd_keep _ _ HP P R) | ] ] ]. exact (place_start _ _ _ _ _ _ _ _ _ _ _ _ _ HY _ HP' HV').
   Qed.
-  (* Mario's turn and the slots: MFzb, and three more words of his own slot (FfKeepCheck.own_cells has 0 and 8; branch draw-link adds these) *)
+  (* Mario's turn: everything `stay' asks but the slots *)
+  Theorem mf_stay : forall (tk mk : Prop) m m' bg cb co, MF.MFzb (tk := tk) (mk := mk) ge bm m m' -> Ple (Genv.genv_next ge) pb ->
+    sym camera._gCamera bg -> Mem.load Mint32 m bg 0 = Some (Vptr cb co) ->
+    PbK m m' /\ PtrK m m' /\ (forall g b, In g MPS -> sym g b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0) /\
+    (forall g d ch b, In (g, d, ch) FIX -> sym g b -> Mem.load ch m' b d = Mem.load ch m b d).
+  Proof.
+    intros tk mk m m' bg cb co K N Sg Lg.
+    assert (GL : forall g b ch z, mf_has g = true -> sym g b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros g b ch z H S; exact (MF.mf_gl _ _ _ _ K g b ch z (mf_in g H) S)).
+    split; [ | split; [ | split ] ].
+    - intros ch z v H L. rewrite <- L. apply (MF.mf_dynk _ _ _ _ K); [ | exact N | split ].
+      + exact (Mem.valid_access_valid_block _ _ _ _ (Mem.valid_access_implies _ _ _ _ _ _ (Mem.load_valid_access _ _ _ _ _ L) (perm_any_N _))).
+      + intros ab bt ot S La. destruct (eq_block pb bt) as [ <- | X ]; [ right | left; exact X ].
+        destruct (H _ _ (conj (al_anim lp pb ND TY m 8 AnimData.BUFSZ _ _ _ ltac:(cbn; tauto) S La) eq_refl)); [ left | right ]; assumption.
+      + exists bg, cb, co. split; [ exact Sg | split; [ exact Lg | ] ]. destruct (eq_block pb cb) as [ <- | X ]; [ right | left; exact X ].
+        destruct (H _ _ (conj (al_cam lp pb ND TY m _ _ _ Sg Lg) eq_refl)); [ left | right ]; assumption.
+    - intros g d b I S. unfold PTRS in I. cbn [In] in I.
+      destruct I as [ E | [ E | [ E | [ E | [ E | [] ] ] ] ] ]; injection E as <- <-; try (refine (GL _ b Mint32 0 _ S); vm_compute; reflexivity); destruct (MF.mf_an _ _ _ _ K b S); assumption.
+    - intros g b I S. apply (GL g); [ | exact S ]. unfold MPS in I. cbn [In] in I. destruct I as [ <- | [ <- | [ <- | [] ] ] ]; vm_compute; reflexivity.
+    - intros g d ch b I S. unfold FIX in I. cbn [In] in I.
+      repeat (destruct I as [ E | I ]; [ injection E as <- <- <-; first [ refine (GL _ b _ _ _ S); vm_compute; reflexivity
+        | pose proof (y_bm _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Sm; rewrite S in Sm; injection Sm as ->; exact (MF.mf_bs _ _ _ _ K) ] | ]). destruct I.
+  Qed.
+  (* ... and the slots *)
   Lemma mf_slt : forall (tk mk : Prop) m m' k0, MF.MFzb (tk := tk) (mk := mk) ge bm m m' -> CollSlots.used_slot bm m -> 0 <= k0 < 240 -> Mem.load Mint32 m bm WMotRWorld.MARIOOBJ_OFF = Some (Vptr bp (slp k0)) ->
-    (forall d, d = 16 \/ d = 20 \/ d = 108 -> MF.same m m' Mint32 bp (k0 * 608 + d)) -> Slt lp pb bp ND m ->
+    Slt lp pb bp ND m ->
     Slt lp pb bp ND m' /\ (Glo lp bm bc pb bp bo ND TY m -> forall v, Mem.load Mint32 m' bo 16 = Some v -> slot_or0 bp v).
   Proof.
-    intros tk mk m m' k0 K US K0 L0 Own [ S1 S2 S3 S4 S5 S6 ]. pose proof (y_bo _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as So.
+    intros tk mk m m' k0 K US K0 L0 [ S1 S2 S3 S4 S5 S6 ]. pose proof (y_bo _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as So.
     assert (U0 : u (slp k0) = k0 * 608) by (apply Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; lia).
     assert (W : forall k d ch, 0 <= k < 240 -> In (d, ch) [(0, Mint16signed); (8, Mint32); (16, Mint32); (20, Mint32); (108, Mint32)] -> Mem.load ch m' bp (k * 608 + d) = Mem.load ch m bp (k * 608 + d)).
     { intros k d ch Kk I. destruct (Z.eq_dec k k0) as [ -> | N ].
-      - cbn [In] in I. destruct I as [ E | [ E | [ E | [ E | [ E | [] ] ] ] ] ]; injection E as <- <-; try (apply Own; tauto); pose proof (MF.mf_his _ _ _ _ K bp (slp k0)) as H; rewrite U0 in H; (apply H; [ exact L0 | cbn; tauto ]).
+      - cbn [In] in I. destruct I as [ E | [ E | [ E | [ E | [ E | [] ] ] ] ] ]; injection E as <- <-; pose proof (MF.mf_his _ _ _ _ K bp (slp k0)) as H; rewrite U0 in H; (apply H; [ exact L0 | cbn; tauto ]).
       - apply (MF.mf_all _ _ _ _ K US bp (slp k0) k d ch L0 Kk).
         + unfold MF.apart_mo. rewrite U0. lia.
         + unfold MF.offist. change MF.MF_IST with 308. cbn [In] in I. destruct I as [ E | [ E | [ E | [ E | [ E | [] ] ] ] ] ]; injection E as <- <-; cbn [size_chunk]; lia. }
