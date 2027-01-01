@@ -2,7 +2,7 @@
 
 **[Later calculation](t11-further.md)** Two earlier rebounds on 1410 and 1417 lower the incoming speed to +275 and +271.25 respectively.
 
-**The cheapest new example arrives at +284.** It passes the static finish checks on the same small [1033 patch](t11-middle.md) at yaw −13863. We still need a controller history to deliver that landing. The first takeoff screen is complete. The new flight and impact checks from those takeoffs are unfinished.
+**The cheapest example in this grid arrives at +284.** It passes the static finish checks on the same small [1033 patch](t11-middle.md) at yaw −13863. We still need a controller history to deliver that landing. The [subsequent flight and impact checks](t11-census.md) cover all 571 groups that survived this first takeoff screen.
 
 ## A slower finish
 
@@ -48,9 +48,9 @@ The projection period through sample 3795, original stop when prior magnitude fa
 
 The selected audit passed on Coq 8.16.1 and CompCert 3.15 with 245 of 245 modules linked. Each selected theorem has four allowed foundations. The proof covers these conditional speed implications. The cuboid calculation remains separate.
 
-## Where the search stopped
+## What happened next
 
-The [five earlier timings](t11-middle.md) still fail at 1042 under their stated assumptions. We have **not** applied that airborne interruption test across the new set. The next calculation needs to allow both direct landings and rebounds on either leg, retain remote support and use the new speed goal throughout the intermediate slide. A wall hit in an earlier quarter can be replaced by a landing in the same update. Keep those branches until the update ends. No full controller run or global impossibility follows from these checks.
+The [five earlier timings](t11-middle.md) still fail at 1042 under their stated assumptions. The [later census](t11-census.md) tests interruptions on either leg while retaining remote support. A wall hit in an earlier quarter can be replaced by a landing in the same update. No full controller run or global impossibility follows from these checks.
 
 ## Reproduce
 

@@ -1,6 +1,8 @@
 // Follow the 1512 departures directly from the projection archive.
 // A remote slope is a selected floor, never a missing floor.
+#ifndef RAIL_SUPPORT_TILE
 #define RAIL_SUPPORT_TILE 16
+#endif
 #define RAIL_REGIONS_LIBRARY
 #include "rail_regions.cpp"
 namespace return1512 {

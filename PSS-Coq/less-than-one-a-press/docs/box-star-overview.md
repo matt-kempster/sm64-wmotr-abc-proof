@@ -2,7 +2,9 @@
 
 ## Joining on 1033
 
-**[A finish at +284 and the reopened takeoffs](t11-reopen.md)** The calculator finds a cheaper last flight at yaw −13863. The first takeoff check retains 27 of 105 original groups and 544 additional groups in a coarser pass. The new airborne wall and landing checks are unfinished. The global minimum and controller access remain open.
+**[An earlier rebound gets the price down to +271.25](t11-further.md)** A bounce on floor 1417 leaves 25 movements to reach the low ground-pound region in freefall. The calculation passes for all 66,177 positions in the specified patch at yaw −13863, including a check with the archived camera projection. We still need controller access. The global minimum remains open.
+
+**[Flight checks for all 571 surviving takeoff groups](t11-census.md)** At the previous +284 threshold, none reaches the target directly in the calculation. Five of the 27 original groups and 15 of the 544 additional groups leave a two-flight overlap. The second flight pools intermediate departures. These are conditional geometry results. A cheaper finish can reopen groups.
 
 **[The last flight works in the calculator at +290 on arrival](t11-middle.md)** One sliding update on 1033 gives +290.951. A rebound on 1585 one quarter earlier leaves 24 movements to reach the box in freefall. The five proposed approaches from 1509 all need a wall correction that interrupts the slide. Rocq checks the angle restriction. The geometry and final flight are calculator results. A controller route is still missing.
 

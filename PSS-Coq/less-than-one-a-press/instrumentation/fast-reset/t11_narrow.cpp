@@ -41,7 +41,13 @@ template<class F> void probeWall(Step p,int up,F emit){
         bool free=true;
         int n=twin::hits({x,p.y+up,z},50,grid[i+dim*j].w,
                          {{-30000,30000},0,{-30000,30000}},hits,free);
-        assert(n>=0);
+        // Broad tiles can make more than 128 contact lists possible.
+        // Keep all optional pushes and grant no hard-hit exclusion.
+        if(n<0){
+            assert(affineContacts);
+            wallPass(p,up,50,[&](Step q){emit(q,-1);});
+            return;
+        }
         if(free)emit(Step{x,p.y,z},0);
         for(int k=0;k<n;k++){
             auto &h=hits[k];
