@@ -9,11 +9,12 @@ from brush_alt784 import history, origin
 
 
 def run(count,case):
-    start,cut={"charged":(6640,6688),"highX":(6670,6718),"least":(6636,6684)}[case]
-    exact=case=="least"
+    start,cut={"charged":(6640,6688),"highX":(6670,6718),
+               "least":(6636,6684),"trim":(6636,6684)}[case]
+    exact=case in ("least","trim")
     def load():
         return origin(history("belly"),[start]) if exact else opening([start])
-    filename="brush_alt784_least" if exact else "steer784_"+case
+    filename={"least":"brush_alt784_least","trim":"brush784_trim"}.get(case,"steer784_"+case)
     with Path(__file__).with_name(filename+".csv").open() as f:
         prefix=[tuple(int(q[k]) for k in ("buttons","sx","sy")) for q in csv.DictReader(f)]
     g,mesh,root=load()

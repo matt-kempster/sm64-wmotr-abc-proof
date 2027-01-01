@@ -9,7 +9,9 @@ from brush_alt784 import history,origin,tick,observe,A
 
 
 def test(name):
-    with Path("build/brush_alt784-belly-"+name+".csv").open() as fh:
+    path=Path("build/brush_alt784-belly-"+name+".csv")
+    if name=="trim":path=Path(__file__).with_name("brush784_trim.csv")
+    with path.open() as fh:
         rows=list(csv.DictReader(fh))
     t=int(rows[0]["sample"])-1
     g,surf,_=origin(history("belly"),[t])

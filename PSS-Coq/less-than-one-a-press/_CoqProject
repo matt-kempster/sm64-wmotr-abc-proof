@@ -227,6 +227,9 @@ proofs/BelowSeam.v
 proofs/FirstAscent.v
 proofs/SlideOffset.v
 proofs/GlanceExit.v
+proofs/Brush784.v
+proofs/BrushEntry.v
+proofs/BrushSlow.v
 proofs/WestRhythm.v
 proofs/WestCrest.v
 proofs/ReturnHeight.v

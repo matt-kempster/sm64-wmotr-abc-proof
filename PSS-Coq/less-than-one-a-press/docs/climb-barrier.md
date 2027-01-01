@@ -72,7 +72,11 @@ On a [different east descent](../instrumentation/fast-reset/brush-east-gain.csv)
 
 Here is why that matters. In a [HillRoute](../proofs/HillRoute.v) `move` with final squared speed above 16.01, the speed-four response is unavailable. Adding the ordinary response inequality to [HillFuel.cost](../proofs/HillFuel.v) gives K′ + 20h′ ≤ K + 20h. If that held on every movement, the intermediate terms would cancel. The endpoint height errors of at most 0.4 each could then allow D to rise by at most 16. The [exact rational comparison](../instrumentation/fast-reset/hill_brush_exit.py) of the recorded binary32 values shows an excess over this allowance of **43.977**. At least one of the nine movements therefore fails the full ordinary slide conditions for any consistent choice of h. The calculation uses the existing theorem and a separate arithmetic check of the replay.
 
-This rules out a proposed shortcut to the universal proof, namely applying the ordinary slide inequality everywhere. **It does not violate the actual conditional ceiling.** Every stored slide sample in the search still passed D ≤ 0, where HillRoute accepts the movement regardless of the slide conditions. The new challenge is whether such gains can accumulate before the road ends. On 784, try reducing downhill travel earlier while retaining inward motion.
+This rules out a proposed shortcut to the universal proof, namely applying the ordinary slide inequality everywhere. **It does not violate the actual conditional ceiling.** Every stored slide sample in the search still passed D ≤ 0, where HillRoute accepts the movement regardless of the slide conditions.
+
+### Slowing the retreat on 784
+
+The [follow-up from the window](wall784.md) reduced average downhill Z advance over 13 contacts from 33.272 to **14.865** units per update. The stomach slide sustains 21 consecutive contacts. It ends with **24.536** speed into the wall and **12.567** along it. All 65,536 next sticks with A held reflect. For the slow approach under the stated conditions, Rocq proves that keeping X speed at least 24 requires more than 11.245 Z speed. The exact exit can lead through 779 to an uphill turn and 3.308 units of recovery after dropping 75.881. A separate, faster route regains 8.600 after dropping 87.015. Neither beats the previous climb.
 
 ### What happens when Mario tries to turn back?
 

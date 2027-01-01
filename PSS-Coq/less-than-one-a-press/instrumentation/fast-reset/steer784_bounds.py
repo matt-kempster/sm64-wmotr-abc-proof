@@ -1,7 +1,7 @@
 """Check the BrushEntry and BrushSlow premises on recorded JP calculator rows.
 
 The algebra below fits existential witnesses for HillFuel.turn. They do
-not select any game input. The exact raw inputs are in the two CSVs.
+not select any game input. The exact raw inputs are in the CSVs.
 """
 import csv
 from fractions import Fraction as F
@@ -109,10 +109,64 @@ def check(name,arc,g,mesh):
         s=int(row["slide"])
         assert any(abs(1024*u-n*v)<=v and s==(y if p<=q else 16384-y)
                    for n,y in enumerate(arc))
-        # Both participating traces stay in this half-turn branch.
+        # The participating traces stay in this half-turn branch.
         d=short(face(a)-s+32768)
         assert -16384<d<16384 and short(face(a)-max(-512,min(512,d)))==face(row)
         assert q>=F(18,10) and p<=F(213419,100000)*q
+    # Independently propagate an affine bound for the last six turns.
+    # The proof's face index at the start of this block is at most 14.
+    # If x <= m*z-b then A=x+k*z <= (m+K)*z-b. With A>=0,
+    # m'*(z-k*A)-A >= (1+K*m')*b. The exact rational update below
+    # accounts for the source velocity normalization, gravity and loss.
+    start6=rows[-7]
+    assert (face(start6)+16384)%32768-16384<=2105
+    u,v=vec(start6)
+    assert u<=F(139790,100000)*v
+    # Independent test for a third qualifying update. To have a chance
+    # on or before update 4, even an initial 1.348 ratio cannot suffice.
+    m,b,K=F(1348,1000),F(0),F(5001,100000)
+    for _ in range(4):
+        assert 1-K*(m+K)>0
+        m=(m+K)/(1-K*(m+K))
+        b=F(95,100)*(m*F(1049,1000)-F(351,1000)+F(998,1000)*(1+K*m)*b)
+        assert b>0 and (24+b)/m>14
+    print("initial X/Z",float(u/v),"fourth Z floor from ratio <=1.348",float((24+b)/m))
+    # The last six frames of the stomach-slide lines start with a
+    # stronger ratio than is implied by the face alone.
+    narrow=u<=F(133,100)*v
+    m=F(133,100) if narrow else F(139790,100000)
+    b=F(0)
+    thresholds=[]
+    good=[]
+    for row in rows[-6:]:
+        p,q=vec(row)
+        assert q>=F(18,10) and p>F(56,100)*q
+        # p/f >= 1.008/1.0000015 > 0.351 implies A>0.
+        assert F(56,100)*F(18,10)>F(351,1000)*F(10000015,10000000)
+        assert 1-K*(m+K)>0
+        m=(m+K)/(1-K*(m+K))
+        b=F(95,100)*(m*F(1049,1000)-F(351,1000)+F(998,1000)*(1+K*m)*b)
+        assert b>0 and p<=m*q-b
+        thresholds.append((24+b)/m)
+        if p>=24 and q<=14:good.append(int(row["sample"]))
+    if narrow:
+        # For an arbitrary suffix, count only consecutive p>0.56q turns
+        # ending at the tested velocity. A lower-ratio turn resets the
+        # 1.33 start bound. Hence a success on turn j<=4 would need one
+        # of thresholds[:j] <=14, which the exact inequalities exclude.
+        assert all(x>14 for x in thresholds[:4])
+        assert all(x>F(12595,1000) for x in thresholds)
+        assert len(good)<=2
+        print("Z floors at X=24 by suffix length",[round(float(t),6) for t in thresholds],
+              "samples with X>=24 and Z<=14",good)
+    if name=="brush784_pair":
+        assert narrow and good==[6683,6684]
+    assert (24+b)/m>F(12027,1000)
+    assert F(999,1000)/m>F(28,1000)
+    dt_min=F(99,100)*(F(999,1000)*(24+b)/m-F(28,1000)*24)-F(1,100)
+    assert dt_min>F(1121,100)
+    print("last six, Z floor at actual X",float((p+b)/m),
+          "Z floor at X=24",float((24+b)/m),"projection floor",float(dt_min))
     print(name,initial["sample"],rows[first]["sample"],rows[-1]["sample"],
           "fitted turns",len(rows)-1-start,"largest error",float(err),
           "min X",float(pos(initial)),"last direct entry lower bound",float(F(59,100)*p+F(66,100)),
@@ -127,5 +181,11 @@ if __name__=="__main__":
     assert (F(99,100)*(F(999,1000)-F(28,1000)*F(213419,100000))*F(11245,1000)
             -F(1,100)>F(1044,100))
     check("steer784_charged",arc,g,mesh)
-    h,mesh,_=origin(history("belly"),[6636])
+    h,mesh,roots=origin(history("belly"),[6636])
     check("brush_alt784_least",arc,h,mesh)
+    h.load_state(roots[6636])
+    check("brush784_trim",arc,h,mesh)
+    h.load_state(roots[6636])
+    check("brush784_pair",arc,h,mesh)
+    h.load_state(roots[6636])
+    check("brush784_early",arc,h,mesh)

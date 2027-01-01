@@ -77,6 +77,9 @@ From PSS.Proofs Require Import HillRoute.
 From PSS.Proofs Require Import StaticAltitude.
 From PSS.Proofs Require Import RiseToRail.
 From PSS.Proofs Require Import BelowSeam FirstAscent SlideOffset GlanceExit.
+From PSS.Proofs Require Import Brush784.
+From PSS.Proofs Require Import BrushSlow.
+From PSS.Proofs Require Import BrushEntry.
 From PSS.Proofs Require Import WestRhythm WestCrest.
 From PSS.Proofs Require Import ReturnHeight EastRange WestRange.
 Import PSSGround.
@@ -307,6 +310,9 @@ Theorem pss_speed_boundary :
   BelowSeam.boundary /\
   FirstAscent.boundary /\
   GlanceExit.boundary /\
+  Brush784.boundary /\
+  BrushSlow.boundary /\
+  BrushEntry.boundary /\
   WestRhythm.boundary /\
   WestCrest.boundary /\
   ReturnHeight.boundary /\
@@ -472,6 +478,9 @@ Proof.
   split; [exact below_seam_checked|].
   split; [exact first_ascent_checked|].
   split; [exact glance_exit_checked|].
+  split; [exact brush784_checked|].
+  split; [exact brush_slow_checked|].
+  split; [exact brush_entry_checked|].
   split; [exact west_rhythm_checked|].
   split; [exact west_crest_checked|].
   split; [exact return_height_checked|].
