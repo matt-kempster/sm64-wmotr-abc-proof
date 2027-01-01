@@ -211,6 +211,7 @@ proofs/Join1033.v
 proofs/RailWindow.v
 proofs/RailTurn.v
 proofs/RailRepeat.v
+proofs/RailEdge.v
 proofs/ReturnT11.v
 proofs/ClimbBarrier.v
 proofs/ClimbLimit.v
