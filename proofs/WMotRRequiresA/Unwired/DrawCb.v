@@ -295,7 +295,7 @@ Section CALL.
   Variable lp : Clight.program.
   Notation ge := (lp_ge lp).
   Variable c : cb.
-  (* the places base j may name, in the memory the callback is entered with *)
+  (* the places base j may name, in the memory the callback is entered with.  9: what the callback puts in objNode, and what was there *)
   Inductive reach (m : mem) (nb : block) (no : ptrofs) : nat -> block -> ptrofs -> Prop :=
     | re_node : reach m nb no 0 nb no
     | re_arr : forall g j b, In (g, j) (b_GB c) -> Genv.find_symbol ge g = Some b -> reach m nb no j b Ptrofs.zero
@@ -304,7 +304,8 @@ Section CALL.
     | re_fld : forall i d j b o b' o', In (LF i d, Mint32, CP j 0) (b_LK c) -> reach m nb no i b o -> Mem.load Mint32 m b (Ptrofs.unsigned (plus o d)) = Some (Vptr b' o') ->
         reach m nb no j b' o'
     | re_val : forall i d b o b' o', In (LF i d, Mint32, CV) (b_LK c) -> reach m nb no i b o -> Mem.load Mint32 m b (Ptrofs.unsigned (plus o d)) = Some (Vptr b' o') ->
-        reach m nb no 9 b' o'.
+        reach m nb no 9 b' o'
+    | re_old : forall b' o', vcb (b_LK c) 0 28 4 = true -> Mem.load Mint32 m nb (Ptrofs.unsigned (plus no 28)) = Some (Vptr b' o') -> reach m nb no 9 b' o'.
   (* the clause: the integers, the loads off the stores, the cells off the pointer globals *)
   Record Cells (m : mem) (nb : block) (no : ptrofs) : Prop := {
     k_int : forall s ch z b o v, In (s, ch, CI z) (b_LK c) -> srcl lp (reach m nb no) s b o -> Mem.load ch m b (Ptrofs.unsigned o) = Some v -> v = Vundef \/ v = Vint z;
