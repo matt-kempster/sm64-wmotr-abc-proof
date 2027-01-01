@@ -1,0 +1,7 @@
+archive 4410 descent, matched 56 movements; rebound 35.1 freefall 49
+raw 0 speeds 295195 prefixes 1 first 268.899719238281250 bins 4096 radius 105.882922592 wall 101.891111641
+speed 268.899719238281250 prefixes 173 positions 173 robust 173 distinct endpoints 9 radius 105.885078789 wall 101.893064829
+speed 268.899993896484375 prefixes 726 positions 726 robust 726 distinct endpoints 7 radius 105.880652997 wall 101.893553110
+raw 1 speeds 295195 prefixes 1 first 268.899719238281250 bins 4096 radius 105.882922592 wall 101.891111641
+speed 268.899719238281250 prefixes 173 positions 173 robust 173 distinct endpoints 9 radius 105.885078789 wall 101.893064829
+speed 268.899993896484375 prefixes 726 positions 726 robust 726 distinct endpoints 7 radius 105.880652997 wall 101.893553110
