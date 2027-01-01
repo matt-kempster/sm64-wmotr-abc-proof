@@ -110,7 +110,8 @@ Notation SF := (HoldSame.SF lp).
    (ring 6, after Mario's) and stays in the ring until the unload *)
 Definition rls (i : HF.stg) (m : mem) : Prop := match i with HF.Sn1 => True | _ => ListRel.red_live G m end.
 (* before Mario's update: what the detection left for him (CollBud), and no finished coin among the slots he touches *)
-Definition cbs (i : HF.stg) (m : mem) : Prop := match i with HF.Sn0 => CollBud.coll_bud G bm m /\ ListRel.red_live G m | _ => True end.
+(* and at both stages the play mode is NORMAL: play_mode_normal alone runs the objects, and none of them writes it *)
+Definition cbs (i : HF.stg) (m : mem) : Prop := MarioStill.mode0 G m /\ match i with HF.Sn0 => CollBud.coll_bud G bm m /\ ListRel.red_live G m | _ => True end.
 Definition H5 (i : HF.stg) (m : mem) : Prop := HH i m /\ HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m /\ cbs i m.
 Definition FS (i : HF.stg) (m : mem) : Prop := An m /\ H5 i m.
 Lemma hh_late : forall m, HH HF.Sn0 m -> HH HF.Sn1 m.
@@ -119,7 +120,7 @@ Proof.
   apply andb_prop in Q as (Q & Q4). apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & _). rewrite Q1, Q3, Q4. reflexivity.
 Qed.
 Lemma h5_late : forall m, H5 HF.Sn0 m -> H5 HF.Sn1 m.
-Proof. intros m (H & A & B & C & D & Ef & _). exact (conj (hh_late m H) (conj A (conj B (conj C (conj D (conj Ef I)))))). Qed.
+Proof. intros m (H & A & B & C & D & Ef & (Md & _)). exact (conj (hh_late m H) (conj A (conj B (conj C (conj D (conj Ef (conj Md I))))))). Qed.
 
 (* ---- 2. a step off everything they read ---- *)
 (* pr on numerals *)
@@ -236,6 +237,8 @@ Proof.
   - intros gmo Sg. apply Ko. exact Sg.
   - intros p1 g k f E1 _ _ _ L. rewrite Hp in E1. injection E1 as <-. rewrite <- L. apply K2; kd.
 Qed.
+Lemma k_md : MarioStill.mode0 G m -> MarioStill.mode0 G m'.
+Proof. intros H b Sb. rewrite (K1 level_update._sCurrPlayMode b Mint16signed 0 (or_intror (or_intror (or_intror (or_intror (or_introl eq_refl))))) Sb). exact (H b Sb). Qed.
 (* and the time word *)
 Hypothesis Kt : forall b ch z, Genv.find_symbol G HoldSame.TS = Some b -> Mem.load ch m' b z = Mem.load ch m b z.
 Lemma k_ts : gl G m' Mint32 HoldSame.TS 0 = gl G m Mint32 HoldSame.TS 0.
@@ -281,7 +284,7 @@ Lemma k_cbs : forall i, cbs i m -> cbs i m'.
 Proof.
   intros i Cb. assert (X : CollBud.coll_bud G bm m -> CollBud.coll_bud G bm m').
   { apply (CollBud.bud_same G bm m m' pool la Hp Hl O k_rg); [ exact (Km bm Mint32 MARIOOBJ_OFF Hbm_sym) | ]. exact Kc. }
-  destruct i; first [ exact (conj (X (proj1 Cb)) (k_red (proj2 Cb))) | exact I ].
+  destruct Cb as (Md & Cb). split; [ exact (k_md Md) | ]. destruct i; first [ exact (conj (X (proj1 Cb)) (k_red (proj2 Cb))) | exact I ].
 Qed.
 Theorem k_h5a : forall i, i = HF.Sn0 \/ i = HF.Sn1 -> H5 i m -> H5 i m'.
 Proof.
@@ -321,6 +324,16 @@ Proof.
   - exact (k_place m m' O S C).
   - eapply k_env; [ exact F | exact Kn | exact D | exact (HoldSame.sv_sav0 lp pool m m' (HoldSame.sv_sv0 lp pool m m' S) (BE.be_file _ _ D)) ].
   - split; [ exact (k_lists m m' S (fun b ch z => Kn OLP._gMarioObject b ch z (or_introl eq_refl)) E) | split; [ exact (k_mf m m' S (fun b ch z => Kn OLP._gMarioObject b ch z (or_introl eq_refl)) Ef) | exact (k_rls m m' S i Rl) ] ].
+Qed.
+(* EX, with w = true also the play mode: what the objects phase carries (HoldAll); at a frame's bounds the mode is free *)
+Definition EXm (w : bool) (i : HF.stg) (m : mem) : Prop := EX i m /\ (w = true -> MarioStill.mode0 G m).
+Theorem k_exm : forall w m m', OW.obj_w G bm m -> SV m m' -> SF m m' ->
+  (forall id b ch z, In id kids -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (forall k, 0 <= k < OW.NSLOT -> CollWalk.w66 m m' pool k) ->
+  forall i, EXm w i m -> EXm w i m'.
+Proof.
+  intros w m m' O S F K1 Kb i (H & Md). split; [ exact (k_ex m m' O S F K1 Kb i H) | ].
+  intros W. exact (k_md m m' (fun id b ch z I => K1 id b ch z (kidn_s id I)) (Md W)).
 Qed.
 
 (* ---- 3. a store to a global nobody reads; the frame block; the flags ---- *)
@@ -485,7 +498,7 @@ Qed.
 Lemma buddy_lists : forall m m' k0, OL.lists_ok G m -> OW.runs G pool m k0 BUDS = true -> OW.runs G pool m' k0 BUDS = true ->
   BuddyFit.kept_lists lp pool la k0 m m' -> OL.lists_ok G m'.
 Proof.
-  intros m m' k0 (p1 & l1 & gmo & rs & E1 & E2 & E3 & R & (km & Ek & Lk) & W) Rn Rn' (KR & KM & KC). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+  intros m m' k0 (p1 & l1 & gmo & rs & E1 & E2 & E3 & R & (km & Ek & Lk) & W) Rn Rn' (KR & KM & KC & _). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
   exists pool, la, gmo, rs. do 3 (split; [ assumption | ]). split; [ rewrite KR; exact R | split; [ exists km; split; [ exact Ek | rewrite (KM gmo E3); exact Lk ] | ] ].
   intros L k HL Hk. destruct (W L k HL Hk) as (id & b & o & A & B & Sb & Ld).
   assert (Hr : 0 <= k < OW.NSLOT) by (refine (ObjLoop.ring_k _ _ _ _ _ _ R _ Hk); unfold OL.nt_rings in HL; cbn [In] in HL; unfold OW.NLIST; lia).
@@ -496,10 +509,12 @@ Proof.
 Qed.
 
 (* he is not the buddy, and the buddy's turn leaves the others' oFlags *)
+Lemma buddy_md : forall m m' k0, BuddyFit.kept_lists lp pool la k0 m m' -> MarioStill.mode0 G m -> MarioStill.mode0 G m'.
+Proof. intros m m' k0 (_ & _ & _ & K) H b Sb. rewrite (K b Sb). exact (H b Sb). Qed.
 Lemma buddy_mf : forall m m' k0 rs L, An m -> OW.rings m pool la = Some rs -> In k0 (nth L rs []) -> (0 < L)%nat ->
   BuddyFit.kept_lists lp pool la k0 m m' -> MarioStill.mflg G m -> MarioStill.mflg G m'.
 Proof.
-  intros m m' k0 rs L HA R Ik HL (KR & KM & KC). apply MarioStill.mf_same; [ exact KM | ]. intros p1 g k f E1 Sg Hk Lg Lf. rewrite Hp in E1. injection E1 as <-.
+  intros m m' k0 rs L HA R Ik HL (KR & KM & KC & _). apply MarioStill.mf_same; [ exact KM | ]. intros p1 g k f E1 Sg Hk Lg Lf. rewrite Hp in E1. injection E1 as <-.
   rewrite <- Lf. apply (KC k Hk). intros ->.
   destruct (an_ow m HA) as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs1 & fs & E1 & E2 & _ & _ & Smo & _ & _ & W). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
   pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W) as R1. rewrite R in R1. injection R1 as <-. rewrite Sg in Smo. injection Smo as <-.
@@ -536,10 +551,10 @@ Proof.
   - exact (Hother_turn HF.Sn0 10 k id m2 m' (or_introl (conj eq_refl eq_refl)) (conj HA2 Hm2) HA' T X).
   - pose proof Is as I0. rewrite V0 in I0. destruct I0 as [<- | []]. exact (Hmario_turn k m2 m' (conj HA2 Hm2) HA' T X).
   - rewrite V5 in Is. destruct Is.
-  - pose proof Is as I0. rewrite V4 in I0. destruct I0 as [<- | []]. destruct X as (t2 & vr & Ev). destruct Hm2 as (A & B & C & D & E & Ef & _). destruct T as (T1 & _ & _ & T4).
+  - pose proof Is as I0. rewrite V4 in I0. destruct I0 as [<- | []]. destruct X as (t2 & vr & Ev). destruct Hm2 as (A & B & C & D & E & Ef & (Md & _)). destruct T as (T1 & _ & _ & T4).
     destruct (BuddyFit.buddy_turn lp H12 SV0 SS0 bm bc oc0 SafeB Hbm_sym pool la Hp Hl HF.Sn1 m2 k t2 m' vr (or_intror eq_refl) HA2 A B C D (conj T1 (conj Rn T4)) Ev)
       as (A' & B' & _ & C' & D' & (_ & Rn' & _) & KL).
-    exact (conj A' (conj B' (conj C' (conj D' (conj (buddy_lists m2 m' k E Rn Rn' KL) (conj (buddy_mf m2 m' k rs 4%nat HA2 R' Hk ltac:(lia) KL Ef) I)))))).
+    exact (conj A' (conj B' (conj C' (conj D' (conj (buddy_lists m2 m' k E Rn Rn' KL) (conj (buddy_mf m2 m' k rs 4%nat HA2 R' Hk ltac:(lia) KL Ef) (conj (buddy_md m2 m' k KL Md) I))))))).
   - rewrite V2 in Is. destruct Is.
   - exact (Hother_turn HF.Sn1 6 k id m2 m' (or_intror (conj eq_refl (or_introl eq_refl))) (conj HA2 Hm2) HA' T X).
   - exact (Hother_turn HF.Sn1 8 k id m2 m' (or_intror (conj eq_refl (or_intror (or_introl eq_refl)))) (conj HA2 Hm2) HA' T X).

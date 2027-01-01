@@ -101,15 +101,18 @@ From Coq Require Import List. Import ListNotations.
 From SM64.Generated Require mario level_update object_list_processor.
 From SM64.Proofs Require Import ReachableRun RealFrameLinked LinkedTwelve SpawnInit MWFReal.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
+From SM64.Proofs Require Import AGates.
+From SM64.Proofs Require NoAImpliesNoFlyTwelve.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
   ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue TurnRow LidDone.
-From SM64.Proofs.WMotRRequiresA Require HoldReal SqrtIeee DmaContent.
+From SM64.Proofs.WMotRRequiresA Require SafeSet HoldReal PauseCall SqrtIeee DmaContent.
 
 Section NoAImpliesNoFlyFrame.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
-  Variables (bm bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+  Variables (bm bc : block) (oc0 : ptrofs) (heap : block -> Prop).
+  Notation SafeB := (SafeSet.safe_set lp heap).
 
   Notation MWF := (MWF_real lp bm bc oc0 SafeB).
   Notation Phi := (HeightFrame.PhiW lp bm).
@@ -119,7 +122,7 @@ Section NoAImpliesNoFlyFrame.
   Notation Pobnl := (@HeightFrame.Pobj lp bm MWF Phi OWl ClearKeep.pf_off).
 
   (* the instantiation (as in GOAL 1's twelve-TU capstone) *)
-  Hypothesis HSafeB_syms : SafeB_syms_ok lp SafeB.
+  Hypothesis Hheap : SafeSet.heap_ok lp heap.  (* a heap block is not a global *)
   Hypothesis Hbm_sym : Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm.
   Hypothesis Hbc_sym : Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc.
   Hypothesis Hoc0 : oc0 = Ptrofs.zero.
@@ -141,17 +144,17 @@ Section NoAImpliesNoFlyFrame.
   Theorem noA_never_flying_frame_linked12 :
     forall (init : mem) (is : list mem) (m : mem),
       mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init ->
-      HoldReal.lid_rule lp bm bc oc0 SafeB init ->
+      HoldReal.lid_rule lp bm bc oc0 SafeB init -> PauseCall.pause_w lp init ->
       Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
       reachable mem mem (HeightFrame.frame_step lp bm MWF Phi OWl) init is m ->
       ~ mem_flying_lp bm m.
   Proof.
-    intros init is m Hok Hphi Hst How Hh HA Hr.
+    intros init is m Hok Hphi Hst How Hh Hpw HA Hr.
     apply (mem_ok_not_flying_lp bm MWF m).
-    exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
+    exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 heap Hheap
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hsqrtf_val
-                    init is m Hok Hphi Hst How Hh HA Hr)).
+                    init is m Hok Hphi Hst How Hh Hpw HA Hr)).
   Qed.
   (* the same for the run as the game does it: init is the memory after the level load, m1 the end of
      the tick that enters (HeightFrame.entry_frame_step: no poll between them) *)
@@ -166,9 +169,27 @@ Section NoAImpliesNoFlyFrame.
   Proof.
     intros init m1 is m Hok Hphi Hst How Hh He HA Hr.
     apply (mem_ok_not_flying_lp bm MWF m).
-    exact (proj1 (proj1 (HeightFrame.entry_run_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
+    exact (proj1 (proj1 (HeightFrame.entry_run_linked12 lp H12 bm bc oc0 heap Hheap
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hsqrtf_val
                     init m1 is m Hok Hphi Hst How Hh He HA Hr))).
   Qed.
 End NoAImpliesNoFlyFrame.
+
+(* GOAL 1 for Mario's code alone (repeated execute_mario_action, no level named): NoAImpliesNoFlyTwelve's
+   theorem at the defined pointer set, so SafeB is not left to the reader *)
+Theorem noA_never_flying_mario_linked12 :
+  forall lp, linked12 lp -> forall (bm bc : block) (heap : block -> Prop), SafeSet.heap_ok lp heap ->
+    Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
+    Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc ->
+    FpuFloor.sqrtf_spec -> AudioInv.ls_frame_ai lp -> OsDmaFloor.os_dma_floor ->
+    forall (init : mem) (is : list mem) (m : mem),
+      mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero (SafeSet.safe_set lp heap)) init ->
+      Forall (fun i => a_pressed_real bm i = false) is ->
+      reachable mem mem (step_real lp) init is m ->
+      ~ mem_flying_lp bm m.
+Proof.
+  intros lp H12 bm bc heap Hh Hbm Hbc Hq Hls Hd.
+  apply NoAImpliesNoFlyTwelve.noA_no_spawn_never_flying_linked12;
+    first [ assumption | reflexivity | exact (SafeSet.safe_set_ok lp heap Hh) ].
+Qed.

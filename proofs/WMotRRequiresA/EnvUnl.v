@@ -1,6 +1,6 @@
 (* ======================================================================= *)
 (* EnvUnl.v -- unload_deactivated_objects writes neither gMarioState nor     *)
-(* gGfxPoolEnd nor the Bowser star's script (`two`).  LidUnl's walk, over them: *)
+(* gGfxPoolEnd nor the Bowser star's script nor sCurrPlayMode (`two`).  LidUnl's walk, over them: *)
 (* unload_object by UnloadSharp's footprint, the respawn OR by ow_resp.      *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -19,7 +19,7 @@ Module OLP := object_list_processor.
 Module SO := spawn_object.
 Set Default Timeout 60.
 
-Definition two : list ident := [mario._gMarioState; memory._gGfxPoolEnd; behavior_data._bhvBowserCourseRedCoinStar].
+Definition two : list ident := [mario._gMarioState; memory._gGfxPoolEnd; behavior_data._bhvBowserCourseRedCoinStar; level_update._sCurrPlayMode].
 Section UNL.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.

@@ -187,7 +187,7 @@ Proof.
   intros si m m' O S F K Gx Kw Ky Vw H.
   assert (Ky' : forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY).
   { intros b Sb. rewrite Hbm_sym in Sb. injection Sb as <-. exact Ky. }
-  apply (HoldEx.ex_view lp bm pool la Hp Hl m m' O S F); [ | | | | exact H ].
+  refine (proj1 (HoldEx.ex_view lp bm pool la Hp Hl false m m' O S F _ _ _ _ (fun W => False_ind _ (Bool.diff_false_true W)) (conj H (fun W => False_ind _ (Bool.diff_false_true W))))).
   - intros b ch z Sb. exact (K _ b (or_introl eq_refl) Sb ch z).
   - exact (env_st m m' F S (fun id b I => K id b (or_intror I)) Gx).
   - intros k _ x L. exists x. split; [ rewrite Kw; exact L | reflexivity ].
@@ -292,12 +292,14 @@ Proof.
 Qed.
 
 (* ---- the level phase's first slice: gHudDisplay.timer ---- *)
-Theorem ex_pre : forall {si : HF.stg}, forall m m', Fw m -> (EX si) m -> LevelFlank.level_pre_call lp m m' -> (EX si) m'.
+(* play_mode_normal ran, so the mode is NORMAL here: the objects phase carries it (NonTerWalk.EXm) *)
+Theorem ex_pre : forall {si : HF.stg}, forall m m', Fw m -> (EX si) m -> LevelFlank.level_pre_call lp m m' -> NonTerWalk.EXm lp true si m'.
 Proof.
-  intros si m m' (Ok & Ph & O) H C.
+  intros si m m' (Ok & Ph & O) H0 C.
+  assert (H : NonTerWalk.EXm lp true si m) by (split; [ exact H0 | intros _ b Sb; exact (proj1 C b Sb) ]). clear H0.
   destruct (LevelKeep.pre_timer lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 m m' C Ph Ok) as (le & t & le' & out & X).
   destruct (HoldSteps.timer_store lp _ _ _ _ _ _ X) as [-> | (b & ch & z & v & S & St)]; [ exact H | ].
-  exact (HoldEx.ex_glob0 lp bm SafeB Hbm_sym pool la Hp Hl level_update._gHudDisplay b ch z v m m' S ltac:(vmr) St O Ph H).
+  exact (HoldEx.ex_glob0 lp bm SafeB Hbm_sym pool la Hp Hl true level_update._gHudDisplay b ch z v m m' S ltac:(vmr) St O Ph H).
 Qed.
 
 (* ---- the camera, and the level phase's second slice ---- *)
@@ -316,7 +318,7 @@ Proof.
   pose proof (CamStep.r_cam _ _ _ _ _ R) as Cm.
   assert (Ky : forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY).
   { intros b Sb. pose proof (CamStep.r_xz _ _ _ _ _ R SavePin.M_PY (or_intror (or_intror eq_refl))) as X. unfold gl, HoldSame.MS in X. rewrite Sb, !CM.load_eq in X. exact X. }
-  apply (HoldEx.ex_view lp bm pool la Hp Hl m m' O S Sf); [ | | | | exact E ].
+  refine (proj1 (HoldEx.ex_view lp bm pool la Hp Hl false m m' O S Sf _ _ _ _ (fun W => False_ind _ (Bool.diff_false_true W)) (conj E (fun W => False_ind _ (Bool.diff_false_true W))))).
   - intros b ch z Sb. exact (K OLP._gMarioObject b ltac:(inl) Sb ch z).
   - apply (env_st m m' Sf S).
     { intros id b [<- | [<- | []]] Sb ch z; [ | exact (Kg _ b (or_intror (or_introl eq_refl)) Sb ch z) ].

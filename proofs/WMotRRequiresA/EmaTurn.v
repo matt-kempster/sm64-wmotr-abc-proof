@@ -152,7 +152,7 @@ Theorem emb_of : HoldFrame.VW lp m' (fun v => MarioRaw.wfree v && HoldFrame.nod0
   MN.EMB lp pool la fl gol gmo bco bcc bnp PB no so k0 rs m0 m m'.
 Proof.
   intros Vw Vl Ev' Pt0. pose proof (pc_en Pt0) as Pt. destruct ew as (sdp & gdi & fs & W). pose proof E as (Ls & St & _ & _ & _). pose proof Q as [Qh Qk Qi Qm Qx Qw Qg Qo Qn Qp Qb Qc Qs].
-  pose proof Qh as (((_ & Qst & (Ps & Pc & _)) & _ & Qs1) & _ & Qpl & Qev & Qli & _).
+  pose proof Qh as (((_ & Qst & (Ps & Pc & _)) & _ & Qs1) & _ & Qpl & Qev & Qli & _ & Qmd & _).
   pose proof (EE.emb_frame lp bm pool la gmo bco bcc k0 m0 m m' Hp Hl Hmo Hco Hcc Rk0 N0 Ren F U lo_en Rn0 rs PB no bnp Qk Qi ne_ring Qm Qpl Qli Qg Snp Qn Qp Qb D0 St)
     as (X1 & X2 & X3 & X4 & X5 & X6 & X7 & X8 & X9 & X10 & X11 & X12 & X13).
   assert (Kg : forall id b ch z, In id (save_file._gCurrSaveFileNum :: EnvUnl.two) -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m0 b z).
@@ -202,5 +202,6 @@ Proof.
   - exact Ev'.
   - exact X12.
   - exact X13.
+  - intros b S. rewrite (Kg level_update._sCurrPlayMode b Mint16signed 0 ltac:(unfold EnvUnl.two; cbn [In]; tauto) S). exact (Qmd b S).
 Qed.
 End TURN.

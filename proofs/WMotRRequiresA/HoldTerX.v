@@ -44,7 +44,7 @@ Notation A := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_on).
 Notation PW := (HoldTer.PW lp pool la).
 Notation CL := (HoldTer.CL lp pool).
 (* the stages of this walk, Sc and St, ask the same: the red coins are active *)
-Notation EX := (NW.EX lp Sc).
+Notation EX := (NW.EXm lp true Sc).
 Notation SF := (HoldSame.SF lp).
 
 (* the static floors, and no wall of the two cells pushes him or the buddy *)
@@ -192,8 +192,10 @@ Proof.
   apply (ListRel.red_out G k0 pool la Hp Hl m' rs' R'); [ | exact (proj1 (proj2 (proj2 X)) (ListRel.red_in G k0 m H)) ].
   exact (CollWalk.nodup_disj rs' L0 6 k0 (NoDup_app_remove_r _ _ Nd) ltac:(lia) (Kr L0 k0 ltac:(lia) Ik)).
 Qed.
+Lemma t_md : MarioStill.mode0 G m -> MarioStill.mode0 G m'.
+Proof. intros H b Sb. exact (cgb _ level_update._sCurrPlayMode b 0 _ ltac:(vm_compute; reflexivity) Sb (H b Sb)). Qed.
 Theorem keep_ex : EX m -> EX m'.
-Proof. intros (B & C & D & E & Ef & Rl). exact (conj (t_more B) (conj (t_place C) (conj (t_env D) (conj (t_lists E) (conj (t_mf Ef) (t_red Rl)))))). Qed.
+Proof. intros ((B & C & D & E & Ef & Rl) & Md). refine (conj _ (fun W => t_md (Md W))). exact (conj (t_more B) (conj (t_place C) (conj (t_env D) (conj (t_lists E) (conj (t_mf Ef) (t_red Rl)))))). Qed.
 End KEEP.
 
 (* ---- 2. the holes: one real cur_obj_update_behavior ---- *)
@@ -216,7 +218,7 @@ Proof.
   intros m m' HA T. destruct (a_ow lp bm bc oc0 SafeB m HA) as (O & _). destruct (np_of lp bm m O) as (bnp & PB & no & Snp & L & _).
   pose proof (SurfSame.lk_sf lp PB no bnp Snp bm m O L m' (tw_k _ _ _ _ _ _ _ _ _ T PB no bnp Snp L)) as F.
   destruct (tw_x _ _ _ _ _ _ _ _ _ T) as (X1 & X2).
-  exact (NW.k_ex lp bm SafeB pool la Hp Hl m m' O (tw_s _ _ _ _ _ _ _ _ _ T) F X2 X1 Sc).
+  exact (NW.k_exm lp bm SafeB pool la Hp Hl true m m' O (tw_s _ _ _ _ _ _ _ _ _ T) F X2 X1 Sc).
 Qed.
 Lemma xr_w : forall (Q Q' : block -> ptrofs -> mem -> Prop) rs k m m', (forall PB no m2, Q PB no m2 -> Q' PB no m2) -> XR Q rs k m m' -> XR Q' rs k m m'.
 Proof.
@@ -341,10 +343,10 @@ Proof.
 Qed.
 
 (* HoldAll's Hex_ter *)
-Theorem ter_ex : ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la (NW.EX lp) Sc m) (NW.EX lp St) OLP._update_terrain_objects.
+Theorem ter_ex : ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la (NW.EXm lp true) Sc m) (NW.EXm lp true St) OLP._update_terrain_objects.
 Proof.
   intros bf fd m vargs t m' vr S F H Ev.
-  assert (Pin : forall m0, EX m0 -> SpawnWalk.PIN lp m0) by (intros m0 (_ & _ & D & _); exact (BE.be_pin _ _ D)).
+  assert (Pin : forall m0, EX m0 -> SpawnWalk.PIN lp m0) by (intros m0 ((_ & _ & D & _) & _); exact (BE.be_pin _ _ D)).
   assert (H0 : (HoldWalk.PP lp bm bc oc0 SafeB pool la m /\ OW.post_clear G m) /\ TerWalk.Cu9 lp CL m) by (eapply ter_entry; eassumption).
   destruct H0 as ((H0 & Pc) & H1). pose proof (proj2 (proj2 H)) as Hx. pose proof (proj2 (proj2 (proj2 (proj1 (proj2 H))))) as Ls.
   assert (Ct : forall m0 b c m1, A m0 -> Genv.find_symbol G OLP._gObjectCounter = Some b -> Mem.store Mint32 m0 b 0 (Vint c) = Some m1 ->
@@ -353,7 +355,7 @@ Proof.
     with (bf := bf) (fd := fd) (m := m) (vargs := vargs) (t := t) (m' := m') (vr := vr) as ((_ & Hx' & _) & _); try assumption.
   - intros m0 b c m1 ((X & Y) & Z & S0) Sb St. destruct (Ct m0 b c m1 X Sb St) as (X' & Y' & _). split; [ exact (conj X' (Y' Y)) | ].
     split; [ | exact (ctr_sep m0 b c m1 X Sb St S0) ].
-    eapply (HoldEx.ex_glob lp bm bc oc0 SafeB) with (f := ClearKeep.pf_on); try eassumption. vm_compute. reflexivity.
+    eapply (HoldEx.ex_glob lp bm bc oc0 SafeB) with (wm := true) (f := ClearKeep.pf_on); try eassumption. vm_compute. reflexivity.
   - intros l m0 b c m1 ((X & _) & _) Y Sb St. destruct (Ct m0 b c m1 X Sb St) as (_ & _ & Y'). exact (Y' l Y).
   - exact (conj (conj (conj H0 (conj Hx (fun Ts => WallRow.lst_sep G m (proj2 Ls Ts)))) Pc) H1).
 Qed.

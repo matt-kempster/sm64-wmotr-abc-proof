@@ -35,7 +35,7 @@ Most important first.
    ([0.5](#row-05-what-one-step-is)).
 2. **No premise about game code is left** in GOAL 2 (`wmotr_noA_height_bound_linked12`), its star form (`wmotr_noA_star_linked12`)
    or the whole-frame GOAL 1 (`noA_never_flying_frame_linked12`): Mario's actions, the objects and the camera are theorems
-   ([0.7](#row-07-the-open-rows)). Their premises are audio, OS / DMA and `sqrtf`, the link, `HSafeB_syms`, the starting state and
+   ([0.7](#row-07-the-open-rows)). Their premises are audio, OS / DMA and `sqrtf`, the link, the starting state and
    no A. Rows like these were false as first written many times (the commit messages say which), each time on a phantom state; the
    invariant carries the repairs. A premise that is assumed can still be false the same way.
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
@@ -71,7 +71,7 @@ those marked †.
 |---|---|---|
 | `H12` † | The program is the link of our 80 generated files. Such a link exists (`Linked12Sat`) | 4.1 |
 | `Hbm_sym`, `Hbc_sym`, `Hoc0` † | Names for Mario's block and the controller block. Not assumptions about the game | – |
-| `HSafeB_syms` † | Which blocks Mario's pointers may reach | 4.4 |
+| `Hheap` | The chosen heap blocks are not blocks of globals († narrow GOAL 1 as `noA_never_flying_mario_linked12`) | 4.4 |
 | `Hls` † | `load_sequence` (audio) keeps to audio memory, if the pointers there do | 4.1 |
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
@@ -199,7 +199,8 @@ those marked †.
   - **A and the first frame.** The start asks that A was up at Mario's last castle frame too (`m->input` is not reset). The
     real first frame has no controller poll after the load. `HeightFrame.wmotr_noA_entry_height_bound_linked12` and
     `wmotr_noA_entry_star_linked12` start with that frame (`entry_frame_step`) and add no premise, and neither does GOAL 1's `noA_entry_never_flying_frame_linked12`; the older theorems
-    start with a poll. That `entry_frame_step` runs from the start we build has not been shown.
+    start with a poll. The entry frame runs from the start we build, and so does the frame after it (`EntryRun.entry_run`, with drawing as the
+    identity, which its specification allows).
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
     invariant asks that pointers reachable from Mario's data never lead to protected blocks
     (`MWF_real`'s closure clause). Nobody has shown that for the leftovers.
@@ -239,30 +240,26 @@ those marked †.
 - **Also ASSUMED of the drawing code** (2026-12-27, `HoldRest.rest_cells`): it leaves these cells as they are.
   - Globals: `gTimeStopState`, `gMarioPlatform`, `gMarioState`, `gMarioObject`, `gObjectListArray`, the save
     buffer with the file and course numbers, `gCamera`, the cutscene timer, shot, object and recent
-    cutscene, the camera movement flags, the surface pool pointers and both partitions, and
-    `bhvBowserCourseRedCoinStar`'s script.
+    cutscene, the surface pool pointers and both partitions, `bhvBowserCourseRedCoinStar`'s script,
+    `sCurrPlayMode` and `sWarpDest`.
+  - Of `gCameraMovementFlags`, bit 11 (`CAM_MOVE_INIT_CAMERA`) alone: the pause menu writes bit 1.
   - Mario's action state, x and z; `gCamera->cutscene`; every surface and surface node.
   - In every object slot, the fields the lid rule reads (`HoldRest.slot_cells`: links, flags, position,
     scale, transform, action, timer, hitbox and so on). Not listed, because drawing writes them: the animation
     frame, `cameraToObject`, `oAnimState`. `throwMatrix` stays or becomes NULL.
-  - `gGfxPoolEnd` still points into `gGfxPools`; a level that is ending is still ending.
+  - `gGfxPoolEnd` still points into `gGfxPools`.
   This was read from the C source, not proved.
-- **Paused frames** are steps in which only the poll runs. That is not what the game does: it also runs `play_mode_paused` and
-  draws the menu. The real `play_mode_paused` call is proved to keep the invariant (`Unwired/PauseKeep`), but the step does not use
-  it yet. Two things found on the way must be repaired first (2026-12-31):
-  - the invariant says "no warp pending" only while the mode is normal, so it says nothing at an unpause;
-  - "drawing leaves the camera movement flags alone" is false of a paused frame: the menu's camera option can change one bit
-    (`cam_select_alt_mode`). Today's step assumes it only of frames that are not paused.
+- **Paused frames** (`paused_frame_step`): the real poll, the real `play_mode_paused`, then drawing by the same specification as in 5. The run goes
+  on after an unpause. The invariant carries "a paused game has no level warp pending" (`PauseCall.pause_w`), and the forms of the theorems that start
+  in the middle of a visit ask it of the first state; the entry forms do not need it, since the load sets the mode to normal.
 - **A run is one WMotR visit.** A frame that ends in another level is not a step (`in_wmotr`). This
   is needed: falling out puts Mario at y = 4500 on the castle grounds.
-- **Runs end early at:** a level change, a frame in a mode other than normal or paused, and an
-  unpause (the paused step cannot leave the paused mode). The theorem says nothing past those
-  points. The unpause is a real gap; the others end the visit.
+- **Runs end at:** a level change, "exit course" in the pause menu, and a frame in the debug mode that advances one frame at a time. The first two
+  end the visit; nothing in the game selects the third (read, not proved).
 
 - **GAP, to be closed:** the well-defined frame is one pass of the real main loop, the `while` body of
   `thread5_game_loop`: controller poll, `level_script_execute`, `display_and_vsync`. The step should
-  become that call. Missing: the drawing code, the pause and unpause code, and the level script and
-  loop around them. What would stay is one assumption, that other threads and the hardware leave this
+  become that call. Missing: the drawing code, and the level script and loop around it. What would stay is one assumption, that other threads and the hardware leave this
   memory alone ([3.3](#row-33-concurrency), [3.5](#row-35-the-os-dma-and-fpu-floor)).
 
 ### Row 0.6: the height invariant
@@ -666,7 +663,7 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
 - **Status:** ASSUMED, from reading the US version of the audio code.
 - **The condition** is part of GOAL 1's invariant (`MWFReal.MWF_real`, clause R15), so every theorem
   asks it of the start and carries it. R15 also asks that no block the call writes is one Mario's
-  pointers may reach (`SafeB`); `HSafeB_syms` does not say this. Both hold of the boot memory
+  pointers may reach (`SafeSet.safe_set`); no premise says this separately. Both hold of the boot memory
   (`BootMWF.boot_mwf`) and are to hold of the GOAL 2 start (`StartSat`). There the audio state is
   all zero, since the audio driver never runs in the model, so this is no evidence about the real
   driver.
@@ -699,14 +696,13 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
 - **Believe:** that you can read the statement. Some conditions use internal terms:
   - `MWF_real`: memory around Mario is well formed (pointers valid, tables at their boot values), and
     audio memory points only into itself (4.1).
-  - `SafeB`: the set of memory blocks Mario's pointers may lead to.
-  - `HSafeB_syms`: that set excludes Mario's own block, the controllers, and a list of plain-data
-    globals. It includes the behavior scripts and a few pointer globals.
-- **Status:** `SafeB` is chosen by whoever applies the theorem. A suitable choice exists at boot
-  (`BootMWF.SafeB_boot`) and at the start state (`goal2_start_sat`). The real content is that
-  `MWF_real` holds of the real start (0.4): following pointers from Mario's data never reaches those
-  excluded blocks.
-- **Open decision:** the exact form of this premise is reserved for the project owner.
+  - `SafeSet.safe_set`: the memory blocks that pointers in game data may lead to. A definition: every global except the
+    protected ones (`SpawnInit.nonsafe_all`: Mario's own block, the controllers, some plain-data globals), and heap blocks.
+- **Status:** the reader chooses only which heap blocks count (`heap`); the one condition is that they are not blocks of globals
+  (`Hheap`). The start state meets it with the main pool, the animation buffer and its table (`goal2_start_sat`). The real content is
+  that `MWF_real` holds of the real start (0.4): following pointers from game data never reaches a protected block. That is a
+  condition on the start; the proof shows that every step keeps it.
+
 
 ---
 
