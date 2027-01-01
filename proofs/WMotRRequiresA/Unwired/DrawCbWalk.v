@@ -11,8 +11,8 @@
 (*   W      the cells (base, offset, size) a store may hit; size 0: a cursor,  *)
 (*          a pointer cell that holds nothing but tracked pointers             *)
 (*   vcb    cells whose values are followed: a node's flags (2, 2), which keep *)
-(*          0 to 2047, and, if LK has a CV load, an objNode (28, 4), which     *)
-(*          keeps NULL or a place of base 9                                    *)
+(*          0 to 2047, and, if LK has a CV load, the node's objNode (28, 4),   *)
+(*          which keeps NULL or a place of base 9                              *)
 (* m0 is the memory the callback is entered with.                             *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -92,13 +92,13 @@ Proof.
   intros ge e le m s t le' m' out H. induction H; intros N; try discriminate N; try reflexivity; cbn [nrm] in N; apply andb_prop in N as (N1 & N2); auto.
 Qed.
 
-Definition vcb (LK : list (lsrc * memory_chunk * ccl)) (d n : Z) : bool :=
-  (d =? 2) && (n =? 2) || existsb (fun l => match snd l with CV => true | _ => false end) LK && (d =? 28) && (n =? 4).
+Definition vcb (LK : list (lsrc * memory_chunk * ccl)) (j : nat) (d n : Z) : bool :=
+  (d =? 2) && (n =? 2) || existsb (fun l => match snd l with CV => true | _ => false end) LK && Nat.eqb j 0 && (d =? 28) && (n =? 4).
 Definition chd (d : Z) : memory_chunk := if d =? 2 then Mint16signed else Mint32.
 Definition fok (v : val) : Prop := forall i, v = Vint i -> 0 <= Int.signed i < 2048.
-Lemma vcb_sz : forall LK d n, vcb LK d n = true -> n = size_chunk (chd d) /\ n <> 0.
+Lemma vcb_sz : forall LK j d n, vcb LK j d n = true -> n = size_chunk (chd d) /\ n <> 0.
 Proof.
-  intros LK d n H. unfold vcb in H. apply orb_true_iff in H as [ H | H ]; apply andb_prop in H as (A & B); [ | apply andb_prop in A as (_ & A) ];
+  intros LK j d n H. unfold vcb in H. apply orb_true_iff in H as [ H | H ]; apply andb_prop in H as (A & B); [ | apply andb_prop in A as (_ & A) ];
     apply Z.eqb_eq in A, B; subst; split; try reflexivity; lia.
 Qed.
 Definition rg (z : int) : bool := (0 <=? Int.unsigned z) && (Int.unsigned z <? 2048).
@@ -305,7 +305,7 @@ Section CHK.
     (* the value stored in a followed cell *)
     Definition sto (tt : option ident) (l r : expr) : bool :=
       match pl l, access_mode (typeof l) with
-      | Some (_, d), By_value ch => negb (vcb LK d (size_chunk ch)) || proj_sumbool (chunk_eq ch (chd d)) &&
+      | Some (j, d), By_value ch => negb (vcb LK j d (size_chunk ch)) || proj_sumbool (chunk_eq ch (chd d)) &&
           (if d =? 2 then fv tt r && sgt (typeof r) else clc CV r && ptrt (typeof l) && ptrt (typeof r))
       | _, _ => false
       end.
@@ -408,11 +408,11 @@ Section RUN.
   (* a followed cell holds a value of its kind *)
   Definition CKv (d : Z) (v : val) : Prop := if d =? 2 then fok v else v = Vint Int.zero \/ exists b o, v = Vptr b o /\ bs 9 b o.
   Definition CK (d : Z) (m : mem) (b : block) (z : Z) : Prop := forall v, Mem.load (chd d) m b z = Some v -> CKv d v.
-  Definition JF (m : mem) : Prop := forall j d n b o, In (j, d, n) W -> vcb LK d n = true -> bs j b o ->
+  Definition JF (m : mem) : Prop := forall j d n b o, In (j, d, n) W -> vcb LK j d n = true -> bs j b o ->
     CK d m0 b (Ptrofs.unsigned (plus o d)) -> CK d m b (Ptrofs.unsigned (plus o d)).
   Definition JU (m : mem) : Prop := (forall j d b o v, In (j, d, 0) W -> bs j b o -> Mem.load Mint32 m b (Ptrofs.unsigned (plus o d)) = Some v -> HPv lp WG m0 v) /\ JF m.
   (* their bytes *)
-  Definition Vc (b : block) (i : Z) : Prop := exists j d n o, In (j, d, n) W /\ vcb LK d n = true /\ bs j b o /\ Ptrofs.unsigned (plus o d) <= i < Ptrofs.unsigned (plus o d) + n.
+  Definition Vc (b : block) (i : Z) : Prop := exists j d n o, In (j, d, n) W /\ vcb LK j d n = true /\ bs j b o /\ Ptrofs.unsigned (plus o d) <= i < Ptrofs.unsigned (plus o d) + n.
   Definition JL (m : mem) : Prop := JK m /\ JU m.
   Notation Invc := (Inv lp WP PG [] m0 JL).
   Notation Relc := (Rel lp WP WG PG [] m0 Wc JL).
@@ -441,25 +441,25 @@ Section RUN.
     Mem.valid_block m0 b /\ ~ HB lp WG m0 b /\ forall j' d' n b' o', In (j', d', n) W -> bs j' b' o' -> n = 0 /\ b' = b /\ plus o' d' = plus o d.
 
   (* a followed cell overlaps no other *)
-  Hypothesis Hvc : forall j d n b o, In (j, d, n) W -> vcb LK d n = true -> bs j b o -> Mem.valid_block m0 b /\ ~ HB lp WG m0 b /\
-    forall j' d' n' o', In (j', d', n') W -> bs j' b o' -> (d' = d /\ n' = n /\ Ptrofs.unsigned (plus o' d') = Ptrofs.unsigned (plus o d)) \/
+  Hypothesis Hvc : forall j d n b o, In (j, d, n) W -> vcb LK j d n = true -> bs j b o -> Mem.valid_block m0 b /\ ~ HB lp WG m0 b /\
+    forall j' d' n' o', In (j', d', n') W -> bs j' b o' -> (d' = d /\ n' = n /\ vcb LK j' d' n' = true /\ Ptrofs.unsigned (plus o' d') = Ptrofs.unsigned (plus o d)) \/
       Ptrofs.unsigned (plus o' d') + (if n' =? 0 then 4 else n') <= Ptrofs.unsigned (plus o d) \/ Ptrofs.unsigned (plus o d) + n <= Ptrofs.unsigned (plus o' d').
   Lemma JF_refl : JF m0.
   Proof. intros j d n b o _ _ _ H. exact H. Qed.
   Lemma JF_keep : forall m m', Ple (Mem.nextblock m0) (Mem.nextblock m) -> Mem.unchanged_on Vc m m' -> JF m -> JF m'.
   Proof.
-    intros m m' N U J j d n b o I V B H0 v L. apply (J _ _ _ _ _ I V B H0). rewrite <- L. symmetry. destruct (vcb_sz _ _ _ V) as (Sz & _).
+    intros m m' N U J j d n b o I V B H0 v L. apply (J _ _ _ _ _ I V B H0). rewrite <- L. symmetry. destruct (vcb_sz _ _ _ _ V) as (Sz & _).
     apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U); [ exact (Plt_Ple_trans _ _ _ (proj1 (Hvc _ _ _ _ _ I V B)) N) | ].
     intros i Hi. rewrite <- Sz in Hi. exists j, d, n, o. auto.
   Qed.
   Lemma JF_store : forall ch m b o1 v m' j d, In (j, d, size_chunk ch) W -> bs j b o1 -> Mem.store ch m b (Ptrofs.unsigned (plus o1 d)) v = Some m' ->
-    (vcb LK d (size_chunk ch) = true -> ch = chd d /\ (CK d m b (Ptrofs.unsigned (plus o1 d)) -> CKv d (Val.load_result ch v))) -> JF m -> JF m'.
+    (vcb LK j d (size_chunk ch) = true -> ch = chd d /\ (CK d m b (Ptrofs.unsigned (plus o1 d)) -> CKv d (Val.load_result ch v))) -> JF m -> JF m'.
   Proof.
-    intros ch m b o1 v m' j d I B St H J j' d' n' b' o' I' V' B' H0 w L. specialize (J _ _ _ _ _ I' V' B' H0). destruct (vcb_sz _ _ _ V') as (Sz & _).
+    intros ch m b o1 v m' j d I B St H J j' d' n' b' o' I' V' B' H0 w L. specialize (J _ _ _ _ _ I' V' B' H0). destruct (vcb_sz _ _ _ _ V') as (Sz & _).
     destruct (eq_block b' b) as [ -> | Nb ]; [ | apply J; rewrite <- L; symmetry; apply (Mem.load_store_other _ _ _ _ _ _ St); left; exact Nb ].
     destruct (Hvc _ _ _ _ _ I' V' B') as (_ & _ & X). pose proof (size_chunk_pos ch) as Pc.
-    destruct (X _ _ _ _ I B) as [ (-> & En & Eo) | Y ].
-    - rewrite Eo in *. rewrite En in H. destruct (H V') as (Ec & K). rewrite <- Ec in L. rewrite (Mem.load_store_same _ _ _ _ _ _ St) in L. injection L as <-. exact (K J).
+    destruct (X _ _ _ _ I B) as [ (-> & En & Vj & Eo) | Y ].
+    - rewrite Eo in *. destruct (H Vj) as (Ec & K). rewrite <- Ec in L. rewrite (Mem.load_store_same _ _ _ _ _ _ St) in L. injection L as <-. exact (K J).
     - apply J. rewrite <- L. symmetry. apply (Mem.load_store_other _ _ _ _ _ _ St). right. rewrite <- Sz. destruct (size_chunk ch =? 0) eqn:Z0; [ apply Z.eqb_eq in Z0; lia | ]. lia.
   Qed.
 
@@ -474,7 +474,7 @@ Section RUN.
   Proof.
     intros m m' U (K & J). split; [ revert K; apply JL_keep; eapply Mem.unchanged_on_implies; [ exact U | ]; intros b i (A & _) _; exact A | ].
     destruct J as (J & Jf). split; [ | revert Jf; apply JF_keep; [ exact (proj1 K) | eapply Mem.unchanged_on_implies; [ exact U | ]; intros b i (j & d & n & o & I & V & B & Hi) _;
-      destruct (Hvc _ _ _ _ _ I V B) as (_ & N & _); split; [ exact N | apply (Hwc b i); exists j, d, n, o; rewrite (proj2 (Z.eqb_neq n 0) (proj2 (vcb_sz _ _ _ V))); auto ] ] ].
+      destruct (Hvc _ _ _ _ _ I V B) as (_ & N & _); split; [ exact N | apply (Hwc b i); exists j, d, n, o; rewrite (proj2 (Z.eqb_neq n 0) (proj2 (vcb_sz _ _ _ _ V))); auto ] ] ].
     intros j d b o v I B L. destruct (Hcu _ _ _ _ I B) as (V & N & _). apply (J _ _ _ _ _ I B). rewrite <- L. symmetry.
     apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U); [ exact (Plt_Ple_trans _ _ _ V (proj1 K)) | ].
     intros i Hi. split; [ exact N | ]. apply (Hwc b i). exists j, d, 0, o. auto.
@@ -741,7 +741,7 @@ Section RUN.
     Proof.
       intros l b o bf v1 v ty m1 m' H L Hv Ca A. destruct (cur_ok _ _ _ _ H L) as (-> & Am & j & d & o1 & I & B & ->).
       refine (wc_store _ _ _ _ _ _ _ HI Am _ _ A); [ intros i Hi; exists j, d, 0, o1; auto | ].
-      split; [ | intros j' d' n' b' o' I' V' B'; destruct (Hcu _ _ _ _ I B) as (_ & _ & X); destruct (X _ _ _ _ _ I' B') as (-> & _); destruct (proj2 (vcb_sz _ _ _ V') eq_refl) ].
+      split; [ | intros j' d' n' b' o' I' V' B'; destruct (Hcu _ _ _ _ I B) as (_ & _ & X); destruct (X _ _ _ _ _ I' B') as (-> & _); destruct (proj2 (vcb_sz _ _ _ _ V') eq_refl) ].
       intros j' d' b' o' w I' B' Lw. destruct (Hcu _ _ _ _ I B) as (_ & _ & X). destruct (X _ _ _ _ _ I' B') as (_ & -> & E). rewrite E in Lw.
       inv A; try congruence. match goal with X : access_mode _ = By_value ?k |- _ => assert (k = Mint32) by congruence; subst k end.
       match goal with X : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in X; rewrite (Mem.load_store_same _ _ _ _ _ _ X) in Lw end.

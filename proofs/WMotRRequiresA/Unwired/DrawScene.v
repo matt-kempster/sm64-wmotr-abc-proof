@@ -6,7 +6,9 @@
 (*   G_GT   the walk's own functions, checked from their bodies                *)
 (*   G_LF0  calls by contract; DrawList proves the two that touch the lists    *)
 (*          (geo_append_display_list, geo_process_master_list)                 *)
-(*   G_CB   the geo callbacks, by contract                                     *)
+(*   G_CB   the geo callbacks, by contract.  geo_update_held_mario_pos is not  *)
+(*          one: king bob-omb's and chuckya's models name it, and no WMotR     *)
+(*          object has them, though group 1 loads chuckya's                    *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
@@ -130,8 +132,7 @@ Definition G_CB : list (Z * ident) := [
   (268, $"geo_switch_mario_hand"); (268, $"geo_switch_mario_stand_run");
   (298, $"geo_cannon_circle_base"); (298, $"geo_envfx_main"); (298, $"geo_mario_hand_foot_scaler"); (298, $"geo_mario_head_rotation");
   (298, $"geo_mario_rotate_wing_cap_wings"); (298, $"geo_mario_tilt_torso"); (298, $"geo_mirror_mario_backface_culling");
-  (298, $"geo_mirror_mario_set_alpha"); (298, $"geo_move_mario_part_from_parent"); (298, $"geo_snufit_move_mask"); (298, $"geo_snufit_scale_body");
-  (298, $"geo_update_held_mario_pos")].
+  (298, $"geo_mirror_mario_set_alpha"); (298, $"geo_move_mario_part_from_parent"); (298, $"geo_snufit_move_mask"); (298, $"geo_snufit_scale_body")].
 
 (* the two cursors into gGfxPools *)
 Definition G_WP : list ident := [game_init._gGfxPools].
