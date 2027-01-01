@@ -1,0 +1,1 @@
+cells 82643 covered diagonal strip [-15367.900000,-15300]

@@ -1,0 +1,17 @@
+archive 4410 descent, matched 56 movements; rebound 35.1 freefall 49
+yaw [-7728,-7409] weight 31.0
+quarter 84 coarse allowance -2.707639513
+last excluded 268.838500976562500
+incoming first unresolved 268.838531494140625 yaw -13800 bin 189 mag 0.999996721745 margin 0.000797167
+yaw [-7408,-7393] weight 31.0
+quarter 84 coarse allowance -2.514787396
+last excluded 268.832489013671875
+incoming first unresolved 268.832519531250000 yaw -13800 bin 189 mag 1.000000000000 margin 0.000241700
+yaw [-7392,-7377] weight 25.0
+quarter 84 coarse allowance -2.527653252
+last excluded 268.832916259765625
+incoming first unresolved 268.832946777343750 yaw -13800 bin 189 mag 1.000000000000 margin 0.000085035
+yaw [-7376,-3441] weight 25.0
+quarter 84 coarse allowance -2.708917486
+last excluded 268.840454101562500
+incoming first unresolved 268.840484619140625 yaw -13800 bin 189 mag 1.000000000000 margin 0.002360311
