@@ -24,8 +24,20 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Recheck the earlier takeoffs for a +290 arrival at yaw −13863 near X 680, Z −5775 on 1033. Filter out collisions that interrupt the slide before counting a rebound. The impact at 1042 costs us all five of the most recent possibilities from 1509.",
+      "test": "Aim for the working finish near +270.854 at yaw −13863 near X 680, Z −5775 on 1033. Check that Mario leaves the intermediate landing with enough speed in the same place where he can take off. The broad calculation lets those come from separate places.",
       "reading": [
+        [
+          "The speed needed at 1033",
+          "t11-lip.md"
+        ],
+        [
+          "Earlier rebound on 1417",
+          "t11-further.md"
+        ],
+        [
+          "Flights from 571 groups",
+          "t11-census.md"
+        ],
         [
           "From +290 to the box",
           "t11-middle.md"
@@ -559,7 +571,7 @@
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "The old two-flight return fails for all 105 groups under its assumptions. A new finish works from +290 to +292 on arrival in a small patch on 1033. The two groups we checked on 1509 can’t use the necessary push from wall 1042 and keep sliding. Other starts, the camera and the controller history remain open.",
+        "gap": "A different bounce now gets Mario to the box from about +270.854 in the calculator. No ordinary single flight from 571 starting groups reaches the required landing on 1033, even at +246.806 or more. Two flights still leave possibilities. Matching the position, action and camera from normal entry remains open.",
         "routes": [
           "two-resets",
           "last-turn",

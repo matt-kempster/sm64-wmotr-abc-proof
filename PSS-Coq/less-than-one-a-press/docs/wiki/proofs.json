@@ -1668,5 +1668,14 @@
     "open": "The last flight works at +290 in the calculator. Can another approach reach the small patch on 1033 at that speed and yaw −13863 without this interruption?",
     "spots": ["rail1033", "reset1510"],
     "refs": ["docs/t11-middle.md", "proofs/RailImpact.v", "instrumentation/fast-reset/t11_narrow.cpp", "instrumentation/fast-reset/t11_middle.cpp", "instrumentation/fast-reset/t11_patch.h"]
+  },
+  {
+    "author": "Tess",
+    "title": "How close is close enough for the ground pound?",
+    "claim": "Imagine stopping 81 units west of the box and 83 south. The square we usually draw stops before 83. But the game asks how far you are in a straight line. Try squaring those distances. You get 13,450 in total, a little below 117 squared. That’s close enough horizontally. The last flight takes advantage of that little corner.",
+    "scope": "Take the check on rail 1033 with facing −13863 and the same stick sequence starting at +2624 relative to the slide angle. The first speed that passes across all 66,177 starting positions is +270.853790283203125. Mario bounces on 1417, enters freefall and overlaps the box on the first rise after Z. The calculator checks that particular sequence. Rocq checks the timing and travel inequalities used to study other choices.",
+    "open": "One speed step lower, a corner of the starting patch sends Mario into wall 1374. Changing the input can change that result. We also need a controller line into the patch and a camera that supplies those directions.",
+    "spots": ["rail1033", "box", "star"],
+    "refs": ["docs/t11-lip.md", "docs/t11-further.md", "docs/t11-census.md", "proofs/RailLip.v", "proofs/BoxStar.v", "instrumentation/fast-reset/t11_fixed271.cpp"]
   }
 ]
