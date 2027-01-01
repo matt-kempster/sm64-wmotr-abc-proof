@@ -115,13 +115,13 @@ Section OL.
     { apply (dvm_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 m m' HL). apply U.
       - intros z (_ & V). apply V. left. exists buffers._gGfxPools. split; [ vm_compute; reflexivity | exact Sg ].
       - intros z (_ & V). apply V. left. exists memory._gGfxPoolEnd. split; [ vm_compute; reflexivity | exact Se ].
-      - intros z Hz ([X | (_ & X)] & _); [ exact (pool_PB lp pool gB Hp HgB nb0 X) | ].
+      - intros z Hz ([(X & _) | (_ & X)] & _); [ exact (pool_PB lp pool gB Hp HgB nb0 X) | ].
         refine (lk_off k0 80 4 z Hk0 _ _ _ _ X); [ lia | change OW.OSZ with 608; lia | vm_compute; reflexivity | lia ]. }
     assert (R' : LRel0 lp pool k0 nb0 m m').
     { apply U.
       - intros z (_ & X & _). apply X. right. exists buffers._gGfxPools. split; [ right; left; reflexivity | exact Sg ].
       - intros z (_ & X & _). apply X. right. exists memory._gGfxPoolEnd. split; [ left; reflexivity | exact Se ].
-      - intros z Hz ([(_ & K) | (_ & r & Ir & Hr)] & _ & _); [ exact (K POOL eq_refl Hp) | ]. change OW.OSZ with 608 in *. cbn [RSL In] in Ir.
+      - intros z Hz ([K | (_ & r & Ir & Hr)] & _ & _); [ exact (gk_ne lp nb0 _ _ K POOL eq_refl eq_refl Hp) | ]. change OW.OSZ with 608 in *. cbn [RSL In] in Ir.
         repeat (destruct Ir as [<- | Ir]; [ cbn [fst snd] in Hr; lia | ]). destruct Ir. }
     assert (KP : PSL pool k0 m').
     { intros b o L. apply (proj1 (j_o _ _ _ _ _ _ _ _ _ _ _ m H)). rewrite <- L. symmetry. apply Lv; cbn [size_chunk]; lia. }

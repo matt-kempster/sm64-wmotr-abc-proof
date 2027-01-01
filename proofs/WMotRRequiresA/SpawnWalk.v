@@ -932,7 +932,7 @@ Section SOUND.
       pose proof (proj2 (sub_ok lp kc e le m (t_k _ _ _ _ _ _ T)) _ _ _ _ Hl1) as Hl2.
       assert (D : DFW m m').
       { apply orb_true_iff in Hchk as [Hchk | Hm]; [ exact (d_store ce Hce ss sn sf sb kc lv e le m T HE _ _ _ _ _ _ _ Hchk X1 X2 X3 Hl2 Ha) | ].
-        exact (Mem.unchanged_on_implies _ _ _ _ (mst_store lp pool gB Hp nb0 ce Hce lv e le m HE _ _ _ _ _ _ Hm Hl2 Ha) (fun b z N _ => dfx_mo b z N)). }
+        exact (Mem.unchanged_on_implies _ _ _ _ (mst_store lp pool gB nb0 ce Hce lv e le m HE _ _ _ _ _ _ Hm Hl2 Ha) (fun b z N _ => dfx_mo b z N)). }
       destruct (w_inv m m' HI D) as (I' & R'). refine (conj I' (conj R' (conj T _))). noret.
     - (* Sset *) intros e le m id a v Hev. split; [ exact (exec_Sset _ _ _ _ _ _ _ _ Hev) | ].
       intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk.

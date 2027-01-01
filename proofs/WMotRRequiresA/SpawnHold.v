@@ -648,7 +648,7 @@ Section KEEP.
   Lemma wrel_fr : forall W m m', WR (Mem.nextblock m) W m m' -> SurfXf.fr Fsk m m'.
   Proof.
     intros W m m' (R & _). split; [ exact (Mem.unchanged_on_nextblock _ _ _ R) | ]. refine (Mem.unchanged_on_implies _ _ _ _ R (fun b z Hz _ => _)).
-    destruct Hz as (V & N). split; [ | split; [ exact (fun X => N (or_intror X)) | intros (E & _); subst b; exact (N (or_introl (ex_intro _ POOL (conj eq_refl Hp)))) ] ]. left. split; [ exact V | ]. intros g Hg Sg. exact (N (or_introl (ex_intro _ g (conj Hg Sg)))).
+    destruct Hz as (V & N). split; [ | split; [ exact (fun X => N (or_intror X)) | intros (E & _); subst b; exact (N (or_introl (ex_intro _ POOL (conj eq_refl Hp)))) ] ]. left. split; [ exact V | ]. intros g Hg Sg. exfalso. exact (N (or_introl (ex_intro _ g (conj Hg Sg)))).
   Qed.
   Lemma skip_nbl : forallb (fun g => existsb (Pos.eqb g) LidView.NBL) skipl = true.
   Proof. vm_compute. reflexivity. Qed.

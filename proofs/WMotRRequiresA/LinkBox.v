@@ -152,7 +152,7 @@ Section BOX.
     destruct (d_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 m m' HI) as (I' & R').
     { refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b0 z Hd _ (d0 & E & Hz).
       destruct (P1 b0 d0 E) as (-> & j & d & Hj & D1 & D2 & D3 & Eo).
-      destruct Hd as [Q | (_ & Q)]; [ exact (pool_PB lp pool gB Hp HgB nb0 Q) | ].
+      destruct Hd as [(Q & _) | (_ & Q)]; [ exact (pool_PB lp pool gB Hp HgB nb0 Q) | ].
       refine (lk_off j d 64 z Hj D1 D2 D3 _ Q). lia. }
     split; [ exact I' | split; [ exact R' | discriminate ] ].
   Qed.

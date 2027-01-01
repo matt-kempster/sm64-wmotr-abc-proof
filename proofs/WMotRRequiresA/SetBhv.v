@@ -77,7 +77,7 @@ Section SB.
     assert (I' : LInv lp pool gB la fl gol k0 nb0 m').
     { apply (dvm_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 m m' HL). apply U. intros z Hz (_ & V). apply V. right. right. split; [ reflexivity | right; right; left; exact Hz ]. }
     assert (R' : LRel0 lp pool k0 nb0 m m').
-    { apply U. intros z Hz ([(_ & K) | (_ & r & Ir & Hr)] & _ & _); [ exact (K POOL eq_refl Hp) | ]. change OW.OSZ with 608 in *. cbn [RSL In] in Ir.
+    { apply U. intros z Hz ([K | (_ & r & Ir & Hr)] & _ & _); [ exact (gk_ne lp nb0 _ _ K POOL eq_refl eq_refl Hp) | ]. change OW.OSZ with 608 in *. cbn [RSL In] in Ir.
       repeat (destruct Ir as [<- | Ir]; [ cbn [fst snd] in Hr; lia | ]). destruct Ir. }
     assert (KP : PSL pool k0 m').
     { intros b o L. apply (proj1 (j_o _ _ _ _ _ _ _ _ _ _ _ m H)). rewrite <- L. symmetry. apply (Mem.load_store_other _ _ _ _ _ _ St). right. cbn [size_chunk]. lia. }

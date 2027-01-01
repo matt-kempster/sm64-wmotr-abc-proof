@@ -1,10 +1,9 @@
 (* PartInfo.v (unwired: for the drawing walk, docs/drawing-plan.md section 7) -- cur_obj_spawn_particles takes its model from a byte of a  *)
-(* SpawnParticlesInfo; run on one of the three no body writes, it and its callers keep SlotGfx.SG.                                       *)
+(* SpawnParticlesInfo; run on an info whose model byte no body writes, it and its callers keep SlotGfx.SG.                                       *)
 (*   INFO_OK    the clause: what those bytes hold; info_keep: SpawnWalk's relation keeps it                                              *)
 (*   csp_w      the body, for any info whose model byte is a loaded id that the walk's relation keeps                                    *)
-(*   info_sg    bhv_ground_sand_init, bhv_ground_snow_init, spawn_mist_from_global, bhv_pound_white_puffs_init                           *)
-(* Not here: sMistParticles (LinkWalk.al4 has it whole, so the relation says nothing of it).                                             *)
-From Coq Require Import ZArith List Lia Bool.
+(*   info_sg    gl, the bodies that call it on such an info, or call one of these; sMistParticles is written but for that byte (LinkWalk.mst) *)
+From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory Globalenvs Ctypes Ctypesdefs Cop Clight ClightBigstep.
 From SM64.Generated Require object_list_processor area object_helpers behavior_actions.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
@@ -26,11 +25,11 @@ Module SW := SgWalk.
 Local Existing Instance SgWalk.sk_l | 0.
 Definition CSP : ident := OH._cur_obj_spawn_particles.
 Definition T17 : ident := OH._t'17.
-Definition infos : list (ident * Z) := [(BA._sGlobalMistParticles, 142); (BA._sSandParticles, 159); (BA._sSnowParticles, 158)].
+Definition infos : list (ident * Z) := [(BA._sGlobalMistParticles, 142); (BA._sSandParticles, 159); (BA._sSnowParticles, 158); (BA._sMistParticles, 142)].
 Definition model_of (v : globvar type) : option init_data := nth_error (gvar_init v) 2.
-Lemma infos_init : map model_of [BA.v_sGlobalMistParticles; BA.v_sSandParticles; BA.v_sSnowParticles] = map (fun c : ident * Z => Some (Init_int8 (Int.repr (snd c)))) infos.
+Lemma infos_init : map model_of [BA.v_sGlobalMistParticles; BA.v_sSandParticles; BA.v_sSnowParticles; BA.v_sMistParticles] = map (fun c : ident * Z => Some (Init_int8 (Int.repr (snd c)))) infos.
 Proof. vm_compute. reflexivity. Qed.
-Lemma infos_ok : forallb (fun c : ident * Z => negb (mem_i (fst c) skipl) && nxi (fst c) && existsb (Z.eqb (snd c)) [142; 158; 159]) infos = true.
+Lemma infos_ok : forallb (fun c : ident * Z => (negb (mem_i (fst c) skipl) || Pos.eqb (fst c) MISTP) && nxi (fst c) && existsb (Z.eqb (snd c)) [142; 158; 159]) infos = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (* ---- 1. the check ---- *)
@@ -59,6 +58,33 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma p_entry : params_ok (fst psets) (snd psets) pfr [OH._info] [proj any] && l_params [] [] [OH._info] [any] && forallb (fun t => l_free [] [] (fst t)) (fn_temps OH.f_cur_obj_spawn_particles) = true.
 Proof. vm_compute. reflexivity. Qed.
 
+(* the callers: each body over those before it *)
+Definition csp_call (g : ident) (s : statement) : bool :=
+  match s with
+  | Scall None (Evar f (Tfunction [Tpointer _ _] _ _)) [Eaddrof (Evar g1 _) (Tpointer _ _)] => Pos.eqb f CSP && Pos.eqb g1 g
+  | _ => false
+  end.
+Definition d_call (D : list (ident * nat)) (s : statement) : bool :=
+  match s with Scall None (Evar f (Tfunction tys _ _)) _ => existsb (fun c : ident * nat => Pos.eqb (fst c) f && Nat.eqb (snd c) (List.length tys)) D | _ => false end.
+Fixpoint g_chk (D : list (ident * nat)) (ce : composite_env) (ss sn : list ident) (sf : list ident * list ident) (s : statement) : bool :=
+  w_chk [] bset ce (SW.tofS [] SW.T1) lrft ss sn sf [] [] [] false s || existsb (fun c : ident * Z => csp_call (fst c) s) infos || d_call D s
+  || match s with Ssequence a b => g_chk D ce ss sn sf a && g_chk D ce ss sn sf b | _ => false end.
+Definition g_fun (D : list (ident * nat)) (ce : composite_env) (f : Clight.function) : bool :=
+  let ks := map (fun _ => any) (fn_params f) in
+  let sk := map proj ks in let ps := map fst (fn_params f) in
+  let '(ss, sn) := sets_of XA4 sk f in
+  let sf := (fresh_of lrft ss sk f, kind_params KCel ps sk) in
+  g_chk D ce ss sn sf (fn_body f) && params_ok ss sn sf ps sk && l_params [] [] ps ks && forallb (fun t => l_free [] [] (fst t)) (fn_temps f)
+  && match fn_vars f with [] => true | _ => false end.
+Fixpoint g_lay (D : list (ident * nat)) (l : list (ident * nat)) : bool :=
+  match l with [] => true | (f, i) :: r => match s_body f i with Some (ce, fn) => g_fun D ce fn && g_lay ((f, List.length (fn_params fn)) :: D) r | None => false end end.
+Fixpoint g_done (D : list (ident * nat)) (l : list (ident * nat)) : list (ident * nat) :=
+  match l with [] => D | (f, i) :: r => match s_body f i with Some (_, fn) => g_done ((f, List.length (fn_params fn)) :: D) r | None => D end end.
+Definition gl : list (ident * nat) := [(BA._bhv_ground_sand_init, 9); (BA._bhv_ground_snow_init, 9); (BA._spawn_mist_from_global, 9); (BA._bhv_pound_white_puffs_init, 9);
+  (BA._spawn_mist_particles_variable, 9); (OH._spawn_mist_particles, 21); (ident_of_string "bhv_star_key_collection_puff_spawner_loop", 43)]%nat%string.
+Lemma gl_ok : g_lay [(CPF, 1%nat)] gl = true.
+Proof. vm_compute. reflexivity. Qed.
+Definition gdone : list (ident * nat) := Eval vm_compute in g_done [(CPF, 1%nat)] gl.
 (* ---- 2. on the real program ---- *)
 Lemma fld_ev : forall ge ce d i pt sn sa f ty ch le m b v, (forall id co, ce ! id = Some co -> (genv_cenv ge) ! id = Some co) -> WpKit.fo1 ce sn f d = true ->
   access_mode ty = By_value ch -> le ! i = Some (Vptr b Ptrofs.zero) -> eval_expr ge empty_env le m (Efield (Ederef (Etempvar i pt) (Tstruct sn sa)) f ty) v ->
@@ -105,7 +131,10 @@ Section PI.
   Lemma info_ld : forall g z b m m', In (g, z) infos -> Genv.find_symbol G g = Some b -> WON m -> REL m m' -> Mem.load Mint8unsigned m' b 2 = Mem.load Mint8unsigned m b 2.
   Proof.
     intros g z b m m' I S H R. pose proof (proj1 (forallb_forall _ _) infos_ok _ I) as C. cbn [fst snd] in C. apply andb_prop in C as (C & _). apply andb_prop in C as (C1 & C2).
-    apply negb_true_iff in C1. exact (x_ld lp pool Hp k0 nb0 Hnb0 _ m m' g b 2 (w_nb _ _ _ _ _ _ _ _ _ _ _ m H) R S C1 C2).
+    apply orb_true_iff in C1 as [C1 | C1]; [ apply negb_true_iff in C1; exact (x_ld lp pool Hp k0 nb0 Hnb0 _ m m' g b 2 (w_nb _ _ _ _ _ _ _ _ _ _ _ m H) R S C1 C2) | ].
+    apply Pos.eqb_eq in C1. subst g. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ R (Plt_Ple_trans _ _ _ (g_lt lp nb0 Hnb0 _ _ S) (w_nb _ _ _ _ _ _ _ _ _ _ _ m H))).
+    intros i Hi. cbn [size_chunk] in Hi. assert (i = 2) by lia. subst i. split; [ left; exact (gk_mist lp nb0 Hnb0 b S) | split; [ exact (nx_ok G MISTP b 2 3 S (nxi_ok _ _ _ C2) 2 ltac:(lia)) | ] ].
+    intros (-> & _). pose proof (Genv.genv_vars_inj G _ _ S Hp) as E. discriminate E.
   Qed.
   Lemma info_keep : forall m m', WON m -> WR m m' -> INFO_OK m -> INFO_OK m'.
   Proof. intros m m' H (R & _) K g z b I S. rewrite (info_ld g z b m m' I S H R). exact (K g z b I S). Qed.
@@ -191,11 +220,6 @@ Section PI.
 
   (* ---- 3. the callers ---- *)
   Notation ex0 := (exec_stmt function_entry2 G empty_env).
-  Definition csp_call (g : ident) (s : statement) : bool :=
-    match s with
-    | Scall None (Evar f (Tfunction [Tpointer _ _] _ _)) [Eaddrof (Evar g1 _) (Tpointer _ _)] => Pos.eqb f CSP && Pos.eqb g1 g
-    | _ => false
-    end.
   Lemma csp_call_ok : forall g z s, In (g, z) infos -> csp_call g s = true -> forall le m t le' m' out, ex0 le m s t le' m' out -> WON m -> INFO_OK m -> WON m' /\ WR m m' /\ out = Out_normal.
   Proof.
     intros g z s Ig C le m t le' m' out X I K.
@@ -217,82 +241,68 @@ Section PI.
       destruct (csp_w loc z Iy (fun m1 m2 I1 R1 => info_ld g z loc m1 m2 Ig Sg I1 R1) bf _ Sf Ff _ _ _ _ Ev (K g z loc Ig Sg) I) as (I' & R') end.
     auto.
   Qed.
-  Definition cpf_call (s : statement) : bool :=
-    match s with Scall None (Evar f (Tfunction [_] _ _)) [_] => Pos.eqb f CPF | _ => false end.
-  Lemma cpf_call_ok : forall s, cpf_call s = true -> forall le m t le' m' out, ex0 le m s t le' m' out -> WON m -> WON m' /\ WR m m' /\ out = Out_normal.
+  (* bodies made of steps the walk takes, calls of cur_obj_spawn_particles on a listed info, and calls of bodies already done *)
+  Definition SEM (f : ident) (n : nat) : Prop := forall b fd, Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    forall m va t m' vr, eval_funcall function_entry2 G m fd va t m' vr -> List.length va = n -> WON m -> INFO_OK m -> WON m' /\ WR m m'.
+  Lemma exl_len : forall le m al tys vl, eval_exprlist G empty_env le m al tys vl -> List.length vl = List.length tys.
+  Proof. induction 1; cbn [List.length]; congruence. Qed.
+  Lemma d_call_ok : forall D s, (forall f n, In (f, n) D -> SEM f n) -> d_call D s = true -> forall le m t le' m' out, ex0 le m s t le' m' out -> WON m -> INFO_OK m -> WON m' /\ WR m m' /\ le' = le.
   Proof.
-    intros s C le m t le' m' out X I. destruct s as [| | | [|] a al | | | | | | | | | |]; try discriminate C. destruct a as [| | | | f ty | | | | | | | | |]; try discriminate C. destruct ty as [| | | | | | tys tr cc | |]; try discriminate C.
-    destruct tys as [| ? [|]]; try discriminate C. destruct al as [| e1 [|]]; try discriminate C. cbn [cpf_call] in C. apply Pos.eqb_eq in C. subst f.
-    inv X. match goal with Hc : classify_fun _ = _ |- _ => cbn [typeof classify_fun] in Hc; injection Hc as <- <- <- end.
-    match goal with Hx : eval_expr _ _ _ _ (Evar CPF _) _ |- _ => destruct (MathGeomGated.evar_fun_val _ _ _ _ _ _ _ _ _ Hx (PTree.gempty _ _)) as (bf & Sf & ->) end.
-    match goal with Hx : eval_exprlist _ _ _ _ _ _ _ |- _ => inversion Hx as [| ? ? ? ? v1 v2 vl E1 Cs El]; subst; clear Hx end. inv El.
-    match goal with Ev : eval_funcall _ _ _ _ _ _ _ _, Ff : Genv.find_funct _ _ = Some _ |- _ =>
-      destruct (SW.tab2S_sem lp H12 Hsq pool gB la fl bpg gol ln tb Hp HgB Hl Hf Hb Hgl Sn St k0 Hk0 nb0 Hnb0 Q L9 L4 HQ SW.T1 SW.T1_ok CPF [any] eq_refl bf _ Sf Ff _ _ _ _ _ Ev
-        ltac:(constructor; [ exact Logic.I | constructor ]) I) as (I' & R' & _) end.
+    intros D s HD C le m t le' m' out X I K. destruct s as [| | | [|] a al | | | | | | | | | |]; try discriminate C. destruct a as [| | | | f ty | | | | | | | | |]; try discriminate C.
+    destruct ty as [| | | | | | tys tr cc | |]; try discriminate C. cbn [d_call] in C. apply existsb_exists in C as ((g & n) & Ig & E). cbn [fst snd] in E. apply andb_prop in E as (E1 & E2).
+    apply Pos.eqb_eq in E1. apply Nat.eqb_eq in E2. subst g n. inv X.
+    match goal with Hc : classify_fun _ = _ |- _ => cbn [typeof classify_fun] in Hc; injection Hc as <- <- <- end.
+    match goal with Hx : eval_expr _ _ _ _ (Evar f _) _ |- _ => destruct (MathGeomGated.evar_fun_val _ _ _ _ _ _ _ _ _ Hx (PTree.gempty _ _)) as (bf & Sf & ->) end.
+    match goal with Hx : eval_exprlist _ _ _ _ _ _ _ |- _ => apply exl_len in Hx; rename Hx into Ln end.
+    match goal with Ev : eval_funcall _ _ _ _ _ _ _ _, Ff : Genv.find_funct _ _ = Some _ |- _ => destruct (HD _ _ Ig bf _ Sf Ff _ _ _ _ _ Ev Ln I K) as (I' & R) end.
     auto.
   Qed.
-  Definition body_of (g f : ident) : bool :=
-    match s_body f 9 with
-    | Some (_, fn) => match fn_params fn, fn_vars fn, fn_body fn with
-                      | [], [], Ssequence a b => cpf_call a && csp_call g b
-                      | [], [], s => csp_call g s
-                      | _, _, _ => false end
-    | None => false
-    end.
-  Definition callers : list (ident * ident * Z) := [(BA._bhv_ground_sand_init, BA._sSandParticles, 159); (BA._bhv_ground_snow_init, BA._sSnowParticles, 158); (BA._spawn_mist_from_global, BA._sGlobalMistParticles, 142)].
-  Lemma callers_ok : forallb (fun c : ident * ident * Z => let '(f, g, z) := c in body_of g f && existsb (fun d : ident * Z => Pos.eqb (fst d) g && Z.eqb (snd d) z) infos) callers = true.
-  Proof. vm_compute. reflexivity. Qed.
-  Theorem caller_w : forall f g z, In (f, g, z) callers -> forall b fd, Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
-    forall m t m' vr, eval_funcall function_entry2 G m fd [] t m' vr -> WON m -> INFO_OK m -> WON m' /\ WR m m'.
+  Lemma g_chk_ok : forall D ce ss sn sf, (forall f n, In (f, n) D -> SEM f n) -> cext G ce -> forall s, g_chk D ce ss sn sf s = true -> forall le m t le' m' out, ex0 le m s t le' m' out ->
+    WON m -> INFO_OK m -> Tw lp pool gB k0 nb0 Q [] ss sn sf [] [] le -> WON m' /\ WR m m' /\ Tw lp pool gB k0 nb0 Q [] ss sn sf [] [] le'.
   Proof.
-    intros f g z If b fd Hs Hff m t m' vr Ev I K. pose proof (proj1 (forallb_forall _ _) callers_ok _ If) as C. cbv beta iota in C. apply andb_prop in C as (C & J).
-    apply existsb_exists in J as ((g1 & z1) & Ig & E). cbn [fst snd] in E. apply andb_prop in E as (E1 & E2). apply Pos.eqb_eq in E1. apply Z.eqb_eq in E2. subst g1 z1.
-    unfold body_of in C. destruct (s_body f 9) as [(ce, fn) |] eqn:B; [ | discriminate C ]. destruct (body_at lp H12 _ _ _ _ _ _ B Hs Hff) as (-> & _).
-    destruct (fn_params fn) eqn:Pf; [ | discriminate C ]. destruct (fn_vars fn) eqn:Vf; [ | discriminate C ].
-    destruct (fc_inv _ _ _ _ _ _ Ev Vf) as (le & le' & out & _ & X). clear Ev.
-    destruct (fn_body fn) as [| | | | | a c | | | | | | | |]; try discriminate C.
-    - destruct (csp_call_ok g z _ Ig C _ _ _ _ _ _ X I K) as (I' & R & _). auto.
-    - apply andb_prop in C as (C1 & C2). apply RenderAnim.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Hne)].
-      + destruct (cpf_call_ok _ C1 _ _ _ _ _ _ X1 I) as (I1 & R1 & _). destruct (csp_call_ok g z _ Ig C2 _ _ _ _ _ _ X2 I1 (info_keep _ _ I R1 K)) as (I2 & R2 & _).
-        exact (conj I2 (wrel_trans _ _ _ _ _ _ _ _ _ R1 R2)).
-      + destruct (cpf_call_ok _ C1 _ _ _ _ _ _ X1 I) as (_ & _ & E). congruence.
+    intros D ce ss sn sf HD Hc. induction s; intros C le m t0 le' m' out X I K T; cbn [g_chk] in C; (apply orb_true_iff in C as [C | C]; [ apply orb_true_iff in C as [C | C]; [ apply orb_true_iff in C as [C | C] | ] | ]);
+      try discriminate C;
+      try (match type of C with w_chk _ _ _ _ _ _ _ _ _ _ _ _ _ = true => idtac end;
+           destruct (w_stmt_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl (SW.tofS [] SW.T1) lrft
+             (SW.tofS_good lp H12 Hsq pool gB la fl bpg gol ln tb Hp HgB Hl Hf Hb Hgl Sn St k0 Hk0 nb0 Hnb0 Q L9 L4 HQ [] eq_refl SW.T1 SW.T1_ok)
+             _ _ _ _ _ _ _ _ X _ _ _ _ _ _ _ false Hc C T HE I) as (I' & R & T' & _); exact (conj I' (conj R T')));
+      try (match type of C with existsb _ _ = true => idtac end; apply existsb_exists in C as ((g & z) & Ig & C); cbn [fst] in C;
+           destruct (csp_call_ok g z _ Ig C _ _ _ _ _ _ X I K) as (I' & R & _); inv X; exact (conj I' (conj R T)));
+      try (match type of C with d_call _ _ = true => idtac end; destruct (d_call_ok D _ HD C _ _ _ _ _ _ X I K) as (I' & R & ->); exact (conj I' (conj R T))).
+    apply andb_prop in C as (C1 & C2). apply RenderAnim.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Hne)]; [ | exact (IHs1 C1 _ _ _ _ _ _ X1 I K T) ].
+    destruct (IHs1 C1 _ _ _ _ _ _ X1 I K T) as (I1 & R1 & Te1). destruct (IHs2 C2 _ _ _ _ _ _ X2 I1 (info_keep _ _ I R1 K) Te1) as (I2 & R2 & Te2).
+    exact (conj I2 (conj (wrel_trans _ _ _ _ _ _ _ _ _ R1 R2) Te2)).
   Qed.
-  (* and bhv_pound_white_puffs_init, which calls the third *)
-  Definition SMG : ident := BA._spawn_mist_from_global.
-  Definition PUFF : ident := BA._bhv_pound_white_puffs_init.
-  Lemma puff_body : match s_body PUFF 9 with
-    | Some (_, fn) => match fn_params fn, fn_vars fn, fn_body fn with
-                      | [], [], Ssequence a (Scall None (Evar f (Tfunction [] _ _)) []) => cpf_call a && Pos.eqb f SMG
-                      | _, _, _ => false end
-    | None => false end = true.
-  Proof. vm_compute. reflexivity. Qed.
-  Lemma puff_w : forall b fd, Genv.find_symbol G PUFF = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
-    forall m t m' vr, eval_funcall function_entry2 G m fd [] t m' vr -> WON m -> INFO_OK m -> WON m' /\ WR m m'.
+  Lemma g_fun_ok : forall D f i ce fn, (forall f n, In (f, n) D -> SEM f n) -> s_body f i = Some (ce, fn) -> g_fun D ce fn = true -> SEM f (List.length (fn_params fn)).
   Proof.
-    intros b fd Hs Hff m t m' vr Ev I K. pose proof puff_body as C. destruct (s_body PUFF 9) as [(ce, fn) |] eqn:B; [ | discriminate C ]. destruct (body_at lp H12 _ _ _ _ _ _ B Hs Hff) as (-> & _). clear B.
-    destruct (fn_params fn) eqn:Pf; [ | discriminate C ]. destruct (fn_vars fn) eqn:Vf; [ | discriminate C ].
-    destruct (fc_inv _ _ _ _ _ _ Ev Vf) as (le & le' & out & _ & X). clear Ev.
-    destruct (fn_body fn) as [| | | | | a c | | | | | | | |]; try discriminate C. destruct c as [| | | [|] h al | | | | | | | | | |]; try discriminate C.
-    destruct h as [| | | | f ty | | | | | | | | |]; try discriminate C. destruct ty as [| | | | | | tys tr cc | |]; try discriminate C. destruct tys; try discriminate C. destruct al; try discriminate C.
-    apply andb_prop in C as (C1 & C2). apply Pos.eqb_eq in C2. subst f.
-    apply RenderAnim.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Hne)]; [ | destruct (cpf_call_ok _ C1 _ _ _ _ _ _ X1 I) as (_ & _ & E); congruence ].
-    destruct (cpf_call_ok _ C1 _ _ _ _ _ _ X1 I) as (I1 & R1 & _). pose proof (info_keep _ _ I R1 K) as K1.
-    inv X2. match goal with Hc : classify_fun _ = _ |- _ => cbn [typeof classify_fun] in Hc; injection Hc as <- <- <- end.
-    match goal with Hx : eval_expr _ _ _ _ (Evar SMG _) _ |- _ => destruct (MathGeomGated.evar_fun_val _ _ _ _ _ _ _ _ _ Hx (PTree.gempty _ _)) as (bf & Sf & ->) end.
-    match goal with Hx : eval_exprlist _ _ _ _ _ _ _ |- _ => inv Hx end.
-    match goal with Ev : eval_funcall _ _ _ _ _ _ _ _, Ff : Genv.find_funct _ _ = Some _ |- _ =>
-      destruct (caller_w SMG BA._sGlobalMistParticles 142 (or_intror (or_intror (or_introl eq_refl))) bf _ Sf Ff _ _ _ _ Ev I1 K1) as (I2 & R2) end.
-    exact (conj I2 (wrel_trans _ _ _ _ _ _ _ _ _ R1 R2)).
+    intros D f i ce fn HD B C b fd Hs Hff m va t m' vr Ev Ln I K. destruct (body_at lp H12 _ _ _ _ _ _ B Hs Hff) as (-> & Hc). unfold g_fun in C.
+    destruct (sets_of XA4 _ fn) as (ss, sn). apply andb_prop in C as (C & V). apply andb_prop in C as (C & P3). apply andb_prop in C as (C & P2). apply andb_prop in C as (C & P1).
+    destruct (fn_vars fn) eqn:Vf; [ | discriminate V ]. destruct (fc_inv _ _ _ _ _ _ Ev Vf) as (le & le' & out & Hbp & X). clear Ev.
+    assert (Va : Forall2 (akw lp pool gB k0 nb0 Q []) (map (fun _ => any) (fn_params fn)) va).
+    { clear -Ln. revert va Ln. induction (fn_params fn) as [| p ps IH]; intros [| v va] Ln; try discriminate Ln; constructor; [ exact Logic.I | apply IH; injection Ln as Ln; exact Ln ]. }
+    pose proof (w_entry lp pool gB k0 nb0 Q [] ss sn _ [] [] (fn_params fn) _ (fn_temps fn) _ _ P1 P2 P3 Va Hbp) as T.
+    destruct (g_chk_ok D ce ss sn _ HD Hc _ C _ _ _ _ _ _ X I K T) as (I' & R & _). exact (conj I' R).
   Qed.
-  Theorem info_sg : forall f, In f (PUFF :: map (fun c => fst (fst c)) callers) -> forall b fd, Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
-    forall m t m' vr, eval_funcall function_entry2 G m fd [] t m' vr -> WOFF m -> SW.mar_in lp pool k0 Q [] m -> INFO_OK m -> SX.SG G m -> WOFF m' /\ WR m m' /\ INFO_OK m' /\ SX.SG G m'.
+  Lemma cpf_sem : SEM CPF 1.
   Proof.
-    intros f If b fd Hs Hff m t m' vr Ev I MQ K S0.
+    intros b fd Hs Hff m va t m' vr Ev Ln I _. destruct va as [| v [|]]; try discriminate Ln.
+    destruct (SW.tab2S_sem lp H12 Hsq pool gB la fl bpg gol ln tb Hp HgB Hl Hf Hb Hgl Sn St k0 Hk0 nb0 Hnb0 Q L9 L4 HQ SW.T1 SW.T1_ok CPF [any] eq_refl b fd Hs Hff _ _ _ _ _ Ev
+      ltac:(constructor; [ exact Logic.I | constructor ]) I) as (I' & R' & _). auto.
+  Qed.
+  Lemma g_lay_ok : forall l D, (forall f n, In (f, n) D -> SEM f n) -> g_lay D l = true -> forall f n, In (f, n) (g_done D l) -> SEM f n.
+  Proof.
+    induction l as [| (g & i) r IH]; intros D HD C f n I; cbn [g_lay g_done] in *; [ exact (HD f n I) | ].
+    destruct (s_body g i) as [(ce, fn) |] eqn:B; [ | discriminate C ]. apply andb_prop in C as (C1 & C2).
+    refine (IH _ _ C2 f n I). intros f1 n1 [E | I1]; [ injection E as <- <-; exact (g_fun_ok D g i ce fn HD B C1) | exact (HD f1 n1 I1) ].
+  Qed.
+  Theorem info_w : forall f n, In (f, n) gdone -> SEM f n.
+  Proof. apply (g_lay_ok gl [(CPF, 1%nat)]); [ | exact gl_ok ]. intros f n [E | []]. injection E as <- <-. exact cpf_sem. Qed.
+  Theorem info_sg : forall f n, In (f, n) gdone -> forall b fd, Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    forall m va t m' vr, eval_funcall function_entry2 G m fd va t m' vr -> List.length va = n -> WOFF m -> SW.mar_in lp pool k0 Q [] m -> INFO_OK m -> SX.SG G m -> WOFF m' /\ WR m m' /\ INFO_OK m' /\ SX.SG G m'.
+  Proof.
+    intros f n If b fd Hs Hff m va t m' vr Ev Ln I MQ K S0.
     pose proof (SW.woff_on lp pool gB la fl gol k0 nb0 Q L9 L4 m I (SW.sgl_of lp pool ln tb Hp Sn St m S0)) as I0.
-    assert (X : WON m' /\ WR m m').
-    { destruct If as [<- | If]; [ exact (puff_w b fd Hs Hff m t m' vr Ev I0 K) | ].
-      apply in_map_iff in If as (((f1 & g) & z) & <- & If). exact (caller_w f1 g z If b fd Hs Hff m t m' vr Ev I0 K). }
-    destruct X as (I' & R).
+    destruct (info_w f n If b fd Hs Hff _ _ _ _ _ Ev Ln I0 K) as (I' & R).
     split; [ exact (SW.won_off _ _ _ _ _ _ _ _ _ _ _ m' I') | split; [ exact R | split; [ exact (info_keep m m' I0 R K) | ] ] ].
     exact (SW.sg_of lp pool Hp m' (SW.won_sgl _ _ _ _ _ _ _ _ _ _ _ m' I') (SW.prev_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q L9 L4 [] m m' I R MQ (SX.sg_prv G m S0))).
   Qed.
