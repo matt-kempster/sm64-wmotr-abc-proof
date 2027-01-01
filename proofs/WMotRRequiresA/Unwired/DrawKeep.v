@@ -10,7 +10,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require mario level_update object_list_processor camera surface_load platform_displacement buffers.
+From SM64.Generated Require print memory mario level_update object_list_processor camera surface_load platform_displacement buffers.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld HoldRest BuddyGeo PlatformKeep.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawHud DrawPool DrawLabels DrawText DrawRender.
@@ -103,9 +103,9 @@ Definition CL : list (ident * (Clight.function * list acls)) := map (fun p => (f
 Section CALL.
   Variable lp : Clight.program.
   Notation ge := (lp_ge lp).
-  Hypothesis Hcs : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
-  Hypothesis Hcm : forall id co, (prog_comp_env memory.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
-  Hypothesis Hcp : forall id co, (prog_comp_env print.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Hypothesis Hcs : forall id co, (prog_comp_env surface_load.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Hypothesis Hcm : forall id co, (prog_comp_env SM64.Generated.memory.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Hypothesis Hcp : forall id co, (prog_comp_env SM64.Generated.print.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
   Hypothesis Hbd : forall g f, In (g, f) (BD ++ map (fun p => (fst p, fst (snd p))) CL) ->
     exists b, Genv.find_symbol ge g = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f).
   Hypothesis Hex : forall g, In g own -> exists b, Genv.find_symbol ge g = Some b.
@@ -156,13 +156,14 @@ Section CALL.
     assert (HR : RL m0 m').
     { apply in_app_or in I as [ I | I ].
       - apply in_map_iff in I as ((i, r) & Q & I). cbn [fst snd] in Q. injection Q as <- <- <-.
-        refine (proj1 (call_ok lp WP WG PG NG (HP ++ SP) T m0 SR JX Hg _ _ _ _ Hj T_chk HT _ i r b fd m0 vs t m' v I S F A HI E)); try (vm_compute; reflexivity).
+        assert (W : forallb (fun g => mem_id g WG) WP = true /\ disj PG WG = true /\ disj NG WG = true /\ disj NG PG = true) by (vm_compute; auto). destruct W as (W1 & W2 & W3 & W4).
+        refine (proj1 (call_ok lp WP WG PG NG (HP ++ SP) T m0 SR JX Hg W1 W2 W3 W4 Hj T_chk HT _ i r b fd m0 vs t m' v I S F A HI E)).
         intros fid cs' bf fd1 x ws t1 x' w Is. apply in_app_or in Is as [ Is | Is ]; [ exact (hand_ok _ _ _ _ _ _ _ _ _ Is) | exact (Hsp _ _ _ _ _ _ _ _ _ Is) ].
       - assert (Ih : In (id, cs) HP \/ id = print._render_text_labels /\ f = print.f_render_text_labels /\ cs = []).
         { destruct I as [ Q | [ Q | [ Q | [] ] ] ]; injection Q as <- <- <-; [ left; left; reflexivity | left; right; left; reflexivity | right; auto ]. }
         destruct Ih as [ Ih | (-> & -> & ->) ]; [ exact (hand_ok _ _ _ _ _ _ _ _ _ Ih S F HI A E) | ].
         rewrite (body _ print.f_render_text_labels _ _ ltac:(apply in_or_app; right; apply (in_map (fun p => (fst p, fst (snd p))) CL (print._render_text_labels, (print.f_render_text_labels, []))); apply in_or_app; right; right; right; left; reflexivity) S F) in E.
-        inv A. refine (render_ok lp Hcs Hcm Hcp _ Hex pb pa N Hr Npa m0 Hg Vp HT _ _ _ _ _ HI E).
+        inv A. refine (render_ok lp Hcs Hcm _ Hex pb pa N Hr Npa m0 Hg Vp HT _ _ _ _ _ HI E).
         + intros g f0 Ig. apply Hbd. apply in_or_app. left. exact Ig.
         + intros b0 fd0 m vs t0 m1 v0 S0 F0 I1 A0. refine (Hsp print._guOrtho _ b0 fd0 m vs t0 m1 v0 _ S0 F0 I1 A0). left. reflexivity. }
     split; [ exact HR | split; [ exact (draw_rest_cells _ _ _ _ _ _ HO HR) | split; [ exact (bm_ld _ _ _ _ _ _ HO HR) | exact (draw_plat_still _ _ _ _ _ _ HO HR) ] ] ].
