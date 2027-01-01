@@ -194,13 +194,27 @@ Per kind of writer, for `SG`:
    byte 2 of a `SpawnParticlesInfo`: `PartInfo.csp_w` is its body for any struct whose byte 2 is a loaded id and stays; `PartInfo.info_sg` the callers in
    its list `gl` (each checked over those before it), from `INFO_OK` (the model bytes of `sGlobalMistParticles`, `sSandParticles`, `sSnowParticles`,
    `sMistParticles`; true at the start: `PartInfo.info_init`; kept by the walk's relation). `spawn_mist_particles_variable` writes `sMistParticles` but for that
-   byte (`LinkWalk.mst`, `al4s`). **Not covered:** `apply_drag_to_value`'s two callers (own-slot bodies, for `SlotGfx.sg_self`; not checked), and
-   `bhv_hidden_red_coin_star_loop` (`StarNat`), which also spawns a star. A full table does not help: an id WMotR does not load can still hold an earlier
+   byte (`LinkWalk.mst`, `al4s`). A full table does not help: an id WMotR does not load can still hold an earlier
    level's freed node.
 3. The spawn itself: `SpawnSg.origin_sg`, all of `SG`, for every slot, from a loaded model id.
 4. Mario's turn: `MarioSg.ema_sg` takes `SG` through `execute_mario_action`, from `MFw` (which does not keep `INFO_OK`'s structs). The particle spawns after it: `PartSg.part_sg`, one row. Left: to run
    both through `MarioTurn`'s stages (`MarioEnd.P1`, `P3`), his other script commands, and `FireRow` for no flame.
 5. The rest of the frame (input, level, camera, pause): `PollKeep` and `LevelWalk` name no slot byte but `obj_w`'s; to check, not expected to write one.
+
+6. **One object's whole turn:** `ScriptHold.carries` is a predicate carried beside the script loop's state: kept by the loop's own writes (`QR`), the script's natives, and
+   `SPAWN_CHILD`. `ScriptEntry.script_carry_ow` is the update with it; `script_hold_ow` takes `True`. `TurnSg.sg_carries` is the instance `SG`, `INFO_OK`; `ObjTurnSg.turn_sg` the
+   whole `cur_obj_update`, for 53 of the 61 checked scripts. Left (`TurnSg.sg_left`), by what stops them: the star's two natives, the sparkle's, the small particle's and the splash's three droplets
+   (walks proved only with `SKeep` off; the droplets' model is read from `sWaterSplashDropletParams`), the cannon base (its native, and a `SPAWN_CHILD`), the mist spawner (`SPAWN_CHILD` only:
+   `ChildRun.child_split` does not say the model is the script's word), the pole (own slot unchanged, writes Mario's state), and the flame (never live without A: `FireRow`).
+
+**What `HeightFrame` must call** (none of it written). Let `D m` be `SG m`, `INFO_OK m`, `lists_g calmF m`; `Lb`, `Ls`, `Le` become today's lid rule and `D`.
+- `Hh_poll`: `D` through `rci_call` and what `at_cut` leaves between the cuts: none of them names a slot, the table or an info (to check, item 5).
+- `Hh_pre`: `D` through `seg_level_pre_spec`. `Hh_post`: through `seg_level_post_spec`; a level load would reset the slots (`clear_objects`), so that one must not run in a frame (to check).
+- `Hobjects`: `D` through `seg_objects_spec`, by `HoldAll`'s order: clear, terrain, collisions, non-terrain, unload, counter. Two ways in: `D` as a clause of `NonTerWalk.EX`
+  (then `EX` at every stage of `HoldEx.ex_pieces` and `HoldTerX.ter_ex`), or a second walk beside it that takes `FS` as given. `EX` is less text: each object step already has `FS` there.
+- In that walk, rings 6, 8, 12 call `ObjTurnSg.turn_sg`; ring 10 the pole's turn; ring 0 Mario's (item 4); rings 4, 9 the terrain twin. The last three are not proved.
+- `Hh_draw`: `seg_render_spec` must leave bytes 16 to 23 and 108 of every slot alone (not looked at). `Hh_rest`: as `Hh_poll`.
+- The start: `D` of the memory after the level load; only `PartInfo.info_init` exists.
 
 **Rejected:** a clause in `obj_w` (about 280 files, and five writers owe it at once); `calm` without the flame (same files, `PrevObj.calmF` is enough).
 
