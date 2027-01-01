@@ -108,6 +108,20 @@ Ltac tm A E := eapply e_tmp in E; [ | exact A | reflexivity ]; subst.
 Ltac rd H A E := eapply H in E; [ | exact A | reflexivity | reflexivity | reflexivity ]; nd E.
 Ltac lvs H A E Eo := eapply H in E; [ | exact A | reflexivity | reflexivity ]; destruct E as (-> & Eo & ->); nd Eo.
 
+(* the calls still by contract *)
+Definition G_LF1 : list (ident * (list cls * bool)) :=
+  filter (fun p => negb (Pos.eqb (fst p) RGN._geo_append_display_list || Pos.eqb (fst p) RGN._geo_process_master_list)) G_LF0.
+Lemma in_one : forall (x : ident) y l, In (x, y) G_LF0 -> filter (fun p => Pos.eqb (fst p) x) G_LF0 = [(x, l)] -> y = l.
+Proof.
+  intros x y l H F. assert (K : In (x, y) [(x, l)]) by (rewrite <- F; apply filter_In; split; [ exact H | apply Pos.eqb_refl ]).
+  destruct K as [ K | [] ]. congruence.
+Qed.
+Lemma lf0_app : forall y, In (RGN._geo_append_display_list, y) G_LF0 -> y = ([CAny; CLay], false).
+Proof. intros y H. apply (in_one _ _ _ H). vm_compute. reflexivity. Qed.
+Lemma lf0_ml : forall y, In (RGN._geo_process_master_list, y) G_LF0 -> y = ([CTy 4], false).
+Proof. intros y H. apply (in_one _ _ _ H). vm_compute. reflexivity. Qed.
+Lemma sub_row : exists r, find_g RGN._geo_process_master_list_sub G_GT = Some r /\ g_pz r = Some 4.
+Proof. eexists. split; vm_compute; reflexivity. Qed.
 (* a straight-line statement and a temp it does not set *)
 Fixpoint ns (x : ident) (s : statement) : bool :=
   match s with Sskip | Sassign _ _ => true | Sset y _ => negb (Pos.eqb x y) | Ssequence a b => ns x a && ns x b | _ => false end.
@@ -563,7 +577,7 @@ Section LIST.
   (* the walk while the current list is a node, and the lists' own walk *)
   Definition Pc (c : option val) : Prop := c <> Some (Vint Int.zero).
   Definition WalkC : Prop := forall c m v vr m', Pc c -> Invc c m -> NDv ND v -> calls ge RGN._geo_process_node_and_siblings [v] m vr m' -> RGc c m m'.
-  Definition SubC : Prop := forall c m v vr m', Invc c m -> clv lp G_WG m0 ND (CTy 4) v -> calls ge RGN._geo_process_master_list_sub [v] m vr m' -> RGc c m m'.
+  Definition SubC : Prop := forall c m v vr m', Pc c -> Invc c m -> clv lp G_WG m0 ND (CTy 4) v -> calls ge RGN._geo_process_master_list_sub [v] m vr m' -> RGc c m m'.
   Lemma child_nd : forall c m b o v, Invc c m -> ND b o -> Mem.load Mint32 m b (at_ o 16) = Some v -> NDv ND v.
   Proof.
     intros c m b o v I Nk L. apply (g_next _ _ _ _ _ _ _ HG b o 16 v Nk (or_intror eq_refl)).
@@ -650,7 +664,7 @@ Section LIST.
       assert (vs = [Vptr b o]) as ->.
       { inv E. match goal with X : eval_exprlist _ _ _ _ [] _ _ |- _ => inv X end. match goal with X : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => eapply e_tmp in X; [ | exact A | exact G4 ]; subst end.
         match goal with X : sem_cast _ _ _ _ = Some _ |- _ => apply cast_pp in X; [ destruct X as (-> & _); reflexivity | reflexivity | reflexivity ] end. }
-      pose proof (Sb NV m4 (Vptr b o) vr' m5 (rg_inv _ _ _ _ _ _ _ _ _ _ R4) (ex_intro _ b (ex_intro _ o (conj eq_refl (conj Nd T)))) Cl) as R5. clear A E Cl le.
+      pose proof (Sb NV m4 (Vptr b o) vr' m5 PN (rg_inv _ _ _ _ _ _ _ _ _ _ R4) (ex_intro _ b (ex_intro _ o (conj eq_refl (conj Nd T)))) Cl) as R5. clear A E Cl le.
       destruct (rg_k0 _ _ _ (rg_trans _ _ _ _ _ _ _ _ _ _ _ R4 R5)) as (I5 & K5).
       apply w_asg. intros le lb lo bf v2 v3 m6 A El Er Ca St. destruct (e_glv _ _ _ _ _ _ _ _ _ (En RGN._gCurGraphNodeMasterList eq_refl) El) as (Sc & -> & ->). apply Cur in Sc. subst lb.
       apply e_cst in Er as (w & Er & Cb). apply e_int in Er. subst w. cbn in Cb. injection Cb as <-. cbn in Ca. injection Ca as <-. apply (asg _ _ Mint32) in St; [ | reflexivity ]. rewrite Ptrofs.unsigned_zero in St.
@@ -660,5 +674,34 @@ Section LIST.
       assert (M6 : ML m6) by (apply (ml_set m5 m6 M5 U6); intros v Lv; rewrite C6 in Lv; injection Lv as <-; left; reflexivity).
       destruct (ms_step NV c m5 m6 I5 (set_ms _ _ U6) M6 (eq_trans C6 (eq_sym Cz))) as (I6 & K6).
       intros mf Fr. refine (Fin _ _ (k0_rg _ _ _ I6 _) Fr). exact (k0_trans _ _ _ (k0_trans _ _ _ K3 K5) K6).
+  Qed.
+
+  Hypothesis HR : Res lp.
+  Hypothesis Hap : forall b, Genv.find_symbol ge RGN._geo_append_display_list = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal RGN.f_geo_append_display_list).
+  Hypothesis Hml : forall b, Genv.find_symbol ge RGN._geo_process_master_list = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal RGN.f_geo_process_master_list).
+  Hypothesis Hlf1 : forall c, Lf lp m0 SR (JC c) ND G_LF1.
+  Definition Tab (c : option val) : Prop := forall id r m v vr m', In (id, r) G_GT -> Invc c m -> clv lp G_WG m0 ND (cls_of r) v -> calls ge id [v] m vr m' -> RGc c m m'.
+  Lemma tab_c : forall c, (c = Some (Vint Int.zero) -> WalkC /\ SubC) -> Tab c.
+  Proof.
+    intros c Hw id r m v vr m' It I V (b & fd & t & S & F & E).
+    eapply (scene_any lp CB m0 SR (JC c) ND); try eassumption; [ exact (jc_keep c) | | exact (Hcb c) ].
+    intros fid cs g b1 fd1 m1 vs t1 m2 v1 J S1 F1 I1 A1 E1.
+    destruct (Pos.eqb_spec fid RGN._geo_append_display_list) as [ -> | N1 ].
+    { assert (X : (cs, g) = ([CAny; CLay], false)) by (eapply lf0_app; exact J). injection X as -> ->. rewrite (Hap _ S1) in F1. injection F1 as <-.
+      split; [ eapply append_leaf; eassumption | discriminate ]. }
+    destruct (Pos.eqb_spec fid RGN._geo_process_master_list) as [ -> | N2 ].
+    { assert (X : (cs, g) = ([CTy 4], false)) by (eapply lf0_ml; exact J). injection X as -> ->. rewrite (Hml _ S1) in F1. injection F1 as <-.
+      split; [ eapply master_leaf; eassumption | discriminate ]. }
+    eapply (Hlf1 c); try eassumption. unfold G_LF1. apply filter_In. split; [ exact J | ]. cbn [fst].
+    apply Pos.eqb_neq in N1. apply Pos.eqb_neq in N2. rewrite N1, N2. reflexivity.
+  Qed.
+  (* the whole table, lists included *)
+  Theorem tab_all : forall c, Tab c.
+  Proof.
+    assert (Hp1 : forall c, Pc c -> Tab c) by (intros c P; apply tab_c; intros X; destruct (P X)).
+    intros c. apply tab_c. intros _. split.
+    - intros c' m v vr m' P I V E. eapply (Hp1 c' P); [ left; reflexivity | exact I | exact V | exact E ].
+    - intros c' m v vr m' P I V E. destruct sub_row as (r & Fr & Zr).
+      refine (Hp1 c' P RGN._geo_process_master_list_sub r m v vr m' (find_g_in _ _ G_GT _ Fr) I _ E). unfold cls_of. rewrite Zr. exact V.
   Qed.
 End LIST.
