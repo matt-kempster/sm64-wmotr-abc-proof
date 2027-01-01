@@ -7,6 +7,7 @@
 
 generated/toy.v
 generated/shadow.v
+generated/geo_misc.v
 generated/mario.v
 generated/mario_actions_airborne.v
 generated/mario_actions_moving.v
@@ -67,6 +68,7 @@ generated/libultra_guScaleF.v
 generated/libultra_guTranslateF.v
 generated/libultra_sinf.v
 generated/libultra_cosf.v
+generated/libultra_osViSwapBuffer.v
 generated/hud.v
 generated/level_script.v
 
@@ -907,6 +909,7 @@ proofs/WMotRRequiresA/DryRestPost.v
 proofs/WMotRRequiresA/Unwired/BitSat.v
 proofs/WMotRRequiresA/Unwired/DrawWalk.v
 proofs/WMotRRequiresA/Unwired/DrawHud.v
+proofs/WMotRRequiresA/Unwired/DrawVi.v
 proofs/WMotRRequiresA/Unwired/DrawKeep.v
 proofs/WMotRRequiresA/Unwired/DrawMenu.v
 proofs/WMotRRequiresA/Unwired/DrawPin.v

@@ -42,7 +42,8 @@ Call closure [S], an over-approximation: **329 functions, 108 of them in 10 unit
 | 10 others | 27 | | profiler, main | 6 / 9, 1 / 26 | no |
 
 17 more have no C in these units [S]. C in `lib/src`, clightgen accepts it: `guMtxF2L guOrtho guPerspective guRotate guScale guTranslate
-guLookAtReflect cosf sinf osGetTime osViSwapBuffer`. Contract exists: `sqrtf osRecvMesg osSendMesg load_sequence`. New: `bzero osWritebackDCacheAll`.
+guLookAtReflect cosf sinf osGetTime osViSwapBuffer`. Contract exists: `sqrtf osRecvMesg osSendMesg load_sequence`. New: `bzero osWritebackDCacheAll`. `__osDisableInt __osRestoreInt` (assembly, under
+`osViSwapBuffer`): a CPU register only.
 
 ## 2. The stores
 
@@ -82,7 +83,7 @@ Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types thro
 | 3 | HUD, text, frame ends, transitions, sky (`LevelWalk`, `PrintBodies`) | 90 functions | `mem_pool_free` is unproved |
 | 4 | Menus and dialogs (`LevelWalk`, `MenuBodies`) | 64 more | camera bit; join the pause work |
 | 5 | Main pool clause: its free range is off the invariant's cells | 1 clause, and its start proof | one block, so ranges only |
-| 6 | Shadows (`CamFootInst`'s walker) | 33 more | writes through locals and Gfx pointers |
+| 6 | Shadows, matrix calls, `osViSwapBuffer`: walked (`Unwired/DrawHud.v` `Tsh`, `Tg`; `DrawVi.v`; result `DrawKeep.draw_call`) | 51 | the start must show `vi_ok`: `__osViNext` points into `sViContexts` (its initializer; `__osViInit` at boot; afterwards only `__osViSwapContext`, in the VI manager thread, swaps it with the other of the two) |
 | 7 | **Scene graph clause,** then the walk and callbacks (`RenderKeep` does the animation call) | 26 + 56 more: the largest piece | mutual recursion, sibling rings |
 | 8 | Real calls replace the render segments; `rest_cells` goes | 3 spine files | the start state needs a real graph |
 
