@@ -1152,6 +1152,16 @@
       "rail1033",
       "Jules",
       "If I counted 20 approaches at +284 and another 52 at +270.480, I’d have counted those first 20 twice. They all survive the cheaper test. Here’s what I’d spend the controller search on. Give me one landing where the high speed and the takeoff edge occur under the same pair of shoes. Then check how many genuinely different ways we have to get there."
+    ],
+    [
+      "rail1033",
+      "Pip",
+      "Pause the calculation at the pillar on air movement 22. Use the calculator’s corner on 1033, A held and the first stick at (−128, −51). At +269.942230224609375 Mario slips by at X −4895.001. One speed step slower puts him at X −4894.9995. You’d swear he was in the same place. Now look at Z. He’s 47 units behind. The input list starts on the rail, so we still need the trip there."
+    ],
+    [
+      "rail1033",
+      "Jules",
+      "I checked the starting areas. Of the 52 groups at +270.480, 49 share at least one 16-unit patch of the same floor with another group. Twelve use one patch on 1509. I’d still keep group 37 separate from 35. They can start on the same square facing very different ways. A wall that stops one might let the other through."
     ]
   ],
   "proofs": [
@@ -1505,7 +1515,7 @@
         "box",
         "star"
       ],
-      "The supplied T11 flight collects the star. From rail 1033 the calculator also finds a finish just below +270. We need a controller approach that arrives facing −13863 with the first grounded slide still available."
+      "The supplied T11 flight collects the star. On 1033, a turn of +2776 gets a calculator finish from +269.942230. We still need a controller approach that arrives facing −13863 with the first grounded slide available."
     ],
     [
       "Three braking corners",

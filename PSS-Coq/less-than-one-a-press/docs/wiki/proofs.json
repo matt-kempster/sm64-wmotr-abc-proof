@@ -1695,5 +1695,23 @@
     "open": "Try +2812. That turn works at every point at +269.995574951171875. Could it or another larger turn work at just one point more slowly than +269.956879? We also need to get to that point from the window with the same movement and camera.",
     "spots": ["rail1033", "box", "star"],
     "refs": ["docs/t11-bend.md", "docs/t11-road.md", "docs/t11-census.md", "proofs/RailRoad.v", "proofs/RailLip.v", "instrumentation/fast-reset/t11_bins.cpp", "instrumentation/fast-reset/t11_bend.cpp", "instrumentation/fast-reset/t11_road.cpp"]
+  },
+  {
+    "author": "Tess",
+    "title": "How many different turns did six successful stick inputs buy?",
+    "claim": "Just one. Mario’s slide uses the same steering values for 16 neighboring directions. The six successes all fall between +2768 and +2783. That explains why changing the stick can sometimes give exactly the same flight. That gives you six choices for your thumb and one path for Mario.",
+    "scope": "Hold the starting corner of rail 1033, incoming speed +269.942230224609375, camera history and next 58 air inputs fixed. Of 30,666 non-neutral ground sticks turning +2768 through +32767 from the slide angle, 20,932 let Mario take off. Six pass the full early pickup test in the calculator. With a turn of +2776 the same inputs work at 300 starting points. A different sequence using +2821 works at all 66,177 points at +269.96209716796875.",
+    "open": "What if Mario steers differently in the air? Every failed ground input here had to work with the air sequence we picked. We can’t throw out the other directions on that evidence. The cheaper example settles that the old +269.956879 figure only applies up through +2767.",
+    "spots": ["rail1033", "box", "star"],
+    "refs": ["docs/t11-positive.md", "docs/t11-bend.md", "docs/t11-census.md", "instrumentation/fast-reset/t11_positive.cpp", "instrumentation/fast-reset/t11-positive.txt"]
+  },
+  {
+    "author": "Tess",
+    "title": "Can Mario slip diagonally past the end of the wall?",
+    "claim": "Give Mario 70 units of travel in a quarter of a movement. The shorter way around this corner needs over 50 west and over 50 downhill at the same time. Try the diagonal. The square of that distance is 2,500 plus 2,500, or 5,000. Even all 70 units give just 4,900. Could a wall help? At this corner the only pushes go east or back uphill.",
+    "scope": "This closes the east side of the last crossing before the rebound. Both sides of the earlier pillar are still in the calculation. With one bounce and up to 116 units of wall pushes by the bounce, then none later, the new check needs at least +259.89111328125 on arrival. Going west of the pillar as well raises that to +263.16278076171875. Rocq supplies the earlier road and timing results. The calculator checks the turns, collisions and numbers.",
+    "open": "We have 10.051 speed between that limit and the slowest working example. Of the 1,875 groups of 16 ground directions above +2767, 1,361 survive below the example’s speed. A direction that survives can still miss the edge or run into the pillar. The calculation also assumes we can start on the little patch of rail 1033.",
+    "spots": ["rail1033", "box", "star"],
+    "refs": ["docs/t11-corners.md", "docs/t11-road.md", "instrumentation/fast-reset/t11-corners.txt", "proofs/RailRoad.v", "instrumentation/fast-reset/t11_elbow.cpp", "instrumentation/fast-reset/t11_corners.cpp", "instrumentation/fast-reset/t11_gains.cpp"]
   }
 ]

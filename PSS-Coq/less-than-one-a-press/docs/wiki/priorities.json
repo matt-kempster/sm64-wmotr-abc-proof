@@ -24,14 +24,22 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Try turns above +2767 to see whether Mario can arrive any slower than +269.956879 on 1033. The calculator needs him near X 680, Z −5775, facing −13863. On the approach, check that the speed and the edge for the second takeoff occur at the same place.",
+      "test": "Try bouncing one quarter later than the two examples. That means the start of air movement 34. This timing has the lowest speed requirement on paper. To search for controller access, the +269.962097 finish works across the entire tiny patch on 1033 at facing −13863.",
       "reading": [
         [
-          "A finish below +270",
+          "Six stick inputs for one turn",
+          "t11-positive.md"
+        ],
+        [
+          "The minimum through +2767",
           "t11-bend.md"
         ],
         [
-          "Lower bound across all turns",
+          "Where Mario must pass the bend",
+          "t11-corners.md"
+        ],
+        [
+          "Earlier road and timing checks",
           "t11-road.md"
         ],
         [
@@ -583,7 +591,7 @@
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "On 1033, +269.956879 works in the calculator at 448 points. Smaller speeds cannot leave the rail with a ground turn through +2767. Larger turns are open. All 571 ordinary single-flight approaches miss this patch, even at +246.806 or more. The 52 possible two-flight approaches at +270.480 include all 20 at +284. Neither count covers the new finish. We still need a controller route into it.",
+        "gap": "Mario needs at least +259.891113 on 1033 in the one-bounce calculation. A turn of +2776 works at +269.942230. The calculator succeeds at 300 of the 66,177 positions, or at all of them with a different turn and about +0.020 more speed. Every direct approach from the 571 groups misses the patch. Of the 52 two-flight candidates at +270.480, 49 share a starting tile with another group. We still need one controller run that delivers the position, speed, action and camera together.",
         "routes": [
           "two-resets",
           "last-turn",

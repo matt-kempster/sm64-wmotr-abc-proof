@@ -1,6 +1,8 @@
 # Incoming speed on 1033 with all ground turns
 
-**+256.3089599609375 to +269.956878662109375** is the interval left for the slowest finish from at least one point of the [small 1033 patch](t11-bend.md). The lower number is a necessary condition. The upper number works in the static calculator, including the full pickup test. The difference is about 13.648 speed. The exact minimum with unrestricted ground turns is still open.
+**[Current results](t11-routes.md)** The [new +2776 route](t11-positive.md) and the [last crossing at the bend](t11-corners.md) narrow both ends of the interval below.
+
+**+256.3089599609375 to +269.956878662109375** was the interval left for the slowest finish from at least one point of the [small 1033 patch](t11-bend.md). The lower number is a necessary condition. The upper number works in the static calculator, including the full pickup test. The difference is about 13.648 speed. The exact minimum with unrestricted ground turns is still open.
 
 Measure speed *before* the first uncapped grounded butt-slide movement, with velocity along facing −13863. Keep the [ordinary fourth-quarter takeoff, one rebound and low pickup](t11-lip.md). Sum the lengths of every horizontal wall correction through the rebound and allow up to 116 units. Require zero correction later. Require a live floor beneath Mario when he enters freefall. Earlier launches, other actions, a second rebound and a later pickup are outside this calculation. No controller route into the patch is assumed.
 

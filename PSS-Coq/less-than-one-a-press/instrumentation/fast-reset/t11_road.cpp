@@ -42,12 +42,12 @@ struct Table {
         }
     }
 } T;
-vector<Timing> timings(double cap,double snap){
+vector<Timing> timings(double cap,double snap,double yl=-2406,double yh=-2385){
     vector<Timing> a;
     for(int n=0;n<=26;n++)for(int p=127;p<=156;p++){
         double rise=39.5*n-2*n*n;
-        double low=max({-4490.,-2406+741-18.75*p-.5,-4424.5-rise});
-        double high=min({-4034.,-2385+741-18.75*p+(p>=129?snap:max(31.1,snap)),-4369.5-rise});
+        double low=max({-4490.,yl+741-18.75*p-.5,-4424.5-rise});
+        double high=min({-4034.,yh+741-18.75*p+(p>=129?snap:max(31.1,snap)),-4369.5-rise});
         if(low>high)continue;
         double lo=3047-(high+4490)*4825./456-1.001,hi=3047-(low+4490)*4825./456+1.001;
         if(snap<80&&p>=129){
@@ -57,7 +57,7 @@ vector<Timing> timings(double cap,double snap){
                 16.578,16.767,16.956,17.145,17.334,17.428,17.617,17.712,17.900,18.090,18.184,18.279,
                 18.374,18.467,18.562,18.657,18.751,18.846};
             for(int j=0;j<27;j++)if(hi<=-1600+j*100)
-                high=min(high,-2385+741-18.75*p+caps[j]+.01);
+                high=min(high,yh+741-18.75*p+caps[j]+.01);
             if(low>high)continue;
             lo=3047-(high+4490)*4825./456-1.001;
         }
@@ -291,6 +291,7 @@ void run(double snap,int steps){
     }
 }
 }
+#ifndef T11_ROAD_LIBRARY
 int main(int argc,char**argv){
     assert(argc>=2);
     init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();
@@ -298,3 +299,4 @@ int main(int argc,char**argv){
     if(argc==2)road::run(80.,0);
     road::run(25.55,argc>2?stoi(argv[2]):0);
 }
+#endif

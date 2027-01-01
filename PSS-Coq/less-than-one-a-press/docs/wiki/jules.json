@@ -542,7 +542,7 @@
     "intro": "Mario reached the top of 1033 without a ground pound. He was within 0.04 units of the mark on the map. Look at his Z velocity before calling that a match.",
     "need": "On the upper bypass, change the approach after 524. Land on 1040 at +96.131 on 545. Stay on the rail through 1039, 1036 and 1023. The earlier ground-pound route is a separate comparison. It uses Z on 3715 after 1190 → 1037 → 1190 and lands here at rest.",
     "found": "With A held or up, the direct line reaches X 918.963, Z −5600.013 on 553 at +92.819. A second run launches at +101.031. That’s a real improvement over the ground pound, which spends all +272.949 and eventually carries Mario under the box.",
-    "gap": "Check which way Z moves. On the controller pass it decreases. In the calculator it increases. At X 680.326, Z −5775.395, facing −13863 with A held, Mario can arrive at +269.956879, slide off the edge on quarter four and bounce on 1417. He gets to the box in freefall with time to ground pound. That calculation starts on the rail with camera angles from another run. How does the controller get him there from the window?",
+    "gap": "Check which way Z moves. On the controller pass it decreases. In the calculator it increases. At X 680.326, Z −5775.395, facing −13863 with A held, +269.942230 works. Mario slides off the edge on quarter four and bounces on 1417. He gets to the box in freefall with time to ground pound. That calculation starts on the rail with camera angles from another run. How does the controller get him there from the window?",
     "talk": "I’d keep the ground pound as a control. Any test that treats an 8.097-unit pass on the map as a hit has to explain the remaining 114 units of height.",
     "refs": [
       "docs/t11-routes.md",
@@ -563,6 +563,8 @@
       "docs/t11-lip.md",
       "docs/t11-turns.md",
       "docs/t11-bend.md",
+      "docs/t11-positive.md",
+      "docs/t11-corners.md",
       "docs/t11-road.md",
       "docs/rail1516-proof.md",
       "docs/rail-first-proof.md",

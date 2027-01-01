@@ -1,5 +1,7 @@
 # A lower-speed finish from 1033
 
+**[Current results](t11-routes.md)** The latest calculated finishes work below +270. The comparisons here use earlier input schedules.
+
 **[Later +2768 steering schedule](t11-turns.md)** A new program gets the entire patch down to +270.209228515625 without changing the target or the pickup clock.
 
 **[Fixed-input follow-up](t11-lip.md)** Keeping the +2624 inputs below unchanged and checking each slower binary32 incoming speed gives +270.853271484375 at center and +270.853790283203125 over the full patch. The latter uses at most 274.246 units of early wall correction. These are thresholds for that one schedule in the calculator.
