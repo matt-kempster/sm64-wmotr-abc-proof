@@ -698,4 +698,147 @@ Section RUN.
         all: destruct (fn_return (c_f r)); try discriminate Ov; try contradiction; subst v; apply vcl_undef.
     - intros m ef ta tr cc vs t v m' _ rs (id & r & _ & Fd & _) _. discriminate Fd.
   Qed.
+
+  Lemma rel_unch : forall m m', Invc m -> Mem.unchanged_on (fun b i => Mem.valid_block m b /\ ~ HB lp WG m0 b /\ ~ Wc b i) m m' -> Relc m m'.
+  Proof.
+    intros m m' I U.
+    assert (V : forall b, Mem.valid_block m0 b -> Mem.valid_block m b) by (intros b; unfold Mem.valid_block; intros V; exact (Plt_Ple_trans _ _ _ V (i_nb _ _ _ _ _ _ _ I))).
+    split; [ constructor | ].
+    - exact (Ple_trans _ _ _ (i_nb _ _ _ _ _ _ _ I) (Mem.unchanged_on_nextblock _ _ _ U)).
+    - intros g b G S. destruct (i_pg _ _ _ _ _ _ _ I g b G S) as (w & Lw & Sw). exists w. split; [ | exact Sw ].
+      apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact Lw ]. intros i _. split; [ exact (V _ (Hglob _ _ S)) | split; [ eapply glob_nHB; eassumption | ] ].
+      intros X. apply (Hwc _ _ X). exists g. split; assumption.
+    - intros g b v G. destruct G.
+    - destruct (i_jx _ _ _ _ _ _ _ I) as (N & J). split; [ exact (Ple_trans _ _ _ N (Mem.unchanged_on_nextblock _ _ _ U)) | ].
+      intros s ch c b o Il Sr. rewrite <- (J _ _ _ _ _ Il Sr).
+      destruct (Hoff _ _ _ _ _ (Ptrofs.unsigned o) Il Sr) as (Vb & _); [ pose proof (size_chunk_pos ch); lia | ].
+      apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U); [ exact (V _ Vb) | ].
+      intros i Hi. destruct (Hoff _ _ _ _ _ i Il Sr Hi) as (_ & A & B & C). split; [ exact (V _ Vb) | split; assumption ].
+    - eapply Mem.unchanged_on_implies; [ exact U | ]. intros b i (Vb & (A & _) & C) _. split; [ exact (V _ Vb) | split; assumption ].
+  Qed.
 End RUN.
+
+(* vec3s_copy and its kin: dest lives in memory, the stores go through it *)
+Section VEC.
+  Variable ge : genv.
+  Variable d : ident.
+  Variable S : list ident.
+  Variable ty : type.
+  Variable s1 : Z.
+  Variable m0 : mem.
+  Variable v0 : val.
+  Definition vx3 (i : int) : bool := Int.eq i Int.zero || Int.eq i Int.one || Int.eq i (Int.repr 2).
+  Fixpoint vk (s : statement) : bool :=
+    match s with
+    | Sskip | Sreturn _ => true
+    | Ssequence a b => vk a && vk b
+    | Sifthenelse _ a b => vk a && vk b
+    | Sset t a => negb (mem_id t S) || match a with Evar x (Tpointer _ _) => Pos.eqb x d | _ => false end
+    | Sassign (Ederef (Ebinop Oadd (Etempvar t (Tpointer ty1 _)) (Econst_int i (Tint I32 Signed _)) _) ty2) _ =>
+        mem_id t S && vx3 i && proj_sumbool (type_eq ty1 ty) && proj_sumbool (type_eq ty2 ty)
+    | _ => false
+    end.
+  Definition VC (b : block) (i : Z) : Prop :=
+    exists o k, v0 = Vptr b o /\ (k = 0 \/ k = 1 \/ k = 2) /\ Ptrofs.unsigned (plus o (s1 * k)) <= i < Ptrofs.unsigned (plus o (s1 * k)) + s1.
+  Variable bd : block.
+  Variable ch : memory_chunk.
+  Hypothesis Ht : ssz ty = Some s1.
+  Hypothesis Hch : access_mode ty = By_value ch /\ size_chunk ch = s1 /\ (ch = Mint16signed \/ ch = Mfloat32).
+  Hypothesis Hbd : ~ Mem.valid_block m0 bd.
+  Definition KD (m : mem) : Prop := (forall b o, Mem.load Mint32 m bd 0 = Some (Vptr b o) -> v0 = Vptr b o)
+    /\ Mem.unchanged_on (fun b i => Mem.valid_block m0 b /\ ~ VC b i) m0 m.
+  Definition SD (le : temp_env) : Prop := forall t b o, mem_id t S = true -> le ! t = Some (Vptr b o) -> v0 = Vptr b o.
+  Lemma vk_ok : forall e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out ->
+    e ! d = Some (bd, tptr ty) -> vk s = true -> SD le -> KD m -> SD le' /\ KD m'.
+  Proof.
+    intros e le m s t le' m' out H. induction H; intros He C A K; try discriminate C; try (split; assumption).
+    - (* assign *)
+      split; [ exact A | ]. destruct a1 as [ | | | | | | a1 ty2 | | | | | | | ]; try discriminate C. destruct a1 as [ | | | | | | | | | op a1 a3 ty3 | | | | ]; try discriminate C.
+      destruct op; try discriminate C. destruct a1 as [ | | | | | t tt | | | | | | | | ]; try discriminate C. destruct tt as [ | | | | ty1 at1 | | | | ]; try discriminate C.
+      destruct a3 as [ i ti | | | | | | | | | | | | | ]; try discriminate C. destruct ti as [ | [] [] ? | | | | | | | ]; try discriminate C.
+      cbn [vk] in C. apply andb_prop in C as (C & C4). apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2).
+      destruct (type_eq ty1 ty) as [ -> | ]; [ | discriminate C3 ]. destruct (type_eq ty2 ty) as [ -> | ]; [ | discriminate C4 ].
+      match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
+      match goal with X : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ] end.
+      match goal with X : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ] end.
+      match goal with X : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ] end.
+      match goal with X : sem_binary_operation _ _ ?w _ _ _ _ = Some _ |- _ => destruct w; cbn in X; try discriminate X; rename X into Sb end.
+      injection Sb as <- <-. match goal with X : le ! t = Some _ |- _ => pose proof (A _ _ _ C1 X) as V end.
+      assert (O : exists k, (k = 0 \/ k = 1 \/ k = 2) /\ Ptrofs.mul (Ptrofs.repr (sizeof (genv_cenv ge) ty)) (Ptrofs.of_ints i) = Ptrofs.repr (s1 * k)).
+      { rewrite (ssz_ok _ _ _ Ht). unfold vx3 in C2. apply orb_true_iff in C2 as [ C2 | C2 ]; [ apply orb_true_iff in C2 as [ C2 | C2 ] | ]; apply Int.same_if_eq in C2; subst i; [ exists 0 | exists 1 | exists 2 ]; (split; [ tauto | ]);
+          destruct Hch as (_ & <- & [ -> | -> ]); reflexivity. }
+      destruct O as (k & Hk & O). rewrite O in *. destruct Hch as (Am & Sz & Cc).
+      match goal with X : assign_loc _ _ _ _ _ _ _ _ |- _ => inv X; cbn [typeof] in *; try congruence end.
+      match goal with X : access_mode ty = By_value ?c |- _ => assert (c = ch) by congruence; subst c end.
+      match goal with X : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in X; rename X into St end. destruct K as (K1 & K2). split.
+      + intros b0 o0 L. edestruct Mem.load_pointer_store as [ (_ & X & _) | X ]; [ exact St | exact L | destruct Cc as [ -> | -> ]; contradiction | ].
+        rewrite (Mem.load_store_other _ _ _ _ _ _ St) in L; [ exact (K1 _ _ L) | exact X ].
+      + apply (Mem.unchanged_on_trans _ _ _ _ K2). eapply Mem.store_unchanged_on; [ exact St | ]. intros j Hj (_ & N). apply N. do 2 eexists. split; [ exact V | split; [ exact Hk | ] ]. rewrite Sz in Hj. exact Hj.
+    - (* set *)
+      split; [ | exact K ]. intros t b o T L. destruct (peq t id) as [ -> | N ]; [ | rewrite PTree.gso in L by exact N; exact (A _ _ _ T L) ].
+      rewrite PTree.gss in L. injection L as ->. cbn [vk] in C. rewrite T in C. cbn [negb orb] in C. destruct a as [ | | | | x tx | | | | | | | | | ]; try discriminate C.
+      destruct tx as [ | | | | tx ax | | | | ]; try discriminate C. apply Pos.eqb_eq in C. subst x. inv H.
+      match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L; [ | congruence ] end. match goal with X : e ! d = Some _, Y : e ! d = Some _ |- _ => rewrite X in Y; injection Y as <- _ end.
+      match goal with D : deref_loc _ _ _ _ _ _ |- _ => inv D; cbn [typeof access_mode] in *; try discriminate end.
+      match goal with X : By_value _ = By_value _ |- _ => injection X as <- end. apply (proj1 K). assumption.
+    - apply andb_prop in C as (C1 & C2). destruct (IHexec_stmt1 He C1 A K) as (A1 & K1). exact (IHexec_stmt2 He C2 A1 K1).
+    - apply andb_prop in C as (C1 & C2). exact (IHexec_stmt He C1 A K).
+    - apply andb_prop in C as (C1 & C2). destruct b; auto.
+  Qed.
+End VEC.
+
+Theorem vec_frame : forall ge f d S ty s1 ch ps body m v0 vs t m' v,
+  fn_vars f = [(d, tptr ty)] -> fn_params f = (d, tptr ty) :: ps -> fn_body f = Ssequence (Sassign (Evar d (tptr ty)) (Etempvar d (tptr ty))) body ->
+  forallb (fun t => negb (mem_id t (d :: map fst ps))) S = true ->
+  vk d S ty body = true -> ssz ty = Some s1 -> access_mode ty = By_value ch /\ size_chunk ch = s1 /\ (ch = Mint16signed \/ ch = Mfloat32) ->
+  eval_funcall function_entry2 ge m (Internal f) (v0 :: vs) t m' v ->
+  Mem.unchanged_on (fun b i => Mem.valid_block m b /\ ~ VC s1 v0 b i) m m'.
+Proof.
+  intros ge f d S ty s1 ch ps body m v0 vs t m' v Fv Fp Fb Sd C Sz Hch E. inv E.
+  match goal with X : function_entry2 _ _ _ _ _ _ _ |- _ => inv X end.
+  match goal with X : alloc_variables _ _ _ _ _ _ |- _ => rewrite Fv in X; inv X end.
+  match goal with X : alloc_variables _ _ _ [] _ _ |- _ => inv X end.
+  match goal with X : Mem.alloc _ _ _ = (?mm, ?b) |- _ => rename X into Al; rename b into bd; rename mm into ma end.
+  match goal with X : bind_parameter_temps _ _ _ = Some ?l |- _ => rename X into Bp; rename l into le1 end.
+  match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => rewrite Fb in X; rename X into Ex end.
+  assert (Nv : ~ Mem.valid_block m bd) by exact (Mem.fresh_block_alloc _ _ _ _ _ Al).
+  assert (Ld : le1 ! d = Some v0 /\ forall t, mem_id t S = true -> le1 ! t = None \/ le1 ! t = Some Vundef).
+  { rewrite Fp in Bp. cbn [bind_parameter_temps] in Bp.
+    match goal with X : list_norepet (var_names (fn_params f)) |- _ => rewrite Fp in X; cbn in X; inv X; rename H2 into Nd end.
+    assert (G : forall ps vs te le, bind_parameter_temps ps vs te = Some le -> forall x, ~ In x (map fst ps) -> le ! x = te ! x).
+    { clear. induction ps as [ | (y, ty) ps IH ]; intros vs te le B x N; destruct vs; cbn in B; try discriminate B; [ congruence | ].
+      rewrite (IH _ _ _ B x) by (intros K; apply N; right; exact K). apply PTree.gso. intros ->. apply N. left. reflexivity. }
+    split.
+    - rewrite (G _ _ _ _ Bp) by assumption. apply PTree.gss.
+    - intros t0 T. rewrite forallb_forall in Sd. specialize (Sd _ (MtxfBody.mem_id_In _ _ T)). apply negb_true_iff in Sd.
+      assert (N : ~ In t0 (d :: map fst ps)) by (intros K; rewrite (in_mem _ _ K) in Sd; discriminate Sd).
+      rewrite (G _ _ _ _ Bp) by (intros K; apply N; right; exact K). rewrite PTree.gso by (intros ->; apply N; left; reflexivity).
+      destruct ((create_undef_temps (fn_temps f)) ! t0) as [ w | ] eqn:L; [ | left; reflexivity ]. apply MtxfBody.create_undef_temps_get in L. subst w. right. reflexivity. }
+  destruct Ld as (Ld & Lu).
+  assert (A0 : SD S v0 le1) by (intros t0 b o T L; destruct (Lu _ T) as [ X | X ]; rewrite X in L; discriminate L).
+  assert (U1 : Mem.unchanged_on (fun b i => Mem.valid_block m b /\ ~ VC s1 v0 b i) m ma) by exact (Mem.alloc_unchanged_on _ _ _ _ _ _ Al).
+  assert (D0 : (PTree.set d (bd, tptr ty) empty_env) ! d = Some (bd, tptr ty)) by apply PTree.gss.
+  assert (As : forall le' m3 tr oc, exec_stmt function_entry2 ge (PTree.set d (bd, tptr ty) empty_env) le1 ma (Sassign (Evar d (tptr ty)) (Etempvar d (tptr ty))) tr le' m3 oc ->
+     oc = Out_normal /\ le' = le1 /\ KD s1 m v0 bd m3).
+  { intros le' m3 tr oc X. inv X. split; [ reflexivity | split; [ reflexivity | ] ].
+    match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L; [ | congruence ] end.
+    match goal with X : _ ! d = Some (_, _) |- _ => rewrite D0 in X; injection X as <- end.
+    match goal with X : eval_expr _ _ _ _ _ _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ] end.
+    match goal with X : _ ! d = Some ?w |- _ => rewrite Ld in X; injection X as X; subst w end.
+    match goal with X : assign_loc _ _ _ _ _ _ _ _ |- _ => inv X; cbn [typeof access_mode] in *; try discriminate end.
+    match goal with X : access_mode (tptr _) = By_value ?c |- _ => change (By_value Mint32 = By_value c) in X; injection X as X; subst c end.
+    match goal with X : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in X; rewrite Ptrofs.unsigned_zero in X; rename X into St end.
+    split.
+    - intros b o L. rewrite (Mem.load_store_same _ _ _ _ _ _ St) in L. unfold Val.load_result in L. change Archi.ptr64 with false in L.
+      match goal with X : sem_cast _ _ _ _ = Some ?w |- _ => assert (w = Vptr b o) by (destruct w; congruence); subst w; apply (sem_cast_vptr_inv _ _ _ _ _ _) in X; exact X end.
+    - apply (Mem.unchanged_on_trans _ _ _ _ U1). eapply Mem.store_unchanged_on; [ exact St | ]. intros i _ (V & _). exact (Nv V). }
+  assert (K2 : KD s1 m v0 bd m2).
+  { inv Ex.
+    - match goal with X : exec_stmt _ _ _ _ _ (Sassign _ _) _ _ _ _ |- _ => destruct (As _ _ _ _ X) as (_ & -> & K) end.
+      match goal with X : exec_stmt _ _ _ _ _ body _ _ _ _ |- _ => exact (proj2 (vk_ok ge d S ty s1 m v0 bd ch Sz Hch _ _ _ _ _ _ _ _ X D0 C A0 K)) end.
+    - match goal with X : exec_stmt _ _ _ _ _ (Sassign _ _) _ _ _ _ |- _ => destruct (As _ _ _ _ X) as (-> & _) end. congruence. }
+  apply (Mem.unchanged_on_trans _ _ _ _ (proj2 K2)).
+  match goal with X : Mem.free_list _ _ = Some _ |- _ => pose proof (PollFlank.free_env_unch ge _ m2 _ (fun b i => Mem.valid_block m b /\ ~ VC s1 v0 b i) X) as U end.
+  apply U. intros x b ty0 Hx i (V & _). destruct (peq x d) as [ -> | N ]; [ rewrite D0 in Hx; injection Hx as <- _; exact (Nv V) | ].
+  rewrite PTree.gso in Hx by exact N. unfold empty_env in Hx. rewrite PTree.gempty in Hx. discriminate Hx.
+Qed.
