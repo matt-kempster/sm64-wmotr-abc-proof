@@ -33,7 +33,7 @@ Definition ids1 (l : list string) : list ident := map ident_of_string l.
 (* ---- what runs in a frame of play: the script machine, every script a slot can run, and Mario's turn with the handlers of the actions reachable without A ---- *)
 Definition STOP : PTree.t unit := fold_right (fun x t => PTree.set x tt t) (PTree.empty _) DryProbe.DISP.
 Definition RUN : list ident := Eval vm_compute in map fst (PTree.elements (BehaviorScripts.close 1000000
-  (ids1 ["cur_obj_update"; "update_objects"]%string ++ BehaviorScripts.reached_bhvs ++ DryProbe.HS ++ DryProbe.ORD ++ DryProbe.EMA) STOP)).
+  (ids1 ["cur_obj_update"; "update_objects"; "update_camera"; "play_mode_normal"; "update_hud_values"]%string ++ BehaviorScripts.reached_bhvs ++ DryProbe.HS ++ DryProbe.ORD ++ DryProbe.EMA) STOP)).
 Definition inr (f : ident) : bool := PB.fmem f RUN.
 
 (* ---- the sites: a constant id, a parameter handed on, or a table read (EXC, section below) ---- *)
@@ -63,7 +63,7 @@ Definition scl (fd : ident * function) (s : statement) : list (ident * bool) := 
   | _ => [] end.
 Definition csites : list (ident * (ident * bool)) := flat_map (fun fd => if inr (fst fd) then map (fun q => (fst fd, q)) (flat_map (scl fd) (PB.subs (fn_body (snd fd)))) else []) PB.funs.
 Definition EXC : list string := ["exclamation_box_spawn_contents"; "bhv_mario_update"; "spawn_water_droplet"; "cur_obj_spawn_particles"; "bhv_cmd_set_model"; "bhv_cmd_spawn_child"; "bhv_cmd_spawn_obj"; "bhv_cmd_spawn_child_with_param"]%string.
-Lemma sites_ok : (List.length csites, map (fun x => nam (fst x)) (filter (fun x => negb (snd (snd x))) csites)) = (82%nat, EXC).
+Lemma sites_ok : (List.length csites, map (fun x => nam (fst x)) (filter (fun x => negb (snd (snd x))) csites)) = (83%nat, EXC).
 Proof. vm_compute. reflexivity. Qed.
 (* a function of POS or geo_obj_init is only called, by name *)
 Definition tkn : list ident := ident_of_string "geo_obj_init" :: map fst POS.
