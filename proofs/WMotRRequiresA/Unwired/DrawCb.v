@@ -106,6 +106,8 @@ Definition HGB : list (ident * nat) := [(MM._gMarioStates, 4%nat)].
 Definition HGH : cb := {| b_id := MM._geo_switch_mario_hand_grab_pos; b_LK := HLK; b_GB := HGB; b_W := c3 5 24 4; b_SP := [];
   b_T := [(MM._geo_switch_mario_hand_grab_pos, rw HLK HGB [] MM.f_geo_switch_mario_hand_grab_pos [CI (Int.repr 5); CP 0 0; KAny] KAny);
     (math_util._get_pos_from_transform_mtx, rw [] [] [] math_util.f_get_pos_from_transform_mtx [CP 5 24; KAny; KAny] KAny)] |}.
+(* the drawn object's prevObj is NULL: then no object is moved.  Only bhv_flame_mario_loop sets Mario's *)
+Definition PLK : list (lsrc * memory_chunk * ccl) := [(LG behavior_actions._gCurGraphNodeObject, Mint32, CP 2 0); (LF 2 108, Mint32, CI Int.zero)].
 Definition CBS : list cb := [
   mk MM._geo_mirror_mario_set_alpha MM.f_geo_mirror_mario_set_alpha [] [(0%nat, 2, 2)] []
      [adl; (MM._make_gfx_mario_alpha, rw [] [] [] MM.f_make_gfx_mario_alpha [CP 0 0; KAny] KGood)];
@@ -146,7 +148,8 @@ Definition CBS : list cb := [
   {| b_id := MM._geo_switch_mario_hand_grab_pos; b_LK := HLK; b_GB := HGB; b_W := (0%nat, 28, 4) :: c3 0 32 2; b_SP := vsp 2 (CP 0 32);
      b_T := [(MM._geo_switch_mario_hand_grab_pos, rw HLK HGB [] MM.f_geo_switch_mario_hand_grab_pos PAR KAny)] |};
   mk behavior_actions._geo_move_mario_part_from_parent behavior_actions.f_geo_move_mario_part_from_parent
-     [(LG behavior_actions._gCurGraphNodeObject, Mint32, CP 2 0); (LF 2 108, Mint32, CI Int.zero)] [] [] []].
+     PLK [] [] [];
+  mk behavior_actions._geo_update_held_mario_pos behavior_actions.f_geo_update_held_mario_pos PLK [] [] []].
 Definition ALL : list cb := HGH :: CBS.
 Lemma ALL_ok : forallb cb_ok ALL = true.
 Proof. vm_compute. reflexivity. Qed.

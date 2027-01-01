@@ -113,5 +113,5 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
 | object | middle: `throwMatrix` is not NULL during the nested walk, NULL after; `RenderKeep` has the animation call |
 | held_object | middle: `objNode` is a link that changes while drawing (`geo_switch_mario_hand_grab_pos`) |
 | master_list, append_display_list | hard: list nodes in the drawing heap, `listTails` stale unless `listHeads` is not NULL, and `flags >> 8` must be below 8 |
-| Mario's and the snufit's callbacks | easy, but they write the `next` node (rotation, scale), so its type must be known |
+| the 22 callbacks (`Unwired/DrawCbWalk.v`, `DrawCb.v`: `cb_graph`) | 20 walked; open: `geo_skybox_main` (`Gfx **dlist`: a cursor in a local), `geo_envfx_main` (its parameter's low half is 0, and it stores that word) | `cb_graph` asks `Cells` per call: which node cells, the drawn object's `prevObj` NULL, `playerIndex` 0; the last five globals of `C_WG` must join `G_WG` |
 | `geo_move_mario_part_from_parent` | hole 5; `geo_envfx_main` with mode 0, skybox, cannon circle: no node but their own |
