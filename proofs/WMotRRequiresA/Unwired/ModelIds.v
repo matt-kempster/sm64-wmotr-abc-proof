@@ -115,3 +115,12 @@ Lemma table_kept : PB.names (fun s => match s with Sassign a _ => match rootv a 
   /\ existsb inr (ids1 ["level_cmd_load_model_from_dl"; "level_cmd_load_model_from_geo"; "level_cmd_23"; "spawn_objects_from_info"; "clear_objects"; "init_scene_graph_node_links"]%string) = false
   /\ PB.names (fun s => existsb (fun e => PB.uses (ident_of_string "gEnvFxMode") e || PB.uses (ident_of_string "D_8033A160") e) (PB.st_es s)) = [].
 Proof. vm_compute. repeat split; reflexivity. Qed.
+(* of the five only geo_obj_init and cur_obj_set_model run: no script has SET_MODEL, and only scripts of ObjWorld.star_cut name the star natives *)
+Definition namers (f : string) : list ident := filter (fun x => existsb (fun d => match d with Init_addrof g _ => Pos.eqb g (ident_of_string f) | _ => false end) (BhvVM.words x)) BehaviorScripts.reached_bhvs.
+Lemma dead_writers : filter (fun x => existsb (fun d => match d with Init_int32 w => Int.unsigned (Int.shru w (Int.repr 24)) =? 27 | _ => false end) (BhvVM.words x)) BehaviorScripts.reached_bhvs = []
+  /\ map nam (namers "bhv_collect_star_init") = ["bhvStarSpawnCoordinates"; "bhvStar"]%string /\ map nam (namers "bhv_celebration_star_init") = ["bhvCelebrationStar"]%string
+  /\ existsb (fun x => PB.fmem x ObjWorld.live_bhvs) (namers "bhv_collect_star_init" ++ namers "bhv_celebration_star_init") = false.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+Lemma model_setters : map nam (filter inr (PB.names (fun s => match s with Scall _ (Evar g _) _ => Pos.eqb g (ident_of_string "cur_obj_set_model") | _ => false end)))
+  = ["bhv_spawned_star_init"; "bhv_yellow_coin_init"; "bhv_coin_formation_spawn_loop"; "jumping_box_free_update"; "bhv_jumping_box_loop"; "exclamation_box_act_1"]%string.
+Proof. vm_compute. reflexivity. Qed.
