@@ -74,6 +74,7 @@ From PSS.Proofs Require Import RailRepeat.
 From PSS.Proofs Require Import RailEdge.
 From PSS.Proofs Require Import RailFirst.
 From PSS.Proofs Require Import RailSeven.
+From PSS.Proofs Require Import Rail1516.
 From PSS.Proofs Require Import ReturnT11.
 From PSS.Proofs Require Import ClimbRoute.
 From PSS.Proofs Require Import CrestReturn.
@@ -312,6 +313,7 @@ Theorem pss_speed_boundary :
   RailEdge.boundary /\
   RailFirst.boundary /\
   RailSeven.boundary /\
+  Rail1516.boundary /\
   ReturnT11.boundary /\
   ClimbRoute.boundary /\
   CrestReturn.boundary /\
@@ -492,6 +494,7 @@ Proof.
     split; [exact rail_edge_checked|].
     split; [exact rail_first_checked|].
     split; [exact rail_seven_checked|].
+    split; [exact rail1516_checked|].
   split; [exact return_t11_checked|].
   split; [exact climb_route_checked|].
   split; [exact crest_return_checked|].
