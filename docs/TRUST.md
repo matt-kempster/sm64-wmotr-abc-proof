@@ -35,7 +35,7 @@ Most important first.
    ([0.5](#row-05-what-one-step-is)).
 2. **No premise about game code is left** in GOAL 2 (`wmotr_noA_height_bound_linked12`), its star form (`wmotr_noA_star_linked12`)
    or the whole-frame GOAL 1 (`noA_never_flying_frame_linked12`): Mario's actions, the objects and the camera are theorems
-   ([0.7](#row-07-the-open-rows)). Their premises are audio, OS / DMA and `sqrtf`, the link, `HSafeB_syms`, the starting state and
+   ([0.7](#row-07-the-open-rows)). Their premises are audio, OS / DMA and `sqrtf`, the link, the starting state and
    no A. Rows like these were false as first written many times (the commit messages say which), each time on a phantom state; the
    invariant carries the repairs. A premise that is assumed can still be false the same way.
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such

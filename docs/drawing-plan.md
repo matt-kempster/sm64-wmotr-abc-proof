@@ -9,10 +9,8 @@ over the same ASTs; everything else is only read. Nothing here is proved. Units 
      Three are in WMotR's own layout: `geo_skybox_main`, `geo_envfx_main`, `geo_cannon_circle_base`. Repair: edit the 19 signatures.
    - `create_gfx_task_structure` subtracts two globals, `rspF3DBootEnd - rspF3DBootStart` [S]. Repair: a constant. Both are new TRUST 2.2 rows.
    - The HUD reads `main_hud_lut` and dialogs read `seg2_dialog_table`: size-0 externs today. 54 data symbols have no definition in any unit [S].
-2. **`MWF` R7 ("what a SafeB block holds is SafeB") does not follow from our premises.** `geo_process_camera` (rendering_graph_node.c:329)
-   leaves `&gMatStack[i]` in a main-pool node, and the Gfx pool gets the addresses of about 45 other globals (`dl_*`, `D_8032CF00`, `lookAt`).
-   `HSafeB_syms` does not call them SafeB (`BootMWF.SafeB_boot` does). Repair: add them to `CensusV2.safe_ptr_syms`. That changes a capstone
-   premise, so it **needs Matt's decision**.
+2. **Closed (2026-12-31):** the pointer set is a definition, `SafeSet.safe_set` (every global but the protected ones, and heap blocks), so `&gMatStack[i]`
+   and the other globals drawing stores into nodes and the Gfx pool are allowed.
 3. **No cut at Mario's animation call** (known, TRUST 0.5): his `throwMatrix` points into `gMatStack` there. One real call in place of the three
    render segments removes the problem.
 4. **Paused frames draw too**; the paused step has no drawing. The pause menu sets `sTransitionTimer = -1` (ingame_menu.c:2981; 0 again at
@@ -76,7 +74,7 @@ Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types thro
 ## 5. Order of work
 | # | Step | Size [S] | Likely trouble |
 |---|---|---|---|
-| 0 | Decision left: SafeB symbols (hole 2). C edits: decided by Matt 2026-12-31, `pipeline/patches/` (not applied yet): `geo-callback-void` (44 signatures, no body; the US ROM built with it by the original compiler is byte-identical) and `boot-size-avoid-ub` (0xD0 under `AVOID_UB` only, from the ROM's link map) | none | a premise and TRUST 2.2 change |
+| 0 | C edits: decided by Matt 2026-12-31, `pipeline/patches/` (not applied yet): `geo-callback-void` (44 signatures, no body; the US ROM built with it by the original compiler is byte-identical) and `boot-size-avoid-ub` (0xD0 under `AVOID_UB` only, from the ROM's link map) | none | a premise and TRUST 2.2 change |
 | 1 | C edits, new units, link certificate, in one landing | 10 units, 1 big rebuild | storage table, segment2 |
 | 2 | Clauses: `gDisplayListHead`; Mario's `prevObj` is NULL | 2 (no objects or level code writes the first) | the flame's row must use `R_noA` |
 | 3 | HUD, text, frame ends, transitions, sky (`LevelWalk`, `PrintBodies`) | 90 functions | `mem_pool_free` is unproved |
