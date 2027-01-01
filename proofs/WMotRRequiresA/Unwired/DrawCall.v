@@ -1,10 +1,8 @@
 (* ======================================================================= *)
 (* DrawCall.v (unwired, docs/drawing-plan.md step 7) -- the scene graph walk  *)
 (* with its leaves and its geo callbacks proved.                              *)
-(* HOLE: NodeOk is not established.  Its cn_cells cannot be for the three     *)
-(* callbacks that read gCurGraphNodeObject: the walk's invariant does not say *)
-(* that this global names an object node.  cn_hd asks that the flags a        *)
-(* callback stores keep a layer below 8.                                      *)
+(* HOLE: NodeOk is not established.  DrawNode.reach_bs says what its base     *)
+(* pointers name; what is left is in drawing-plan section 6.                  *)
 (* ======================================================================= *)
 From Coq Require Import String ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight

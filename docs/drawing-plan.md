@@ -126,14 +126,26 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
 | `SOff` (for `scene_rest_cells`): what the drawing may write is off the cells of `rest_cells` | same free-range fact | same | same |
 | Leaves (`vec3*`, `mtxf_*`, `guOrtho`, shadow, `obj_is_in_view`, `alloc_display_list`) | proved: `DrawLeaf.leaf_ok`. By contract: `guLookAtReflect`, `guPerspective` (`G_LN`: no C in `generated/` yet, clightgen accepts `lib/src`); `sqrtf` (no store) | - | - |
 | `G_CB`: 22 callbacks, for every value of the current list | proved from `NodeOk` and `EvS` (`DrawCall.cb_all`; the walk with it: `walk_all`) | - | - |
-| `NodeOk.cn_cells`: what a callback reads | `playerIndex` 0, `marioBodyState`, `prevObj` NULL: read in the source (hole 5). **Not provable yet** for `geo_switch_anim_state`, `geo_move_mario_part_from_parent`, `geo_update_held_mario_pos`: `gCurGraphNodeObject` (and `HeldObject`) must name a node, but it is in `G_WG`, of which the walk says nothing | layouts, level load | **nobody yet** |
+| `NodeOk.cn_cells`: what a callback reads | `playerIndex` 0, `marioBodyState`: read in the source (hole 5). `gCurGraphNodeObject`: now in the invariant. `prevObj` NULL: true of Mario, **false of other objects** (below) | layouts, level load; Mario's `prevObj`, `heldObj`: a fact beside `obj_w` | typed globals: the walk (`TgV`). The rest: **nobody yet** |
+| `HT`: the cells of the two typed globals are off nodes, lists, heap, weather | yes | linking, level load | fixed for the drawing |
 | `NodeOk.cn_hd`: the flags a callback stores keep a layer below 8; `objNode` an object | yes: `flags & 0xFF` or'ed with a constant layer. The flags of a type 298 node are in `Hd`, so "its cells are off `Hd`" is false for `geo_envfx_main`, `geo_cannon_circle_base` and the two mirror callbacks | - | the value of the store: **to be added** to `DrawCbWalk` (as its `low0` cells) |
 | `NodeOk.cn_off`, `cn_ev`, `cn_jp`: a callback's cells are off links, lists, heap and the weather node | read in the source | level load | same free-range fact |
 | `EvS`, `Env0`: one weather node, its parameter's low half 0, `gEnvFxMode` 0 | yes in WMotR, read in the source | level load | `env0_keep`, `envfx_graph` |
 | `Res`, `Hal`, `Hap`, `Hml`: names resolve to these bodies | true by linking | - | - |
 
-**Before `root_call`.** Give `DrawGraph` a list of typed globals, `[(gCurGraphNodeObject, 24); (gCurGraphNodeHeldObject, 302)]`: out of `G_WG`, their cells in
-`SR` and `Wr`, contents in `HD` (NULL or a node of that type), and a store rule that takes NULL or a temp of that type. Check `gMirrorMario` is a node too.
+**Current-node globals (done).** `G_TG`: `gCurGraphNodeObject` (type 24) and `gCurGraphNodeHeldObject` (302) are NULL or a node of that type at every step of
+the walk (`DrawCall.TgV`). The other ones a callback reads (`gCurGraphNodeCamera`) are only read through. `walk_all` now asks `HT`: these two cells are off
+nodes, lists and the weather cells. True at a real frame (a global's own block is not a node); at the start of a drawing both are NULL, and
+`geo_process_object` and `geo_process_held_object` leave NULL.
+
+**Then `NodeOk`.** `DrawNode.reach_bs`: each base pointer of a callback is a place named in `m0` (`Bs`). Still needed, in this order:
+1. Clause over `Bs`, about `m0` only: the cells `b_W` of a callback at its `Bs` places are off links, lists, heap, weather and typed globals, and in `SR`. It gives `cn_off`, `cn_ev`, `k_w`.
+2. `JP` := the cells `playerIndex` (24 of a type 302 node), `gMarioStates + 152` (`BodK`) and Mario's `prevObj` (108) as in `m0`. It gives `k_int`, `k_ld`, `cn_jp`.
+3. `prevObj`: `PLK` asks NULL of whatever object is drawn. **False in general**: `bhv_cmd_spawn_obj` sets the spawner's. `geo_move_mario_part_from_parent` reads it only when the object
+   is `gMarioObject`, so split on that test (the other case stores nothing) and ask it of Mario only. `geo_update_held_mario_pos` has no test: it is in the king bob-omb and chuckya
+   models only. WMotR's group 1 loads chuckya's model, so `ND` must be the nodes of models some object uses, not of all loaded ones; then ask that no node of `ND` names it.
+4. `HdK`, values of stores, in `DrawCbWalk` beside `JU`: a cell `(j, 2, 2)` keeps "0 to 2047 if it was so in `m0`". Two store shapes: `(t & 0xFF) | const`, and
+   `t := x->flags; x->flags := t | 1` or `t & ~1` (`geo_switch_mario_cap_on_off`; its siblings need not be of an `LYT` type). `(0, 28, 4)` gets NULL or `heldObj`, which needs "`heldObj` is NULL or an object node" in `JP`.
 
 **Next, `root_call`.** Frame: the memory on entry. Before the walk: `alloc_display_list`, then `main_pool_available` and `alloc_only_pool_init`
 by hand (contract: writes only the free range and the pool's statics, returns the header with `used = 0`), then the viewport and matrix code by
