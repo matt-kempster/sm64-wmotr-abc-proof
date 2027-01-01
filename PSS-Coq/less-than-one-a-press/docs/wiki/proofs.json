@@ -1623,5 +1623,14 @@
     "open": "The calculator gives the approach near yaw −9600 at most 16 air updates after leaving 1516. Even the easier 1033 target needs 21. The five-update gap depends on the starting region and the movement rules. The proof of the reset alone says nothing about getting there.",
     "spots": ["rail1033", "reset1510"],
     "refs": ["docs/rail1516.md", "docs/rail1516-proof.md", "proofs/Rail1516.v", "instrumentation/fast-reset/rail1516.cpp"]
+  },
+  {
+    "author": "Tess",
+    "title": "How much speed does a turn cost across two flights?",
+    "claim": "Try a launch capped at +297.616. Give Mario both ground turns, 60 updates in the air and a generous +10.500 on the middle slide. If he starts 20,000 yaw units away from −13810, even that much help leaves him short. To reach +300.500 on the rail, the launch ceiling would have to be at least +298.757.",
+    "scope": "Rocq checks the trade between turning and accelerating for the ordinary airborne butt slide in JP and US. We grant 512 yaw units per ground turn and up to 30 airborne updates per flight. The calculator supplies the ceilings and checks which floors can fit.",
+    "open": "A ceiling above the cutoff gives us a reason to check the geometry. We still need one controller history that reaches the right place at the right speed.",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/rail-all.md", "docs/rail-all-proof.md", "proofs/RailAll.v", "instrumentation/fast-reset/rail_regions.cpp"]
   }
 ]

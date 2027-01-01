@@ -1,8 +1,8 @@
 # Can two rebounds deliver Mario to nim’s second reset?
 
-**Update.** [Keeping the acceleration and takeoff together](rail-link.md) rules out the 15-air-update example on 1502 below. The tables on this page are the starting point for that comparison. The [first-flight check](rail-first.md) also excludes the intermediate slides on 1506 and 1509 for this launch group.
+**Update.** [Keeping the acceleration and takeoff together](rail-link.md) rules out the 15-air-update example on 1502 below. The tables on this page are the starting point for that comparison. The [first-flight check](rail-first.md) also excludes the intermediate slides on 1506 and 1509 for this launch group. The [complete check for this group](rail1516.md) subsequently closed the remaining ordinary two-flight cases near yaw −9600. See the [expanded search](rail-all.md) for other starting groups.
 
-**The −4196 departure group fails even with a fresh takeoff between two bounces. The group near −9600 remains open.** This is a backward search for ways to join on 1033, skipping the usual first reset on 1510. No controller-only pickup follows from an overlap. No emulator or new supplied state was used.
+**The −4196 departure group fails even with a fresh takeoff between two bounces. The first pass left the group near −9600 open.** This is a backward search for ways to join on 1033, skipping the usual first reset on 1510. No controller-only pickup follows from an overlap. No emulator or new supplied state was used.
 
 Credit goes to nim for T11, Kieran for the original recordings and opening inputs, and BBMaths for suggesting cuboids. The [original 1033 landing](join1033.md) and the [six recorded input grids](twin-replay.md) give us a target. The calculator reads geometry, tables and projections of archived return histories. The continuation from the recorded landing is separate evidence.
 

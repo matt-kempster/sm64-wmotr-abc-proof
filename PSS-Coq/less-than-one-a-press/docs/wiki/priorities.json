@@ -24,7 +24,7 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Start the two-flight search from departure regions outside the group near yaw −9600. Include departures that the one-flight search set aside. Can an earlier turn move the renewed bounce east to floor 1502?",
+      "test": "Search the other timings from 1512 at yaw −12597 to −12591. Five heading slices still allowed a second takeoff before missing the smaller target. Keep the slope, heading, speed and takeoff quarter together. Check remote slides separately.",
       "reading": [
         [
           "JP tests",
@@ -65,6 +65,14 @@
         [
           "The 1516 relaunch and the next bounce",
           "rail1516.md"
+        ],
+        [
+          "Other launch headings",
+          "rail-all.md"
+        ],
+        [
+          "Cost of turning",
+          "rail-all-proof.md"
         ]
       ]
     },
@@ -535,7 +543,7 @@
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "The two-flight search from the group near yaw −9600 has no remaining matches. On 1516 Mario needs at least 21 air updates after takeoff to turn and build speed. He has at most 16 before falling too low. Later options require a bounce on 1502. Only 1170 leaves enough height and it is too far west. Other starting regions and movement patterns remain open.",
+        "gap": "The start near yaw −9600 runs out of height. Starting over from all 27.1 million ground projections leaves four of 105 groups that could overlap 1033. Three start on 1509 and one starts on 1512. All seven reported examples fail when the incoming and outgoing flights must agree on the middle heading. Other timings remain open.",
         "routes": [
           "two-resets",
           "last-turn",

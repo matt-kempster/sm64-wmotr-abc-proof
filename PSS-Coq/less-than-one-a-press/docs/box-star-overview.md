@@ -2,6 +2,8 @@
 
 ## Joining on 1033
 
+**[Other departures for two flights](rail-all.md)** Going back to all 27,125,855 projections leaves 105 groups for the two-flight geometry check. With 16-unit cells, 101 miss the wider rail target. Three starting groups on 1509 and one on 1512 still overlap it. These are floors before the first launch. The [timing checks](rail-all.md#what-changed-when-we-kept-the-movements-together) test whether the same Mario can make both flights. No controller-only pickup follows from a group overlap.
+
 **[Does the 1516 relaunch buy enough time?](rail1516.md)** The calculator now rules out the ordinary two-flight approach from the starting cuboid near yaw −9600. On 1516 Mario needs at least 21 airborne updates after takeoff for the wider rail target and 26 for the recorded landing. He runs out of height by 16. The remaining late timings require a rebound on 1502. Only 1170 passes the height test, and it leaves Mario too far west. Rocq checks how the game restores the bounce. Other launch cuboids and movement patterns remain open.
 
 **[The first bounce on the way to 1033](rail-first.md)** From the archived launch group near yaw −9600, neither 1506 nor 1509 works as the intermediate landing or the slope after wall pushes in the ordinary two-flight model. The calculator also removes the 87 earliest alternative rows. The follow-up above checks the remaining timings.

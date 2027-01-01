@@ -1,0 +1,8 @@
+Remaining 152256 projected 193596 batches 105
+checked 33 0 13 8 10 0 0 14 0 0
+checked 33 1 16 8 13 0 0 8 1 0
+checked 35 0 19 8 10 0 0 14 0 0
+checked 38 0 8 2 12 0 9 0 0 0
+checked 38 1 8 5 13 0 9 0 0 0
+checked 54 0 9 7 12 0 0 12 0 0
+checked 54 1 10 8 14 0 0 8 5 0

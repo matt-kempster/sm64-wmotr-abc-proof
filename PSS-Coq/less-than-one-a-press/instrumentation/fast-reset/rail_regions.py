@@ -36,7 +36,7 @@ def allowance(n, k):
     return h - 1347 * n
 
 
-def check_match(values, a, b, u, earliest, latest, target):
+def check_match(values, a, b, u, earliest, latest, target, show_cost):
     t, lo, hi, bound, f, j = map(int, values)
     if not t:
         assert not any(map(int, values))
@@ -49,7 +49,16 @@ def check_match(values, a, b, u, earliest, latest, target):
     assert bound <= u + allowance(t, k) + 10500
     left, right, required = target
     k = max(0, distance(lo, hi, left, right) - 512)
-    assert bound + allowance(f + j, k) >= required
+    min_launch = required - allowance(f + j, k)
+    assert bound >= min_launch
+    # Use the TOTAL absolute turn. Optimizing the two flights separately
+    # inside a broad intermediate band can give Mario different headings.
+    turn = max(0, distance(a, b, left, right) - 1024)
+    gain = required - u - allowance(t + f + j, turn)
+    assert gain <= 10500
+    if show_cost:
+        print("First yaw", a, b, "target", required, "ground gain >=", gain,
+              "second launch >=", min_launch, "launch slack", bound - min_launch)
     return True
 
 
@@ -121,8 +130,8 @@ def main(base, joined, write, timings):
             continue
         r = refined[i]
         assert r[12:19] == row[:7] and r[20:24] == row[8:12]
-        full = check_match(r[:6], a, b, u, first, last, (-14322, -13298, 300500))
-        small = check_match(r[6:12], a, b, u, first, last, (-13872, -13857, 301079))
+        full = check_match(r[:6], a, b, u, first, last, (-14322, -13298, 300500), bool(timings))
+        small = check_match(r[6:12], a, b, u, first, last, (-13872, -13857, 301079), bool(timings))
         assert full == (r[19] == "5") and (not small or full)
         if full:
             wide.append(i)
