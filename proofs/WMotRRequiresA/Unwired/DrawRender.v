@@ -220,26 +220,28 @@ Section REN.
     (exists t1 le1 m1 t2, exec_stmt function_entry2 ge e le m a t1 le1 m1 Out_normal /\ exec_stmt function_entry2 ge e le1 m1 b t2 le' m' out)
     \/ (exec_stmt function_entry2 ge e le m a t le' m' out /\ out <> Out_normal).
   Proof. intros e le m a b t le' m' out X. inv X; [ left; do 4 eexists; split; eassumption | right; split; assumption ]. Qed.
+  Lemma pc1 : forall s le m1 t1 le1 m2 o, chk WG PG NG SP1 T1 [] FLr [] SLr false s = true -> Pt0 FLr [] SLr le -> IV (JX lp pb pa N) m1 -> exec_stmt function_entry2 ge empty_env le m1 s t1 le1 m2 o ->
+    RL (JX lp pb pa N) m1 m2 /\ Pt0 FLr [] SLr le1.
+  Proof.
+    intros s le m1 t1 le1 m2 o C P I E. refine (piece SP1 _ _ _ _ s le m1 t1 le1 m2 o jx_r T1_chk1 _ C P I E).
+    intros fid cs b fd m3 vs t3 m4 w Is. vm_compute in Is. destruct Is as [ Q | [] ]. injection Q as <- <-. apply HgO.
+  Qed.
   Theorem render_ok : forall m t m' v, IV (JX lp pb pa N) m -> eval_funcall function_entry2 ge m (Internal PR.f_render_text_labels) [] t m' v -> RL (JX lp pb pa N) m m'.
   Proof.
-    intros m t m' v I0 H. inv H. match goal with X : function_entry2 _ _ _ _ _ _ _ |- _ => inv X end.
-    match goal with X : alloc_variables _ _ _ _ _ _ |- _ => inv X end. match goal with X : bind_parameter_temps _ _ _ = Some _ |- _ => cbn in X; injection X as <- end.
-    match goal with X : Mem.free_list _ _ = Some _ |- _ => cbn in X; injection X as -> end. match goal with X : outcome_result_value _ _ _ _ |- _ => clear X end.
-    match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => rename X into X end.
+    intros m t m' v I0 H. inv H. match goal with Y : function_entry2 _ _ _ _ _ _ _ |- _ => inv Y end.
+    match goal with Y : alloc_variables _ _ _ _ _ _ |- _ => inv Y end.
+    match goal with Y : bind_parameter_temps _ _ ?a = Some ?b |- _ => assert (E : create_undef_temps (fn_temps PR.f_render_text_labels) = b) by (injection Y; auto); clear Y; rewrite <- E in *; clear E end.
+    match goal with Y : Mem.free_list _ _ = Some _ |- _ => cbn in Y; injection Y as -> end. match goal with Y : outcome_result_value _ _ _ _ |- _ => clear Y end.
+    match goal with Y : exec_stmt _ _ _ _ ?ma _ _ _ _ _ |- _ => rename Y into X; rename ma into ms end.
     assert (P0 : Pt0 FLr [] SLr (create_undef_temps (fn_temps PR.f_render_text_labels))).
     { split; [ apply FW.undef_Pt | ]. split; intros t0 w _ Ht; apply MtxfBody.create_undef_temps_get in Ht; left; exact Ht. }
     revert X P0. generalize (create_undef_temps (fn_temps PR.f_render_text_labels)) as le0. intros le0 X P0.
-    assert (PC : forall s le m1 t1 le1 m2 o, chk WG PG NG SP1 T1 [] FLr [] SLr false s = true -> Pt0 FLr [] SLr le -> IV (JX lp pb pa N) m1 -> exec_stmt function_entry2 ge empty_env le m1 s t1 le1 m2 o ->
-      RL (JX lp pb pa N) m1 m2 /\ Pt0 FLr [] SLr le1).
-    { intros s le m1 t1 le1 m2 o C P I E. refine (piece SP1 _ _ _ _ s le m1 t1 le1 m2 o jx_r T1_chk1 _ C P I E). intros fid cs b fd m3 vs t3 m4 w Is. vm_compute in Is. destruct Is as [ Q | [] ]. injection Q as <- <-. apply HgO. }
-    assert (R0 : RL (JX lp pb pa N) m m) by (split; [ exact I0 | apply Mem.unchanged_on_refl ]).
+    assert (R0 : RL (JX lp pb pa N) ms ms) by (split; [ exact I0 | apply Mem.unchanged_on_refl ]).
     change (fn_body PR.f_render_text_labels) with (Ssequence (part 0) (Ssequence (part 1) (Ssequence (part 2) (Ssequence (part 3) (Ssequence (part 4) (Ssequence (part 5) (Ssequence (part 6)
       (Ssequence (part 7) (Ssequence (part 8) Z0S))))))))) in X.
-    Ltac pc X P0 R0 PC := apply seqi in X as [ (? & ? & ? & ? & Xa & X) | (Xa & _) ];
-      (eapply PC in Xa; [ | vm_compute; reflexivity | exact P0 | exact (proj1 R0) ]); destruct Xa as (Ra & Pa); apply (rl_tr _ _ _ _ _ R0) in Ra; [ clear R0 P0; rename Ra into R0; rename Pa into P0 | exact Ra ].
-    pc X P0 R0 PC. pc X P0 R0 PC.
-    (* no display list left: the count is dropped, the chunks leak *)
-    apply seqi in X as [ (t2 & le2 & m2 & t3 & Xa & X) | (Xa & _) ].
-    2: { admit. }
+    Ltac pc X P0 R0 := apply seqi in X as [ (? & ? & ? & ? & Xa & X) | (Xa & _) ];
+      (eapply pc1 in Xa; [ | vm_compute; reflexivity | exact P0 | exact (proj1 R0) ]); destruct Xa as (Ra & Pa); apply (rl_tr _ _ _ _ _ R0) in Ra; [ clear R0 P0; rename Ra into R0; rename Pa into P0 | exact Ra ].
+    pc X P0 R0. pc X P0 R0.
+    idtac.
   Admitted.
 End REN.
