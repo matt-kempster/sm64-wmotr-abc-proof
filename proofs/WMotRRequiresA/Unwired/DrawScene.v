@@ -29,9 +29,9 @@ Set Default Timeout 60.
 
 Definition G_WG : list ident := [game_init._gGfxPools; RGN._gMatStack; RGN._gMatStackFixed; RGN._gMatStackIndex; RGN._gCurrAnimType; RGN._gCurrAnimEnabled;
   RGN._gCurrAnimFrame; RGN._gCurrAnimTranslationMultiplier; RGN._gCurrAnimAttribute; RGN._gCurrAnimData; RGN._gGeoTempState;
-  RGN._gCurGraphNodeCamFrustum; RGN._gCurGraphNodeCamera; RGN._gCurGraphNodeObject; RGN._gCurGraphNodeHeldObject].
+  RGN._gCurGraphNodeCamFrustum; RGN._gCurGraphNodeCamera; RGN._gCurGraphNodeObject; RGN._gCurGraphNodeHeldObject; RGN._lookAt].
 Definition G_FO : list (ident * ident * Z) := [
-  (RGN._GraphNode, RGN._type, 0); (RGN._GraphNode, RGN._next, 8); (RGN._GraphNode, RGN._parent, 12); (RGN._GraphNode, RGN._children, 16);
+  (RGN._GraphNode, RGN._type, 0); (RGN._GraphNode, RGN._flags, 2); (RGN._GraphNode, RGN._next, 8); (RGN._GraphNode, RGN._parent, 12); (RGN._GraphNode, RGN._children, 16);
   (RGN._Object, RGN._header, 0); (RGN._ObjectNode, RGN._gfx, 0); (RGN._GraphNodeObject, RGN._node, 0); (RGN._GraphNodeObject, RGN._sharedChild, 20);
   (RGN._GraphNodeObject, RGN._animInfo, 56); (RGN._GraphNodeObject, RGN._throwMatrix, 80); (RGN._GraphNodeObject, RGN._cameraToObject, 84);
   (RGN._GraphNodeObjectParent, RGN._node, 0); (RGN._GraphNodeObjectParent, RGN._sharedChild, 20);
@@ -41,7 +41,10 @@ Definition G_FO : list (ident * ident * Z) := [
   (RGN._GraphNodeHeldObject, RGN._objNode, 28); (RGN._GraphNodeOrthoProjection, RGN._node, 0);
   (RGN._GraphNodeTranslationRotation, RGN._node, 0); (RGN._GraphNodeTranslation, RGN._node, 0); (RGN._GraphNodeRotation, RGN._node, 0);
   (RGN._GraphNodeScale, RGN._node, 0); (RGN._GraphNodeBillboard, RGN._node, 0); (RGN._GraphNodeDisplayList, RGN._node, 0);
-  (RGN._GraphNodeLevelOfDetail, RGN._node, 0); (RGN._GraphNodeAnimatedPart, RGN._node, 0); (RGN._GraphNodeShadow, RGN._node, 0)].
+  (RGN._GraphNodeLevelOfDetail, RGN._node, 0); (RGN._GraphNodeAnimatedPart, RGN._node, 0); (RGN._GraphNodeShadow, RGN._node, 0);
+  (RGN._GraphNodeMasterList, RGN._node, 0); (RGN._GraphNodeMasterList, RGN._listHeads, 20); (RGN._GraphNodeMasterList, RGN._listTails, 52);
+  (RGN._DisplayListNode, RGN._transform, 0); (RGN._DisplayListNode, RGN._displayList, 4); (RGN._DisplayListNode, RGN._next, 8);
+  (RGN._AllocOnlyPool, RGN._totalSpace, 0); (RGN._AllocOnlyPool, RGN._usedSpace, 4); (RGN._AllocOnlyPool, RGN._startPtr, 8); (RGN._AllocOnlyPool, RGN._freePtr, 12)].
 (* the offsets, from the composites of rendering_graph_node *)
 Lemma G_FO_ok : forallb (fun p => WpKit.fo1 (prog_comp_env RGN.prog) (fst (fst p)) (snd (fst p)) (snd p)) G_FO = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -52,21 +55,33 @@ Definition nds (f : Clight.function) : list (ident * tcl) :=
   cl TN (map fst (fn_params f) ++ map fst (filter (fun p => match snd p with
     | Tpointer (Tstruct St _) _ => Pos.eqb St RGN._GraphNode && negb (Pos.eqb (fst p) RGN._parent) | _ => false end) (fn_temps f))).
 Definition gn (f : Clight.function) (gd : list ident) : grow := {| g_f := f; g_pz := None; g_nd := nds f; g_gd := gd; g_sl := []; g_x := false |}.
-Definition g0 (f : Clight.function) : grow := gn f [RGN._mtx; RGN._matrixPtr; RGN._t'1].
+(* the temps that read a node's flags *)
+Fixpoint fls (s : statement) : list ident :=
+  match s with
+  | Sset t (Efield _ f (Tint I16 Signed _)) => if Pos.eqb f RGN._flags then [t] else []
+  | Ssequence a b | Sifthenelse _ a b | Sloop a b => fls a ++ fls b
+  | _ => []
+  end.
+(* a node function with the type of its parameter *)
+Definition gz (f : Clight.function) (z : Z) (nd : list (ident * tcl)) (gd sl : list ident) : grow :=
+  {| g_f := f; g_pz := Some z; g_nd := cl TL (fls (fn_body f)) ++ nd; g_gd := gd; g_sl := sl; g_x := false |}.
+Definition g0 (f : Clight.function) (z : Z) (gd : list ident) : grow :=
+  gz f z (filter (fun p => negb (mem_id (fst p) (map fst (fn_params f)))) (nds f)) gd [].
+Definition mxs : list ident := [RGN._mtx; RGN._matrixPtr; RGN._t'1].
 Definition g1 (f : Clight.function) : grow := gn f [].
 Definition gt (f : Clight.function) (z : Z) (nd : list (ident * tcl)) (gd sl : list ident) (x : bool) : grow :=
   {| g_f := f; g_pz := Some z; g_nd := nd; g_gd := gd; g_sl := sl; g_x := x |}.
 Definition G_GT : list (ident * grow) := [
   (RGN._geo_process_node_and_siblings, g1 RGN.f_geo_process_node_and_siblings);
   (RGN._geo_try_process_children, g1 RGN.f_geo_try_process_children);
-  (RGN._geo_process_translation_rotation, g0 RGN.f_geo_process_translation_rotation);
-  (RGN._geo_process_translation, g0 RGN.f_geo_process_translation);
-  (RGN._geo_process_rotation, g0 RGN.f_geo_process_rotation);
-  (RGN._geo_process_scale, g0 RGN.f_geo_process_scale);
-  (RGN._geo_process_billboard, g0 RGN.f_geo_process_billboard);
-  (RGN._geo_process_animated_part, g0 RGN.f_geo_process_animated_part);
+  (RGN._geo_process_translation_rotation, g0 RGN.f_geo_process_translation_rotation 21 mxs);
+  (RGN._geo_process_translation, g0 RGN.f_geo_process_translation 22 mxs);
+  (RGN._geo_process_rotation, g0 RGN.f_geo_process_rotation 23 mxs);
+  (RGN._geo_process_scale, g0 RGN.f_geo_process_scale 28 mxs);
+  (RGN._geo_process_billboard, g0 RGN.f_geo_process_billboard 26 mxs);
+  (RGN._geo_process_animated_part, g0 RGN.f_geo_process_animated_part 25 mxs);
   (RGN._geo_process_shadow, gn RGN.f_geo_process_shadow [RGN._mtx; RGN._t'6]);
-  (RGN._geo_process_display_list, g1 RGN.f_geo_process_display_list);
+  (RGN._geo_process_display_list, g0 RGN.f_geo_process_display_list 27 []);
   (RGN._geo_process_level_of_detail, g1 RGN.f_geo_process_level_of_detail);
   (RGN._geo_process_object_parent, gt RGN.f_geo_process_object_parent 41 (cl TS [RGN._t'3; RGN._t'4; RGN._t'5; RGN._t'6] ++ cl TN [RGN._t'1; RGN._t'2]) [] [] false);
   (RGN._geo_process_ortho_projection, gt RGN.f_geo_process_ortho_projection 2 (cl TN [RGN._t'4; RGN._t'5])
@@ -76,17 +91,21 @@ Definition G_GT : list (ident * grow) := [
   (RGN._geo_process_switch, gt RGN.f_geo_process_switch 268 (cl TN [RGN._selectedChild] ++ cl TF [RGN._t'3; RGN._t'4]) [] [] false);
   (RGN._geo_process_camera, gt RGN.f_geo_process_camera 276 (cl TN [RGN._t'5; RGN._t'6] ++ cl TF [RGN._t'15; RGN._t'16])
      [RGN._rollMtx; RGN._mtx; RGN.__g; RGN._t'1; RGN._t'2; RGN._t'3] [RGN._t'3] false);
-  (RGN._geo_process_generated_list, gt RGN.f_geo_process_generated_list 298 (cl TN [RGN._t'2; RGN._t'3] ++ cl TF [RGN._t'4; RGN._t'6]) [] [] false);
-  (RGN._geo_process_background, gt RGN.f_geo_process_background 300 (cl TN [RGN._t'10; RGN._t'11] ++ cl TF [RGN._t'15; RGN._t'16])
+  (RGN._geo_process_generated_list, gz RGN.f_geo_process_generated_list 298 (cl TN [RGN._t'2; RGN._t'3] ++ cl TF [RGN._t'4; RGN._t'6]) [] []);
+  (RGN._geo_process_background, gz RGN.f_geo_process_background 300 (cl TN [RGN._t'10; RGN._t'11] ++ cl TF [RGN._t'15; RGN._t'16])
      [RGN._gfxStart; RGN._gfx; RGN.__g; RGN.__g__1; RGN.__g__2; RGN.__g__3; RGN.__g__4; RGN.__g__5; RGN.__g__6;
-      RGN._t'2; RGN._t'3; RGN._t'4; RGN._t'5; RGN._t'6; RGN._t'7; RGN._t'8; RGN._t'9] [] false);
+      RGN._t'2; RGN._t'3; RGN._t'4; RGN._t'5; RGN._t'6; RGN._t'7; RGN._t'8; RGN._t'9] []);
   (RGN._geo_process_held_object, gt RGN.f_geo_process_held_object 302
      (cl (TT 24) [RGN._t'53; RGN._t'54; RGN._t'51; RGN._t'33; RGN._t'16; RGN._t'18; RGN._t'14] ++ cl TN [RGN._t'15; RGN._t'5; RGN._t'6] ++ cl TF [RGN._t'56; RGN._t'57; RGN._t'28; RGN._t'29])
      [RGN._mtx; RGN.__g; RGN.__g__1; RGN._t'1; RGN._t'2; RGN._t'3] [RGN._t'2; RGN._t'3] false);
-  (RGN._geo_process_object, gt RGN.f_geo_process_object 24 (cl TS [RGN._t'10; RGN._t'11; RGN._t'12; RGN._t'13] ++ cl TN [RGN._t'8; RGN._t'9]) [RGN._mtx; RGN._t'2] [] true)].
+  (RGN._geo_process_object, gt RGN.f_geo_process_object 24 (cl TS [RGN._t'10; RGN._t'11; RGN._t'12; RGN._t'13] ++ cl TN [RGN._t'8; RGN._t'9]) [RGN._mtx; RGN._t'2] [] true);
+  (RGN._geo_process_master_list_sub, gt RGN.f_geo_process_master_list_sub 4 []
+     [RGN.__g; RGN.__g__1; RGN.__g__2; RGN.__g__3; RGN.__g__4; RGN.__g__5; RGN.__g__6; RGN._t'1; RGN._t'2; RGN._t'3; RGN._t'4; RGN._t'5; RGN._t'7; RGN._t'8]
+     [RGN._t'1; RGN._t'2; RGN._t'3; RGN._t'4; RGN._t'5; RGN._t'7; RGN._t'8] false)].
 Definition G_LF0 : list (ident * (list cls * bool)) := [
   (RGN._alloc_display_list, ([CAny], true));
-  (RGN._geo_append_display_list, ([CAny; CAny], false));
+  (RGN._geo_append_display_list, ([CAny; CLay], false));
+  (RGN._guLookAtReflect, ([CGood; CGood; CAny; CAny; CAny; CAny; CAny; CAny; CAny; CAny; CAny], false));
   (RGN._vec3s_to_vec3f, ([CGood; CAny], false)); (RGN._vec3s_copy, ([CGood; CAny], false)); (RGN._vec3f_set, ([CGood; CAny; CAny; CAny], false));
   (RGN._mtxf_rotate_zxy_and_translate, ([CGood; CAny; CAny], false)); (RGN._mtxf_rotate_xyz_and_translate, ([CGood; CAny; CAny], false));
   (RGN._mtxf_mul, ([CGood; CAny; CAny], false)); (RGN._mtxf_scale_vec3f, ([CGood; CAny; CAny], false));
