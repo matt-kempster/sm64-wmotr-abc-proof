@@ -20,7 +20,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require rendering_graph_node memory game_init mario_misc mario behavior_actions envfx_snow camera level_update object_list_processor surface_load area level_geo.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawScene DrawNode DrawStart DrawPlace.
-From SM64.Proofs.WMotRRequiresA Require DrawHeap DrawEnvfx FfWorld ObjWorld RegRange MarioFoot CamPhi OtherKeep LinkWalk LidView LidHold CamKeep RenderKeep.
+From SM64.Proofs.WMotRRequiresA Require DrawHeap DrawEnvfx FfWorld ObjWorld RegRange MarioFoot CamPhi OtherKeep LinkWalk LidView LidHold CamKeep RenderKeep AnimData.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
@@ -69,7 +69,7 @@ Section STAY.
     - eapply al_cam; [ exact S | ]. rewrite <- (K _ 0 _ ltac:(cbn; tauto) S). exact L.
     - eapply al_pool; [ exact I | exact S | ]. rewrite <- L. symmetry. refine (K id 0 _ _ S). cbn [FfWorld.cam_pools In] in I. destruct I as [ E | [ E | [] ] ]; injection E as <- <-; cbn; tauto.
     - eapply al_anim; [ exact I | exact S | ]. rewrite <- L. symmetry. refine (K mario._gMarioAnimsBuf d _ _ S). cbn [FfWorld.ab_ptrs In] in I. destruct I as [ E | [ E | [] ] ]; injection E as <- <-; cbn; tauto.
-    - eapply al_si; [ exact S | ]. rewrite <- (K _ 0 _ ltac:(cbn; tauto) S). exact L.
+    - eapply al_si; [ exact S | ]. rewrite <- (K surface_load._sSurfaceNodePool 0 _ ltac:(cbn; tauto) S). exact L.
   Qed.
   Lemma pk_trans : forall m1 m2 m3, PtrK m1 m2 -> PbK m1 m2 -> PbK m2 m3 -> PbK m1 m3.
   Proof. intros m1 m2 m3 K A B ch z v H L. apply B; [ intros z' n (X & E); exact (H _ _ (conj (al_keep _ _ _ _ _ K X) E)) | exact (A _ _ _ H L) ]. Qed.
@@ -142,15 +142,16 @@ Section STAY.
     intros m m' d F Eo K ch z v H L. rewrite K; [ exact L | | ].
     - exact (Mem.valid_access_valid_block _ _ _ _ (Mem.valid_access_implies _ _ _ _ _ _ (Mem.load_valid_access _ _ _ _ _ L) (perm_any_N _))).
     - pose proof (y_pb _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Np. intros b o s I. rewrite FfWorld.ffw_rregs in I. cbn [In] in I. destruct F.
-      repeat (destruct I as [ E | I ]; [ injection E as <- <- <-; try (left; intros E; match goal with S : Genv.find_symbol _ _ = Some ?b |- _ => match type of E with b = _ => rewrite E in S; exact (Np _ S) end end) | ]); [ | | | destruct I ].
-      + left. intros E. pose proof (y_bm _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as S. rewrite E in S. exact (Np _ S).
-      + left. intros E. rewrite Eo in E. pose proof (y_bp _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as S. rewrite E in S. exact (Np _ S).
-      + destruct (eq_block (FfWorld.fw_bt d) pb) as [ E | E ]; [ right | left; exact E ]. rewrite E in ff_Lb.
-        pose proof (al_anim lp pb ND TY m 8 FfWorld.BUFSZ _ _ _ ltac:(cbn; tauto) ff_S5 ff_Lb) as A. destruct (H _ _ (conj A eq_refl)); [ right; lia | left; lia ].
+      assert (NS : forall g b1, sym g b1 -> b1 <> pb) by (intros g b1 S Q; rewrite Q in S; exact (Np _ S)).
+      pose proof (y_bm _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Sm. pose proof (y_bp _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Sp. rewrite <- Eo in Sp.
+      assert (B : b <> pb \/ (b, o, s) = (FfWorld.fw_bt d, FfWorld.fw_ot d, Some AnimData.BUFSZ)).
+      { repeat (destruct I as [ X | I ]; [ first [ right; symmetry; exact X | left; injection X; intros _ _ X1; rewrite <- X1; eapply NS; eassumption ] | ]). destruct I. }
+      destruct B as [ B | B ]; [ left; exact B | ]. injection B as -> -> ->. destruct (eq_block (FfWorld.fw_bt d) pb) as [ Q | Q ]; [ right | left; exact Q ]. rewrite Q in ff_Lb.
+      pose proof (al_anim lp pb ND TY m 8 AnimData.BUFSZ _ _ _ ltac:(cbn; tauto) ff_S5 ff_Lb) as A. destruct (H _ _ (conj A eq_refl)); [ right; lia | left; lia ].
   Qed.
   Lemma pk_cam : forall m m' cb co bg, RenderKeep.phiw lp bm m -> CamKeep.cam_ran lp m m' cb co -> sym camera._gCamera bg -> Mem.load Mint32 m bg 0 = Some (Vptr cb co) -> PbK m m'.
   Proof.
-    intros m m' cb co bg Ph Ran S Lg ch z v H L. rewrite (CamPhi.keep_RL lp bm m m' cb co Ph Ran); [ exact L | | ].
+    intros m m' cb co bg Ph Ran S Lg ch z v H L. pose proof (CamPhi.keep_RL lp m m' cb co Ran) as KR. rewrite KR; [ exact L | | ].
     - exact (Mem.valid_access_valid_block _ _ _ _ (Mem.valid_access_implies _ _ _ _ _ _ (Mem.load_valid_access _ _ _ _ _ L) (perm_any_N _))).
     - apply CamPhi.roff_RL. split.
       + intros X. destruct (CamPhi.fpl_inv lp _ X) as (x & _ & Sx). exact (y_pb _ _ _ _ _ _ _ _ _ _ _ _ _ HY _ Sx).
@@ -168,10 +169,10 @@ Section STAY.
       + intros (_ & Q). pose proof (al_si lp pb ND TY m _ _ _ Sn Ln) as A1. pose proof (al_pool lp pb ND TY m surface_load._sSurfaceNodePool 56000 _ _ _ ltac:(cbn; tauto) Sn Ln) as A2.
         pose proof (al_pool lp pb ND TY m surface_load._sSurfacePool 110400 _ _ _ ltac:(cbn; tauto) Ss Ls) as A3.
         pose proof (H _ _ (conj A1 eq_refl)) as B1. pose proof (H _ _ (conj A2 eq_refl)) as B2. pose proof (H _ _ (conj A3 eq_refl)) as B3.
-        change FfWorld.SI_SPAN with 320 in B1. change LidView.SI_SPAN with 320 in Q. lia.
+        change FfWorld.SI_SPAN with 320 in B1. change ObjWorld.SI_SPAN with 320 in Q; change FfWorld.SI_SPAN with 320 in Q. lia.
       + intros [ (g & a & b & _ & S & _) | (g & _ & S) ]; exact (Np _ S).
     - intros S. destruct (Np _ S).
-    - right. intros _. exists o. unfold LidHold.gl. change CA._gCamera with camera._gCamera. rewrite Sg. exact Lg.
+    - right. intros _. exists o. unfold LidHold.gl. rewrite Sg. rewrite ObjWorld.CM.load_eq. exact Lg.
   Qed.
 
   (* ---- the slots, from obj_w's clauses and SG (branch premise-words) ---- *)
@@ -208,15 +209,15 @@ Section STAY.
         pose proof (y_bo _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as So. pose proof (y_bc _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Sc. pose proof (y_bm _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Sm. constructor; try assumption.
         + rewrite (Fx _ 0 Mint16signed _ ltac:(cbn; tauto) So). exact G1.
         + intros v L. rewrite (Fx _ 8 Mint32 _ ltac:(cbn; tauto) So) in L. exact (G2 _ L).
-        + intros b v S L. rewrite (Fx _ 0 Mint32 _ ltac:(cbn; tauto) S) in L. exact (G4 _ _ S L).
-        + intros b v S L. rewrite (Fx _ 0 Mint32 _ ltac:(cbn; tauto) S) in L. exact (G5 _ _ S L).
-        + rewrite (Fx _ 0 Mint32 _ ltac:(cbn; tauto) Sc). exact G6.
-        + intros b S. rewrite (Fx _ 0 Mint8signed _ ltac:(cbn; tauto) S). exact (G8 _ S).
-        + intros b v S L. rewrite (Fx _ 0 Mint8signed _ ltac:(cbn; tauto) S) in L. exact (G9 _ _ S L).
+        + intros b v S L. rewrite (Fx RGN._gCurGraphNodeObject 0 Mint32 _ ltac:(cbn; tauto) S) in L. exact (G4 _ _ S L).
+        + intros b v S L. rewrite (Fx RGN._gCurGraphNodeHeldObject 0 Mint32 _ ltac:(cbn; tauto) S) in L. exact (G5 _ _ S L).
+        + rewrite (Fx RGN._gCurGraphNodeMasterList 0 Mint32 _ ltac:(cbn; tauto) Sc). exact G6.
+        + intros b S. rewrite (Fx RGN._gShowDebugText 0 Mint8signed _ ltac:(cbn; tauto) S). exact (G8 _ S).
+        + intros b v S L. rewrite (Fx envfx_snow._gEnvFxMode 0 Mint8signed _ ltac:(cbn; tauto) S) in L. exact (G9 _ _ S L).
         + intros b o L. rewrite (Fx _ 152 Mint32 _ ltac:(cbn; tauto) Sm) in L. exact (G10 _ _ L).
       - destruct (v_mp _ _ _ _ _ _ _ _ _ _ _ _ _ _ HV) as (A & B & C).
-        split; [ rewrite (Mp _ _ ltac:(cbn; tauto) (y_bF _ _ _ _ _ _ _ _ _ _ _ _ _ HY)); exact A | split; [ rewrite (Mp _ _ ltac:(cbn; tauto) (y_bL _ _ _ _ _ _ _ _ _ _ _ _ _ HY)); exact B
-          | rewrite (Mp _ _ ltac:(cbn; tauto) (y_bR _ _ _ _ _ _ _ _ _ _ _ _ _ HY)); exact C ] ]. }
+        split; [ rewrite (Mp ME._sPoolFreeSpace _ ltac:(cbn; tauto) (y_bF _ _ _ _ _ _ _ _ _ _ _ _ _ HY)); exact A | split; [ rewrite (Mp ME._sPoolListHeadL _ ltac:(cbn; tauto) (y_bL _ _ _ _ _ _ _ _ _ _ _ _ _ HY)); exact B
+          | rewrite (Mp ME._sPoolListHeadR _ ltac:(cbn; tauto) (y_bR _ _ _ _ _ _ _ _ _ _ _ _ _ HY)); exact C ] ]. }
     split; [ exact HP' | split; [ exact HV' | split; [ exact (rd_keep _ _ HP P R) | ] ] ]. exact (place_start _ _ _ _ _ _ _ _ _ _ _ _ _ HY _ HP' HV').
   Qed.
 End STAY.
