@@ -666,7 +666,7 @@ Proof.
       | exact (CO 504 Mfloat32 ltac:(mem_tac))
       | intros dd ch I; exact (CO dd ch (fkT_own RM RO RLD dd ch I))
       | intros o [-> | [-> | [-> | [-> | ->]]]]; apply CM; mem_tac
-      | intros bA SA; rewrite S5 in SA; injection SA as <-; split; apply CL; mem_tac ] |].
+      | intros bA SA; pose proof (eq_trans (eq_sym SA) S5) as EA; injection EA as ->; split; apply CL; mem_tac ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0F G)) = RL0).
   { rewrite <- RL. eapply map_den_ext; [| exact X].
