@@ -100,17 +100,19 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
   Say it only for the ids the main script and WMotR's three groups load. Each of the five writers then owes "my model id is one of them".
 - **New, static nodes:** their bytes in the main pool block do not change in a frame, and lie off `gCamera->cutscene`, the surface pools and the drawing heap.
 - Read in the source for a normal, a paused and a first frame and with objects unloaded; **not** checked on a real memory. The start witness has no real graph.
-- **Done** (`Unwired/DrawScene.v`, `scene_call`): the sibling walk, `geo_try_process_children` and nine node types keep `rest_cells`, from their bodies. Contracts
-  are assumed for the leaves and for the ten types below. Those ten call the walk back, so they must move into its table `G_GT`; they cannot be proved apart.
+- **The clause also says:** `sharedChild` of an object or object-parent node is NULL or a node; `func` of the six callback types is NULL or a
+  callback paired with that type (`G_CB`, 22 names from `tools/draw_census.py`); the node bytes the walk writes (`Wr`: `throwMatrix`, a shared child's
+  `parent`, an object's bytes 64-71 and 84-95, a camera's 52-55) meet no link byte and no `objNode`. `objNode` changes in a frame, so it is in the
+  invariant (`HD`): NULL or an object node.
+- **Done** (`Unwired/DrawScene.v`, `scene_call`): the sibling walk, `geo_try_process_children`, all node types but master_list, and the animation call
+  (`anim_leaf`) keep `rest_cells`, from their bodies. Contracts are assumed for the other leaves (`G_LF0`), the callbacks and master_list.
+- **The animation call** runs while `throwMatrix` points into `gMatStack`. There `phiw` is false (`FfWorld.ff_LTM`: NULL or into `sFloorAlignMatrix`), so
+  `RenderKeep.render_keeps_phiw` and `render_eff` do not apply. Use `RenderSet.gsag_footprint` and `gsag_frame`, which ask nothing of `throwMatrix`;
+  `phiw` can only be carried from before the node to after its last store.
 
 | Left | Why easy or hard |
 |---|---|
-| object_parent | easy: `sharedChild` must be a link, and one store at byte 12 |
-| ortho, perspective, background | easy: `gDisplayListHead++` is `DrawWalk`'s `px`; the last two also call a callback |
-| switch, generated_list | a call through `func`: needs "a static node's `func` is one of the 22" |
-| camera | the same, and `matrixPtr` at byte 52 |
-| object | middle: `throwMatrix` is not NULL during the nested walk, NULL after; `RenderKeep` has the animation call |
-| held_object | middle: `objNode` is a link that changes while drawing (`geo_switch_mario_hand_grab_pos`) |
-| master_list, append_display_list | hard: list nodes in the drawing heap, `listTails` stale unless `listHeads` is not NULL, and `flags >> 8` must be below 8 |
+| master_list, append_display_list | hard: list nodes in the drawing heap, `listTails` stale unless `listHeads` is not NULL, and `flags >> 8` must be below 8. `gCurGraphNodeMasterList` must leave `G_WG`, so that the invariant can speak of the current list |
+| geo_process_root | starts the walk: it allocates the heap and frees it |
 | Mario's and the snufit's callbacks | easy, but they write the `next` node (rotation, scale), so its type must be known |
 | `geo_move_mario_part_from_parent` | hole 5; `geo_envfx_main` with mode 0, skybox, cannon circle: no node but their own |

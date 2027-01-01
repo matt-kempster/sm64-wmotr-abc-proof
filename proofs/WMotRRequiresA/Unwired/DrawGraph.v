@@ -10,7 +10,8 @@
 (*          Hd  a held-object node's objNode: its callback rewrites it, so it  *)
 (*              is in the invariant (HD): NULL or an object node               *)
 (*          Wr  the node cells the walk itself writes: throwMatrix (Th), and   *)
-(*              NW: parent of a shared child, and NWT (tag, offset, length)    *)
+(*              NW: parent of a shared child, and NWT (tag, offset, length:    *)
+(*              the animation frame, cameraToObject, a camera's matrixPtr)     *)
 (*   TH     afterwards throwMatrix of an object node is as before or NULL.     *)
 (*          Inside geo_process_object its own node's is not (RGe's X); the     *)
 (*          last store makes it NULL (kz, zr)                                  *)
@@ -39,7 +40,7 @@ Record grow := { g_f : Clight.function; g_pz : option Z; g_nd : list (ident * tc
 Definition O_THR : Z := 80.
 Definition FT : list Z := [259; 268; 276; 298; 300; 302].
 Definition LT : list Z := 24 :: 41 :: FT.
-Definition NWT : list (Z * Z * Z) := [(24, 84, 12); (276, 52, 4)].
+Definition NWT : list (Z * Z * Z) := [(24, 64, 8); (24, 84, 12); (276, 52, 4)].
 Definition inz (z : Z) (l : list Z) : bool := existsb (Z.eqb z) l.
 Lemma inz_in : forall z l, inz z l = true -> In z l.
 Proof. intros z l H. apply existsb_exists in H as (y & I & E). apply Z.eqb_eq in E. subst y. exact I. Qed.
@@ -694,7 +695,7 @@ Section RUN.
       - right. apply existsb_exists in H as (((z & d0) & n) & In1 & H). apply andb_prop in H as (H & H2). apply andb_prop in H as (H & H1).
         apply Z.leb_le in H1. apply Z.leb_le in H2. destruct (tagged_ok _ _ _ _ H Lo) as (N & T). exists o, z, d0, n. split; [ exact N | split; [ exact T | split; [ exact In1 | ] ] ].
         pose proof (g_fit HG _ _ _ _ _ N T In1) as F.
-        assert (0 <= d0) by (unfold NWT in In1; cbn [In] in In1; destruct In1 as [ E | [ E | [] ] ]; injection E as <- <- <-; lia).
+        assert (0 <= d0) by (unfold NWT in In1; cbn [In] in In1; destruct In1 as [ E | [ E | [ E | [] ] ] ]; injection E as <- <- <-; lia).
         rewrite (at_fit o d 4) in Hi; lia.
     Qed.
     Lemma pst_ok : forall l r loc ofs bf v2 v m', pst PG lv sl l r = true -> eval_lvalue ge e le m l loc ofs bf -> eval_expr ge e le m r v2 ->

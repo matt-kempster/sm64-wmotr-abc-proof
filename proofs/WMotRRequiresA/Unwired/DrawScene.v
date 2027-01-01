@@ -1,18 +1,22 @@
 (* ======================================================================= *)
 (* DrawScene.v (unwired: the drawing calls are not in the frame yet,         *)
-(* docs/drawing-plan.md step 7) -- DrawGraph's table for the sibling walk     *)
-(* and the nine nodes that only push a matrix or a display list, and what a   *)
-(* call keeps of HoldRest.rest_cells.                                         *)
-(*   G_LF   the math and display-list leaves, and the ten other node types.    *)
-(*          Those ten call the walk back, so their contract is not a leaf's:   *)
-(*          they have to move into G_GT, not be proved on their own.           *)
+(* docs/drawing-plan.md step 7) -- DrawGraph's table for the scene graph     *)
+(* walk, every node type but the master list, and what a call keeps of        *)
+(* HoldRest.rest_cells.                                                       *)
+(*   G_GT   the walk's own functions, checked from their bodies                *)
+(*   G_LF0  calls by contract.  Two of these are not provable as they stand:   *)
+(*          geo_process_master_list calls the walk back (it belongs in G_GT),  *)
+(*          and geo_append_display_list needs a layer below 8 and the current  *)
+(*          list's tail in the drawing heap when its head is not NULL, which   *)
+(*          the invariant does not say                                         *)
+(*   G_CB   the geo callbacks, by contract                                     *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require rendering_graph_node game_init camera level_update object_list_processor surface_load.
+From SM64.Generated Require rendering_graph_node game_init camera level_update object_list_processor surface_load graph_node memory.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld HoldRest BuddyGeo WpKit.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld HoldRest BuddyGeo WpKit RenderAnim RenderSet.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawMenuKeep.
 Import ListNotations.
 Import Clightdefs.ClightNotations.
@@ -80,7 +84,7 @@ Definition G_GT : list (ident * grow) := [
      (cl (TT 24) [RGN._t'53; RGN._t'54; RGN._t'51; RGN._t'33; RGN._t'16; RGN._t'18; RGN._t'14] ++ cl TN [RGN._t'15; RGN._t'5; RGN._t'6] ++ cl TF [RGN._t'56; RGN._t'57; RGN._t'28; RGN._t'29])
      [RGN._mtx; RGN.__g; RGN.__g__1; RGN._t'1; RGN._t'2; RGN._t'3] [RGN._t'2; RGN._t'3] false);
   (RGN._geo_process_object, gt RGN.f_geo_process_object 24 (cl TS [RGN._t'10; RGN._t'11; RGN._t'12; RGN._t'13] ++ cl TN [RGN._t'8; RGN._t'9]) [RGN._mtx; RGN._t'2] [] true)].
-Definition G_LF : list (ident * (list cls * bool)) := [
+Definition G_LF0 : list (ident * (list cls * bool)) := [
   (RGN._alloc_display_list, ([CAny], true));
   (RGN._geo_append_display_list, ([CAny; CAny], false));
   (RGN._vec3s_to_vec3f, ([CGood; CAny], false)); (RGN._vec3s_copy, ([CGood; CAny], false)); (RGN._vec3f_set, ([CGood; CAny; CAny; CAny], false));
@@ -93,10 +97,10 @@ Definition G_LF : list (ident * (list cls * bool)) := [
   (RGN._mtxf_copy, ([CGood; CAny], false)); (RGN._mtxf_rotate_xy, ([CGood; CAny], false)); (RGN._mtxf_lookat, ([CGood; CAny; CAny; CAny], false));
   (RGN._guOrtho, ([CGood; CAny; CAny; CAny; CAny; CAny; CAny; CAny], false)); (RGN._guPerspective, ([CGood; CGood; CAny; CAny; CAny; CAny; CAny], false));
   (RGN._obj_is_in_view, ([CTy 24; CAny], false));
-  (* runs while the node's throwMatrix points into gMatStack *)
-  (RGN._geo_set_animation_globals, ([CAt 24 56; CAny], false));
   (* calls the walk back *)
   (RGN._geo_process_master_list, ([CTy 4], false))].
+(* the animation call is proved (anim_leaf) *)
+Definition G_LF : list (ident * (list cls * bool)) := (RGN._geo_set_animation_globals, ([CAt 24 56; CAny], false)) :: G_LF0.
 (* the geo callbacks the layouts of WMotR and its model groups name (tools/draw_census.py), by the type of the node that names them *)
 Definition G_CB : list (Z * ident) := [
   (259, $"geo_camera_fov"); (276, $"geo_camera_main"); (300, $"geo_skybox_main"); (302, $"geo_switch_mario_hand_grab_pos");
@@ -187,13 +191,71 @@ Section KEEP.
   Qed.
 End KEEP.
 
-(* one call of the sibling walk, from the clause (Graph) to rest_cells.  Hlf holds G_LF's contracts, Hcb the geo callbacks' *)
+(* geo_set_animation_globals on an object node.  It runs while the node's throwMatrix points into gMatStack, where
+   FfWorld.ff_LTM fails, so RenderKeep.render_eff and render_keeps_phiw (both from phiw) say nothing there;
+   RenderSet.gsag_footprint asks nothing of the memory. *)
+Section ANIM.
+  Variable lp : Clight.program.
+  Notation ge := (lp_ge lp).
+  Variable m0 : mem.
+  Variable SR : block -> Z -> Prop.
+  Variable JZ : mem -> Prop.
+  Variable ND : block -> ptrofs -> Prop.
+  Hypothesis HG : Graph lp G_WG G_PG G_CB m0 SR ND.
+  Hypothesis Hglob : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b.
+  Hypothesis Hjz : forall m m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ Wr m0 ND b i) m m' -> JZ m -> JZ m'.
+  Hypothesis Hcenv : forall id co, (prog_comp_env graph_node.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+  Hypothesis Hguaf : forall b, Genv.find_symbol ge graph_node._geo_update_animation_frame = Some b ->
+    Genv.find_funct_ptr ge b = Some (Internal graph_node.f_geo_update_animation_frame).
+  Hypothesis Hstv : forall b, Genv.find_symbol ge memory._segmented_to_virtual = Some b ->
+    Genv.find_funct_ptr ge b = Some (Internal memory.f_segmented_to_virtual).
+  Notation Invx := (Inv lp G_WP G_PG [] m0 (JX m0 JZ ND)).
+  Notation RGx := (RG lp G_WP G_WG G_PG m0 SR JZ ND).
+
+  Lemma stores_rg : forall P m m', RenderAnim.stores_by P m m' ->
+    (forall mm b z ch v, P mm b z ch v -> HB lp G_WG m0 b \/ forall i, z <= i < z + size_chunk ch -> NW m0 ND b i) -> Invx m -> RGx m m'.
+  Proof.
+    intros P m m' H Hp. induction H as [ m | m m1 m2 ch b z v Pz St _ IH ]; intros I; [ eapply rg_refl; eassumption || reflexivity | ].
+    assert (R1 : RGx m m1).
+    { destruct (Hp _ _ _ _ _ Pz) as [ A | A ]; [ | eapply nw_store; eassumption ].
+      eapply rg_hb; try eassumption; try reflexivity. eapply Mem.store_unchanged_on; [ exact St | ]. intros i _ N. exact (N A). }
+    eapply rg_trans; [ exact R1 | ]. apply IH. exact (rg_inv _ _ _ _ _ _ _ _ _ _ R1).
+  Qed.
+  Lemma render_wg : forall id, In id RenderAnim.render_gvars -> In id G_WG.
+  Proof.
+    intros id H. assert (K : forallb (fun g => mem_id g G_WG) RenderAnim.render_gvars = true) by (vm_compute; reflexivity).
+    rewrite forallb_forall in K. exact (mem_in _ _ (K _ H)).
+  Qed.
+  Theorem anim_leaf : forall m vs t m' v, Invx m -> Forall2 (clv lp G_WG m0 ND) [CAt 24 56; CAny] vs ->
+    eval_funcall function_entry2 ge m (Internal RGN.f_geo_set_animation_globals) vs t m' v -> RGx m m'.
+  Proof.
+    intros m vs t m' v I A E. inv A. match goal with X : Forall2 _ [CAny] _ |- _ => inv X end. match goal with X : Forall2 _ [] _ |- _ => inv X end.
+    match goal with X : clv _ _ _ _ (CAt _ _) _ |- _ => destruct X as (b & o & -> & N & T) end.
+    apply (RenderSet.gsag_footprint ge Hcenv Hguaf Hstv) in E. refine (stores_rg _ _ _ E _ I).
+    intros mm b' z ch w [ [ (-> & C) | (id & In1 & Sy & _) ] _ ].
+    - right. intros i Hi. right. exists o, 24, 64, 8. assert (F : In (24, 64, 8) NWT) by (left; reflexivity).
+      split; [ exact N | split; [ exact T | split; [ exact F | ] ] ]. pose proof (g_fit _ _ _ _ _ _ _ HG _ _ _ _ _ N T F) as Ft.
+      rewrite !add_at in C. cbn [Z.add Pos.add Pos.succ] in C. fold (at_ o 64) (at_ o 66) (at_ o 68) in C.
+      rewrite (at_fit o 64 2), (at_fit o 66 2), (at_fit o 68 4) in C by lia.
+      destruct C as [ (-> & ->) | [ (-> & ->) | (-> & ->) ] ]; cbn [size_chunk] in Hi; lia.
+    - left. left. exists id. split; [ exact (render_wg _ In1) | exact Sy ].
+  Qed.
+End ANIM.
+
+(* one call of the sibling walk, from the clause (Graph) to rest_cells.  Hlf holds G_LF0's contracts, Hcb the geo callbacks' *)
 Theorem scene_call : forall lp bm m0 m m' SR JZ ND b fd v t res,
   (forall id co, (prog_comp_env RGN.prog) ! id = Some co -> (genv_cenv (lp_ge lp)) ! id = Some co) ->
   (forall id r, In (id, r) G_GT -> exists b, Genv.find_symbol (lp_ge lp) id = Some b /\ Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some (Internal (g_f r))) ->
+  (forall id co, (prog_comp_env graph_node.prog) ! id = Some co -> (genv_cenv (lp_ge lp)) ! id = Some co) ->
+  (forall b, Genv.find_symbol (lp_ge lp) graph_node._geo_update_animation_frame = Some b ->
+    Genv.find_funct_ptr (lp_ge lp) b = Some (Internal graph_node.f_geo_update_animation_frame)) ->
+  (forall b, Genv.find_symbol (lp_ge lp) memory._segmented_to_virtual = Some b ->
+    Genv.find_funct_ptr (lp_ge lp) b = Some (Internal memory.f_segmented_to_virtual)) ->
+  (forall b, Genv.find_symbol (lp_ge lp) RGN._geo_set_animation_globals = Some b ->
+    Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some (Internal RGN.f_geo_set_animation_globals)) ->
   Graph lp G_WG G_PG G_CB m0 SR ND -> SOff lp bm m0 m SR ND ->
   (forall m m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ Wr m0 ND b i) m m' -> JZ m -> JZ m') ->
-  (forall fid cs g b fd m vs t m' v, In (fid, (cs, g)) G_LF -> Genv.find_symbol (lp_ge lp) fid = Some b ->
+  (forall fid cs g b fd m vs t m' v, In (fid, (cs, g)) G_LF0 -> Genv.find_symbol (lp_ge lp) fid = Some b ->
     Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd -> Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m -> Forall2 (clv lp G_WG m0 ND) cs vs ->
     eval_funcall function_entry2 (lp_ge lp) m fd vs t m' v -> RG lp G_WP G_WG G_PG m0 SR JZ ND m m' /\ (g = true -> HPv lp G_WG m0 v)) ->
   (forall z id b fd m nb no c mt t m' v, In (z, id) G_CB -> Genv.find_symbol (lp_ge lp) id = Some b ->
@@ -204,7 +266,13 @@ Theorem scene_call : forall lp bm m0 m m' SR JZ ND b fd v t res,
   NDv ND v -> Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m -> eval_funcall function_entry2 (lp_ge lp) m fd [v] t m' res ->
   RG lp G_WP G_WG G_PG m0 SR JZ ND m m' /\ rest_cells11 lp bm m m'.
 Proof.
-  intros lp bm m0 m m' SR JZ ND b fd v t res Hcs Hres HG HO Hz Hlf Hcb S F N I E.
+  intros lp bm m0 m m' SR JZ ND b fd v t res Hcs Hres Hg1 Hg2 Hg3 Hg4 HG HO Hz Hlf0 Hcb S F N I E.
+  assert (Hlf : forall fid cs g b fd m vs t m' v, In (fid, (cs, g)) G_LF -> Genv.find_symbol (lp_ge lp) fid = Some b ->
+    Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd -> Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m -> Forall2 (clv lp G_WG m0 ND) cs vs ->
+    eval_funcall function_entry2 (lp_ge lp) m fd vs t m' v -> RG lp G_WP G_WG G_PG m0 SR JZ ND m m' /\ (g = true -> HPv lp G_WG m0 v)).
+  { intros fid cs g b1 fd1 m1 vs t1 m2 v1 [ Q | Q ]; [ injection Q as <- <- <- | exact (Hlf0 _ _ _ _ _ _ _ _ _ _ Q) ].
+    intros S1 F1 I1 A1 E1. rewrite (Hg4 _ S1) in F1. injection F1 as <-. split; [ | discriminate ].
+    exact (anim_leaf lp m0 SR JZ ND HG (s_val _ _ _ _ _ _ HO) Hz Hg1 Hg2 Hg3 _ _ _ _ _ I1 A1 E1). }
   assert (R1 : RG lp G_WP G_WG G_PG m0 SR JZ ND m m').
   { eapply graph_call with (GT := G_GT) (LF := G_LF) (FO := G_FO) (CB := G_CB) (r := g1 RGN.f_geo_process_node_and_siblings); try eassumption; try exact G_chk; try reflexivity.
     - exact (s_val _ _ _ _ _ _ HO).
