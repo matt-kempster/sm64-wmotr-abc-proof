@@ -592,6 +592,126 @@ Section PLACE.
         * intros T' R. apply (tag_eq _ _ _ N') in T'. assert (X' : ext (TY pb o') = 40) by (rewrite T'; reflexivity). rewrite (at_u _ _ 28 N') in * by lia.
           destruct (uq pb no (i - u no) o' (i - u o') i) as (<- & _); [ split; [ exact N | split; lia ] | split; [ exact N' | split; lia ] | ]. congruence.
   Qed.
+  Lemma srp_gl : forall b i g, SRp b i -> sym g b -> existsb (Pos.eqb g) SG_ = false -> False.
+  Proof.
+    intros b i g H S E. assert (Q : forall g', sym g' b -> In g' SG_ -> False).
+    { intros g' S' I. rewrite (Genv.genv_vars_inj _ _ _ S S') in E. enough (existsb (Pos.eqb g') SG_ = true) by congruence. apply existsb_exists. exists g'. split; [ exact I | apply Pos.eqb_refl ]. }
+    destruct H as [ -> | [ (-> & _) | [ X | [ X | X ] ] ] ].
+    - apply (Q _ (y_bc HY)). cbn. tauto.
+    - exact (y_pb HY _ S).
+    - destruct (tx_sym _ _ X) as [ Y | Y ]; apply (Q _ Y); cbn; tauto.
+    - apply (Q _ X). cbn. tauto.
+    - destruct (nc_bk _ _ _ X) as [ -> | [ -> | -> ] ]; [ apply (Q _ (y_bp HY)); cbn; tauto | apply (Q _ (y_bo HY)); cbn; tauto | exact (y_pb HY _ S) ].
+  Qed.
+  Lemma off_g : forall b i g, sym g b -> existsb (Pos.eqb g) [RGN._gDisplayListHeap; ME._sPoolFreeSpace; ME._sPoolListHeadL] = true ->
+    ~ HB lp G_WG m b /\ ~ PB lp G_PG b /\ ~ Lk m ND b i /\ ~ Hd m ND b i /\ ~ Wr m ND b i /\ ~ JPc lp m ND b i /\ ~ EvC lp m ND b i /\ ~ TGc lp G_TG b i /\ b <> bc.
+  Proof.
+    pose proof (y_bc HY) as Sc. pose proof (y_bm HY) as Sm. intros b i g S E. apply existsb_exists in E as (x & I & E). apply Pos.eqb_eq in E. subst x.
+    cbn [In] in I. destruct I as [ <- | [ <- | [ <- | [] ] ] ]; (destruct (ngb _ _ S eq_refl) as (A & B); split; [ exact A | split; [ exact B | repeat split; try kl ] ];
+      [ intros X; destruct (jp_c _ _ X) as [ K | [ -> | K ] ]; kl | intros X; destruct (ev_c _ _ X) as [ K | (K & _) ]; kl | intros X; destruct (tx_sym _ _ X); kl | intros E; subst b; sy ]).
+  Qed.
+  Lemma off_pb : forall i, lo <= i < hi ->
+    ~ HB lp G_WG m pb /\ ~ PB lp G_PG pb /\ ~ Lk m ND pb i /\ ~ Hd m ND pb i /\ ~ Wr m ND pb i /\ ~ JPc lp m ND pb i /\ ~ EvC lp m ND pb i /\ ~ TGc lp G_TG pb i /\ pb <> bc.
+  Proof.
+    pose proof (y_bc HY) as Sc. pose proof (y_bm HY) as Sm. intros i R. destruct ng_pb as (A & B). split; [ exact A | split; [ exact B | repeat split; try kl ] ].
+    - intros X. destruct (jp_c _ _ X) as [ K | [ E | K ] ]; [ kl | rewrite <- E in Sm; nopb | nopb ].
+    - intros X. destruct (ev_c _ _ X) as [ K | (K & _) ]; kl.
+    - intros X. destruct (tx_sym _ _ X); nopb.
+    - intros E. rewrite <- E in Sc. nopb.
+  Qed.
+  (* an allocation that is no node is off the bytes the drawing writes *)
+  Lemma al_off : forall b z n i, Al m b z n -> existsb (Z.eqb n) (map ext TYS) = false -> z <= i < z + n -> ~ SRp b i.
+  Proof.
+    intros b z n i H E R X. destruct (p_ns _ HP _ _ _ H) as (_ & G). destruct X as [ -> | [ (-> & Y) | [ X | [ X | X ] ] ] ].
+    - exact (G _ (y_bc HY)).
+    - destruct (p_fr _ HP _ _ H); lia.
+    - destruct (tx_sym _ _ X) as [ Y | Y ]; exact (G _ Y).
+    - exact (G _ X).
+    - destruct (nc_bk _ _ _ X) as [ -> | [ -> | -> ] ]; [ exact (G _ (y_bp HY)) | exact (G _ (y_bo HY)) | ]. destruct X as (o & k & (N & K & ->) & _).
+      destruct (p_ap _ HP _ N _ _ H) as [ (_ & ->) | Q ]; [ | lia ].
+      enough (Y : existsb (Z.eqb (ext (TY pb o))) (map ext TYS) = true) by congruence. apply existsb_exists. eexists. split; [ exact (in_map ext _ _ (ty_in _ _ N)) | apply Z.eqb_refl ].
+  Qed.
+  Lemma slot_off : forall k a b i, In (a, b) ((276, 288) :: (400, 404) :: HR.slot_cells) -> k * 608 + a <= i < k * 608 + b -> ~ SRp bp i.
+  Proof.
+    pose proof (y_bp HY) as Sp. pose proof (y_bc HY) as Sc. intros k a b i I R X. destruct X as [ E | [ (E & _) | [ X | [ X | (o & kk & (N & K & ->) & C) ] ] ] ].
+    - rewrite <- E in Sc. sy.
+    - exact (bp_pb E).
+    - destruct (tx_sym _ _ X); sy.
+    - sy.
+    - pose proof t_slot_r as T. rewrite forallb_forall in T. specialize (T _ I). cbn [fst snd] in T. apply andb_prop in T as (T1 & T2). apply Z.leb_le in T1, T2.
+      destruct (nd_bp _ N) as (Ty & k0 & K0 & ->). rewrite Ty in *. change (ext 24) with 608 in K. rewrite slot_u in R by exact K0. assert (k0 = k) by lia. subst k0.
+      pose proof t_slot as T. rewrite forallb_forall in T. specialize (T _ I). rewrite forallb_forall in T. specialize (T kk (ks_in 24 kk K)). cbn [fst snd] in T.
+      rewrite C, inr_i in T by lia. discriminate T.
+  Qed.
+  Lemma st_off : SOff lp bm m m (SRt lp bF bL pb lo hi SRp) ND.
+  Proof.
+    pose proof (y_bp HY) as Sp. pose proof (y_rng HY) as R0.
+    (* PoolW apart from a global, and from an allocation *)
+    assert (Pw : forall b i g, sym g b -> existsb (Pos.eqb g) [RGN._gDisplayListHeap; ME._sPoolFreeSpace; ME._sPoolListHeadL] = false -> ~ PoolW lp bF bL pb lo hi b i).
+    { intros b i g S E W. assert (Q : forall g', sym g' b -> In g' [RGN._gDisplayListHeap; ME._sPoolFreeSpace; ME._sPoolListHeadL] -> False).
+      { intros g' S' I. rewrite (Genv.genv_vars_inj _ _ _ S S') in E. match type of E with ?x = false => enough (x = true) by congruence end. apply existsb_exists. exists g'. split; [ exact I | apply Pos.eqb_refl ]. }
+      destruct W as [ [ -> | [ -> | (-> & _) ] ] | W ]; [ apply (Q _ (y_bF HY)); cbn; tauto | apply (Q _ (y_bL HY)); cbn; tauto | exact (y_pb HY _ S) | apply (Q _ W); cbn; tauto ]. }
+    assert (Ao : forall b z n i, Al m b z n -> existsb (Z.eqb n) (map ext TYS) = false -> z <= i < z + n -> ~ SRt lp bF bL pb lo hi SRp b i).
+    { intros b z n i H E R [ X | W ]; [ exact (al_off _ _ _ _ H E R X) | ]. destruct (p_ns _ HP _ _ _ H) as (_ & G).
+      destruct W as [ [ -> | [ -> | (-> & Y) ] ] | W ]; [ exact (G _ (y_bF HY)) | exact (G _ (y_bL HY)) | destruct (p_fr _ HP _ _ H); lia | exact (G _ W) ]. }
+    assert (An : forall b z n, Al m b z n -> Mem.valid_block m b /\ DrawScene.no_static lp b).
+    { intros b z n H. destruct (p_ns _ HP _ _ _ H) as (V & G). split; [ exact V | intros g _; apply G ]. }
+    constructor.
+    - exact (p_gl _ HP).
+    - exact (y_bm HY).
+    - apply Ple_refl.
+    - intros g b z I N S. assert (A1 : existsb (Pos.eqb g) SG_ = false /\ existsb (Pos.eqb g) [RGN._gDisplayListHeap; ME._sPoolFreeSpace; ME._sPoolListHeadL] = false).
+      { assert (T : forallb (fun g => Pos.eqb g object_list_processor._gObjectPool || negb (existsb (Pos.eqb g) SG_) && negb (existsb (Pos.eqb g) [RGN._gDisplayListHeap; ME._sPoolFreeSpace; ME._sPoolListHeadL])) G_kept = true)
+          by (vm_compute; reflexivity).
+        rewrite forallb_forall in T. specialize (T _ I). apply Pos.eqb_neq in N. change OLP._gObjectPool with object_list_processor._gObjectPool in N. rewrite N in T. cbn [orb] in T. apply andb_prop in T as (T1 & T2). apply negb_true_iff in T1, T2. auto. }
+      destruct A1 as (A1 & A2). intros [ X | X ]; [ exact (srp_gl _ _ _ X S A1) | exact (Pw _ _ _ S A2 X) ].
+    - intros pool k a b i S I R [ X | X ]; [ | exact (Pw _ _ _ S eq_refl X) ]. change OLP._gObjectPool with object_list_processor._gObjectPool in S. rewrite Sp in S. injection S as <-. exact (slot_off _ _ _ _ (or_intror I) R X).
+    - intros pool k S. change OLP._gObjectPool with object_list_processor._gObjectPool in S. rewrite Sp in S. injection S as <-.
+      destruct (Z_lt_le_dec k 0) as [ K | K ]; [ right | destruct (Z_lt_le_dec k 240) as [ K' | K' ]; [ left | right ] ].
+      2:{ pose proof (y_slot HY k (conj K K')) as N. pose proof (proj1 (nd_bp _ N)) as T. exists (slp k). split; [ exact N | split; [ rewrite <- T; exact (tag_ _ _ N) | ] ]. unfold O_THR. rewrite (at_u _ _ 80 N) by (rewrite T; vm_compute; intuition congruence). rewrite slot_u by lia. reflexivity. }
+      all: pose proof (y_bc HY) as Sc; intros i R [ X | X ]; [ | exact (Pw _ _ _ Sp eq_refl X) ]; destruct X as [ E | [ (E & _) | [ X | [ X | (o & kk & (N & Kk & ->) & _) ] ] ] ];
+        [ rewrite <- E in Sc; sy | exact (bp_pb E) | destruct (tx_sym _ _ X); sy | sy | destruct (nd_bp _ N) as (Ty & k0 & K0 & ->); rewrite Ty in Kk; change (ext 24) with 608 in Kk; rewrite slot_u in R by exact K0; lia ].
+    - intros bg b o S L. pose proof (al_cam m _ _ _ S L) as H. destruct (An _ _ _ H) as (V & G). split; [ exact V | split; [ exact G | apply (Ao _ _ _ _ H eq_refl); change FF.CAM_SZ with 108; lia ] ].
+    - intros P no so (b1 & S1 & L1) (b2 & S2 & L2). pose proof (al_pool m surface_load._sSurfaceNodePool 56000 _ _ _ ltac:(cbn; tauto) S1 L1) as H1. pose proof (al_pool m surface_load._sSurfacePool 110400 _ _ _ ltac:(cbn; tauto) S2 L2) as H2.
+      destruct (An _ _ _ H1) as (V & G). split; [ exact V | split; [ exact G | ] ]. intros ch z i [ Q | Q ] R; change OW.NP_SPAN with 56000 in Q; change OW.SP_SPAN with 110400 in Q; [ apply (Ao _ _ _ _ H1 eq_refl) | apply (Ao _ _ _ _ H2 eq_refl) ]; lia.
+  Qed.
+
+  Theorem place_start_ : DrawStart lp bm bF bL bR bc pb lo hi SRp ND m.
+  Proof.
+    pose proof (y_rng HY) as R0. pose proof (y_bc HY) as Sc. constructor.
+    - exact st_graph.
+    - exact st_lists.
+    - exact st_ev.
+    - exact st_node.
+    - intros g z b I S. assert (X : sym RGN._gCurGraphNodeObject b \/ sym RGN._gCurGraphNodeHeldObject b) by (destruct I as [ E | [ E | [] ] ]; injection E as <- <-; auto).
+      split; [ intros i Hi; right; right; left; exists g, z; auto | split; [ | intros ->; exact (y_pb HY _ S) ] ].
+      intros o N. assert (K : NC (fun _ _ => true) b (u o)) by (exists o, 0; pose proof (ext20 _ _ N); split; [ split; [ exact N | split; lia ] | reflexivity ]). destruct X; gl.
+    - split.
+      + intros b o v N T L. apply (tag_eq _ _ _ N) in T. assert (b = pb) by (apply (nd_st _ _ N); rewrite T; discriminate). subst b.
+        rewrite (at_u _ _ 28 N) in L by (rewrite T; vm_compute; intuition congruence). exact (slot_nd _ (c_objn _ HC _ _ N T L)).
+      + intros b o z i N I T L. apply (tag_eq _ _ _ N) in T. subst z. assert (b = pb) by (apply (nd_st _ _ N); intros E; rewrite E in I; vm_compute in I; intuition discriminate). subst b.
+        rewrite (at_u _ _ 2 N) in L by (pose proof (ext20 _ _ N); lia). exact (c_lay _ HC _ _ N I L).
+    - split; [ | exact (g_env _ HG) ]. intros nb no E. destruct (ev_pb _ _ E) as (-> & N & T & f & S & L). exact (c_env _ HC _ _ N T S L).
+    - intros g z b v I S L. destruct I as [ E | [ E | [] ] ]; injection E as <- <-; [ exact (slot_nd _ (g_obj _ HG _ _ S L)) | ].
+      destruct (g_hobj _ HG _ _ S L) as [ -> | (o & -> & N & T) ]; [ left; reflexivity | right; exists pb, o; split; [ reflexivity | split; [ exact N | rewrite <- T; exact (tag_ _ _ N) ] ] ].
+    - exact (g_cur _ HG).
+    - exact (g_pg _ HG).
+    - exact (g_dbg _ HG).
+    - split; [ exact (y_bF HY) | split; [ exact (y_bL HY) | exact (y_bR HY) ] ].
+    - exact R0.
+    - exact (v_mp _ HV).
+    - intros g _. apply (y_pb HY).
+    - intros b i [ [ -> | [ -> | (-> & R) ] ] | S ]; [ exact (off_g _ _ _ (y_bF HY) eq_refl) | exact (off_g _ _ _ (y_bL HY) eq_refl) | apply off_pb; lia | exact (off_g _ _ _ S eq_refl) ].
+    - intros b i [ (-> & R) | (g & I & S & _) ].
+      + destruct ng_pb as (A & B). split; [ exact A | split; [ exact B | ] ]. intros X. destruct X as [ E | [ (_ & Y) | [ X | [ X | X ] ] ] ]; [ rewrite <- E in Sc; nopb | lia | destruct (tx_sym _ _ X); nopb | nopb | fr ].
+      + cbn [PKg In] in I. destruct I as [ <- | [ <- | [ <- | [ <- | [] ] ] ] ]; (destruct (ngb _ _ S eq_refl) as (A & B); split; [ exact A | split; [ exact B | intros X; exact (srp_gl _ _ _ X S eq_refl) ] ]).
+    - exact st_off.
+    - intros pool k i S R X. pose proof (y_bp HY) as so_pool. rewrite so_pool in S. injection S as <-. destruct X as [ X | X ]; [ exact (slot_off k 276 288 i (or_introl eq_refl) R X) | ].
+      destruct X as [ [ E | [ E | (E & _) ] ] | X ]; [ pose proof (y_bF HY) as Q; rewrite <- E in Q; sy | pose proof (y_bL HY) as Q; rewrite <- E in Q; sy | exact (bp_pb E) | sy ].
+  Qed.
   End VAL.
   End AT.
+
+  Theorem place_start : forall m, Pla m -> Val m -> DrawStart lp bm bF bL bR bc pb lo hi SRp ND m.
+  Proof. intros m HP HV. exact (place_start_ m HP HV). Qed.
 End PLACE.
