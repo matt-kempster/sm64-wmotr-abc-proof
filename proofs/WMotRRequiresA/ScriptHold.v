@@ -800,14 +800,19 @@ Lemma vo_vp : forall m st, BX.Vo lp pool oo m st -> Mem.valid_block m pool.
 Proof.
   intros m st ((b & _ & L) & _). destruct (Mem.load_valid_access _ _ _ _ _ L) as (P & _). apply (Mem.perm_valid_block m pool (oo + 460) Cur Readable). apply P. change BX.OW.O_CMD with 460. cbn [size_chunk]. lia.
 Qed.
+Definition carries (CQ : mem -> Prop) : Prop :=
+  (forall m m', fr QR m m' -> CQ m -> CQ m') /\
+  (forall st w m fid o bfn fd t m1 vr, In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
+  nth_error (words S0) (v_i st + 1) = Some (Init_addrof fid o) -> Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
+  eval_funcall function_entry2 G m fd [] t m1 vr -> CST m -> CQ m -> CQ m1) /\
+  (forall st w m t m' vr, In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> Z.shiftr w 24 = 28 -> VM m st ->
+  eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_spawn_child) [] t m' vr -> CST m -> CQ m -> CQ m').
 Section CARRY.
 Variable CQ : mem -> Prop.
-Hypothesis Qfr : forall m m', fr QR m m' -> CQ m -> CQ m'.
-Hypothesis Qnat : forall st w m fid o bfn fd t m1 vr, In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
-  nth_error (words S0) (v_i st + 1) = Some (Init_addrof fid o) -> Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
-  eval_funcall function_entry2 G m fd [] t m1 vr -> CST m -> CQ m -> CQ m1.
-Hypothesis Qch : forall st w m t m' vr, In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> Z.shiftr w 24 = 28 -> VM m st ->
-  eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_spawn_child) [] t m' vr -> CST m -> CQ m -> CQ m'.
+Hypothesis Qca : carries CQ.
+Notation Qfr := (proj1 Qca).
+Notation Qnat := (proj1 (proj2 Qca)).
+Notation Qch := (proj2 (proj2 Qca)).
 Hypothesis CQ0 : CQ m0.
 Definition CSQ (m : mem) : Prop := CST m /\ CQ m.
 Definition QP (m : mem) : Prop := Qp m /\ CQ m.
@@ -1129,9 +1134,11 @@ Proof.
   right; right; right; left. exists id. split; [ right; apply in_or_app; right; exact I | exact S ].
 Qed.
 End CARRY.
+Lemma carries_t : carries (fun _ => True).
+Proof. split; [ | split ]; intros; exact I. Qed.
 Theorem script_run : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> exists m3, ITx m3 /\ TAIL m3 m'.
 Proof.
-  intros t m' vr Ev. destruct (script_runq (fun _ => True) (fun _ _ _ _ => I) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => I) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ => I) I t m' vr Ev) as (m3 & A & B & _). exact (ex_intro _ m3 (conj A B)).
+  intros t m' vr Ev. destruct (script_runq (fun _ => True) carries_t I t m' vr Ev) as (m3 & A & B & _). exact (ex_intro _ m3 (conj A B)).
 Qed.
 Variables bnp bm : block.
 Hypothesis Snp : Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp.
@@ -1154,10 +1161,13 @@ Proof.
   - intros w. exact (view_same lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 m0 Vr Vc Vm Vk NL NB m' w K S).
 Qed.
 (* every script but the pole; for the pole a push may have changed the base: PoleHold *)
-Theorem script_hold : pol S0 = false -> forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
-  LP.holdp G m' /\ HK m0 m' /\ LK m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v) /\ same_scr pool k0 m0 m' /\ LSR m0 m' /\ GX m'.
+Theorem script_holdq : pol S0 = false -> forall CQ, carries CQ -> CQ m0 -> forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
+  CQ m' /\ LP.holdp G m' /\ HK m0 m' /\ LK m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v) /\ same_scr pool k0 m0 m' /\ LSR m0 m' /\ GX m'.
 Proof.
-  intros Np t m' vr Ev. destruct (script_run t m' vr Ev) as (m3 & [C | (X & _)] & T); [ exact (hold_end m' (core_tail m3 m' C T)) | ].
+  intros Np CQ Qca Q0 t m' vr Ev H0. destruct (script_runq CQ Qca Q0 t m' vr Ev) as (m3 & [C | (X & _)] & T & Q); [ exact (conj Q (hold_end m' (core_tail m3 m' C T) H0)) | ].
   rewrite Np in X. discriminate X.
 Qed.
+Theorem script_hold : pol S0 = false -> forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
+  LP.holdp G m' /\ HK m0 m' /\ LK m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v) /\ same_scr pool k0 m0 m' /\ LSR m0 m' /\ GX m'.
+Proof. intros Np t m' vr Ev H0. exact (proj2 (script_holdq Np _ carries_t I t m' vr Ev H0)). Qed.
 End SCR.
