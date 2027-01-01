@@ -1,7 +1,7 @@
 (* ======================================================================= *)
 (* DrawHud.v (unwired: waits for the drawing calls in the frame,             *)
 (* docs/drawing-plan.md) -- DrawWalk's table for the HUD, the text glyphs,   *)
-(* the frame ends, the matrix calls (Tg) and the shadows (Tsh).              *)
+(* the frame ends, the matrix calls (Tg), the shadows (Tsh) and the screen transitions (Ttr). *)
 (* ======================================================================= *)
 From Coq Require Import String ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
@@ -9,7 +9,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require hud print ingame_menu game_init memory.
 From SM64.Generated Require libultra_guMtxF2L libultra_guNormalize libultra_guOrthoF libultra_guRotateF libultra_guScaleF libultra_guTranslateF
   libultra_sinf libultra_cosf libultra_osViSwapBuffer.
-From SM64.Generated Require shadow surface_collision math_util geo_misc.
+From SM64.Generated Require shadow surface_collision math_util geo_misc screen_transition.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk.
 Import ListNotations.
@@ -25,7 +25,7 @@ Definition WG : list ident := [
   game_init._gMainReceivedMesg; game_init._gGameVblankQueue; game_init._gGfxVblankQueue;
   shadow._gShadowAboveWaterOrLava; shadow._gMarioOnIceOrCarpet; shadow._sMarioOnFlyingCarpet; shadow._sSurfaceTypeBelowShadow;
   surface_collision._gNumCalls; surface_collision._gNumFindFloorMisses; surface_collision._gFindFloorIncludeSurfaceIntangible;
-  surface_collision._sFloorGeo] ++ XG.
+  surface_collision._sFloorGeo; screen_transition._sTransitionColorFadeCount; screen_transition._sTransitionTextureFadeCount] ++ XG.
 Definition PG : list ident := [game_init._gDisplayListHead; game_init._gGfxPoolEnd; game_init._gGfxPool; game_init._gGfxSPTask].
 Definition NG : list ident := [game_init._gGoddardVblankCallback].
 Definition STR : list ident := [hud.___stringlit_1; hud.___stringlit_2; hud.___stringlit_3; hud.___stringlit_4; hud.___stringlit_5;
@@ -98,6 +98,23 @@ Definition Tsh : tab := [
   (math_util._atan2_lookup, r0 math_util.f_atan2_lookup);
   (geo_misc._make_vertex, rp geo_misc.f_make_vertex [geo_misc._vtx] false []);
   (geo_misc._round_float, r0 geo_misc.f_round_float)].
+(* the screen transitions: entry render_screen_transition *)
+Definition Ttr : tab := [
+  (screen_transition._set_and_reset_transition_fade_timer, r0 screen_transition.f_set_and_reset_transition_fade_timer);
+  (screen_transition._set_transition_color_fade_alpha, r0 screen_transition.f_set_transition_color_fade_alpha);
+  (screen_transition._vertex_transition_color, rp screen_transition.f_vertex_transition_color [] true []);
+  (screen_transition._dl_transition_color, r0 screen_transition.f_dl_transition_color);
+  (screen_transition._render_fade_transition_from_color, r0 screen_transition.f_render_fade_transition_from_color);
+  (screen_transition._render_fade_transition_into_color, r0 screen_transition.f_render_fade_transition_into_color);
+  (screen_transition._calc_tex_transition_radius, r0 screen_transition.f_calc_tex_transition_radius);
+  (screen_transition._calc_tex_transition_time, r0 screen_transition.f_calc_tex_transition_time);
+  (screen_transition._convert_tex_transition_angle_to_pos, r0 screen_transition.f_convert_tex_transition_angle_to_pos);
+  (screen_transition._center_tex_transition_x, r0 screen_transition.f_center_tex_transition_x);
+  (screen_transition._center_tex_transition_y, r0 screen_transition.f_center_tex_transition_y);
+  (screen_transition._make_tex_transition_vertex, rp screen_transition.f_make_tex_transition_vertex [screen_transition._verts] false []);
+  (screen_transition._load_tex_transition_vertex, rp screen_transition.f_load_tex_transition_vertex [screen_transition._verts] false []);
+  (screen_transition._render_textured_transition, r0 screen_transition.f_render_textured_transition);
+  (screen_transition._render_screen_transition, r0 screen_transition.f_render_screen_transition)].
 Definition T : tab := [
   (hud._animate_power_meter_deemphasizing, r0 hud.f_animate_power_meter_deemphasizing);
   (hud._animate_power_meter_emphasized, r0 hud.f_animate_power_meter_emphasized);
@@ -137,7 +154,7 @@ Definition T : tab := [
   (ingame_menu._create_dl_ortho_matrix, r0 ingame_menu.f_create_dl_ortho_matrix);
   (ingame_menu._create_dl_rotation_matrix, r0 ingame_menu.f_create_dl_rotation_matrix);
   (ingame_menu._create_dl_translation_matrix, r0 ingame_menu.f_create_dl_translation_matrix);
-  (ingame_menu._render_hud_cannon_reticle, r0 ingame_menu.f_render_hud_cannon_reticle)] ++ Tg ++ Tsh.
+  (ingame_menu._render_hud_cannon_reticle, r0 ingame_menu.f_render_hud_cannon_reticle)] ++ Tg ++ Tsh ++ Ttr.
 Lemma T_bad : tab_bad WG PG NG (HP ++ SP) T = [].
 Proof. vm_compute. reflexivity. Qed.
 Lemma T_chk : tab_chk WG PG NG (HP ++ SP) T = true.
