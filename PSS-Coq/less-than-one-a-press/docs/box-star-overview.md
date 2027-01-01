@@ -2,7 +2,7 @@
 
 ## Joining on 1033
 
-**[An earlier rebound gets the price down to +271.25](t11-further.md)** A bounce on floor 1417 leaves 25 movements to reach the low ground-pound region in freefall. The calculation passes for all 66,177 positions in the specified patch at yaw −13863, including a check with the archived camera projection. We still need controller access. The global minimum remains open.
+**[An earlier rebound gets the price down to +270.875](t11-further.md)** A bounce on floor 1417 leaves 25 movements to reach the low ground-pound region in freefall. The full horizontal radius test passes for all 66,177 positions in the specified patch at yaw −13863, including a check with the archived camera projection. Another schedule reaches the narrower inner cuboid at +271. We still need controller access. The global minimum remains open.
 
 **[Flight checks for all 571 surviving takeoff groups](t11-census.md)** At the previous +284 threshold, none reaches the target directly in the calculation. Five of the 27 original groups and 15 of the 544 additional groups leave a two-flight overlap. The second flight pools intermediate departures. These are conditional geometry results. A cheaper finish can reopen groups.
 

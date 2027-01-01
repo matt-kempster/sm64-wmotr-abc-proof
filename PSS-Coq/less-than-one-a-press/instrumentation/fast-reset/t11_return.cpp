@@ -43,13 +43,14 @@ struct Run{
     float vy=0;
     int b=0,quarter=0,ff=0;
     M bounce{};
-    bool step(int i,int d){
+    int atFreefall=0;
+    template<class Obs=Quiet> bool step(int i,int d,Obs& obs=nq){
         auto& [x,y,z,s,a,f]=m;
-        wall(x,y+60,z,50,0);wall(x,y+30,z,24,0);
+        wall(x,y+60,z,50,0,obs);wall(x,y+30,z,24,0,obs);
         float h;
         f=floorAt(x,y,z,h);
         if(!f||(y<=h&&!(b&&i==b+1))||y+160>=ceiling(x,z,h))return false;
-        if(!ff&&i>30&&y-h>500)ff=i;
+        if(!ff&&i>30&&y-h>500){ff=i;atFreefall=f;}
         s-=.35f;s+=1.5f*cs(d);s-=1.f;
         if(!ff)a=s16(int(a+512.f*sn(d)));
         float side=ff?10*sn(d):0;
@@ -57,7 +58,7 @@ struct Run{
         float dz=.25f*(s*cs(a)+side*cs(a+16384));
         for(int q=1;q<=4;q++){
             x+=dx;z+=dz;y+=.25f*vy;
-            int u=wall(x,y+150,z,50,q),l=wall(x,y+30,z,50,q);
+            int u=wall(x,y+150,z,50,q,obs),l=wall(x,y+30,z,50,q,obs);
             f=floorAt(x,y,z,h);
             if(!f||max(y,h)+160>=ceiling(x,z,h))return false;
             if(y<=h){
@@ -135,9 +136,11 @@ bool link(const Plan& p,Link& l) {
        abs(l.depart.z-z3-lip.y*v.vz*.25f)<=.002f&&l.depart.y==lip.floor(x3,z3);
 }
 bool low(float y){return y>=-4424&&y< -4370;}
-bool hit(Run r){
+bool hit(Run r,bool disk=false){
     auto [x,y,z,s,a,f]=r.m;
-    if(!r.ff||!low(y)||abs(x+6385)>halfWidth||abs(z-5770)>halfWidth)return false;
+    float dx=x+6385,dz=z-5770;
+    if(!r.ff||!low(y))return false;
+    if(disk?sqrtf(dx*dx+dz*dz)>=117:abs(dx)>halfWidth||abs(dz)>halfWidth)return false;
     // Same early interaction clock as box_star.cpp. Account for
     // the underside of the box while its collision is still loaded.
     int first=0;

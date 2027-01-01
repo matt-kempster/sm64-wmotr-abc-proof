@@ -1,6 +1,6 @@
 # Reopening the 1033 approaches at lower speed
 
-**[Later calculation](t11-further.md)** Two earlier rebounds on 1410 and 1417 lower the incoming speed to +275 and +271.25 respectively.
+**[Later calculation](t11-further.md)** Earlier rebounds on 1410 and 1417 lower the incoming speed to +271 inside the inner cuboid and +270.875 using the full pickup disk.
 
 **The cheapest example in this grid arrives at +284.** It passes the static finish checks on the same small [1033 patch](t11-middle.md) at yaw −13863. We still need a controller history to deliver that landing. The [subsequent flight and impact checks](t11-census.md) cover all 571 groups that survived this first takeoff screen.
 
