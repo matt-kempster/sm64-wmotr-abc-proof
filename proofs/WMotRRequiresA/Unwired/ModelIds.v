@@ -1,9 +1,18 @@
-(* ModelIds.v (unwired) *)
+(* ModelIds.v (unwired: for the drawing walk, docs/drawing-plan.md section 7) -- every model id a frame of play can hand to a  *)
+(* spawn or a set_model is one the main script or WMotR's three groups load, so gLoadedGraphNodes[id] is NULL or a live node.   *)
+(*   RUN        every function a frame can run without A: the script machine, the scripts a slot can run, Mario's turn with     *)
+(*              the handlers of NoAActions.R_noA_list                                                                          *)
+(*   sites_ok   in RUN a model id is a constant of LOADED, or a parameter handed on by a function of POS, but at the 8 sites    *)
+(*              of EXC; the functions of POS are called by name only (pos_called)                                              *)
+(*   scripts_ok, tables_ok   what the 8 read: a script's words, and the `model' fields of five tables' structs, never stored    *)
+(*   writers    who stores sharedChild, children, prevObj and a graph node's fields in RUN                                     *)
+(* LOADED is read off levels/scripts.c, which is not generated.  No level reloads an id of the main script, so an entry there   *)
+(* never names a later level's freed pool.                                                                                     *)
 From Coq Require Import ZArith Lia List Bool String.
 From compcert Require Import Coqlib Maps Integers Values AST Ctypes Clight Clightdefs.
 From SM64.Generated Require object_list_processor behavior_data behavior_actions behavior_script spawn_object mario object_helpers graph_node.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit.
-From SM64.Proofs.WMotRRequiresA Require ObjTable ObjWorld ObjCensus ObjLists ParticleBits BhvVM BehaviorScripts.
+From SM64.Proofs.WMotRRequiresA Require ObjTable ObjWorld ObjCensus ObjLists ParticleBits BhvVM BehaviorScripts DryProbe.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module PB := ParticleBits.
@@ -19,23 +28,90 @@ Definition POS : list (ident * nat) := map (fun p => (ident_of_string (fst p), s
   ("obj_spawn_loot_coins", 5); ("spawn_particle", 1); ("spawn_triangle_break_particles", 1)]%string%nat.
 Fixpoint strip (e : expr) : expr := match e with Ecast a _ => strip a | _ => e end.
 Definition sharedch (e : expr) : bool := match e with Efield _ f _ => Pos.eqb f graph_node._sharedChild | _ => false end.
-Definition site (s : statement) : list (ident * expr) := match s with
-  | Scall _ (Evar g _) l => flat_map (fun p => if Pos.eqb (fst p) g then match nth_error l (snd p) with Some a => [(g, strip a)] | None => [] end else []) POS
-  | Sassign l r => if sharedch l then [(graph_node._sharedChild, strip r)] else []
-  | _ => [] end.
-Definition sites : list (ident * (ident * expr)) := flat_map (fun x : ident * function => map (fun q => (fst x, q)) (flat_map site (PB.subs (fn_body (snd x))))) PB.funs.
-Definition okc (e : expr) : bool := match PB.kval e with Some z => loadedb z | None => false end.
-Definition inot (f : ident) : bool := existsb (fun x => Pos.eqb f (fst (fst x))) ObjTable.otab.
 Definition nam := Ctypesdefs.string_of_ident.
-(* stores by field name *)
-Definition fld (l : list ident) (s : statement) : bool := match s with Sassign (Efield _ f _) _ => PB.fmem f l | _ => false end.
-Definition live1 (l : list ident) := map (fun f => (inot f, nam f)) l.
 Definition ids1 (l : list string) : list ident := map ident_of_string l.
-Fixpoint rootv (e : expr) : option ident := match e with Evar g _ => Some g | Efield a _ _ => rootv a | Ederef a _ => rootv a | Ebinop _ a _ _ => rootv a | _ => None end.
-Definition stg (l : list ident) (s : statement) : bool := match s with Sassign a _ => match rootv a with Some g => PB.fmem g l | None => false end | _ => false end.
-Definition useg (l : list ident) (s : statement) : bool := existsb (fun e => existsb (fun g => PB.uses g e) l) (PB.st_es s).
-Definition rawst (s : statement) : bool := match s with Sassign (Ederef (Ebinop _ (Etempvar _ _) _ _) _) _ | Sassign (Ederef (Etempvar _ _) _) _ => true | _ => false end.
-Eval vm_compute in ("CH"%string, live1 (PB.names (fld (ids1 ["children"]%string)))).
-Eval vm_compute in ("STG"%string, map (fun g => (g, live1 (PB.names (stg [ident_of_string g])))) ["gEnvFxMode"; "gLoadedGraphNodes"; "D_8033A160"; "gMarioObject"]%string).
-Eval vm_compute in ("USE"%string, map (fun g => (g, live1 (PB.names (useg [ident_of_string g])))) ["gEnvFxMode"; "gLoadedGraphNodes"; "D_8033A160"]%string).
-Eval vm_compute in ("RAW"%string, map nam (filter inot (PB.names rawst))).
+(* ---- what runs in a frame of play: the script machine, every script a slot can run, and Mario's turn with the handlers of the actions reachable without A ---- *)
+Definition STOP : PTree.t unit := fold_right (fun x t => PTree.set x tt t) (PTree.empty _) DryProbe.DISP.
+Definition RUN : list ident := Eval vm_compute in map fst (PTree.elements (BehaviorScripts.close 1000000
+  (ids1 ["cur_obj_update"; "update_objects"]%string ++ BehaviorScripts.reached_bhvs ++ DryProbe.HS ++ DryProbe.ORD ++ DryProbe.EMA) STOP)).
+Definition inr (f : ident) : bool := PB.fmem f RUN.
+
+(* ---- the sites: a constant id, a parameter handed on, or a table read (EXC, section below) ---- *)
+Definition defs (t : ident) (b : statement) : list expr := flat_map (fun s => match s with Sset x e => if Pos.eqb x t then [strip e] else [] | Scall (Some x) _ _ => if Pos.eqb x t then [Evar x Tvoid] else [] | Sbuiltin (Some x) _ _ _ => if Pos.eqb x t then [Evar x Tvoid] else [] | _ => [] end) (PB.subs b).
+(* the only value the temporary can have: its one definition, or, never set, the parameter it is *)
+Inductive org := OC (z : Z) | OP (n : nat) | OE (x : option expr).
+Fixpoint pidx (x : ident) (l : list (ident * type)) (n : nat) : option nat := match l with [] => None | (y, _) :: r => if Pos.eqb x y then Some n else pidx x r (S n) end.
+Definition ksgn (e : expr) : option Z := match e with Eunop Oneg (Econst_int n _) _ => Some (- Int.signed n) | _ => PB.kval e end.
+Definition orig (f : function) (e : expr) : org := match ksgn (strip e) with Some z => OC z | None =>
+  match strip e with
+  | Etempvar t _ => match defs t (fn_body f), pidx t (fn_params f) 0 with
+      | [], Some n => OP n
+      | [d], None => match ksgn d with Some z => OC z | None => OE (Some d) end
+      | _, _ => OE None end
+  | x => OE (Some x) end end.
+Definition at_pos (f : ident) (n : nat) : bool := existsb (fun p => Pos.eqb (fst p) f && Nat.eqb (snd p) n) POS.
+Definition mok (fd : ident * function) (e : expr) : bool := match orig (snd fd) e with OC z => loadedb z | OP n => at_pos (fst fd) n | OE _ => false end.
+(* gLoadedGraphNodes[e], e a model id *)
+Definition LGN : ident := ident_of_string "gLoadedGraphNodes".
+Definition rootis (f : function) (a : expr) : bool := match strip a with Evar g _ => Pos.eqb g LGN | Etempvar t _ => match defs t (fn_body f), pidx t (fn_params f) 0 with [Evar g _], None => Pos.eqb g LGN | _, _ => false end | _ => false end.
+Definition ent (fd : ident * function) (e : expr) : bool := match e with Ederef (Ebinop Oadd a i _) _ => rootis (snd fd) a && mok fd i | _ => false end.
+Definition entry (fd : ident * function) (e : expr) : bool := ent fd (strip e) || match orig (snd fd) e with OE (Some d) => ent fd d | _ => false end.
+Definition scl (fd : ident * function) (s : statement) : list (ident * bool) := match s with
+  | Scall _ (Evar g _) l => if Pos.eqb g (ident_of_string "geo_obj_init") then [(g, match nth_error l 1 with Some a => entry fd a | None => false end)] else
+      flat_map (fun p => if Pos.eqb (fst p) g then [(g, match nth_error l (snd p) with Some a => mok fd a | None => false end)] else []) POS
+  | Sassign l r => if sharedch l then [(graph_node._sharedChild, entry fd r || (Pos.eqb (fst fd) (ident_of_string "geo_obj_init") && match orig (snd fd) r with OP 1%nat => true | _ => false end))] else []
+  | _ => [] end.
+Definition csites : list (ident * (ident * bool)) := flat_map (fun fd => if inr (fst fd) then map (fun q => (fst fd, q)) (flat_map (scl fd) (PB.subs (fn_body (snd fd)))) else []) PB.funs.
+Definition EXC : list string := ["exclamation_box_spawn_contents"; "bhv_mario_update"; "spawn_water_droplet"; "cur_obj_spawn_particles"; "bhv_cmd_set_model"; "bhv_cmd_spawn_child"; "bhv_cmd_spawn_obj"; "bhv_cmd_spawn_child_with_param"]%string.
+Lemma sites_ok : (List.length csites, map (fun x => nam (fst x)) (filter (fun x => negb (snd (snd x))) csites)) = (82%nat, EXC).
+Proof. vm_compute. reflexivity. Qed.
+(* a function of POS or geo_obj_init is only called, by name *)
+Definition tkn : list ident := ident_of_string "geo_obj_init" :: map fst POS.
+Definition nocall (s : statement) : list expr := match s with Scall _ (Evar _ _) l => l | _ => PB.st_es s end.
+Lemma pos_called : PB.names (fun s => existsb (fun e => existsb (fun g => PB.uses g e) tkn) (nocall s)) = [].
+Proof. vm_compute. reflexivity. Qed.
+Definition vars : list (ident * globvar type) := flat_map (fun p : Clight.program => flat_map (fun d : ident * globdef Clight.fundef type => match d with (id, Gvar v) => [(id, v)] | _ => [] end) (prog_defs p)) ObjTable.lprogs.
+Lemma pos_tables : filter (fun d => existsb (fun x => match x with Init_addrof g _ => PB.fmem g tkn | _ => false end) (gvar_init (snd d))) vars = [].
+Proof. vm_compute. reflexivity. Qed.
+
+(* ---- what the 8 read ---- *)
+(* the script words that name a model: 0x1B (its low half), 0x1C, 0x29, 0x2C (the next word); every word is tried as a command *)
+Fixpoint smod (l : list init_data) : list Z := match l with
+  | Init_int32 w :: r => let op := Int.unsigned (Int.shru w (Int.repr 24)) in
+     (if op =? 27 then [Int.signed (Int.sign_ext 16 w)] else if (op =? 28) || (op =? 44) || (op =? 41) then match r with Init_int32 z :: _ => [Int.unsigned z] | _ => [-5] end else []) ++ smod r
+  | _ :: r => smod r | [] => [] end.
+Lemma scripts_ok : forallb (fun x => forallb loadedb (smod (BhvVM.words x))) BehaviorScripts.reached_bhvs = true.
+Proof. vm_compute. reflexivity. Qed.
+Definition MODEL : ident := ident_of_string "model".
+(* the structs the four functions read `model' from *)
+Definition mstructs : list ident := nodup Pos.eq_dec (flat_map (fun fd : ident * function => if PB.fmem (fst fd) (ids1 (firstn 4 EXC)) then flat_map (fun s => flat_map (fun e => match e with Efield a f _ =>
+  if Pos.eqb f MODEL then match typeof a with Tstruct x _ => [x] | _ => [] end else [] | _ => [] end) (PB.st_es s)) (PB.subs (fn_body (snd fd))) else []) PB.funs).
+(* size and offset of `model', wherever a unit knows the struct *)
+Definition lay (x : ident) : list (Z * Z) := flat_map (fun p : Clight.program => match (prog_comp_env p) ! x with
+  | Some co => match field_offset (prog_comp_env p) MODEL (co_members co) with Errors.OK (d, Full) => [(co_sizeof co, d)] | _ => [] end | None => [] end) ObjTable.lprogs.
+Definition LAY : list (ident * (Z * Z)) := Eval vm_compute in map (fun x => (x, match lay x with l :: _ => l | [] => (0, 0) end)) mstructs.
+Lemma lay_ok : map (fun x => (nam (fst x), snd x)) LAY = [("ExclamationBoxContents", (8, 3)); ("ParticleProperties", (16, 8)); ("WaterDropletParams", (36, 2)); ("SpawnParticlesInfo", (20, 2))]%string.
+Proof. vm_compute. reflexivity. Qed.
+Lemma lay_all : forallb (fun x => forallb (fun l => (fst l =? fst (snd x)) && (snd l =? snd (snd x))) (lay (fst x))) LAY = true.
+Proof. vm_compute. reflexivity. Qed.
+(* the cells at offset d of each element of size z; a cell of another width there is -1 *)
+Fixpoint mcells (z d o : Z) (l : list init_data) : list Z := match l with [] => [] | i :: r =>
+  (if (o mod z =? d) then match i with Init_int8 n => [Int.unsigned (Int.zero_ext 8 n)] | Init_int16 n => [Int.signed (Int.sign_ext 16 n)] | _ => [-1] end else []) ++ mcells z d (o + init_data_size i) r end.
+Definition mtabs : list (string * list Z) := flat_map (fun d => match gvar_info (snd d) with Tstruct x _ | Tarray (Tstruct x _) _ _ =>
+  flat_map (fun l => if Pos.eqb (fst l) x then match gvar_init (snd d) with [] => [] | i => [(nam (fst d), mcells (fst (snd l)) (snd (snd l)) 0 i)] end else []) LAY | _ => [] end) vars.
+Lemma tables_ok : forallb (fun t => negb (Nat.eqb (List.length (snd t)) 0) && forallb loadedb (snd t)) mtabs = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma model_kept : filter inr (PB.names (fun s => match s with Sassign (Efield _ f _) _ => Pos.eqb f MODEL | _ => false end)) = [].
+Proof. vm_compute. reflexivity. Qed.
+
+(* ---- the writers in RUN ---- *)
+Definition wr (f : string) : list string := map nam (filter inr (PB.names (fun s => match s with Sassign (Efield _ g _) _ => Pos.eqb g (ident_of_string f) | _ => false end))).
+Definition rootv (e : expr) : option ident := (fix go e := match e with Evar g _ => Some g | Efield a _ _ | Ederef a _ | Ebinop _ a _ _ => go a | _ => None end) e.
+Lemma writers : wr "sharedChild" = ["geo_obj_init"; "cur_obj_set_model"; "bhv_cmd_set_model"; "bhv_celebration_star_init"; "bhv_collect_star_init"]%string
+  /\ wr "children" = ["geo_add_child"]%string /\ wr "prevObj" = ["bhv_flame_mario_loop"; "unload_object"; "allocate_object"; "bhv_cmd_spawn_obj"]%string.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+(* gLoadedGraphNodes is never stored; its table only through it, by the level script's commands, none of them in RUN; no linked unit names gEnvFxMode *)
+Lemma table_kept : PB.names (fun s => match s with Sassign a _ => match rootv a with Some g => Pos.eqb g LGN | None => false end | _ => false end) = []
+  /\ existsb inr (ids1 ["level_cmd_load_model_from_dl"; "level_cmd_load_model_from_geo"; "level_cmd_23"; "spawn_objects_from_info"; "clear_objects"; "init_scene_graph_node_links"]%string) = false
+  /\ PB.names (fun s => existsb (fun e => PB.uses (ident_of_string "gEnvFxMode") e || PB.uses (ident_of_string "D_8033A160") e) (PB.st_es s)) = [].
+Proof. vm_compute. repeat split; reflexivity. Qed.
