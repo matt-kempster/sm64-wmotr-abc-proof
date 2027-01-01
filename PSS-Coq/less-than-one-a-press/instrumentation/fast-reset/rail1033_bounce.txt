@@ -1,0 +1,57 @@
+Timing triples 5731, maximum air length 61
+Ground endpoints 27125855, coarsely compatible 247010, possible lift and duration 105327, fallbacks 0
+Timings after joint stick and launch Y 527, flat support anywhere 503
+Exact height overlaps 502, endpoints 105170, yaw -4196
+floor 1518 x[1587.975,1590.759] y[-2133.987,-2127.779] z[-4298.027,-4252.439]
+floor 1583 x[1499.053,1499.336] y[-2096.654,-2090.574] z[-4019.925,-3970.634]
+floor 1584 x[1500.644,1514.442] y[-2073.902,-1950.397] z[-3837.236,-2853.208]
+Launch cover x[1372.076,2072.212] y[-2115.628,-1913.770] z[-4079.799,-2444.893]
+second leg 6 first leg 17
+second leg 7 first leg 16 17 18
+second leg 8 first leg 15 16 17 18 19
+second leg 9 first leg 14 15 16 17 18 19
+second leg 10 first leg 14 15 16 17 18 19 20
+second leg 11 first leg 13 14 15 16 17 18 19 20
+second leg 12 first leg 12 14 15 16 17 18 19 20
+second leg 13 first leg 11 12 13 14 15 16 17 18 19 20
+second leg 14 first leg 9 10 11 12 13 14 15 16 17 18 19 20
+second leg 15 first leg 8 9 10 11 12 13 14 15 16 17 18 19 20
+second leg 16 first leg 7 8 9 10 11 12 13 14 15 16 17 18 19
+second leg 17 first leg 6 7 8 9 10 11 12 13 14 15 16 17 18 19
+second leg 18 first leg 7 8 9 10 11 12 13 14 15 16 17 18 19
+second leg 19 first leg 8 9 10 11 12 13 14 15 16 17 18
+second leg 20 first leg 8 9 10 11 12 13 14 15 16 17
+second leg 21 first leg 9 10 11 12 13 14
+Distinct suffixes 191
+after 6 moves, retained 0 of 4 triples
+after 7 moves, retained 0 of 12 triples
+after 8 moves, retained 0 of 20 triples
+after 9 moves, retained 0 of 24 triples
+after 10 moves, retained 0 of 28 triples
+after 11 moves, retained 0 of 31 triples
+after 12 moves, retained 2 of 30 triples
+after 13 moves, retained 8 of 34 triples
+after 14 moves, retained 21 of 44 triples
+after 15 moves, retained 30 of 45 triples
+after 16 moves, retained 38 of 49 triples
+after 17 moves, retained 37 of 52 triples
+after 18 moves, retained 33 of 46 triples
+after 19 moves, retained 26 of 41 triples
+after 20 moves, retained 12 of 33 triples
+after 21 moves, retained 0 of 9 triples
+Before forward Z comparison: 207 of 502, minimum Y -2388.000000, maximum Z -3873.000000
+Candidate floors 1039 1040 1043 1046 1165 1175 1176 1177 1178 1179 1180 1181 1499 1502 1507 1508 1512 1513 1514 1516 1517 1518 1583 1584 1621
+bounce_update forward_min_Z backward_max_Z minimum_gap
+7 -3264.34654 -3873.00000 608.65346
+8 -3075.43443 -3937.00000 861.56557
+9 -2897.08818 -4001.00000 1103.91182
+10 -2729.76643 -4097.00000 1367.23357
+11 -2562.91898 -4161.00000 1598.08102
+12 -2521.23000 -4257.00000 1735.77000
+13 -2521.23000 -4353.00000 1831.77000
+14 -2521.23000 -4481.00000 1959.77000
+15 -2521.23000 -4673.00000 2151.77000
+16 -2521.23000 -4993.00000 2471.77000
+17 -2521.23000 -5761.00000 3239.77000
+18 -2521.23000 -6213.00000 3691.77000
+Remaining timings 0; smallest separation 608.653462

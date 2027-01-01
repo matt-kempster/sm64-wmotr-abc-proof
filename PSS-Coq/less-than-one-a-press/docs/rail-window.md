@@ -4,6 +4,8 @@ The idea is to skip the landing on 1510. Mario needs to land in a butt slide on 
 
 **We can set aside this direct transfer from the archived returns.** The strongest check puts the exit at **+300.559 or less** at the required facing. The recorded second reset uses **+302.046539**. Even allowing the exit 8.4375° of error in either direction keeps the ceiling below +302. These ceilings are deliberately generous. They are not achieved speeds or a global minimum for collecting the star.
 
+**An intermediate rebound also fails for the [known landing box](#can-a-first-bounce-buy-the-missing-steering-time).** The closest pair of rebound cuboids is separated by at least 608.65 units along Z. The rebound result is narrower than the first test, which covered the whole rail.
+
 This investigation uses the [archive of controller approaches](join1033.md) and works backward from the velocity needed for the second reset. The tests read the mesh, trigonometric tables and archived return records. No new gameplay state was supplied. No emulator was run. The projected positions after each recorded start are calculator results. They do not establish controller access to each position or a switch into sliding.
 
 Credit for T11 goes to nim, for the original recordings and opening inputs to Kieran, and for the cuboid approach to BBMaths.
@@ -105,6 +107,54 @@ The [12,649 tests](../instrumentation/fast-reset/rail1033_last.txt) all need a p
 
 The height and wall conclusions assume [ordinary in-bounds movement](twin1510.md#limits), a live static support at lift, an unwrapped timer, room overhead and ordinary gravity. A hit that changes action or heading, a canceled quarter, a different source of lift or a different landing cuboid needs a separate argument. None of these remaining cases is a demonstrated route.
 
+## Can a first bounce buy the missing steering time?
+
+A rebound differs from a relaunch. Here Mario hits a sufficiently flat floor while descending, rises again in the **same** airborne butt slide, then lands on 1033 having already used the bounce. Steering continues. The timer keeps counting.
+
+This test targets the known landing box, speed +301.08 through +301.11 and the usual facing bin. It starts with the same projections and the same first ground slide as the direct check. No starting position is supplied. The wider whole-rail exit test above applies only to the uninterrupted approach.
+
+**Which times are possible?** Count f air movements from takeoff through the first floor contact. Count n more through the landing on 1033. Let q be that landing's quarter. The first floor contact can be on any quarter. In the source, `perform_air_step` applies gravity before `act_butt_slide_air` halves and reverses the vertical speed. A drop starting with zero vertical velocity therefore rises from the bounce with speed min(2f, 37.5). The required normal Y is at least 0.9848077.
+
+For the second leg the signed drop per quarter on movement i is min(18.75, i − 1 − min(f/2, 9.375)). Sum four quarters for each complete movement and q for the last one. Add this to the final rail height. Allow from 32 below to one above that result for the bounce floor. This includes the [30.5 snap limit](join1033.md#which-wall-pushes-matter) and rounding. For the first leg add the fall from rest with any last quarter and grant an upward snap of 81.
+
+An extra test sharpens the launch cuboids before comparing the timings. Where a 32 by 32 tile still permits a drop, examine the actual truncated X/Z columns in the smaller cuboid. For each column, find the first floor the game can select at the **lowest** possible Y. That floor stays eligible as Y increases. Any earlier floor that becomes eligible must be higher. If that first floor at the low end supports even the **highest** Y within the 100-unit allowance in every column, the quarter cannot launch Mario. Keep uncertain or unusually large boxes.
+
+The [calculator](../instrumentation/fast-reset/rail1033_bounce.cpp) covers the full possible duration under these conditions. Even three uphill ground quarters leave all archive launches below Y −325. That bounds the first rebound below −240. The maximum rise of the second leg keeps the necessary bounce above −2600. By first-leg movement 60 Mario would already be below that range, even after a snap. At second-leg movement 70 the required bounce would be above it. Moving still longer in either case increases the discrepancy.
+
+**Intersect timing and steering.** A bounce changes vertical velocity only. The Rocq stick inequality applies to all f + n movements together. The calculator checks that its upward-rounded allowance is nondecreasing with duration at fixed turn over the finite range used here. At every integral height crossed by a possible launch cuboid, keep the fewest movements required by any eligible archive endpoint. This grants all positions and ignores horizontal travel to the bounce. A surviving timing is only a candidate.
+
+| Timing test | Remaining (f, n, q) combinations |
+|---|---:|
+| Vertical motion and highest possible departure | 5,731 |
+| Enough time to steer at a compatible integer departure height | 527 |
+| At least one sufficiently flat floor anywhere in PSS at a compatible height | 503 |
+| Actual launch height intervals intersect | 502 |
+| Backward flight cuboids intersect a possible flat tile | 207 |
+| Also reachable in Z on the way to the bounce | **0** |
+
+Before checking horizontal position, the 502 timings require **6 through 21 movements** after the bounce. In particular, a rebound four updates before landing cannot solve the transfer from this archive, even if a suitably placed floor exists.
+
+**Check the position.** Group the remaining 502 timings by final quarter and vertical velocity. That leaves 191 distinct backward calculations. Starting at the landing box, undo the two air wall queries on every quarter and the two body queries at each movement boundary. Allow either direction of wall impact, retain all ambiguous contacts, and use the same speed and steering intervals as for the last-hit check. Reject compulsory earlier landings. When the current movement number exceeds 30, require possible floor support within 500 at the beginning of the movement. When a calculation is shared, require this only if all still-relevant histories need it. At each possible bounce check the cuboids against the static floor tiles.
+
+**Compare the two directions of travel.** A total of 105,170 projected endpoints remain in the continuous height comparison. They all face −4196 and occur on three floors. The launch is later than the endpoint.
+
+| Point in the approach | X interval | Y interval | Z interval |
+|---|---:|---:|---:|
+| Endpoint on 1518 | 1587 to 1591 | −2134 to −2127 | −4299 to −4252 |
+| Endpoint on 1583 | 1499 to 1500 | −2097 to −2090 | −4020 to −3970 |
+| Endpoint on 1584 | 1500 to 1515 | −2074 to −1950 | −3838 to −2853 |
+| All possible takeoffs for those rows | 1372 to 2073 | −2116 to −1913 | −4080 to −2444 |
+
+Round all intervals outwards. Give Mario even more room by starting the Z test at −4300. To finish at +301.08 in at most 61 movements he must keep at least +291 speed, even allowing 0.16 gain per update. On air movement f give him every direction within 512 + 513 f of −4196. Through movement 20 all of those directions have **positive** cosine. Every quarter carries him toward increasing Z.
+
+Could a wall push him back far enough? The [per-bounce comparison](../instrumentation/fast-reset/rail1033_bounce.txt) grants him every helpful wall push. For each query radius r, an individual wall can move him toward negative Z by at most 2 r times the absolute Z component of its normal. Sum that allowance for all negative-Z walls in the grid cell, even when the triangles cannot all be hit. Maximize over X and all compatible Z cells. Allow 0.00005 extra per normal, 0.1 extra per query and 0.01 per movement quarter. Apply the two body queries, then both air queries in every quarter. Compare the lowest of the four resulting Z bounds with the largest Z from the backward cuboids on that bounce update.
+
+The wall list includes every query height from −2500 to −1300. The first leg only descends. It starts below −1451, and every retained bounce floor is at least −2400. This includes the pre-snap depth with the 30 and 150 offsets. The calculator checks these conditions and that the ground search did not need any wall-list fallbacks.
+
+**The cuboids miss by at least 608.65 units along Z.** The smallest separation occurs when the bounce is on movement seven. The incoming flight has Z ≥ −3264.347, but every compatible bounce cuboid has Z ≤ −3873. Later timings increase the gap. Across all 207 timings with a geometric candidate, the test includes 25 possible floors and excludes every intersection. That includes 1502.
+
+This closes a single ordinary bounce into the measured landing for these projections. It does not test every way to land elsewhere on 1033 after a bounce. It also leaves other ways to launch, including a separate turn that changes facing before the first air movement. No individual trial needs to be counted as a failure of an entire route.
+
 ## Numerical margins and scope
 
 * **First slide.** At speed magnitude s in [239,401], the norm of the facing vector plus up to 10 perpendicular is at most s + 0.212. This uses the checked squared trig norm in [0.999999,1.000001], the quarter-turn symmetry and less than 0.0004 of component error. The sequential stick update has the form x′ = x + t z, z′ = z − t x′ with |t| ≤ 0.05. Its squared norm change is t²(x² − z²) + 2t³xz + t⁴z². The magnitude is less than 0.00264 times the original squared norm before rounding. The ratio of the two lengths used in normalization is inside [0.99,1.01]. For these inputs components stay below 550 in magnitude and the denominator exceeds 198. The two squares and sum introduce less than 0.125 error, the rounded square root less than 0.000062 more. Each computed length is within 0.001. Even allowing 0.03125 for a product and 0.000123 for a division, the normalized norm stays below the old norm plus 0.005. We allocate **0.250** for perpendicular carry and all rounding combined. The broad launch ceiling adds the full grade g = 10 times the horizontal norm of the floor normal. Ground loss is between 0.85 and 1.
@@ -115,7 +165,7 @@ The height and wall conclusions assume [ordinary in-bounds movement](twin1510.md
 
 ## What would change the conclusion?
 
-The best remaining test for this branch is an **intermediate rebound**. It can extend the time available to turn without spending another grounded sliding movement. Work backward from the surviving last-hit windows to a nearly flat first-bounce floor and intersect that region with incoming flights from the return records. A route also has to pass the timer and nearby-floor test. A wall that merely pushes Mario sideways cannot repair this direct transfer on its own.
+A better test is to start one movement earlier and check **which actions can change the −4196 facing** on the approaches to 1518, 1583 and 1584 without losing the speed needed to land. Moving the bounce among the same 25 floors with that same facing cannot bridge the gap. Work backward from a wider range of successful exits before treating the measured landing speed as necessary.
 
 ## Reproducing the checks
 
@@ -124,7 +174,7 @@ Use the PSS project directory. The archive inputs are the [same local records](j
 ```bash
 node instrumentation/fast-reset/t11_static.js
 f=instrumentation/fast-reset
-for name in rail1033_last rail1033_ground rail1033_edge; do
+for name in rail1033_last rail1033_ground rail1033_edge rail1033_bounce; do
   g++ -O3 -std=c++17 -ffp-contract=off -fopenmp -Ibuild/t11-static -I"$f" "$f/$name.cpp" -o "build/t11-static/$name"
   (cd build/t11-static && "./$name" ../../../../../build/pss-tyler/corner-study) >"build/$name.out"
   diff --strip-trailing-cr "$f/$name.txt" "build/$name.out"
@@ -133,6 +183,9 @@ done
 
 Ubuntu runs the Coq 8.16.1 and CompCert 3.15 pipeline under the existing memory cap.
 
+The final selected audit passed. All 227 modules were in the import closure of `MainTheorem`. The main boundary and `FreshSlide` each reported six permitted foundations. `RailWindow` and `RailTurn` each reported four. An earlier audit reported an unexpected `FreshSlide.checked` dependency. The result did not recur when we adjusted garbage collection and checked both the main boundary and `FreshSlide` independently. The proof sources and memory limit stayed the same. The cause is unresolved. All four saved calculator outputs matched the runs below.
+
 ```bash
-OCAMLRUNPARAM=o=12,i=1048576 bash pipeline/discipline-check.sh --build-timeout 1500 --assumption-timeout 1500 PSS.Proofs.MainTheorem pss_speed_boundary PSS.Proofs.RailWindow rail_window_checked PSS.Proofs.RailTurn rail_turn_checked
+OCAMLRUNPARAM=o=20,i=1048576 bash pipeline/build.sh audit-build AUDIT_VO_TARGETS=proofs/MainTheorem.vo
+OCAMLRUNPARAM=o=9,i=524288 bash pipeline/discipline-check.sh --build-timeout 900 --assumption-timeout 1800 PSS.Proofs.MainTheorem pss_speed_boundary PSS.Proofs.FreshSlide fresh_slide_checked PSS.Proofs.RailWindow rail_window_checked PSS.Proofs.RailTurn rail_turn_checked
 ```

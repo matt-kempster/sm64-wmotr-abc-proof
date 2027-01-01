@@ -43,7 +43,20 @@ pair<I,I> velocity(M a){
     };
     return {speed(x,sn(t.ang)),speed(z,cs(t.ang))};
 }
-I heights(M a,bool detail){
+// For fixed X,Z, the first triangle accepted at the lowest Y stays
+// eligible at every greater Y. Any earlier triangle that becomes
+// eligible must be higher. Test every truncated column to certify
+// that even the largest Y in the box cannot clear the road.
+bool supported(Step p){
+    if(p.x.w()*p.z.w()>65536)return false;
+    for(int x=int(p.x.l);x<=int(p.x.h);x++)
+    for(int z=int(p.z.l);z<=int(p.z.h);z++){
+        float h;
+        if(!floorAt(float(x),p.y.l,float(z),h)||p.y.h>h+100.f)return false;
+    }
+    return true;
+}
+I heights(M a,bool detail,bool everyColumn=false,Step *takeoff=nullptr){
     Step p={a.x,a.y,a.z};
     auto [vx,vz]=velocity(a);
     I normal=ts[a.f].y;
@@ -68,10 +81,14 @@ I heights(M a,bool detail){
                 }
             }
         }
+        if(!safe&&everyColumn)safe=supported(p);
         if(detail){
             printf("  Ground quarter %d, drop possible %d, start Y [%.6f, %.6f]\n",q,!safe,p.y.l,p.y.h);
         }
-        if(!safe)result=hull(result,p.y);
+        if(!safe){
+            result=hull(result,p.y);
+            if(takeoff)unite(*takeoff,p);
+        }
         if(!valid(next))break;
         p=next;
     }
@@ -106,7 +123,7 @@ struct Score{
         return v+gain+30;
     }
 };
-void survey(const char *where){
+void prepare(){
     setup();launch1585::build();
     for(auto &s:tiles){
         // Tiles include endpoints belonging to adjacent bins.
@@ -115,6 +132,9 @@ void survey(const char *where){
             if(range(i).meets(s.b.x)&&range(j).meets(s.b.z))
                 supports[i*K+j].push_back(s);
     }
+}
+void survey(const char *where){
+    prepare();
     ground1033::Exit e;e.setup();assert(reverseCheck()>0);
     for(int n=1;n<limit;n++)
         for(int k=0;k<=min(513*n,32768);k++)cost[n].push_back(boost(n,k)-1347*n);
@@ -177,7 +197,9 @@ void survey(const char *where){
     assert(ends==27125855&&overflow==0&&land<301080&&wide<302000);
 }
 }
+#ifndef RAIL1033_EDGE_LIBRARY
 int main(int argc,char**argv){
     if(argc!=2)return 2;
     edge1033::survey(argv[1]);
 }
+#endif
