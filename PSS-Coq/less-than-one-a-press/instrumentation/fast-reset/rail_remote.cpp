@@ -33,13 +33,15 @@ struct End {
     }
 };
 struct Scan {
+    // Optional consumer of the gap test, before combining any quarters.
+    function<void(int,int,Step,I,I)> onDrop;
     End reached[5];
     int branches=0;
     int lifts[5]={};
     // An ordinary slide copies its horizontal velocity once. Use one
     // velocity box throughout the update, matching the normal of each
     // new support, and only merge after recording the drop test.
-    void check(int id,Step initial,I vx,I vz,int width,int cap=0){
+    void check(int id,Step initial,I vx,I vz,float width,int cap=0,double minimum=280.80){
         for(float u=vx.l;u<=vx.h;u+=width)
         for(float v=vz.l;v<=vz.h;v+=width){
             I x=I(u,min(vx.h,u+width))*.25f,z=I(v,min(vz.h,v+width))*.25f;
@@ -48,7 +50,7 @@ struct Scan {
                 // pre-cap vector. Give the rounded speed .01 units of slack.
                 auto upper=[](I a){return 4.*max(fabs(a.h),fabs(a.l));};
                 auto lower=[](I a){return 4.*max(0.f,max(-a.h,a.l));};
-                if(hypot(upper(x),upper(z))<280.80||hypot(lower(x),lower(z))>cap*.001+.01)continue;
+                if(hypot(upper(x),upper(z))<minimum||hypot(lower(x),lower(z))>cap*.001+.01)continue;
             }
             ++branches;
             Places cur;cur.emplace(Cell(id,0),initial);
@@ -69,7 +71,13 @@ struct Scan {
                                 Step c{clip(b.x,span(i)),b.y,clip(b.z,span(j))};
                                 if(!valid(c))return;
                                 ++e.n;unite(e.p,c);e.ids.insert(floor);e.maxGap=max(e.maxGap,b.y.h-y);
-                                if(c.y.h>y+100.f)++lifts[q];
+                                if(c.y.h>y+100.f){
+                                    ++lifts[q];
+                                    if(onDrop){
+                                        Step d=c;d.y.l=max(d.y.l,nextafterf(y+100.f,INFINITY));
+                                        onDrop(q,floor,d,x,z);
+                                    }
+                                }
                                 if(q==4||c.y.l>y+100.f)return;
                                 c.y=y;
                                 add(next,Cell(floor,((i+8192)/4)*4096+(j+8192)/4),c);
@@ -99,7 +107,7 @@ struct Scan {
 // The same triangle can occur at both distances. The split belongs to the
 // height of the feet, not the name of the triangle.
 map<int,I> supports[2];
-void classify(){
+void classify(bool detail=true){
     for(auto &tile:tiles){
         Step s=tile.b;
         // Even +238 on the ground and +166 in the air cannot recover
@@ -121,7 +129,7 @@ void classify(){
         for(auto &[id,h]:supports[r]){
             auto &f=ts[id];
             int gain=250+ground1033::milli(10.f*sqrtf(f.x*f.x+f.z*f.z));
-            printf("height %d %d %.9g %.9g %d\n",r,id,h.l,h.h,gain);
+            if(detail)printf("height %d %d %.9g %.9g %d\n",r,id,h.l,h.h,gain);
         }
         printf("remote %d body supports %zu death %zu %zu\n",r,supports[r].size(),supports[r].count(1652),supports[r].count(1653));
     }
@@ -257,6 +265,7 @@ void census(const char* archive,const char* path){
     printf("optional wall lists %lld\n",optionalLists);
 }
 }
+#ifndef RAIL_REMOTE_LIBRARY
 int main(int argc,char**argv){
     if(argc!=3)return 1;
     link1033::affineContacts=true;
@@ -265,3 +274,4 @@ int main(int argc,char**argv){
     return1512::census(argv[1],argv[2]);
     assert(link1033::wide==0);
 }
+#endif

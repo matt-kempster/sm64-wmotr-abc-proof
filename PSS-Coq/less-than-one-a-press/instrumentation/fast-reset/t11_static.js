@@ -64,6 +64,12 @@ for(const [kind,n,start] of [[0,968,683],[10,2,1652],[51,2,1655],[52,2,1658],[11
 assert.equal(surfaces.length,1126);
 assert.deepEqual(take(9),[65,67,1,0,5632,6656,-5631,192,66]);assert.equal(offset,collision.length);
 const bits=x=>new Uint32Array(new Float32Array([x]).buffer)[0];
+// Fresh, descending airborne butt slide (RailFirst.passes). Check the
+// first rebound slopes and every second-flight contact in rail_drop33.
+for(const id of [1512,1514,1516,1020,1021,1028,1032]){
+    const ny=surfaces.find(t=>t[0]===id)[2];
+    assert.equal(ny>=toFloat(1065098332),[1512,1514,1516].includes(id),String(id));
+}
 assert.deepEqual(surfaces.find(t=>t[0]===903).slice(1,5).map(bits),[3203347948,0,1063409530,1168545949]);
 const floor=surfaces.find(t=>t[0]===1510);
 assert.deepEqual(floor.slice(5),[1375,-2280,-5309,1142,-2369,-5755,993,-2369,-5614]);
