@@ -288,6 +288,8 @@ Section PLACE.
     - intros [ (g' & I' & S') | V ]; [ exact (disj_ne lp _ _ _ _ _ NG_ok I (in_or_app _ _ _ (or_introl I')) S S') | exact (V (p_gl _ HP _ _ S)) ].
     - intros (g' & I' & S'). exact (disj_ne lp _ _ _ _ _ NG_ok I (in_or_app _ _ _ (or_intror I')) S S').
   Qed.
+  Lemma ngb : forall g b, sym g b -> existsb (Pos.eqb g) NG = true -> ~ HB lp G_WG m b /\ ~ PB lp G_PG b.
+  Proof. intros g b S E. apply existsb_exists in E as (x & I & E). apply Pos.eqb_eq in E. subst x. exact (ng_ _ _ I S). Qed.
   Lemma ng_pb : ~ HB lp G_WG m pb /\ ~ PB lp G_PG pb.
   Proof. split; [ intros [ (g & _ & S) | V ]; [ exact (y_pb HY _ S) | exact (V (p_pb _ HP)) ] | intros (g & _ & S); exact (y_pb HY _ S) ]. Qed.
   Lemma nc_ng : forall A b i, NC A b i -> ~ HB lp G_WG m b /\ ~ PB lp G_PG b.
@@ -457,8 +459,8 @@ Section PLACE.
   Proof. intros b i (g & z & I & S & _). destruct I as [ E | [ E | [] ] ]; injection E as <- <-; auto. Qed.
   Lemma ms_c : forall b i, Ms m ND bc pb (lo + 16) Nh b i -> b = bc \/ NC cMn b i \/ (b = pb /\ lo + 16 <= i < hi - 16).
   Proof. intros b i [ E | [ H | (E & H) ] ]; [ auto | right; left; exact (mn_c _ _ H) | right; right; split; [ exact E | lia ] ]. Qed.
-  Ltac fr := exfalso; match goal with H : NC _ pb ?i |- _ => apply (nc_fr _ HP _ _ H); lia end.
-  Ltac kl := intros; cf; first [ gl | nopb | sy | fr | dj t_wr | dj t_mn | dj t_w | dj t_ew | dj t_nt ].
+  Ltac fr := exfalso; match goal with H : NC _ pb ?i |- _ => apply (nc_fr _ _ H); lia end.
+  Ltac kl := repeat intro; cf; first [ gl | nopb | sy | fr | dj t_wr | dj t_mn | dj t_w | dj t_ew | dj t_nt ].
 
   Lemma off_w : forall b i, sym mario_misc._gBodyStates b \/ NC cW b i \/ NC cEW b i ->
     SRp b i /\ ~ Lk m ND b i /\ ~ Th m ND b i /\ ~ Ms m ND bc pb (lo + 16) Nh b i /\ (sym RGN._gDisplayListHeap b -> ~ 0 <= i < 4) /\ ~ TGc lp G_TG b i.
@@ -483,18 +485,18 @@ Section PLACE.
     intros c j d n b o o' i Ic Iw N A Hi N'. destruct (ent_cell _ _ _ _ _ _ Ic Iw N A) as (F1 & F2 & F3 & _). assert (Nw : nw n = n) by (unfold nw; destruct (n =? 0) eqn:E; [ apply Z.eqb_eq in E; lia | reflexivity ]).
     pose proof (ents_ok _ e_hd _ _ _ _ _ Ic Iw (ty_in _ _ N) A) as X. cbn beta in X. rewrite Nw in X, F3. apply andb_prop in X as (X1 & X2). split.
     - intros z Iz T R. apply (tag_eq _ _ _ N') in T. pose proof (ext20 _ _ N'). rewrite (at_u _ _ 2 N') in * by lia.
-      destruct (uq _ HP b o (i - u o) o' (i - u o') i) as (<- & _); [ split; [ exact N | split; lia ] | split; [ exact N' | split; lia ] | ]. rewrite T, (zm_in _ _ Iz) in X1.
+      destruct (uq b o (i - u o) o' (i - u o') i) as (<- & _); [ split; [ exact N | split; lia ] | split; [ exact N' | split; lia ] | ]. rewrite T, (zm_in _ _ Iz) in X1.
       assert (V : ovl d n 2 2 = true) by (unfold ovl; apply andb_true_intro; split; apply Z.ltb_lt; lia). rewrite V in X1. apply andb_prop in X1 as (Y1 & Y2). apply Z.eqb_eq in Y1, Y2. subst d n. auto.
     - intros T R. apply (tag_eq _ _ _ N') in T. assert (X3 : ext (TY b o') = 40) by (rewrite T; reflexivity). rewrite (at_u _ _ 28 N') in * by lia.
-      destruct (uq _ HP b o (i - u o) o' (i - u o') i) as (<- & _); [ split; [ exact N | split; lia ] | split; [ exact N' | split; lia ] | ]. rewrite T in X2.
+      destruct (uq b o (i - u o) o' (i - u o') i) as (<- & _); [ split; [ exact N | split; lia ] | split; [ exact N' | split; lia ] | ]. rewrite T in X2.
       assert (V : ovl d n 28 4 = true) by (unfold ovl; apply andb_true_intro; split; apply Z.ltb_lt; lia). rewrite V in X2. apply andb_prop in X2 as (Y1 & Y2). apply Z.eqb_eq in Y2. subst d. auto.
   Qed.
 
   Lemma st_graph : Graph lp G_WG G_PG G_CB m SRp ND.
   Proof.
     constructor.
-    - intros b i [ H | H ]; [ apply lk_c in H | apply hd_c in H ]; (split; [ exact (nc_v _ HP _ _ _ H) | exact (nc_ng _ HP _ _ _ H) ]).
-    - intros b i H. apply wr_c in H. destruct (nc_ng _ HP _ _ _ H) as (A & B). split; [ exact (nc_v _ HP _ _ _ H) | split; [ exact A | split; [ exact B | split; [ | split; kl ] ] ] ].
+    - intros b i [ H | H ]; [ apply lk_c in H | apply hd_c in H ]; (split; [ exact (nc_v _ _ _ H) | exact (nc_ng _ _ _ H) ]).
+    - intros b i H. apply wr_c in H. destruct (nc_ng _ _ _ H) as (A & B). split; [ exact (nc_v _ _ _ H) | split; [ exact A | split; [ exact B | split; [ | split; kl ] ] ] ].
       right. right. right. right. refine (nc_im _ _ _ _ _ H). unfold cS. intros z k ->. reflexivity.
     - intros b i H X. apply nw_c in H. kl.
     - intros b o z d n N T I. apply (tag_eq _ _ _ N) in T. pose proof (ext20 _ _ N). rewrite (at_u _ _ 0 N) by lia. pose proof (top_ _ _ N) as P.
@@ -510,15 +512,15 @@ Section PLACE.
     - intros b o z v N T I L. apply (tag_eq _ _ _ N) in T. subst z. pose proof (lt24 _ (or_intror (or_intror I))). rewrite (at_u _ _ 20 N) in L by lia.
       assert (b = pb) by (apply (nd_st _ _ N); intros E; rewrite E in I; vm_compute in I; intuition discriminate). subst b. exact (c_fn _ HC _ _ N I L).
     - intros b o o' N T N' T'. apply (tag_eq _ _ _ N) in T. apply (tag_eq _ _ _ N') in T'. unfold O_THR.
-      rewrite (at_u _ _ 80 N), (at_u _ _ 80 N') by (rewrite ?T, ?T'; change (ext 24) with 608; lia). destruct (ap_ _ HP _ _ _ N N') as [ -> | H ]; [ left; reflexivity | rewrite T, T' in H; change (ext 24) with 608 in H; lia ].
+      rewrite (at_u _ _ 80 N), (at_u _ _ 80 N') by (rewrite ?T, ?T'; change (ext 24) with 608; lia). destruct (ap_ _ _ _ N N') as [ -> | H ]; [ left; reflexivity | rewrite T, T' in H; change (ext 24) with 608 in H; lia ].
   Qed.
   Lemma ms_ok : forall b i, Ms m ND bc pb (lo + 16) Nh b i -> Mem.valid_block m b /\ ~ HB lp G_WG m b /\ ~ PB lp G_PG b /\ SRp b i /\ ~ Lk m ND b i /\ ~ Hd m ND b i /\ ~ Wr m ND b i.
   Proof.
     pose proof (y_bc HY) as Sc. pose proof (y_rng HY) as R0. intros b i H. destruct (ms_c _ _ H) as [ -> | [ K | (-> & K) ] ].
-    - destruct (ng_ _ HP _ _ ltac:(cbn; tauto) Sc) as (A & B). split; [ exact (p_gl _ HP _ _ Sc) | split; [ exact A | split; [ exact B | split; [ left; reflexivity | repeat split; kl ] ] ] ].
-    - destruct (nc_ng _ HP _ _ _ K) as (A & B). split; [ exact (nc_v _ HP _ _ _ K) | split; [ exact A | split; [ exact B | split; [ | repeat split; kl ] ] ] ].
+    - destruct (ngb _ _ Sc eq_refl) as (A & B). split; [ exact (p_gl _ HP _ _ Sc) | split; [ exact A | split; [ exact B | split; [ left; reflexivity | repeat split; kl ] ] ] ].
+    - destruct (nc_ng _ _ _ K) as (A & B). split; [ exact (nc_v _ _ _ K) | split; [ exact A | split; [ exact B | split; [ | repeat split; kl ] ] ] ].
       right. right. right. right. refine (nc_im _ _ _ _ _ K). im.
-    - destruct (ng_pb _ HP) as (A & B). split; [ exact (p_pb _ HP) | split; [ exact A | split; [ exact B | split; [ right; left; auto | repeat split; kl ] ] ] ].
+    - destruct ng_pb as (A & B). split; [ exact (p_pb _ HP) | split; [ exact A | split; [ exact B | split; [ right; left; auto | repeat split; kl ] ] ] ].
   Qed.
   Lemma st_lists : Lists lp m SRp ND bc pb (lo + 16) Nh.
   Proof.
@@ -526,7 +528,7 @@ Section PLACE.
     - exact Sc.
     - change Ptrofs.modulus with 4294967296. lia.
     - exact ms_ok.
-    - intros gb i S Hi. destruct (ng_ _ HP _ _ ltac:(cbn; tauto) S) as (A & B). split; [ exact A | split; [ exact B | split; [ | kl ] ] ].
+    - intros gb i S Hi. destruct (ngb _ _ S eq_refl) as (A & B). split; [ exact A | split; [ exact B | split; [ | kl ] ] ].
       intros X. apply ms_c in X. destruct X as [ -> | [ X | (-> & R) ] ]; kl.
     - intros b o N T. apply (tag_eq _ _ _ N) in T. pose proof (top_ _ _ N) as P. rewrite T in P. rewrite (at_u _ _ 0 N) by (rewrite T; vm_compute; intuition congruence). change (ext 4) with 84 in P. lia.
     - split; [ intros E; rewrite <- E in Sc; nopb | intros i X; kl ].
@@ -536,8 +538,8 @@ Section PLACE.
   Proof.
     pose proof (y_bc HY) as Sc. constructor.
     - intros b i H. destruct (ev_c _ _ H) as [ K | (K & E) ].
-      + split; [ exact (nc_v _ HP _ _ _ K) | split; [ exact (nc_ng _ HP _ _ _ K) | split; [ kl | intros X; apply ms_c in X; destruct X as [ -> | [ X | (-> & R) ] ]; kl ] ] ].
-      + split; [ exact (p_gl _ HP _ _ K) | split; [ exact (ng_ _ HP _ _ ltac:(cbn; tauto) K) | split; [ kl | intros X; apply ms_c in X; destruct X as [ -> | [ X | (-> & R) ] ]; kl ] ] ].
+      + split; [ exact (nc_v _ _ _ K) | split; [ exact (nc_ng _ _ _ K) | split; [ kl | intros X; apply ms_c in X; destruct X as [ -> | [ X | (-> & R) ] ]; kl ] ] ].
+      + split; [ exact (p_gl _ HP _ _ K) | split; [ exact (ngb _ _ K eq_refl) | split; [ kl | intros X; apply ms_c in X; destruct X as [ -> | [ X | (-> & R) ] ]; kl ] ] ].
     - intros b o E. destruct (ev_pb _ _ E) as (-> & N & T & _). pose proof (top_ _ _ N) as P. rewrite T in P. change (ext 298) with 28 in P. split; [ lia | intros S; nopb ].
     - intros b o b' o' E E'. destruct (ev_pb _ _ E) as (-> & N & T & f & S & L), (ev_pb _ _ E') as (-> & N' & T' & f' & S' & L'). rewrite S in S'. injection S' as <-.
       split; [ reflexivity | exact (c_one _ HC _ _ _ N N' T T' S L L') ].
@@ -546,9 +548,9 @@ Section PLACE.
   Proof.
     pose proof (y_bc HY) as Sc. pose proof (y_bm HY) as Sm. constructor.
     - intros b i J. destruct (jp_c _ _ J) as [ K | K ].
-      + split; [ exact (nc_v _ HP _ _ _ K) | split; [ exact (nc_ng _ HP _ _ _ K) | split; [ kl | split; [ intros X; apply ms_c in X; destruct X as [ -> | [ X | (-> & R) ] ]; kl | intros X; apply tx_sym in X; destruct X; kl ] ] ] ].
+      + split; [ exact (nc_v _ _ _ K) | split; [ exact (nc_ng _ _ _ K) | split; [ kl | split; [ intros X; apply ms_c in X; destruct X as [ -> | [ X | (-> & R) ] ]; kl | intros X; apply tx_sym in X; destruct X; kl ] ] ] ].
       + assert (K' : exists g, sym g b /\ (g = level_update._gMarioStates \/ g = behavior_actions._gMarioObject)) by (destruct K as [ -> | K ]; eauto).
-        destruct K' as (g & S & [ -> | -> ]); (split; [ exact (p_gl _ HP _ _ S) | split; [ exact (ng_ _ HP _ _ ltac:(cbn; tauto) S) | split; [ kl | split;
+        destruct K' as (g & S & [ -> | -> ]); (split; [ exact (p_gl _ HP _ _ S) | split; [ exact (ngb _ _ S eq_refl) | split; [ kl | split;
           [ intros X; apply ms_c in X; destruct X as [ -> | [ X | (-> & R) ] ]; kl | intros X; apply tx_sym in X; destruct X; kl ] ] ] ]).
     - intros b o v N T L. apply (tag_eq _ _ _ N) in T. assert (b = pb) by (apply (nd_st _ _ N); rewrite T; discriminate). subst b.
       rewrite (at_u _ _ 24 N) in L by (rewrite T; vm_compute; intuition congruence). exact (c_par _ HC _ _ N T L).
@@ -558,7 +560,7 @@ Section PLACE.
     - intros c nb no Hn b i H. exact (off_w _ _ (w_or _ _ _ _ _ Hn H)).
     - intros c nb no b i Hn H. split; [ | split; [ | intros J; exact (jp_no _ _ J (w_or _ _ _ _ _ Hn H)) ] ].
       + intros X. apply ev_c in X. destruct (w_c _ _ _ _ _ Hn H) as [ K | K ]; destruct X as [ X | (X & _) ]; kl.
-      + destruct (w_c _ _ _ _ _ Hn H) as [ K | K ]; [ | exact (proj2 (nc_ng _ HP _ _ _ K)) ]. intros (g & I & S). assert (D : disj [mario_misc._gBodyStates] G_PG = true) by (vm_compute; reflexivity).
+      + destruct (w_c _ _ _ _ _ Hn H) as [ K | K ]; [ | exact (proj2 (nc_ng _ _ _ K)) ]. intros (g & I & S). assert (D : disj [mario_misc._gBodyStates] G_PG = true) by (vm_compute; reflexivity).
         exact (disj_ne lp _ _ _ _ _ D (or_introl eq_refl) I K S).
     - intros c nb no Hn j d n b o o' i Iw B Hi N'. destruct (nm_pb _ _ _ Hn) as (_ & _ & Ic & _). destruct (ent _ _ _ _ _ _ _ _ Hn Iw B) as [ (_ & S) | (N & A) ].
       + exfalso. assert (K : NC (fun _ _ => true) b (u o')) by (exists o', 0; pose proof (ext20 _ _ N'); split; [ split; [ exact N' | split; lia ] | reflexivity ]). gl.
@@ -570,10 +572,10 @@ Section PLACE.
         enough (X : existsb (fun e' => CW.vcb (CB_.b_LK c) (fst (fst e')) (snd (fst e')) (snd e')) (CB_.b_W c) = true) by congruence. apply existsb_exists. eexists. split; [ exact Iw | apply vcb2 ]. }
       destruct NA as (N & A). destruct (ent_cell _ _ _ _ _ _ Ic Iw N A) as (F1 & F2 & F3 & E).
       assert (K : NC (fun _ _ => true) b (u o)) by (exists o, 0; pose proof (ext20 _ _ N); split; [ split; [ exact N | split; lia ] | reflexivity ]).
-      split; [ exact (nc_v _ HP _ _ _ K) | split; [ exact (proj1 (nc_ng _ HP _ _ _ K)) | ] ]. intros j' d' n' o' Iw' B'.
+      split; [ exact (nc_v _ _ _ K) | split; [ exact (proj1 (nc_ng _ _ _ K)) | ] ]. intros j' d' n' o' Iw' B'.
       destruct (ent _ _ _ _ _ _ _ _ Hn Iw' B') as [ (_ & S) | (N' & A') ]; [ gl | ]. destruct (ent_cell _ _ _ _ _ _ Ic Iw' N' A') as (G1 & G2 & G3 & E'). rewrite E, E'. fold (nw n').
       assert (Nn : n <= nw n) by (unfold nw; destruct (n =? 0) eqn:Q; [ apply Z.eqb_eq in Q; lia | lia ]).
-      destruct (ap_ _ HP _ _ _ N N') as [ <- | [ H | H ] ]; [ | right; right; lia | right; left; lia ].
+      destruct (ap_ _ _ _ N N') as [ <- | [ H | H ] ]; [ | right; right; lia | right; left; lia ].
       pose proof (ents_ok _ e_sep _ _ _ _ _ Ic Iw (ty_in _ _ N) A) as X. cbn beta in X. rewrite V in X. cbn [negb orb] in X. rewrite forallb_forall in X. specialize (X _ Iw'). cbn [fst snd] in X. rewrite A' in X. cbn [negb orb] in X.
       apply orb_prop in X as [ X | X ]; [ apply orb_prop in X as [ X | X ] | ].
       + left. apply andb_prop in X as (X & X3). apply andb_prop in X as (X1 & X2). apply Z.eqb_eq in X1, X2. subst d' n'. auto.
@@ -585,10 +587,10 @@ Section PLACE.
       + intros j d n b o o' i Iw (-> & -> & ->) Hi N'. destruct (ev_pb _ _ E) as (-> & N & T & _). assert (X : ext (TY pb no) = 28) by (rewrite T; reflexivity).
         assert (Q : (d = 2 /\ n = 2) \/ (d = 24 /\ n = 4)) by (cbn [DrawEnvfx.E_W2 In] in Iw; destruct Iw as [ Q | [ Q | [] ] ]; injection Q as <- <-; auto).
         unfold CW.plus in *. rewrite (plus_u _ _ _ N) in * by lia. split.
-        * intros z Iz T' R. pose proof (ext20 _ _ N'). rewrite (at_u _ _ 2 N') in * by lia. destruct (uq _ HP pb no (i - u no) o' (i - u o') i) as (<- & _); [ split; [ exact N | split; lia ] | split; [ exact N' | split; lia ] | ].
+        * intros z Iz T' R. pose proof (ext20 _ _ N'). rewrite (at_u _ _ 2 N') in * by lia. destruct (uq pb no (i - u no) o' (i - u o') i) as (<- & _); [ split; [ exact N | split; lia ] | split; [ exact N' | split; lia ] | ].
           destruct Q as [ (-> & ->) | (-> & ->) ]; [ auto | lia ].
         * intros T' R. apply (tag_eq _ _ _ N') in T'. assert (X' : ext (TY pb o') = 40) by (rewrite T'; reflexivity). rewrite (at_u _ _ 28 N') in * by lia.
-          destruct (uq _ HP pb no (i - u no) o' (i - u o') i) as (<- & _); [ split; [ exact N | split; lia ] | split; [ exact N' | split; lia ] | ]. congruence.
+          destruct (uq pb no (i - u no) o' (i - u o') i) as (<- & _); [ split; [ exact N | split; lia ] | split; [ exact N' | split; lia ] | ]. congruence.
   Qed.
   End VAL.
   End AT.
