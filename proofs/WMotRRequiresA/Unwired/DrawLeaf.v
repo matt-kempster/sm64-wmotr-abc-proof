@@ -82,11 +82,14 @@ Lemma vr_unch : forall id r, In (id, r) VR -> forall ge m v0 vs t m' v, eval_fun
   Mem.unchanged_on (fun b i => Mem.valid_block m b /\ ~ DrawCbWalk.VC (s_of r) v0 b i) m m'.
 Proof.
   intros id r I ge m v0 vs t m' v E.
-  destruct I as [ X | [ X | [ X | [ X | [ X | [] ] ] ] ] ]; injection X as <- <-; cbn [v_f] in E.
-  1, 2: eapply (DrawCbWalk.vec_frame ge) with (ty := tshort) (ch := Mint16signed) (d := MU._dest); [ .. | exact E ]; try reflexivity; [ | | split; [ reflexivity | split; [ reflexivity | left; reflexivity ] ] ].
-  5, 6, 7: eapply (DrawCbWalk.vec_frame ge) with (ty := tfloat) (ch := Mfloat32) (d := MU._dest); [ .. | exact E ]; try reflexivity; [ | | split; [ reflexivity | split; [ reflexivity | right; reflexivity ] ] ].
-  all: cycle 1.
-Abort.
+  destruct I as [ X | [ X | [ X | [ X | [ X | [] ] ] ] ] ]; injection X as <- <-; cbn [v_f] in E;
+    [ eapply (DrawCbWalk.vec_frame ge) with (ty := tshort) (ch := Mint16signed) (d := MU._dest) (S := [MU._t'1; MU._t'3; MU._t'5])
+    | eapply (DrawCbWalk.vec_frame ge) with (ty := tshort) (ch := Mint16signed) (d := MU._dest) (S := [MU._t'1; MU._t'2; MU._t'3])
+    | eapply (DrawCbWalk.vec_frame ge) with (ty := tfloat) (ch := Mfloat32) (d := MU._dest) (S := [MU._t'1; MU._t'3; MU._t'5])
+    | eapply (DrawCbWalk.vec_frame ge) with (ty := tfloat) (ch := Mfloat32) (d := MU._dest) (S := [MU._t'1; MU._t'2; MU._t'3])
+    | eapply (DrawCbWalk.vec_frame ge) with (ty := tfloat) (ch := Mfloat32) (d := MU._dest) (S := [MU._t'1; MU._t'3; MU._t'5]) ]; try exact E; try reflexivity;
+    (split; [ reflexivity | split; [ reflexivity | auto ] ]).
+Qed.
 
 Section LEAF.
   Variable lp : Clight.program.
@@ -95,4 +98,49 @@ Section LEAF.
     exists b, Genv.find_symbol ge id = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f).
   Hypothesis Hsqrt : forall b fd m vs t m' v, Genv.find_symbol ge libultra_guNormalize._sqrtf = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
     eval_funcall function_entry2 ge m fd vs t m' v -> m' = m.
+  Variable m0 : mem.
+  Hypothesis Hglob : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b.
+
+  Lemma vec_hb : forall id r b fd m vs t m' v, In (id, r) VR -> Genv.find_symbol ge id = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+    Ple (Mem.nextblock m0) (Mem.nextblock m) -> match vs with v0 :: _ => HPv lp G_WG m0 v0 | [] => False end ->
+    eval_funcall function_entry2 ge m fd vs t m' v -> Mem.unchanged_on (fun b _ => ~ HB lp G_WG m0 b) m m'.
+  Proof.
+    intros id r b fd m vs t m' v I S F P G E. destruct vs as [ | v0 vs ]; [ destruct G | ].
+    destruct (Hres id (v_f r)) as (b' & S' & F').
+    { apply in_or_app. right. apply in_map_iff. exists (id, r). split; [ reflexivity | exact I ]. }
+    rewrite S in S'. injection S' as <-. rewrite F in F'. injection F' as ->.
+    eapply Mem.unchanged_on_implies; [ exact (vr_unch _ _ I _ _ _ _ _ _ _ E) | ]. intros b1 i N V. split; [ exact V | ].
+    intros (o & k & -> & _). exact (N (G _ _ eq_refl)).
+  Qed.
+
+  Theorem leaf_ok : forall CB SR JZ ND, Graph lp G_WG G_PG CB m0 SR ND ->
+    (forall m m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ Wr m0 ND b i) m m' -> JZ m -> JZ m') ->
+    Lf lp m0 SR JZ ND G_LF2.
+  Proof.
+    intros CB SR JZ ND HG Hz fid cs g b fd m vs t m' v I S F Iv A E.
+    destruct (l_ok_in _ _ _ I) as [ (r & Ir & Ec & Hg) | (r & Ir & Ec & ->) ].
+    - (* the walk, with no cell of its own (SR empty): what it may write is off the nodes *)
+      assert (HJ : forall a a', Mem.unchanged_on (R lp G_WG G_PG m0) a a' -> JX m0 JZ ND a -> JX m0 JZ ND a') by (eapply HjxG; eassumption).
+      assert (Iv0 : Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m) by exact Iv.
+      assert (A' : Forall2 (acl lp G_WG m0) (row_cl r) vs).
+      { unfold row_cl. rewrite <- Ec. clear - A. induction A as [ | c w cs vs H A IH ]; cbn [map]; constructor; [ | exact IH ]. destruct c; try exact Logic.I. exact H. }
+      assert (X : Rel lp G_WP G_WG G_PG [] m0 (fun _ _ => False) (JX m0 JZ ND) m m' /\ (r_rg r = true -> HPv lp G_WG m0 v)).
+      { eapply (call_ok lp G_WP G_WG G_PG [] L_SP TL m0 (fun _ _ => False) (JX m0 JZ ND)); try exact TL_chk; try eassumption; try exact eq_refl.
+        - intros id r1 I1. apply Hres. apply in_or_app. left. apply in_map_iff. exists (id, r1). split; [ reflexivity | exact I1 ].
+        - intros f1 c1 b1 fd1 m1 vs1 t1 m2 v1 [ J | J ] S1 F1 I1 A1 E1.
+          + injection J as <- <-. rewrite (Hsqrt _ _ _ _ _ _ _ S1 F1 E1). apply Rel_refl. exact I1.
+          + unfold vsp in J. apply in_map_iff in J as ((f2, r2) & Q & J). cbn [fst snd] in Q. injection Q as <- <-.
+            eapply Inv_hb; try eassumption; try reflexivity. eapply vec_hb; try eassumption; [ exact (i_nb _ _ _ _ _ _ _ I1) | ].
+            inv A1. assumption. }
+      destruct X as ((I2 & U) & Gd). split; [ | intros Q; exact (Gd (Hg Q)) ]. split; [ split; [ exact I2 | ] | ].
+      + eapply Mem.unchanged_on_implies; [ exact U | ]. intros b1 i (V & N & _) _. split; [ exact V | split; [ exact N | intros [] ] ].
+      + intros b1 o N T. left. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U).
+        * destruct (g_wr _ _ _ _ _ _ _ HG b1 (at_ o O_THR)) as (V & _); [ left; exists o; split; [ exact N | split; [ exact T | lia ] ] | ].
+          exact (Plt_Ple_trans _ _ _ V (i_nb _ _ _ _ _ _ _ Iv)).
+        * intros i Hi. destruct (g_wr _ _ _ _ _ _ _ HG b1 i) as (V & N1 & N2 & _); [ left; exists o; auto | ].
+          split; [ exact V | split; [ split; assumption | intros [] ] ].
+    - split; [ | discriminate ]. eapply rg_hb; try eassumption; try reflexivity.
+      eapply vec_hb; try eassumption; [ exact (i_nb _ _ _ _ _ _ _ Iv) | ].
+      destruct A as [ | c w cs vs H A ]; [ discriminate Ec | ]. destruct c; try discriminate Ec. exact H.
+  Qed.
 End LEAF.
