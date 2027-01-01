@@ -115,3 +115,34 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
 | master_list, append_display_list | hard: list nodes in the drawing heap, `listTails` stale unless `listHeads` is not NULL, and `flags >> 8` must be below 8 |
 | the 22 callbacks (`Unwired/DrawCbWalk.v`, `DrawCb.v`: `cb_graph`) | all walked (`DrawSky.v`: `sky_graph`, `DrawEnvfx.v`: `envfx_graph`) | `envfx_graph` asks the low half of its node's parameter (byte 24) and `gEnvFxMode` to be 0, and gives the first back; `sky_graph` asks nothing of its node; `cb_graph` asks `Cells` per call: which node cells, the drawn object's `prevObj` NULL, `playerIndex` 0; the globals of `C_WG` after the first must join `G_WG` |
 | `geo_move_mario_part_from_parent` | hole 5; `geo_envfx_main` with mode 0, skybox, cannon circle: no node but their own |
+
+## 7. The facts drawing reads, kept by the rest of the frame
+**HOLE: nothing in the spine carries these facts.** `Unwired/SlotGfx.v` states a clause `SG` and has its keep lemma for part of the writers only; no start
+memory is shown to have it. Counts are [vm censuses over `generated/`], except where marked [S] (read in the source).
+
+`SG`: every slot's `children` (byte 16) is NULL; its `sharedChild` (20) is NULL or what `gLoadedGraphNodes` holds for an id of `ModelIds.LOADED`;
+Mario's `prevObj` (108) is NULL.
+
+- **Where to carry it.** Not in `obj_w`, `calm` or `waves`. `HeightFrame` has a slot for facts beside them: `Lb`, `Ls`, `Le` (today the lid rule), with six
+  obligations: `Hh_poll`, `Hh_pre`, `Hobjects`, `Hh_post`, `Hh_draw`, `Hh_rest`. In the objects phase the slot is `NonTerWalk.EX` and its twin for terrain
+  objects: one step per object, proved by cases on the script. `HoldAll`, `NonTerWalk`, `NonTerTurn`, `HoldTerX` and `HeightFrame` rebuild; `BhvStep` does not.
+
+| Fact | Writers in `RUN` (1375+ functions a frame can run without A) | Already said | Left |
+|---|---|---|---|
+| `children` of a slot | 1 by name, `geo_add_child` (the PARENT's; a slot's parent is `gObjParentGraphNode`, `gfx_ok`), and `geo_remove_child` through a pointer to the same | bytes 4-19 of the running slot: `ObjFrame.XBn`; of other slots: `MarioFoot.mf_all` | Mario's own slot; the spawns |
+| `sharedChild` | 5, all an entry of `gLoadedGraphNodes` | the id is loaded: `ModelIds.sites_ok`, `tables_ok`, `scripts_ok`; `SlotGfx.sg_mdl` | run each writer's body to that store (`BoxMdl.mdl_run` has the cells of `cur_obj_set_model`, not the value) |
+| Mario's `prevObj` | 4: two store NULL, `bhv_cmd_spawn_obj` is not in his script, `bhv_flame_mario_loop` needs the fire bit | `FireRow`, `PrevObj.fire_row`, `calmF_list` | `lists_g calmF` through his turn and the spawns |
+| table and its pointer | none (3 level-script commands, at level load) | `ModelIds.table_kept` | the blocks join `MarioFoot.mf_more` or a footprint beside it |
+| static nodes' bytes | none by name; the main pool is also written by the surface loader, the camera, the animation load and the respawn bits [S] | those four ranges are in `ffw` and `lvl_w` | their separation from the nodes: one clause of ranges (ONE BLOCK), and its start proof |
+| `gEnvFxMode` = 0 | none: no linked unit names it | `table_kept` | a symbol only once `envfx_snow` is linked; the same for the node's parameter (static nodes) |
+
+Per kind of writer, for `SG`:
+1. Object natives that keep to their slot: 154 of `self_tab_n`'s 157 bodies, done (`SlotGfxTab.tab_d_ok`, `SlotGfx.sg_self`). The 3 others set a model.
+2. Natives that spawn: `SpawnWalk.w_fun_ok` takes `W`, cells of the running slot that must stay. Instantiate it at [20,24) and [108,112). It tracks only slots
+   on lists other than 12, so list 12's other slots need either that or the clause restricted to listed slots, as drawing needs it.
+3. The spawn itself: `geo_obj_init`'s store for the fresh slot. `ObjGeo.geo_facts` forgets byte 20 today: new, one body.
+4. Mario's turn: other slots by `mf_all`. His own slot: bytes 16, 20 and 108 are not in `FfKeepCheck.own_cells`. Adding them is one line and no new proof is
+   expected, but every `FfKeep` row rebuilds (`MarioFoot`, about 7 CPU-hours): do it together with the next change there.
+5. The rest of the frame (input, level, camera, pause): `PollKeep` and `LevelWalk` name no slot byte but `obj_w`'s; to check, not expected to write one.
+
+**Rejected:** a clause in `obj_w` (about 280 files, and five writers owe it at once); `calm` without the flame (same files, `PrevObj.calmF` is enough).
