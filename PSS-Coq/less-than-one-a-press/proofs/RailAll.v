@@ -190,10 +190,65 @@ Definition screen table := forall a v n b w c u m d t start U,
  (K.dist (d+13810)<=512)%Z -> 1000*real32 v<=IZR U ->
  1000*(real32 u-real32 w)<=10500 ->
  300500<=1000*real32 t -> floors (K.dist (start+13810)) U.
-Definition result table := two table /\ wide table /\ screen table.
+
+(** Group 33, starting on 1509. The legs use unwrapped headings, so
+    allow any representative of either final interval on 1033. *)
+Definition final_band d lo hi := exists q:Z, (lo<=d+65536*q<=hi)%Z.
+Lemma air_turn33 start a b c d lo hi :
+ (-10415<=start<= -10269)%Z ->
+ (Z.abs (a-start)<=512)%Z -> (Z.abs (c-b)<=512)%Z ->
+ (-14322<=lo)%Z -> final_band d lo hi ->
+ (-10415-hi-1024<=Z.abs (b-a)+Z.abs (d-c))%Z.
+Proof.
+ intros Y A B L [q Q]. destruct (Z_le_gt_dec q 0); lia.
+Qed.
+
+(** Gain and speed are in thousandths. The three gain caps come from
+    the calculator's nearby, remote and flat intermediate supports.
+    Selection of such a support and the gain cap are hypotheses. *)
+Definition times33 (gain:R) (total near remote flat:Z) :=
+ (gain<=3322 -> (near<=total)%Z) /\
+ (gain<=3063 -> (remote<=total)%Z) /\
+ (gain<=250 -> (flat<=total)%Z).
+Definition group33 table := forall a v n b w c u m d t start,
+ T.leg table a v n b w -> T.leg table c u m d t ->
+ (-10415<=start<= -10269)%Z ->
+ (Z.abs (a-start)<=512)%Z -> (Z.abs (c-b)<=512)%Z ->
+ 1000*real32 v<=292538 ->
+ let gain:=1000*(real32 u-real32 w) in
+ (final_band d (-14322) (-13298) -> 300500<=1000*real32 t ->
+    times33 gain (n+m) 33 34 52) /\
+ (final_band d (-13872) (-13857) -> 301079<=1000*real32 t ->
+    times33 gain (n+m) 37 39 57).
+
+Lemma timings33 table : two table -> group33 table.
+Proof.
+ intros H a v n b w c u m d t start P Q Y A B V.
+ assert (cut:forall N k G h goal:Z,
+   (k<=Z.abs (b-a)+Z.abs (d-c))%Z -> 1000*(real32 u-real32 w)<=IZR G ->
+   enough N k h -> (292538+G-1347*N+h<goal)%Z ->
+   IZR goal<=1000*real32 t -> (N+1<=n+m)%Z).
+ { intros N k G h goal D S E I L.
+   destruct (Z_le_gt_dec (n+m) N) as [T0|T0];[|lia].
+   destruct (H _ _ _ _ _ _ _ _ _ _ N k 292538%Z G P Q T0 D V S) as [_ J].
+   specialize (J h E). apply IZR_lt in I. lra. }
+ split; intros C L.
+ - pose proof (air_turn33 start a b c d (-14322) (-13298) Y A B ltac:(lia) C) as D.
+   unfold times33. repeat split; intro G.
+   + apply (cut 32 1859 3322 47701 300500)%Z;[lia|exact G|vm_compute;split;discriminate|lia|exact L].
+   + apply (cut 33 1859 3063 49211 300500)%Z;[lia|exact G|vm_compute;split;discriminate|lia|exact L].
+   + apply (cut 51 1859 250 76317 300500)%Z;[lia|exact G|vm_compute;split;discriminate|lia|exact L].
+ - pose proof (air_turn33 start a b c d (-13872) (-13857) Y A B ltac:(lia) C) as D.
+   unfold times33. repeat split; intro G.
+   + apply (cut 36 2418 3322 53548 301079)%Z;[lia|exact G|vm_compute;split;discriminate|lia|exact L].
+   + apply (cut 38 2418 3063 56573 301079)%Z;[lia|exact G|vm_compute;split;discriminate|lia|exact L].
+   + apply (cut 56 2418 250 83715 301079)%Z;[lia|exact G|vm_compute;split;discriminate|lia|exact L].
+Qed.
+Definition result table := two table /\ wide table /\ screen table /\ group33 table.
 Lemma finish table : two table -> result table.
 Proof.
  intros T0. pose proof (gate _ T0) as W. split;[exact T0|]. split;[exact W|].
+ split; [|exact (timings33 _ T0)].
  intros a v n b w c u m d t start U P Q N M A B Y V G L.
  destruct (W _ _ _ _ _ _ _ _ _ _ _ _ P Q N M A B Y V G L) as [D [_ H]].
  exact (limits _ _ D H).
