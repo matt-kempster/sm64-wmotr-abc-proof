@@ -1,0 +1,124 @@
+archive 4410 descent, matched 56 movements; rebound 35.1 freefall 49
+slice 0 speed 268.246978759765625 pass 7845 rectangles 21 common 7845
+slice 1 speed 268.247009277343750 pass 9129 rectangles 22 common 7845
+slice 2 speed 268.247039794921875 pass 9747 rectangles 18 common 7845
+slice 3 speed 268.247070312500000 pass 12536 rectangles 10 common 7845
+slice 4 speed 268.247100830078125 pass 12593 rectangles 10 common 7845
+slice 5 speed 268.247131347656250 pass 12771 rectangles 9 common 7845
+slice 6 speed 268.247161865234375 pass 12771 rectangles 9 common 7845
+slice 7 speed 268.247192382812500 pass 12873 rectangles 9 common 7845
+slice 8 speed 268.247222900390625 pass 13390 rectangles 9 common 7845
+slice 9 speed 268.247253417968750 pass 13789 rectangles 9 common 7845
+slice 10 speed 268.247283935546875 pass 13843 rectangles 9 common 7845
+slice 11 speed 268.247314453125000 pass 13861 rectangles 9 common 7845
+slice 12 speed 268.247344970703125 pass 15871 rectangles 12 common 7845
+slice 13 speed 268.247375488281250 pass 15919 rectangles 12 common 7845
+slice 14 speed 268.247406005859375 pass 15943 rectangles 12 common 7845
+slice 15 speed 268.247436523437500 pass 16036 rectangles 17 common 7845
+slice 16 speed 268.247467041015625 pass 16036 rectangles 17 common 7845
+slice 17 speed 268.247497558593750 pass 16427 rectangles 17 common 7845
+slice 18 speed 268.247528076171875 pass 17025 rectangles 16 common 7845
+slice 19 speed 268.247558593750000 pass 17107 rectangles 15 common 7845
+slice 20 speed 268.247589111328125 pass 17147 rectangles 15 common 7845
+slice 21 speed 268.247619628906250 pass 17416 rectangles 14 common 7845
+slice 22 speed 268.247650146484375 pass 17473 rectangles 14 common 7845
+slice 23 speed 268.247680664062500 pass 17473 rectangles 14 common 7845
+slice 24 speed 268.247711181640625 pass 17530 rectangles 14 common 7845
+slice 25 speed 268.247741699218750 pass 17606 rectangles 14 common 7845
+slice 26 speed 268.247772216796875 pass 17606 rectangles 14 common 7845
+slice 27 speed 268.247802734375000 pass 17606 rectangles 14 common 7845
+slice 28 speed 268.247833251953125 pass 17843 rectangles 13 common 7845
+slice 29 speed 268.247863769531250 pass 18200 rectangles 12 common 7845
+slice 30 speed 268.247894287109375 pass 18455 rectangles 11 common 7845
+slice 31 speed 268.247924804687500 pass 18455 rectangles 11 common 7845
+slice 32 speed 268.247955322265625 pass 18483 rectangles 11 common 7845
+slice 33 speed 268.247985839843750 pass 18581 rectangles 11 common 7845
+slice 34 speed 268.248016357421875 pass 18875 rectangles 11 common 7845
+slice 35 speed 268.248046875000000 pass 19973 rectangles 9 common 7845
+slice 36 speed 268.248077392578125 pass 20221 rectangles 8 common 7845
+slice 37 speed 268.248107910156250 pass 20221 rectangles 8 common 7845
+slice 38 speed 268.248138427734375 pass 21814 rectangles 8 common 7845
+slice 39 speed 268.248168945312500 pass 22547 rectangles 11 common 7845
+slice 40 speed 268.248199462890625 pass 22547 rectangles 11 common 7845
+slice 41 speed 268.248229980468750 pass 22771 rectangles 11 common 7845
+slice 42 speed 268.248260498046875 pass 23489 rectangles 12 common 7845
+slice 43 speed 268.248291015625000 pass 23552 rectangles 11 common 7845
+slice 44 speed 268.248321533203125 pass 24816 rectangles 8 common 7845
+slice 45 speed 268.248352050781250 pass 26622 rectangles 10 common 7845
+slice 46 speed 268.248382568359375 pass 26622 rectangles 10 common 7845
+slice 47 speed 268.248413085937500 pass 26640 rectangles 10 common 7845
+slice 48 speed 268.248443603515625 pass 26741 rectangles 9 common 7845
+slice 49 speed 268.248474121093750 pass 27026 rectangles 11 common 7845
+slice 50 speed 268.248504638671875 pass 27046 rectangles 11 common 7845
+slice 51 speed 268.248535156250000 pass 27301 rectangles 8 common 7845
+slice 52 speed 268.248565673828125 pass 27350 rectangles 8 common 7845
+slice 53 speed 268.248596191406250 pass 27357 rectangles 8 common 7845
+slice 54 speed 268.248626708984375 pass 27357 rectangles 8 common 7845
+slice 55 speed 268.248657226562500 pass 27399 rectangles 8 common 7845
+slice 56 speed 268.248687744140625 pass 27478 rectangles 5 common 7845
+slice 57 speed 268.248718261718750 pass 27702 rectangles 1 common 7845
+slice 58 speed 268.248748779296875 pass 27702 rectangles 1 common 7845
+slice 59 speed 268.248779296875000 pass 27702 rectangles 1 common 7845
+slice 60 speed 268.248809814453125 pass 27702 rectangles 1 common 7845
+slice 61 speed 268.248840332031250 pass 30267 rectangles 1 common 7845
+slice 62 speed 268.248870849609375 pass 30267 rectangles 1 common 7845
+slice 63 speed 268.248901367187500 pass 30267 rectangles 1 common 7845
+slice 64 speed 268.248931884765625 pass 30267 rectangles 1 common 7845
+slice 65 speed 268.248962402343750 pass 30267 rectangles 1 common 7845
+slice 66 speed 268.248992919921875 pass 30267 rectangles 1 common 7845
+slice 67 speed 268.249023437500000 pass 30267 rectangles 1 common 7845
+slice 68 speed 268.249053955078125 pass 30267 rectangles 1 common 7845
+slice 69 speed 268.249084472656250 pass 30267 rectangles 1 common 7845
+slice 70 speed 268.249114990234375 pass 31806 rectangles 1 common 7845
+slice 71 speed 268.249145507812500 pass 31806 rectangles 1 common 7845
+slice 72 speed 268.249176025390625 pass 31806 rectangles 1 common 7845
+slice 73 speed 268.249206542968750 pass 31806 rectangles 1 common 7845
+slice 74 speed 268.249237060546875 pass 31806 rectangles 1 common 7845
+slice 75 speed 268.249267578125000 pass 31806 rectangles 1 common 7845
+slice 76 speed 268.249298095703125 pass 31806 rectangles 1 common 7845
+slice 77 speed 268.249328613281250 pass 31806 rectangles 1 common 7845
+slice 78 speed 268.249359130859375 pass 31806 rectangles 1 common 7845
+slice 79 speed 268.249389648437500 pass 31806 rectangles 1 common 7845
+slice 80 speed 268.249420166015625 pass 32832 rectangles 1 common 7845
+slice 81 speed 268.249450683593750 pass 32832 rectangles 1 common 7845
+slice 82 speed 268.249481201171875 pass 32832 rectangles 1 common 7845
+slice 83 speed 268.249511718750000 pass 32832 rectangles 1 common 7845
+slice 84 speed 268.249542236328125 pass 32832 rectangles 1 common 7845
+slice 85 speed 268.249572753906250 pass 32832 rectangles 1 common 7845
+slice 86 speed 268.249603271484375 pass 32832 rectangles 1 common 7845
+slice 87 speed 268.249633789062500 pass 32832 rectangles 1 common 7845
+slice 88 speed 268.249664306640625 pass 32832 rectangles 1 common 7845
+slice 89 speed 268.249694824218750 pass 32832 rectangles 1 common 7845
+slice 90 speed 268.249725341796875 pass 32832 rectangles 1 common 7845
+slice 91 speed 268.249755859375000 pass 32832 rectangles 1 common 7845
+slice 92 speed 268.249786376953125 pass 32832 rectangles 1 common 7845
+slice 93 speed 268.249816894531250 pass 32797 rectangles 2 common 7845
+slice 94 speed 268.249847412109375 pass 32832 rectangles 1 common 7845
+slice 95 speed 268.249877929687500 pass 32832 rectangles 1 common 7845
+slice 96 speed 268.249908447265625 pass 32832 rectangles 1 common 7845
+slice 97 speed 268.249938964843750 pass 32832 rectangles 1 common 7845
+slice 98 speed 268.249969482421875 pass 32832 rectangles 1 common 7845
+slice 99 speed 268.250000000000000 pass 32832 rectangles 1 common 7845
+total 2449027 of 6617700 rectangles 702
+common [-256,220] [40,40] area 477
+common [-256,204] [41,41] area 461
+common [-256,196] [42,43] area 906
+common [-256,164] [44,44] area 421
+common [-256,148] [45,45] area 405
+common [-256,140] [46,47] area 794
+common [-256,108] [48,48] area 365
+common [-256,92] [49,49] area 349
+common [-256,84] [50,51] area 682
+common [-256,52] [52,52] area 309
+common [-256,44] [53,53] area 301
+common [-256,28] [54,54] area 285
+common [-256,20] [55,55] area 277
+common [-256,-4] [56,56] area 253
+common [-256,-12] [57,57] area 245
+common [-256,-28] [58,58] area 229
+common [-256,-36] [59,59] area 221
+common [-256,-60] [60,61] area 394
+common [-256,-84] [62,62] area 173
+common [-256,-100] [63,63] area 157
+common [-256,-116] [64,64] area 141
+best [-256,20] [40,55] area 4432
