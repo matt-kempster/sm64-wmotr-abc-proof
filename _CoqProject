@@ -913,6 +913,7 @@ proofs/WMotRRequiresA/DryRestPost.v
 proofs/WMotRRequiresA/Unwired/BitSat.v
 proofs/WMotRRequiresA/Unwired/DrawWalk.v
 proofs/WMotRRequiresA/Unwired/DrawCbWalk.v
+proofs/WMotRRequiresA/Unwired/DrawCb.v
 proofs/WMotRRequiresA/Unwired/DrawHud.v
 proofs/WMotRRequiresA/Unwired/DrawVi.v
 proofs/WMotRRequiresA/Unwired/DrawKeep.v
