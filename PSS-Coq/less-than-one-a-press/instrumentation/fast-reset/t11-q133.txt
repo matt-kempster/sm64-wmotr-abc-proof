@@ -1,0 +1,8 @@
+archive 4410 descent, matched 56 movements; rebound 35.1 freefall 49
+ordinary 133 25 12 pairs 1499 open 0 min 271.105745787 at 40 105
+ordinary 133 25 13 pairs 1499 open 0 min 271.313930948 at 86 117
+ordinary 133 25 14 pairs 1499 open 0 min 271.079984385 at 71 118
+ordinary 133 25 15 pairs 1499 open 0 min 271.003446793 at 89 116
+ordinary 133 25 16 pairs 1499 open 0 min 271.261414375 at 92 118
+ordinary 133 25 17 pairs 1499 open 0 min 271.164393011 at 40 104
+ordinary 133 25 18 pairs 1499 open 0 min 270.977949440 at 95 118

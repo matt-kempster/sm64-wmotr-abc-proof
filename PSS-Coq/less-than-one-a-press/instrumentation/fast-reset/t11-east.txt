@@ -1,0 +1,38 @@
+possible contacts 1374 1388 1390 1392 1398 1399 1400
+front 1917 cells
+diagonal 10390243 cells
+lower seam q83 launch 492 -5725 Y -2397.600830078125000 Z -2989.798095703125000
+upper probe Y -3062.850830078125000 covered by 1390
+seam 21504350 tests 1 lower misses, no paired misses
+tip paired tests 4301150
+tip late cells 1
+ordinary first Z>=-2790 needs X>-4526, previous X>-4490, both rear>=15300
+corner predecessor X (-4588,-4565), Z (-3270,-3251), next yaw [-7920,-2913]
+n 23..25 first ten movements X in [-6819,-5895], paired coverage 8146 cells
+n 26 first ten movements X in [-6819,-5895], paired coverage 666 cells
+corner predecessor by quarter 97: only east/uphill corrections 1374 1388 1390
+corner move 20 yaw [-7648,-3594] predecessor X <= -4571.4348 Z >= -3260.2872 speed <= 269.39544
+corner move 21 yaw [-7664,-3553] predecessor X <= -4571.2844 Z >= -3260.4760 speed <= 269.80908
+corner move 22 yaw [-7680,-3521] predecessor X <= -4571.1405 Z >= -3260.6550 speed <= 270.19959
+corner move 23 yaw [-7696,-3497] predecessor X <= -4571.0021 Z >= -3260.7894 speed <= 270.56999
+corner move 24 yaw [-7712,-3473] predecessor X <= -4570.8687 Z >= -3260.9521 speed <= 270.92278
+corner move 25 yaw [-7728,-3441] predecessor X <= -4570.7396 Z >= -3261.1039 speed <= 271.26008
+precursor q79 excluded
+precursor q80 excluded
+precursor q81 excluded
+precursor q82 excluded
+precursor q83 excluded
+precursor q84 next yaw [-7680,-6689] launch >= 266.86080
+precursor q85 next yaw [-7680,-6385] launch >= 263.97323
+precursor q86 next yaw [-7680,-6209] launch >= 261.14657
+precursor q87 next yaw [-7680,-6049] launch >= 260.11600
+precursor q88 next yaw [-7696,-5409] launch >= 260.11600
+precursor q89 next yaw [-7696,-5297] launch >= 260.11600
+precursor q90 next yaw [-7696,-5185] launch >= 260.11600
+precursor q91 next yaw [-7696,-5073] launch >= 260.11600
+precursor q92 next yaw [-7712,-4465] launch >= 260.11600
+precursor q93 next yaw [-7712,-4369] launch >= 260.11600
+precursor q94 next yaw [-7712,-4289] launch >= 260.11600
+precursor q95 next yaw [-7712,-4209] launch >= 260.11600
+precursor q96 next yaw [-7728,-3633] launch >= 260.11600
+precursor q97 next yaw [-7728,-3569] launch >= 260.11600
