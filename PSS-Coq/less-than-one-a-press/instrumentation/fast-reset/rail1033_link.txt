@@ -1,0 +1,174 @@
+PSS | Two airborne slides with one intermediate ground movement
+Calculator exclusions for the archived near-yaw cover, no controller witness.
+Legend and reproduction in docs/rail-link.md. Times count air updates.
+For the 1502 diagnostic all gains and differences are in thousandths.
+Negative local allowance less required gain means a shortfall.
+
+L 2 parent boxes 7937
+L 3 parent boxes 10913
+L 4 parent boxes 12020
+L 5 parent boxes 13289
+L 6 parent boxes 14993
+L 7 parent boxes 16746
+L 8 parent boxes 17898
+L 9 parent boxes 19536
+L 10 parent boxes 23164
+L 11 parent boxes 24671
+L 12 parent boxes 26230
+L 13 parent boxes 27945
+L 14 parent boxes 29681
+L 15 parent boxes 36246
+L 16 parent boxes 54554
+L 17 parent boxes 67088
+L 18 parent boxes 104949
+L 19 parent boxes 113367
+L 20 parent boxes 128072
+L 21 parent boxes 139638
+L 22 parent boxes 144062
+L 23 parent boxes 141515
+L 24 parent boxes 136017
+L 25 parent boxes 129536
+L 26 parent boxes 122525
+L 27 parent boxes 118754
+L 28 parent boxes 115871
+L 29 parent boxes 112497
+L 30 parent boxes 108617
+Parent count 2018331 including 331208 different body floors, 9358336 columns, 0 wide probes
+Distinct starting supports 164115
+Local tests 3265325, launch envelopes 3339620, 14719744 columns, 0 wide
+t=2 rows=3741 grade=2842
+t=3 rows=3938 grade=2842
+t=4 rows=4054 grade=2842
+t=5 rows=4159 grade=2842
+t=6 rows=4234 grade=2842
+t=7 rows=4289 grade=2842
+t=8 rows=4332 grade=3067
+t=9 rows=4355 grade=3067
+Measured t10 f1 n4 1502 needs a release in x[870.155,2046.874] y[-2469.008,-2329.275] z[-6948.544,-5856.000]
+  yaw -13312..-12289 need 3084 any 3322 local 1598 floor 1511 fast east 566.10883 slopes 1028
+  yaw -12288..-11265 need 3084 any 3322 local 2137 floor 1506 fast east 568.76447 slopes 1028
+  best local allowance less required gain -947 milli
+t=10 rows=4372 grade=3322
+t=11 rows=4366 grade=3322
+t=12 rows=4376 grade=3322
+t=13 rows=4356 grade=3322
+t=14 rows=4355 grade=3322
+t=15 rows=4325 grade=3322
+t=16 rows=4318 grade=3322
+t=17 rows=4300 grade=3322
+t=18 rows=4303 grade=3322
+t=19 rows=4397 grade=3495
+t=20 rows=4386 grade=3968
+t=21 rows=4375 grade=3968
+t=22 rows=4321 grade=3968
+t=23 rows=4231 grade=3968
+t=24 rows=4153 grade=3968
+t=25 rows=3979 grade=3968
+t=26 rows=3752 grade=3968
+t=27 rows=3551 grade=3968
+t=28 rows=3417 grade=3968
+t=29 rows=3261 grade=3968
+t=30 rows=2971 grade=3968
+Measured rows 41615 legacy gain 32674 any selected gain 31153 same slope 29717 stricter 29717
+Broad rows 77352 legacy gain 60912 any selected gain 59144 same slope 57861 stricter 57602
+
+Full rail 13 local 79 reach B2 0 reach 1033 0
+Full rail 14 local 129 reach B2 57 reach 1033 57
+Full rail 15 local 171 reach B2 116 reach 1033 116
+Measured band 17 local 19 reach B2 0 reach 1033 0
+Measured band 18 local 68 reach B2 0 reach 1033 0
+Measured band 19 local 123 reach B2 70 reach 1033 62
+First passing example by target, time, landing, selected floor, takeoff quarter
+Full rail 14 1503 1503 4 3
+Full rail 14 1504 1503 4 1
+Full rail 14 1506 1506 4 49
+Full rail 14 1509 1506 4 3
+Full rail 14 1510 1506 4 1
+Full rail 15 1503 1503 4 7
+Full rail 15 1503 1506 4 1
+Full rail 15 1504 1504 3 2
+Full rail 15 1504 1504 4 5
+Full rail 15 1506 1506 4 58
+Full rail 15 1509 1506 4 29
+Full rail 15 1510 1506 4 1
+Full rail 15 1511 1504 3 9
+Full rail 15 1511 1504 4 4
+Measured band 19 1503 1503 4 13
+Measured band 19 1503 1506 4 1
+Measured band 19 1506 1506 4 31
+Measured band 19 1509 1506 4 16
+Measured band 19 1510 1506 4 1
+Measured band
+original 41615 earliest 15 rows 1 [(15, 10, 1, 4, 1502)]
+old_grade 32674 earliest 15 rows 1 [(15, 10, 1, 4, 1502)]
+any_slope 31153 earliest 15 rows 1 [(15, 10, 1, 4, 1502)]
+local 29717 earliest 17 rows 19 [(17, 8, 1, 8, 1502), (17, 8, 1, 8, 1508), (17, 8, 1, 8, 1512), (17, 8, 2, 7, 1502)]
+strict 29717 earliest 17 rows 19 [(17, 8, 1, 8, 1502), (17, 8, 1, 8, 1508), (17, 8, 1, 8, 1512), (17, 8, 2, 7, 1502)]
+lost to coupling 1436 lost since original 11898
+t, original, old-grade, any-slope, local, strict
+2 1252 945 455 351 351
+3 1339 1035 615 507 507
+4 1400 1086 699 623 623
+5 1437 1136 1027 752 752
+6 1463 1186 1130 951 951
+7 1492 1199 1163 1019 1019
+8 1512 1214 1202 1077 1077
+9 1520 1213 1206 1104 1104
+10 1527 1214 1214 1161 1161
+11 1525 1205 1205 1176 1176
+12 1531 1206 1206 1176 1176
+13 1528 1185 1185 1152 1152
+14 1527 1180 1180 1149 1149
+15 1521 1180 1180 1157 1157
+16 1516 1180 1180 1163 1163
+17 1511 1179 1179 1164 1164
+18 1511 1198 1198 1188 1188
+19 1535 1189 1189 1186 1186
+20 1532 1185 1185 1185 1185
+21 1531 1168 1168 1162 1162
+22 1516 1166 1166 1160 1160
+23 1494 1131 1131 1120 1120
+24 1468 1063 1063 1063 1063
+25 1413 1053 1053 1050 1050
+26 1336 1044 1044 1042 1042
+27 1264 1000 998 984 984
+28 1216 1000 998 984 984
+29 1159 1000 1000 984 984
+30 1039 934 934 927 927
+Full rail
+original 77352 earliest 11 rows 8 [(11, 8, 1, 2, 1502), (11, 8, 1, 2, 1507), (11, 8, 1, 2, 1508), (11, 8, 1, 2, 1512)]
+old_grade 60912 earliest 11 rows 8 [(11, 8, 1, 2, 1502), (11, 8, 1, 2, 1507), (11, 8, 1, 2, 1508), (11, 8, 1, 2, 1512)]
+any_slope 59144 earliest 12 rows 1 [(12, 10, 1, 1, 1516)]
+local 57861 earliest 13 rows 79 [(13, 6, 1, 6, 1502), (13, 6, 1, 6, 1508), (13, 6, 1, 6, 1512), (13, 6, 1, 6, 1514)]
+strict 57602 earliest 13 rows 26 [(13, 8, 1, 4, 1502), (13, 8, 1, 4, 1508), (13, 8, 1, 4, 1512), (13, 8, 2, 3, 1502)]
+lost to coupling 1283 lost since original 19491
+t, original, old-grade, any-slope, local, strict
+2 2489 1873 1258 1147 1114
+3 2599 2023 1441 1319 1286
+4 2654 2091 1700 1584 1553
+5 2722 2163 2082 1743 1714
+6 2771 2235 2203 2068 2019
+7 2797 2249 2221 2131 2098
+8 2820 2267 2244 2176 2165
+9 2835 2256 2248 2199 2189
+10 2845 2250 2250 2217 2201
+11 2841 2231 2231 2214 2210
+12 2845 2225 2225 2194 2192
+13 2828 2178 2178 2156 2154
+14 2828 2169 2169 2147 2145
+15 2804 2168 2168 2150 2150
+16 2802 2172 2172 2156 2156
+17 2789 2172 2172 2162 2162
+18 2792 2208 2208 2206 2206
+19 2862 2198 2198 2197 2197
+20 2854 2190 2190 2189 2189
+21 2844 2170 2170 2164 2162
+22 2805 2166 2166 2159 2159
+23 2737 2093 2093 2083 2081
+24 2685 1958 1958 1955 1955
+25 2566 1943 1943 1943 1943
+26 2416 1928 1928 1928 1928
+27 2287 1858 1854 1840 1840
+28 2201 1860 1858 1840 1840
+29 2102 1856 1854 1839 1839
+30 1932 1762 1762 1755 1755

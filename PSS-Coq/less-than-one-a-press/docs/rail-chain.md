@@ -1,5 +1,7 @@
 # Can two rebounds deliver Mario to nim’s second reset?
 
+**Update.** [Keeping the acceleration and takeoff together](rail-link.md) rules out the 15-air-update example on 1502 below. The tables on this page are the starting point for that comparison.
+
 **The −4196 departure group fails even with a fresh takeoff between two bounces. The group near −9600 remains open.** This is a backward search for ways to join on 1033, skipping the usual first reset on 1510. No controller-only pickup follows from an overlap. No emulator or new supplied state was used.
 
 Credit goes to nim for T11, Kieran for the original recordings and opening inputs, and BBMaths for suggesting cuboids. The [original 1033 landing](join1033.md) and the [six recorded input grids](twin-replay.md) give us a target. The calculator reads geometry, tables and projections of archived return histories. The continuation from the recorded landing is separate evidence.
@@ -59,7 +61,7 @@ One of the shortest remaining backward cuboids for B2 in the measured search is 
 
 Across the wider target the shortest surviving time is 11 air movements, again with 1502 among the possibilities. These are minima **in the outer covers only**. No launch, contact or pickup at these times has been reproduced. The earlier exclusion of 1502 concerned one bounce without the intervening ground turn.
 
-The most useful next cut is at L. For each possible contact on the first flight keep its support, the floor selected after the body pushes, facing, speed and the actual edge of departure together. Currently the maximum grade reachable anywhere in the body query region can be paired with any exit edge in the same time group. For example at t = 10 the allowance is +3.322. It may belong to a different part of the road. This test can remove many downstream B2 regions at once.
+The [follow-up](rail-link.md) cuts at L. For each possible contact on the first flight keep its support, the floor selected after the body pushes, facing, speed and the actual edge of departure together. In this initial sweep the maximum grade reachable anywhere in the body query region can be paired with any exit edge in the same time group. For example at t = 10 the allowance is +3.322. It may belong to a different part of the road. The follow-up removes many downstream B2 regions at once.
 
 ## How the search encloses motion
 

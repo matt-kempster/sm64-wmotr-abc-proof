@@ -1,6 +1,6 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
-**[Can two rebounds lead to the second reset?](rail-chain.md)** The −4196 group runs out of time even with a fresh ground turn. At headings near −9600 there are still overlapping regions. The shortest remaining calculation to the measured landing spends ten air updates reaching an intermediate landing, one ground update relaunching, then five more air updates via floor 1502. Controller access through that chain remains open.
+**[Speed and takeoff at the same landing](rail-link.md)** The 15-air-update transfer through 1502 needs +3.084 from the intermediate slide. Where the edge fits, the best allowance is +2.137. After the forward checks 62 of 210 short measured rows still overlap 1033, all at 19 air updates. The wider target has 173 of 379, starting at 14. Add one ground update to each time. Controller access to the intermediate landing remains open.
 
 **[Can a button interrupt the climb?](belly-interrupt.md)** Mario keeps sliding even when he slows down below four. The game checks whether the road is a slope before it considers a stop. Rocq checks the local guards on the 29 return faces. The JP calculator finds no change in action or measured movement in 68,103 one-update comparisons across four climbs. Even allowing a kick against the wall to reset speed to −48 on each update, the 70 east arrivals still yield no drop for 32 quarters under the road model.
 

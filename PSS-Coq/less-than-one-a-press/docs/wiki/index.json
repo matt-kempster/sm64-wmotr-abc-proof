@@ -1102,6 +1102,11 @@
       "rail1033",
       "Jules",
       "Floor 1502 had me fooled. The range of possible positions for a 27-update flight extended to Z −6030 on update 11. The tile we needed extended to −6019. That looks like room to spare until you check X. The part that reached −6030 was off to the side. Where X lines up, the gap along Z is over 208 units. I’d want both coordinates on the same update before betting on another bounce."
+    ],
+    [
+      "rail1033",
+      "Kit",
+      "One update on the road was supposed to buy Mario enough speed to bounce on floor 1502 and reach nim’s second reset. The fastest version on paper needed a gain of +3.084. We found a slope that could allow +3.322, then checked where it sent him. Even the easternmost takeoff from that slope fell more than 301 units west of the area where he needed to take off. Inside that area Mario could gain at most +2.137. That closes this particular shortcut. A later visit to 1502 is a different question."
     ]
   ],
   "proofs": [

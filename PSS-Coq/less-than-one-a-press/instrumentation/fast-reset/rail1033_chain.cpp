@@ -423,6 +423,7 @@ void run(bool near){
     inverse({"Full rail",rail,{300.5f,440.f},-14322,-13298});
 }
 }
+#ifndef RAIL1033_CHAIN_LIBRARY
 int main(int argc,char **argv){
     if((argc!=2&&argc!=3)||(string(argv[1])!="far"&&string(argv[1])!="near"))return 2;
     if(argc==3){
@@ -434,3 +435,4 @@ int main(int argc,char **argv){
     chain1033::run(string(argv[1])=="near");
     if(chain1033::boxes&&fclose(chain1033::boxes)!=0)return 4;
 }
+#endif

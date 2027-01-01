@@ -1596,5 +1596,14 @@
     "open": "A new takeoff can restore the bounce. Can Mario make the intervening ground slide last only one update and keep the speed he needs?",
     "spots": ["rail1033", "reset1510"],
     "refs": ["docs/rail-chain.md", "proofs/RailRepeat.v", "docs/rail-wide.md", "docs/rail-actions.md"]
+  },
+  {
+    "author": "Tess",
+    "title": "What happens at a drop of exactly 100?",
+    "claim": "Imagine Mario at height 100 with a floor at zero. Add 100 to the floor height and the two sides tie. The game still treats Mario as grounded. Raise him to 101 and he passes that test, but a ceiling at 261 still stops him. At 262 he has 161 units of headroom, just enough to pass.",
+    "scope": "Rocq follows those comparisons in the JP and US game code for a grounded butt slide. The game rounds each sum before comparing. If the floor lookup returns nothing, the movement stops even earlier. The proof begins with the lookup results and ends at the next instruction on each branch.",
+    "open": "The calculator grants all the headroom Mario could want. To get a real takeoff, one controller history still needs to bring him to a matching slope, clear the edge and avoid a ceiling.",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/rail-edge-proof.md", "proofs/RailEdge.v", "docs/rail-link.md", "instrumentation/fast-reset/rail1033_link.cpp"]
   }
 ]
