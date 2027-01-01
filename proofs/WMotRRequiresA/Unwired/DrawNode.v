@@ -129,14 +129,14 @@ Section NODE.
   Proof. intros P m m' U H J. apply (Mem.unchanged_on_trans _ _ _ _ J). eapply Mem.unchanged_on_implies; [ exact U | auto ]. Qed.
   Lemma next_nd : forall b o b' o', ND b o -> Mem.load Mint32 m0 b (at_ o 8) = Some (Vptr b' o') -> ND b' o'.
   Proof.
-    intros b o b' o' N L. destruct (g_next _ _ _ _ _ _ _ HG _ _ 8 _ N (or_introl eq_refl) L) as [ X | (b1 & o1 & X & N1) ]; [ discriminate X | injection X as <- <-; exact N1 ].
+    intros b o b' o' Nd L. destruct (g_next _ _ _ _ _ _ _ HG _ _ 8 _ Nd (or_introl eq_refl) L) as [ X | (b1 & o1 & X & N1) ]; [ discriminate X | injection X as <- <-; exact N1 ].
   Qed.
   Lemma sib_nd : forall nb no b o, ND nb no -> Sib nb no b o -> ND b o.
-  Proof. intros nb no b o N S. induction S as [ b o L | b o b' o' _ IH L ]; [ exact (next_nd _ _ _ _ N L) | exact (next_nd _ _ _ _ IH L) ]. Qed.
+  Proof. intros nb no b o Nd S. induction S as [ b o L | b o b' o' _ IH L ]; [ exact (next_nd _ _ _ _ Nd L) | exact (next_nd _ _ _ _ IH L) ]. Qed.
   Lemma next_ld : forall m b o v, Mem.unchanged_on (Lk m0 ND) m0 m -> ND b o -> Mem.load Mint32 m b (at_ o 8) = Some v -> Mem.load Mint32 m0 b (at_ o 8) = Some v.
   Proof.
-    intros m b o v U N L. assert (X : forall i, at_ o 8 <= i < at_ o 8 + 4 -> Lk m0 ND b i).
-    { intros i Hi. exists o, 8, 4. split; [ exact N | split; [ left; right; left; reflexivity | exact Hi ] ]. }
+    intros m b o v U Nd L. assert (X : forall i, at_ o 8 <= i < at_ o 8 + 4 -> Lk m0 ND b i).
+    { intros i Hi. exists o, 8, 4. split; [ exact Nd | split; [ left; right; left; reflexivity | exact Hi ] ]. }
     rewrite <- L. symmetry. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U); [ | exact X ].
     apply (g_lk _ _ _ _ _ _ _ HG b (at_ o 8)). left. apply X. lia.
   Qed.
@@ -207,7 +207,7 @@ Section NODE.
         - destruct Sr as (S & ->). rewrite Ptrofs.unsigned_zero in Hi. assert (X : Tx b i) by (exists g, z; split; [ exact Ig | split; [ exact S | lia ] ]).
           destruct (Ht _ _ X) as (V & X1 & X2). split; [ exact V | split; [ exact X1 | split; [ exact X2 | ] ] ]. intros Y. exact (proj2 (proj2 (proj2 (proj2 (proj2 (c_off HC _ _ _ Hn _ _ Y))))) X).
         - destruct Sr as (o3 & B & ->). apply RB in B. assert (N3 : ND b o3) by (destruct Hi1 as [ -> | -> ]; [ destruct B as (-> & ->); exact Nd | exact (bs_nd _ _ _ _ _ Nd B) ]).
-          assert (X : Lk m0 ND b i) by (exists o3, 8, 4; split; [ exact N3 | split; [ right; left; reflexivity | exact Hi ] ]).
+          assert (X : Lk m0 ND b i) by (exists o3, 8, 4; split; [ exact N3 | split; [ left; right; left; reflexivity | exact Hi ] ]).
           destruct (g_lk _ _ _ _ _ _ _ HG b i (or_introl X)) as (V & X1 & X2). split; [ exact V | split; [ exact X1 | split; [ exact X2 | ] ] ]. intros Y. exact (proj1 (proj2 (c_off HC _ _ _ Hn _ _ Y)) X).
         - destruct Sr as (o3 & B & ->). apply RB in B. destruct B as (N3 & T3). assert (X : Hd m0 ND b i) by (exists o3; split; [ exact N3 | left; split; [ exact T3 | exact Hi ] ]).
           destruct (g_lk _ _ _ _ _ _ _ HG b i (or_intror X)) as (V & X1 & X2). split; [ exact V | split; [ exact X1 | split; [ exact X2 | ] ] ].
