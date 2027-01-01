@@ -1,0 +1,30 @@
+archive 4410 descent, matched 56 movements; rebound 35.1 freefall 49
+stored -14480 camera 992 raw -118 -52 relative 3157 equivalent 1
+stored -13872 camera 992 raw -116 -59 relative 3160 equivalent 1
+stored -13871 camera 992 raw -116 -59 relative 3159 equivalent 1
+stored -13870 camera 992 raw -116 -59 relative 3158 equivalent 1
+stored -13869 camera 992 raw -116 -59 relative 3157 equivalent 1
+stored -13868 camera 992 raw -116 -59 relative 3156 equivalent 1
+stored -13867 camera 992 raw -122 -62 relative 3163 equivalent 1
+stored -13866 camera 992 raw -122 -62 relative 3162 equivalent 1
+stored -13865 camera 992 raw -122 -62 relative 3161 equivalent 1
+stored -13864 camera 992 raw -122 -62 relative 3160 equivalent 1
+stored -13863 camera 992 raw -122 -62 relative 3159 equivalent 1
+stored -13862 camera 992 raw -122 -62 relative 3158 equivalent 1
+stored -13861 camera 992 raw -122 -62 relative 3157 equivalent 1
+stored -13860 camera 992 raw -122 -62 relative 3156 equivalent 1
+stored -13859 camera 992 raw -128 -65 relative 3164 equivalent 1
+stored -13858 camera 992 raw -128 -65 relative 3163 equivalent 1
+stored -13857 camera 992 raw -128 -65 relative 3162 equivalent 1
+offsets 63464 / 65536 covered, max missing run 157, same facing range 16 / 16
+102 speeds, matching heading / full turn bins 1632, additional 0
+q1 X 616.985412598 617.029479980 Z -5759.430175781 -5759.364257812
+elevated Y [-2348.819091797,-2263.973632812] first ground quarter reaches same support
+cell 616 -5759 f 1029 Y -2363.973632812 step limit -2263.973632812
+ f 853 5575.684082031
+ f 1029 -2363.973632812
+ f 1653 -8191.000000000
+cell 617 -5759 f 1029 Y -2363.698974609 step limit -2263.698974609
+ f 853 5575.915527344
+ f 1029 -2363.698974609
+ f 1653 -8191.000000000
