@@ -24,18 +24,25 @@ The [air calculator](../instrumentation/fast-reset/t11_road.cpp) keeps 115 possi
 
 The weakest surviving requirement is for quarter 133, 25 subsequent movements and 16 of them before freefall. This combination needs a launch speed of at least +256.19863. It does **not** demonstrate that the landing or the corresponding flight occurs. The [turn and takeoff calculator](../instrumentation/fast-reset/t11_trade.cpp) couples this requirement to the ground loss and finds that the first incoming speed left open is +256.3089599609375. An optional 120-step search for better weights gave the same overall bound. See the [115 rows](../instrumentation/fast-reset/t11-road.txt) for the untuned check.
 
+## A second crossing test
+
+The [passage calculation](../instrumentation/fast-reset/t11_tunnel.cpp) checks the first air quarter ending at Z ≥ −1824, if it occurs by quarter 128. At that crossing, **X must be below −5845 or above −5026**. This covers the front of the passage only. It leaves the east side open and is independent of the speed bound above.
+
+An endpoint inside the forbidden strip is too distant before quarter 92. From quarter 92 through 128 its pre-impact Y is in [−4065, −3350]. The two body probes, if present, and the air probes must fit within one quarter of motion and 116 units of wall correction of that strip. No wall there can supply four units of positive Z correction under that budget. Before the air probes the only positions that could reach the strip have X in [−5962, −4909] and Z in [−1828, −1749]. A mandatory contact with 768 or 769 forces Z back to −1828 before accounting for positive corrections. Testing both probes and subdividing uncertain boxes closed all 157 checks. The positive-Z wall allowance matters here because the front and oblique walls can act together.
+
 ## Reproduce
 
 From the PSS project directory, use the [static tables](rail-all.md#reproduce-the-result) and run
 
 ```bash
 f=instrumentation/fast-reset
-for name in t11_snap t11_road
+for name in t11_snap t11_road t11_tunnel
 do
     g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ibuild/t11-static -I"$f" "$f/$name.cpp" -o "build/t11-static/$name"
 done
 cd build/t11-static
 ./t11_snap > ../t11-snap.txt
+./t11_tunnel
 ./t11_road ../../instrumentation/fast-reset/t11-waiting.csv 0 > ../t11-road.txt
 for f in t11-road.txt t11-snap.txt
 do
