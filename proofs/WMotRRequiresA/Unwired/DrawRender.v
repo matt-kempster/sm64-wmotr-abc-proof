@@ -31,15 +31,12 @@ Lemma out_ok : forall ge e le m s t le' m' out, exec_stmt function_entry2 ge e l
 Proof.
   induction 1; cbn [nrt nb]; split; intros Hs; try discriminate Hs; try (intros; discriminate); try reflexivity;
     try (apply andb_prop in Hs as (A & B)); repeat match goal with H : _ /\ _ |- _ => destruct H end; auto.
-  - destruct (H2 A). congruence.
-  - destruct b; auto.
-  - destruct b; auto.
-  - intros w ->. match goal with O : out_break_or_return _ _ |- _ => inv O end. eapply H1; eauto.
-  - match goal with O : out_break_or_return _ _ |- _ => inv O end; [ reflexivity | edestruct H1; eauto ].
-  - intros w ->. match goal with O : out_break_or_return _ _ |- _ => inv O end. eapply H4; eauto.
-  - match goal with O : out_break_or_return _ _ |- _ => inv O end; [ reflexivity | edestruct H4; eauto ].
-  - apply H6. cbn. rewrite A, B. reflexivity.
-  - apply H7. cbn. rewrite A, B. reflexivity.
+  all: try solve [ destruct b; auto ].
+  all: try solve [ exfalso; match goal with K : nb ?s = true -> ?o = Out_normal, A : nb ?s = true |- _ => specialize (K A) end; congruence ].
+  all: try match goal with O : out_break_or_return _ _ |- _ => inv O end; try discriminate; try reflexivity.
+  all: try solve [ intros w E; injection E as ->; match goal with K : nrt ?s = true -> _, A : nrt ?s = true |- _ => exact (K A _ eq_refl) end ].
+  all: try solve [ exfalso; match goal with K : nrt ?s = true -> _, A : nrt ?s = true |- _ => exact (K A _ eq_refl) end ].
+  all: match goal with K : nrt (Sloop _ _) = true -> _, K2 : nb (Sloop _ _) = true -> _ |- _ => cbn [nrt nb] in K, K2; rewrite A, B in K, K2; auto end.
 Qed.
 Lemma tmp_ok : forall ge e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> forall x, ~ In x (stp_ s) -> le' ! x = le ! x.
 Proof.
@@ -73,7 +70,7 @@ Definition SP1 : list (ident * list acls) := filter (fun p => Pos.eqb (fst p) PR
 Lemma T1_chk : tab_chk WG PG NG [] T1 = true. Proof. vm_compute. reflexivity. Qed.
 Lemma T1_chk1 : tab_chk WG PG NG SP1 T1 = true. Proof. vm_compute. reflexivity. Qed.
 Definition ALLT : list ident := map fst (fn_temps PR.f_render_text_labels).
-Lemma JL_chk : chk WG PG NG [] T1 [] ALLT [] [] false JL = true. Proof. vm_compute. reflexivity. Qed.
+Lemma JL_chk : forall X, chk WG PG NG [] T1 [] (ALLT ++ X) [] [] false JL = true. Proof. intros X. vm_compute. reflexivity. Qed.
 Definition RR : row := r0 PR.f_render_text_labels.
 Definition FLr : list ident := fl_of WG PG T1 RR.
 Definition SLr : list ident := sl_of PG RR.
@@ -180,9 +177,10 @@ Section REN.
     intros live L n k m I le t le' m' out A X. exists [(PR._i, k)]. split.
     - intros x v F. cbn [fnd] in F. destruct (Pos.eqb_spec x PR._i) as [ -> | _ ]; [ | discriminate F ]. rewrite (tmp_ok _ _ _ _ _ _ _ _ _ X) by (apply forallb_not_in; vm_compute; reflexivity). apply A. exact F.
     - split; [ exact (proj2 (out_ok _ _ _ _ _ _ _ _ _ X) ltac:(vm_compute; reflexivity)) | ]. split; [ | intros x v F; exact F ].
-      refine (proj1 (piece [] (fun m => JC m live L n) ALLT [] [] JL le m t le' m' out (jc_r live L n) T1_chk _ JL_chk _ I X)); [ intros ? ? ? ? ? ? ? ? ? [] | ].
-      split; [ | split; intros x v F; discriminate F ]. intros x v _. split; [ | intros F; discriminate F ].
-  Admitted.
+      refine (proj1 (piece [] (fun m => JC m live L n) (ALLT ++ map fst (PTree.elements le)) [] [] JL le m t le' m' out (jc_r live L n) T1_chk _ (JL_chk _) _ I X)); [ intros ? ? ? ? ? ? ? ? ? [] | ].
+      split; [ | split; intros x v F; discriminate F ]. intros x v F. split; [ | intros Y; discriminate Y ]. intros Y. exfalso.
+      apply PTree.elements_correct in F. apply (in_map fst) in F. apply (MtxfBody.mem_id_notin _ _ Y). apply in_or_app. right. exact F.
+  Qed.
   Lemma skipn_nth : forall (A : Type) k (l : list A) x, nth_error l k = Some x -> skipn k l = x :: skipn (S k) l.
   Proof. induction k as [ | k IH ]; intros [ | y l ] x H; try discriminate H; [ injection H as ->; reflexivity | exact (IH l x H) ]. Qed.
   Definition HD (L : list (Z * Z)) (k : nat) : mem -> Prop := fun m => JC m (skipn k L) L (Z.of_nat (length L)).
