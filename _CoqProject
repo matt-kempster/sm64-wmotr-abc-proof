@@ -8,6 +8,10 @@
 generated/toy.v
 generated/shadow.v
 generated/geo_misc.v
+generated/skybox.v
+generated/level_geo.v
+generated/envfx_snow.v
+generated/screen_transition.v
 generated/mario.v
 generated/mario_actions_airborne.v
 generated/mario_actions_moving.v
@@ -908,6 +912,7 @@ proofs/WMotRRequiresA/DryRestIn.v
 proofs/WMotRRequiresA/DryRestPost.v
 proofs/WMotRRequiresA/Unwired/BitSat.v
 proofs/WMotRRequiresA/Unwired/DrawWalk.v
+proofs/WMotRRequiresA/Unwired/DrawCbWalk.v
 proofs/WMotRRequiresA/Unwired/DrawHud.v
 proofs/WMotRRequiresA/Unwired/DrawVi.v
 proofs/WMotRRequiresA/Unwired/DrawKeep.v
