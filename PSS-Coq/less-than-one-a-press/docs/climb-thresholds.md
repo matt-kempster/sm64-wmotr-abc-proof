@@ -2,7 +2,7 @@
 
 **No exact minimum or maximum is known for all controller histories.** We can answer two narrower questions. First, how high must Mario be beside the exposed star? Second, where could his last flight start if it follows one of the familiar movement patterns? The second question depends heavily on speed.
 
-**The faster flights in the table require at least 799 units.** That bound alone gives no successful launch. In [four prepared returns](#four-prepared-returns-from-799), both walls led to a rollout 31 units too low. The 709.2005 figure is a conditional upper bound for the climb on both sides. Even if Mario could attain that ceiling, a gap of 89.7995 units would remain. The actual record gaps to 799 are 118.93 west and 153.00 east.
+**The faster flights in the table require at least 799 units.** That bound alone gives no successful launch. In [four prepared returns](#four-prepared-returns-from-799), both walls led to a rollout 31 units too low. The 709.0855 figure is a conditional upper bound for the climb on both sides. Even if Mario could attain that ceiling, a gap of 89.9145 units would remain. The actual record gaps to 799 are 118.93 west and 153.00 east.
 
 ## At the star
 
@@ -42,7 +42,7 @@ On any eligible triangle above deck level and below −2027, one of **4Y + Z ≤
 
 For example, near the star a direct touch needs 8Y + Z strictly above −28947. The third inequality therefore requires an increase greater than 3926. After the two allowances, Mario still needs more than 3760. The ordinary arc at rate 234 can supply at most 3750. The one-bounce bound at rate 192 gives at most 3736. Rocq checks the capped gravity tails too, so waiting longer does not evade those rates.
 
-[HillRoute](../proofs/HillRoute.v) allows arbitrarily many retreats on **either** wall under the [documented speed, wall response and support assumptions](climb-barrier.md). It caps measured height at Y −3877.7995, or **709.2005** above the room. The new theorem connects that entire family to the second launch test, even allowing a static projection up to two units above the measurement. Within those assumptions the climb and flight cannot connect. The physical gap to 799 is 89.7995 units before the projection allowance.
+[HillRoute](../proofs/HillRoute.v) allows arbitrarily many retreats on **either** wall under the [documented speed, wall response and support assumptions](climb-barrier.md). It caps measured height at Y −3877.9145, or **709.0855** above the room. The new theorem connects that entire family to the second launch test, even allowing a static projection up to two units above the measurement. Within those assumptions the climb and flight cannot connect. The physical gap to 799 is 89.9145 units before the projection allowance.
 
 ## Four prepared returns from +799
 

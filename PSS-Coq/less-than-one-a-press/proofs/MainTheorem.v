@@ -301,6 +301,7 @@ Theorem pss_speed_boundary :
   ClimbRoute.boundary /\
   CrestReturn.boundary /\
   HillRoute.boundary /\
+  HillRoute.observable /\
   StaticAltitude.boundary /\
   RiseToRail.boundary /\
   BelowSeam.boundary /\
@@ -465,6 +466,7 @@ Proof.
   split; [exact climb_route_checked|].
   split; [exact crest_return_checked|].
   split; [exact hill_route_checked|].
+  split; [exact hill_screen_checked|].
   split; [exact static_altitude_checked|].
   split; [exact rise_to_rail_checked|].
   split; [exact below_seam_checked|].

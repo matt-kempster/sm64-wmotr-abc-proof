@@ -2,6 +2,57 @@
 
 **Two [western climbs](west-rhythm.md) now reach Y −3906.93408203125 on floor 1406.** This puts Mario 680.06591796875 units above the finish-room floor. Both runs use controller inputs from the window with A held, break the box and keep the child star active. Rocq gives the same ceiling for the first four ordinary movements from a small region at the final wall contact. The global maximum remains unknown.
 
+## Testing the ceiling against controller histories
+
+**The unrestricted ceiling is open.** The controller record is 680.065918 above the room. [HillRoute](../proofs/HillRoute.v) now gives **709.0855** on either wall for the same class of histories as before, a difference of 29.019582. We can look for a failure of the assumptions before anyone beats the height record.
+
+### Why the bound falls by 0.115
+
+On the exact update where a wall restores speed, the response inequality pays for the change of height before adding the new squared speed. Write K for the squared horizontal speed and E for K + 20(h + 3879). At the start of the exceptional window, E ≤ K. This gives Y ≤ −3878.6 on that update because Y differs from h by at most 0.4. Thereafter at least one movement has been spent and E ≤ 16.01 − 2.3 = 13.71. Even giving Mario zero residual speed gives Y ≤ −3877.9145. The old 709.2005 bound allowed the entire 16.01 to count toward height immediately. The path definition and its hypotheses have not changed.
+
+### How to disprove coverage using just one controller sample
+
+Use the stored X and Z slide components while sliding. For other movements use the horizontal velocity. The new theorem `hill_screen_checked` projects out the unknown support height and wall history. Put **D = K + 20(Y + 3879.4)**.
+
+* At D ≤ 0 the general allowance covers the sample regardless of action. If this holds at every sample, use h = Y at each one and the general allowance alone suffices.
+* Above zero, the existing proof needs more information about the transition. This alone does not disprove coverage.
+* **D > 16** is inconsistent with the proof if speed exceeds 16 or Mario is outside both rectangles below. **D > 32.01** is inconsistent everywhere. Both conclusions follow from the allowed height error, the time-dependent slide speed bound and the extent of the two windows. A violation disproves coverage of that history. The height ceiling itself might still hold by another argument.
+
+| Side | X | Z | Y necessary if D > 16 |
+|---|---|---|---|
+| East | −5835 to −5727 | −3049 to −2932 | above −3891.4, at most −3877.9145 |
+| West | −6833 to −6699 | −2946 to −2804 | above −3891.4, at most −3877.9145 |
+
+For example at the exact western record height, speed **23.806** would already falsify coverage. At Y −4000, **49.275** would suffice. These are rounded-up targets for the controller search, not demonstrated speeds. The Y lower endpoint of each cuboid follows from K ≤ 256 and D > 16.
+
+### What the controller checks found
+
+The [JP calculator](../instrumentation/fast-reset/hill_budget.py) verifies the raw controller streams from the normal window warp, following Kieran’s opening. It checks box break at sample 4245 and tracks the child star from 4254. For the test D ≤ 0 it takes the larger squared length of the movement and stored slide vectors, so a stale component can only make the test stricter. It compares near-maximum values with rational arithmetic. No in-course position or velocity is supplied. These are finite calculator observations separate from the theorem.
+
+| History | Samples from box hit | Largest D | Sample | One-update button alternatives |
+|---|---:|---:|---:|---:|
+| East through 6733 | 2,489 | −1225.800 | 6701 | 33,705 |
+| West 183 through 7111 | 2,867 | −544.315 | 7109 | 39,345 |
+| West 204 through 7099 | 2,855 | −544.315 | 7097 | 39,060 |
+
+All **8,211** post-hit observations, counting shared prefixes, passed the general allowance. The closest was on the west two updates before the peak. Mario was at Y −3907.415771 with speed about four. The general allowance there extends to 23.671.
+
+For each update from 4458 through 6704 on the east and 4489 through 7111 and 4496 through 7099 on the west, retain that update’s recorded stick. Try all 15 alternatives to A alone among holding or releasing inherited A, B, Z and C-up. Restore the controller-derived prefix before each trial. In **112,110** changes the action, position, facing and stored slide velocity never changed on the tested update. `INPUT_ABOVE_SLIDE` stayed set, so B cannot request the stomach-slide rollout there. A camera or button change could affect a later update.
+
+We also tested **4,032** downhill turns. From the east peak or the first west peak, aim along slide yaw for 0, 2, …, 26 updates. Then aim at one of 72 fixed offsets from the current slide yaw for 130 updates with A held or released throughout that turn. The largest D after either crest was −550.171 on the west and −1231.079 on the east. None broke the general allowance or gained height over the crest. This leaves longer retreats, changes during the turn, earlier approaches and unfamiliar actions open. The next useful counterexample search is a sustained wall brush that retains sideways speed on the descent. Score D at every movement, including those well below the peak.
+
+The [saved results](../instrumentation/fast-reset/hill_budget.txt) include the strongest observed D in each test. The selected audit of `hill_screen_checked` passed with four permitted foundations. All 227 modules were connected to the main theorem. This audit checks the proof under its stated assumptions. The game-to-proof connection for every legal history remains open.
+
+To repeat, first generate the [raw controller files](west-rhythm.md) and use the PSS project directory.
+
+```powershell
+& ../../SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.exe -B instrumentation/fast-reset/hill_budget.py
+```
+
+```bash
+OCAMLRUNPARAM=o=9,i=524288 bash pipeline/discipline-check.sh --build-timeout 900 --assumption-timeout 900 PSS.Proofs.HillRoute hill_screen_checked
+```
+
 ## What counts as a climb
 
 Start at the normal PSS window warp with A already held. The existing launcher puts Mario at the window in the castle, outside the measured run. Entering the castle from a fresh save is outside this question. The window performs the warp. No Mario, camera or object values are supplied in PSS. This replay keeps A held throughout. An upper bound must also allow releasing A without pressing it again.
@@ -120,7 +171,7 @@ OCAMLRUNPARAM=o=12,i=1048576 bash pipeline/discipline-check.sh --build-timeout 6
 | Recorded climb | −3940.995850 | Sustained butt or stomach slide after the box breaks, with inherited A |
 | Local east-bend proof | −3939.062 | The [two stretches on 1067](climb-height.md#bounds-at-the-bend), with their particular entry and travel limits |
 | Slow road proof | −3864.375 | Repeated attempts on either side with the 4.5 limit in the strip |
-| New road proof | −3877.7995 | Arbitrarily many retreats, including faster slides, under the movement conditions below |
+| New road proof | −3877.9145 | Arbitrarily many retreats, including faster slides, under the movement conditions below |
 | Prepared wall charge | −3801.578613 | Fixed-camera calculation with a supplied start. No continuous controller replay from the box |
 
 These ceilings apply to different sets of movements. In particular, the new proof does not impose a 4.5 limit, but it does restrict how much a wall or change of slope can help a fast slide. The prepared charge shows why this qualification matters. It gets 139.417236 above the controller record and passes Y −3815, where our [return-flight checks](climb-height.md#if-mario-gets-higher) end. Crossing that line does not settle the star pickup.
@@ -161,7 +212,7 @@ The next question is whether a previous collision or an action change can set th
 
 ## Why the broader ceiling is still conditional
 
-[HillRoute](../proofs/HillRoute.v) lets any action finish a movement with squared horizontal speed at most **20 × (−3879.4 − Y)**. This includes speeds of 101 at Y −4390, 49 at −4000 and 35 at the controller peak. These numbers describe the proof’s coverage. They are neither in-game speed limits nor minimum entry speeds. At each sample we use a height h within 0.4 of the measured Y. For a slide, use the stored slide components.
+[HillRoute](../proofs/HillRoute.v) lets any action finish a movement with squared horizontal speed at most **20 × (−3879.4 − Y)**. This includes speeds of 101 at Y −4390, 49 at −4000 and 35 at the east peak and 23 at the west peak. These numbers describe the proof’s coverage. They are neither in-game speed limits nor minimum entry speeds. At each sample we use a height h within 0.4 of the measured Y. For a slide, use the stored slide components.
 
 Above that allowance the transition needs supported road samples, the [checked map geometry](../proofs/HillPatch.v) and the following conditions.
 
@@ -171,7 +222,7 @@ Above that allowance the transition needs supported road samples, the [checked m
 
 [HillFuel](../proofs/HillFuel.v) tracks squared speed plus 20 × (h + 3879). An ordinary step cannot increase this quantity under the listed conditions. A boost back to speed four can give it a positive value. For that to happen the sampled height must fall between −3880.3 and −3878.5. The map proof checks both JP and US lists of 1,126 triangles. It confines these boosts to two rectangles. The east one is X −5786 to −5776 and Z −3000 to −2981. The west one is X −6772 to −6760 and Z −2885 to −2865.
 
-Every steering choice in the model then moves away from that wall for the next six east or seven west updates, unless an earlier movement already returns to the general allowance. The quantity falls by at least 2.7 or 2.3 per update respectively, enough to consume the entire 16.01 boost. Repeating the argument gives **Y ≤ −3877.7995** at all modeled samples for arbitrarily many attempts. The proof does not give a trajectory attaining this value.
+Every steering choice in the model then moves away from that wall for the next six east or seven west updates, unless an earlier movement already returns to the general allowance. The quantity falls by at least 2.7 or 2.3 per update respectively, enough to consume the entire 16.01 boost. Accounting separately for the restoration update [tightens the result](#testing-the-ceiling-against-controller-histories) to **Y ≤ −3877.9145** at all modeled samples for arbitrarily many attempts. The proof does not give a trajectory attaining this value.
 
 The [independent calculator](../instrumentation/fast-reset/hill_window.cpp) tested 936,000 east and 1,123,200 west supplied starts, totaling 13,478,400 updates. None recontacted the wall in its window. The 83 saved slide observations in three climb traces all met the general allowance. The traces are sparse. They do not verify every intermediate update.
 

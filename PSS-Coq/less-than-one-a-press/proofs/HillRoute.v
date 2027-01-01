@@ -71,7 +71,7 @@ Definition move arc dirs t a h b j :=
  clear_step a h b j g i p q.
 
 Definition recent e k a h :=
- live e k /\ total a h<=1601/100-INR k*rate e /\
+ live e k /\ (k=0%nat -> total a h<=kinetic a) /\ total a h<=1601/100-INR k*rate e /\
  kinetic a<=radius e k*radius e k /\ w (vx a) (vz a) e<=gate k /\
  0<=gap e a /\ exists X Z0, startbox e X Z0 /\
  -distance e k<=x a-X<=distance e k /\ -distance e k<=z a-Z0<=distance e k.
@@ -80,7 +80,7 @@ Lemma limit_y a h : safe a h -> level a h -> y a<= -7755599/2000.
 Proof.
  intros T L0. unfold level in L0.
  assert (B:0<=kinetic a) by (unfold kinetic,sq;nra).
- destruct T as [T|(e&k&_&T&_)];unfold total in T;[lra|].
+ destruct T as [T|(e&k&_&_&T&_)];unfold total in T;[lra|].
  pose proof (pos_INR k). unfold rate in T. destruct e;lra.
 Qed.
 
@@ -100,6 +100,7 @@ Proof.
  pose proof (box d b u e D S F Y N) as P.
  right. exists e,0%nat. unfold recent,radius,distance,gate,live,total.
  cbn [INR]. split;[destruct e;lia|].
+ split;[intros _;lra|].
  split;[lra|]. split;[lra|]. split;[lra|].
  split;[exact (proj1 N)|]. exists (x b),(z b). split;[exact P|]. split;lra.
 Qed.
@@ -126,7 +127,7 @@ Proof.
  intros [D M0] F A H0 I [K (gx&gz&p&q&U&G&C&_&R)].
  assert (L0:safe a h) by (right;exists e,k;exact I).
  pose proof (limit_y _ _ L0 H0) as Y.
- destruct I as (L1&J&N&V&B&X&Z0&Box&X0&Z1).
+ destruct I as (L1&_&J&N&V&B&X&Z0&Box&X0&Z1).
  destruct (schedule _ _ L1) as [Ra [Di _]].
  assert (W0:patch e a).
  { clear - Box X0 Z1 Di. destruct e;unfold patch,startbox in *;repeat split;lra. }
@@ -146,7 +147,7 @@ Proof.
    unfold term,sq in T. unfold sq in J |- *. unfold residual in Loss.
    clear - T Loss J Sl. destruct e;unfold rate in *;lra. }
  destruct (lt_dec (S k) (if e then 6%nat else 7%nat)) as [L2|L2].
- - right. exists e,(S k). unfold recent. split;[exact L2|]. split;[exact Pay|].
+ - right. exists e,(S k). unfold recent. split;[exact L2|]. split;[discriminate|]. split;[exact Pay|].
    unfold kinetic. rewrite P0,Q0. split;[exact Speed|]. split;[exact Gate|]. split;[exact Gap|].
    exists X,Z0. split;[exact Box|]. rewrite (proj2 (advance e k)).
    destruct (travel e k p q Speed) as [TP TQ].
@@ -167,7 +168,36 @@ Inductive path d arc dirs : sample -> R -> Prop :=
 
 Definition bound d arc dirs := forall a h,
  path d arc dirs a h -> y a<= -7755599/2000.
-Lemma forever d arc dirs : data d arc dirs -> Plane32.all_faces d -> bound d arc dirs.
+(** Eliminate h and the entire response history from the falsification
+    test. At age zero only the stored vector can receive the reset.
+    A later step has already paid at least one unit of the rate. *)
+Definition excess a := kinetic a+20*(y a+38794/10).
+Definition visible a :=
+ y a<= -7755829/2000 /\
+ (excess a<=16 \/
+   (excess a<=3201/100 /\ kinetic a<=256 /\ exists e, patch e a)).
+Lemma sample_test a h : safe a h -> level a h -> visible a.
+Proof.
+ intros T L. unfold level in L.
+ assert (P:0<=kinetic a) by (unfold kinetic,sq;nra).
+ unfold visible,excess.
+ destruct T as [T|(e&k&Live&Age&Pay&K&_&_&X&Z0&Box&X0&Z1)].
+ - unfold total in T. split;[lra|left;lra].
+ - destruct (schedule _ _ Live) as [Ra [Di _]].
+   assert (W:patch e a).
+   { clear - Box X0 Z1 Di. destruct e;unfold patch,startbox in *;repeat split;lra. }
+   assert (M:kinetic a<=256) by (clear - K Ra;nra).
+   assert (N:0<=INR k) by apply pos_INR.
+   unfold total in Age,Pay. split.
+   + destruct k as [|k].
+     * specialize (Age eq_refl). lra.
+     * rewrite S_INR in Pay. pose proof (pos_INR k).
+       destruct e;unfold rate in Pay;lra.
+   + right. split;[destruct e;unfold rate in Pay;lra|].
+     exact (conj M (ex_intro _ e W)).
+Qed.
+Definition screen d arc dirs := forall a h, path d arc dirs a h -> visible a.
+Lemma forever d arc dirs : data d arc dirs -> Plane32.all_faces d -> screen d arc dirs.
 Proof.
  intros D F a h P.
  assert (I:safe a h /\ level a h).
@@ -178,7 +208,17 @@ Proof.
      + destruct I as [I|(e&k&I)].
        * exact (begin_window d a h b j arc dirs t u D F S L1 I R).
        * exact (window d a h b j arc dirs t e k D F A L0 I R). }
- exact (limit_y a h (proj1 I) (proj2 I)).
+ exact (sample_test a h (proj1 I) (proj2 I)).
+Qed.
+Lemma original d arc dirs : screen d arc dirs -> bound d arc dirs.
+Proof. intros S a h P. pose proof (proj1 (S a h P));lra. Qed.
+Definition observable :=
+ screen EarlyGround.jp ClimbBarrier.aj ClimbBarrier.dj /\
+ screen EarlyGround.us ClimbBarrier.au ClimbBarrier.du.
+Theorem both : observable.
+Proof.
+ destruct Plane32.checked as [J U].
+ exact (conj (forever _ _ _ (proj1 maps) J) (forever _ _ _ (proj2 maps) U)).
 Qed.
 Definition boundary :=
  Uphill.source=true /\ Oblique982.code=true /\
@@ -186,10 +226,12 @@ Definition boundary :=
  bound EarlyGround.us ClimbBarrier.au ClimbBarrier.du.
 Theorem checked : boundary.
 Proof.
- destruct Plane32.checked as [J U].
  exact (conj Uphill.source_ok (conj Oblique982.code_checked
-   (conj (forever _ _ _ (proj1 maps) J) (forever _ _ _ (proj2 maps) U)))).
+   (conj (original _ _ _ (proj1 both)) (original _ _ _ (proj2 both))))).
 Qed.
 End HillRoute.
 Theorem hill_route_checked : HillRoute.boundary.
 Proof. exact HillRoute.checked. Qed.
+
+Theorem hill_screen_checked : HillRoute.observable.
+Proof. exact HillRoute.both. Qed.
