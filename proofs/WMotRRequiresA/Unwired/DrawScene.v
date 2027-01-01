@@ -12,7 +12,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require rendering_graph_node game_init camera level_update object_list_processor surface_load.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld HoldRest BuddyGeo.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld HoldRest BuddyGeo WpKit.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawMenuKeep.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -25,15 +25,9 @@ Definition G_FO : list (ident * ident * Z) := [
   (RGN._GraphNode, RGN._type, 0); (RGN._GraphNode, RGN._next, 8); (RGN._GraphNode, RGN._children, 16); (RGN._GraphNodeObject, RGN._throwMatrix, 80);
   (RGN._GraphNodeTranslationRotation, RGN._node, 0); (RGN._GraphNodeTranslation, RGN._node, 0); (RGN._GraphNodeRotation, RGN._node, 0);
   (RGN._GraphNodeScale, RGN._node, 0); (RGN._GraphNodeBillboard, RGN._node, 0); (RGN._GraphNodeDisplayList, RGN._node, 0);
-  (RGN._GraphNodeLevelOfDetail, RGN._node, 0); (RGN._GraphNodeAnimatedPart, RGN._node, 0)].
+  (RGN._GraphNodeLevelOfDetail, RGN._node, 0); (RGN._GraphNodeAnimatedPart, RGN._node, 0); (RGN._GraphNodeShadow, RGN._node, 0)].
 (* the offsets, from the composites of rendering_graph_node *)
-Definition fo_chk (p : ident * ident * Z) : bool :=
-  let '(St, f, z) := p in
-  match (prog_comp_env RGN.prog) ! St with
-  | Some co => match field_offset (prog_comp_env RGN.prog) f (co_members co) with OK (d, Full) => d =? z | _ => false end
-  | None => false
-  end.
-Lemma G_FO_ok : forallb fo_chk G_FO = true.
+Lemma G_FO_ok : forallb (fun p => WpKit.fo1 (prog_comp_env RGN.prog) (fst (fst p)) (snd (fst p)) (snd p)) G_FO = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (* the temps of type GraphNode *, but _parent, and the parameter *)
@@ -51,6 +45,7 @@ Definition G_GT : list (ident * grow) := [
   (RGN._geo_process_scale, g0 RGN.f_geo_process_scale);
   (RGN._geo_process_billboard, g0 RGN.f_geo_process_billboard);
   (RGN._geo_process_animated_part, g0 RGN.f_geo_process_animated_part);
+  (RGN._geo_process_shadow, {| g_f := RGN.f_geo_process_shadow; g_nd := nds RGN.f_geo_process_shadow; g_gd := [RGN._mtx; RGN._t'6] |});
   (RGN._geo_process_display_list, g1 RGN.f_geo_process_display_list);
   (RGN._geo_process_level_of_detail, g1 RGN.f_geo_process_level_of_detail)].
 Definition G_LF : list (ident * (list cls * bool)) := [
@@ -61,10 +56,12 @@ Definition G_LF : list (ident * (list cls * bool)) := [
   (RGN._mtxf_mul, ([CGood; CAny; CAny], false)); (RGN._mtxf_scale_vec3f, ([CGood; CAny; CAny], false));
   (RGN._mtxf_billboard, ([CGood; CAny; CAny; CAny], false)); (RGN._mtxf_to_mtx, ([CGood; CAny], false));
   (RGN._retrieve_animation_index, ([CAny; CGood], false));
+  (RGN._mtxf_translate, ([CGood; CAny], false)); (RGN._vec3f_copy, ([CGood; CAny], false)); (RGN._get_pos_from_transform_mtx, ([CGood; CAny; CAny], false));
+  (RGN._create_shadow_below_xyz, ([CAny; CAny; CAny; CAny; CAny; CAny], false));
   (* these call the walk back *)
   (RGN._geo_process_ortho_projection, ([CTy 2], false)); (RGN._geo_process_perspective, ([CTy 259], false));
   (RGN._geo_process_master_list, ([CTy 4], false)); (RGN._geo_process_switch, ([CTy 268], false)); (RGN._geo_process_camera, ([CTy 276], false));
-  (RGN._geo_process_object, ([CTy 24], false)); (RGN._geo_process_shadow, ([CTy 40], false)); (RGN._geo_process_object_parent, ([CTy 41], false));
+  (RGN._geo_process_object, ([CTy 24], false)); (RGN._geo_process_object_parent, ([CTy 41], false));
   (RGN._geo_process_generated_list, ([CTy 298], false)); (RGN._geo_process_background, ([CTy 300], false)); (RGN._geo_process_held_object, ([CTy 302], false))].
 
 Lemma G_chk : g_chk G_WG G_FO G_GT G_LF = true.
@@ -146,3 +143,27 @@ Section KEEP.
       rewrite <- L. exact (glob_ld _ _ _ _ (or_introl eq_refl) ltac:(discriminate) S).
   Qed.
 End KEEP.
+
+(* one call of the sibling walk, from the clause (Graph) to rest_cells.  Hlf holds G_LF's contracts *)
+Theorem scene_call : forall lp bm m0 m m' SR JZ ND b fd v t res,
+  (forall id co, (prog_comp_env RGN.prog) ! id = Some co -> (genv_cenv (lp_ge lp)) ! id = Some co) ->
+  (forall id r, In (id, r) G_GT -> exists b, Genv.find_symbol (lp_ge lp) id = Some b /\ Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some (Internal (g_f r))) ->
+  Graph lp G_WG G_PG m0 SR ND -> SOff lp bm m0 m SR ND ->
+  (forall m m', Mem.unchanged_on (R lp G_WG G_PG m0) m m' -> JZ m -> JZ m') ->
+  (forall b o m m', ND b o -> tagv m0 b o 24 -> Mem.store Mint32 m b (at_ o O_THR) (Vint Int.zero) = Some m' -> JZ m -> JZ m') ->
+  (forall fid cs g b fd m vs t m' v, In (fid, (cs, g)) G_LF -> Genv.find_symbol (lp_ge lp) fid = Some b ->
+    Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd -> Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m -> Forall2 (clv lp G_WG m0 ND) cs vs ->
+    eval_funcall function_entry2 (lp_ge lp) m fd vs t m' v -> RG lp G_WP G_WG G_PG m0 SR JZ ND m m' /\ (g = true -> HPv lp G_WG m0 v)) ->
+  Genv.find_symbol (lp_ge lp) RGN._geo_process_node_and_siblings = Some b -> Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd ->
+  NDv ND v -> Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m -> eval_funcall function_entry2 (lp_ge lp) m fd [v] t m' res ->
+  RG lp G_WP G_WG G_PG m0 SR JZ ND m m' /\ rest_cells11 lp bm m m'.
+Proof.
+  intros lp bm m0 m m' SR JZ ND b fd v t res Hcs Hres HG HO Hz Ht Hlf S F N I E.
+  assert (R1 : RG lp G_WP G_WG G_PG m0 SR JZ ND m m').
+  { eapply graph_call with (GT := G_GT) (LF := G_LF) (FO := G_FO); try eassumption; try reflexivity.
+    - exact (s_val _ _ _ _ _ _ HO).
+    - intros St f z co d bf In1 C D. pose proof G_FO_ok as K. rewrite forallb_forall in K. specialize (K _ In1). cbn [fst snd] in K.
+      pose proof (WpKit.fo1_lift _ _ _ _ _ _ K Hcs C) as X. rewrite X in D. injection D as <- <-. split; reflexivity.
+    - left. reflexivity. }
+  split; [ exact R1 | exact (scene_rest_cells _ _ _ _ _ _ _ _ HO R1) ].
+Qed.

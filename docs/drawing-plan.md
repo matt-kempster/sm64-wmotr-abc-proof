@@ -83,8 +83,34 @@ Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types thro
 | 4 | Menus and dialogs (`LevelWalk`, `MenuBodies`) | 64 more | camera bit; join the pause work |
 | 5 | Main pool clause: its free range is off the invariant's cells | 1 clause, and its start proof | one block, so ranges only |
 | 6 | Shadows (`CamFootInst`'s walker) | 33 more | writes through locals and Gfx pointers |
-| 7 | **Scene graph clause,** then the walk and callbacks (`RenderKeep` does the animation call) | 26 + 56 more: the largest piece | mutual recursion, sibling rings |
+| 7 | **Scene graph clause,** then the walk and callbacks: see section 6 | 26 + 56 more: the largest piece | 5 writers of `sharedChild`; the ten other node types call the walk back |
 | 8 | Real calls replace the render segments; `rest_cells` goes | 3 spine files | the start state needs a real graph |
 
 **Still assumed at the end:** contracts for `sqrtf`, `bzero`, cache and message calls, `load_sequence`; the graphics chip does not write game memory; the
 6400 bound; the start state's scene graph, until `geo_layout.c` (level load) is run; the C edits of hole 1.
+
+## 6. Step 7: the scene graph walk
+Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root` (DIR: the units only on `draw-link`), and again with the 22 callbacks as roots.
+- **Clause** (`Unwired/DrawGraph.v`, `Graph`): a set of nodes, fixed for one drawing. `next` and `children` are NULL or nodes. The link bytes (`type`, `next`,
+  `children`) are off all the drawing writes. An object node's `throwMatrix` is its own. It cannot be free of type tags: a camera node writes byte 52, an object's `scale`.
+- **Already in `obj_w`:** slot `prev`, `next`, `parent` and the parent's `children` (`gfx_ok`), slot type 24 (`node24`), `heldObj` is a slot or NULL (`ow_stale`).
+- **New, slots:** `children` is NULL; `sharedChild` is NULL or a static node. Five functions write `sharedChild` in play: `geo_obj_init`, `bhv_cmd_set_model`,
+  `cur_obj_set_model`, `bhv_collect_star_init`, `bhv_celebration_star_init`. That is over the stop rule: a fact beside `obj_w`, not a clause in it.
+- **HOLE in the easy wording** "every `gLoadedGraphNodes` entry is a node": nothing clears that table, so ids of an earlier level name freed memory.
+  Say it only for the ids the main script and WMotR's three groups load. Each of the five writers then owes "my model id is one of them".
+- **New, static nodes:** their bytes in the main pool block do not change in a frame, and lie off `gCamera->cutscene`, the surface pools and the drawing heap.
+- Read in the source for a normal, a paused and a first frame and with objects unloaded; **not** checked on a real memory. The start witness has no real graph.
+- **Done** (`Unwired/DrawScene.v`, `scene_call`): the sibling walk, `geo_try_process_children` and nine node types keep `rest_cells`, from their bodies. Contracts
+  are assumed for the leaves and for the ten types below. Those ten call the walk back, so they must move into its table `G_GT`; they cannot be proved apart.
+
+| Left | Why easy or hard |
+|---|---|
+| object_parent | easy: `sharedChild` must be a link, and one store at byte 12 |
+| ortho, perspective, background | easy: `gDisplayListHead++` is `DrawWalk`'s `px`; the last two also call a callback |
+| switch, generated_list | a call through `func`: needs "a static node's `func` is one of the 22" |
+| camera | the same, and `matrixPtr` at byte 52 |
+| object | middle: `throwMatrix` is not NULL during the nested walk, NULL after; `RenderKeep` has the animation call |
+| held_object | middle: `objNode` is a link that changes while drawing (`geo_switch_mario_hand_grab_pos`) |
+| master_list, append_display_list | hard: list nodes in the drawing heap, `listTails` stale unless `listHeads` is not NULL, and `flags >> 8` must be below 8 |
+| Mario's and the snufit's callbacks | easy, but they write the `next` node (rotation, scale), so its type must be known |
+| `geo_move_mario_part_from_parent` | hole 5; `geo_envfx_main` with mode 0, skybox, cannon circle: no node but their own |
