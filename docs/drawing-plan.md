@@ -41,6 +41,7 @@ Call closure [S], an over-approximation: **348 functions (with the library's hel
 
 Still external [S], 9: `sqrtf osRecvMesg osSendMesg load_sequence` (a contract exists), `bzero osWritebackDCacheAll __osDisableInt
 __osRestoreInt osGetCount` (new; the last three are called by `osGetTime`). `__osDisableInt __osRestoreInt` (assembly): a CPU register only.
+
 ## 2. The stores
 
 Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types through pointers. No local's address is ever stored.
