@@ -5,6 +5,7 @@
 #include "t11_q133start.cpp"
 namespace pspeed {
 using namespace origins;
+double airTop=269.975;
 constexpr int N=1800,C=900;
 double rate(int i){
     double c[23]={.0001,.0005,.0005,.0005,.0006,.0008,.0009,.0010,.0011,.0012,.0014,.0017,.0020,.0026,.0032,.0038,.0044,.0050,.0057,.0067,.008,.011,.014};
@@ -58,7 +59,7 @@ struct Est{
        for(int j=l;j<=r;j++){
            auto k=(hx*t.west[j]+hz*t.south[j])*(i==22?.25*(m-84):1.);
            double e=k+price[i]-price[i-1];
-           double top=269.975+.151*i;
+           double top=airTop+.151*i;
            double slow=h-.16*(22-i);
            // The low nibble contribution is in the price coordinate.
            // The displacement, however, uses raw speed. Retain the
@@ -83,7 +84,7 @@ struct Est{
     }
  }
  void check(int m,double budget){
-    fill_n(maxv,N,269.975+.151*22);fill_n(bestx,N,0.);fill_n(bestz,N,0.);
+    fill_n(maxv,N,airTop+.151*22);fill_n(bestx,N,0.);fill_n(bestz,N,0.);
     for(double w:{-.040,-.035,-.030,-.025,-.02,-.015,-.010,-.005,0.,.003,.006,.010,.014,.020,.030,.040,.050,.060,.08,.10,.14,.2})
     for(double z:{-.055,-.05,-.045,-.04,-.035,-.030,-.025,-.02,-.015,-.010,-.008,-.006,-.004,-.002,0.,.002,.005,.009,.013,.018,.025,.04})
       test(m,w,z,250,budget);
@@ -102,12 +103,18 @@ struct Est{
 };
 }
 int main(int argc,char**argv){
-    assert(argc==2);
+    assert(argc==2||argc==3);
     init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();lip::start=middle::cell(284);
     using namespace pspeed;
     gains::widthX=.3f;gains::widthZ=.26f;columns=add;
-    project({{259.89111328125f,268.89971923828125f},dir(173,1533),{0,1}});
-    assert(E.v.h<269.975f&&E.a.l>=-13819&&E.a.h<=-13440);
+    float incoming=268.89971923828125f;
+    if(argc==3){
+        incoming=stof(argv[2]);
+        assert(incoming==265.5f||incoming==264.25f);
+        airTop=incoming+1.25;
+    }
+    project({{259.89111328125f,incoming},dir(173,1533),{0,1}});
+    assert(E.v.h<airTop&&E.a.l>=-13819&&E.a.h<=-13440);
     E.show();fflush(stdout);
     Est p;for(double b:{0.,15.,30.,45.,60.,75.,90.,105.,116.})for(int i=85;i<=87;i++)p.check(i,b);
 }
