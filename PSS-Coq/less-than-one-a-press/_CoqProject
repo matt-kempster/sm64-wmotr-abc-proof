@@ -233,6 +233,9 @@ proofs/BrushSlow.v
 proofs/WestRhythm.v
 proofs/WestCrest.v
 proofs/ReturnHeight.v
+proofs/ReturnBands.v
+proofs/RailBands.v
 proofs/WestRange.v
+proofs/WestFan.v
 proofs/EastRange.v
 proofs/MainTheorem.v

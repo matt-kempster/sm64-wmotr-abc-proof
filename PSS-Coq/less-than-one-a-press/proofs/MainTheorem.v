@@ -82,6 +82,7 @@ From PSS.Proofs Require Import BrushSlow.
 From PSS.Proofs Require Import BrushEntry.
 From PSS.Proofs Require Import WestRhythm WestCrest.
 From PSS.Proofs Require Import ReturnHeight EastRange WestRange.
+From PSS.Proofs Require Import ReturnBands RailBands WestFan.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -318,6 +319,9 @@ Theorem pss_speed_boundary :
   ReturnHeight.boundary /\
   EastRange.boundary /\
   WestRange.boundary /\
+  ReturnBands.boundary /\
+  RailBands.boundary /\
+  WestFan.boundary /\
   PinFeed.boundary /\
   PinShift.boundary /\
   PinLate.boundary /\
@@ -486,6 +490,9 @@ Proof.
   split; [exact return_height_checked|].
   split; [exact east_range_checked|].
   split; [exact west_range_checked|].
+  split; [exact return_bands_checked|].
+  split; [exact rail_bands_checked|].
+  split; [exact west_fan_checked|].
   split; [exact pin_feed_checked|].
   split; [exact pin_shift_checked|].
   split; [exact pin_late_checked|].
