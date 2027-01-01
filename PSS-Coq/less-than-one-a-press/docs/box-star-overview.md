@@ -1,6 +1,6 @@
 # Can Mario collect the PSS box star without a new A press?
 
-**[Joining the second T11 reset on 1033](join1033.md).** Mario can reach the rail in a butt slide from the upper bypass. An ordinary slide there after the speed cap stays below +106 under the checked conditions. The known fast continuation uses +301.093. The floor 982 drops that have enough speed fall at least 940 yaw units short in the regular steering model. A direct join remains open.
+**[Joining the second T11 reset on 1033](join1033.md).** Mario can reach the rail in a butt slide from the upper bypass. An ordinary slide there after the speed cap stays below +106 under the checked conditions. The [longer-flight calculation](rail-window.md) rules out a direct slide and uninterrupted flight from the archived returns into the recorded second takeoff. Even allowing the entire rail gives at most +300.559 at yaw −13810, against the recorded +302.046539. An intermediate rebound, different turning action or new return remains open.
 
 **Still open for both inherited A (0.5×) and A released (0×).** We can break the yellow box and leave its own star waiting with controller inputs in both histories. On the [two-visit route](two-visits.md) we can also collect that same star in the Japanese game with inherited A after supplying an incoming flight over the pillar. The journey from the slow uphill exit to that flight remains missing. The timed star is a different object.
 

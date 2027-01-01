@@ -1,0 +1,36 @@
+walls r=50 checked 2415, nonempty 2031, max P<=10549.567871 wall966
+walls r=24 checked 2263, nonempty 1492, max P<=10535.975586 wall975
+q1 probe_groups 37 vertical_bins 1452 clear_to_13 1096 max_k_tested 25 checks 3478 cropped 0 P_cuts 3478 survivors 0
+minimum P lower bound 11189.3277
+  k13 flights: 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/50/1189/1190 60/50/1189/1190
+  k14 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26  probes (height/radius/first/last): 30/50/1189/0 30/50/1189/1190 30/50/1190/0
+  k15 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/50/1189/0 30/50/1189/1190 30/50/1190/0
+  k16 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/50/975/0 30/50/1189/0 30/50/1189/1190 30/50/1190/0
+  k17 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24  probes (height/radius/first/last): 30/24/975/0 30/50/975/0 60/50/975/0
+  k18 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24  probes (height/radius/first/last): 30/50/975/0
+  k19 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23  probes (height/radius/first/last): 30/50/975/0
+q2 probe_groups 33 vertical_bins 1452 clear_to_13 1107 max_k_tested 25 checks 3945 cropped 0 P_cuts 3945 survivors 0
+minimum P lower bound 11266.4929
+  k13 flights: 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/50/1189/1190
+  k14 flights: 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/24/1189/0 30/24/1189/1190 30/24/1190/0 30/50/1189/0 30/50/1189/1190 30/50/1190/0 60/50/1189/0 60/50/1189/1190 60/50/1190/0
+  k15 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/50/1189/0 30/50/1189/1190 30/50/1190/0
+  k16 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24  probes (height/radius/first/last): 30/50/975/0
+  k17 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24  probes (height/radius/first/last): 30/50/975/0
+  k18 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23  probes (height/radius/first/last): 30/24/975/0 30/50/975/0 60/50/975/0
+  k19 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23  probes (height/radius/first/last): 30/50/975/0
+q3 probe_groups 29 vertical_bins 1452 clear_to_13 1107 max_k_tested 25 checks 3189 cropped 0 P_cuts 3189 survivors 0
+minimum P lower bound 11443.2099
+  k13 flights: 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/50/1189/1190
+  k14 flights: 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/50/1189/0 30/50/1189/1190 30/50/1190/0
+  k15 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/24/1189/0 30/24/1189/1190 30/24/1190/0 30/50/1189/0 30/50/1189/1190 30/50/1190/0 60/50/1189/0 60/50/1189/1190 60/50/1190/0
+  k17 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23  probes (height/radius/first/last): 30/50/975/0
+  k18 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23  probes (height/radius/first/last): 30/50/975/0
+  k19 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23  probes (height/radius/first/last): 30/50/975/0 60/50/975/0
+q4 probe_groups 21 vertical_bins 1452 clear_to_13 1129 max_k_tested 25 checks 2037 cropped 0 P_cuts 2037 survivors 0
+minimum P lower bound 11621.9426
+  k13 flights: 13 14 15 16 17 18 19 20 21 22 23 24  probes (height/radius/first/last): 30/50/1189/1190
+  k14 flights: 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/50/1189/0 30/50/1189/1190 30/50/1190/0
+  k15 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25  probes (height/radius/first/last): 30/50/1189/0 30/50/1189/1190 30/50/1190/0
+  k16 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23  probes (height/radius/first/last): 30/24/975/0
+  k17 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23  probes (height/radius/first/last): 30/50/975/0
+  k18 flights: 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23  probes (height/radius/first/last): 30/50/975/0
