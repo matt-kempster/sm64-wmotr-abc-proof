@@ -215,6 +215,7 @@ proofs/RailEdge.v
 proofs/RailFirst.v
 proofs/RailSeven.v
 proofs/Rail1516.v
+proofs/RailAll.v
 proofs/ReturnT11.v
 proofs/ClimbBarrier.v
 proofs/ClimbLimit.v

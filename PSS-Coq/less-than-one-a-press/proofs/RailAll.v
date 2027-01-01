@@ -1,0 +1,210 @@
+(** Two ordinary high-speed airborne butt slides with one intervening
+    ground movement. Keep the launch facing, the two ground turns and
+    the total speed change together. The table entries and binary32 air
+    update come from RorySteering.tick, as in RailTurn. *)
+From Coq Require Import ZArith Lia Reals Lra.
+From PSS.Proofs Require Import RailGate T11Facing RorySteering Drift RailTurn.
+
+Module RailAll.
+Module T := RailTurn.
+Module K := RorySteering.
+Module F := T11Facing.
+Local Open Scope Z_scope.
+
+(** The integer comparison in ground1033::boost. No correctness of
+    the C++ binary search is needed if its answer satisfies this test. *)
+Definition room n k :=
+  1000001*n*n*51200*51200 - 1000000*T.lateral n k*T.lateral n k.
+Definition enough n k h := 0<=h /\ 9*room n k<=4*h*h*51200*51200.
+Definition need start center width := Z.max 0 (K.dist (start-center)-width-1024).
+
+Local Open Scope R_scope.
+(** x adds absolute lateral contributions, so turns in opposite
+    directions in different flights cannot cancel the steering cost.
+    g is a speed gain in thousandths and d a lower bound on the turn. *)
+Definition budget n d g :=
+ (0<=n /\ d<=513*n)%Z /\
+ exists x z, x*x+z*z<=T.radius*IZR n*IZR n /\ 0<=x /\
+ 100*IZR d<=51200*x+101*IZR n /\ g<=1500*z-1347*IZR n.
+
+Lemma empty : budget 0 0 0.
+Proof. split;[lia|]. exists 0,0. repeat split; lra. Qed.
+
+Lemma extra n d g k h p q :
+ budget n d g ->
+ (k<=d+513)%Z -> 100*IZR k<=100*IZR d+51200*p+101 ->
+ 0<=p -> p*p+q*q<=T.radius -> h<=g+1500*q-1347 ->
+ budget (n+1) k h.
+Proof.
+ intros [[N D] (x&z&B&X&C&V)] K0 Y P U H.
+ split;[lia|]. exists (x+p),(z+q). rewrite plus_IZR.
+ assert (R:0<=IZR n) by (apply IZR_le;exact N).
+ split;[exact (T.combine _ _ _ _ _ R B U)|]. repeat split; lra.
+Qed.
+
+Lemma charge table : K.tables table -> Drift.almost table ->
+ forall a v m b w, T.leg table a v m b w ->
+ forall n d g, budget n d g ->
+ budget (n+m) (d+Z.abs (b-a)) (g+1000*(real32 w-real32 v)).
+Proof.
+ intros A B a v m b w L. induction L as [|m b u c w L IH H]; intros n d g D.
+ - rewrite Z.add_0_r,Z.sub_diag,Z.abs_0,Z.add_0_r.
+   replace (g+1000*(real32 v-real32 v)) with g by lra. exact D.
+ - destruct (T.vector _ _ _ _ _ A B H) as (x&z&J&Y&S).
+   destruct (K.costs_ok _ A _ _ _ _ H) as (_&_&K0&_).
+   rewrite Z.add_assoc. eapply extra with (p:=Rabs x) (q:=z) (g:=g+1000*(real32 u-real32 v)).
+   + exact (IH _ _ _ D).
+   + lia.
+   + assert (W:(d+Z.abs (c-a)<=d+Z.abs (b-a)+Z.abs (c-b))%Z) by lia.
+     apply IZR_le in W. rewrite (plus_IZR (d+Z.abs (b-a)) (Z.abs (c-b))) in W.
+     destruct (Z_le_gt_dec 0 (c-b)) as [R|R].
+     * rewrite (Z.abs_eq (c-b)) in W by lia. pose proof (Rle_abs x). lra.
+     * rewrite (Z.abs_neq (c-b)) in W by lia. rewrite opp_IZR in W.
+       pose proof (Rle_abs (-x)) as R0. rewrite Rabs_Ropp in R0. lra.
+   + exact (Rabs_pos x).
+   + rewrite <- Rabs_mult, Rabs_right by nra. exact J.
+   + lra.
+Qed.
+
+(** A shorter flight is allowed. A fictitious straight unit vector
+    pays the 1347 cost without losing speed in the upper bound. *)
+Lemma pad n d g N : budget n d g -> (n<=N)%Z -> budget N d g.
+Proof.
+ intros D H. replace N with (n+Z.of_nat (Z.to_nat (N-n)))%Z by lia.
+ induction (Z.to_nat (N-n)) as [|k IH].
+ - rewrite Z.add_0_r. exact D.
+ - rewrite Nat2Z.inj_succ,Z.add_succ_r.
+   eapply extra with (p:=0) (q:=1);[exact IH|lia|lra|lra|unfold T.radius;lra|lra].
+Qed.
+Lemma upper n d g k :
+ budget n d g -> (k<=d)%Z ->
+ (k<=513*n /\ 0<=room n k)%Z /\
+ forall h, enough n k h -> g<=IZR h-1347*IZR n.
+Proof.
+ intros [[N D] (x&z&B&X&C&V)] K0.
+ assert (L:0<=IZR (T.lateral n k)<=51200*x).
+ { unfold T.lateral. split;[apply IZR_le;lia|].
+   destruct (Z_le_gt_dec 0 (100*k-101*n)) as [P|P].
+   - rewrite Z.max_r by lia. apply IZR_le in K0.
+     rewrite minus_IZR,!mult_IZR. lra.
+   - rewrite Z.max_l by lia. lra. }
+ assert (W:1000000*51200*51200*z*z<=IZR (room n k)).
+ { pose proof (T.sq_bound _ _ (proj1 L) (proj2 L)) as Q.
+   unfold room,T.radius in *. rewrite minus_IZR,!mult_IZR. nra. }
+ split.
+ - split;[lia|]. apply le_IZR. nra.
+ - intros h [A S]. apply IZR_le in A,S. rewrite !mult_IZR in S.
+   assert (U:1500*z<=IZR h) by nra. lra.
+Qed.
+
+(** v is the speed after the initial slide. G bounds only the extra
+    speed gained in the intermediate slide. U is the initial ceiling. *)
+Definition two table := forall a v n b w c u m d t N k U G,
+ T.leg table a v n b w -> T.leg table c u m d t ->
+ (n+m<=N)%Z -> (k<=Z.abs (b-a)+Z.abs (d-c))%Z ->
+ 1000*real32 v<=IZR U -> 1000*(real32 u-real32 w)<=IZR G ->
+ (k<=513*N /\ 0<=room N k)%Z /\
+ forall h, enough N k h -> 1000*real32 t<=IZR (U+G-1347*N+h).
+
+Lemma both table : K.tables table -> Drift.almost table -> two table.
+Proof.
+ intros A B a v n b w c u m d t N k U G H J L D X Y.
+ pose proof (charge _ A B _ _ _ _ _ H _ _ _ empty) as P.
+ rewrite !Z.add_0_l in P.
+ pose proof (charge _ A B _ _ _ _ _ J _ _ _ P) as Q.
+ destruct (upper _ _ _ _ (pad _ _ _ _ Q L) D) as [I E].
+ split;[exact I|]. intros h W. specialize (E h W).
+ rewrite plus_IZR,minus_IZR,plus_IZR,mult_IZR. lra.
+Qed.
+
+(** The ground turns are maximum absolute changes, not assumptions
+    that either turn is achievable. The endpoint distance is circular. *)
+Lemma turn start center width a b c d :
+ (Z.abs (a-start)<=512 -> Z.abs (c-b)<=512 ->
+ K.dist (d-center)<=width ->
+ need start center width<=Z.abs (b-a)+Z.abs (d-c))%Z.
+Proof.
+ intros A B H. pose proof (K.lipschitz (start-center) (d-center)).
+ unfold need. lia.
+Qed.
+
+Definition wide table := forall a v n b w c u m d t start U,
+ T.leg table a v n b w -> T.leg table c u m d t ->
+ (n<=30)%Z -> (m<=30)%Z -> (Z.abs (a-start)<=512)%Z -> (Z.abs (c-b)<=512)%Z ->
+ (K.dist (d+13810)<=512)%Z -> 1000*real32 v<=IZR U ->
+ 1000*(real32 u-real32 w)<=10500 ->
+ 300500<=1000*real32 t ->
+ let k:=need start (-13810) 512 in
+ (k<=30780 /\ 0<=room 60 k /\ (forall h, enough 60 k h -> 300500<=U+10500-1347*60+h))%Z.
+
+Lemma gate table : two table -> wide table.
+Proof.
+ intros H a v n b w c u m d t start U P Q N M A B Y V G L.
+ pose proof (turn start (-13810) 512 a b c d A B Y) as K0.
+ destruct (H _ _ _ _ _ _ _ _ _ _ 60%Z _ U 10500%Z P Q ltac:(lia) K0 V G)
+   as [[J R] E].
+ split; [exact J|]. split; [exact R|]. intros h I.
+ apply le_IZR. exact (Rle_trans _ _ _ L (E h I)).
+Qed.
+
+Local Open Scope Z_scope.
+Lemma larger n k r h : enough n k h -> k<=r -> enough n r h.
+Proof.
+ intros [A B] H. split;[exact A|]. unfold room in *.
+ assert (P:0<=T.lateral n k<=T.lateral n r) by (unfold T.lateral;lia).
+ assert (T.lateral n k*T.lateral n k<=T.lateral n r*T.lateral n r) by nia. lia.
+Qed.
+
+(** Bounds for the wide 1033 target. Radius 512 is applied to the
+    target facing before the two 512-unit ground-turn allowances. *)
+Definition floors delta U :=
+ delta<=32316 /\ 280819<=U /\
+ (5000<=delta -> 281373<=U) /\ (10000<=delta -> 284252<=U) /\
+ (15000<=delta -> 289838<=U) /\ (20000<=delta -> 298757<=U) /\
+ (25000<=delta -> 312519<=U) /\ (30000<=delta -> 336533<=U).
+Lemma limits start U :
+ let k:=need start (-13810) 512 in
+ k<=30780 -> (forall h, enough 60 k h -> 300500<=U+10500-1347*60+h) ->
+ floors (K.dist (start+13810)) U.
+Proof.
+ unfold need. change (start - -13810) with (start+13810).
+ intros K0 H.
+ assert (L:forall s h, enough 60 s h -> s<=Z.max 0 (K.dist (start+13810)-512-1024) ->
+   370820-h<=U).
+ { intros s h A B. specialize (H h (larger _ _ _ _ A B)). lia. }
+ unfold floors. repeat split.
+ - lia.
+ - apply (L 0 90001);[vm_compute;split;discriminate|lia].
+ - intros. apply (L 3464 89447);[vm_compute;split;discriminate|lia].
+ - intros. apply (L 8464 86568);[vm_compute;split;discriminate|lia].
+ - intros. apply (L 13464 80982);[vm_compute;split;discriminate|lia].
+ - intros. apply (L 18464 72063);[vm_compute;split;discriminate|lia].
+ - intros. apply (L 23464 58301);[vm_compute;split;discriminate|lia].
+ - intros. apply (L 28464 34287);[vm_compute;split;discriminate|lia].
+Qed.
+
+Local Open Scope R_scope.
+Definition screen table := forall a v n b w c u m d t start U,
+ T.leg table a v n b w -> T.leg table c u m d t ->
+ (n<=30)%Z -> (m<=30)%Z -> (Z.abs (a-start)<=512)%Z -> (Z.abs (c-b)<=512)%Z ->
+ (K.dist (d+13810)<=512)%Z -> 1000*real32 v<=IZR U ->
+ 1000*(real32 u-real32 w)<=10500 ->
+ 300500<=1000*real32 t -> floors (K.dist (start+13810)) U.
+Definition result table := two table /\ wide table /\ screen table.
+Lemma finish table : two table -> result table.
+Proof.
+ intros T0. pose proof (gate _ T0) as W. split;[exact T0|]. split;[exact W|].
+ intros a v n b w c u m d t start U P Q N M A B Y V G L.
+ destruct (W _ _ _ _ _ _ _ _ _ _ _ _ P Q N M A B Y V G L) as [D [_ H]].
+ exact (limits _ _ D H).
+Qed.
+Definition boundary := result F.jp /\ result F.us.
+End RailAll.
+
+Theorem rail_all_checked : RailAll.boundary.
+Proof.
+ destruct RorySteering.checked as [J U].
+ split;apply RailAll.finish.
+ - exact (RailAll.both _ (proj1 J) (Drift.almost_ok _ Drift.jp_circle)).
+ - exact (RailAll.both _ (proj1 U) (Drift.almost_ok _ Drift.us_circle)).
+Qed.
