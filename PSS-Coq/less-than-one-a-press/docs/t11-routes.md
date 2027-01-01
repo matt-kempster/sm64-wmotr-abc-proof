@@ -1,6 +1,6 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
-**[First takeoff and remote slides](rail-remote.md)** Two of the original 105 groups remain open for this ordinary two-flight approach. Both start on 1509. The fast 1512 group and the fastest 1509 group cannot take off. The other 79 projections on 1512 at yaw −12597 to −12591 fall short even with remote sliding. The [earlier search](rail-all.md) explains why four groups initially looked promising.
+**[The last two starts on 1509](rail-drop.md)** All 105 archived starting groups now fail the ordinary two-flight test for joining nim’s reset on 1033. Group 33 still allowed a second takeoff in 20 nearby and four remote timing combinations. Group 35 allowed two nearby ones. None supplied the required second bounce. This exclusion depends on the [movement assumptions](rail-drop.md#scope-and-reproduction). A different finish or controller history remains open.
 
 **[Does the 1516 relaunch buy enough time?](rail1516.md)** The calculator now rules out the ordinary two-flight approach from the starting cuboid near yaw −9600. On 1516 Mario needs at least 21 airborne updates after takeoff for the wider rail target and 26 for the recorded landing. He runs out of height by 16. The remaining late timings require a rebound on 1502. Only 1170 passes the height test, and it leaves Mario too far west. Rocq checks how the game restores the bounce. Other launch cuboids and movement patterns remain open.
 

@@ -1641,5 +1641,14 @@
     "open": "With the actual height limits the remote ceiling drops to +299.909. Two groups starting on 1509 still allow a first departure on the fourth quarter. A slope can appear on both the nearby and remote lists.",
     "spots": ["rail1033", "reset1510"],
     "refs": ["docs/rail-remote.md", "docs/remote-slide.md", "proofs/RailEdge.v", "proofs/RailAll.v", "instrumentation/fast-reset/rail_remote.cpp"]
+  },
+  {
+    "author": "Tess",
+    "title": "How much air time does the turn cost?",
+    "claim": "Add 13, 8 and 10. That gives Mario 31 airborne updates. Give him the best nearby slope and the easiest heading in group 33. He still gets at most +300.294. The generous target on 1033 starts at +300.500.",
+    "scope": "Rocq checks the JP and US steering calculation. Starting at yaw −10415 to −10269 with at most +292.538 at takeoff, allow 512 units of turning on each ground movement. With a gain of at most 3.322 on the middle slide Mario needs at least 33 air updates. With at most 3.063 he needs 34. The recorded landing region needs 37 and 39 respectively.",
+    "open": "The calculator checks the slopes and positions separately. No qualifying second rebound survives in the 105 archived groups. A different final flight could ask for a different speed, and that changes the arithmetic.",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/rail-drop.md", "docs/rail-all-proof.md", "proofs/RailAll.v", "proofs/RailFirst.v", "instrumentation/fast-reset/rail_drop.cpp", "instrumentation/fast-reset/rail_drop.py"]
   }
 ]

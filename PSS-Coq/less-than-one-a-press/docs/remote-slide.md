@@ -2,7 +2,7 @@
 
 **Yes, given the right incoming action and speed.** The game calls the move a grounded butt slide, but Mario’s feet can be more than 100 units above the selected slope when it starts. There must still be a floor for the game to find. Starting in open air with an ordinary freefall action gives the player no button that directly requests this move.
 
-**[Applying this to nim’s T11](rail-remote.md)** The two-flight calculator now separates nearby and remote support after the body pushes. A spent airborne butt slide can land straight into butt slide without going through the freefall landing checks below. The 1512 approach fails even with that option.
+**[Applying this to nim’s T11](rail-remote.md)** The two-flight calculator now separates nearby and remote support after the body pushes. A spent airborne butt slide can land straight into butt slide without going through the freefall landing checks below. The 1512 approach fails even with that option. The [follow-up on 1509](rail-drop.md) finds four remote timing combinations that permit a second takeoff in group 33. All four miss the next required rebound.
 
 The technique is called **remote sliding** in the comment on `common_landing_cancels`. It does not create the initial speed. It lets Mario use his existing velocity for one movement in a place where we might have expected him to go straight into freefall.
 

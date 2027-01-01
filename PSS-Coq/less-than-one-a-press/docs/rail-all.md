@@ -1,6 +1,6 @@
 # Can another departure reach nim’s second reset in two flights?
 
-**[Follow-up on the first takeoff](rail-remote.md)** The finer ground check closes groups 54 and 38 across every timing, leaving **two of 105** open. Both start on 1509. The table below preserves the earlier calculation.
+**[Final check of the two flights](rail-drop.md)** The [first takeoff check](rail-remote.md) closed groups 54 and 38. Following both flights from 1509 closes groups 33 and 35. All 105 groups now fail under the assumptions below. The tables preserve the earlier comparisons.
 
 The first geometry pass excluded 101 groups. Three starting on 1509 and one on 1512 survived. All seven specific timing and heading examples from those groups failed on closer inspection. No controller-only route to the box star has been established.
 

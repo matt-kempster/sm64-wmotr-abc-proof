@@ -1,6 +1,6 @@
 # Can floor 1512 supply either flight toward nim’s second reset?
 
-**The investigated 1512 approach is closed in the ordinary two-flight model, even allowing remote slides.** The fast approaches never take off. The slower ones cannot reach the speed target even if we give them the full duration of both flights. The same first-step test also eliminates the fastest remaining starting group on 1509. Two other starting groups on 1509 remain open.
+**The investigated 1512 approach is closed in the ordinary two-flight model, even allowing remote slides.** The fast approaches never take off. The slower ones cannot reach the speed target even if we give them the full duration of both flights. The same first-step test also eliminates the fastest remaining starting group on 1509. The [follow-up on 1509](rail-drop.md) closes the last two groups at the second bounce.
 
 We are trying to land on 1033 with a spent bounce so Mario can slide off it and join the successful finish. Credit goes to nim for T11, Kieran for the original recordings and BBMaths for suggesting cuboids. This comparison uses the archived return projections and static geometry. No emulator tests, supplied starts or new controller runs were used.
 
@@ -67,7 +67,7 @@ The largest bounds use 29 air updates followed by 30. Neither class can supply t
 
 ## What remains of the original 105 starting groups?
 
-The previous geometry pass excluded 101 groups. The new first-departure check excludes groups 54 and 38, leaving **two of 105**. Both start on 1509. The table counts projections in boxes that can still drop, not successful starts.
+The previous geometry pass excluded 101 groups. The first-departure check excluded groups 54 and 38, leaving **two of 105** for the next test. Both start on 1509. The table counts projections in boxes that can still drop, not successful starts.
 
 | Group | Initial yaw | Projections in surviving boxes | Possible first departure |
 |---|---:|---:|---|
@@ -78,7 +78,7 @@ The previous geometry pass excluded 101 groups. The new first-departure check ex
 
 For 33 and 35, split starting positions on a four-unit grid and velocity components in two-unit intervals. Discard velocities inconsistent with the speed magnitude before the stored-vector cap, granting slack below the verified +280.819 requirement and above each launch ceiling. For 38 and 54 the full velocity rectangles already fail, with no magnitude restriction.
 
-**Next check.** Start with group 33. It has fewer projected starts to resolve and still has a possible match with the smaller target under the coarse timing test. Keep the fourth-quarter drop and first bounce together. Include the remote branch explicitly. In the slope-only comparison for group 33, 20 supports remain remote candidates for the smaller target, including 1653. Nineteen of those also appear in the nearby list. Subtracting the nearby count from the total would miss most remote possibilities. Group 35 has two especially interesting remote-only slopes for the smaller target, 1479 and 1486. That slope comparison alone cannot reverse an earlier geometry exclusion.
+**[Completed follow-up](rail-drop.md)** Both groups fail the second rebound test even allowing remote sliding. In the slope-only comparison for group 33, 20 supports remain remote candidates for the smaller target, including 1653. Nineteen of those also appear in the nearby list. Subtracting the nearby count from the total would miss most remote possibilities. Group 35 has two especially interesting remote-only slopes for the smaller target, 1479 and 1486. That slope comparison alone cannot reverse an earlier geometry exclusion.
 
 ## Scope and verification
 

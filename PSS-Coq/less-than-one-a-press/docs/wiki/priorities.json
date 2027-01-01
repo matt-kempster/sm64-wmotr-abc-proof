@@ -24,7 +24,7 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Start on 1509 facing −10415 to −10269. Keep the fourth-quarter drop and the first bounce together. For the middle slide, check both nearby and remote support. Twenty remote slopes still fit the smaller target on height and speed alone.",
+      "test": "Work backward from the pickup. Could a different final flight start at +299.925 or less at yaw −13810? That’s the best ceiling for using the middle takeoff from group 33 as the exit itself. Recalculate the departure boxes for that destination.",
       "reading": [
         [
           "JP tests",
@@ -73,6 +73,10 @@
         [
           "Cost of turning",
           "rail-all-proof.md"
+        ],
+        [
+          "Last two starts on floor 1509",
+          "rail-drop.md"
         ],
         [
           "First takeoff and remote slides",
@@ -547,7 +551,7 @@
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "Two of 105 starting groups remain open in the ordinary two-flight model. Both start on 1509 and need a drop on quarter four. The fast 1512 group never gets more than 6.877 units above the next floor. It needs over 100. The other 79 approaches at those headings top out at +300.168 with nearby support or +299.909 with remote support, short of +300.500.",
+        "gap": "All 105 archived groups fail the ordinary two-flight return to 1033. From 1509 the last two groups still have potential second takeoffs, including four remote timing combinations in group 33. None gets a suitable rebound before reaching the rail. Matching the recorded +302.046539 exit directly also exceeds the speed budget. A cheaper ending and other movement histories remain open.",
         "routes": [
           "two-resets",
           "last-turn",

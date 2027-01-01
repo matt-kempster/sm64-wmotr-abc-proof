@@ -1,5 +1,7 @@
 # How much speed does a two-flight approach need?
 
+**[Group 33 timing result](rail-drop.md#how-long-would-mario-need)** For the 1509 starts at yaw −10415 to −10269 with a launch ceiling of +292.538, the updated `RailAll.boundary` includes the minimum air time needed for both target windows. It applies to both tables, including wrapped final headings. Assuming at most +3.322 on the middle slide, the wide target takes at least 33 air updates. With at most +3.063 it takes 34. The calculator checks which slope allowances apply.
+
 The more of the stick movement Mario spends turning toward 1033,
 the less he can spend accelerating. He can run out of speed even
 when he has enough time to turn.
@@ -81,7 +83,9 @@ the implementation of the calculator or individual input records.
 
 ## Verification
 
-The selected audit passed using Coq 8.16.1 and CompCert 3.15 in the
+The group 33 extension is part of `rail_all_checked`, which the PSS main theorem uses. The [new audit command](rail-drop.md#proof-check) includes the ground departure and both remote sliding checks. The earlier audit below covered the initial steering bound.
+
+The original selected audit passed using Coq 8.16.1 and CompCert 3.15 in the
 `sm64-item-proof` switch. All 244 modules were connected to
 `MainTheorem`. The assumption checks listed four permitted foundations
 for `rail_all_checked` and six for `pss_speed_boundary`. The build,
