@@ -1,6 +1,8 @@
 # Can another departure reach nim’s second reset in two flights?
 
-**The calculator excludes 101 of 105 starting groups in this two-flight model.** Three groups starting on 1509 and one on 1512 survive the first geometry checks. All seven specific timing and heading examples from those groups fail on closer inspection. The four groups still have other timings or headings to check. No controller-only route to the box star has been established.
+**[Follow-up on the first takeoff](rail-remote.md)** The finer ground check closes groups 54 and 38 across every timing, leaving **two of 105** open. Both start on 1509. The table below preserves the earlier calculation.
+
+The first geometry pass excluded 101 groups. Three starting on 1509 and one on 1512 survived. All seven specific timing and heading examples from those groups failed on closer inspection. No controller-only route to the box star has been established.
 
 The starting question was whether the [single-flight test](rail-wide.md) threw away a heading that could work after a second takeoff. I returned to all 402,571 archived ground records. I allowed each projected endpoint to start a ground slide immediately, even if the controller history has yet to get Mario out of first-person deceleration there.
 
@@ -93,7 +95,7 @@ An [independent slope check](../instrumentation/fast-reset/rail_grades.cpp) goes
 
 The [lists](../instrumentation/fast-reset/rail_grades.txt) have only **89 different nearby supports** across all four groups for the wide target. This eliminates 376 as nearby intermediate slopes. A remote slide can use support farther below, so keep that case separate. The grade test ignores X and Z and cannot restore a case lost in the geometry test. The file uses target 0 for the wide test and 1 for the smaller test. IDs after the counts are the nearby supports.
 
-I would start the remaining timing search on **1512 in group 54** at yaw −12597 to −12591. Five slices of its 10 / 8 / 14 example got as far as a possible second takeoff before failing. Search all times while keeping the intermediate slope, facing, speed and takeoff quarter together, and test remote supports separately. No controller reachability follows from the choice of priority.
+The [next check](rail-remote.md) went back to 1512 at yaw −12597 to −12591. Five slices of the 10 / 8 / 14 example had looked capable of a second departure. None could actually leave the ground on the first slide under the stated conditions.
 
 Three useful misses show why a speed or a floor ID by itself can mislead.
 

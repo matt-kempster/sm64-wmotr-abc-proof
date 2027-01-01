@@ -1632,5 +1632,14 @@
     "open": "A ceiling above the cutoff gives us a reason to check the geometry. We still need one controller history that reaches the right place at the right speed.",
     "spots": ["rail1033", "reset1510"],
     "refs": ["docs/rail-all.md", "docs/rail-all-proof.md", "proofs/RailAll.v", "instrumentation/fast-reset/rail_regions.cpp"]
+  },
+  {
+    "author": "Tess",
+    "title": "Can the lower slope make up the difference?",
+    "claim": "Give the slower 1512 approaches their best launch, +287.818. Allow all 60 air updates with no turning cost, another 9.181. Even the most generous remote slope adds only 3.063. That makes +300.062. We need +300.500, and we haven’t asked Mario to steer yet.",
+    "scope": "The game can select a floor more than 100 units below Mario after a wall push. A spent bounce can put him straight into butt slide. Rocq checks the ground test, the reset and the steering bound. The calculator supplies the slope and height limits for these 79 projections.",
+    "open": "With the actual height limits the remote ceiling drops to +299.909. Two groups starting on 1509 still allow a first departure on the fourth quarter. A slope can appear on both the nearby and remote lists.",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/rail-remote.md", "docs/remote-slide.md", "proofs/RailEdge.v", "proofs/RailAll.v", "instrumentation/fast-reset/rail_remote.cpp"]
   }
 ]
