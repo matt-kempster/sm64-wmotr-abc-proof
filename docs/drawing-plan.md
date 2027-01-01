@@ -42,7 +42,8 @@ Call closure [S], an over-approximation: **329 functions, 108 of them in 10 unit
 | 10 others | 27 | | profiler, main | 6 / 9, 1 / 26 | no |
 
 17 more have no C in these units [S]. C in `lib/src`, clightgen accepts it: `guMtxF2L guOrtho guPerspective guRotate guScale guTranslate
-guLookAtReflect cosf sinf osGetTime osViSwapBuffer`. Contract exists: `sqrtf osRecvMesg osSendMesg load_sequence`. New: `bzero osWritebackDCacheAll`.
+guLookAtReflect cosf sinf osGetTime osViSwapBuffer`. Contract exists: `sqrtf osRecvMesg osSendMesg load_sequence`. New: `bzero osWritebackDCacheAll`. `__osDisableInt __osRestoreInt` (assembly, under
+`osViSwapBuffer`): a CPU register only.
 
 ## 2. The stores
 
@@ -82,7 +83,7 @@ Outside locals [S]: 117 globals by name, 107 struct fields and 11 raw types thro
 | 3 | HUD, text, frame ends, transitions, sky (`LevelWalk`, `PrintBodies`) | 90 functions | `mem_pool_free` is unproved |
 | 4 | Menus and dialogs (`LevelWalk`, `MenuBodies`) | 64 more | camera bit; join the pause work |
 | 5 | Main pool clause: its free range is off the invariant's cells | 1 clause, and its start proof | one block, so ranges only |
-| 6 | Shadows (`CamFootInst`'s walker) | 33 more | writes through locals and Gfx pointers |
+| 6 | Shadows, matrix calls, `osViSwapBuffer`: walked (`Unwired/DrawHud.v` `Tsh`, `Tg`; `DrawVi.v`; result `DrawKeep.draw_call`) | 51 | the start must show `vi_ok`: `__osViNext` points into `sViContexts` (its initializer; `__osViInit` at boot; afterwards only `__osViSwapContext`, in the VI manager thread, swaps it with the other of the two) |
 | 7 | **Scene graph clause,** then the walk and callbacks: see section 6 | 26 + 56 more: the largest piece | 5 writers of `sharedChild`; the ten other node types call the walk back |
 | 8 | Real calls replace the render segments; `rest_cells` goes | 3 spine files | the start state needs a real graph |
 
@@ -124,7 +125,7 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
 | `Lists`: the heap, the list arrays (bytes 20 to 83 of a type 4 node) and the current-list cell are valid, apart from each other and from every link byte | yes if the heap is in the main pool's FREE range and the nodes in its used range | `main_pool_alloc` | **nobody yet** (hole 6): "every node, camera and surface pool byte is off the free range" must be said and kept |
 | `SOff` (for `scene_rest_cells`): what the drawing may write is off the cells of `rest_cells` | same free-range fact | same | same |
 | `G_LF1`: `vec3*`, `mtxf_*`, `gu*`, shadow, `obj_is_in_view`, `alloc_display_list` | contract, not proved here | - | - |
-| `G_CB`: 22 callbacks, for every value of the current list | contract; `geo_move_mario_part_from_parent` is hole 5; Mario's and the snufit's write the `next` node, so its type must be known | - | must also keep the layer and `ML` |
+| `G_CB`: 22 callbacks, for every value of the current list | 20 walked (`Unwired/DrawCbWalk.v`, `DrawCb.v`: `cb_graph`, which asks `Cells` per call: which node cells, the drawn object's `prevObj` NULL, `playerIndex` 0); open: `geo_skybox_main` (`Gfx **dlist`: a cursor in a local), `geo_envfx_main` (its parameter's low half is 0, and it stores that word). `geo_move_mario_part_from_parent` is hole 5; Mario's and the snufit's write the `next` node, so its type must be known | - | must also keep the layer and `ML` |
 | `Res`, `Hal`, `Hap`, `Hml`: names resolve to these bodies | true by linking | - | - |
 
 **Next, `root_call`.** Frame: the memory on entry. Before the walk: `alloc_display_list`, then `main_pool_available` and `alloc_only_pool_init`

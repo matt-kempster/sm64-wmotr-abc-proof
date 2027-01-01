@@ -1,36 +1,103 @@
 (* ======================================================================= *)
 (* DrawHud.v (unwired: waits for the drawing calls in the frame,             *)
-(* docs/drawing-plan.md) -- DrawWalk's table for the HUD, the text glyphs    *)
-(* and the frame ends.                                                       *)
+(* docs/drawing-plan.md) -- DrawWalk's table for the HUD, the text glyphs,   *)
+(* the frame ends, the matrix calls (Tg) and the shadows (Tsh).              *)
 (* ======================================================================= *)
-From Coq Require Import ZArith Lia List Bool.
+From Coq Require Import String ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require hud print ingame_menu game_init memory.
+From SM64.Generated Require libultra_guMtxF2L libultra_guNormalize libultra_guOrthoF libultra_guRotateF libultra_guScaleF libultra_guTranslateF
+  libultra_sinf libultra_cosf libultra_osViSwapBuffer.
+From SM64.Generated Require shadow surface_collision math_util geo_misc.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
 
+(* written by the SP callees that have no C here: exec_display_list, the two profiler calls; sViContexts by osViSwapBuffer (DrawVi) *)
+Definition XG : list ident := Eval vm_compute in map ident_of_string ["sCurrentDisplaySPTask"; "sNextDisplaySPTask"; "gIntrMesgQueue"; "gIntrMesgBuf"; "gProfilerFrameData"; "gCurrentFrameIndex1"; "gProfilerMode"; "sViContexts"]%string.
 Definition WP : list ident := [game_init._gGfxPools].
 Definition WG : list ident := [
   game_init._gGfxPools; hud._sPowerMeterHUD; hud._sPowerMeterStoredHealth; hud._sPowerMeterVisibleTimer;
   game_init._sRenderedFramebuffer; game_init._sRenderingFramebuffer; game_init._gGlobalTimer;
-  game_init._gMainReceivedMesg; game_init._gGameVblankQueue; game_init._gGfxVblankQueue].
+  game_init._gMainReceivedMesg; game_init._gGameVblankQueue; game_init._gGfxVblankQueue;
+  shadow._gShadowAboveWaterOrLava; shadow._gMarioOnIceOrCarpet; shadow._sMarioOnFlyingCarpet; shadow._sSurfaceTypeBelowShadow;
+  surface_collision._gNumCalls; surface_collision._gNumFindFloorMisses; surface_collision._gFindFloorIncludeSurfaceIntangible;
+  surface_collision._sFloorGeo] ++ XG.
 Definition PG : list ident := [game_init._gDisplayListHead; game_init._gGfxPoolEnd; game_init._gGfxPool; game_init._gGfxSPTask].
 Definition NG : list ident := [game_init._gGoddardVblankCallback].
 Definition STR : list ident := [hud.___stringlit_1; hud.___stringlit_2; hud.___stringlit_3; hud.___stringlit_4; hud.___stringlit_5;
   hud.___stringlit_6; hud.___stringlit_7; hud.___stringlit_8; hud.___stringlit_9].
+(* what the HUD passes to print_text_fmt_int *)
+Definition STRF : list ident := [hud.___stringlit_3; hud.___stringlit_8; hud.___stringlit_9].
+(* walked by hand (DrawText, DrawVi) *)
+Definition HP : list (ident * list acls) := [
+  (print._print_text, [Any; Any; At STR]); (print._print_text_fmt_int, [Any; Any; At STRF; Any]);
+  (game_init._osViSwapBuffer, [Any])].
+(* no body in generated/; sqrtf is one machine instruction, the two interrupt calls set a CPU register *)
+Definition SQ : list (ident * list acls) := [(libultra_guNormalize._sqrtf, [Any])].
 Definition SP : list (ident * list acls) := [
-  (print._print_text, [Any; Any; At STR]); (print._print_text_fmt_int, [Any; Any; At STR; Any]);
-  (print._guOrtho, [Good; Any; Any; Any; Any; Any; Any; Any]); (ingame_menu._guTranslate, [Good; Any; Any; Any]);
-  (ingame_menu._guRotate, [Good; Any; Any; Any; Any]);
   (game_init._osRecvMesg, [At [game_init._gGameVblankQueue; game_init._gGfxVblankQueue]; At [game_init._gMainReceivedMesg]; Any]);
-  (game_init._exec_display_list, [Good]); (game_init._osViSwapBuffer, [Any]); (game_init._profiler_log_thread5_time, [Any]);
-  (game_init._draw_profiler, [])].
+  (game_init._exec_display_list, [Good]); (game_init._profiler_log_thread5_time, [Any]);
+  (game_init._draw_profiler, []);
+  (libultra_osViSwapBuffer.___osDisableInt, []); (libultra_osViSwapBuffer.___osRestoreInt, [Any])] ++ SQ.
 Definition r0 (f : Clight.function) : row := {| r_f := f; r_gp := []; r_rg := false; r_nl := [] |}.
 Definition rp (f : Clight.function) (gp : list ident) (rg : bool) (nl : list ident) : row := {| r_f := f; r_gp := gp; r_rg := rg; r_nl := nl |}.
+(* the matrix calls: each writes the matrix it is given and its own locals *)
+Definition Tg : tab := [
+  (libultra_guMtxF2L._guMtxF2L, rp libultra_guMtxF2L.f_guMtxF2L [libultra_guMtxF2L._mf; libultra_guMtxF2L._m] false []);
+  (libultra_guMtxF2L._guMtxIdentF, rp libultra_guMtxF2L.f_guMtxIdentF [libultra_guMtxF2L._mf] false []);
+  (libultra_guNormalize._guNormalize, rp libultra_guNormalize.f_guNormalize [libultra_guNormalize._x; libultra_guNormalize._y; libultra_guNormalize._z] false []);
+  (libultra_guOrthoF._guOrthoF, rp libultra_guOrthoF.f_guOrthoF [libultra_guOrthoF._m] false []);
+  (libultra_guOrthoF._guOrtho, rp libultra_guOrthoF.f_guOrtho [libultra_guOrthoF._m] false []);
+  (libultra_guRotateF._guRotateF, rp libultra_guRotateF.f_guRotateF [libultra_guRotateF._m] false []);
+  (libultra_guRotateF._guRotate, rp libultra_guRotateF.f_guRotate [libultra_guRotateF._m] false []);
+  (libultra_guScaleF._guScaleF, rp libultra_guScaleF.f_guScaleF [libultra_guScaleF._mf] false []);
+  (libultra_guScaleF._guScale, rp libultra_guScaleF.f_guScale [libultra_guScaleF._m] false []);
+  (libultra_guTranslateF._guTranslateF, rp libultra_guTranslateF.f_guTranslateF [libultra_guTranslateF._m] false []);
+  (libultra_guTranslateF._guTranslate, rp libultra_guTranslateF.f_guTranslate [libultra_guTranslateF._m] false []);
+  (libultra_sinf._sinf, r0 libultra_sinf.f_sinf); (libultra_cosf._cosf, r0 libultra_cosf.f_cosf)].
+(* the shadows: entry create_shadow_below_xyz *)
+Definition Tsh : tab := [
+  (shadow._rotate_rectangle, rp shadow.f_rotate_rectangle [shadow._newZ; shadow._newX] false []);
+  (shadow._atan2_deg, r0 shadow.f_atan2_deg);
+  (shadow._scale_shadow_with_distance, r0 shadow.f_scale_shadow_with_distance);
+  (shadow._disable_shadow_with_distance, r0 shadow.f_disable_shadow_with_distance);
+  (shadow._dim_shadow_with_distance, r0 shadow.f_dim_shadow_with_distance);
+  (shadow._get_water_level_below_shadow, rp shadow.f_get_water_level_below_shadow [shadow._s] false []);
+  (shadow._init_shadow, rp shadow.f_init_shadow [shadow._s] false []);
+  (shadow._get_texture_coords_9_vertices, rp shadow.f_get_texture_coords_9_vertices [shadow._textureX; shadow._textureY] false []);
+  (shadow._get_texture_coords_4_vertices, rp shadow.f_get_texture_coords_4_vertices [shadow._textureX; shadow._textureY] false []);
+  (shadow._make_shadow_vertex_at_xyz, rp shadow.f_make_shadow_vertex_at_xyz [shadow._vertices] false []);
+  (shadow._extrapolate_vertex_y_position, r0 shadow.f_extrapolate_vertex_y_position);
+  (shadow._get_vertex_coords, rp shadow.f_get_vertex_coords [shadow._xCoord; shadow._zCoord] false []);
+  (shadow._calculate_vertex_xyz, rp shadow.f_calculate_vertex_xyz [shadow._xPosVtx; shadow._yPosVtx; shadow._zPosVtx] false []);
+  (shadow._floor_local_tilt, r0 shadow.f_floor_local_tilt);
+  (shadow._make_shadow_vertex, rp shadow.f_make_shadow_vertex [shadow._vertices] false []);
+  (shadow._add_shadow_to_display_list, rp shadow.f_add_shadow_to_display_list [shadow._displayListHead] false []);
+  (shadow._linearly_interpolate_solidity_positive, rp shadow.f_linearly_interpolate_solidity_positive [shadow._s] false []);
+  (shadow._linearly_interpolate_solidity_negative, rp shadow.f_linearly_interpolate_solidity_negative [shadow._s] false []);
+  (shadow._correct_shadow_solidity_for_animations, rp shadow.f_correct_shadow_solidity_for_animations [shadow._shadow] false []);
+  (shadow._correct_lava_shadow_height, rp shadow.f_correct_lava_shadow_height [shadow._s] false []);
+  (shadow._create_shadow_player, r0 shadow.f_create_shadow_player);
+  (shadow._create_shadow_circle_9_verts, r0 shadow.f_create_shadow_circle_9_verts);
+  (shadow._create_shadow_circle_4_verts, r0 shadow.f_create_shadow_circle_4_verts);
+  (shadow._create_shadow_circle_assuming_flat_ground, r0 shadow.f_create_shadow_circle_assuming_flat_ground);
+  (shadow._create_shadow_rectangle, r0 shadow.f_create_shadow_rectangle);
+  (shadow._get_shadow_height_solidity, rp shadow.f_get_shadow_height_solidity [shadow._shadowHeight; shadow._solidity] false []);
+  (shadow._create_shadow_square, r0 shadow.f_create_shadow_square);
+  (shadow._create_shadow_hardcoded_rectangle, r0 shadow.f_create_shadow_hardcoded_rectangle);
+  (shadow._create_shadow_below_xyz, r0 shadow.f_create_shadow_below_xyz);
+  (surface_collision._find_floor, rp surface_collision.f_find_floor [surface_collision._pfloor] false []);
+  (surface_collision._find_floor_from_list, rp surface_collision.f_find_floor_from_list [surface_collision._pheight] false []);
+  (surface_collision._find_floor_height_and_data, rp surface_collision.f_find_floor_height_and_data [surface_collision._floorGeo] false []);
+  (surface_collision._find_water_level, r0 surface_collision.f_find_water_level);
+  (math_util._atan2s, r0 math_util.f_atan2s);
+  (math_util._atan2_lookup, r0 math_util.f_atan2_lookup);
+  (geo_misc._make_vertex, rp geo_misc.f_make_vertex [geo_misc._vtx] false []);
+  (geo_misc._round_float, r0 geo_misc.f_round_float)].
 Definition T : tab := [
   (hud._animate_power_meter_deemphasizing, r0 hud.f_animate_power_meter_deemphasizing);
   (hud._animate_power_meter_emphasized, r0 hud.f_animate_power_meter_emphasized);
@@ -70,8 +137,10 @@ Definition T : tab := [
   (ingame_menu._create_dl_ortho_matrix, r0 ingame_menu.f_create_dl_ortho_matrix);
   (ingame_menu._create_dl_rotation_matrix, r0 ingame_menu.f_create_dl_rotation_matrix);
   (ingame_menu._create_dl_translation_matrix, r0 ingame_menu.f_create_dl_translation_matrix);
-  (ingame_menu._render_hud_cannon_reticle, r0 ingame_menu.f_render_hud_cannon_reticle)].
-Lemma T_bad : tab_bad WG PG NG SP T = [].
+  (ingame_menu._render_hud_cannon_reticle, r0 ingame_menu.f_render_hud_cannon_reticle)] ++ Tg ++ Tsh.
+Lemma T_bad : tab_bad WG PG NG (HP ++ SP) T = [].
 Proof. vm_compute. reflexivity. Qed.
-Lemma T_chk : tab_chk WG PG NG SP T = true.
+Lemma T_chk : tab_chk WG PG NG (HP ++ SP) T = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma Tg_chk : tab_chk WG PG NG SQ Tg = true.
 Proof. vm_compute. reflexivity. Qed.

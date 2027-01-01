@@ -7,6 +7,11 @@
 
 generated/toy.v
 generated/shadow.v
+generated/geo_misc.v
+generated/skybox.v
+generated/level_geo.v
+generated/envfx_snow.v
+generated/screen_transition.v
 generated/mario.v
 generated/mario_actions_airborne.v
 generated/mario_actions_moving.v
@@ -59,6 +64,15 @@ generated/libultra_osCreateMesgQueue.v
 generated/libultra_osContInit.v
 generated/libultra_osInitialize.v
 generated/libultra_osContStartReadData.v
+generated/libultra_guMtxF2L.v
+generated/libultra_guNormalize.v
+generated/libultra_guOrthoF.v
+generated/libultra_guRotateF.v
+generated/libultra_guScaleF.v
+generated/libultra_guTranslateF.v
+generated/libultra_sinf.v
+generated/libultra_cosf.v
+generated/libultra_osViSwapBuffer.v
 generated/hud.v
 generated/level_script.v
 
@@ -898,7 +912,27 @@ proofs/WMotRRequiresA/DryRestIn.v
 proofs/WMotRRequiresA/DryRestPost.v
 proofs/WMotRRequiresA/Unwired/BitSat.v
 proofs/WMotRRequiresA/Unwired/DrawWalk.v
+proofs/WMotRRequiresA/Unwired/DrawCbWalk.v
+proofs/WMotRRequiresA/Unwired/DrawCb.v
+proofs/WMotRRequiresA/Unwired/FirePf.v
+proofs/WMotRRequiresA/Unwired/FireCk.v
+proofs/WMotRRequiresA/Unwired/FireSound.v
+proofs/WMotRRequiresA/Unwired/FireInt.v
+proofs/WMotRRequiresA/Unwired/FireActCk.v
+proofs/WMotRRequiresA/Unwired/FireActSound.v
+proofs/WMotRRequiresA/Unwired/FireActOne.v
+proofs/WMotRRequiresA/Unwired/FireActStep.v
+proofs/WMotRRequiresA/Unwired/FireActRed.v
+proofs/WMotRRequiresA/Unwired/FireAct.v
+proofs/WMotRRequiresA/Unwired/FireActIn.v
+proofs/WMotRRequiresA/Unwired/FireActLeaf.v
+proofs/WMotRRequiresA/Unwired/FireActSpawn.v
+proofs/WMotRRequiresA/Unwired/FireActDisp.v
+proofs/WMotRRequiresA/Unwired/FireRestPost.v
+proofs/WMotRRequiresA/Unwired/FireRow.v
+proofs/WMotRRequiresA/Unwired/PrevObj.v
 proofs/WMotRRequiresA/Unwired/DrawHud.v
+proofs/WMotRRequiresA/Unwired/DrawVi.v
 proofs/WMotRRequiresA/Unwired/DrawKeep.v
 proofs/WMotRRequiresA/Unwired/DrawMenu.v
 proofs/WMotRRequiresA/Unwired/DrawPin.v
