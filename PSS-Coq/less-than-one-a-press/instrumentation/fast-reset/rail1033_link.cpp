@@ -9,7 +9,11 @@ using namespace chain1033;
 using ground1033::milli;
 using edge1033::scale;
 using edge1033::slack;
-constexpr int side=16, stride=16384/side;
+#ifndef RAIL_SUPPORT_TILE
+#define RAIL_SUPPORT_TILE 16
+#endif
+constexpr int side=RAIL_SUPPORT_TILE, stride=16384/side;
+static_assert(side>0&&16384%side==0);
 struct Face {
     int id;
     Step place;
@@ -67,6 +71,7 @@ template<class F> void selectFloor(Step p,F emit){
     }
 }
 long long wide=0;
+inline thread_local long long optionalLists=0;
 // On request, retain the dependence of each push on the input
 // coordinates. All walls in the same query see the same original point.
 // The first and last ids are sufficient only with at most two contacts.
@@ -107,6 +112,22 @@ template<class F> void wallPass(Step p,int up,int radius,F emit){
         int n=twin::hits({x,p.y+up,z},radius,grid[i+dim*j].w,
                          {{-30000,30000},0,{-30000,30000}},hit,free);
         if(n<0){
+            if(affineContacts){
+                // More than 128 possible ordered contact lists. Give each
+                // wall its full optional displacement from the same input.
+                ++optionalLists;
+                I ax=x,az=z,y=p.y+up;
+                for(auto t:grid[i+dim*j].w){
+                    if(y.l>t->high||y.h<t->low)continue;
+                    I d=x*t->x+y*t->y+z*t->z+t->o;
+                    if(d.l>radius||d.h< -radius)continue;
+                    I force(0,radius-max(-float(radius),d.l));
+                    ax=ax+force*t->x;
+                    az=az+force*t->z;
+                }
+                emit(Step{ax,p.y,az});
+                continue;
+            }
             ++wide;Step b=p;walls(b,up,radius,false);emit(b);return;
         }
         unchanged|=free;

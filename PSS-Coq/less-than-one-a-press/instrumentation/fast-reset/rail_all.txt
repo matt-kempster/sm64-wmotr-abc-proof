@@ -1,0 +1,30 @@
+Projected total 27125855 positive 11808837 height 6208081 rough 5392724 budget 2729105 drop 0
+Raw total 402571 positive 0 height 0 rough 0 budget 0 drop 0
+Distinct 2423988
+scanned 100000 remain 0
+scanned 200000 remain 16842
+scanned 300000 remain 45465
+scanned 400000 remain 48126
+scanned 500000 remain 55370
+scanned 600000 remain 63856
+scanned 700000 remain 102952
+scanned 800000 remain 105407
+scanned 900000 remain 123833
+scanned 1000000 remain 142140
+scanned 1100000 remain 146834
+scanned 1200000 remain 164284
+scanned 1300000 remain 205389
+scanned 1400000 remain 235024
+scanned 1500000 remain 259004
+scanned 1600000 remain 304152
+scanned 1700000 remain 331435
+scanned 1800000 remain 332201
+scanned 1900000 remain 332201
+scanned 2000000 remain 332201
+scanned 2100000 remain 332201
+scanned 2200000 remain 332201
+scanned 2300000 remain 342359
+scanned 2400000 remain 343574
+After drop 357297 wide 0
+Projected total 27125855 positive 11808837 height 6208081 rough 5392724 budget 2729105 drop 416803
+Raw total 402571 positive 0 height 0 rough 0 budget 0 drop 0
