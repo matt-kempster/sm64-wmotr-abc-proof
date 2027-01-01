@@ -38,7 +38,7 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
-From SM64.Generated Require object_list_processor level_update camera save_file mario area memory debug surface_load behavior_script behavior_data wmotr_level_data.
+From SM64.Generated Require object_list_processor level_update camera save_file mario area memory debug surface_load behavior_script behavior_data behavior_actions wmotr_level_data.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange FloorExec FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require TabDef.
@@ -71,13 +71,17 @@ Definition mf_own_g : list ident :=
    wmotr_level_data._peach_seg5_anim_05018664; wmotr_level_data._peach_seg5_anim_0501B328;
    wmotr_level_data._peach_seg5_anim_0501C404; behavior_data._gShallowWaterSplashDropletParams;
    behavior_data._gShallowWaterWaveDropletParams; debug._gDebugInfoFlags].
+(* what a spawn takes its model from: the model table, its pointer, and the particle settings nobody writes *)
+Definition mf_model : list ident :=
+  [area._gLoadedGraphNodes; area._D_8033A160; behavior_actions._sGlobalMistParticles;
+   behavior_actions._sSandParticles; behavior_actions._sSnowParticles].
 (* what the rest of Mario's turn reads (MarioEnd.EMB) *)
 Definition mf_more : list ident :=
   [surface_load._sSurfaceNodePool; surface_load._sSurfacePool; surface_load._gSurfaceNodesAllocated; surface_load._gSurfacesAllocated;
    debug._sDebugPage; behavior_script._gCurBhvCommand; behavior_script._BehaviorCmdTable; object_list_processor._gCurrentObject;
    object_list_processor._gObjectLists; object_list_processor._gFreeObjectList; memory._gGfxPoolEnd; mario._gMarioState;
    area._gObjParentGraphNode] ++ mf_scr ++ TabDef.tab_l   (* and the tables a spawn reads (TabDef.TABS) *)
-  ++ mf_own_g.
+  ++ mf_own_g ++ mf_model.
 Definition mf_ids : list ident :=
   [save_file._gCurrSaveFileNum; level_update._sCurrPlayMode; save_file._gCurrCourseNum; save_file._gSaveBuffer; camera._gCamera;
    camera._gCutsceneTimer; camera._sCutsceneShot; camera._gRecentCutscene;
