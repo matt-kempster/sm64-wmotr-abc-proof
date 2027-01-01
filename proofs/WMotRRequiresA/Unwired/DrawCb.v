@@ -253,13 +253,13 @@ Section CALL.
     (forall g b, In g C_PG -> Genv.find_symbol ge g = Some b -> exists v, Mem.load Mint32 m b 0 = Some v /\ SPv lp C_WP v) ->
     Cells m nb no -> Genv.find_symbol ge (b_id c) = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
     eval_funcall function_entry2 ge m fd [Vint z; Vptr nb no; mt] t m' v ->
-    Rel lp C_WP C_WG C_PG [] m (Wc (b_W c) (reach m nb no)) (JL lp (b_LK c) m (reach m nb no)) m m'.
+    Rel lp C_WP C_WG C_PG [] m (Wc (b_W c) (reach m nb no)) (JL lp C_WG (b_LK c) (b_W c) m (reach m nb no)) m m'.
   Proof.
     intros m nb no mt t m' v b fd z r T0 Tc Cl Hg Hp HC Sy Fd E.
     pose proof ALL_ok as A1. pose proof SP_ok as A2. pose proof ALL_lk as A3. rewrite forallb_forall in A1, A2, A3. specialize (A1 _ Hc). specialize (A2 _ Hc). specialize (A3 _ Hc). cbv beta in A2, A3.
     rewrite forallb_forall in A2, A3.
     destruct (Hres (b_id c) r) as (b' & S' & F'); [ rewrite Tc; left; reflexivity | ]. rewrite Sy in S'. injection S' as <-. rewrite Fd in F'. injection F' as ->.
-    assert (HJ : JL lp (b_LK c) m (reach m nb no) m) by (split; [ split; [ apply Ple_refl | reflexivity ] | intros j d b0 o v0 X; destruct (ALL_nc' _ _ _ Hc X) ]).
+    assert (HJ : JL lp C_WG (b_LK c) (b_W c) m (reach m nb no) m) by (split; [ split; [ apply Ple_refl | reflexivity ] | intros j d b0 o v0 X; destruct (ALL_nc' _ _ _ Hc X) ]).
     refine (proj1 (proj2 (walk_ok lp C_WP C_WG C_PG C_FO C_UO (b_LK c) (b_GB c) (b_W c) (b_SP c) (b_T c) m (reach m nb no) Hg eq_refl eq_refl _ Huo A1 Hres _ _ (k_ld _ _ _ HC) (k_w _ _ _ HC) _ (fun j d b0 o X _ => match ALL_nc' _ _ _ Hc X with end)) _ _ _ _ _ _ E (c_rs r) _ _)).
     - intros S f d0 co d bf I C D. pose proof C_FO_ok as K. rewrite forallb_forall in K. specialize (K _ I). apply existsb_exists in K as (ce & Ic & K). cbn [fst snd] in K.
       pose proof (WpKit.fo1_lift _ _ _ _ _ _ K (fun id co => Hcs ce id co Ic) C) as X. rewrite X in D. injection D as <- <-. split; reflexivity.
