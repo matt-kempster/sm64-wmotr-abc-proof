@@ -220,7 +220,7 @@ Section PI.
 
   (* ---- 3. the callers ---- *)
   Notation ex0 := (exec_stmt function_entry2 G empty_env).
-  Lemma csp_call_ok : forall g z s, In (g, z) infos -> csp_call g s = true -> forall le m t le' m' out, ex0 le m s t le' m' out -> WON m -> INFO_OK m -> WON m' /\ WR m m' /\ out = Out_normal.
+  Lemma csp_call_ok : forall g z s, In (g, z) infos -> csp_call g s = true -> forall le m t le' m' out, ex0 le m s t le' m' out -> WON m -> INFO_OK m -> WON m' /\ WR m m' /\ le' = le.
   Proof.
     intros g z s Ig C le m t le' m' out X I K.
     destruct s as [| | | [|] a al | | | | | | | | | |]; try discriminate C. destruct a as [| | | | f ty | | | | | | | | |]; try discriminate C. destruct ty as [| | | | | | tys tr cc | |]; try discriminate C.
@@ -265,9 +265,9 @@ Section PI.
       try (match type of C with w_chk _ _ _ _ _ _ _ _ _ _ _ _ _ = true => idtac end;
            destruct (w_stmt_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl (SW.tofS [] SW.T1) lrft
              (SW.tofS_good lp H12 Hsq pool gB la fl bpg gol ln tb Hp HgB Hl Hf Hb Hgl Sn St k0 Hk0 nb0 Hnb0 Q L9 L4 HQ [] eq_refl SW.T1 SW.T1_ok)
-             _ _ _ _ _ _ _ _ X _ _ _ _ _ _ _ false Hc C T HE I) as (I' & R & T' & _); exact (conj I' (conj R T')));
+             _ _ _ _ _ _ _ _ X _ _ _ _ _ _ _ false Hc C T HE I) as (I' & R & T'); exact (conj I' (conj R T')));
       try (match type of C with existsb _ _ = true => idtac end; apply existsb_exists in C as ((g & z) & Ig & C); cbn [fst] in C;
-           destruct (csp_call_ok g z _ Ig C _ _ _ _ _ _ X I K) as (I' & R & _); inv X; exact (conj I' (conj R T)));
+           destruct (csp_call_ok g z _ Ig C _ _ _ _ _ _ X I K) as (I' & R & ->); exact (conj I' (conj R T)));
       try (match type of C with d_call _ _ = true => idtac end; destruct (d_call_ok D _ HD C _ _ _ _ _ _ X I K) as (I' & R & ->); exact (conj I' (conj R T))).
     apply andb_prop in C as (C1 & C2). apply RenderAnim.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Hne)]; [ | exact (IHs1 C1 _ _ _ _ _ _ X1 I K T) ].
     destruct (IHs1 C1 _ _ _ _ _ _ X1 I K T) as (I1 & R1 & Te1). destruct (IHs2 C2 _ _ _ _ _ _ X2 I1 (info_keep _ _ I R1 K) Te1) as (I2 & R2 & Te2).
