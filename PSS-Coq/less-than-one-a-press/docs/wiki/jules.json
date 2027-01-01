@@ -542,9 +542,11 @@
     "intro": "Mario reached the top of 1033 without a ground pound. He was within 0.04 units of the mark on the map. Look at his Z velocity before calling that a match.",
     "need": "On the upper bypass, change the approach after 524. Land on 1040 at +96.131 on 545. Stay on the rail through 1039, 1036 and 1023. The earlier ground-pound route is a separate comparison. It uses Z on 3715 after 1190 → 1037 → 1190 and lands here at rest.",
     "found": "Five JP controller replays agree with the simulator on 9,552 movements, counting repeated openings. The first rail pass from above comes within 0.04 on the map of X 919, Z −5600. The relevant target is near X 680, Z −5775. Among the nine archived routes, the closest grounded slide is 38.954 units away horizontally at +100.061. The fastest goes +100.153.",
-    "gap": "Check which way Z moves. The controller pass heads toward decreasing Z. The calculator needs increasing Z and +268.25 at the larger working rectangle. Mario has to face −13863 and keep stored slide yaw −14480 for that plan. The first grounded slide update also has to be available. Can one controller run deliver all of that?",
+    "gap": "On the cheap line Mario would arrive with +268 to +269 near X 680.34, Z −5775.43. Even allowing a range of directions around −13863, the ordinary airborne butt slide cannot deliver that landing from a supported launch or a preceding flat rebound. Another action could still help. The assisted +301.093 landing is at X 691.21. Different point, different result.",
     "talk": "I’d keep the ground pound as a control. Any test that treats an 8.097-unit pass on the map as a hit has to explain the remaining 114 units of height.",
     "refs": [
+      "docs/t11-arrival.md",
+      "docs/t11-clock-link.md",
       "docs/t11-routes.md",
       "docs/t11-rails-jp.md",
       "docs/t11-window.md",

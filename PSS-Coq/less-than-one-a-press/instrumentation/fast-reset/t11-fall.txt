@@ -1,0 +1,19 @@
+conditional only: gain 139.520214 per quarter, if P >10550 then >25060.102264 at 35
+lower 0 freefall n1 boxes 8 drops 0 hits 0 x[745.390,941.602] y[-2398.827,-2348.811] z[-5839.625,-5791.373]
+lower 0 freefall n2 boxes 8 drops 0 hits 0 x[1003.105,1208.010] y[-2397.829,-2344.803] z[-5914.188,-5845.537]
+lower 0 freefall n3 boxes 3 drops 0 hits 0 x[1260.666,1346.573] y[-2362.253,-2340.800] z[-5957.348,-5899.662]
+lower 0 freefall n4 boxes 0 drops 0 hits 0
+lower 0 freefall n5 boxes 0 drops 0 hits 0
+lower 0 freefall n6 boxes 0 drops 0 hits 0
+lower 0 freefall n7 boxes 1 drops 1 hits 0 x[2544.283,2667.896] y[-2270.549,-2264.764] z[-6348.652,-6214.314]
+lower 1 freefall n1 boxes 8 drops 0 hits 0 x[745.390,941.602] y[-2398.827,-2348.811] z[-5839.625,-5791.373]
+lower 1 freefall n2 boxes 8 drops 0 hits 0 x[1003.105,1208.010] y[-2397.829,-2344.803] z[-5914.188,-5845.537]
+lower 1 freefall n3 boxes 3 drops 0 hits 0 x[1260.666,1346.573] y[-2362.253,-2340.800] z[-5957.348,-5899.662]
+lower 1 freefall n4 boxes 0 drops 0 hits 0
+lower 1 freefall n5 boxes 0 drops 0 hits 0
+lower 1 freefall n6 boxes 0 drops 0 hits 0
+ first tile q4 depth from 0.00 id1507 x[1782.945,1792.000] y[-2265.781,-2264.764] z[-6113.000,-6081.000]
+ first tile q4 depth from 0.00 id1508 x[1782.945,1792.000] y[-2270.549,-2268.816] z[-5761.000,-5729.000]
+lower 1 freefall n7 boxes 17 drops 17 hits 966 x[1717.422,2667.896] y[-2270.549,-2264.764] z[-6361.377,-5626.953] 1507 1508 q4 depthFrom0
+support 1507 exact columns 17225 x[1698.000,1834.000] y[-2270.548,-2264.764] z[-6241.000,-5731.000]
+support 1508 exact columns 8716 x[1680.000,1834.000] y[-2270.548,-2264.765] z[-5754.000,-5600.000]

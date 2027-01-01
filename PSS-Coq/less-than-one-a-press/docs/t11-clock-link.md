@@ -1,6 +1,6 @@
 # Which arrivals could feed the 1033 finish?
 
-**Aim for the velocity vector. A stale slide angle is negotiable.** The [100-speed targets](t11-clock-cover.md) and [two cheaper targets](t11-clock-edge.md) all accept the same 16 incoming facing angles. An ordinary airborne butt slide can refresh the velocity before landing and the landing on 1033 automatically starts a fresh slide. The hard part is reaching the patch in that action.
+**Aim for the velocity vector. A stale slide angle is negotiable.** The [100-speed targets](t11-clock-cover.md) and [two cheaper targets](t11-clock-edge.md) all accept the same 16 incoming facing angles. An ordinary airborne butt slide can refresh the velocity before landing and the landing on 1033 automatically starts a fresh slide. The [full arrival check](t11-arrival.md) excludes the ordinary approaches to this patch in that action under its movement assumptions. A freefall landing uses a different action sequence.
 
 ## What can vary
 

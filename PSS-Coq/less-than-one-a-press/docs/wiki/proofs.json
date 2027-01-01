@@ -1767,5 +1767,79 @@
     "open": "There are still 47,363 smaller speeds between the limits. Already at +266.8125 seven timings pass the travel check for quarter 85. None has shown a pickup at that speed. A controller run has the separate job of delivering this particular arrival. Moving the takeoff or changing the pickup timing also changes which limits apply.",
     "spots": ["rail1033", "box", "star"],
     "refs": ["docs/t11-west.md", "docs/t11-window.md", "docs/t11-clock-last.md", "docs/t11-clock-edge.md", "docs/t11-rails-jp.md"]
+  },
+  {
+    "author": "Tess",
+    "title": "How much of the slope did the 1541 check cover?",
+    "claim": "Start with three triangles. Floors 1410, 1417 and 1585 make one long slope. For each possible time to hit it, Mario’s height tells us how far along it he can land. Count the time until freefall too. That leaves 325 combinations. Of those, 253 still look promising if we start at the bounce.",
+    "scope": "Now run the other half of the calculation. Take any of the 855 fast visits and give Mario the slide immediately. By the time he can turn enough to reach the box afterward, he’s gone at least 9.698 units too far along the Z axis. That gap is at the bounce. The calculation covers the same first-quarter launch conditions across all 15 cells on 1541 and 1220. It lets the walls push him repeatedly.",
+    "open": "Switch the heading on arrival and the comparison changes. A working continuation from a supplied earlier bounce arrives at −23209. The 855 observations face −4196. We’re still looking for a controller approach that makes up that difference before the slide.",
+    "spots": [
+      "join1541",
+      "landing",
+      "flight",
+      "box"
+    ],
+    "refs": [
+      "docs/aim1541-span.md",
+      "docs/aim-boxes.md",
+      "instrumentation/fast-reset/aim1541-span.txt",
+      "proofs/RorySteering.v"
+    ]
+  },
+  {
+    "author": "Jules",
+    "title": "Do 55 possibilities mean 55 ways onto the rail?",
+    "claim": "Let’s grant the two flights. First ask whether the broad ranges for the second flight even intersect. They do in 55 groups at +268.246 or more, three more than at +270.480. For a controller route the same landing has to supply the position, speed and direction the finish uses.",
+    "scope": "At +268 to +269, work backward from the exact patch. In the first nine movements the launch needs a supporting floor or a sufficiently flat bounce. No surviving box has one. At ages 10 to 36 the required position lies beyond what a wall or support can provide. By age 37 the timer and floor checks rule out all 16 terminal cases. The calculator checks the collisions and the short cases. Rocq checks the longer travel inequality under its movement conditions.",
+    "open": "The +301.093 landing in the assisted example survives these checks at its own location. Getting to that other point from the window with the required motion remains open. So does entering with a different action.",
+    "spots": [
+      "rail1033",
+      "reset1510",
+      "box"
+    ],
+    "refs": [
+      "docs/t11-arrival.md",
+      "docs/t11-census.md",
+      "docs/t11-clock-cover.md",
+      "proofs/RailCut.v",
+      "instrumentation/fast-reset/t11-arrival.txt"
+    ]
+  },
+  {
+    "author": "Pip",
+    "title": "Can Mario slide straight onto the mark?",
+    "claim": "Freeze the flight above 1033, then back up one quarter. At the heading the calculator uses, his feet would have to come from over 1504. The road underneath him is 93.758 units below the rail. If this is his first air movement and he starts at rest vertically, he needs a drop greater than 100 for the usual takeoff. Back up two, three or four quarters and the gap gets smaller.",
+    "scope": "Try coming along the ground instead. A supported quarter with that velocity could have started in just five cells across the 467 floor candidates. None puts Mario at a height where the game selects 1033 on arrival. Rocq checks the floor columns and the rounded drop at facing −13863. The wall checks and the separate grounded calculation are from the calculator.",
+    "open": "Here’s the input I’d watch. Before the last freefall movement, Mario faces −13863 at +269.600006103515625. Center the stick and keep A held. He gets exactly +268.25 with the right horizontal velocity. He still has to land on the working part of 1033, avoid a hard landing and get that first slide input. There’s no run from the window that does it yet.",
+    "spots": [
+      "rail1033",
+      "reset1510"
+    ],
+    "refs": [
+      "docs/t11-clock-link.md",
+      "proofs/ClockLanding.v",
+      "instrumentation/fast-reset/t11-clock-ground.txt",
+      "instrumentation/fast-reset/t11-clock-free.txt",
+      "instrumentation/fast-reset/t11-clock-alias.txt"
+    ]
+  },
+  {
+    "author": "Scout",
+    "title": "Why keep 1507 and 1508 in the running?",
+    "claim": "Try backing out of the landing in freefall. Start with Mario stepping off an edge with zero vertical speed. Give him one to six freefall movements. There’s no supporting floor where he would have to leave. Give him seven and two triangles turn up, 1507 and 1508.",
+    "scope": "There’s a catch. Freefall can brush a low wall and fail to grab a ledge without stopping. The calculator kept every such lower hit, even ones that might interrupt the real run. That leaves 966 overlaps between ranges, containing 17,225 distinct possible support columns on 1507 and 8,716 on 1508. All require touching 1033 on quarter four, in the first 14 units below its surface before Mario snaps up. He arrives at +268 to +269 facing −13872 to −13857.",
+    "open": "Can that low wall really let him through? We need a single continuous path carrying the right speed and direction across those seven movements. The overlaps alone don’t tell us that, and longer flights are a separate question.",
+    "spots": [
+      "rail1033",
+      "reset1510"
+    ],
+    "refs": [
+      "docs/t11-arrival.md",
+      "docs/t11-clock-link.md",
+      "instrumentation/fast-reset/t11_fall.cpp",
+      "instrumentation/fast-reset/t11-fall.txt",
+      "instrumentation/fast-reset/t11-clock-free.txt"
+    ]
   }
 ]

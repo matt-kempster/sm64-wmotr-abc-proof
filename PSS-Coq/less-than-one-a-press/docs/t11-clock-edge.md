@@ -2,7 +2,7 @@
 
 **The incoming speed can be as low as +268.1954345703125 in the static calculator.** This saves 0.051544189453125 over the [previous successful program](t11-window.md). The new finish needs some stick on the last movement. A second program works with the stick centered at +268.20782470703125.
 
-Both start at the corner of the [1033 patch](t11-clock-cover.md), on the first uncapped grounded butt-slide update with inherited A. The raw controls use the archived camera for the ground update and air movements 1–58. The last input can be selected from just four cardinal directions for **any** camera yaw. A controller history into this patch in the required state remains unknown.
+Both start at the corner of the [1033 patch](t11-clock-cover.md), on the first uncapped grounded butt-slide update with inherited A. The raw controls use the archived camera for the ground update and air movements 1–58. The last input can be selected from just four cardinal directions for **any** camera yaw. The [ordinary airborne butt-slide arrival](t11-arrival.md) misses this patch throughout the tested +268 to +269 region. Other arrivals still need a controller history.
 
 ## What changed
 

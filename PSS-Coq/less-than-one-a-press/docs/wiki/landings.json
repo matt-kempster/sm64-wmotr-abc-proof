@@ -8,9 +8,10 @@
     "intro": "On sample 3689 Mario arrives on 1541 going faster than he does in a replay that collects the star. The positions differ by the smallest step the game can store in X there. The faster run ends up going uphill.",
     "need": "In the winning comparison we supplied a rebound on 1601. At the last grounded sample Mario reaches X 1476.830444, Y −1942.306030, Z −2783.900146 in a fresh butt slide. He has +291.265 speed and faces −23209. He can use his first sliding movement to take off again.",
     "found": "From the window, floor 982 supplies +297.087 at X 1476.830566 with the same Y and Z. Mario faces −4196 and is slowing down on his feet. The 855 projected visits checked in JP for each A history represent 316 distinct positions. Every one arrives in deceleration.",
-    "gap": "The controller approach misses the direction by 104.44°. From that heading the ordinary local reflection calculation needs at least 38 turns. The speed budget allows at most 14. A different arrival before 1188 or a different landing action remains open.",
+    "gap": "Mario is 104.44° off. Even letting him start his slide right here at this heading sends him at least 9.698 units too far along Z for the first bounce. We moved the bounce all along the finishing slope and let the walls help more than once. The ordinary low ground pound still misses. Where can Mario change direction before 1188?",
     "talk": "On sample 3690 the controller run from 982 loses the road. The camera flags clear one update later. In the successful replay from 1601, Mario could already steer on his first movement after landing.",
     "refs": [
+      "docs/aim1541-span.md",
       "docs/aim-boxes.md",
       "docs/aim-launch.md",
       "docs/airlead.md",

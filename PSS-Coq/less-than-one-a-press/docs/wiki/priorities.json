@@ -24,8 +24,16 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The upper arch run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Work backward from the rectangle of 32,832 positions at +268.25 on 1033. Require the first grounded slide update, facing −13863, stored slide yaw −14480 and positive Z velocity together. Check any match with its own camera history.",
+      "test": "Check the low wall contacts after stepping off 1507 or 1508. Seven freefall movements leave a possible arrival on quarter four. Centering the stick at +269.600006 on the last movement would give Mario +268.25. He still needs the landing, camera and first slide.",
       "reading": [
+        [
+          "Why the incoming flight misses",
+          "t11-arrival.md"
+        ],
+        [
+          "The last four quarters on the way in",
+          "t11-clock-link.md"
+        ],
         [
           "One row for the cheapest finish",
           "t11-clock-edge.md"
@@ -196,8 +204,13 @@
         "rail1173",
         "f1025"
       ],
-      "why": "The 982 return reaches 1541 only 1/8192 of a unit from a successful landing. Mario is faster, but facing 104.44° away and decelerating. Supplied earlier rebounds can lead through 1541 or 1220 to a real JP pickup.",
-      "test": "Turn before the 1194 and 1188 contacts or change the landing action. Look for a westward, downhill first slide at 1541 or 1220. Check that it leaves the road immediately. A match in position alone has already failed."
+      "why": "Floor 982 gets Mario within 1/8192 of a working landing. In the wrong direction a fresh slide still misses every ordinary single rebound on 1410, 1417 and 1585 for the low press. A different earlier bounce can lead through 1541 or 1220 to a JP pickup.",
+      "test": "Change the direction before 1194 or 1188. Look for a westward, downhill first slide at 1541 or 1220 or a different airborne action. Check whether it leaves immediately.",
+      "reading": [
+        ["The whole finishing slope", "aim1541-span.md"],
+        ["The two 1541 arrivals", "aim-boxes.md"],
+        ["Earlier rebounds", "airlead.md"]
+      ]
     },
     {
       "id": "three-brakes",
@@ -631,7 +644,7 @@
         "title": "nim’s T11",
         "done": "The upper arch stands before nim’s T11. A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. The calculator starts a separate flight there and takes Mario past pillar 1393 farther downhill. All 239,976 supplied starts for the original two resets across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "On the run from the upper arch Mario’s ongoing slide on 1510 stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "Across turns on the small patch the one-bounce calculator needs more than +266.75 before sliding off 1033. It works at +268.1954345703125 from 513 points. At +268.25 one rectangle of 32,832 points works. The 571 tested direct approaches miss. We still need the first slide movement, position, velocity, facing and camera together on a run from the window.",
+        "gap": "The calculator can finish from 513 points at +268.195435. The broad check for two flights leaves 55 possible groups at +268.246 or more. Looking closely at the last flight rules out an ordinary supported launch or flat rebound into the precise +268 to +269 targets. Reaching a different part of the rail or beginning the slide another way remains open.",
         "routes": [
           "two-resets",
           "last-turn",
@@ -676,7 +689,7 @@
         "title": "Rory Coughlan’s corner and the bypass",
         "done": "A prepared +288 braking approach collects. A supplied freefall can also use the wall pair just once. On the bypass, 855 fast controller visits reach 316 distinct positions on 1541. Supplied earlier bounces on 1599, 1601, 1602 and 1606 lead to pickups.",
         "limit": "One continuous fixed-heading brake needs +281.633423 at first contact. From entry the paired brake reaches +118.178 for one update. Every stick after the slow +53.038 launch gives knockback. The 19 ordinary rebound groups fail their entry tests. A separate set of 987 delayed timings falls at least 249.163 units short to the east.",
-        "gap": "The fast visits face uphill in deceleration. The heading change on 1541 would cost at least 38 ordinary local turns with time for only 14. Reach 1541 or 1220 already moving west and downhill, or use the first bounce another way.",
+        "gap": "The fast visits face uphill in deceleration. Grant the first slide at that heading and the approach still overshoots in Z by at least 9.698 at the bounce. We need to change direction earlier, change the action or use a different pickup timing.",
         "routes": [
           "rory-brake",
           "skip-pin",

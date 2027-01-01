@@ -1,5 +1,7 @@
 # Checking the flights into floor 1033
 
+**[Follow-up at +268.246](t11-arrival.md)** The broad two-flight overlap count rises from 52 to 55. Group 50 and group 1300 were also rerun separately. The [original](../instrumentation/fast-reset/flight-268246-original.csv) and [additional](../instrumentation/fast-reset/flight-268246-extra.csv) tables add groups 1136, 1148 and 1149. The stronger backward calculation excludes the specified ordinary landing across the exact +268 to +269 target. An overlap in these tables alone gives no route through that landing.
+
 **None of the 571 saved groups gives an ordinary direct flight into this 1033 patch, even at +246.806 or faster.** That threshold is just below the [least speed for even one fourth-quarter takeoff](t11-lip.md). Lowering the cost of the final flight cannot rescue a single uninterrupted approach from these groups within this model. The target remains a small patch at one heading. Other positions, headings and actions are open.
 
 Allow an intermediate landing and immediate relaunch, and **52 groups still overlap at +270.480**. They are possibilities left by a generous calculation. [Later finishes](t11-routes.md) on the same patch work below +270 in the calculator. There is no continuous controller history delivering one.

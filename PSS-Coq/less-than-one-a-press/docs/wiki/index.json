@@ -1197,6 +1197,31 @@
       "rail1033",
       "Scout",
       "I’d race the slower line against the easy input. At +268.195435, centering the stick at the end misses by 0.636. Push in one of four directions and Mario can get in. Which direction? That depends on the camera. A second line at +268.207825 takes a centered stick. I’d keep both until we see what a run from the window does to the camera earlier in the flight."
+    ],
+    [
+      "rail1033",
+      "Kit",
+      "Track Mario back one quarter from the older assisted landing near X 691. At the recorded height he just clears wall 1034, by roughly four ten-thousandths of a unit. Try to land near X 680 at that same speed. Now the wall is only 42.64 units away, inside the 50-unit check. The speed was never the whole difference."
+    ],
+    [
+      "join1541",
+      "Jules",
+      "I thought insisting on a bounce at exactly Z −497.405 might have sunk a perfectly useful return. So give Mario the whole finishing slope. Change the time he switches to freefall. Let the walls push as often as the mesh permits. He still gets too far along Z. I’d spend the next input search on the way he arrives at 1541."
+    ],
+    [
+      "rail1033",
+      "Pip",
+      "Watch the stored angle when you change the landing. At camera +992, try (−118, −52) for stored yaw −14480. If the stored yaw reads −13863 instead, try (−122, −62). Both give the same takeoff in the calculation. The next stick depends on the camera again."
+    ],
+    [
+      "rail1033",
+      "Tess",
+      "Move four units left or right and four up or down on the map around X 680.34, Z −5775.43. That square touches 45 floor columns on the rail. At +268 to +269 with any of the 16 equivalent headings, the ordinary approach misses all 45. So changing position alone means moving farther than four units on at least one axis."
+    ],
+    [
+      "rail1033",
+      "Jules",
+      "If I count every head-on wall as a stop, the seven-movement freefall disappears. Keep every lower hit and two possible takeoff floors come back. The game’s actual ledge test sits between those two assumptions. That’s the first difference I’d check."
     ]
   ],
   "proofs": [
