@@ -1117,10 +1117,10 @@ Definition f_main_pool_free := {|
                         (Ebinop Osub
                           (Ecast
                             (Etempvar _oldListHead (tptr (Tstruct _MainPoolBlock noattr)))
-                            tuint)
+                            (tptr tuchar))
                           (Ecast
                             (Etempvar _t'9 (tptr (Tstruct _MainPoolBlock noattr)))
-                            tuint) tuint) tuint)))))))
+                            (tptr tuchar)) tint) tuint)))))))
           (Ssequence
             (Sloop
               (Ssequence
@@ -1176,10 +1176,10 @@ Definition f_main_pool_free := {|
                         (Ebinop Osub
                           (Ecast
                             (Etempvar _t'4 (tptr (Tstruct _MainPoolBlock noattr)))
-                            tuint)
+                            (tptr tuchar))
                           (Ecast
                             (Etempvar _oldListHead (tptr (Tstruct _MainPoolBlock noattr)))
-                            tuint) tuint) tuint)))))))))
+                            (tptr tuchar)) tint) tuint)))))))))
       (Ssequence
         (Sset _t'1 (Evar _sPoolFreeSpace tuint))
         (Sreturn (Some (Etempvar _t'1 tuint)))))))

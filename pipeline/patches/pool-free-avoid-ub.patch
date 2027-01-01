@@ -1,0 +1,27 @@
+diff --git a/src/game/memory.c b/src/game/memory.c
+--- a/src/game/memory.c
++++ b/src/game/memory.c
+@@ -177,14 +177,23 @@
+         }
+         sPoolListHeadL = block;
+         sPoolListHeadL->next = NULL;
++#ifdef AVOID_UB
++        // one block: the difference of the pointers is defined, that of the integers is not (CompCert)
++        sPoolFreeSpace += (u8 *) oldListHead - (u8 *) sPoolListHeadL;
++#else
+         sPoolFreeSpace += (uintptr_t) oldListHead - (uintptr_t) sPoolListHeadL;
++#endif
+     } else {
+         while (oldListHead->prev != NULL) {
+             oldListHead = oldListHead->prev;
+         }
+         sPoolListHeadR = block->next;
+         sPoolListHeadR->prev = NULL;
++#ifdef AVOID_UB
++        sPoolFreeSpace += (u8 *) sPoolListHeadR - (u8 *) oldListHead;
++#else
+         sPoolFreeSpace += (uintptr_t) sPoolListHeadR - (uintptr_t) oldListHead;
++#endif
+     }
+     return sPoolFreeSpace;
+ }
