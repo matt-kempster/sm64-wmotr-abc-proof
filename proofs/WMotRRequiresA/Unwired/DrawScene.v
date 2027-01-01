@@ -15,6 +15,10 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld HoldRest BuddyGeo WpKit.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawMenuKeep.
 Import ListNotations.
+Import Clightdefs.ClightNotations.
+Local Open Scope string_scope.
+Local Open Scope clight_scope.
+Local Open Scope list_scope.
 Local Open Scope Z_scope.
 Module RGN := rendering_graph_node.
 Set Default Timeout 60.
@@ -106,7 +110,6 @@ Definition G_CB : list (Z * ident) := [
 (* the two cursors into gGfxPools *)
 Definition G_WP : list ident := [game_init._gGfxPools].
 Definition G_PG : list ident := [RGN._gDisplayListHead; game_init._gGfxPoolEnd].
-Eval vm_compute in (g_bad G_WG G_PG G_FO G_GT G_LF).
 Lemma G_chk : g_chk G_WG G_PG G_FO G_GT G_LF = true.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -123,7 +126,7 @@ Section KEEP.
   Variable JZ : mem -> Prop.
   Variable ND : block -> ptrofs -> Prop.
   Definition no_static (b : block) : Prop := forall g, In g (G_WG ++ G_PG) -> Genv.find_symbol ge g <> Some b.
-  (* the bytes the ten other node types write (SR) are off the cells of rest_cells; an object's throwMatrix is a node's *)
+  (* the node bytes the drawing writes (SR) are off the cells of rest_cells; an object's throwMatrix is a node's *)
   Record SOff : Prop := {
     s_val : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b;
     s_bm : Genv.find_symbol ge level_update._gMarioStates = Some bm;
@@ -184,26 +187,30 @@ Section KEEP.
   Qed.
 End KEEP.
 
-(* one call of the sibling walk, from the clause (Graph) to rest_cells.  Hlf holds G_LF's contracts *)
+(* one call of the sibling walk, from the clause (Graph) to rest_cells.  Hlf holds G_LF's contracts, Hcb the geo callbacks' *)
 Theorem scene_call : forall lp bm m0 m m' SR JZ ND b fd v t res,
   (forall id co, (prog_comp_env RGN.prog) ! id = Some co -> (genv_cenv (lp_ge lp)) ! id = Some co) ->
   (forall id r, In (id, r) G_GT -> exists b, Genv.find_symbol (lp_ge lp) id = Some b /\ Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some (Internal (g_f r))) ->
-  Graph lp G_WG G_PG m0 SR ND -> SOff lp bm m0 m SR ND ->
-  (forall m m', Mem.unchanged_on (R lp G_WG G_PG m0) m m' -> JZ m -> JZ m') ->
-  (forall b o m m', ND b o -> tagv m0 b o 24 -> Mem.store Mint32 m b (at_ o O_THR) (Vint Int.zero) = Some m' -> JZ m -> JZ m') ->
+  Graph lp G_WG G_PG G_CB m0 SR ND -> SOff lp bm m0 m SR ND ->
+  (forall m m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ Wr m0 ND b i) m m' -> JZ m -> JZ m') ->
   (forall fid cs g b fd m vs t m' v, In (fid, (cs, g)) G_LF -> Genv.find_symbol (lp_ge lp) fid = Some b ->
     Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd -> Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m -> Forall2 (clv lp G_WG m0 ND) cs vs ->
     eval_funcall function_entry2 (lp_ge lp) m fd vs t m' v -> RG lp G_WP G_WG G_PG m0 SR JZ ND m m' /\ (g = true -> HPv lp G_WG m0 v)) ->
+  (forall z id b fd m nb no c mt t m' v, In (z, id) G_CB -> Genv.find_symbol (lp_ge lp) id = Some b ->
+    Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd -> ND nb no -> tagv m0 nb no z -> Mem.load Mint32 m0 nb (at_ no 20) = Some (Vptr b Ptrofs.zero) ->
+    c = Int.one \/ (c = Int.repr 5 /\ z = 302) -> HPv lp G_WG m0 mt -> Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m ->
+    eval_funcall function_entry2 (lp_ge lp) m fd [Vint c; Vptr nb no; mt] t m' v -> RG lp G_WP G_WG G_PG m0 SR JZ ND m m') ->
   Genv.find_symbol (lp_ge lp) RGN._geo_process_node_and_siblings = Some b -> Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd ->
   NDv ND v -> Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m -> eval_funcall function_entry2 (lp_ge lp) m fd [v] t m' res ->
   RG lp G_WP G_WG G_PG m0 SR JZ ND m m' /\ rest_cells11 lp bm m m'.
 Proof.
-  intros lp bm m0 m m' SR JZ ND b fd v t res Hcs Hres HG HO Hz Ht Hlf S F N I E.
+  intros lp bm m0 m m' SR JZ ND b fd v t res Hcs Hres HG HO Hz Hlf Hcb S F N I E.
   assert (R1 : RG lp G_WP G_WG G_PG m0 SR JZ ND m m').
-  { eapply graph_call with (GT := G_GT) (LF := G_LF) (FO := G_FO); try eassumption; try reflexivity.
+  { eapply graph_call with (GT := G_GT) (LF := G_LF) (FO := G_FO) (CB := G_CB) (r := g1 RGN.f_geo_process_node_and_siblings); try eassumption; try exact G_chk; try reflexivity.
     - exact (s_val _ _ _ _ _ _ HO).
     - intros St f z co d bf In1 C D. pose proof G_FO_ok as K. rewrite forallb_forall in K. specialize (K _ In1). cbn [fst snd] in K.
       pose proof (WpKit.fo1_lift _ _ _ _ _ _ K Hcs C) as X. rewrite X in D. injection D as <- <-. split; reflexivity.
-    - left. reflexivity. }
+    - left. reflexivity.
+    - exact N. }
   split; [ exact R1 | exact (scene_rest_cells _ _ _ _ _ _ _ _ HO R1) ].
 Qed.
