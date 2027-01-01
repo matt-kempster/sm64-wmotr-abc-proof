@@ -244,11 +244,39 @@ Proof.
    + apply (cut 38 2418 3063 56573 301079)%Z;[lia|exact G|vm_compute;split;discriminate|lia|exact L].
    + apply (cut 56 2418 250 83715 301079)%Z;[lia|exact G|vm_compute;split;discriminate|lia|exact L].
 Qed.
-Definition result table := two table /\ wide table /\ screen table /\ group33 table.
+(** Incoming speed at the cheaper final slide. The geometry calculator
+    supplies the time limits, the launch ceilings and the position test.
+    There is only ONE ground turn before this landing. *)
+Definition feed table := forall a v n b w start,
+ T.leg table a v n b w -> (Z.abs (a-start)<=512)%Z ->
+ final_band b (-13863) (-13863) ->
+ ((-10415<=start<= -10269)%Z -> (n<=16)%Z ->
+    1000*real32 v<=292538 -> 1000*real32 w<=293410) /\
+ ((-10201<=start<= -10108)%Z -> (n<=21)%Z ->
+    1000*real32 v<=291603 -> 1000*real32 w<=293453).
+
+Lemma feed_ok table : two table -> feed table.
+Proof.
+ intros H a v n b w start P A [q Q].
+ assert (zero:T.leg table b w 0 b w) by constructor.
+ assert (gain:1000*(real32 w-real32 w)<=IZR 0) by lra.
+ split; intros Y N V.
+ - assert (D:(2936<=Z.abs (b-a)+Z.abs (b-b))%Z).
+   { destruct (Z_le_gt_dec q 0); lia. }
+   destruct (H _ _ _ _ _ _ _ _ _ _ 16%Z 2936%Z 292538%Z 0%Z
+       P zero ltac:(lia) D V gain) as [_ U].
+   exact (U 22424%Z ltac:(vm_compute;split;discriminate)).
+ - assert (D:(3150<=Z.abs (b-a)+Z.abs (b-b))%Z).
+   { destruct (Z_le_gt_dec q 0); lia. }
+   destruct (H _ _ _ _ _ _ _ _ _ _ 21%Z 3150%Z 291603%Z 0%Z
+       P zero ltac:(lia) D V gain) as [_ U].
+   exact (U 30137%Z ltac:(vm_compute;split;discriminate)).
+Qed.
+Definition result table := two table /\ wide table /\ screen table /\ group33 table /\ feed table.
 Lemma finish table : two table -> result table.
 Proof.
  intros T0. pose proof (gate _ T0) as W. split;[exact T0|]. split;[exact W|].
- split; [|exact (timings33 _ T0)].
+ split; [|split; [exact (timings33 _ T0)|exact (feed_ok _ T0)]].
  intros a v n b w c u m d t start U P Q N M A B Y V G L.
  destruct (W _ _ _ _ _ _ _ _ _ _ _ _ P Q N M A B Y V G L) as [D [_ H]].
  exact (limits _ _ D H).

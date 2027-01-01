@@ -10,9 +10,10 @@ using return1512::Range;
 struct Launch {
     map<int,Step> cells;
     Group g;
-    int drops=0, survivors=0;
+    int drops=0, survivors=0,firstQuarter=4;
     void insert(int q,int floor,Step p){
-        assert(q==4 && floor==1653);
+        assert(q>=1 && q<=4 && floor==1653);
+        firstQuarter=min(firstQuarter,q);
         ++drops;
         unite(g.area,p);
         // p already passed the exact column test. Split directly at
@@ -24,7 +25,7 @@ struct Launch {
         }
     }
 };
-Launch departures(int no,const Group& origin,const vector<Record>& starts,bool fine){
+Launch departures(int no,const Group& origin,const vector<Record>& starts,bool fine,double minimum=287.98){
     assert(origin.face==1509);
     struct Bin {Range b; int lo=32768,hi=-32769;};
     map<pair<int,int>,Bin> bins;
@@ -48,13 +49,14 @@ Launch departures(int no,const Group& origin,const vector<Record>& starts,bool f
             s.onDrop=collect;
             s.check(1509,b.p,b.x,b.z,2,b.ceiling);
         }else{
-            // A successful flight needs at least 300.500 - 9.181 - 3.322
-            // = 287.997. Leave .017 slack. Only split velocity boxes
+            // For the original goal use 300.500 - 9.181 - 3.322 =
+            // 287.997 with .017 slack. Cheaper targets specify a new
+            // minimum explicitly. Only split velocity boxes
             // that actually cleared the road with the same start.
             s.onDrop=[&](int,int,Step,I x,I z){possible.emplace(x.l*4,z.l*4);};
-            s.check(1509,b.p,b.x,b.z,2,b.ceiling,287.98);
+            s.check(1509,b.p,b.x,b.z,2,b.ceiling,minimum);
             s.onDrop=collect;
-            for(auto [x,z]:possible)s.check(1509,b.p,{x,x+2},{z,z+2},.125f,b.ceiling,287.98);
+            for(auto [x,z]:possible)s.check(1509,b.p,{x,x+2},{z,z+2},.125f,b.ceiling,minimum);
         }
         if(n==a.drops)continue;
         a.survivors+=b.n;
@@ -65,6 +67,7 @@ Launch departures(int no,const Group& origin,const vector<Record>& starts,bool f
            no,origin.members.size(),origin.count,a.survivors,a.drops,a.cells.size(),a.g.a,a.g.b,a.g.u);
     a.g.area.show();puts("");fflush(stdout);
     for(auto &[k,p]:a.cells){printf("cell %d",k);p.show();puts("");}
+    if(minimum==287.98)assert(a.firstQuarter==4);
     return a;
 }
 
@@ -231,6 +234,7 @@ void run(const char* archive,const char* path,int id,string mode){
     assert(wide==0&&optionalLists==0);
 }
 }
+#ifndef RAIL_DROP_LIBRARY
 int main(int argc,char**argv){
     if(argc!=4&&argc!=5)return 1;
     string mode=argc==5?argv[4]:"fine";
@@ -241,3 +245,4 @@ int main(int argc,char**argv){
     for(int n=0;n<=60;n++)for(int k=0;k<=513*n;k++)allRail::inc(n,k);
     drop1509::run(argv[1],argv[2],id,mode);
 }
+#endif

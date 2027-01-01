@@ -1,5 +1,7 @@
 # How much speed does a two-flight approach need?
 
+**[The cheaper flight from 1033](t11-low-flight.md)** The new `RailAll.feed_ok` bound counts just one ground turn before the landing. At yaw −13863, group 33 can arrive with at most +293.410 in 16 airborne movements and group 35 with at most +293.453 in 21. The time limits come from the static collision search.
+
 **[Group 33 timing result](rail-drop.md#how-long-would-mario-need)** For the 1509 starts at yaw −10415 to −10269 with a launch ceiling of +292.538, the updated `RailAll.boundary` includes the minimum air time needed for both target windows. It applies to both tables, including wrapped final headings. Assuming at most +3.322 on the middle slide, the wide target takes at least 33 air updates. With at most +3.063 it takes 34. The calculator checks which slope allowances apply.
 
 The more of the stick movement Mario spends turning toward 1033,

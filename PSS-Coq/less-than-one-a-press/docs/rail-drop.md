@@ -79,7 +79,7 @@ We repeated the calculation with the original four-unit starting bins, the origi
 
 The known [exit from 1033](join1033.md) has yaw −13810 and speed +302.046539. Even ignoring position and giving Mario 30 air updates before the intermediate slide, the best bounds at that yaw are **+299.925 for group 33** and **+298.889 for group 35**. For group 33, give both 512-unit ground turns and charge the remaining 2,371 yaw units against acceleration. The calculation is 292.538 + 4.065 + 3.322 = 299.925. The same two-leg inequality applies with zero updates in the second leg.
 
-This rules out copying the recorded exit directly. A useful next test is to work backward from the pickup to determine whether any **different** final flight can start at or below those speeds. Its starting position, heading, action, bounce state and speed would all have to intersect a departure from an archived approach. The second-flight boxes in this report were filtered for returning to 1033. Recompute them for a different destination before drawing conclusions.
+This rules out copying the recorded exit directly. [A cheaper final flight](t11-low-flight.md) reaches the pickup region at +295.248077 takeoff speed in the calculator. We reopened the velocity and steering checks for the two groups on 1509. Both still miss the required landing. The old second-flight boxes were filtered for returning to 1033 and cannot decide a different ending on their own.
 
 ## Scope and reproduction
 
