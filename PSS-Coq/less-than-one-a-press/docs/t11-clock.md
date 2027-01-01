@@ -51,13 +51,29 @@ The travel calculator retains all turning choices and their speed costs using th
 
 These are external calculator checks using existing Rocq movement and geometry results. Rocq has not certified the numerical search.
 
+## What if Mario reaches the corner a little later?
+
+The [movement 22 calculation](../instrumentation/fast-reset/t11-clock-cap.cpp) allows incoming speeds through +268.89971923828125. A later cut has less time to reach the tunnel. It also needs a particular speed and facing at the corner, which cannot be chosen separately. The [table by heading](../instrumentation/fast-reset/t11-clock-cap.txt) includes nine upper limits on the wall correction already spent. Here are the largest surviving speeds, rounded up.
+
+| Quarter just before the cut | No earlier wall push | Allow all 116 earlier |
+|---|---:|---:|
+| 85 | +264.922 | +266.620 |
+| 86 | +262.880 | +265.993 |
+| 87 | +260.198 | +264.576 |
+
+These are upper limits on speed **during movement 22**. They are not examples attaining those speeds. The second column of limits gives Mario the benefit of all 116 units before the cut. Spending some of that amount early also reduces what remains for the push from 1402 and the approach to 770.
+
+Each heading entry is the start of a 16-yaw bin. As in the preceding calculation, the ground test ties launch speed and position to launch yaw. For each pair of weights on west and downhill travel, the air calculation bounds a weighted sum of those coordinates and a nonnegative multiple of speed. At the last movement the multiple is one. At earlier movements it can vary. To go from one movement to the next, add the price of the speed gain from the heading change. For the remaining coefficient on speed, use the upper speed bound when positive and the lower one when negative. A separate term accounts for changes in the price of the residual yaw within its bin. The representative heading used to choose the weights only changes their tightness.
+
+For the speed lower estimate inside this calculation, first consider finishes with speed at least 250 during movement 22. The earlier speeds can be at most 0.16 lower per remaining movement. Every printed bin includes a 250 speed allowance before applying the mandatory diagonal crossing and Z tests, so the calculation covers slower speeds too. Earlier wall pushes can only be eastward or uphill in this part of the route. They are allowed at the most favorable combination of those directions. Two further units of positional rounding and 0.0001 speed are granted. Finally, apply the corner position bounds and the necessary last-quarter diagonal inequality together. The table omits bins that cannot reach the opposite side of the corner even with those allowances.
+
 ## Reproduce
 
 Use the [static tables](rail-all.md#reproduce-the-result) in Ubuntu. From the PSS proof directory run
 
 ```bash
 f=instrumentation/fast-reset
-for n in t11-clock t11-clock-scan t11-clock-price
+for n in t11-clock t11-clock-scan t11-clock-price t11-clock-cap
 do
     g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ibuild/t11-static -I"$f" "$f/$n.cpp" -o "build/t11-static/$n"
     (cd build/t11-static && "./$n" ../../instrumentation/fast-reset/t11-waiting.csv) > "build/$n.txt"
