@@ -3,7 +3,7 @@
 (* leaf calls: matrices, vectors, shadows, the display-list allocator.        *)
 (* HOLE: guLookAtReflect and guPerspective have no C in generated/ (NG_).     *)
 (* ======================================================================= *)
-From Coq Require Import ZArith Lia List Bool.
+From Coq Require Import String ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require rendering_graph_node memory math_util graph_node shadow libultra_guNormalize libultra_guMtxF2L.
@@ -11,6 +11,10 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawScene DrawList.
 From SM64.Proofs.WMotRRequiresA Require DrawHud DrawCbWalk DrawCb.
 Import ListNotations.
+Import Clightdefs.ClightNotations.
+Local Open Scope string_scope.
+Local Open Scope clight_scope.
+Local Open Scope list_scope.
 Local Open Scope Z_scope.
 Module MU := math_util.
 Set Default Timeout 60.
@@ -198,9 +202,9 @@ Section TAB.
   (* what a callback call needs of the node it is given, and of the objects it reads *)
   Record CbN (c : DrawCb.cb) (m : mem) (nb : block) (no : ptrofs) : Prop := {
     cn_cells : DrawCb.Cells lp c m nb no;
-    cn_off : forall b i, DrawCbWalk.Wc lp m (DrawCb.reach lp c m nb no) (DrawCb.b_W c) b i ->
+    cn_off : forall b i, DrawCbWalk.Wc (DrawCb.b_W c) (DrawCb.reach lp c m nb no) b i ->
       SR b i /\ ~ Lk m0 ND b i /\ ~ Th m0 ND b i /\ ~ Msx b i /\ (Genv.find_symbol ge RGN._gDisplayListHeap = Some b -> ~ 0 <= i < 4);
-    cn_je : forall m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ DrawCbWalk.Wc lp m (DrawCb.reach lp c m nb no) (DrawCb.b_W c) b i) m m' -> JE m -> JE m' }.
+    cn_je : forall m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ DrawCbWalk.Wc (DrawCb.b_W c) (DrawCb.reach lp c m nb no) b i) m m' -> JE m -> JE m' }.
 End TAB.
 About DrawCb.cb_graph.
 About DrawCbWalk.Wc.
