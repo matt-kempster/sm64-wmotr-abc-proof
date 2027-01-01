@@ -1,5 +1,17 @@
 # Can Mario collect the PSS box star without a new A press?
 
+## What changed since the last all-route review?
+
+From `83493e38` through `1dc9164a`, 15 PSS commits took the main audit from 227 to 238 proof modules. The [29 families and their order](route-priorities.md) stayed the same. The new work concerns #10, returning to the exposed star. Neither wall record improved. Both A histories remain open. No complete controller pickup or whole-family impossibility proof emerged.
+
+* [Wall 784](wall784.md) let Mario keep pressure on the wall for 21 updates. Average Z travel fell 55.3% over the comparison interval. The [779 and 772 crossings](cross779.md) demonstrated a turn back uphill, with too little recovery to beat the records.
+* The [six last-flight models](climb-cuboids.md) replace the old 799 estimate. The least restrictive requires a launch surface at least 1,148 above the room, leaving a gap of at least 436.9145 to the conditional climb ceiling even with two units of projection allowance. This rules out those combinations of assumptions. It does not give a minimum for every possible pickup.
+* The [rail search](ledge-flight.md) now distinguishes a missed contact on the west from a missing takeoff on the east. All 67 east windows have controller access in stomach slide. The [interruption checks](belly-interrupt.md) still leave Mario grounded over the critical quarters. The useful next question for this family is whether he can arrive already airborne from another support.
+
+The other 28 families retain their earlier evidence. [Two resets at nim’s T11](twin-cuboids.md), [Rory Coughlan’s pin](rory-pin.md) and [the bypass](aim-boxes.md) still have working continuations after supplying part of the approach. All three need a continuous controller history into a compatible state.
+
+## Current evidence
+
 **[Can Mario interrupt the climb?](belly-interrupt.md)** The dry, ordinary stomach slide skips the rollout, slow stop and wall bonk here. None of 68,103 button changes on the four JP climbs altered the measured movement. The calculator still finds no drop from 70 east arrivals over the next eight updates even with an extra kick against the wall. Entry from another support or an earlier airborne action remains open.
 
 **[Can the return climb reach a charging rail?](belly-rail.md)** All 67 east windows now have a controller approach in stomach slide. That would allow a grab after a drop. All 196,608 next-stick tests at the three earlier starts stay grounded. Across both walls the calculator finds no ordinary exit in a full update even granting 810 units of prior climb and 26 cells per axis per quarter before wall corrections. A different departure remains open.
