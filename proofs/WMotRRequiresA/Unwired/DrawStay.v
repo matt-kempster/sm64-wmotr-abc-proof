@@ -19,8 +19,9 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require rendering_graph_node memory game_init mario_misc mario behavior_actions envfx_snow camera level_update object_list_processor surface_load area level_geo.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked.
+From SM64.Proofs Require WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawScene DrawNode DrawStart DrawPlace.
-From SM64.Proofs.WMotRRequiresA Require DrawHeap DrawEnvfx FfWorld ObjWorld RegRange MarioFoot CamPhi OtherKeep LinkWalk LidView LidHold CamKeep RenderKeep AnimData.
+From SM64.Proofs.WMotRRequiresA Require DrawHeap DrawEnvfx FfWorld ObjWorld RegRange MarioFoot CamPhi OtherKeep LinkWalk LidView LidHold CollSlots CamKeep RenderKeep AnimData.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
@@ -36,6 +37,8 @@ Definition FIX : list (ident * Z * memory_chunk) := [(area._gObjParentGraphNode,
   (level_update._gMarioStates, 152, Mint32)].
 (* which of them Mario's turn is already known to keep (MarioFoot.mf_gl), and which are still to join mf_ids *)
 Definition mf_has (g : ident) : bool := existsb (Pos.eqb g) MF.mf_ids.
+Lemma mf_in : forall g, mf_has g = true -> In g MF.mf_ids.
+Proof. intros g H. apply existsb_exists in H as (x & I & E). apply Pos.eqb_eq in E. subst x. exact I. Qed.
 Lemma mf_ptrs : map (fun p => mf_has (fst p)) PTRS = [true; true; true; false; false]. Proof. vm_compute. reflexivity. Qed.
 Lemma mf_left : filter (fun g => negb (mf_has g)) (MPS ++ map (fun p => fst (fst p)) FIX) =
   [ME._sPoolFreeSpace; ME._sPoolListHeadL; ME._sPoolListHeadR; RGN._gCurGraphNodeObject; RGN._gCurGraphNodeHeldObject; RGN._gCurGraphNodeMasterList; RGN._gShowDebugText; envfx_snow._gEnvFxMode; level_update._gMarioStates].
@@ -219,5 +222,30 @@ Section STAY.
         split; [ rewrite (Mp ME._sPoolFreeSpace _ ltac:(cbn; tauto) (y_bF _ _ _ _ _ _ _ _ _ _ _ _ _ HY)); exact A | split; [ rewrite (Mp ME._sPoolListHeadL _ ltac:(cbn; tauto) (y_bL _ _ _ _ _ _ _ _ _ _ _ _ _ HY)); exact B
           | rewrite (Mp ME._sPoolListHeadR _ ltac:(cbn; tauto) (y_bR _ _ _ _ _ _ _ _ _ _ _ _ _ HY)); exact C ] ]. }
     split; [ exact HP' | split; [ exact HV' | split; [ exact (rd_keep _ _ HP P R) | ] ] ]. exact (place_start _ _ _ _ _ _ _ _ _ _ _ _ _ HY _ HP' HV').
+  Qed.
+  (* Mario's turn and the slots: MFzb, and three more words of his own slot (FfKeepCheck.own_cells has 0 and 8; branch draw-link adds these) *)
+  Lemma mf_slt : forall (tk mk : Prop) m m' k0, MF.MFzb (tk := tk) (mk := mk) ge bm m m' -> CollSlots.used_slot bm m -> 0 <= k0 < 240 -> Mem.load Mint32 m bm WMotRWorld.MARIOOBJ_OFF = Some (Vptr bp (slp k0)) ->
+    (forall d, d = 16 \/ d = 20 \/ d = 108 -> MF.same m m' Mint32 bp (k0 * 608 + d)) -> Slt lp pb bp ND m ->
+    Slt lp pb bp ND m' /\ (Glo lp bm bc pb bp bo ND TY m -> forall v, Mem.load Mint32 m' bo 16 = Some v -> slot_or0 bp v).
+  Proof.
+    intros tk mk m m' k0 K US K0 L0 Own [ S1 S2 S3 S4 S5 S6 ]. pose proof (y_bo _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as So.
+    assert (U0 : u (slp k0) = k0 * 608) by (apply Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; lia).
+    assert (W : forall k d ch, 0 <= k < 240 -> In (d, ch) [(0, Mint16signed); (8, Mint32); (16, Mint32); (20, Mint32); (108, Mint32)] -> Mem.load ch m' bp (k * 608 + d) = Mem.load ch m bp (k * 608 + d)).
+    { intros k d ch Kk I. destruct (Z.eq_dec k k0) as [ -> | N ].
+      - cbn [In] in I. destruct I as [ E | [ E | [ E | [ E | [ E | [] ] ] ] ] ]; injection E as <- <-; try (apply Own; tauto); pose proof (MF.mf_his _ _ _ _ K bp (slp k0)) as H; rewrite U0 in H; (apply H; [ exact L0 | cbn; tauto ]).
+      - apply (MF.mf_all _ _ _ _ K US bp (slp k0) k d ch L0 Kk).
+        + unfold MF.apart_mo. rewrite U0. lia.
+        + unfold MF.offist. change MF.MF_IST with 308. cbn [In] in I. destruct I as [ E | [ E | [ E | [ E | [ E | [] ] ] ] ] ]; injection E as <- <-; cbn [size_chunk]; lia. }
+    assert (MO : forall bG, sym behavior_actions._gMarioObject bG -> Mem.load Mint32 m' bG 0 = Mem.load Mint32 m bG 0).
+    { intros bG S. refine (MF.mf_gl _ _ _ _ K object_list_processor._gMarioObject bG Mint32 0 _ S). exact (mf_in object_list_processor._gMarioObject ltac:(vm_compute; reflexivity)). }
+    split.
+    - constructor.
+      + intros k Kk. pose proof (W k 0 Mint16signed Kk ltac:(cbn; tauto)) as E. rewrite Z.add_0_r in E. rewrite E. exact (S1 _ Kk).
+      + intros k v Kk L. rewrite (W k 8 Mint32 Kk ltac:(cbn; tauto)) in L. exact (S2 _ _ Kk L).
+      + intros k v Kk L. rewrite (W k 16 Mint32 Kk ltac:(cbn; tauto)) in L. exact (S3 _ _ Kk L).
+      + intros k v Kk L. rewrite (W k 20 Mint32 Kk ltac:(cbn; tauto)) in L. exact (S4 _ _ Kk L).
+      + intros bG v S L. rewrite (MO _ S) in L. exact (S5 _ _ S L).
+      + intros bG k v S Kk L Lv. rewrite (MO _ S) in L. rewrite (W k 108 Mint32 Kk ltac:(cbn; tauto)) in Lv. exact (S6 _ _ _ S Kk L Lv).
+    - intros G v L. assert (E : Mem.load Mint32 m' bo 16 = Mem.load Mint32 m bo 16) by (refine (MF.mf_gl _ _ _ _ K area._gObjParentGraphNode bo Mint32 16 _ So); exact (mf_in area._gObjParentGraphNode ltac:(vm_compute; reflexivity))). rewrite E in L. exact (g_pchd _ _ _ _ _ _ _ _ _ G _ L).
   Qed.
 End STAY.
