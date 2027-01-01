@@ -113,15 +113,18 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
   `RenderKeep.render_keeps_phiw` and `render_eff` do not apply. Use `RenderSet.gsag_footprint` and `gsag_frame`, which ask nothing of `throwMatrix`;
   `phiw` can only be carried from before the node to after its last store.
 
-**HOLE: `geo_process_root` is not proved** (no `root_call`). `tab_all` starts after the drawing heap exists, and says nothing of who makes it.
+**`geo_process_root` is proved from one clause** (`Unwired/DrawStart.v`): `draw_root` says that a call from a memory with `DrawStart` ends in one
+with `DrawStart`, and keeps `rest_cells11`, all of `gMarioStates` and `plat_still`. **HOLE: nobody establishes `DrawStart`**, and nobody keeps it
+outside the drawing (this table). `Prg` also asks that `main_pool_free` is `DrawHeap.free_fix` (true after `draw-link` is merged) and takes
+`guLookAtReflect` and `guPerspective` by contract (`p_sdk`).
 
-| Hypothesis of `tab_all` | True at a real frame? | Established by | Kept by |
+| Part of `DrawStart` | True at a real frame? | Established by | Kept by |
 |---|---|---|---|
 | `Graph`: links, tags, `func`, separation (above) | read in the source, not checked on a memory | level load; the five `sharedChild` writers | a fact beside `obj_w`, to be added |
 | `HD`, layer: `flags` of a node in `LYT` is 0 to 2047 | yes, read in the source: layouts name layers below 8; objects are not in `LYT` | `init_graph_node_*` (layer from the layout), `init_scene_graph_node_links` | in play only callbacks write it: `flags & 0xFF` or'ed with a constant layer |
 | `HD`, `objNode`: NULL or an object node | yes | `init_graph_node_held_object` | `geo_switch_mario_hand_grab_pos` (`heldObj`) |
 | `ML`, current list: `gCurGraphNodeMasterList` is NULL | yes, outside the walk | its initial value | `geo_process_master_list` resets it. Stale `listTails` are harmless: the heads are cleared first |
-| `ML`, heap: `gDisplayListHeap` names a header in the main pool, `freePtr = start + used`, `used <= total` | only inside `geo_process_root`; it dangles after | `alloc_only_pool_init` | `alloc_only_pool_alloc` (`alloc_ok`) |
+| `ML`, heap (not in `DrawStart`) | only inside `geo_process_root`; it dangles after | proved: `DrawStart.root_a` | proved: the walk |
 | `Lists`: the heap, the list arrays (bytes 20 to 83 of a type 4 node) and the current-list cell are valid, apart from each other and from every link byte | yes if the heap is in the main pool's FREE range and the nodes in its used range | `main_pool_alloc` | **nobody yet** (hole 6): "every node, camera and surface pool byte is off the free range" must be said and kept |
 | `SOff` (for `scene_rest_cells`): what the drawing may write is off the cells of `rest_cells` | same free-range fact | same | same |
 | Leaves (`vec3*`, `mtxf_*`, `guOrtho`, shadow, `obj_is_in_view`, `alloc_display_list`) | proved: `DrawLeaf.leaf_ok`. By contract: `guLookAtReflect`, `guPerspective` (`G_LN`: no C in `generated/` yet, clightgen accepts `lib/src`); `sqrtf` (no store) | - | - |
@@ -142,20 +145,21 @@ nodes, lists and the weather cells. True at a real frame (a global's own block i
 **`NodeOk` (done).** `DrawNode.node_ok` proves it from `NodeC`, clauses about `m0` only, at the places `Bs`; `walk_scene` is the walk without it. `geo_move_mario_part_from_parent` is split on
 `obj == gMarioObject` (`DrawCb.mv_skip`), because `bhv_cmd_spawn_obj` sets other objects' `prevObj`. Base 1 is the next node only, but for `geo_switch_mario_cap_on_off` (`far`), which visits them all.
 
-**`geo_process_root` HAS NO EXECUTION on a frame that gets its heap** (`DrawHeap.free_stuck`): its last call, `main_pool_free`, subtracts two
-pointers cast to `uintptr_t` (TRUST 3.6). "Every call keeps ..." would be empty. Repair, **needs Matt's decision** (a new TRUST 2.2 row): edit
-`memory.c` to subtract the pointers as `u8 *`, the same number. `DrawHeap.free_fix` is that body, made from the generated one; `free_ok` is proved for it.
+The parts that the walk alone does not need, read in the source for a normal, a paused and a first frame (**not** checked on a real memory):
 
-**Done for `root_call`:**
-- `DrawHeap`: the free part is `[L + 16, R)` of the pool's block. `avail_ok`, `init_ok`: the header is at `L + 16`, `used = 0`, `N = R - L - 48` bytes follow;
-  written are only `[L + 4, R)`, `sPoolFreeSpace`, `sPoolListHeadL`. `free_ok` restores `MP`. Needed at the start: `MP` and `Hr` (16 divides `R - L`,
-  `64 <= R - L <= 2^30`). True after `main_pool_init` (read in the source), to be kept by every pool call; **nobody says it yet**.
-- `DrawRoot.root_shape`: the body is `ROOT_A` (viewport, heap), `ROOT_B` (matrices, display lists, the walk), `ROOT_C` (debug text, `main_pool_free`).
-  `root_b`: `ROOT_B` keeps `RG`, read in the memory `m1` where the heap exists, from contracts for its seven callees (`R_LF`). The walk is
-  `DrawNode.walk_scene`; `alloc_display_list` and `mtxf_to_mtx` are in `DrawLeaf`.
+| Part of `DrawStart` | Normal | Paused | First | Established by | Kept by, outside the drawing |
+|---|---|---|---|---|---|
+| `d_mp`: free space is `hi - lo - 16`, the heads are `lo` and `hi` | yes | yes | yes: the level pool is given back (`FREE_LEVEL_POOL`) before the first `CALL` | `main_pool_init`, then every pool call | no pool call in play; **nobody says it** |
+| `d_rng`: 16 divides `hi - lo`, `64 <= hi - lo <= 2^30` | yes | yes | yes | sizes are `ALIGN16`; that 64 bytes stay free is not computed | same |
+| `d_pg`: the four cursors point into `gGfxPools` | yes | yes | yes | start of the frame (`select_gfx_pool`; `render_init` at boot) | every drawing call before this one |
+| `d_cur`, `d_tgv`: the current list and the two current nodes are NULL | yes | yes | yes | their initial values | proved for the drawing; nothing else in `src/` writes them |
+| `d_dbg`: `gShowDebugText` is 0 | yes | yes | yes | `main.c:59` | its only store, `main.c:81`, is in a function nothing calls; `FfWorld.env_w` has the clause |
+| `d_pb`, `d_w`, `d_k`: nodes, lists, callback cells and `gMarioObject`'s `prevObj` are off `[lo + 4, hi)` and off the pool's statics | yes | yes | yes | the level pool lies in the used part | the free-range fact; **nobody yet** |
+| `d_off`, `d_plat`: the camera, the surface pools, the kept slot cells and a slot's angle velocities (276 to 287) are off all the drawing writes (`SRt`) | yes | yes | yes | same | same |
+| `c_prev` (in `NodeC`): Mario's `prevObj` is NULL | yes | yes | yes | `allocate_object` | `flame_mario.inc.c:42` sets it on a burning Mario: WMotR has no burning surface and no flame; `Unwired/PrevObj.v` |
 
-**Left for `root_call`:** (1) bodies of `vec3s_set`, `mtxf_identity`, `clear_framebuffer`, `make_viewport_clip_rect`; (2) `ROOT_A`
-by hand, which also gives `ST` at `m1` (the viewport pointer is in `gGfxPools`); (3) `Graph`, `NodeC`, `Lists`, `EvS`, `HTs` moved from the entry memory to
-`m1`: their loads must be off `[L + 4, R)` and the cursors, and `nextblock` unchanged; (4) the walk must keep `DrawHeap.PL`: its cells at `L + 4` and `R - 12` lie
-outside the heap `[L + 16, R - 16)`; (5) `ROOT_C`: with `gShowDebugText` 0 the text is skipped (`print_text_fmt_int` writes `sTextLabels`, which `G_WG` lacks);
-it is set only by `main.c:81`; whether that can run is to be checked; (6) `DrawStart`, and its rows in the table above.
+`DrawStart` is read in the memory before the heap exists, so no clause has to be moved to the memory with the heap. In the repo's `memory.c` without
+`pool-free-avoid-ub.patch`, `main_pool_free` has no execution on a frame that gets its heap (`DrawHeap.free_stuck`, TRUST 3.6): `p_pool` is then false.
+
+**Next:** (1) merge `draw-link`, prove `free_fix_gen`, drop `free_stuck`; (2) C for the two SDK calls (`G_LN`); (3) the free-range fact, one clause that
+gives `d_mp`, `d_rng`, `d_w`, `d_off` and most separations of `Graph`, `Lists`, `NodeC`; (4) the link facts of `Graph` beside `obj_w`.
