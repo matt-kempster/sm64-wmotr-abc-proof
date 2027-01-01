@@ -1082,6 +1082,16 @@
       "w783",
       "Jules",
       "I was willing to grant a 39-unit move. Then I saw the other axis. Every remaining east drop needs 39 cells across the road and at least 37 down it. That’s over 52 units in one quarter, even giving Mario the closest ends of both cells."
+    ],
+    [
+      "w784",
+      "Pip",
+      "Back up to 6302 on the stomach climb. Change stick X from −50 to −49 and leave stick Y at 109. Now play the charged turn five samples late. Pause at 6688. The speed and facing line up with 6683 on the old run, and this time Mario’s on his stomach. Check his feet on the next update. Still planted."
+    ],
+    [
+      "w783",
+      "Jules",
+      "I wanted to know whether the old 50-cell limit was hiding a useful wall push. The new scan lets the wall do its worst. Even starting 810 above the room, Mario still can’t slide off here at 26 cells per quarter. At 820 some candidates survive on the east. We’ve actually climbed 646 on that side."
     ]
   ],
   "proofs": [

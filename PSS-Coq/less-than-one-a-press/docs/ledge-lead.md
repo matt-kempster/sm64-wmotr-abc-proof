@@ -6,6 +6,8 @@ combinations survive** out of the [67 full-stick windows](ledge-histories.md).
 The distinction matters. Mario reaches all three earlier positions in a
 butt slide. He would need to be falling there already.
 
+**Follow-up.** [All three now have matching stomach-slide arrivals](belly-rail.md) five samples later. They still lack the fall. The original timings below use the butt-slide histories.
+
 ## What happens on the recorded controller paths
 
 I replayed each prefix from the JP PSS window with A held and no fresh A

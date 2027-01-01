@@ -238,6 +238,29 @@ def button_checks(g,mesh,pad):
     return held
 
 
+def original_windows(targets):
+    """Recheck the 21 pre-existing belly windows without the alignment tweak."""
+    raw = history("belly")
+    g,mesh = start()
+    ((branch,names),) = SUFFIXES["belly"].items()
+    for n in range(34,branch+1):
+        tick(g,raw[n])
+        if n == 4245:
+            assert "box" in observe(g,mesh)["events"]
+    saved = g.save_state()
+    for name in names.split():
+        g.load_state(saved)
+        for n,pad in controls(name).items():
+            prior = point(g.read("gMarioState.pos"))
+            tick(g,pad)
+            if (name,n) in targets:
+                state = position(g,mesh,True)
+                local = {}
+                bounds(g,prior,name,n,local)
+                yield (name,"",n,*pad,1,0,*state[:-1],
+                       local["intended"][0],local["corrected"][0])
+
+
 def test_family(targets, path):
     raw = prefix(True)
     g,mesh = start()
@@ -281,6 +304,8 @@ def test_family(targets, path):
     assert len(rows) == 49
     assert maxima["intended"][0] < 12 and maxima["corrected"][0] < 21
     assert angle["intended"][0] < 10 and angle["corrected"][0] < 17
+    rows.extend(original_windows(targets))
+    assert len(rows) == 70 and {(r[0], r[1] or r[2]) for r in rows if r[6]} == targets
     if path:
         with path.open("w",newline="") as f:
             out = csv.writer(f,lineterminator="\n")

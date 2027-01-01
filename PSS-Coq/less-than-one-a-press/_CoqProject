@@ -236,6 +236,7 @@ proofs/ReturnHeight.v
 proofs/ReturnBands.v
 proofs/RailBands.v
 proofs/LedgeFlight.v
+proofs/BellyStep.v
 proofs/WestRange.v
 proofs/WestFan.v
 proofs/EastRange.v

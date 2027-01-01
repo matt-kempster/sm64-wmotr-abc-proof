@@ -191,7 +191,7 @@
         "returnstar"
       ],
       "why": "Mario breaks the box, climbs 680.066 units on the west or 646.004 on the east, then rolls beneath the star. Both rolls fall 31 units short. Separate supplied flights through T11 or the pillar on 1393 collect. A single visit also works from a supplied freefall 85 units east of center and 60 above the deck.",
-      "test": "Can Mario leave the road without a normal drop? Getting off it by a drop near these eight rails takes over 45.35 horizontal units in one quarter under the checked conditions. The 779 retreat offers three promising approaches if he can start freefall another way.",
+      "test": "Can a change of action give Mario a fresh, fast first slide near the rail? Within the ordinary climb ceiling he needs over 175.99 on one axis before a wall push to escape the new movement bound. All 67 east windows now have stomach-slide arrivals, but the next eight updates of ordinary sliding keep him grounded.",
       "reading": [
         [
           "Three rollouts",
@@ -224,6 +224,10 @@
         [
           "Can Mario catch a charging rail?",
           "ledge-flight.md"
+        ],
+        [
+          "Can the stomach slide leave the road?",
+          "belly-rail.md"
         ],
         [
           "Return through T11",
@@ -585,7 +589,7 @@
         "title": "Break the box and come back uphill",
         "done": "After breaking the box, Mario climbs 680.066 units on the west or 646.004 on the east with A held. Both returns get under the live star. The east rollout passes just 0.484 units from center horizontally. In separate tests, six supplied T11 flights and 675 supplied pillar approaches with inherited A collected.",
         "limit": "A roll off the deck peaks 31 below the star and ignores Z. Farther up the road, the ordinary climb has a conditional ceiling of 709.0855 above the room. The least demanding of six long-flight calculations requires 1,148 even when sideways movement costs nothing. Neither wall has a proved global maximum or a known minimum climb for a successful pickup.",
-        "gap": "A fresh ground pound needs a suitable action at least 49 above the deck. Higher up, the east retreat passes 67 points where every stick fits the next grab if Mario is falling. He is sliding at all 67. Under the two-support assumptions, a short ordinary drop cannot supply the missing freefall.",
+        "gap": "A fresh ground pound needs a suitable action at least 49 above the deck. On the climb, all 67 east windows now have stomach-slide arrivals. At the three promising earlier starts every stick with A alone stays on 1404. Starting up to 810 above the room, the calculator finds no ordinary drop near either rail at 26 cells per axis per quarter.",
         "routes": [
           "finish-room"
         ],
@@ -624,6 +628,7 @@
       "docs/climb-thresholds.md",
       "docs/climb-cuboids.md",
       "docs/ledge-flight.md",
+      "docs/belly-rail.md",
       "docs/ledge-cells.md",
       "docs/ledge-lead.md",
       "docs/ledge-histories.md",

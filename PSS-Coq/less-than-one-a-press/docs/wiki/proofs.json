@@ -1560,5 +1560,23 @@
     "open": "On the next moving quarter the wall order reverses. Under the lower road ceiling and a 50-cell limit after wall pushes, the first possible drops in the calculator need an intended move reaching 40 cells on the west or 42 on the east along at least one axis. No controller path has connected one to a grab.",
     "spots": ["w784", "w785", "w783"],
     "refs": ["docs/ledge-flight.md", "docs/ledge-cells.md", "instrumentation/fast-reset/ledge_poll.py", "instrumentation/fast-reset/ledge_move.py"]
+  },
+  {
+    "author": "Tess",
+    "title": "How fast is a 45-cell step?",
+    "claim": "Divide 104 by four. That gives 26 units per quarter before the wall moves Mario. Rocq puts the intended movement within 26 lookup cells along each axis on the 29 checked road faces. To go past 44 on one axis Mario would need over 175.99 speed on that axis alone.",
+    "scope": "The 26-cell result starts with 20 through 101 stored slide speed, the usual very slippery slide calculation and the stated control limits. The separate calculator gives the wall pushes their full range. Under the ordinary road ceiling it finds no drop up through 44. Two east cells survive on the second quarter at 45.",
+    "open": "A new slide can spend its first burst of speed before the cap takes effect. Where could Mario get that burst near the rail? The 70 measured stomach-slide arrivals all start below 46 stored speed.",
+    "spots": ["w784", "w783", "w785", "charge982"],
+    "refs": ["docs/belly-rail.md", "proofs/BellyStep.v", "instrumentation/fast-reset/belly_refresh.py", "instrumentation/fast-reset/belly_speed.py"]
+  },
+  {
+    "author": "Kit",
+    "title": "The ninth quarter arrives too soon",
+    "claim": "On the charged retreat Mario reaches the right point five updates later on his stomach. A fall starting there could reach 982 on quarter nine. On the controller run Mario stays on 1404. In the calculator he is still sliding on the ground after 32 quarters.",
+    "scope": "The calculation follows 67 windows and three earlier starts. It allows more travel as speed builds and includes the wall pushes before each move. On the eighth update some possible positions finally cross the downhill edge of the search area. The geometry and the eight-update result are calculator checks.",
+    "open": "A takeoff there would still leave at least 512 cells to the closest grab. An ordinary fall from the checked road height allows only 400 under the earlier travel limits. Look for a new burst of speed, extra lift or an interruption closer to the rail.",
+    "spots": ["w784", "w783", "w779"],
+    "refs": ["docs/belly-rail.md", "docs/belly-inputs.md", "docs/belly-actions.md", "docs/belly-outside.md"]
   }
 ]

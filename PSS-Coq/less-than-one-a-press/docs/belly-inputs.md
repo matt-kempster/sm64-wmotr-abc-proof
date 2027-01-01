@@ -11,7 +11,7 @@ The distinction matters on a drop. Stomach slide can go directly into freefall, 
 3. On **6302**, replace (−50, 109) with **(−49, 109)**. Leave the rest of the stomach climb as recorded. By 6305 the position is exactly (−5895, −4056.58740234375, −1539.5001220703125). Without the change, Z is −1539.5006103515625. The change eliminates a difference of 1/2048.
 4. For the charged trajectory, continue through 6645 and play [turn784_charged_gain.csv](../instrumentation/fast-reset/turn784_charged_gain.csv) five samples later than its labels. Its first row, 6641, goes on 6646. For the other trajectory, continue through 6697 and put the first row of [steer784_streak.csv](../instrumentation/fast-reset/steer784_streak.csv) on 6698.
 
-The [controller table](../instrumentation/fast-reset/belly_inputs_windows.csv) records these three approaches and all 46 transferred one-poll windows. For each row it identifies the input file and both sample numbers. The stick columns describe the poll *into* the listed position.
+The [controller table](../instrumentation/fast-reset/belly_inputs_windows.csv) records these three approaches, all 46 transferred one-poll windows and a fresh replay of the 21 original stomach windows. The last 21 rows have no butt-slide sample. They use the original stomach climb and the unshifted controls from their respective files after 6636. The stick columns describe the poll *into* the listed position.
 
 ## What is identical?
 

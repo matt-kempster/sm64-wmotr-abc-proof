@@ -5,6 +5,8 @@ retreat can line up beautifully with rail 982, but Mario is still sliding
 along the road. The two obstacles are different even though the result is
 the same. Neither replay reaches the rail.
 
+**Follow-up.** [The 46 east windows on butt slide can all be reached in stomach slide](belly-rail.md) with one stick correction to the other climb. The historical split below describes the earlier runs.
+
 ## What actually runs
 
 The JP controller calculator starts at the PSS window warp with A held,

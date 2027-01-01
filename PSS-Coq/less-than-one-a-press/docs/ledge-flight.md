@@ -107,9 +107,9 @@ In a first, deliberately broad check after an ordinary ground snap under the 709
 
 This concerns the off-floor test itself. A display-position fallback, a changed floor list, an earlier Y that came from a different position or a subsequent ground step can behave differently. The ordinary slide handlers do not grant a ledge grab merely for setting the off-floor bit.
 
-## What I would test next
+## What changed when we tried stomach slide?
 
-Prioritize a different way to enter freefall on the east retreat, before sample **6683 of `turn784_charged_gain`**. In the geometry calculation that approach can pass eight quarters without contact and then reach 982 with 0.117920 units of road clearance. Its actual first stick (−7, −79) keeps Mario in butt slide. I would work back from the action itself. A stomach slide can fall directly into ordinary freefall. A butt slide enters airborne butt slide, which cannot check for a ledge by itself. Test an earlier change to stomach slide together with an interrupted step or a launch outside the travel limits. Steering at the lip alone has already had a fair test.
+The [stomach-slide follow-up](belly-rail.md) reached all three earlier positions. The ninth-quarter opportunity with 0.117920 of clearance at 6683 on the original charged retreat reappears at 6688 on the stomach slide. The next stick (−7, −79) keeps Mario grounded in both. Even giving the two wall checks their full pushes and counting all four moving quarters fails to produce a drop in the tested movement range.
 
 ## Reproduce
 
