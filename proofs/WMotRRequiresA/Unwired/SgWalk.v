@@ -49,11 +49,11 @@ Definition names (T : list (ident * nat * list ak)) : list string := map (fun c 
 Definition minus (A B : list (ident * nat * list ak)) : list string := names (filter (fun c : ident * nat * list ak => negb (existsb (fun d : ident * nat * list ak => Pos.eqb (fst (fst d)) (fst (fst c))) B)) A).
 Lemma T1_ok : forallb (entS [] (tofS [] T1)) T1 = true. Proof. vm_compute. reflexivity. Qed.
 Lemma X2_ok : layS T1 X2 = true. Proof. vm_compute. reflexivity. Qed.
-Goal True.
-pose (x := (List.length T0, List.length T1, minus T0 T1, minus OtherTab.xtab_p X2)).
-vm_compute in x.
-exact I.
-Qed.
+(* the two apply_drag bodies and their caller store through a pointer to a cell; the others take the model from a SpawnParticlesInfo *)
+Lemma tab_lost : (List.length T0, minus T0 T1, minus OtherTab.xtab_p X2) =
+  (135%nat, ["bhv_star_key_collection_puff_spawner_loop"; "spawn_mist_from_global"; "apply_drag_to_value"; "cur_obj_apply_drag_xz"; "bhv_white_puff_exploding_loop";
+    "cur_obj_spawn_particles"; "spawn_mist_particles_variable"]%string, ["bhv_pound_white_puffs_init"; "bhv_ground_snow_init"; "bhv_ground_sand_init"]%string).
+Proof. vm_compute. reflexivity. Qed.
 Lemma cpfS_ok : match s_body CPF 9 with Some (ce, f) => c_fun bset ce [] [] [any] f | None => false end = true.
 Proof. vm_compute. reflexivity. Qed.
 (* ---- 2. on the real program ---- *)
@@ -106,7 +106,7 @@ Section SGW.
     assert (I : WOFF m' /\ WR [] m m').
     { eapply (w_inv (SK := None)); try eassumption; try reflexivity. eapply Mem.store_unchanged_on; [ exact S | ]. cbn [size_chunk]. intros i Hi.
       eapply (dfx_off (SK := None) lp pool gB Hp HgB k0 nb0 Q [] k0 20 4 i Hk0); [ lia | vm_compute; discriminate | reflexivity | reflexivity | exact Hi | ].
-      apply (qc_off pool k0 Q [] k0 20 4 i HQ ltac:(intros X; discriminate X)); [ lia | vm_compute; discriminate | exact Hi ]. }
+      apply (qc_off pool k0 Q [] eq_refl k0 20 4 i HQ ltac:(intros X; discriminate X)); [ lia | vm_compute; discriminate | exact Hi ]. }
     destruct I as (I & R). split; [ | split; [ exact R | discriminate ] ]. apply (woff_on m' I). split; [ | split ].
     - exists ln, tb. split; [ exact Sn | split; [ exact St | rewrite (Go _ ln 0 Sn eq_refl); exact T ] ].
     - intros j Hj. rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact (C j Hj) | right; cbn [size_chunk]; unfold OW.OSZ; lia ].

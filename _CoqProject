@@ -940,6 +940,7 @@ proofs/WMotRRequiresA/GeoShc.v
 proofs/WMotRRequiresA/SpawnShc.v
 proofs/WMotRRequiresA/Unwired/SpawnSg.v
 proofs/WMotRRequiresA/Unwired/SgWalk.v
+proofs/WMotRRequiresA/Unwired/PartSg.v
 proofs/WMotRRequiresA/Unwired/MarioSg.v
 proofs/WMotRRequiresA/Unwired/SetMdl.v
 proofs/WMotRRequiresA/Unwired/SpawnOwn.v
