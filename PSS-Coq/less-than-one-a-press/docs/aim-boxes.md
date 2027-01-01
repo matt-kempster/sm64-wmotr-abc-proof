@@ -1,5 +1,7 @@
 # Can an earlier turn put Mario into the 1541 or 1220 launch?
 
+**[Can the same heading use a different rebound?](aim1541-span.md)** Even granting the 855 fast visits a fresh aligned slide, they overshoot the permitted Z by at least 9.698 units. The check includes 1410, 1417 and 1585, repeated wall pushes, and changes to the bounce and freefall timing. A different incoming direction is still open.
+
 **Follow-up.** [Alternative earlier rebounds and changes before 1194](airlead.md) checks the incoming flight and shows why the recorded positive drops from floor 982 start too low.
 
 **Yes from the supplied rebound on 1601. Entry from the PSS window is still open.** We changed the stick during the earlier flight and got three JP box-star pickups, including the first one on this line through 1220. From floor 982 we reached positions just as good for launching. Mario was moving uphill in deceleration at every one of them.
