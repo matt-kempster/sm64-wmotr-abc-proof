@@ -794,10 +794,10 @@ Section RUN.
 
   Lemma nb_normal : forall e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> nb s = true -> out = Out_normal.
   Proof.
-    intros e le m s t le' m' out E. induction E; intros H; try discriminate H; try reflexivity; cbn [nb] in H.
-    - apply andb_prop in H as (H1 & H2). auto.
-    - apply andb_prop in H as (H1 & H2). auto.
-    - apply andb_prop in H as (H1 & H2). destruct b; auto.
+    intros e le m s t le' m' out E. induction E; intros K; try discriminate K; try reflexivity; cbn [nb] in K.
+    - apply andb_prop in K as (K1 & K2). auto.
+    - apply andb_prop in K as (K1 & K2). auto.
+    - apply andb_prop in K as (K1 & K2). destruct b; auto.
   Qed.
 
   Definition Xof (gx : bool) (pb : block) (po : ptrofs) : option (block * ptrofs) := if gx then Some (pb, po) else None.
@@ -823,7 +823,7 @@ Section RUN.
        forall id r, In (id, r) GT -> fd = Internal (g_f r) -> Forall2 clv [cls_of r] vs -> Invx m -> RG m m').
   Proof.
     apply exec_stmt_funcall_ind.
-    - intros e le m lv fl sl nd p pz gx pb po tf ts HE P F S G C I. exact (sr_rg _ _ _ _ _ _ _ _ _ _ _ _ (rg_refl _ I) P G eq_refl).
+    - intros e le m lv fl sl nd p pz gx pb po tf ts HE P F S G C I. apply sr_rg; [ exact (rg_refl _ I) | exact P | exact G | reflexivity ].
     - (* assign *)
       intros e le m a1 a2 loc ofs bf v2 v m' El Er Ca As lv fl sl nd p pz gx pb po tf ts HE P F S G C I. cbn [chk] in C.
       pose proof (xok _ _ _ _ _ _ _ _ _ P G) as XO.
@@ -835,26 +835,26 @@ Section RUN.
         eapply Mem.unchanged_on_implies; [ eapply assign_off; exact As | ]. intros b z Nb _ ->. exact (Nb HL). }
       assert (Y : dst FO p a1 = true -> nul a2 = true -> RG m m' /\ Zx (Xof gx pb po) m').
       { intros D N. destruct gx; [ | destruct X as [ X | (X & _) ]; [ split; [ exact X | exact Logic.I ] | discriminate X ] ].
-        destruct (dst_ok _ _ _ _ _ _ _ _ _ _ _ P I _ _ _ _ _ _ _ _ (G eq_refl) D El Er Ca As) as (_ & K). exact (K N). }
+        edestruct dst_ok as (_ & K); [ exact P | exact I | exact (G eq_refl) | exact D | exact El | exact Er | exact Ca | exact As | ]. exact (K N). }
       constructor; [ | exact P | | ].
-      + destruct X as [ X | (-> & D) ]; [ exact (rg_e _ _ _ X) | exact (proj1 (dst_ok _ _ _ _ _ _ _ _ _ _ _ P I _ _ _ _ _ _ _ _ (G eq_refl) D El Er Ca As)) ].
+      + destruct X as [ X | (-> & D) ]; [ exact (rg_e _ _ _ X) | eapply dst_ok; try eassumption; exact (G eq_refl) ].
       + cbn [kz]. intros K. destruct (dst FO p a1) eqn:D; cbn [negb orb] in K; [ exact (rg_k _ _ _ XO (proj1 (Y eq_refl K))) | ].
         destruct X as [ X | (_ & X) ]; [ exact (rg_k _ _ _ XO X) | discriminate X ].
       + cbn [zr]. intros K. apply andb_prop in K as (K1 & K2). exact (proj2 (Y K1 K2)).
     - (* set *)
       intros e le m id a v Ev lv fl sl nd p pz gx pb po tf ts HE P F S G C I. cbn [chk] in C. unfold set_g in C. apply andb_prop in C as (Ip & C). apply negb_true_iff in Ip.
-      apply (sr_rg _ _ _ _ _ _ _ _ _ _ _ _ (rg_refl _ I)); [ | exact G | reflexivity ].
+      apply sr_rg; [ exact (rg_refl _ I) | | exact G | reflexivity ].
       destruct (find_g id nd) as [ c | ] eqn:Mn.
       + apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2). apply negb_true_iff in C2.
         apply (st_set _ _ _ _ _ _ _ _ _ _ P); [ | exact Ip | ].
         * apply Pt_set; [ exact (st_f _ _ _ _ _ _ _ _ P) | congruence | discriminate | congruence ].
-        * intros c' K. rewrite Mn in K. injection K as <-. exact (isc_ok _ _ _ _ _ _ _ _ _ P I _ _ _ C3 Ev).
+        * intros c' K. rewrite Mn in K. injection K as <-. eapply isc_ok; eassumption.
       + apply (st_set _ _ _ _ _ _ _ _ _ _ P); [ | exact Ip | congruence ].
         eapply set_ok; try eassumption; try reflexivity. exact (st_f _ _ _ _ _ _ _ _ P).
     - (* call *)
       intros e le m o a al tyargs tyres cc vf vargs f t m' vres Cf Ea El Ff Ty Ev IH lv fl sl nd p pz gx pb po tf ts HE P F S G C I.
       assert (X : exists g, res_chk fl sl nd p pz o g = true /\ RG m m' /\ (g = true -> HPv lp WG m0 vres)).
-      2: { destruct X as (g & X1 & X2 & X3). exact (sr_rg _ _ _ _ _ _ _ _ _ _ _ _ X2 (st_res _ _ _ _ _ _ _ _ _ _ _ P X1 X3) G eq_refl). }
+      2: { destruct X as (g & X1 & X2 & X3). apply sr_rg; [ exact X2 | eapply st_res; eassumption | exact G | reflexivity ]. }
       destruct a as [ | | | | fid fty | tt fty | | | | | | | | ]; try discriminate C.
       + destruct fty as [ | | | | | | ta tr tc | | ]; try discriminate C.
         cbn [chk] in C. unfold call_chk in C. apply andb_prop in C as (Nf & C). apply negb_true_iff in Nf. injection Cf as -> -> ->.
@@ -865,15 +865,17 @@ Section RUN.
         destruct Sy as (b & -> & Sy). destruct (find_g fid GT) as [ r | ] eqn:Fr.
         * apply andb_prop in C as (C1 & C2). exists false. split; [ exact C2 | ]. apply find_g_in in Fr. split; [ | discriminate ].
           destruct (Hres _ _ Fr) as (b' & S' & F'). rewrite Sy in S'. injection S' as <-. rewrite Ff in F'. injection F' as ->.
-          exact (IH _ _ Fr eq_refl (args_okG _ _ _ _ _ _ _ _ _ _ _ HE P I _ _ _ _ _ S C1 El) I).
+          exact (IH _ _ Fr eq_refl (ltac:(eapply args_okG; eassumption)) I).
         * destruct (find_g fid LF) as [ (cs, g) | ] eqn:Fs; [ | discriminate C ]. apply andb_prop in C as (C1 & C2). exists g. split; [ exact C2 | ].
-          exact (Hlf _ _ _ _ _ _ _ _ _ _ (find_g_in _ _ _ _ Fs) Sy Ff I (args_okG _ _ _ _ _ _ _ _ _ _ _ HE P I _ _ _ _ _ S C1 El) Ev).
+          exact (Hlf _ _ _ _ _ _ _ _ _ _ (find_g_in _ _ _ _ Fs) Sy Ff I (ltac:(eapply args_okG; eassumption)) Ev).
       + (* a geo callback *)
         cbn [chk] in C. destruct fty as [ | | | | [ | | | | | | ta tr tc | | ] ? | | | | ]; try discriminate C.
         destruct ta as [ | [ | [] [] ? | | | | | | | ] [ | ty2 [ | ty3 [ | ] ] ] ]; try discriminate C.
         apply andb_prop in C as (C & C2). apply andb_prop in C as (T2 & C). exists false. split; [ exact C2 | split; [ | discriminate ] ].
         injection Cf as <- <- <-. unfold cb_chk in C. destruct (find_g tt nd) as [ [ | | | ] | ] eqn:Ft; try discriminate C.
-        destruct al as [ | [ c [ | [] [] ? | | | | | | | ] | | | | | | | | | | | | | ] [ | a2 [ | a3 [ | ] ] ] ]; try discriminate C. destruct a2 as [ | | | | | | | l tl | | | | | | ]; try discriminate C.
+        destruct al as [ | a1 al ]; [ discriminate C | ]. destruct a1 as [ c tc1 | | | | | | | | | | | | | ]; try discriminate C.
+        destruct tc1 as [ | [] [] ? | | | | | | | ]; try discriminate C. destruct al as [ | a2 al ]; [ discriminate C | ].
+        destruct a2 as [ | | | | | | | l tl | | | | | | ]; try discriminate C. destruct al as [ | a3 [ | ] ]; try discriminate C.
         apply andb_prop in C as (C & C6). apply andb_prop in C as (C & C5). apply andb_prop in C as (C & C4). apply andb_prop in C as (C & C3). apply andb_prop in C as (_ & Fn).
         unfold fnp in Fn. destruct pz as [ z | ] eqn:Z; [ | discriminate Fn ]. destruct (st_p _ _ _ _ _ _ _ _ P _ eq_refl) as (Lp & N & T). apply inz_in in Fn.
         assert (L0 : Mem.load Mint32 m0 pb (at_ po 20) = Some vf).
@@ -882,14 +884,14 @@ Section RUN.
         destruct (g_fn HG _ _ _ _ N T Fn L0) as [ -> | (cid & b' & Ic & Sc & ->) ]; [ discriminate Ff | ].
         inv El. match goal with X : eval_exprlist _ _ _ _ [_; _] _ _ |- _ => inv X end. match goal with X : eval_exprlist _ _ _ _ [_] _ _ |- _ => inv X end. match goal with X : eval_exprlist _ _ _ _ [] _ _ |- _ => inv X end.
         match goal with X : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ (Econst_int _ _) _ _ _ |- _ => inv L end ] end.
-        match goal with X : sem_cast (Vint c) _ _ _ = Some _ |- _ => cbn in X; injection X as <- end.
+        match goal with X : sem_cast (Vint c) _ _ _ = Some _ |- _ => change (Some (Vint c) = Some v2) in X; injection X as <- end.
         match goal with X : eval_expr _ _ _ _ (Eaddrof _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ (Eaddrof _ _) _ _ _ |- _ => inv L end ] end.
         destruct (npath FO l) as [ (x, d) | ] eqn:Pa; [ | discriminate C4 ]. apply andb_prop in C4 as (X & D). apply Pos.eqb_eq in X. apply Z.eqb_eq in D. subst x d.
-        match goal with L : eval_lvalue _ _ _ _ l _ _ _ |- _ => destruct (npath_ok _ _ _ _ _ _ _ _ _ P _ _ _ _ _ _ Pa L) as (_ & no & Lo & ->) end.
+        match goal with L : eval_lvalue _ _ _ _ l _ _ _ |- _ => destruct (npath_ok _ _ _ _ _ _ _ _ _ Pa L) as (_ & no & Lo & ->) end.
         rewrite Lp in Lo. injection Lo as <- <-. rewrite Ptrofs.add_zero in *.
         match goal with X : sem_cast (Vptr pb po) _ _ _ = Some _ |- _ => destruct (cast_pp _ _ _ _ _ C5 T2 X) as (-> & _) end.
         match goal with X : eval_expr _ _ _ _ a3 ?w, Y : sem_cast ?w _ _ _ = Some ?u |- _ =>
-          assert (HM : HPv lp WG m0 u) by (intros b o' ->; apply (sem_cast_vptr_inv _ _ _ _ _ _) in Y; subst w; exact (gxG _ _ _ _ _ _ _ _ _ _ _ HE P _ _ C6 X b o' eq_refl)) end.
+          assert (HM : HPv lp WG m0 u) by (intros b o' ->; apply (sem_cast_vptr_inv _ _ _ _ _ _) in Y; subst w; eapply gxG; [ exact HE | exact P | exact C6 | exact X | reflexivity ]) end.
         refine (Hcb _ _ _ _ _ _ _ _ _ _ _ _ Ic Sc Ff N T L0 _ HM I Ev).
         apply orb_true_iff in C3 as [ C3 | C3 ]; [ left; exact (Int.same_if_eq _ _ C3) | right ]. apply andb_prop in C3 as (C3 & C7).
         split; [ exact (Int.same_if_eq _ _ C3) | exact (proj1 (Z.eqb_eq _ _) C7) ].
@@ -902,7 +904,7 @@ Section RUN.
       assert (F1 : PF (after FO nd p pz s1) le1).
       { destruct s1; try exact Logic.I. cbn [after]. destruct (tagx FO nd p pz e0) as [ x | ] eqn:Tx; [ | exact Logic.I ].
         destruct (Pos.eqb_spec i x) as [ -> | Nx ]; [ exact Logic.I | ]. inv E1.
-        match goal with X : eval_expr _ _ _ _ e0 _ |- _ => destruct (tagx_ok _ _ _ _ _ _ _ _ _ P I _ _ _ Tx X) as (b & o & Lx & Nd & W) end.
+        match goal with X : eval_expr _ _ _ _ e0 _ |- _ => edestruct tagx_ok as (b & o & Lx & Nd & W); [ exact P | exact I | exact Tx | exact X | ] end.
         exists b, o, v. rewrite PTree.gso by congruence. rewrite PTree.gss. auto. }
       pose proof (IH2 _ _ _ _ _ _ _ _ _ _ None HE P1 F1 Logic.I G C2 (rge_inv _ _ _ R1)) as [ R2 P2 K2 Z2 ].
       constructor; [ exact (rge_trans _ _ _ _ R1 R2) | exact P2 | | ].
@@ -921,10 +923,10 @@ Section RUN.
         cbn [kz]. intros K. exact (K1 (proj1 (andb_prop _ _ K))).
       + pose proof (IH _ _ _ _ _ _ _ _ _ None None HE P Logic.I Logic.I G C2 I) as [ R1 P1 K1 _ ]. constructor; [ exact R1 | exact P1 | | discriminate ].
         cbn [kz]. intros K. exact (K1 (proj2 (andb_prop _ _ K))).
-    - intros e le m lv fl sl nd p pz gx pb po tf ts HE P F S G C I. exact (sr_rg _ _ _ _ _ _ _ _ _ _ _ _ (rg_refl _ I) P G eq_refl).
+    - intros e le m lv fl sl nd p pz gx pb po tf ts HE P F S G C I. apply sr_rg; [ exact (rg_refl _ I) | exact P | exact G | reflexivity ].
     - (* return a *) intros. discriminate.
-    - intros e le m lv fl sl nd p pz gx pb po tf ts HE P F S G C I. exact (sr_rg _ _ _ _ _ _ _ _ _ _ _ _ (rg_refl _ I) P G eq_refl).
-    - intros e le m lv fl sl nd p pz gx pb po tf ts HE P F S G C I. exact (sr_rg _ _ _ _ _ _ _ _ _ _ _ _ (rg_refl _ I) P G eq_refl).
+    - intros e le m lv fl sl nd p pz gx pb po tf ts HE P F S G C I. apply sr_rg; [ exact (rg_refl _ I) | exact P | exact G | reflexivity ].
+    - intros e le m lv fl sl nd p pz gx pb po tf ts HE P F S G C I. apply sr_rg; [ exact (rg_refl _ I) | exact P | exact G | reflexivity ].
     - (* loop, stopped in 1 *)
       intros e le m s1 s2 t le' m' out' out _ IH1 _ lv fl sl nd p pz gx pb po tf ts HE P F S G C I. cbn [chk] in C. apply andb_prop in C as (C1 & _).
       pose proof (IH1 _ _ _ _ _ _ _ _ _ None None HE P Logic.I Logic.I G C1 I) as [ R1 P1 _ _ ]. constructor; [ exact R1 | exact P1 | discriminate | discriminate ].
