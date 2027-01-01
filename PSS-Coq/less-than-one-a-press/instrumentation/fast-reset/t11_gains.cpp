@@ -21,6 +21,8 @@ struct Envelope {
     }
 };
 Envelope E;
+void (*columns)(State,Position,Position,B,B,B)=nullptr;
+float widthX=1.5f,widthZ=1.f;
 int visits=0;
 // Every ordinary landing needs three supporting quarters and no wall.
 // Under that condition enclose every takeoff still eligible. Extra
@@ -34,9 +36,10 @@ bool accepted(State p){
     B yaw{a(vz.l,vx.l),a(vz.h,vx.h)};
     auto pos=patch();
     B slope=ts[1033].y;
+    B priorY=0;
     for(int q=1;q<=4;q++){
         Position u{pos.x+mul(slope,vx*.25f),pos.y,pos.z+mul(slope,vz*.25f)};
-        if(u.x.h-u.x.l>1.5||u.z.h-u.z.l>1)return false;
+        if(u.x.h-u.x.l>widthX||u.z.h-u.z.l>widthZ)return false;
         bool any=false,exit=false;
         B height=0,normal=0;
         for(int x=int(u.x.l);x<=int(u.x.h);x++)
@@ -51,10 +54,14 @@ bool accepted(State p){
             any=true;
         }
         if(q==4){
-            if(exit)E.add(u.x,pos.y,u.z,v,yaw);
+            if(exit){
+                E.add(u.x,pos.y,u.z,v,yaw);
+                if(columns)columns(p,pos,u,v,yaw,priorY);
+            }
             return true;
         }
         if(!any)return true;
+        priorY=pos.y;
         pos={u.x,height,u.z};slope=normal;
     }
     abort();
@@ -116,6 +123,7 @@ void table(double need,float hi){
     puts("");fflush(stdout);
 }
 }
+#ifndef T11_GAINS_LIBRARY
 int main(int argc,char**argv){
     assert(argc>1);
     init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();
@@ -136,3 +144,4 @@ int main(int argc,char**argv){
         }else table(stod(argv[j]),limit);
     }
 }
+#endif
