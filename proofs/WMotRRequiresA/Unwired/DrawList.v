@@ -214,6 +214,22 @@ Section LIST.
     - split; [ exact A' | split; [ | congruence ] ]. refine (Hje _ _ _ B). eapply Mem.unchanged_on_implies; [ exact U | ]. intros b i (X & Y & _) _. split; assumption.
   Qed.
 
+  (* the typed globals: off the lists; what they hold is a matter of JE *)
+  Hypothesis Hto : Tgo lp G_WG G_PG G_TG m0 SR ND.
+  Hypothesis Hte : Tgk lp G_TG m0 JE ND.
+  Hypothesis Htm : forall b i, TGc lp G_TG b i -> ~ Ms b i.
+  Lemma jc_tg : forall c, Tgk lp G_TG m0 (JC c) ND.
+  Proof.
+    intros c g z b v m m' I S Nv St (A & B & C).
+    assert (T : forall i, 0 <= i < 4 -> TGc lp G_TG b i) by (intros i Hi; exists g, z; auto).
+    assert (U : Mem.unchanged_on (fun b' i => b' <> b \/ ~ 0 <= i < 4) m m').
+    { eapply Mem.store_unchanged_on; [ exact St | ]. intros i Hi [ X | X ]; [ exact (X eq_refl) | exact (X Hi) ]. }
+    destruct (ml_keep _ _ _ U) as (A' & C'); [ | | exact A | split; [ exact A' | split; [ exact (Hte _ _ _ _ _ _ I S Nv St B) | congruence ] ] ].
+    - intros b' i M. destruct (eq_block b' b) as [ -> | Nb ]; [ right; intros Hi; exact (Htm _ _ (T i Hi) M) | left; exact Nb ].
+    - intros gb i Sg _. left. intros ->. refine (Genv.global_addresses_distinct ge _ S Sg eq_refl). intros ->.
+      cbn [G_TG In] in I. destruct I as [ I | [ I | [] ] ]; discriminate I.
+  Qed.
+
   Notation Invc c := (Inv lp G_WP G_PG [] m0 (JX m0 (JC c) ND)).
   Notation RGc c := (RG lp G_WP G_WG G_PG m0 SR (JC c) ND).
   Variable CB : list (Z * ident).
@@ -545,7 +561,7 @@ Section LIST.
     assert (A1 : forall t1 le1 mz out1, exec_stmt function_entry2 ge empty_env le0 mm app_a t1 le1 mz out1 -> out1 = Out_normal /\ RGc c mm mz /\
       agree [(RGN._displayList, dl); (RGN._layer, Vint li)] le1).
     { intros t1 le1 mz out1 X. split; [ exact (nb_normal lp _ _ _ _ _ _ _ _ X eq_refl) | split ].
-      - apply (proj1 (run_g lp G_WP G_WG G_PG G_FO [] [] CB m0 SR (JC c) ND HG Hglob eq_refl eq_refl (jc_keep c) Hfo eq_refl (fun id r X => match X with end)
+      - apply (proj1 (run_g lp G_WP G_WG G_PG G_FO [] [] [] CB m0 SR (JC c) ND HG (fun b i X => match X with ex_intro _ _ (ex_intro _ _ (conj Y _)) => match Y with end end) (fun g z b v m m' Y => match Y with end) Hglob eq_refl eq_refl (jc_keep c) Hfo eq_refl (fun id r X => match X with end)
           (fun fid cs g b fd m vs t m' v X => match X with end) (Hcb c)) _ _ _ _ _ _ _ _ X [] _ _ [] RGN._displayList None false 1%positive Ptrofs.zero None None HE P Logic.I Logic.I
           ltac:(discriminate)) in I; [ | vm_compute; reflexivity ]. destruct I as [ R1 _ _ _ ]. refine (rge_rg _ _ _ _ _ _ _ _ None _ _ R1 _). exact Logic.I.
       - intros x w G. cbn [fnd] in G. destruct (Pos.eqb_spec x RGN._displayList) as [ -> | _ ]; [ injection G as <- | destruct (Pos.eqb_spec x RGN._layer) as [ -> | _ ]; [ injection G as <- | discriminate G ] ].
@@ -684,7 +700,7 @@ Section LIST.
   Lemma tab_c : forall c, (c = Some (Vint Int.zero) -> WalkC /\ SubC) -> Tab c.
   Proof.
     intros c Hw id r m v vr m' It I V (b & fd & t & S & F & E).
-    eapply (scene_any lp CB m0 SR (JC c) ND); try eassumption; [ exact (jc_keep c) | | exact (Hcb c) ].
+    eapply (scene_any lp CB m0 SR (JC c) ND); try eassumption; [ exact (jc_keep c) | exact (jc_tg c) | | exact (Hcb c) ].
     intros fid cs g b1 fd1 m1 vs t1 m2 v1 J S1 F1 I1 A1 E1.
     destruct (Pos.eqb_spec fid RGN._geo_append_display_list) as [ -> | N1 ].
     { assert (X : (cs, g) = ([CAny; CLay], false)) by (eapply lf0_app; exact J). injection X as -> ->. rewrite (Hap _ S1) in F1. injection F1 as <-.

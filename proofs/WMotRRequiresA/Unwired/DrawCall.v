@@ -57,14 +57,29 @@ Section TAB.
     (forall b v, Genv.find_symbol ge envfx_snow._gEnvFxMode = Some b -> Mem.load Mint8signed m b 0 = Some v -> v = Vundef \/ v = Vint Int.zero).
   Definition EvC (b : block) (i : Z) : Prop :=
     (exists o, EvN b o /\ Ptrofs.unsigned o + 24 <= i < Ptrofs.unsigned o + 28) \/ (Genv.find_symbol ge envfx_snow._gEnvFxMode = Some b /\ i = 0).
-  Definition JE (m : mem) : Prop := (Ple (Mem.nextblock m0) (Mem.nextblock m) /\ JP m) /\ Env0 m.
+  Notation Tx := (TGc lp G_TG).
+  (* gCurGraphNodeObject and gCurGraphNodeHeldObject: NULL or a node of their type *)
+  Definition TgV (m : mem) : Prop := forall g z b v, In (g, z) G_TG -> Genv.find_symbol ge g = Some b -> Mem.load Mint32 m b 0 = Some v -> NTv m0 ND z v.
+  Definition JE (m : mem) : Prop := (Ple (Mem.nextblock m0) (Mem.nextblock m) /\ JP m) /\ Env0 m /\ TgV m.
   Notation JCx := (JC lp m0 JE ND bc hb hlo N).
   Notation Invc c := (Inv lp G_WP G_PG [] m0 (JX m0 (JCx c) ND)).
   Notation RGc c := (RG lp G_WP G_WG G_PG m0 SR (JCx c) ND).
   Hypothesis HG : Graph lp G_WG G_PG G_CB m0 SR ND.
   Hypothesis HL : Lists lp m0 SR ND bc hb hlo N.
   Hypothesis Hglob : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b.
-  Hypothesis Hjp : forall m m', Mem.unchanged_on (fun b i => Rx b i /\ ~ Wr m0 ND b i /\ ~ Msx b i) m m' -> JP m -> JP m'.
+  Hypothesis Hjp : forall m m', Mem.unchanged_on (fun b i => Rx b i /\ ~ Wr m0 ND b i /\ ~ Msx b i /\ ~ Tx b i) m m' -> JP m -> JP m'.
+  (* the cells of the typed globals, off all else *)
+  Hypothesis HT : forall b i, Tx b i -> Mem.valid_block m0 b /\ Rx b i /\ SR b i /\ ~ Lk m0 ND b i /\ ~ Hd m0 ND b i /\ ~ Wr m0 ND b i /\ ~ Msx b i /\ ~ EvC b i.
+  Lemma tx_in : forall g z b i, In (g, z) G_TG -> Genv.find_symbol ge g = Some b -> 0 <= i < 4 -> Tx b i.
+  Proof. intros g z b i I S Hi. exists g, z. auto. Qed.
+  Lemma tgv_keep : forall (P : block -> Z -> Prop) m m', Mem.unchanged_on P m m' -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> (forall b i, Tx b i -> P b i) -> TgV m -> TgV m'.
+  Proof.
+    intros P m m' U Nb H T g z b v I S L. apply (T g z b v I S). rewrite <- L. symmetry. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U).
+    - exact (Plt_Ple_trans _ _ _ (proj1 (HT b 0 (tx_in _ _ _ _ I S (conj (Z.le_refl 0) eq_refl)))) Nb).
+    - intros i Hi. cbn [size_chunk] in Hi. apply H. eapply tx_in; eassumption.
+  Qed.
+  Lemma hto : Tgo lp G_WG G_PG G_TG m0 SR ND.
+  Proof. intros b i X. destruct (HT _ _ X) as (V & ((A & B) & C & D & E & F & _)). split; [ intros Y; exact (A Y) | ]. repeat split; try assumption. intros Y. exact (F (or_introl Y)). Qed.
   Record EvS : Prop := {
     es_off : forall b i, EvC b i -> Mem.valid_block m0 b /\ Rx b i /\ ~ Wr m0 ND b i /\ ~ Msx b i;
     es_fit : forall b o, EvN b o -> Ptrofs.unsigned o + 28 < Ptrofs.modulus /\ Genv.find_symbol ge envfx_snow._gEnvFxMode <> Some b;
@@ -99,7 +114,7 @@ Section TAB.
   Definition WcC (c : CB_.cb) (m : mem) (nb : block) (no : ptrofs) : block -> Z -> Prop := CW.Wc (CB_.b_W c) (CB_.reach lp c m nb no).
   (* the cells W of a callback are off everything the walk relies on *)
   Definition OffW (W : block -> Z -> Prop) : Prop := forall b i, W b i ->
-    SR b i /\ ~ Lk m0 ND b i /\ ~ Th m0 ND b i /\ ~ Msx b i /\ (Genv.find_symbol ge RGN._gDisplayListHeap = Some b -> ~ 0 <= i < 4).
+    SR b i /\ ~ Lk m0 ND b i /\ ~ Th m0 ND b i /\ ~ Msx b i /\ (Genv.find_symbol ge RGN._gDisplayListHeap = Some b -> ~ 0 <= i < 4) /\ ~ Tx b i.
   Record CbN (c : CB_.cb) (m : mem) (nb : block) (no : ptrofs) : Prop := {
     cn_cells : CB_.Cells lp c m nb no;
     cn_off : OffW (WcC c m nb no);
@@ -123,8 +138,28 @@ Section TAB.
   Qed.
   Lemma je_keep : forall m m', Mem.unchanged_on (fun b i => Rx b i /\ ~ Wr m0 ND b i /\ ~ Msx b i) m m' -> JE m -> JE m'.
   Proof.
-    intros m m' U ((Nb & A) & B). split; [ exact (conj (Ple_trans _ _ _ Nb (Mem.unchanged_on_nextblock _ _ _ U)) (Hjp _ _ U A)) | ]. refine (env0_keep _ _ _ U Nb _ B). intros b i E.
-    destruct (es_off HE _ _ E) as (_ & X & Y & Z0). auto.
+    intros m m' U ((Nb & A) & B & C). split; [ split; [ exact (Ple_trans _ _ _ Nb (Mem.unchanged_on_nextblock _ _ _ U)) | ] | split ].
+    - refine (Hjp _ _ _ A). eapply Mem.unchanged_on_implies; [ exact U | intros b i (X & Y & Z0 & _) _; auto ].
+    - refine (env0_keep _ _ _ U Nb _ B). intros b i E. destruct (es_off HE _ _ E) as (_ & X & Y & Z0). auto.
+    - refine (tgv_keep _ _ _ U Nb _ C). intros b i E. destruct (HT _ _ E) as (_ & X & _ & _ & _ & Y & Z0 & _). auto.
+  Qed.
+  (* a store to a typed global *)
+  Lemma je_tg : Tgk lp G_TG m0 JE ND.
+  Proof.
+    intros g z b v m m' I S Nv St ((Nb & A) & B & C).
+    assert (U : Mem.unchanged_on (fun b' i => b' <> b \/ ~ 0 <= i < 4) m m').
+    { eapply Mem.store_unchanged_on; [ exact St | ]. intros i Hi [ X | X ]; [ exact (X eq_refl) | exact (X Hi) ]. }
+    assert (O : forall b' i, ~ Tx b' i -> b' <> b \/ ~ 0 <= i < 4).
+    { intros b' i X. destruct (eq_block b' b) as [ -> | Ne ]; [ right; intros Hi; exact (X (tx_in _ _ _ _ I S Hi)) | left; exact Ne ]. }
+    split; [ split; [ exact (Ple_trans _ _ _ Nb (Mem.unchanged_on_nextblock _ _ _ U)) | ] | split ].
+    - refine (Hjp _ _ _ A). eapply Mem.unchanged_on_implies; [ exact U | intros b' i (_ & _ & _ & X) _; exact (O _ _ X) ].
+    - refine (env0_keep _ _ _ U Nb _ B). intros b' i E. apply O. intros X. exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (HT _ _ X))))))) E).
+    - intros g' z' b' v' I' S' L. destruct (Pos.eq_dec g' g) as [ -> | Ng ].
+      + rewrite S in S'. injection S' as <-. rewrite (Mem.load_store_same _ _ _ _ _ _ St) in L. injection L as <-.
+        assert (z' = z) by (cbn [G_TG In] in I, I'; destruct I as [ I | [ I | [] ] ]; destruct I' as [ I' | [ I' | [] ] ];
+          injection I as <- <-; first [ discriminate I' | injection I' as <-; reflexivity ]). subst z'.
+        destruct Nv as [ -> | (b1 & o1 & -> & X) ]; [ left; reflexivity | right; exists b1, o1; split; [ reflexivity | exact X ] ].
+      + apply (C g' z' b' v' I' S'). rewrite <- L. symmetry. apply (Mem.load_store_other _ _ _ _ _ _ St). left. exact (Genv.global_addresses_distinct ge Ng S' S).
   Qed.
   (* the lists and the walk's own facts, over a change in W *)
   Lemma jc_off : forall c W m m', OffW W -> Mem.unchanged_on (fun b i => Rx b i /\ ~ W b i) m m' -> (JE m -> JE m') -> JCx c m -> JCx c m'.
@@ -133,7 +168,7 @@ Section TAB.
     assert (X : ML lp m0 ND bc hb hlo N m' /\ Mem.load Mint32 m' bc 0 = Mem.load Mint32 m bc 0).
     { eapply ml_keep; [ exact HL | exact U | | | exact A ].
       - intros b i M. destruct (l_ms _ _ _ _ _ _ _ _ HL _ _ M) as (_ & X & Y & _). split; [ split; assumption | ]. intros K. exact (proj1 (proj2 (proj2 (proj2 (O _ _ K)))) M).
-      - intros gb i S Hi. destruct (l_g _ _ _ _ _ _ _ _ HL _ _ S Hi) as (X & Y & _). split; [ split; assumption | ]. intros K. exact (proj2 (proj2 (proj2 (proj2 (O _ _ K)))) S Hi). }
+      - intros gb i S Hi. destruct (l_g _ _ _ _ _ _ _ _ HL _ _ S Hi) as (X & Y & _). split; [ split; assumption | ]. intros K. exact (proj1 (proj2 (proj2 (proj2 (proj2 (O _ _ K))))) S Hi). }
     destruct X as (X & Y). split; [ exact X | split; [ exact (HJ B) | congruence ] ].
   Qed.
 
@@ -157,12 +192,13 @@ Section TAB.
       + assert (Ev : EvN nb no) by (split; [ exact Nd | split; [ | exists b; split; assumption ] ];
           assert (Q : z = 298) by (clear - I; repeat (destruct I as [ I | I ]; [ first [ discriminate I | injection I as <-; reflexivity ] | ]); destruct I); subst z; exact T).
         destruct (no_ev HN_ cc nb no m Ev Iv) as (O & Hh & Hp). destruct (es_fit HE _ _ Ev) as (Ft & Nm).
-        destruct (i_jx _ _ _ _ _ _ _ Iv) as (_ & _ & (_ & (_ & (Ec & Em)) & _)). destruct (Ec _ _ Ev) as (w & Lw & Zw).
+        destruct (i_jx _ _ _ _ _ _ _ Iv) as (_ & _ & (_ & (_ & (Ec & Em) & _) & _)). destruct (Ec _ _ Ev) as (w & Lw & Zw).
         assert (Evb : Mem.valid_block m0 nb /\ Rx nb (Ptrofs.unsigned no + 24)) by (destruct (es_off HE nb (Ptrofs.unsigned no + 24)) as (A & B & _); [ left; exists no; split; [ exact Ev | lia ] | split; assumption ]).
         destruct Evb as (Vn & (Nh & Np)).
         refine (proj1 (DrawEnvfx.envfx_graph lp (bo_ce HB_) (bo_uo HB_) _ G_WG m0 SR (JCx cc) ND m nb no w mt t m' v b fd C_WG_in Hglob hl3 _ _ _ Np _ Ft Lw Zw Em _ (or_intror (Hh _ _ _ _ _ _ S F E)) S F Iv E)).
         * intros id f J. apply (bo_f HB_). apply in_or_app. left. exact J.
-        * intros U C0. apply (jc_off cc _ _ _ O U). intros ((_ & A) & _). split; [ exact (conj (Ple_trans _ _ _ Nb (Mem.unchanged_on_nextblock _ _ _ U)) (Hp _ U A)) | split ].
+        * intros U C0. apply (jc_off cc _ _ _ O U). intros ((_ & A) & _ & C1). split; [ exact (conj (Ple_trans _ _ _ Nb (Mem.unchanged_on_nextblock _ _ _ U)) (Hp _ U A)) | split; [ split | ] ].
+          3: { refine (tgv_keep _ _ _ U Nb _ C1). intros b0 i X. split; [ exact (proj1 (proj2 (HT _ _ X))) | intros Y; exact (proj2 (proj2 (proj2 (proj2 (proj2 (O _ _ Y))))) X) ]. }
           -- intros nb' no' Ev'. destruct (es_one HE _ _ _ _ Ev Ev') as (<- & <-). exact C0.
           -- intros b1 v1 S1 L1. apply (Em b1 v1 S1). rewrite <- L1. symmetry. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U).
              ++ exact (Plt_Ple_trans _ _ _ (Hglob _ _ S1) Nb).
@@ -181,7 +217,9 @@ Section TAB.
       + intros id r1 J. apply (bo_f HB_). apply in_or_app. right. apply in_or_app. right. apply in_or_app. left. apply in_flat_map. exists c. split; [ exact Ic | ].
         apply in_map_iff. exists (id, r1). split; [ reflexivity | exact J ].
       + intros id r1 J. apply (bo_f HB_). apply in_or_app. right. apply in_or_app. right. apply in_or_app. right. apply in_map_iff. exists (id, r1). split; [ reflexivity | exact J ].
-      + intros U. apply (jc_off cc _ _ _ O U). intros ((_ & A) & B). split; [ exact (conj (Ple_trans _ _ _ Nb (Mem.unchanged_on_nextblock _ _ _ U)) (Cj _ U A)) | ]. refine (env0_keep _ _ _ U Nb _ B).
+      + intros U. apply (jc_off cc _ _ _ O U). intros ((_ & A) & B & C1). split; [ exact (conj (Ple_trans _ _ _ Nb (Mem.unchanged_on_nextblock _ _ _ U)) (Cj _ U A)) | split ].
+        2: { refine (tgv_keep _ _ _ U Nb _ C1). intros b0 i X. split; [ exact (proj1 (proj2 (HT _ _ X))) | intros Y; exact (proj2 (proj2 (proj2 (proj2 (proj2 (O _ _ Y))))) X) ]. }
+        refine (env0_keep _ _ _ U Nb _ B).
         intros b0 i X. split; [ exact (proj1 (proj2 (es_off HE _ _ X))) | intros Y; exact (Ce _ _ Y X) ].
       + intros b0 i X. destruct (O _ _ X) as (A & B & C & _). auto.
       + destruct Ch as [ Ch | Ch ]; [ left; exact Ch | right; exact (Ch _ _ _ _ _ _ S F E) ].
@@ -197,7 +235,8 @@ Section TAB.
   Hypothesis Hln : forall c, Lf lp m0 SR (JCx c) ND G_LN.
   Theorem walk_all : forall c id r m v vr m', In (id, r) G_GT -> Invc c m -> clv lp G_WG m0 ND (cls_of r) v -> WpKit.calls ge id [v] m vr m' -> RGc c m m'.
   Proof.
-    pose proof je_keep as Hje.
+    pose proof je_keep as Hje. pose proof hto as Hto. pose proof je_tg as Hte.
+    assert (Htm : forall b i, Tx b i -> ~ Msx b i) by (intros b i X; exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (HT _ _ X))))))))).
     intros c. eapply tab_all; try eassumption; try exact cb_all.
     - intros b. exact (Hal _ b (or_introl eq_refl)).
     - intros b. exact (Hal _ b (or_intror (or_introl eq_refl))).

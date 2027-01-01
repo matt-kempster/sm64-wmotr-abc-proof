@@ -26,12 +26,14 @@ Set Default Timeout 60.
 
 Definition G_WG : list ident := [game_init._gGfxPools; RGN._gMatStack; RGN._gMatStackFixed; RGN._gMatStackIndex; RGN._gCurrAnimType; RGN._gCurrAnimEnabled;
   RGN._gCurrAnimFrame; RGN._gCurrAnimTranslationMultiplier; RGN._gCurrAnimAttribute; RGN._gCurrAnimData; RGN._gGeoTempState;
-  RGN._gCurGraphNodeCamFrustum; RGN._gCurGraphNodeCamera; RGN._gCurGraphNodeObject; RGN._gCurGraphNodeHeldObject; RGN._lookAt; RGN._gCurGraphNodeRoot;
+  RGN._gCurGraphNodeCamFrustum; RGN._gCurGraphNodeCamera; RGN._lookAt; RGN._gCurGraphNodeRoot;
   (* the shadows *)
   $"gShadowAboveWaterOrLava"; $"gMarioOnIceOrCarpet"; $"sMarioOnFlyingCarpet"; $"sSurfaceTypeBelowShadow"; $"gNumCalls"; $"gNumFindFloorMisses";
   $"gFindFloorIncludeSurfaceIntangible"; $"sFloorGeo";
   (* the callbacks (DrawCb.C_WG) *)
   $"sSkyBoxInfo"; $"gBodyStates"; $"sMarioAttackAnimCounter"; $"sFOVState"; $"sStatusFlags"; $"sFramesPaused"].
+(* the globals a callback follows to a node (tools/draw_census.py), with its type *)
+Definition G_TG : list (ident * Z) := [(RGN._gCurGraphNodeObject, 24); (RGN._gCurGraphNodeHeldObject, 302)].
 Definition G_FO : list (ident * ident * Z) := [
   (RGN._GraphNode, RGN._type, 0); (RGN._GraphNode, RGN._flags, 2); (RGN._GraphNode, RGN._next, 8); (RGN._GraphNode, RGN._parent, 12); (RGN._GraphNode, RGN._children, 16);
   (RGN._Object, RGN._header, 0); (RGN._ObjectNode, RGN._gfx, 0); (RGN._GraphNodeObject, RGN._node, 0); (RGN._GraphNodeObject, RGN._sharedChild, 20);
@@ -134,7 +136,7 @@ Definition G_CB : list (Z * ident) := [
 (* the two cursors into gGfxPools *)
 Definition G_WP : list ident := [game_init._gGfxPools].
 Definition G_PG : list ident := [RGN._gDisplayListHead; game_init._gGfxPoolEnd].
-Lemma G_chk : g_chk G_WG G_PG G_FO G_GT G_LF = true.
+Lemma G_chk : g_chk G_WG G_PG G_FO G_GT G_LF G_TG = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Definition G_kept : list ident := camera._gCameraMovementFlags :: level_update._gMarioStates :: OLP._gObjectPool :: rest_globals11.
@@ -286,17 +288,18 @@ Definition Cb (lp : Clight.program) (m0 : mem) SR JZ ND (CB : list (Z * ident)) 
 Theorem scene_any : forall lp CB m0 SR JZ ND id r b fd m v t m' res, Res lp -> Graph lp G_WG G_PG CB m0 SR ND ->
   (forall g b, Genv.find_symbol (lp_ge lp) g = Some b -> Mem.valid_block m0 b) ->
   (forall m m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ Wr m0 ND b i) m m' -> JZ m -> JZ m') ->
+  Tgo lp G_WG G_PG G_TG m0 SR ND -> Tgk lp G_TG m0 JZ ND ->
   Lf lp m0 SR JZ ND G_LF0 -> Cb lp m0 SR JZ ND CB ->
   In (id, r) G_GT -> Genv.find_symbol (lp_ge lp) id = Some b -> Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd ->
   clv lp G_WG m0 ND (cls_of r) v -> Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m -> eval_funcall function_entry2 (lp_ge lp) m fd [v] t m' res ->
   RG lp G_WP G_WG G_PG m0 SR JZ ND m m'.
 Proof.
-  intros lp CB m0 SR JZ ND id r b fd m v t m' res [ Hcs Hres Hg1 Hg2 Hg3 Hg4 ] HG Hgl Hz Hlf0 Hcb It S F N I E.
+  intros lp CB m0 SR JZ ND id r b fd m v t m' res [ Hcs Hres Hg1 Hg2 Hg3 Hg4 ] HG Hgl Hz Hto Htk Hlf0 Hcb It S F N I E.
   assert (Hlf : Lf lp m0 SR JZ ND G_LF).
   { intros fid cs g b1 fd1 m1 vs t1 m2 v1 [ Q | Q ]; [ injection Q as <- <- <- | exact (Hlf0 _ _ _ _ _ _ _ _ _ _ Q) ].
     intros S1 F1 I1 A1 E1. rewrite (Hg4 _ S1) in F1. injection F1 as <-. split; [ | discriminate ].
     exact (anim_leaf lp m0 SR JZ ND CB HG Hgl Hz Hg1 Hg2 Hg3 _ _ _ _ _ I1 A1 E1). }
-  eapply graph_call with (GT := G_GT) (LF := G_LF) (FO := G_FO) (CB := CB) (r := r); try eassumption; try exact G_chk; try reflexivity.
+  eapply graph_call with (GT := G_GT) (LF := G_LF) (FO := G_FO) (CB := CB) (TG := G_TG) (r := r); try eassumption; try exact G_chk; try reflexivity.
   intros St f z co d bf In1 C D. pose proof G_FO_ok as K. rewrite forallb_forall in K. specialize (K _ In1). cbn [fst snd] in K.
   pose proof (WpKit.fo1_lift _ _ _ _ _ _ K Hcs C) as X. rewrite X in D. injection D as <- <-. split; reflexivity.
 Qed.
