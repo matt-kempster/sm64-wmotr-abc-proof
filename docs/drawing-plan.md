@@ -142,7 +142,20 @@ nodes, lists and the weather cells. True at a real frame (a global's own block i
 **`NodeOk` (done).** `DrawNode.node_ok` proves it from `NodeC`, clauses about `m0` only, at the places `Bs`; `walk_scene` is the walk without it. `geo_move_mario_part_from_parent` is split on
 `obj == gMarioObject` (`DrawCb.mv_skip`), because `bhv_cmd_spawn_obj` sets other objects' `prevObj`. Base 1 is the next node only, but for `geo_switch_mario_cap_on_off` (`far`), which visits them all.
 
-**Next, `root_call`.** Frame: the memory on entry. Before the walk: `alloc_display_list`, then `main_pool_available` and `alloc_only_pool_init`
-by hand (contract: writes only the free range and the pool's statics, returns the header with `used = 0`), then the viewport and matrix code by
-`DrawGraph.run_g` on that statement (no graph needed). Move `Graph` to the memory at the walk (its loads are all link bytes), run `tab_all` there with
-the current list NULL, and read its result back in the entry frame. `gCurGraphNodeRoot` goes into `G_WG`. After: `print_text_fmt_int`, `main_pool_free`.
+**`geo_process_root` HAS NO EXECUTION on a frame that gets its heap** (`DrawHeap.free_stuck`): its last call, `main_pool_free`, subtracts two
+pointers cast to `uintptr_t` (TRUST 3.6). "Every call keeps ..." would be empty. Repair, **needs Matt's decision** (a new TRUST 2.2 row): edit
+`memory.c` to subtract the pointers as `u8 *`, the same number. `DrawHeap.free_fix` is that body, made from the generated one; `free_ok` is proved for it.
+
+**Done for `root_call`:**
+- `DrawHeap`: the free part is `[L + 16, R)` of the pool's block. `avail_ok`, `init_ok`: the header is at `L + 16`, `used = 0`, `N = R - L - 48` bytes follow;
+  written are only `[L + 4, R)`, `sPoolFreeSpace`, `sPoolListHeadL`. `free_ok` restores `MP`. Needed at the start: `MP` and `Hr` (16 divides `R - L`,
+  `64 <= R - L <= 2^30`). True after `main_pool_init` (read in the source), to be kept by every pool call; **nobody says it yet**.
+- `DrawRoot.root_shape`: the body is `ROOT_A` (viewport, heap), `ROOT_B` (matrices, display lists, the walk), `ROOT_C` (debug text, `main_pool_free`).
+  `root_b`: `ROOT_B` keeps `RG`, read in the memory `m1` where the heap exists, from contracts for its seven callees (`R_LF`). The walk is
+  `DrawNode.walk_scene`; `alloc_display_list` and `mtxf_to_mtx` are in `DrawLeaf`.
+
+**Left for `root_call`:** (1) bodies of `vec3s_set`, `mtxf_identity`, `clear_framebuffer`, `make_viewport_clip_rect`; (2) `ROOT_A`
+by hand, which also gives `ST` at `m1` (the viewport pointer is in `gGfxPools`); (3) `Graph`, `NodeC`, `Lists`, `EvS`, `HTs` moved from the entry memory to
+`m1`: their loads must be off `[L + 4, R)` and the cursors, and `nextblock` unchanged; (4) the walk must keep `DrawHeap.PL`: its cells at `L + 4` and `R - 12` lie
+outside the heap `[L + 16, R - 16)`; (5) `ROOT_C`: with `gShowDebugText` 0 the text is skipped (`print_text_fmt_int` writes `sTextLabels`, which `G_WG` lacks);
+it is set only by `main.c:81`; whether that can run is to be checked; (6) `DrawStart`, and its rows in the table above.
