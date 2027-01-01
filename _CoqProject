@@ -948,6 +948,7 @@ proofs/WMotRRequiresA/Unwired/DrawGraph.v
 proofs/WMotRRequiresA/Unwired/DrawScene.v
 proofs/WMotRRequiresA/Unwired/DrawList.v
 proofs/WMotRRequiresA/Unwired/DrawLeaf.v
+proofs/WMotRRequiresA/Unwired/DrawCall.v
 proofs/WMotRRequiresA/SinkSwap.v
 proofs/WMotRRequiresA/SinkPick.v
 proofs/WMotRRequiresA/SinkTurn.v

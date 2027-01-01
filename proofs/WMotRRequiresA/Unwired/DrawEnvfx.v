@@ -334,12 +334,12 @@ Theorem envfx_graph : forall lp,
   forall WG m0 SR JZ ND m nb no w mt t m' v b fd, incl C_WG WG ->
   (forall g b, Genv.find_symbol (lp_ge lp) g = Some b -> Mem.valid_block m0 b) ->
   (forall b i, Lk m0 ND b i \/ Hd m0 ND b i \/ Th m0 ND b i -> Mem.valid_block m0 b /\ ~ HB lp WG m0 b /\ ~ PB lp C_PG b) ->
-  (Mem.unchanged_on (fun b i => R lp WG C_PG m0 b i /\ ~ Wc E_W2 (nbase nb no) b i) m m' -> JZ m -> JZ m') ->
+  (Mem.unchanged_on (fun b i => R lp WG C_PG m0 b i /\ ~ Wc E_W2 (nbase nb no) b i) m m' -> cell0 nb no m' -> JZ m -> JZ m') ->
   (* the node *)
   Mem.valid_block m nb -> ~ HB lp C_WG m nb -> ~ PB lp C_PG nb -> Genv.find_symbol (lp_ge lp) envfx_snow._gEnvFxMode <> Some nb -> Ptrofs.unsigned no + 28 < Ptrofs.modulus ->
   Mem.load Mint32 m nb (Ptrofs.unsigned no + 24) = Some (Vint w) -> low0 w ->
   (forall b v, Genv.find_symbol (lp_ge lp) envfx_snow._gEnvFxMode = Some b -> Mem.load Mint8signed m b 0 = Some v -> v = Vundef \/ v = Vint Int.zero) ->
-  (forall b i, Wc E_W2 (nbase nb no) b i -> SR b i /\ ~ Lk m0 ND b i /\ ~ Th m0 ND b i) -> (forall b i, Wc E_W2 (nbase nb no) b i -> ~ Hd m0 ND b i) ->
+  (forall b i, Wc E_W2 (nbase nb no) b i -> SR b i /\ ~ Lk m0 ND b i /\ ~ Th m0 ND b i) -> (forall b i, Wc E_W2 (nbase nb no) b i -> ~ Hd m0 ND b i) \/ HD m0 ND m' ->
   Genv.find_symbol (lp_ge lp) LG._geo_envfx_main = Some b -> Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd ->
   Inv lp C_WP C_PG [] m0 (JX m0 JZ ND) m ->
   eval_funcall function_entry2 (lp_ge lp) m fd [Vint Int.one; Vptr nb no; mt] t m' v ->
@@ -348,5 +348,5 @@ Proof.
   intros lp Hcs Huo Hres WG m0 SR JZ ND m nb no w mt t m' v b fd Ig Hg Hl Hz N1 N2 N3 N4 No L Lo Hm Cw Ch Sy Fd I E.
   assert (Hg' : forall g b, Genv.find_symbol (lp_ge lp) g = Some b -> Mem.valid_block m b) by (intros g b0 S; exact (Plt_Ple_trans _ _ _ (Hg g b0 S) (i_nb _ _ _ _ _ _ _ I))).
   destruct (envfx_call lp Hcs Huo Hres m nb no w Hg' (i_pg _ _ _ _ _ _ _ I) (conj N1 (conj N2 (conj N3 N4))) No (conj L Lo) Hm _ _ _ _ _ _ Sy Fd E) as (X & Y).
-  split; [ | exact Y ]. exact (rel_graph lp WG m0 SR JZ ND _ _ _ _ Ig Hl Hz Cw (or_introl Ch) I X).
+  split; [ | exact Y ]. exact (rel_graph lp WG m0 SR JZ ND _ _ _ _ Ig Hl (fun U => Hz U Y) Cw Ch I X).
 Qed.

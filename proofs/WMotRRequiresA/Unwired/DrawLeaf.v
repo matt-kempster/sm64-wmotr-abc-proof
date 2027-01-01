@@ -9,7 +9,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require rendering_graph_node memory math_util graph_node shadow libultra_guNormalize libultra_guMtxF2L.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawScene DrawList.
-From SM64.Proofs.WMotRRequiresA Require DrawHud DrawCbWalk DrawCb.
+From SM64.Proofs.WMotRRequiresA Require DrawHud DrawCbWalk.
 Import ListNotations.
 Import Clightdefs.ClightNotations.
 Local Open Scope string_scope.
@@ -153,62 +153,3 @@ Proof.
   - apply H2. apply filter_In. split; [ exact I | exact M ].
   - apply H1. apply filter_In. split; [ exact I | ]. cbn [fst]. rewrite M. reflexivity.
 Qed.
-
-(* the callbacks: by contract only the two of CO *)
-Definition CO : list ident := [$"geo_skybox_main"; $"geo_envfx_main"].
-Definition cx_ok (x : int) (id : ident) : bool := existsb (fun c => Pos.eqb (DrawCb.b_id c) id &&
-  match DrawCb.b_T c with (i, r) :: _ => Pos.eqb i id && match DrawCbWalk.c_cl r with [DrawCbWalk.CI z; DrawCbWalk.CP O 0; DrawCbWalk.KAny] => Int.eq z x | _ => false end | [] => false end) DrawCb.ALL.
-Lemma G_CB_ok : forallb (fun p => mem_id (snd p) CO || cx_ok Int.one (snd p) && (negb (fst p =? 302) || cx_ok (Int.repr 5) (snd p))) G_CB = true.
-Proof. vm_compute. reflexivity. Qed.
-Lemma cx_in : forall x id, cx_ok x id = true -> exists c r T0, In c DrawCb.ALL /\ DrawCb.b_id c = id /\ DrawCb.b_T c = (DrawCb.b_id c, r) :: T0 /\
-  DrawCbWalk.c_cl r = [DrawCbWalk.CI x; DrawCbWalk.CP 0 0; DrawCbWalk.KAny].
-Proof.
-  intros x id H. apply existsb_exists in H as (c & I & H). apply andb_prop in H as (E & H). apply Pos.eqb_eq in E.
-  destruct (DrawCb.b_T c) as [ | (i, r) T0 ] eqn:Tc; [ discriminate H | ]. apply andb_prop in H as (E2 & H). apply Pos.eqb_eq in E2. subst i.
-  exists c, r, T0. split; [ exact I | split; [ exact E | split; [ rewrite E; exact Tc | ] ] ].
-  destruct (DrawCbWalk.c_cl r) as [ | [ | | | z ] [ | [ | | [ | j ] [ | q | q ] | ] [ | [ | | | ] [ | ] ] ] ]; try discriminate H.
-  apply Int.same_if_eq in H. subst z. reflexivity.
-Qed.
-
-Section TAB.
-  Variable lp : Clight.program.
-  Notation ge := (lp_ge lp).
-  Variable m0 : mem.
-  Variable SR : block -> Z -> Prop.
-  Variable JE : mem -> Prop.
-  Variable ND : block -> ptrofs -> Prop.
-  Variables (bc hb : block) (hlo N : Z).
-  Notation Msx := (Ms m0 ND bc hb hlo N).
-  Notation JCx := (JC lp m0 JE ND bc hb hlo N).
-  Notation Invc c := (Inv lp G_WP G_PG [] m0 (JX m0 (JCx c) ND)).
-  Notation RGc c := (RG lp G_WP G_WG G_PG m0 SR (JCx c) ND).
-  Hypothesis HG : Graph lp G_WG G_PG G_CB m0 SR ND.
-  Hypothesis HL : Lists lp m0 SR ND bc hb hlo N.
-  Hypothesis Hglob : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b.
-  Hypothesis Hje : forall m m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ Wr m0 ND b i /\ ~ Msx b i) m m' -> JE m -> JE m'.
-
-  (* names resolve to the bodies *)
-  Record Bod : Prop := {
-    bo_f : forall id f, In (id, f) (map (fun p => (fst p, r_f (snd p))) TL ++ map (fun p => (fst p, v_f (snd p))) VR) ->
-      exists b, Genv.find_symbol ge id = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f);
-    bo_cb : forall c id r, In c DrawCb.ALL -> In (id, r) (DrawCb.b_T c) -> exists b, Genv.find_symbol ge id = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal (DrawCbWalk.c_f r));
-    bo_v : forall id v, In (id, v) DrawCb.VT -> exists b, Genv.find_symbol ge id = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal (DrawCb.v_f v));
-    bo_ce : forall ce id co, In ce DrawCb.C_CE -> (prog_comp_env ce) ! id = Some co -> (genv_cenv ge) ! id = Some co;
-    bo_uo : forall S f z co d bf, In (S, f, z) DrawCb.C_UO -> (genv_cenv ge) ! S = Some co -> union_field_offset (genv_cenv ge) f (co_members co) = OK (d, bf) -> d = z /\ bf = Full }.
-  Hypothesis HB_ : Bod.
-  Hypothesis Hsqrt : forall b fd m vs t m' v, Genv.find_symbol ge libultra_guNormalize._sqrtf = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
-    eval_funcall function_entry2 ge m fd vs t m' v -> m' = m.
-
-  (* what a callback call needs of the node it is given, and of the objects it reads *)
-  Record CbN (c : DrawCb.cb) (m : mem) (nb : block) (no : ptrofs) : Prop := {
-    cn_cells : DrawCb.Cells lp c m nb no;
-    cn_off : forall b i, DrawCbWalk.Wc (DrawCb.b_W c) (DrawCb.reach lp c m nb no) b i ->
-      SR b i /\ ~ Lk m0 ND b i /\ ~ Th m0 ND b i /\ ~ Msx b i /\ (Genv.find_symbol ge RGN._gDisplayListHeap = Some b -> ~ 0 <= i < 4);
-    cn_je : forall m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ DrawCbWalk.Wc (DrawCb.b_W c) (DrawCb.reach lp c m nb no) b i) m m' -> JE m -> JE m' }.
-End TAB.
-About DrawCb.cb_graph.
-About DrawCbWalk.Wc.
-About DrawCb.reach.
-About tab_all.
-About jc_keep.
-About ml_keep.
