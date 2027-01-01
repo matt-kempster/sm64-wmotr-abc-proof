@@ -61,13 +61,20 @@ def next_slide():
     assert 4 < reflected < 92
     table = list(map(Q,read_sines()))
     assert max(map(abs,table)) <= 1
-    ss = max(a*a+b*b for a,b in zip(table[:4096],table[1024:]))
+    # read_sines returns one period. Wrap the last quadrant explicitly.
+    assert len(table) == 4096
+    ss = max(a*a+b*b for a,b in zip(table, table[1024:]+table[:1024]))
     assert ss <= Q(1000001,1000000)
     # Component error < 0.001 for the final multiplication by sin/cos.
     e = Q(1,1000)
     assert up(92)-92 < e
     after = 92**2*ss + 4*92*e + 2*e**2 + SQERR
     assert after < 93**2
+    # A retained attack flag can cause mario_set_forward_vel(-48) before
+    # slide steering. It replaces the old velocity. Bound every facing,
+    # including the subsequent norm computation, without placing Mario.
+    assert up(48)-48 < e
+    assert 48**2*ss + 4*48*e + 2*e**2 + SQERR < 49**2
     return component
 
 
@@ -92,12 +99,14 @@ def growth():
         assert 4<s<92 and s*s*Q(1000001,1000000)+4*s*e+2*e**2+SQERR < bound**2
 
 
-def radius(update):
+def radius(update, kick=False):
     # Start at 46 and allow four more per update. The direct cell lemma
     # requires the component to be <= 4*r-0.01. At 26 use the uniform
     # component bound instead. Earlier radii have two units to spare.
     assert update >= 1
-    return min(26, 12+update)
+    # With the kick detector, start one growth step higher (50 > 49).
+    # Any later reset is below that same starting allowance.
+    return min(26, 12+update+int(kick))
 
 
 def check_starts():

@@ -57,7 +57,7 @@ def check(special, levels, bottom, top):
     return sum(pairs.values()), len(drop(BOX, levels, bottom, top))
 
 
-def window_chain(mesh, levels, special, lo, hi, count, growth):
+def window_chain(mesh, levels, special, lo, hi, count, growth, kick=False):
     """Propagate all controller windows with independent bounded moves.
 
     Stop at the first update which may leave CORE. No controller checkpoint
@@ -80,7 +80,7 @@ def window_chain(mesh, levels, special, lo, hi, count, growth):
     groups = list(lc.regions(mesh, BOX))
     print("Initial window cells", np.count_nonzero(a<=b), flush=True)
     for n in range(1, count+1):
-        r = belly_speed.radius(n) if growth else 26
+        r = belly_speed.radius(n, kick) if growth else 26
         for k in range(5):
             if k == 0:
                 a,b = apply_pass(mesh, BOX, a,b, 50,60, groups)
@@ -119,7 +119,11 @@ def main():
     parser.add_argument("--windows", type=int, metavar="N",
                         help="instead follow the 70 controller arrivals for up to N updates at 26")
     parser.add_argument("--growth", action="store_true", help="use controller speed bounds in --windows")
+    parser.add_argument("--kick", action="store_true",
+                        help="also bound the -48 kick-wall speed replacement before any slide update")
     args = parser.parse_args()
+    if args.kick and not args.growth:
+        parser.error("Use --kick with --growth and --windows N")
     if args.growth and not args.windows:
         parser.error("Use --growth with --windows N")
     if min(args.move) < 0 or max(args.move) > 60:
@@ -134,7 +138,7 @@ def main():
     if args.windows is not None:
         if args.windows < 1:
             parser.error("Window count must be positive")
-        return window_chain(mesh, levels, special, lo, hi, args.windows, args.growth)
+        return window_chain(mesh, levels, special, lo, hi, args.windows, args.growth, args.kick)
     lower, upper = supports(mesh, BOX, lo.copy(), hi.copy(), order="none", bound=lc.HIGH)
     np.minimum(upper, F(args.start_gain-4587), out=upper)
     absent = lower > upper
