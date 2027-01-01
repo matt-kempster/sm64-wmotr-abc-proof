@@ -87,7 +87,7 @@ Section G.
       destruct Nsc as [(i & ->) | (x & y & ->)]; reflexivity. }
     split; [ exact (HF6 _ _ _ IF) | ].
     assert (U7 : Mem.unchanged_on (KP pool b0) m5 m7).
-    { eapply Mem.store_unchanged_on; [ exact Hs | ]. intros i Hi. cbn [size_chunk] in Hi. unfold KP, OSZ. intros [Q | Q]; [ exact (Q eq_refl) | lia ]. }
+    { eapply Mem.store_unchanged_on; [ exact Hs | ]. intros i Hi. cbn [size_chunk] in Hi. unfold KP, OSZ in *. intros [Q | Q]; [ exact (Q eq_refl) | lia ]. }
     exact (Mem.unchanged_on_trans _ _ _ _ U1 (Mem.unchanged_on_trans _ _ _ _ U3 (Mem.unchanged_on_trans _ _ _ _ U5 (Mem.unchanged_on_trans _ _ _ _ U7 U6)))).
   Qed.
 End G.
