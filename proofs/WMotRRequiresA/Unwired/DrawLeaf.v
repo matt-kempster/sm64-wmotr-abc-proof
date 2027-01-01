@@ -44,8 +44,6 @@ Definition Tm : tab := [
 (* guMtxF2L reads the float matrix, which the walk takes from anywhere *)
 Definition TL : tab := (libultra_guMtxF2L._guMtxF2L, rw_ libultra_guMtxF2L.f_guMtxF2L [libultra_guMtxF2L._m]) ::
   Tm ++ tl DrawHud.Tg ++ DrawHud.Tsh.
-Lemma TL_bad : tab_bad G_WG G_PG [] L_SP TL = [].
-Proof. vm_compute. reflexivity. Qed.
 Lemma TL_chk : tab_chk G_WG G_PG [] L_SP TL = true.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -57,8 +55,6 @@ Definition l_ok (p : ident * (list cls * bool)) : bool :=
   let cs := map c2a (fst (snd p)) in
   existsb (fun q => Pos.eqb (fst q) (fst p) && ale cs (row_cls (snd q)) && (negb (snd (snd p)) || r_rg (snd q))) TL
   || existsb (fun q => Pos.eqb (fst q) (fst p) && ale cs (Good :: map (fun _ => Any) (tl (fn_params (v_f (snd q))))) && negb (snd (snd p))) VR.
-Lemma LF2_bad : map fst (filter (fun p => negb (l_ok p)) G_LF2) = [].
-Proof. vm_compute. reflexivity. Qed.
 Lemma LF2_ok : forallb l_ok G_LF2 = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma ale_eq : forall l1 l2, ale l1 l2 = true -> l1 = l2.
@@ -144,3 +140,27 @@ Section LEAF.
       destruct A as [ | c w cs vs H A ]; [ discriminate Ec | ]. destruct c; try discriminate Ec. exact H.
   Qed.
 End LEAF.
+
+(* the walk's table with the leaves proved: by contract only the two calls of NG_ and the callbacks *)
+Definition G_LN : list (ident * (list cls * bool)) := filter (fun p => mem_id (fst p) NG_) G_LF1.
+Lemma lf_split : forall lp m0 SR JZ ND, Lf lp m0 SR JZ ND G_LF2 -> Lf lp m0 SR JZ ND G_LN -> Lf lp m0 SR JZ ND G_LF1.
+Proof.
+  intros lp m0 SR JZ ND H1 H2 fid cs g b fd m vs t m' v I. destruct (mem_id fid NG_) eqn:M.
+  - apply H2. apply filter_In. split; [ exact I | exact M ].
+  - apply H1. apply filter_In. split; [ exact I | ]. cbn [fst]. rewrite M. reflexivity.
+Qed.
+
+Section TAB.
+  Variable lp : Clight.program.
+  Notation ge := (lp_ge lp).
+  Variable CB : list (Z * ident).
+  Variable m0 : mem.
+  Variable SR : block -> Z -> Prop.
+  Variable JE : mem -> Prop.
+  Variable ND : block -> ptrofs -> Prop.
+  Variables (bc hb : block) (hlo N : Z).
+  Hypothesis HG : Graph lp G_WG G_PG CB m0 SR ND.
+  Hypothesis HL : Lists lp m0 SR ND bc hb hlo N.
+End TAB.
+Check tab_all.
+Check jc_keep.

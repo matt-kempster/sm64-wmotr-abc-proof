@@ -253,7 +253,7 @@ Section CALL.
     b_T c = (b_id c, r) :: T0 -> c_cl r = [CI z; CP 0 0; KAny] -> incl C_WG WG ->
     (forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b) ->
     (forall b i, Lk m0 ND b i \/ Hd m0 ND b i \/ Th m0 ND b i -> Mem.valid_block m0 b /\ ~ HB lp WG m0 b /\ ~ PB lp C_PG b) ->
-    (forall m m', Mem.unchanged_on (fun b i => R lp WG C_PG m0 b i /\ ~ SR b i) m m' -> JZ m -> JZ m') ->
+    (Mem.unchanged_on (fun b i => R lp WG C_PG m0 b i /\ ~ Wc (b_W c) (reach m nb no) b i) m m' -> JZ m -> JZ m') ->
     Cells m nb no ->
     (forall b i, Wc (b_W c) (reach m nb no) b i -> SR b i /\ ~ Lk m0 ND b i /\ ~ Th m0 ND b i) ->
     (forall b i, Wc (b_W c) (reach m nb no) b i -> ~ Hd m0 ND b i) \/ HD m0 ND m' ->
@@ -287,9 +287,8 @@ Section CALL.
         split.
         * intros b0 o w N T L0. rewrite K in L0; [ exact (D1 b0 o w N T L0) | ]. intros i Hi. exists o. split; [ exact N | left; split; [ exact T | exact Hi ] ].
         * intros b0 o y i N Z T L0. rewrite K in L0; [ exact (D2 b0 o y i N Z T L0) | ]. intros q Hq. exists o. split; [ exact N | right; split; [ exists y; split; assumption | exact Hq ] ].
-      + refine (Hz _ _ _ J). eapply Mem.unchanged_on_implies; [ exact U | ]. intros b0 i ((A & B) & C) _.
-        destruct (plt b0 (Mem.nextblock m0)) as [ Vb | N ]; [ | destruct (A (or_intror N)) ]. split; [ exact (V _ Vb) | split; [ split; [ | exact B ] | intros X; exact (C (proj1 (Cw _ _ X))) ] ].
-        intros [ (g & G & S0) | N ]; [ apply A; left; exists g; split; [ exact (Ig _ G) | exact S0 ] | exact (N (V _ Vb)) ].
+      + refine (Hz _ J). eapply Mem.unchanged_on_implies; [ exact U0 | ]. intros b0 i ((A & B) & C) _.
+        destruct (plt b0 (Mem.nextblock m0)) as [ Vb | N ]; [ | destruct (A (or_intror N)) ]. split; [ exact Vb | split; [ exact A | split; [ exact B | exact C ] ] ].
     - eapply Mem.unchanged_on_implies; [ exact U0 | ]. intros b0 i (A & (B & C) & S0) _. repeat split; try assumption. intros X. exact (S0 (proj1 (Cw _ _ X))).
     - intros b0 o N T. left. apply Ld. intros i Hi. assert (X : Th m0 ND b0 i) by (exists o; auto). split; [ right; right; exact X | intros Y; exact (proj2 (proj2 (Cw _ _ Y)) X) ].
   Qed.
