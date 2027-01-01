@@ -1,0 +1,27 @@
+archive 4410 descent, matched 56 movements; rebound 35.1 freefall 49
+start 680.325562 -2348.81909 -5775.39453 268.899719 -13863 1033 ground stick (-99,-43) camera 992 turn 3034
+exit q4 429.056061 -2397.87207 -5711.95215 269.835114 -13800 1653
+move 23 probe 4 radius 50 wall 1402 normal -10940 face -7798 delta 3142 cost 93.164060860
+move 23 probe 4 radius 50 wall 1402 normal -10940 face -7798 delta 3142 cost 0.000000000
+move 24 body radius 50 wall 1402 cost 0.000000000
+move 29 probe 1 radius 50 wall 770 normal -16384 face -5939 delta 10445 cost 8.727050781
+move 29 probe 1 radius 50 wall 770 normal -16384 face -5939 delta 10445 cost 0.000000000
+rebound -6476.68945 -4145.14111 -602.282471 256.661407 -3578 1417 normal 0.995563865 vy 37.50 cost 101.891111641
+after 49 floor 1659 gap 498.721680
+after 50 floor 778 gap 500.108887
+death-plane samples 17 smallest gap 4509.127930
+before Z -6446.75195 -4407.64111 5692.77393 254.440018 1169 1808 radius 98.87957001 rise 2 sample 14 feet -4297.641113
+bins 4096 worst rounded radius 105.882919312
+start 680.325562 -2348.81909 -5775.39453 268.843567 -13863 1033 ground stick (-99,-43) camera 992 turn 3034
+exit q4 429.108154 -2397.87207 -5711.96582 269.779053 -13800 1653
+move 23 probe 4 radius 50 wall 1402 normal -10940 face -7749 delta 3191 cost 94.104492281
+move 23 probe 4 radius 50 wall 1402 normal -10940 face -7749 delta 3191 cost 0.000000000
+move 24 body radius 50 wall 1402 cost 0.000000000
+move 29 probe 1 radius 50 wall 770 normal -16384 face -5909 delta 10475 cost 14.987304688
+move 29 probe 1 radius 50 wall 770 normal -16384 face -5909 delta 10475 cost 0.000000000
+rebound -6475.65869 -4145.7085 -596.643555 256.875183 -3594 1417 normal 0.995563865 vy 37.50 cost 109.091796968
+after 49 floor 1659 gap 498.620117
+after 50 floor 778 gap 500.019531
+death-plane samples 17 smallest gap 4509.127930
+before Z -6411.19189 -4408.2085 5696.74609 254.675949 1232 1808 radius 77.79556274 rise 3 sample 15 feet -4298.208496
+bins 4096 worst rounded radius 82.327491760
