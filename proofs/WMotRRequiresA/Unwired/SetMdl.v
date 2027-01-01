@@ -38,11 +38,14 @@ Section S.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
 Notation G := (lp_ge lp).
-Theorem sg_set_model : forall pool go k z m t m' vr, Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G object_helpers._gCurrentObject = Some go ->
-  (exists tb, Genv.find_symbol G area._D_8033A160 = Some tb) -> 0 <= k < NSLOT -> Mem.load Mint32 m go 0 = Some (slot_v pool k) -> In z ModelIds.LOADED ->
-  eval_funcall function_entry2 G m (Internal OH.f_cur_obj_set_model) [Vint (Int.repr z)] t m' vr -> SlotGfx.SG G m -> SlotGfx.SG G m'.
+(* its one store *)
+Theorem set_store : forall pool go tb k z m t m' vr, Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G object_helpers._gCurrentObject = Some go ->
+  Genv.find_symbol G area._D_8033A160 = Some tb -> (forall ln, Genv.find_symbol G area._gLoadedGraphNodes = Some ln -> Mem.load Mint32 m ln 0 = Some (Vptr tb Ptrofs.zero)) ->
+  0 <= k < NSLOT -> Mem.load Mint32 m go 0 = Some (slot_v pool k) -> 0 <= z < 256 ->
+  eval_funcall function_entry2 G m (Internal OH.f_cur_obj_set_model) [Vint (Int.repr z)] t m' vr ->
+  exists v, Mem.load Mint32 m tb (4 * z) = Some v /\ Mem.store Mint32 m pool (k * OSZ + 20) v = Some m'.
 Proof.
-  intros pool go k z m t m' vr Sp Sg (tb & St) Hk Lg Iz H S0. pose proof (loaded_rng z Iz) as Rz.
+  intros pool go tb k z m t m' vr Sp Sg St LT Hk Lg Rz H.
   destruct dm_gco as (gd & Hdm).
   destruct (linkorder_resolves_symbol lp SO.prog _ gd (linked12_LO_spawn_object lp H12) Hdm) as (gB & HgB).
   assert (Hceh : ObjSelf.cext G CEH) by exact (cenv_of lp _ (linked12_LO_object_helpers lp H12)).
@@ -55,7 +58,7 @@ Proof.
   destruct (RA.ev_gvar _ _ _ _ _ (tptr OTH) _ Mint32 (PTree.gempty _ _) eq_refl Ev0) as (b0 & S0' & L0). rewrite Sg in S0'. injection S0' as <-.
   cbn [Mem.loadv] in L0. change (Ptrofs.unsigned Ptrofs.zero) with 0 in L0. rewrite Lg in L0. injection L0 as <-.
   destruct (RA.ev_gvar _ _ _ _ _ PPG _ Mint32 (PTree.gempty _ _) eq_refl Ev1) as (ln & Sn & L1). cbn [Mem.loadv] in L1. change (Ptrofs.unsigned Ptrofs.zero) with 0 in L1.
-  pose proof (SlotGfx.sg_tab G m S0 ln tb Sn St) as Lt. rewrite Lt in L1. injection L1 as <-.
+  pose proof (LT ln Sn) as Lt. rewrite Lt in L1. injection L1 as <-.
   assert (Le : Mem.load Mint32 m tb (4 * z) = Some v2).
   { refine (ld_entry G _ m tb z v2 _ _ Rz Ev2); [ apply PTree.gss | rewrite !PTree.gso by RA.neq; exact Hm ]. }
   apply RA.assign_inv in X3 as (b & o & bf & w2 & w & Hl & He & Hc & Has & _ & _).
@@ -64,6 +67,14 @@ Proof.
   apply RA.ev_temp in He. rewrite PTree.gss in He. injection He as <-. cbn [typeof SHL] in Hc. apply RA.cast_ptr_id in Hc. subst w.
   pose proof (RA.store_by_value G (typeof SHL) m pool _ Full v2 m' Mint32 eq_refl eq_refl Has) as Hs.
   rewrite (slot_fld k 20 Hk) in Hs by (unfold OSZ; lia).
-  refine (SlotGfx.sg_mdl G m m' pool k v2 Sp Hk _ Hs S0). right. exists tb, z. split; [ exact St | split; [ exact Iz | exact Le ] ].
+  exists v2. split; [ exact Le | exact Hs ].
+Qed.
+Theorem sg_set_model : forall pool go k z m t m' vr, Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G object_helpers._gCurrentObject = Some go ->
+  (exists tb, Genv.find_symbol G area._D_8033A160 = Some tb) -> 0 <= k < NSLOT -> Mem.load Mint32 m go 0 = Some (slot_v pool k) -> In z ModelIds.LOADED ->
+  eval_funcall function_entry2 G m (Internal OH.f_cur_obj_set_model) [Vint (Int.repr z)] t m' vr -> SlotGfx.SG G m -> SlotGfx.SG G m'.
+Proof.
+  intros pool go k z m t m' vr Sp Sg (tb & St) Hk Lg Iz H S0.
+  destruct (set_store pool go tb k z m t m' vr Sp Sg St (fun ln Sn => SlotGfx.sg_tab G m S0 ln tb Sn St) Hk Lg (loaded_rng z Iz) H) as (v & Le & Hs).
+  refine (SlotGfx.sg_mdl G m m' pool k v Sp Hk _ Hs S0). right. exists tb, z. split; [ exact St | split; [ exact Iz | exact Le ] ].
 Qed.
 End S.

@@ -19,6 +19,7 @@
 (* conjunct.  To be merged into it when the natives' work there rests.       *)
 (*   blk's third form: cur_obj_nearest_object_with_behavior (NearAny.near6), *)
 (*                then tl_chk through the slot or NULL it returned           *)
+(*   SKeep   (off by default) SlotGfx.SG's first three clauses, every slot *)
 (*   np    "u = nearest(script); if (u) o->parentObj = u; else ..": LRel0    *)
 (*                leaves the running slot's parentObj out, OPT says what it  *)
 (*                holds; a first-layer body keeps it (SpawnHold.lof_par)     *)
@@ -85,7 +86,7 @@ Section CHK.
   Definition ams (ts : list ident) (a : expr) : bool := match pad ce ts a with Some d => negb (hits XS d 64) | None => true end.
   Definition mdl_ok (ty : type) (a : expr) : bool :=
     match SK, cint a with
-    | Some L, Some k => i32_ty (typeof a) && int_to ty k && existsb (fun z => (0 <=? z) && (z <? 256) && Int.eq k (Int.repr z)) L
+    | Some L, Some k => match typeof a with Tint _ _ _ => true | _ => false end && int_to ty k && existsb (fun z => (0 <=? z) && (z <? 256) && Int.eq k (Int.repr z)) L
     | _, _ => false
     end.
   Definition w_ak (k : ak) (ty : type) (a : expr) : bool :=
@@ -750,9 +751,9 @@ Section SOUND.
         apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2]. apply existsb_exists in H3 as (z & Iz & H3). apply andb_prop in H3 as [H3 E3]. apply andb_prop in H3 as [Z0 Z1].
         apply Z.leb_le in Z0. apply Z.ltb_lt in Z1. apply Int.same_if_eq in E3.
         rewrite (proj2 (proj2 (SE _ _ Hev)) k Ec) in Hc.
-        destruct (typeof a') as [|[] ? ? | | | | | | |]; try discriminate H1.
+        destruct (typeof a') as [|s0 s ? | | | | | | |]; try discriminate H1.
         destruct ty as [|sz sg ? | | | | | | |]; try discriminate H2. cbn [int_to] in H2. apply andb_prop in H2 as [H2 H4].
-        apply Int.same_if_eq in H2. assert (E : sem_cast (Vint k) (Tint I32 s a) (Tint sz sg a0) m = Some (Vint (cast_int_int sz sg k)))
+        apply Int.same_if_eq in H2. assert (E : sem_cast (Vint k) (Tint s0 s a) (Tint sz sg a0) m = Some (Vint (cast_int_int sz sg k)))
           by (destruct sz; try discriminate H4; reflexivity).
         rewrite E, H2 in Hc. injection Hc as <-. exists L, z. split; [ exact ES | split; [ exact Iz | split; [ lia | rewrite <- E3; reflexivity ] ] ]. }
       rewrite DK in H. clear DK. apply andb_prop in H as [H HX]. destruct k as [k | | g | n | ]; cbn [akw]; unfold ak_ok in H.
