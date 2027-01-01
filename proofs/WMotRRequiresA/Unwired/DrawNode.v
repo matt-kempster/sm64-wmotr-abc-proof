@@ -248,7 +248,22 @@ Section NODE.
   Qed.
 
   Hypothesis HL : Lists lp m0 SR ND bc hb hlo N.
-  Hypothesis HT : forall b i, Tx b i -> Mem.valid_block m0 b /\ Rx b i /\ SR b i /\ ~ Lk m0 ND b i /\ ~ Hd m0 ND b i /\ ~ Wr m0 ND b i /\ ~ Msx b i /\ ~ EvC lp m0 ND b i.
+  (* gCurGraphNodeObject and gCurGraphNodeHeldObject are no node's block and not the lists' heap *)
+  Hypothesis HTs : forall g z b, In (g, z) G_TG -> Genv.find_symbol ge g = Some b -> (forall i, 0 <= i < 4 -> SR b i) /\ (forall o, ~ ND b o) /\ b <> hb.
+  Lemma HT : forall b i, Tx b i -> Mem.valid_block m0 b /\ Rx b i /\ SR b i /\ ~ Lk m0 ND b i /\ ~ Hd m0 ND b i /\ ~ Wr m0 ND b i /\ ~ Msx b i /\ ~ EvC lp m0 ND b i.
+  Proof.
+    intros b i (g & z & I & S & Hi). destruct (HTs _ _ _ I S) as (Sr & Nn & Nh). pose proof (in_map fst _ _ I) as I'. cbn [fst] in I'.
+    assert (Ne : forall L g', disj (map fst G_TG) L = true -> In g' L -> Genv.find_symbol ge g' <> Some b) by (intros L g' D G S'; exact (disj_ne lp _ _ _ _ _ D I' G S S')).
+    split; [ exact (Hglob _ _ S) | split; [ split | split; [ exact (Sr i Hi) | split; [ | split; [ | split; [ | split ] ] ] ] ] ].
+    - intros [ (g' & G & S') | X ]; [ exact (Ne G_WG g' eq_refl G S') | exact (X (Hglob _ _ S)) ].
+    - intros (g' & G & S'). exact (Ne G_PG g' eq_refl G S').
+    - intros (o & _ & _ & X & _). exact (Nn o X).
+    - intros (o & X & _). exact (Nn o X).
+    - intros [ (o & X & _) | [ (o & (b1 & o1 & z1 & X1 & X2 & X3 & X4) & _) | (o & _ & _ & _ & X & _) ] ]; [ exact (Nn o X) | | exact (Nn o X) ].
+      destruct (g_shc _ _ _ _ _ _ _ HG _ _ _ _ X1 X2 X3 X4) as [ Y | (b2 & o2 & Y & X) ]; [ discriminate Y | injection Y as <- <-; exact (Nn _ X) ].
+    - intros [ -> | [ (o & X & _) | (X & _) ] ]; [ | exact (Nn o X) | exact (Nh X) ]. exact (Ne [RGN._gCurGraphNodeMasterList] _ eq_refl (or_introl eq_refl) (l_cur _ _ _ _ _ _ _ _ HL)).
+    - intros [ (o & (X & _) & _) | (X & _) ]; [ exact (Nn o X) | exact (Ne [envfx_snow._gEnvFxMode] _ eq_refl (or_introl eq_refl) X) ].
+  Qed.
   Hypothesis HE : EvS lp m0 ND bc hb hlo N.
   Hypothesis HB_ : Bod lp.
   Hypothesis Hsqrt : forall b fd m vs t m' v, Genv.find_symbol ge libultra_guNormalize._sqrtf = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
@@ -325,5 +340,5 @@ Section NODE.
   Hypothesis Hln : forall c, Lf lp m0 SR (JCx c) ND G_LN.
   Theorem walk_scene : forall c id r m v vr m', In (id, r) G_GT -> Invc c m -> clv lp G_WG m0 ND (cls_of r) v -> WpKit.calls ge id [v] m vr m' ->
     RG lp G_WP G_WG G_PG m0 SR (JCx c) ND m m'.
-  Proof. eapply walk_all; try eassumption; [ exact jp_walk | exact node_ok ]. Qed.
+  Proof. eapply walk_all; try eassumption; [ exact jp_walk | exact HT | exact node_ok ]. Qed.
 End NODE.
