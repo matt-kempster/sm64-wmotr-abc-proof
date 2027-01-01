@@ -6,7 +6,7 @@
 From Coq Require Import String ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require rendering_graph_node memory math_util graph_node shadow libultra_guNormalize libultra_guMtxF2L.
+From SM64.Generated Require rendering_graph_node memory math_util graph_node game_init shadow libultra_guNormalize libultra_guMtxF2L.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawScene DrawList.
 From SM64.Proofs.WMotRRequiresA Require DrawHud DrawCbWalk.
@@ -44,7 +44,8 @@ Definition Tm : tab := [
   (MU._mtxf_copy, d1 MU.f_mtxf_copy); (MU._mtxf_rotate_xy, d1 MU.f_mtxf_rotate_xy); (MU._mtxf_lookat, d1 MU.f_mtxf_lookat);
   (graph_node._retrieve_animation_index, rw_ graph_node.f_retrieve_animation_index [graph_node._attributes]);
   (RGN._obj_is_in_view, rw_ RGN.f_obj_is_in_view []);
-  (memory._alloc_display_list, {| r_f := memory.f_alloc_display_list; r_gp := []; r_rg := true; r_nl := [] |})].
+  (memory._alloc_display_list, {| r_f := memory.f_alloc_display_list; r_gp := []; r_rg := true; r_nl := [] |});
+  (game_init._clear_framebuffer, rw_ game_init.f_clear_framebuffer []); (game_init._make_viewport_clip_rect, rw_ game_init.f_make_viewport_clip_rect [])].
 (* guMtxF2L reads the float matrix, which the walk takes from anywhere *)
 Definition TL : tab := (libultra_guMtxF2L._guMtxF2L, rw_ libultra_guMtxF2L.f_guMtxF2L [libultra_guMtxF2L._m]) ::
   Tm ++ tl DrawHud.Tg ++ DrawHud.Tsh.
@@ -66,11 +67,11 @@ Proof.
   induction l1 as [ | a r IH ]; intros [ | b s ] H; try discriminate H; [ reflexivity | ]. cbn in H. apply andb_prop in H as (A & B).
   rewrite (IH _ B). destruct a, b; try discriminate A; reflexivity.
 Qed.
-Lemma l_ok_in : forall x cs g, In (x, (cs, g)) G_LF2 ->
+Lemma l_ok_in : forall LF, forallb l_ok LF = true -> forall x cs g, In (x, (cs, g)) LF ->
   (exists r, In (x, r) TL /\ map c2a cs = row_cls r /\ (g = true -> r_rg r = true)) \/
   (exists r, In (x, r) VR /\ map c2a cs = Good :: map (fun _ => Any) (tl (fn_params (v_f r))) /\ g = false).
 Proof.
-  intros x cs g I. pose proof LF2_ok as H. rewrite forallb_forall in H. specialize (H _ I). apply orb_prop in H as [ H | H ].
+  intros LF H x cs g I. rewrite forallb_forall in H. specialize (H _ I). apply orb_prop in H as [ H | H ].
   - apply existsb_exists in H as ((y, r) & J & H). cbn [fst snd] in H. apply andb_prop in H as (H & G). apply andb_prop in H as (E & A).
     apply Pos.eqb_eq in E. subst y. left. exists r. split; [ exact J | split; [ exact (ale_eq _ _ A) | ] ]. intros ->. exact G.
   - apply existsb_exists in H as ((y, r) & J & H). cbn [fst snd] in H. apply andb_prop in H as (H & G). apply andb_prop in H as (E & A).
@@ -113,12 +114,12 @@ Section LEAF.
     intros (o & k & -> & _). exact (N (G _ _ eq_refl)).
   Qed.
 
-  Theorem leaf_ok : forall CB SR JZ ND, Graph lp G_WG G_PG CB m0 SR ND ->
+  Theorem leaf_ok_g : forall LF, forallb l_ok LF = true -> forall CB SR JZ ND, Graph lp G_WG G_PG CB m0 SR ND ->
     (forall m m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ Wr m0 ND b i) m m' -> JZ m -> JZ m') ->
-    Lf lp m0 SR JZ ND G_LF2.
+    Lf lp m0 SR JZ ND LF.
   Proof.
-    intros CB SR JZ ND HG Hz fid cs g b fd m vs t m' v I S F Iv A E.
-    destruct (l_ok_in _ _ _ I) as [ (r & Ir & Ec & Hg) | (r & Ir & Ec & ->) ].
+    intros LF HLF CB SR JZ ND HG Hz fid cs g b fd m vs t m' v I S F Iv A E.
+    destruct (l_ok_in _ HLF _ _ _ I) as [ (r & Ir & Ec & Hg) | (r & Ir & Ec & ->) ].
     - (* the walk, with no cell of its own (SR empty): what it may write is off the nodes *)
       assert (HJ : forall a a', Mem.unchanged_on (R lp G_WG G_PG m0) a a' -> JX m0 JZ ND a -> JX m0 JZ ND a') by (eapply HjxG; eassumption).
       assert (Iv0 : Inv lp G_WP G_PG [] m0 (JX m0 JZ ND) m) by exact Iv.
@@ -143,6 +144,10 @@ Section LEAF.
       eapply vec_hb; try eassumption; [ exact (i_nb _ _ _ _ _ _ _ Iv) | ].
       destruct A as [ | c w cs vs H A ]; [ discriminate Ec | ]. destruct c; try discriminate Ec. exact H.
   Qed.
+  Theorem leaf_ok : forall CB SR JZ ND, Graph lp G_WG G_PG CB m0 SR ND ->
+    (forall m m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ Wr m0 ND b i) m m' -> JZ m -> JZ m') ->
+    Lf lp m0 SR JZ ND G_LF2.
+  Proof. exact (leaf_ok_g _ LF2_ok). Qed.
 End LEAF.
 
 (* the walk's table with the leaves proved: by contract only the two calls of NG_ and the callbacks *)

@@ -13,7 +13,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require rendering_graph_node.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
-From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawScene.
+From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawScene DrawLeaf.
 From SM64.Proofs.WMotRRequiresA Require WpKit.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -30,6 +30,8 @@ Lemma root_shape : root_in = seqs ROOT_A (seqs ROOT_B ROOT_C). Proof. vm_compute
 Lemma root_cut : exists dbg x ty ty', ROOT_C = Ssequence dbg (Ssequence (Sset x (Evar RGN._gDisplayListHeap ty))
   (Scall None (Evar RGN._main_pool_free ty') [Etempvar x ty])).
 Proof. eexists _, _, _, _. reflexivity. Qed.
+(* gShowDebugText is FALSE in every frame: main.c starts it so, and its only store in the game's C is in
+   main.c's handle_debug_key_sequences, which nothing calls.  (FfWorld.env_w already has the clause.) *)
 
 Definition R_FO : list (ident * ident * Z) := (RGN._GraphNodeRoot, RGN._node, 0) :: G_FO.
 Lemma R_FO_ok : forallb (fun p => WpKit.fo1 (prog_comp_env RGN.prog) (fst (fst p)) (snd (fst p)) (snd p)) R_FO = true.
@@ -38,6 +40,12 @@ Definition R_LF : list (ident * (list cls * bool)) := [
   (RGN._geo_process_node_and_siblings, ([CNode], false)); (RGN._alloc_display_list, ([CAny], true)); (RGN._mtxf_to_mtx, ([CGood; CAny], false));
   (RGN._vec3s_set, ([CGood; CAny; CAny; CAny], false)); (RGN._mtxf_identity, ([CGood], false));
   (RGN._clear_framebuffer, ([CAny], false)); (RGN._make_viewport_clip_rect, ([CAny], false))].
+(* the leaves among them; the walk is DrawNode.walk_scene *)
+Definition R_LF1 : list (ident * (list cls * bool)) := tl R_LF.
+Lemma R_LF1_ok : forallb l_ok R_LF1 = true. Proof. vm_compute. reflexivity. Qed.
+(* R_LF1's contracts, from the bodies *)
+Definition root_leaves := fun lp Hres Hsqrt m0 Hglob => leaf_ok_g lp Hres Hsqrt m0 Hglob R_LF1 R_LF1_ok.
+
 Definition R_gd : list ident := [RGN._viewport; RGN._initialMatrix; RGN._t'4; RGN.__g; RGN.__g__1; RGN._t'5; RGN._t'6].
 (* every other temp: nothing is known of its block *)
 Definition R_fl : list ident := Eval vm_compute in filter (fun x => negb (mem_id x R_gd)) (map fst (fn_params RGN.f_geo_process_root) ++ map fst (fn_temps RGN.f_geo_process_root)).
@@ -72,7 +80,7 @@ Section ROOT.
   Hypothesis Hglob : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b.
   Hypothesis Hjz : forall m m', Mem.unchanged_on (fun b i => R lp G_WG G_PG m0 b i /\ ~ Wr m0 ND b i) m m' -> JZ m -> JZ m'.
   Hypothesis Hce : forall id co, (prog_comp_env RGN.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
-  (* DrawNode.walk_scene is the first row; DrawLeaf has _alloc_display_list and _mtxf_to_mtx; the other four are owed *)
+  (* the first row is DrawNode.walk_scene, the others root_leaves *)
   Hypothesis Hlf : Lf lp m0 SR JZ ND R_LF.
 
   Hypothesis HCB : Cb lp m0 SR JZ ND G_CB.

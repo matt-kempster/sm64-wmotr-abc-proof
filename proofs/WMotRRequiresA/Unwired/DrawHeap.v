@@ -24,7 +24,7 @@ Module ME := memory.
 (* (uintptr_t) a - (uintptr_t) b  ->  (u8 * ) a - (u8 * ) b *)
 Definition fixe (a : expr) : expr :=
   match a with
-  | Ebinop Oadd x (Ebinop Osub (Ecast p _) (Ecast q _) _) ty => Ebinop Oadd x (Ecast (Ebinop Osub (Ecast p (tptr tuchar)) (Ecast q (tptr tuchar)) tint) tuint) ty
+  | Ebinop Oadd x (Ebinop Osub (Ecast p _) (Ecast q _) _) ty => Ebinop Oadd x (Ebinop Osub (Ecast p (tptr tuchar)) (Ecast q (tptr tuchar)) tint) ty
   | _ => a end.
 Fixpoint fixs (s : statement) : statement :=
   match s with
@@ -36,6 +36,8 @@ Fixpoint fixs (s : statement) : statement :=
 Definition free_fix : function := Eval cbv beta iota delta [fixs fixe ME.f_main_pool_free fn_return fn_callconv fn_params fn_vars fn_temps fn_body] in
   {| fn_return := fn_return ME.f_main_pool_free; fn_callconv := fn_callconv ME.f_main_pool_free; fn_params := fn_params ME.f_main_pool_free;
      fn_vars := fn_vars ME.f_main_pool_free; fn_temps := fn_temps ME.f_main_pool_free; fn_body := fixs (fn_body ME.f_main_pool_free) |}.
+(* once generated/memory.v has pool-free-avoid-ub.patch (branch draw-link), this holds and free_stuck goes:
+   Lemma free_fix_gen : free_fix = ME.f_main_pool_free. Proof. reflexivity. Qed. *)
 Lemma free_fix_eq : fn_body free_fix = fixs (fn_body ME.f_main_pool_free). Proof. reflexivity. Qed.
 
 Lemma and_n : forall x y, Int.and x (Int.not y) = Int.sub x (Int.and x y).
@@ -269,8 +271,8 @@ Section HEAP.
     - apply wp_if; [ exact Hcs | ]. evs. apply wp_skip. evs. get. apply wp_skip. evs. split; [ reflexivity | split; [ fd | exists (R - 16); split; [ right; reflexivity | fd ] ] ].
     - apply wp_if; [ exact Hcs | ]. evs. apply wp_break. evs. put. nm S1. get. put. nm S2. get. get.
       sq. eapply wp_ste; [ lva | reflexivity | lia | intros ? ? ? ? ? ?; rv; match goal with K : sem_binary_operation _ Osub _ _ _ _ _ = Some _ |- _ => apply pp_sub in K; [ subst | lia ] end ].
-      match goal with K : sem_cast (Vint _) ?a ?b _ = Some ?x, K' : sem_binary_operation _ Oadd _ ?c ?x ?d _ = Some _, K'' : sem_cast _ ?e ?f _ = Some _ |- _ =>
-        change a with tint in K; injection K as <-; change c with tuint in K'; change d with tuint in K'; apply u_op in K'; cbn beta iota in K'; subst;
+      match goal with K' : sem_binary_operation ?g Oadd ?x _ ?y _ ?mm = Some ?r, K'' : sem_cast _ ?e ?f _ = Some _ |- _ =>
+        assert (K2 : sem_binary_operation g Oadd x tuint y tuint mm = Some r) by exact K'; clear K'; apply u_op in K2; cbn beta iota in K2; subst;
         change e with tuint in K''; injection K'' as <- end.
       rewrite add_u. replace (0 + (R - 16 - L)) with (R - L - 16) by lia. nm S3. get. apply wp_ret; [ exact Hcs | ]. evs. unfold Post, retQ. evs. uc.
       split; [ frz | repeat split; assumption ].
