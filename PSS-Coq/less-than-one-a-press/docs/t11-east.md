@@ -71,17 +71,27 @@ The [time-resolved calculation](../instrumentation/fast-reset/t11_q133.cpp) uses
 
 An earlier exploratory sweep left 13 pairs in the 16-movement row. The updated weights in the [reproducible calculation](../instrumentation/fast-reset/t11-q133.txt) exclude every one of them. Each row needs more than the launch ceiling of +270.961. This covers **only A at this rebound time**. The [successful cut](t11-cut.md) takes B and uses the 16-movement timing.
 
+## Can going around the outside beat the corner cut?
+
+**No, within this model.** The [corner cut costs +268.899719](t11-clock.md). The ordinary eastern passage needs at least **+268.9281005859375** on arrival. This is a necessary speed, with no claim of success at that value.
+
+The [ground calculation](t11-corners.md) finds that an incoming speed strictly below +268.9281005859375 leaves less than +269.871 at takeoff. The [expanded calculation](../instrumentation/fast-reset/t11_east_price.cpp) checks this cap for every one of the 102 rebound and freefall timings. It reuses 52 exclusions from the earlier crossing test and five more from the ordinary table above. For each of the remaining 45 timings it checks the same 1,499 possible pairs of crossings. A single inequality often handles a whole interval of crossing times. Where it falls short, the calculator splits the interval and tries again.
+
+For 23–25 movements left after the bounce the check prices the downhill distance needed to start freefall. For 26 left it instead requires enough downhill travel to reach the pickup area at Z ≥ 5653, even allowing the bounce at the farthest possible Z in that row. This last step removed the seven cases that survived the freefall check alone. Both calculations also restrict X at impact and eight movements later. [All 102 rows](../instrumentation/fast-reset/t11-east-price.txt) clear the cutoff. The numerical checks are external to Rocq and use the same launch patch, wall correction allowance and movement rules as before. The diagonal cut remains separate.
+
 ## Reproduce
 
 With the [static tables](rail-all.md#reproduce-the-result) in place, run from the PSS project directory in Ubuntu.
 
 ```bash
 f=instrumentation/fast-reset
-for name in t11_east t11_q133
+for name in t11_east t11_q133 t11_gains t11_east_price
 do
     g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ibuild/t11-static -I"$f" "$f/$name.cpp" -o "build/t11-static/$name"
 done
 cd build/t11-static
 ./t11_east
 ./t11_q133 ../../instrumentation/fast-reset/t11-waiting.csv --ordinary
+./t11_gains ../../instrumentation/fast-reset/t11-waiting.csv @269.942230224609375 269.871
+./t11_east_price ../../instrumentation/fast-reset/t11-waiting.csv ../../instrumentation/fast-reset/t11-corners.txt
 ```

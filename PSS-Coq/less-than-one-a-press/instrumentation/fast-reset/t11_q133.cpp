@@ -80,6 +80,7 @@ struct Game {
     Launch start;
     double correction=116;
     int mid=8;
+    bool pickupDistance=false;
     double low[68];
     Game(Timing r,int s,Gear&m):h(r),side(s),b((r.p+3)/4),end(b+r.k),last(b+r.n),
         g(m),pillar(gate(s)),door(opening),bounce{{5845,6870},{r.lo,r.hi}}{
@@ -101,7 +102,7 @@ struct Game {
         V p{px,pz},t{tx,tz},u{bx+nx,bz};
         double need=start.x.lesser(px+tx+bx+nx)+start.z.lesser(pz+tz+bz);
         need+=bounce.lesser({bx,bz});
-        need+=6819*nx+nz*h.dz;
+        need+=6819*nx+nz*(pickupDistance?5653-bounce.z.hi:h.dz);
         need+=pillar.prev*(pz*pf)+door.prev*(tz*tf);
         double c=pillar.r.lesser({px,pz*(1-pf)});
         if(side==WEST&&pz<0)c=min(4895*px-3229*pz*(1-pf),5000*px-3112*pz*(1-pf));
@@ -136,7 +137,7 @@ struct Game {
         }
         for(int i=last;i>=1;i--){
             auto& row=all[i];
-            if(i>b)row.add({i<=b+mid?nx:0,i<=end?nz:0});
+            if(i>b)row.add({i<=b+mid?nx:0,i<=end||pickupDistance?nz:0});
             else{
                 auto add=[&](int qp,int qt){
                     V r=u*(.25*clamp(h.p-4*i+4,0,4));
@@ -456,6 +457,7 @@ void explore(int count){
     }
 }
 }
+#ifndef T11_Q133_LIBRARY
 int main(int argc,char**argv){
     assert(argc>=2);
     init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();
@@ -465,3 +467,4 @@ int main(int argc,char**argv){
     else if(argc>=3&&stoi(argv[2])>0)q133::scan(stoi(argv[2]),argc>3?stoi(argv[3]):0);
     else q133::explore(160);
 }
+#endif
