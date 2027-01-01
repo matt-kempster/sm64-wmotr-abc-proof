@@ -79,6 +79,15 @@ give a final speed at most `U + G − 1347 N + h`. Rocq proves this
 inequality for any values meeting the premises. It does not verify
 the implementation of the calculator or individual input records.
 
+## Verification
+
+The selected audit passed using Coq 8.16.1 and CompCert 3.15 in the
+`sm64-item-proof` switch. All 244 modules were connected to
+`MainTheorem`. The assumption checks listed four permitted foundations
+for `rail_all_checked` and six for `pss_speed_boundary`. The build,
+proof-hole and link checks passed. The audit log is in
+`build/audit/20270101-052747-tf4qeo6z/` on this machine.
+
 Run the selected audit from the PSS proof directory in Ubuntu.
 
 ```bash
