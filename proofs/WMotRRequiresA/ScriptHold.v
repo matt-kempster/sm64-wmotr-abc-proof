@@ -412,7 +412,7 @@ Proof.
   assert (Np : sb <> pool) by (ne Ssb Hp). assert (Nc : sb <> bco) by (ne Ssb Hco).
   destruct (SW.w_inv lp pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) [] _ _ m m1 (proj2 P)) as (I' & R).
   { refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z X V. split; [ exact V | ]. intros ->.
-    destruct X as [[[E | (_ & _ & E)] | (E & _)] | (E & _)]; [ exact (Nc E) | | exact (Np E) | exact (Np E) ].
+    destruct X as [[[E | (_ & _ & E)] | (E & _)] | [(E & _) | (_ & E & _)]]; [ exact (Nc E) | | exact (Np E) | exact (Np E) | exact (Np E) ].
     apply E. exists BS._gRandomSeed16. split; [ vm_compute; inl_ | exact Ssb ]. }
   refine (proj1 (walk_cst m m1 C P I' R _)). split; [ | split; [ intros X; exact (stm_k m m1 (seed_stk sb m m1 Ssb H) X) | exact (proj2 (seed_stk sb m m1 Ssb H)) ] ]. intros _ v L. apply (fr_keep _ _ _ _ _ _ _ (seed_fr sb m m1 H) L). intros i _ E. exact (Np (eq_sym E)).
 Qed.
@@ -426,7 +426,7 @@ Proof.
   pose proof (proj2 C Ns) as P. destruct R as (_ & U). destruct al4_cc as (_ & Eo & Ep).
   destruct (SW.w_inv lp pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) [] _ _ m m1 (proj2 P)) as (I' & R).
   { refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z X V. split; [ exact V | ]. intros (g & Ig & Sg).
-    destruct X as [[[E | (_ & _ & E)] | (E & _)] | (E & _)]; [ subst b; exact (al4_ne g _ _ Eo Ig Sg Hco) | | subst b; exact (al4_ne g _ _ Ep Ig Sg Hp) | subst b; exact (al4_ne g _ _ Ep Ig Sg Hp) ].
+    destruct X as [[[E | (_ & _ & E)] | (E & _)] | [(E & _) | (_ & E & _)]]; [ subst b; exact (al4_ne g _ _ Eo Ig Sg Hco) | | subst b; exact (al4_ne g _ _ Ep Ig Sg Hp) | subst b; exact (al4_ne g _ _ Ep Ig Sg Hp) | subst b; exact (al4_ne g _ _ Ep Ig Sg Hp) ].
     apply E. exists g. exact (conj Ig Sg). }
   refine (proj1 (walk_cst m m1 C P I' R _)). split; [ | split; [ intros X; exact (stm_k m m1 Ks X) | exact (proj2 Ks) ] ]. intros _ v L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact L ]. intros z _. split; [ exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) (proj1 P)) | ].
   intros (g & Ig & Sg). exact (al4_ne g _ _ Ep Ig Sg Hp).
