@@ -47,7 +47,7 @@ Definition SBH : ident := OH._cur_obj_set_behavior.
 Lemma yc_live : existsb (Pos.eqb YC) OW.bhv_ids = true.
 Proof. vm_compute. reflexivity. Qed.
 Section SB.
-  Context {PK : PKeep}.
+  Context {PK : PKeep} {SK : SKeep}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
@@ -97,7 +97,7 @@ Section SB.
     { apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R')); [ intros k v Hk _ L | intros k v Hk _ _ L ];
         (rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | right ]); unfold OW.O_CMD, OW.O_FLAGS; change OW.OSZ with 608 in *; cbn [size_chunk]; lia. }
     split; [ | split; [ exact R' | split ] ].
-    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KP KB) | exact (pin_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KG) | exact (nw_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (ListRel.lsr_r6 _ _ _ _ _ KL (j_c _ _ _ _ _ _ _ _ _ _ _ m H)) ].
+    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KP KB) | exact (pin_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KG) | exact (nw_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (ListRel.lsr_r6 _ _ _ _ _ KL (j_c _ _ _ _ _ _ _ _ _ _ _ m H)) | apply (skp_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R'); intros j d _ Hj D; apply (Mem.load_store_other _ _ _ _ _ _ St); right; change OW.OSZ with 608 in *; cbn [size_chunk]; lia ].
       destruct (i_ls _ _ _ _ _ _ _ _ _ HL) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r _ _ _ _ _ _ _ _ _ _ _ m H rs L1).
     - apply U. intros z Hz (_ & [(j & d & Qj & Hj & D & E) | (r & [] & _)]). unfold Dq in D. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *.
       assert (j = k0) by lia. subst j. exact (HQ Qj).

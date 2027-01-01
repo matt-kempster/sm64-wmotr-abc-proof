@@ -270,7 +270,7 @@ Section BOX.
       m le t le' m' out (i_co _ _ _ _ _ _ _ _ _ (j_l _ _ _ _ _ _ _ _ _ _ _ _ HI)) Hx) as (v & S & V).
     assert (X : INV m' /\ WRel lp pool k0 nb0 Q W0 m m').
     { eapply w_inv; try eassumption; try exact W0_ok. eapply Mem.store_unchanged_on; [ exact S | ]. cbn [size_chunk]. intros i Hi.
-      eapply (dfx_off lp pool gB Hp HgB k0 nb0 Q W0 k0 140 4 i Hk0); [ lia | vm_compute; discriminate | reflexivity | lia | ].
+      eapply (dfx_off lp pool gB Hp HgB k0 nb0 Q W0 k0 140 4 i Hk0); [ lia | vm_compute; discriminate | reflexivity | reflexivity | lia | ].
       apply (qc_self pool k0 Q W0 HQ 140 4 i); [ lia | vm_compute; discriminate | reflexivity | lia ]. }
     destruct X as (I' & R'). split; [ exact I' | split; [ exact R' | ] ]. intros f L. rewrite (V f L) in S. exists (star f). split; [ | right; reflexivity ].
     exact (Mem.load_store_same _ _ _ _ _ _ S).
@@ -525,7 +525,7 @@ Section KEEP.
   (* what a spawn asks of the memory it starts in *)
   Definition SpW (m : mem) : Prop := Ple (Genv.genv_next G) (Mem.nextblock m) /\ WI (Mem.nextblock m) m.
   Lemma wi_nb : forall nb nb' m, WI nb m -> Ple nb' (Mem.nextblock m) -> WI nb' m.
-  Proof. intros nb nb' m [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C D E F I] P. constructor; [ constructor; assumption | exact B | exact C | exact D | exact E | exact F | exact I ]. Qed.
+  Proof. intros nb nb' m [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C D E F I J] P. constructor; [ constructor; assumption | exact B | exact C | exact D | exact E | exact F | exact I | exact J ]. Qed.
   Lemma spw_back : forall m nb, WI nb m -> Ple (Genv.genv_next G) nb -> SpW m.
   Proof.
     intros m nb H P. split; [ exact (Ple_trans _ _ _ P (w_nb _ _ _ _ _ _ _ _ _ _ _ _ H)) | exact (wi_nb nb _ m H (Ple_refl _)) ].
@@ -558,6 +558,7 @@ Section KEEP.
       destruct (BhvVM.words s) as [| d l] eqn:X; [ discriminate E2 | ]. destruct d; try discriminate E2. apply Int.same_if_eq in E2. subst i.
       destruct (Sc s b 0%nat (Init_int32 (Int.repr 393216)) Sb Hx ltac:(rewrite X; reflexivity)) as (v & Lv & V). cbn [OW.init_val] in V. subst v. exact Lv.
     - exists pool, la, rs. do 3 (split; [ assumption | ]). intros j I Nj. destruct (V6 j I) as (b & o & L). exists b, o. split; [ exact L | ]. intros _. split; [ exact Nj | auto ].
+    - intros L E. discriminate E.
   Qed.
 
   (* OPT from obj_w: ObjWorld.par_ok's FIRST half, true of a listed slot whatever its script, and ow_mario.
@@ -634,6 +635,7 @@ Section KEEP.
     - refine (ListRel.r6_step G k0 pool la Hp Hl m m' rs1 rs1 (fun _ => False) _ _ L1 L1' _ _ (fun _ _ _ _ _ X => X) Co0); [ intros j I; left; split; [ exact I | tauto ] | ].
       intros j v Hj Nj _ L. rewrite <- L. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (V _ _ Hp)). intros i Hi. unfold OW.O_CMD in Hi. cbn [size_chunk] in Hi.
       split; [ exact (V _ _ Hp) | ]. intros [[E | (_ & d' & E & D')] | (_ & j' & Hj' & E)]; [ exact (Ncp (eq_sym E)) | | ]; change OW.OSZ with 608 in *; lia.
+    - intros L E. discriminate E.
   Qed.
   Theorem spw_own : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Own bcc) m m' -> SpW m -> SpW m'.
   Proof. intros bcc m m' S F. exact (spw_own22 bcc m m' S (SurfXf.fr_impl _ _ _ _ (fun b z _ Q => or_introl Q) F)). Qed.
