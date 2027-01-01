@@ -1,0 +1,18 @@
+Exit check: 18606 rail cells, gx -1.644377112 gz -1.737787962
+Triple count 5926 longest 62 slope 1384
+Ground endpoints 27125855, coarsely compatible 316580, possible drop and duration 118161
+Flat 844 timed 834 yaws 86 longer than 30 updates 262
+Facing -4196 pairs 834 after Z only 0 minimum signed Z gap 920.03711
+Other facings pairs 2268 after Z only 2268 minimum signed Z gap -3423.01152
+duration 27 timing and yaw pairs 1509 facing -9716..-9581 cap 297616 x[1330.186,1622.613] y[-2238.074,-2221.561] z[-5033.980,-4886.060]
+ f 11 x[-1698.243,1520.406] y[-2339.500,-2330.480] z[-6030.460,-2633.425] max flat Z -6019.00 nearest floor 1502 strip gap 208.4707
+ f 12 x[-1973.199,1393.812] y[-2403.000,-2371.473] z[-6092.916,-2485.448] max flat Z -6241.00 nearest floor 1502 strip gap 314.1294
+ f 13 x[-2249.664,1201.859] y[-2458.500,-2416.465] z[-6059.566,-2339.808] max flat Z -6561.00 nearest floor 1170 strip gap 853.1240
+ f 14 x[-2527.443,1042.673] y[-2506.000,-2465.457] z[-6095.698,-2197.335] max flat Z -6401.00 nearest floor 1170 strip gap 685.8535
+ f 15 x[-2806.502,833.833] y[-2545.500,-2518.449] z[-6077.593,-2057.644] max flat Z -6277.00 nearest floor 1170 strip gap 551.7695
+ f 16 x[-3086.664,833.833] y[-2577.000,-2575.441] z[-6094.698,-1921.165] max flat Z -6197.00 nearest floor 1170 strip gap 503.4795
+duration 28 timing and yaw pairs 759 facing -9716..-9581 cap 297616 x[1330.186,1622.613] y[-2238.074,-2221.561] z[-5033.980,-4886.060]
+ f 13 x[-2347.222,1196.238] y[-2431.500,-2416.465] z[-6057.423,-2245.558] no height fit
+ f 14 x[-2627.091,1042.230] y[-2485.000,-2465.457] z[-6094.698,-2094.216] max flat Z -6475.00 nearest floor 1170 strip gap 670.0811
+ f 15 x[-2908.183,833.833] y[-2530.500,-2518.449] z[-6076.916,-1945.597] max flat Z -6337.00 nearest floor 1170 strip gap 565.6396
+Remaining timing and yaw pairs 0
