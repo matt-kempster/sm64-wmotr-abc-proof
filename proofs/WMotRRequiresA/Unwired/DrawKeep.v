@@ -25,7 +25,7 @@ Section KEEP.
   Variable JX : mem -> Prop.
   Variable bm : block.
 
-  Definition kept : list ident := level_update._gMarioStates :: object_list_processor._gObjectPool :: level_update._sCurrPlayMode :: HoldRest.rest_globals.
+  Definition kept : list ident := level_update._gMarioStates :: object_list_processor._gObjectPool :: camera._gCameraMovementFlags :: HoldRest.rest_globals.
   (* not the block of a global the drawing code writes *)
   Definition no_static (b : block) : Prop := forall g, In g (WG ++ PG) -> Genv.find_symbol ge g <> Some b.
   Record Off (m : mem) : Prop := {
@@ -79,7 +79,7 @@ Section KEEP.
       - destruct H as (bpe & bg & o & S1 & S2 & _).
         destruct (i_pg _ _ _ _ _ _ _ (proj1 HR) game_init._gGfxPoolEnd bpe ltac:(right; left; reflexivity) S1) as (v & Lv & g & b & o' & G & S & ->).
         destruct G as [ <- | [] ]. exists bpe, b, o'. split; [ exact S1 | split; [ exact S | exact Lv ] ].
-      - rewrite (kept_ld level_update._sCurrPlayMode b _ _ ltac:(right; right; left; reflexivity) ltac:(assumption)). assumption.
+      - exists f. rewrite (kept_ld camera._gCameraMovementFlags b _ _ ltac:(right; right; left; reflexivity) ltac:(eassumption)). split; [ eassumption | reflexivity ].
     Qed.
     Theorem draw_plat_still : PlatformKeep.plat_still lp m -> PlatformKeep.plat_still lp m'.
     Proof.
