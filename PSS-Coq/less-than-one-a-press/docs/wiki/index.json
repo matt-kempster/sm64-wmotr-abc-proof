@@ -1037,6 +1037,21 @@
       "reset1510",
       "Pip",
       "Try the first stick with A up in the paired comparison. You still get both launches in all 352 examples. Keep watching through the box. With A up Mario misses it every time. With inherited A he gets the star in all 352."
+    ],
+    [
+      "w784",
+      "Pip",
+      "Follow the stomach slide from 6636. Let him drift left, then bring him back to the right wall on 6664. Count 21 touches in a row. Just before he bounces on 6685, his stored speed into the wall is 24.536, nearly twice the 12.567 along it."
+    ],
+    [
+      "w785",
+      "Kit",
+      "Looking up from the room at Y −4587, the left wall leads at −3906.934, a climb of 680.066. The right reaches −3940.996, a climb of 646.004. Both replays begin at the window and leave the star waiting. The upper limit for all controller histories and the exact maximum remain open."
+    ],
+    [
+      "w779",
+      "Jules",
+      "Which run would you keep if all you saw was the gain? The 10.585 recovery wins easily. It also finishes at −4098.738. Give me the smaller recovery on 779 that ends 36.669 units higher."
     ]
   ],
   "proofs": [
@@ -1284,6 +1299,7 @@
         "star",
         "firstvisit",
         "w784",
+        "w779",
         "w783",
         "w785",
         "returnstar"

@@ -185,6 +185,7 @@
         "rebound",
         "firstvisit",
         "w784",
+        "w779",
         "w783",
         "w785",
         "returnstar"
@@ -199,6 +200,10 @@
         [
           "West climb",
           "west-rhythm.md"
+        ],
+        [
+          "Compare both walls and the return across the road",
+          "cross779.md"
         ],
         [
           "East crossing",
@@ -571,7 +576,7 @@
       {
         "title": "Break the box and come back uphill",
         "done": "After breaking the box, Mario climbs 680.066 units on the west or 646.004 on the east with A held. Both returns get under the live star. The east rollout passes just 0.484 units from center horizontally. In separate tests, six supplied T11 flights and 675 supplied pillar approaches with inherited A collected.",
-        "limit": "The deck is 103 above the room. An ordinary roll adds 128 and ignores Z, leaving Mario 31 below direct contact. Under the checked support, speed and wall conditions, repeated climbing caps at 709.2005. The long flights in the higher travel allowance test need at least 799. Four supplied starts at 799 and 28 alternative returns from them all missed.",
+        "limit": "The deck is 103 above the room. An ordinary roll adds 128 and ignores Z, leaving Mario 31 below direct contact. Under the checked support, speed and wall conditions, repeated climbing caps at 709.0855. The long flights in the higher travel allowance test need at least 799. Four supplied starts at 799 and 28 alternative returns from them all missed.",
         "gap": "A rollout needs a higher takeoff in range. A fresh ground pound needs a suitable action at least 49 above the deck. Farther uphill, switching to freefall at 6569 would allow a grab and a charge on 982. The controller run stays grounded. No global climb ceiling has been proved.",
         "routes": [
           "finish-room"

@@ -30,9 +30,13 @@ if __name__=="__main__":
     g,mesh,roots=opening([6640,6670,6692])
     for t,label in ((6640,"steer784_charged"),(6640,"steer784_equal13"),
                     (6670,"steer784_highX"),(6692,"steer784_streak"),
-                    (6640,"turn784_charged_gain"),(6670,"turn784_highX_gain")):
+                    (6640,"turn784_charged_gain"),(6670,"turn784_highX_gain"),
+                    (6670,"cross779_lower"),(6670,"cross779_upper"),
+                    (6670,"cross779_early"),(6670,"cross779_lift"),
+                    (6670,"cross779_return"),(6670,"cross779_gain"),
+                    (6640,"cross779_touch")):
         check(g,mesh,roots[t],t,label,"butt slide")
     h,faces,roots=origin(history("belly"),[6636])
     for label in ("brush784_trim","brush784_pair","brush784_early",
-                  "turn784_trim_gain","turn784_least_gain"):
+                  "turn784_trim_gain","turn784_least_gain","cross779_belly"):
         check(h,faces,roots[6636],6636,label,"stomach slide")

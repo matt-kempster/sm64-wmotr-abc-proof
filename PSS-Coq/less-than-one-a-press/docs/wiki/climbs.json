@@ -26,6 +26,11 @@
     ],
     "links": [
       [
+        "w779",
+        "reachable",
+        "Steer into the right rail as Mario retreats. The reflection can take him across the road and back uphill."
+      ],
+      [
         "w783",
         "reachable",
         "Keep sliding uphill. On 6703 Mario is beside 783, one update before 1067."
@@ -89,7 +94,7 @@
     "need": "Start with Kieran’s opening and keep A held through the box break. On the first west line, turn slowly and jump kick on 4478. Alternate hits and misses on 779 and 772. From 6760, hit 785 every update and keep that rhythm on 1130.",
     "found": "Two controller runs reach floor 1406 with the star still waiting. One peaks on 7111, the other on 7099, both at Y −3906.934. That’s 680.066 above the room. We’d tried every stick from the old peak on 1408 and gone downhill each time. Changing the approach beat it by more than 119 units.",
     "gap": "Can we get off the road and catch 1133? The ledge test leaves just under three units of space above the road. The actual climb stays grounded. Even a grab would leave a trip to the charging rail on 1131.",
-    "talk": "I’d race the climbs to the first real grab. East wins on height, but the whole point of going back up is to get another shot at building speed. An earlier exit on the west side could do more for us than another inch on 1412.",
+    "talk": "I’d race the climbs to the first real grab. West has the extra height. East puts us right beside the rail where Mario can build speed. I’d trade those 34 units for a way to get his hands on it.",
     "refs": [
       "docs/climb-height.md",
       "instrumentation/fast-reset/west_climb.py",
@@ -121,6 +126,33 @@
         "reachable",
         "Ride down from the new peak and try both directions of rollout."
       ]
+    ]
+  },
+  {
+    "id": "w779",
+    "title": "The turn across the road at 779 and 772",
+    "author": "Scout",
+    "group": "finish",
+    "verdict": "reachable",
+    "intro": "I went looking for a higher hit on 779 and kept getting 772. It’s the same stretch of white railing. The game draws a diagonal across it and tests a point 60 units above Mario’s shoes. Climb far enough and you hit the other triangle.",
+    "need": "Keep A down after the rollout destroys the box. Climb the right side first. As Mario starts to slide back down, steer into 784. He can build sideways speed against it, bounce and shoot across the road.",
+    "found": "All four searches reached 779 at Y −4066.416. That’s 32.605 higher than the previous recovery run on this triangle. Mario turned and gained 4.537 from the bottom of the dip. A different line got him to 772 at −4047.042 moving uphill, with just 0.094 of height recovered. The left climb still wins by 140.108.",
+    "gap": "We need enough uphill motion to reach the bend again. The best straight climb still beats both crossings. Look for a way to arrive high and keep moving uphill after contact.",
+    "talk": "I’d zoom all the way in on that −4047 hit. Mario goes from Z −1639.966 to −1640.003. That’s enough for the game to look up the next strip of floor. His feet go up by less than a tenth.",
+    "refs": [
+      "docs/cross779.md",
+      "docs/wall784.md",
+      "instrumentation/fast-reset/cross779.py",
+      "instrumentation/fast-reset/cross779_lower.csv",
+      "instrumentation/fast-reset/cross779_upper.csv",
+      "instrumentation/fast-reset/cross779_early.csv",
+      "instrumentation/fast-reset/cross779_return.csv",
+      "instrumentation/fast-reset/cross779_gain.csv",
+      "instrumentation/fast-reset/verify784.py"
+    ],
+    "moves": ["slidewall", "east", "west"],
+    "links": [
+      ["w785", "open", "Carry the turn into the uphill bend before gravity takes over."]
     ]
   }
 ]

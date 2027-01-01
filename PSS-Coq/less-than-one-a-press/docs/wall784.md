@@ -89,7 +89,7 @@ The first row really does keep the full slow charge. The archived run reflects o
 
 The largest recovery in the table starts changing the faster route on 6711. It passes from 784 to 770 before the reflection, hits 779 and returns to 770. It drops 87.015 from the branch on 6710 before regaining 8.600. These finite trials leave longer returns, approaches with a different first contact and action changes open.
 
-**Next priority.** Test a higher crossing to 779, measuring the height at which Mario can already turn uphill. In particular, start with the faster line that reverses near Y −4057.060. Optimizing only the drop after the turning point favors trajectories that lost much more height earlier. The [climbing record and conditional ceiling](climb-barrier.md) are unchanged.
+**[Higher crossings](cross779.md).** The fast line at Y −4057.060 reached that height after contact with 772. The two triangles share a vertical wall. Separate controller histories improve the height of the 779 hit and the earlier turn beside 772. Both trail the [climbing record](climb-barrier.md).
 
 ## Reproduction
 

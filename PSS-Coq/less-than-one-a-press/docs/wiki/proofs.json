@@ -1492,7 +1492,7 @@
   {
     "author": "Tess",
     "title": "Can a longer climb pay for the flight home?",
-    "claim": "Give Mario as many retreats as he likes under the road model. The climb reaches at most 709.2005 units above the room. The long return flights in the generous travel test need a launch at least 799 up. The two ranges miss by 89.7995.",
+    "claim": "Give Mario as many retreats as he likes under the road model. The climb reaches at most 709.0855 units above the room. The long return flights in the generous travel test need a launch at least 799 up. The two ranges miss by 89.9145.",
     "scope": "HillRoute assumes bounds on speed, road support and the effects of walls and slope changes. ReturnHeight checks static surfaces on both maps. For example, a direct flight with one ordinary butt-slide rebound gets 150 units of extra travel once, plus 192 per update toward increasing Z. The limit counts wall pushes too.",
     "open": "Neither number is an unrestricted maximum or minimum. A rail grab, a different source of lift or a faster flight could leave these assumptions. Starting at 799 alone guarantees nothing. In four supplied returns from that height Mario rolled from the same low deck.",
     "spots": ["w785", "w783", "rollout", "returnstar"],
@@ -1506,5 +1506,14 @@
     "open": "An earlier turn, a different release or a later return could do better. The old peak on 1408 also resisted every next stick. The new approach passed it by changing inputs much earlier.",
     "spots": ["w785", "firstvisit"],
     "refs": ["docs/west-rhythm.md", "proofs/WestCrest.v", "proofs/WestRange.v", "instrumentation/fast-reset/west_rhythm.py"]
+  },
+  {
+    "author": "Jules",
+    "title": "How long can Mario keep pressing into 784?",
+    "claim": "The slow stomach slide survives 21 contacts. The stronger test asks for at least 24 speed east and at most 14 downhill along Z at the same time. For the checked last six updates, the calculator allows only two such updates. The second replay gets both.",
+    "scope": "BrushEntry, BrushSlow and Brush784 constrain the approach, the amount of turn and the duration of ordinary wall pressure. The two-update result also uses a separate calculation starting with X speed at most 1.33 times Z speed. The 65,536-stick test covers one more input from each recorded endpoint with A held.",
+    "open": "A different approach could change the initial ratio or the facing. Prolonging a charge would still leave the problem of turning that speed uphill.",
+    "spots": ["w784", "w779"],
+    "refs": ["docs/wall784.md", "proofs/BrushEntry.v", "proofs/BrushSlow.v", "proofs/Brush784.v", "instrumentation/fast-reset/steer784_bounds.py"]
   }
 ]
