@@ -954,6 +954,7 @@ proofs/WMotRRequiresA/Unwired/DrawHeap.v
 proofs/WMotRRequiresA/Unwired/DrawRoot.v
 proofs/WMotRRequiresA/Unwired/DrawStart.v
 proofs/WMotRRequiresA/Unwired/DrawPlace.v
+proofs/WMotRRequiresA/Unwired/DrawStay.v
 proofs/WMotRRequiresA/SinkSwap.v
 proofs/WMotRRequiresA/SinkPick.v
 proofs/WMotRRequiresA/SinkTurn.v
