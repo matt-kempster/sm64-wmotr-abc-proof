@@ -542,7 +542,7 @@
     "intro": "Mario reached the top of 1033 without a ground pound. He was within 0.04 units of the mark on the map. Look at his Z velocity before calling that a match.",
     "need": "On the upper bypass, change the approach after 524. Land on 1040 at +96.131 on 545. Stay on the rail through 1039, 1036 and 1023. The earlier ground-pound route is a separate comparison. It uses Z on 3715 after 1190 → 1037 → 1190 and lands here at rest.",
     "found": "With A held or up, the direct line reaches X 918.963, Z −5600.013 on 553 at +92.819. A second run launches at +101.031. That’s a real improvement over the ground pound, which spends all +272.949 and eventually carries Mario under the box.",
-    "gap": "The close pass has velocity (−65.238, −66.027). The comparison needs travel toward increasing Z. On another line Mario gets both signs for six airborne updates after 1025 but lands on 1482. All 36 finish attempts per A history missed. The assisted T11 replay lands on 1033 at +301.093 and launches again one update later. The 15-air-update shortcut through 1502 borrows speed from a slope too far west. From the launch group near yaw −9600, the calculator finds no first rebound that delivers Mario to a slide on 1506 or 1509 in time. Other launch groups remain open.",
+    "gap": "The close pass has velocity (−65.238, −66.027). The comparison needs travel toward increasing Z. On another line Mario gets both signs for six airborne updates after 1025 but lands on 1482. All 36 finish attempts per A history missed. The assisted T11 replay lands on 1033 at +301.093 and launches again one update later. The 15-air-update shortcut through 1502 borrows speed from a slope too far west. From the launch group near yaw −9600, the calculator finds no first rebound that delivers Mario to a slide on 1506 or 1509 in time. Using 1516 for the landing or the slide restores a bounce if Mario takes off again, but leaves at most 16 air updates at rail height. He needs at least 21 to turn and build speed. The last timing matches need a bounce on 1502. Only 1170 passes the height test, too far west to get back to the rail. Other launch groups remain open.",
     "talk": "I’d keep the ground pound as a control. Any test that treats an 8.097-unit pass on the map as a hit has to explain the remaining 114 units of height.",
     "refs": [
       "docs/t11-routes.md",
@@ -551,6 +551,8 @@
       "docs/rail-link.md",
       "docs/rail-edge-proof.md",
       "docs/rail-first.md",
+      "docs/rail1516.md",
+      "docs/rail1516-proof.md",
       "docs/rail-first-proof.md",
       "instrumentation/lower-t11/README.md",
       "instrumentation/fast-reset/approach1494.md",

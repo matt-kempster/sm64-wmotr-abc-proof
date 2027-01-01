@@ -435,6 +435,7 @@ void steer(const char *file){
     assert(total==235&&!wide);
 }
 }
+#ifndef RAIL1033_FIRST_LIBRARY
 int main(int argc,char **argv){
     if(argc==2&&string(argv[1])=="--directed"){first1033::directed();return 0;}
     if(argc==2){first1033::steer(argv[1]);return 0;}
@@ -449,3 +450,4 @@ int main(int argc,char **argv){
     first1033::go(argv[1],argv[2],out,all);
     return fclose(out)==0&&fclose(all)==0?0:4;
 }
+#endif

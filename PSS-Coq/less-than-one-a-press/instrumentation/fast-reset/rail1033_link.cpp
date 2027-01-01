@@ -67,6 +67,34 @@ template<class F> void selectFloor(Step p,F emit){
     }
 }
 long long wide=0;
+// On request, retain the dependence of each push on the input
+// coordinates. All walls in the same query see the same original point.
+// The first and last ids are sufficient only with at most two contacts.
+bool affineContacts=false;
+void intersectAffine(twin::Side &s,I x,I y,I z,int r){
+    if(s.count<1||s.count>2)return;
+    // Keep the old interval unchanged outside the rounding budget.
+    auto small=[](I v){return v.l>=-9000&&v.h<=9000;};
+    if(!small(x)||!small(y)||!small(z))return;
+    double a=1,b=0,c=0,d=0,e=0,f=1,g=0,h=0;
+    for(int j=0;j<s.count;j++){
+        auto &t=ts[j?s.w:s.u];
+        double u=t.x,v=t.y,w=t.z,p=t.o;
+        if(fabs(u)>1.001||fabs(v)>1.001||fabs(w)>1.001||fabs(p)>30000)return;
+        a-=u*u;b-=u*v;c-=u*w;d+=u*(r-p);
+        e-=w*u;g-=w*v;f-=w*w;h+=w*(r-p);
+    }
+    // Every term is evaluated in binary64 here. Pad the game projection
+    // by .125 per contact for binary32 products, sums and stored positions.
+    auto extremum=[](double k,I t){return k>=0?k*t.l:k*t.h;};
+    auto range=[&](double k,double l,double m,double p){
+        double lo=p+extremum(k,x)+extremum(l,y)+extremum(m,z);
+        double hi=p-extremum(-k,x)-extremum(-l,y)-extremum(-m,z);
+        return I(float(lo-.125*s.count),float(hi+.125*s.count));
+    };
+    s.x=clip(s.x,range(a,b,c,d));
+    s.z=clip(s.z,range(e,g,f,h));
+}
 template<class F> void wallPass(Step p,int up,int radius,F emit){
     crop(p);if(!valid(p))return;
     twin::Side hit[128];bool unchanged=false;
@@ -82,7 +110,11 @@ template<class F> void wallPass(Step p,int up,int radius,F emit){
             ++wide;Step b=p;walls(b,up,radius,false);emit(b);return;
         }
         unchanged|=free;
-        for(int k=0;k<n;k++)emit(Step{hit[k].x,p.y,hit[k].z});
+        for(int k=0;k<n;k++){
+            if(affineContacts)intersectAffine(hit[k],x,p.y+up,z,radius);
+            Step q{hit[k].x,p.y,hit[k].z};
+            if(valid(q))emit(q);
+        }
     }
     if(unchanged)emit(p);
 }

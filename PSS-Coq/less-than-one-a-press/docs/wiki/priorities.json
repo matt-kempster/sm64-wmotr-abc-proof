@@ -24,7 +24,7 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Check the early landing on 1516 and the longer second flight together. At 27 air updates, 614 of 649 measured examples use its slope. Can Mario keep the required direction after the first bounce and leave again before losing speed?",
+      "test": "Start the two-flight search from departure regions outside the group near yaw −9600. Include departures that the one-flight search set aside. Can an earlier turn move the renewed bounce east to floor 1502?",
       "reading": [
         [
           "JP tests",
@@ -61,6 +61,10 @@
         [
           "Where does the first bounce send Mario?",
           "rail-first.md"
+        ],
+        [
+          "The 1516 relaunch and the next bounce",
+          "rail1516.md"
         ]
       ]
     },
@@ -531,7 +535,7 @@
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "From the group near yaw −9600, Mario misses the intermediate slopes on 1506 and 1509. Later options on 1504 need a heading he cannot bring to that landing on the short schedule. The last 24 release boxes on 1505 miss the second bounce. The next untested times are 27 air updates to the recorded landing or 22 to the whole rail, plus one ground update.",
+        "gap": "The two-flight search from the group near yaw −9600 has no remaining matches. On 1516 Mario needs at least 21 air updates after takeoff to turn and build speed. He has at most 16 before falling too low. Later options require a bounce on 1502. Only 1170 leaves enough height and it is too far west. Other starting regions and movement patterns remain open.",
         "routes": [
           "two-resets",
           "last-turn",

@@ -1614,5 +1614,14 @@
     "open": "A lower start, a later arrival or another action changes the arithmetic. The wider study of wall contacts and alternative slopes uses the calculator. A controller route to the second reset remains open.",
     "spots": ["rail1033", "reset1510"],
     "refs": ["docs/rail-first.md", "docs/rail-first-proof.md", "proofs/RailSeven.v", "proofs/RailFirst.v", "instrumentation/fast-reset/rail1033_first.cpp"]
+  },
+  {
+    "author": "Tess",
+    "title": "Does 1516 give Mario his bounce back?",
+    "claim": "Count the contacts. On a fresh descent, Mario bounces off 1516. Come down with that bounce already spent and the game calls for a grounded slide instead. If he leaves the ground in that slide, the new airborne action starts with zero on the timer and an unused bounce.",
+    "scope": "Rocq checks those landing decisions, the slide’s vertical speed write and the final action change in both JP and US. The ground movement must reach that change with vertical speed still zero. Mario must keep the new bounce state until the next landing.",
+    "open": "The calculator gives the approach near yaw −9600 at most 16 air updates after leaving 1516. Even the easier 1033 target needs 21. The five-update gap depends on the starting region and the movement rules. The proof of the reset alone says nothing about getting there.",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/rail1516.md", "docs/rail1516-proof.md", "proofs/Rail1516.v", "instrumentation/fast-reset/rail1516.cpp"]
   }
 ]

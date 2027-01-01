@@ -2,7 +2,9 @@
 
 ## Joining on 1033
 
-**[The first bounce on the way to 1033](rail-first.md)** From the archived launch group near yaw −9600, neither 1506 nor 1509 works as the intermediate landing or the slope after wall pushes in the ordinary two-flight model. The calculator also removes the 87 earliest alternative rows. The next unchecked timings take 27 air updates for the measured landing and 22 for the whole rail, plus one ground update. The first examples mostly slide on 1516. No controller pickup follows from these bounds.
+**[Does the 1516 relaunch buy enough time?](rail1516.md)** The calculator now rules out the ordinary two-flight approach from the starting cuboid near yaw −9600. On 1516 Mario needs at least 21 airborne updates after takeoff for the wider rail target and 26 for the recorded landing. He runs out of height by 16. The remaining late timings require a rebound on 1502. Only 1170 passes the height test, and it leaves Mario too far west. Rocq checks how the game restores the bounce. Other launch cuboids and movement patterns remain open.
+
+**[The first bounce on the way to 1033](rail-first.md)** From the archived launch group near yaw −9600, neither 1506 nor 1509 works as the intermediate landing or the slope after wall pushes in the ordinary two-flight model. The calculator also removes the 87 earliest alternative rows. The follow-up above checks the remaining timings.
 
 The [full-rail search](rail-wide.md) excludes the archived one-bounce transfers at the recorded exit heading. [Six alternative action families](rail-actions.md) fall short even with a wider heading allowance. The route remains a research priority because a fresh takeoff can renew the bounce. No new supplied setups were used. The earlier climb records and other families are unchanged.
 

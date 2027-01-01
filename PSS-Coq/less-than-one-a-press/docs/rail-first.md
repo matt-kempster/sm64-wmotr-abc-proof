@@ -66,7 +66,9 @@ Then require the first flight to supply the direction. For all these rows there 
 
 This time test **every matching release** in each row. Of 268,373 measured and 82,674 wide row and release combinations, just 24 measured ones remain. They split evenly between two rows. Both land on slope 1505 on update 19 and need to bounce on 1502 either two or three air updates later. Neither row reaches that bounce even in the more generous second-flight test. Rechecking all 24 with floor selection on each quarter also gives zero. [See the 87 checks](../instrumentation/fast-reset/rail1033_first_later.csv). Counts of releases include repeats across rows.
 
-### Where to look now
+### What remained after the first check
+
+**Follow-up.** The [joint test of the relaunch and next rebound](rail1516.md) supersedes the counts of unchecked timings below. It closes the early landings on 1516 and 1514 for this launch group.
 
 After these exclusions **8,841 measured and 20,491 wide rows remain untested in the last comparison**. The first such timings are 27 and 22 air movements respectively, plus one ground movement. Those are conditional lower bounds. The earliest wide timing uses the +300.5 threshold. Neither time is a demonstrated flight.
 
