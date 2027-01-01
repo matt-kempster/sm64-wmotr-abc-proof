@@ -31,7 +31,7 @@ Definition G_WG : list ident := [game_init._gGfxPools; RGN._gMatStack; RGN._gMat
   $"gShadowAboveWaterOrLava"; $"gMarioOnIceOrCarpet"; $"sMarioOnFlyingCarpet"; $"sSurfaceTypeBelowShadow"; $"gNumCalls"; $"gNumFindFloorMisses";
   $"gFindFloorIncludeSurfaceIntangible"; $"sFloorGeo";
   (* the callbacks (DrawCb.C_WG) *)
-  $"gBodyStates"; $"sMarioAttackAnimCounter"; $"sFOVState"; $"sStatusFlags"; $"sFramesPaused"].
+  $"sSkyBoxInfo"; $"gBodyStates"; $"sMarioAttackAnimCounter"; $"sFOVState"; $"sStatusFlags"; $"sFramesPaused"].
 Definition G_FO : list (ident * ident * Z) := [
   (RGN._GraphNode, RGN._type, 0); (RGN._GraphNode, RGN._flags, 2); (RGN._GraphNode, RGN._next, 8); (RGN._GraphNode, RGN._parent, 12); (RGN._GraphNode, RGN._children, 16);
   (RGN._Object, RGN._header, 0); (RGN._ObjectNode, RGN._gfx, 0); (RGN._GraphNodeObject, RGN._node, 0); (RGN._GraphNodeObject, RGN._sharedChild, 20);

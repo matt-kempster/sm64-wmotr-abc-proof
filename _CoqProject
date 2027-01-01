@@ -914,6 +914,8 @@ proofs/WMotRRequiresA/Unwired/BitSat.v
 proofs/WMotRRequiresA/Unwired/DrawWalk.v
 proofs/WMotRRequiresA/Unwired/DrawCbWalk.v
 proofs/WMotRRequiresA/Unwired/DrawCb.v
+proofs/WMotRRequiresA/Unwired/DrawSky.v
+proofs/WMotRRequiresA/Unwired/DrawEnvfx.v
 proofs/WMotRRequiresA/Unwired/FirePf.v
 proofs/WMotRRequiresA/Unwired/FireCk.v
 proofs/WMotRRequiresA/Unwired/FireSound.v

@@ -8,7 +8,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require mario_misc camera level_geo envfx_snow screen_transition obj_behaviors_2 object_helpers behavior_actions math_util memory geo_misc ingame_menu game_init level_update libultra_guNormalize.
+From SM64.Generated Require mario_misc skybox save_file camera level_geo envfx_snow screen_transition obj_behaviors_2 object_helpers behavior_actions math_util memory geo_misc ingame_menu game_init level_update libultra_guNormalize.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs.WMotRRequiresA Require WpKit.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawCbWalk.
@@ -20,7 +20,7 @@ Set Default Timeout 60.
 Definition C_WP : list ident := [game_init._gGfxPools].
 Definition C_PG : list ident := [game_init._gDisplayListHead; game_init._gGfxPoolEnd].
 (* the globals the callbacks write, besides G_WG's gGfxPools *)
-Definition C_WG : list ident := [game_init._gGfxPools; MM._gBodyStates; MM._sMarioAttackAnimCounter; camera._sFOVState; camera._sStatusFlags; camera._sFramesPaused].
+Definition C_WG : list ident := [game_init._gGfxPools; skybox._sSkyBoxInfo; MM._gBodyStates; MM._sMarioAttackAnimCounter; camera._sFOVState; camera._sStatusFlags; camera._sFramesPaused].
 Definition C_FO : list (ident * ident * Z) := [
   (MM._GraphNode, MM._type, 0); (MM._GraphNode, MM._flags, 2); (MM._GraphNode, MM._next, 8); (MM._GraphNode, MM._parent, 12);
   (MM._FnGraphNode, MM._node, 0);
@@ -181,6 +181,50 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma ALL_lk : forallb (fun c => forallb (fun l => match snd l with CP _ 0 => match snd (fst l) with Mint32 => true | _ => false end | CI _ => true | _ => false end) (b_LK c)) ALL = true.
 Proof. vm_compute. reflexivity. Qed.
 
+Lemma ALL_nc : forallb (fun c => forallb (fun p => negb (snd p =? 0)) (b_W c)) ALL = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma ALL_nc' : forall c j d, In c ALL -> ~ In (j, d, 0) (b_W c).
+Proof. intros c j d I X. pose proof ALL_nc as A. rewrite forallb_forall in A. specialize (A _ I). cbv beta in A. rewrite forallb_forall in A. discriminate (A _ X). Qed.
+
+(* from the callback's own relation to the scene walk's *)
+Theorem rel_graph : forall lp WG m0 SR JZ ND Sw J m m', incl C_WG WG ->
+  (forall b i, Lk m0 ND b i \/ Hd m0 ND b i \/ Th m0 ND b i -> Mem.valid_block m0 b /\ ~ HB lp WG m0 b /\ ~ PB lp C_PG b) ->
+  (Mem.unchanged_on (fun b i => R lp WG C_PG m0 b i /\ ~ Sw b i) m m' -> JZ m -> JZ m') ->
+  (forall b i, Sw b i -> SR b i /\ ~ Lk m0 ND b i /\ ~ Th m0 ND b i) ->
+  (forall b i, Sw b i -> ~ Hd m0 ND b i) \/ HD m0 ND m' ->
+  Inv lp C_WP C_PG [] m0 (JX m0 JZ ND) m -> Rel lp C_WP C_WG C_PG [] m Sw J m m' -> RG lp C_WP WG C_PG m0 SR JZ ND m m'.
+Proof.
+    intros lp WG m0 SR JZ ND Sw J0 m m' Ig Hl Hz Cw Ch I (I' & U).
+    pose proof (i_nb _ _ _ _ _ _ _ I) as Nb. destruct (i_jx _ _ _ _ _ _ _ I) as (L & D & J).
+    assert (V : forall b, Mem.valid_block m0 b -> Mem.valid_block m b) by (intros b0; unfold Mem.valid_block; intros V; exact (Plt_Ple_trans _ _ _ V Nb)).
+    (* the cells kept, in the drawing's own terms *)
+    assert (U0 : Mem.unchanged_on (fun b i => Mem.valid_block m0 b /\ ~ HB lp WG m0 b /\ ~ PB lp C_PG b /\ ~ Sw b i) m m').
+    { eapply Mem.unchanged_on_implies; [ exact U | ]. intros b0 i (A & B & C & W0) _. split; [ exact (V _ A) | split; [ split; [ | exact C ] | exact W0 ] ].
+      intros [ (g & G & S0) | N ]; [ apply B; left; exists g; split; [ exact (Ig _ G) | exact S0 ] | exact (N (V _ A)) ]. }
+    pose proof (Mem.unchanged_on_nextblock _ _ _ U0) as Nb'.
+    assert (Ld : forall ch b0 z0, (forall i, z0 <= i < z0 + size_chunk ch -> (Lk m0 ND b0 i \/ Hd m0 ND b0 i \/ Th m0 ND b0 i) /\ ~ Sw b0 i) -> Mem.load ch m' b0 z0 = Mem.load ch m b0 z0).
+    { intros ch b0 z0 H. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U0).
+      - destruct (H z0) as (X & _); [ pose proof (size_chunk_pos ch); lia | ]. exact (V _ (proj1 (Hl _ _ X))).
+      - intros i Hi. destruct (H i Hi) as (X & Y). destruct (Hl _ _ X) as (A & B & C). auto. }
+    split; [ split; [ constructor | ] | ].
+    - exact (Ple_trans _ _ _ Nb Nb').
+    - exact (i_pg _ _ _ _ _ _ _ I').
+    - intros g b0 w [].
+    - split; [ | split ].
+      + apply (Mem.unchanged_on_trans _ _ _ _ L). eapply Mem.unchanged_on_implies; [ exact U0 | ]. intros b0 i K _.
+        destruct (Hl b0 i (or_introl K)) as (A & B & C). repeat split; try assumption. intros X. exact (proj1 (proj2 (Cw _ _ X)) K).
+      + destruct Ch as [ Ch | Ch ]; [ | exact Ch ]. destruct D as (D1 & D2).
+        assert (K : forall ch b0 z0, (forall i, z0 <= i < z0 + size_chunk ch -> Hd m0 ND b0 i) -> Mem.load ch m' b0 z0 = Mem.load ch m b0 z0).
+        { intros ch b0 z0 X. apply Ld. intros i Hi. split; [ right; left; exact (X i Hi) | intros Y; exact (Ch _ _ Y (X i Hi)) ]. }
+        split.
+        * intros b0 o w N T L0. rewrite K in L0; [ exact (D1 b0 o w N T L0) | ]. intros i Hi. exists o. split; [ exact N | left; split; [ exact T | exact Hi ] ].
+        * intros b0 o y i N Z T L0. rewrite K in L0; [ exact (D2 b0 o y i N Z T L0) | ]. intros q Hq. exists o. split; [ exact N | right; split; [ exists y; split; assumption | exact Hq ] ].
+      + refine (Hz _ J). eapply Mem.unchanged_on_implies; [ exact U0 | ]. intros b0 i ((A & B) & C) _.
+        destruct (plt b0 (Mem.nextblock m0)) as [ Vb | N ]; [ | destruct (A (or_intror N)) ]. split; [ exact Vb | split; [ exact A | split; [ exact B | exact C ] ] ].
+    - eapply Mem.unchanged_on_implies; [ exact U0 | ]. intros b0 i (A & (B & C) & S0) _. repeat split; try assumption. intros X. exact (S0 (proj1 (Cw _ _ X))).
+    - intros b0 o N T. left. apply Ld. intros i Hi. assert (X : Th m0 ND b0 i) by (exists o; auto). split; [ right; right; exact X | intros Y; exact (proj2 (proj2 (Cw _ _ Y)) X) ].
+Qed.
+
 Section CALL.
   Variable lp : Clight.program.
   Notation ge := (lp_ge lp).
@@ -212,14 +256,14 @@ Section CALL.
     (forall g b, In g C_PG -> Genv.find_symbol ge g = Some b -> exists v, Mem.load Mint32 m b 0 = Some v /\ SPv lp C_WP v) ->
     Cells m nb no -> Genv.find_symbol ge (b_id c) = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
     eval_funcall function_entry2 ge m fd [Vint z; Vptr nb no; mt] t m' v ->
-    Rel lp C_WP C_WG C_PG [] m (Wc (b_W c) (reach m nb no)) (JL lp (b_LK c) m (reach m nb no)) m m'.
+    Rel lp C_WP C_WG C_PG [] m (Wc (b_W c) (reach m nb no)) (JL lp C_WG (b_LK c) (b_W c) m (reach m nb no)) m m'.
   Proof.
     intros m nb no mt t m' v b fd z r T0 Tc Cl Hg Hp HC Sy Fd E.
     pose proof ALL_ok as A1. pose proof SP_ok as A2. pose proof ALL_lk as A3. rewrite forallb_forall in A1, A2, A3. specialize (A1 _ Hc). specialize (A2 _ Hc). specialize (A3 _ Hc). cbv beta in A2, A3.
     rewrite forallb_forall in A2, A3.
     destruct (Hres (b_id c) r) as (b' & S' & F'); [ rewrite Tc; left; reflexivity | ]. rewrite Sy in S'. injection S' as <-. rewrite Fd in F'. injection F' as ->.
-    assert (HJ : JL lp (b_LK c) m (reach m nb no) m) by (split; [ apply Ple_refl | reflexivity ]).
-    refine (proj1 (proj2 (walk_ok lp C_WP C_WG C_PG C_FO C_UO (b_LK c) (b_GB c) (b_W c) (b_SP c) (b_T c) m (reach m nb no) Hg eq_refl eq_refl _ Huo A1 Hres _ _ (k_ld _ _ _ HC) (k_w _ _ _ HC) _) _ _ _ _ _ _ E (c_rs r) _ _)).
+    assert (HJ : JL lp C_WG (b_LK c) (b_W c) m (reach m nb no) m) by (split; [ split; [ apply Ple_refl | reflexivity ] | intros j d b0 o v0 X; destruct (ALL_nc' _ _ _ Hc X) ]).
+    refine (proj1 (proj2 (walk_ok lp C_WP C_WG C_PG C_FO C_UO (b_LK c) (b_GB c) (b_W c) (b_SP c) (b_T c) m (reach m nb no) Hg eq_refl eq_refl _ Huo A1 Hres _ _ (k_ld _ _ _ HC) (k_w _ _ _ HC) _ (fun j d b0 o X _ => match ALL_nc' _ _ _ Hc X with end)) _ _ _ _ _ _ E (c_rs r) _ _)).
     - intros S f d0 co d bf I C D. pose proof C_FO_ok as K. rewrite forallb_forall in K. specialize (K _ I). apply existsb_exists in K as (ce & Ic & K). cbn [fst snd] in K.
       pose proof (WpKit.fo1_lift _ _ _ _ _ _ K (fun id co => Hcs ce id co Ic) C) as X. rewrite X in D. injection D as <- <-. split; reflexivity.
     - (* the contracts *)
@@ -228,14 +272,14 @@ Section CALL.
       + apply existsb_exists in X as ((q, vr) & Iq & X). cbn [fst snd] in X. apply andb_prop in X as (X & X3). apply andb_prop in X as (X1 & X2). apply Pos.eqb_eq in X1. subst q. apply ccl_eqb_ok in X2. subst k.
         split; [ | exact Logic.I ]. destruct (Hvec _ _ Iq) as (b2 & S2 & F2). rewrite S1 in S2. injection S2 as <-. rewrite F1 in F2. injection F2 as ->.
         destruct cs as [ | k cs ]; [ discriminate X3 | ]. inv V1. pose proof (vec_row _ _ Iq _ _ _ _ _ _ _ E1) as U.
-        eapply rel_unch; [ exact Hg | reflexivity | exact (k_ld _ _ _ HC) | exact (k_w _ _ _ HC) | exact I1 | ].
+        eapply rel_unch; [ exact Hg | reflexivity | exact (k_ld _ _ _ HC) | exact (k_w _ _ _ HC) | exact (fun j d => ALL_nc' _ j d Hc) | exact I1 | ].
         eapply Mem.unchanged_on_implies; [ exact U | ]. intros b2 i (Vb & Nh & Nw) _. split; [ exact Vb | ]. intros (o & q & -> & Hq & Hi).
         destruct k as [ | | j d | ]; try discriminate X3; [ match goal with Y : vcl _ _ _ _ KGood _ |- _ => exact (Nh (Y _ _ eq_refl)) end | ].
         match goal with Y : vcl _ _ _ _ (CP j d) _ |- _ => destruct (Y _ _ eq_refl) as (o1 & B & ->) end. apply Nw.
         unfold plus in Hi. rewrite Ptrofs.add_assoc in Hi.
         assert (Z2 : Ptrofs.add (Ptrofs.repr d) (Ptrofs.repr (v_s1 vr * q)) = Ptrofs.repr (d + v_s1 vr * q)).
         { rewrite Ptrofs.add_unsigned. apply Ptrofs.eqm_samerepr. apply Ptrofs.eqm_sym, Ptrofs.eqm_add; apply Ptrofs.eqm_unsigned_repr. }
-        rewrite Z2 in Hi. exists j, (d + v_s1 vr * q), (v_s1 vr), o1. split; [ | split; [ exact B | exact Hi ] ].
+        rewrite Z2 in Hi. assert (Sz : v_s1 vr =? 0 = false) by (destruct Iq as [ X | [ X | [ X | [] ] ] ]; injection X as <- <-; reflexivity). exists j, (d + v_s1 vr * q), (v_s1 vr), o1. rewrite Sz. split; [ | split; [ exact B | exact Hi ] ].
         rewrite forallb_forall in X3. apply in_W_ok, X3. unfold c3. destruct Hq as [ -> | [ -> | -> ] ]; [ left; f_equal; f_equal; lia | right; left; f_equal; f_equal; lia | right; right; left; f_equal; f_equal; lia ].
     - (* the loads *)
       intros s ch k b1 o1 w I Sr L. specialize (A3 _ I). cbn [fst snd] in A3. destruct k as [ | | j d | y ]; try discriminate A3; [ | exact (k_int _ _ _ HC _ _ _ _ _ _ I Sr L) ].
@@ -262,34 +306,7 @@ Section CALL.
     eval_funcall function_entry2 ge m fd [Vint z; Vptr nb no; mt] t m' v -> RG lp C_WP WG C_PG m0 SR JZ ND m m'.
   Proof.
     intros WG m0 SR JZ ND m nb no mt t m' v b fd z r T0 Tc Cl Ig Hg Hl Hz HC Cw Ch Sy Fd I E.
-    pose proof (i_nb _ _ _ _ _ _ _ I) as Nb. destruct (i_jx _ _ _ _ _ _ _ I) as (L & D & J).
-    assert (V : forall b, Mem.valid_block m0 b -> Mem.valid_block m b) by (intros b0; unfold Mem.valid_block; intros V; exact (Plt_Ple_trans _ _ _ V Nb)).
-    destruct (cb_call _ _ _ _ _ _ _ _ _ _ _ _ Tc Cl (fun g b0 S0 => V _ (Hg g b0 S0)) (i_pg _ _ _ _ _ _ _ I) HC Sy Fd E) as (I' & U).
-    (* the cells kept, in the drawing's own terms *)
-    assert (U0 : Mem.unchanged_on (fun b i => Mem.valid_block m0 b /\ ~ HB lp WG m0 b /\ ~ PB lp C_PG b /\ ~ Wc (b_W c) (reach m nb no) b i) m m').
-    { eapply Mem.unchanged_on_implies; [ exact U | ]. intros b0 i (A & B & C & W0) _. split; [ exact (V _ A) | split; [ split; [ | exact C ] | exact W0 ] ].
-      intros [ (g & G & S0) | N ]; [ apply B; left; exists g; split; [ exact (Ig _ G) | exact S0 ] | exact (N (V _ A)) ]. }
-    pose proof (Mem.unchanged_on_nextblock _ _ _ U0) as Nb'.
-    assert (Ld : forall ch b0 z0, (forall i, z0 <= i < z0 + size_chunk ch -> (Lk m0 ND b0 i \/ Hd m0 ND b0 i \/ Th m0 ND b0 i) /\ ~ Wc (b_W c) (reach m nb no) b0 i) -> Mem.load ch m' b0 z0 = Mem.load ch m b0 z0).
-    { intros ch b0 z0 H. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U0).
-      - destruct (H z0) as (X & _); [ pose proof (size_chunk_pos ch); lia | ]. exact (V _ (proj1 (Hl _ _ X))).
-      - intros i Hi. destruct (H i Hi) as (X & Y). destruct (Hl _ _ X) as (A & B & C). auto. }
-    split; [ split; [ constructor | ] | ].
-    - exact (Ple_trans _ _ _ Nb Nb').
-    - exact (i_pg _ _ _ _ _ _ _ I').
-    - intros g b0 w [].
-    - split; [ | split ].
-      + apply (Mem.unchanged_on_trans _ _ _ _ L). eapply Mem.unchanged_on_implies; [ exact U0 | ]. intros b0 i K _.
-        destruct (Hl b0 i (or_introl K)) as (A & B & C). repeat split; try assumption. intros X. exact (proj1 (proj2 (Cw _ _ X)) K).
-      + destruct Ch as [ Ch | Ch ]; [ | exact Ch ]. destruct D as (D1 & D2).
-        assert (K : forall ch b0 z0, (forall i, z0 <= i < z0 + size_chunk ch -> Hd m0 ND b0 i) -> Mem.load ch m' b0 z0 = Mem.load ch m b0 z0).
-        { intros ch b0 z0 X. apply Ld. intros i Hi. split; [ right; left; exact (X i Hi) | intros Y; exact (Ch _ _ Y (X i Hi)) ]. }
-        split.
-        * intros b0 o w N T L0. rewrite K in L0; [ exact (D1 b0 o w N T L0) | ]. intros i Hi. exists o. split; [ exact N | left; split; [ exact T | exact Hi ] ].
-        * intros b0 o y i N Z T L0. rewrite K in L0; [ exact (D2 b0 o y i N Z T L0) | ]. intros q Hq. exists o. split; [ exact N | right; split; [ exists y; split; assumption | exact Hq ] ].
-      + refine (Hz _ J). eapply Mem.unchanged_on_implies; [ exact U0 | ]. intros b0 i ((A & B) & C) _.
-        destruct (plt b0 (Mem.nextblock m0)) as [ Vb | N ]; [ | destruct (A (or_intror N)) ]. split; [ exact Vb | split; [ exact A | split; [ exact B | exact C ] ] ].
-    - eapply Mem.unchanged_on_implies; [ exact U0 | ]. intros b0 i (A & (B & C) & S0) _. repeat split; try assumption. intros X. exact (S0 (proj1 (Cw _ _ X))).
-    - intros b0 o N T. left. apply Ld. intros i Hi. assert (X : Th m0 ND b0 i) by (exists o; auto). split; [ right; right; exact X | intros Y; exact (proj2 (proj2 (Cw _ _ Y)) X) ].
+    assert (V : forall b, Mem.valid_block m0 b -> Mem.valid_block m b) by (intros b0; unfold Mem.valid_block; intros V; exact (Plt_Ple_trans _ _ _ V (i_nb _ _ _ _ _ _ _ I))).
+    refine (rel_graph lp WG m0 SR JZ ND _ _ _ _ Ig Hl Hz Cw Ch I (cb_call _ _ _ _ _ _ _ _ _ _ _ _ Tc Cl (fun g b0 S0 => V _ (Hg g b0 S0)) (i_pg _ _ _ _ _ _ _ I) HC Sy Fd E)).
   Qed.
 End CALL.
