@@ -306,7 +306,7 @@ Section RUN.
         assert (L : exists bf', eval_lvalue ge e le m a bl ofs bf').
         { match goal with X : eval_expr _ _ _ _ a _ |- _ => inv X; cbn [npath] in Na; try discriminate Na end.
           match goal with D : deref_loc _ _ _ _ _ _ |- _ => rewrite Ta in D; inv D; try discriminate end.
-          all: eexists; eassumption. }
+          1: eexists; eassumption. match goal with X : load_bitfield _ _ _ _ _ _ _ _ |- _ => inv X end. }
         destruct L as (bf' & L). destruct (IHa _ _ _ _ _ eq_refl L) as (_ & o & Lo & ->). exists o. split; [ exact Lo | ].
         rewrite Ptrofs.add_assoc. f_equal. unfold Ptrofs.add. apply Ptrofs.eqm_samerepr. apply Ptrofs.eqm_sym.
         apply Ptrofs.eqm_add; apply Ptrofs.eqm_unsigned_repr.
@@ -394,8 +394,8 @@ Section RUN.
       match goal with X : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ] end.
       match goal with X : le ! t = Some ?u |- _ => assert (u = w) by congruence; subst u end.
       match goal with X : sem_binary_operation _ _ _ _ _ _ _ = Some _ |- _ => rename X into Op end.
-      destruct W as [ -> | (i & -> & T) ]; cbn in Op; [ discriminate Op | ].
-      unfold sem_cmp in Op. cbn in Op. injection Op as <-. exists b, o. split; [ exact Lx | split; [ exact N | ] ].
+      destruct W as [ -> | (i & -> & T) ]; [ cbn in Op; discriminate Op | ].
+      change (Some (Val.of_bool (Int.eq i z)) = Some v) in Op. injection Op as <-. exists b, o. split; [ exact Lx | split; [ exact N | ] ].
       destruct (Int.eq i z) eqn:Q; [ apply Int.same_if_eq in Q; subst z; exact T | ].
       exfalso. cbn [typeof] in B. destruct ty as [ | [] [] ? | | [] ? | | | | | ]; vm_compute in B; congruence.
     Qed.
@@ -409,12 +409,12 @@ Section RUN.
     { revert H. induction ls as [ | c s r IH ]; intros H; [ exists None; split; [ reflexivity | left; reflexivity ] | ].
       destruct c as [ c | ]; cbn [swchk] in H; apply andb_prop in H as (H & H3); [ exact (IH H3) | ].
       apply andb_prop in H as (H1 & H2). exists None. split; [ | left; reflexivity ].
-      cbn [select_switch_default seq_of_labeled_statement chk]. rewrite H1, H2. reflexivity. }
+      apply andb_true_intro; split; [ exact H1 | apply orb_true_intro; left; exact H2 ]. }
     assert (C : forall ls', select_switch_case n ls = Some ls' -> chk WG FO GT LF lv fl nd None (Some (x, n)) (seq_of_labeled_statement ls') = true).
     { clear D. revert H. induction ls as [ | c s r IH ]; intros H ls' E; [ discriminate E | ]. cbn [select_switch_case] in E.
       destruct c as [ c | ]; cbn [swchk] in H; apply andb_prop in H as (H & H3); [ | exact (IH H3 _ E) ].
       destruct (zeq c n) as [ -> | _ ]; [ | exact (IH H3 _ E) ]. injection E as <-. apply andb_prop in H as (H1 & H2).
-      cbn [seq_of_labeled_statement chk]. rewrite H1, H2. reflexivity. }
+      apply andb_true_intro; split; [ exact H1 | apply orb_true_intro; left; exact H2 ]. }
     destruct (select_switch_case n ls) as [ ls' | ]; [ exists (Some (x, n)); split; [ exact (C _ eq_refl) | right; reflexivity ] | exact D ].
   Qed.
 
@@ -452,8 +452,8 @@ Section RUN.
     - intros e le m lv fl nd tf ts HE P N F S C I. split; [ exact (rg_refl _ I) | split; assumption ].
     - (* assign *)
       intros e le m a1 a2 loc ofs bf v2 v m' El Er Ca As lv fl nd tf ts HE P N F S C I. cbn [chk] in C. split; [ | split; assumption ].
-      apply orb_true_iff in C as [ C | C ]; [ | exact (thr_ok _ _ _ _ _ I _ _ _ _ _ _ _ _ _ S C El Er Ca As) ].
-      apply (rg_hb _ _ I). pose proof (glvG _ _ _ _ _ HE P _ _ _ _ C El) as HL.
+      apply orb_true_iff in C as [ C | C ]; [ | eapply thr_ok; eassumption ].
+      apply (rg_hb _ _ I). assert (HL : HBx loc) by (eapply glvG; eassumption).
       eapply Mem.unchanged_on_implies; [ eapply assign_off; exact As | ]. intros b z Nb _ ->. exact (Nb HL).
     - (* set *)
       intros e le m id a v Ev lv fl nd tf ts HE P N F S C I. cbn [chk] in C. split; [ exact (rg_refl _ I) | ].
@@ -483,36 +483,37 @@ Section RUN.
     - (* builtin *) intros. discriminate.
     - (* seq *)
       intros e le m s1 s2 t1 le1 m1 t2 le2 m2 out E1 IH1 _ IH2 lv fl nd tf ts HE P N F S C I. cbn [chk] in C. apply andb_prop in C as (C1 & C2).
-      destruct (IH1 _ _ _ _ _ HE P N Logic.I S C1 I) as (R1 & P1 & N1).
+      destruct (IH1 _ _ _ None _ HE P N Logic.I S C1 I) as (R1 & P1 & N1).
       apply orb_true_iff in C2 as [ B | C2 ].
-      { exfalso. destruct s1; try discriminate B. destruct s1_2; try discriminate B. inv E1. match goal with X : exec_stmt _ _ _ _ _ Sbreak _ _ _ _ |- _ => inv X end. }
+      { exfalso. destruct s1; try discriminate B. destruct s1_2; try discriminate B. inv E1; [ match goal with X : exec_stmt _ _ _ _ _ Sbreak _ _ _ _ |- _ => inv X end | congruence ]. }
       assert (F1 : PF (after FO nd s1) le1).
       { destruct s1; try exact Logic.I. cbn [after]. destruct (tagx FO nd e0) as [ x | ] eqn:Tx; [ | exact Logic.I ].
         destruct (Pos.eqb_spec i x) as [ -> | Nx ]; [ exact Logic.I | ]. inv E1.
         match goal with X : eval_expr _ _ _ _ e0 _ |- _ => destruct (tagx_ok _ _ _ _ N I _ _ _ Tx X) as (b & o & Lx & Nd & W) end.
         exists b, o, v. rewrite PTree.gso by congruence. rewrite PTree.gss. auto. }
-      destruct (IH2 _ _ _ _ _ HE P1 N1 F1 Logic.I C2 (rg_inv _ _ R1)) as (R2 & P2 & N2). split; [ exact (rg_trans _ _ _ R1 R2) | split; assumption ].
+      destruct (IH2 _ _ _ _ None HE P1 N1 F1 Logic.I C2 (rg_inv _ _ R1)) as (R2 & P2 & N2). split; [ exact (rg_trans _ _ _ R1 R2) | split; assumption ].
     - (* seq, stopped *)
       intros e le m s1 s2 t1 le1 m1 out _ IH1 _ lv fl nd tf ts HE P N F S C I. cbn [chk] in C. apply andb_prop in C as (C1 & _).
-      exact (IH1 _ _ _ _ _ HE P N Logic.I S C1 I).
+      exact (IH1 _ _ _ None _ HE P N Logic.I S C1 I).
     - (* if *)
       intros e le m a s1 s2 v1 b t le' m' out Ev B _ IH lv fl nd tf ts HE P N F S C I. cbn [chk] in C. apply andb_prop in C as (C1 & C2).
-      destruct b; [ | exact (IH _ _ _ _ _ HE P N Logic.I Logic.I C2 I) ].
-      exact (IH _ _ _ _ _ HE P N Logic.I (eqc_ok _ _ _ _ _ _ _ _ F eq_refl Ev B eq_refl) C1 I).
+      destruct b; [ | exact (IH _ _ _ None None HE P N Logic.I Logic.I C2 I) ].
+      assert (S1 : PS (eqc a tf) le) by (eapply eqc_ok; [ exact F | reflexivity | exact Ev | exact B | reflexivity ]).
+      exact (IH _ _ _ None _ HE P N Logic.I S1 C1 I).
     - intros e le m lv fl nd tf ts HE P N F S C I. split; [ exact (rg_refl _ I) | split; assumption ].
     - (* return a *) intros. discriminate.
     - intros e le m lv fl nd tf ts HE P N F S C I. split; [ exact (rg_refl _ I) | split; assumption ].
     - intros e le m lv fl nd tf ts HE P N F S C I. split; [ exact (rg_refl _ I) | split; assumption ].
     - (* loop, stopped in 1 *)
       intros e le m s1 s2 t le' m' out' out _ IH1 _ lv fl nd tf ts HE P N F S C I. cbn [chk] in C. apply andb_prop in C as (C1 & _).
-      exact (IH1 _ _ _ _ _ HE P N Logic.I Logic.I C1 I).
+      exact (IH1 _ _ _ None None HE P N Logic.I Logic.I C1 I).
     - (* loop, stopped in 2 *)
       intros e le m s1 s2 t1 le1 m1 out1 t2 le2 m2 out2 out _ IH1 _ _ IH2 _ lv fl nd tf ts HE P N F S C I. cbn [chk] in C. apply andb_prop in C as (C1 & C2).
-      destruct (IH1 _ _ _ _ _ HE P N Logic.I Logic.I C1 I) as (R1 & P1 & N1). destruct (IH2 _ _ _ _ _ HE P1 N1 Logic.I Logic.I C2 (rg_inv _ _ R1)) as (R2 & P2 & N2).
+      destruct (IH1 _ _ _ None None HE P N Logic.I Logic.I C1 I) as (R1 & P1 & N1). destruct (IH2 _ _ _ None None HE P1 N1 Logic.I Logic.I C2 (rg_inv _ _ R1)) as (R2 & P2 & N2).
       split; [ exact (rg_trans _ _ _ R1 R2) | split; assumption ].
     - (* loop again *)
       intros e le m s1 s2 t1 le1 m1 out1 t2 le2 m2 t3 le3 m3 out _ IH1 _ _ IH2 _ IH3 lv fl nd tf ts HE P N F S C I. pose proof C as C0. cbn [chk] in C. apply andb_prop in C as (C1 & C2).
-      destruct (IH1 _ _ _ _ _ HE P N Logic.I Logic.I C1 I) as (R1 & P1 & N1). destruct (IH2 _ _ _ _ _ HE P1 N1 Logic.I Logic.I C2 (rg_inv _ _ R1)) as (R2 & P2 & N2).
+      destruct (IH1 _ _ _ None None HE P N Logic.I Logic.I C1 I) as (R1 & P1 & N1). destruct (IH2 _ _ _ None None HE P1 N1 Logic.I Logic.I C2 (rg_inv _ _ R1)) as (R2 & P2 & N2).
       destruct (IH3 _ _ _ None None HE P2 N2 Logic.I Logic.I C0 (rg_inv _ _ R2)) as (R3 & P3 & N3).
       split; [ exact (rg_trans _ _ _ R1 (rg_trans _ _ _ R2 R3)) | split; assumption ].
     - (* switch *)
@@ -530,7 +531,7 @@ Section RUN.
       pose proof Htab as Ht. unfold g_chk in Ht. rewrite forallb_forall in Ht. specialize (Ht _ It). cbn [snd] in Ht.
       destruct (entryG _ _ _ _ _ _ Ht I Nv En) as (HE & P & N & R1).
       unfold grow_chk in Ht. destruct (fn_params (g_f r)) as [ | (p, pt) [ | ] ]; try discriminate Ht. apply andb_prop in Ht as (_ & C).
-      destruct (IH _ _ _ _ _ HE P N Logic.I Logic.I C (rg_inv _ _ R1)) as (R2 & _ & _).
+      destruct (IH _ _ _ None None HE P N Logic.I Logic.I C (rg_inv _ _ R1)) as (R2 & _ & _).
       apply (rg_trans _ _ _ (rg_trans _ _ _ R1 R2)). apply (rg_hb _ _ (rg_inv _ _ R2)).
       apply (PollFlank.free_env_unch ge e m2 _ _ Fr). intros x b ty Hx z Nb. exact (Nb (proj1 HE x b ty Hx)).
     - (* external *) intros m ef ta tr cc vs t v m' _ id r _ Fd. discriminate Fd.
