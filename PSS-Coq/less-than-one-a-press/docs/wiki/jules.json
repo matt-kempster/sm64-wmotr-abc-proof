@@ -542,7 +542,7 @@
     "intro": "Mario reached the top of 1033 without a ground pound. He was within 0.04 units of the mark on the map. Look at his Z velocity before calling that a match.",
     "need": "On the upper bypass, change the approach after 524. Land on 1040 at +96.131 on 545. Stay on the rail through 1039, 1036 and 1023. The earlier ground-pound route is a separate comparison. It uses Z on 3715 after 1190 → 1037 → 1190 and lands here at rest.",
     "found": "With A held or up, the direct line reaches X 918.963, Z −5600.013 on 553 at +92.819. A second run launches at +101.031. That’s a real improvement over the ground pound, which spends all +272.949 and eventually carries Mario under the box.",
-    "gap": "I’d compare the two lines at the landing. The controller pass travels toward decreasing Z. The new calculation wants increasing Z and +294.300 speed at yaw −13863. From there the slide leaves 1033 at +295.248, and a bounce on 1585 leads to the low pickup region. Groups 33 and 35 on 1509 fall short even if we grant the whole rail for that landing. The times come from the calculator. Rocq bounds how much speed Mario can keep in the turn.",
+    "gap": "Check which way Z moves. On the controller pass it decreases. The calculator wants it increasing, with +290 speed and yaw −13863 at X 680.341, Z −5775.426. One slide later Mario leaves at +290.951. Two fixed steering sequences each work for the entire +290 to +292 band in the calculator, assuming the recorded camera angles. The five ways in from 1509 all rely on a push from 1042 that knocks him out of the slide.",
     "talk": "I’d keep the ground pound as a control. Any test that treats an 8.097-unit pass on the map as a hit has to explain the remaining 114 units of height.",
     "refs": [
       "docs/t11-routes.md",
@@ -556,6 +556,7 @@
       "docs/rail-remote.md",
       "docs/rail-drop.md",
       "docs/t11-low-flight.md",
+      "docs/t11-middle.md",
       "docs/rail1516-proof.md",
       "docs/rail-first-proof.md",
       "instrumentation/lower-t11/README.md",

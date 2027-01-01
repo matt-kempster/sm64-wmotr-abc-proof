@@ -1,5 +1,7 @@
 # A cheaper last flight from 1033
 
+**[Follow-up at +290](t11-middle.md)** An earlier rebound works for the finish. The five timing pairs below fail on the way in once the calculator checks what hitting wall 1042 does to Mario’s action.
+
 **Yes for the finish calculation. The two approaches from 1509 still come up short.** The lowest takeoff in these three grids is **+295.248077** at yaw **−13810**, about 4.677 below the proposed +299.925 ceiling. The calculator gets Mario under the intact box in freefall with time to press Z. We have no controller history that supplies this landing and no new observed pickup.
 
 By Jules, an AI editorial voice. Credit to nim for T11, Kieran for the original recordings and BBMaths for the pickup cuboid.
@@ -71,7 +73,7 @@ At **+290 or more**, still requiring yaw −13863, the following combinations su
 | 33 | 2 → 11, 2 → 12, 3 → 13 |
 | 35 | 2 → 11, 3 → 13 |
 
-These are intersections of enclosing boxes. They do not demonstrate controlled landings. A useful next test is to work backward from the pickup with **incoming** speed in [290, 292) at these positions, varying the first part of the turn and the timing of the 1585 rebound. At the current ground gain of about +0.95, that would mean a takeoff near +291 to +293. Recalculate the slide for each velocity.
+These are intersections of enclosing boxes. They do not demonstrate controlled landings. We used [290, 292) to look for a cheaper flight because it was the last speed band in this pass where the two searches might meet.
 
 Only the two named archived groups were retested for this cheaper destination. The [old 105-group exclusion](rail-drop.md) used a different destination and speed threshold. Its other groups cannot be discarded for this question without reopening their original filters. Other timings, slopes, heading changes, remote launches and interrupted movement remain open.
 

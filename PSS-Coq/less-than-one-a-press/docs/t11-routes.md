@@ -1,6 +1,8 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
-**[A final flight at +295.248077](t11-low-flight.md)** The calculator reaches the intact box’s pickup region in freefall after one bounce on 1585. This flight needs +294.300 at yaw −13863 on 1033. Under the new timing limits, Rocq caps the two ordinary approaches from 1509 at +293.410 and +293.453 before the grounded slide. Five timings still permit a nearby landing at +290 in the calculator. No controller route or minimum has been established.
+**[The last flight works in the calculator at +290 on arrival](t11-middle.md)** One sliding update on 1033 gives +290.951. A rebound on 1585 one quarter earlier leaves 24 movements to reach the box in freefall. The five proposed approaches from 1509 all need a wall correction that interrupts the slide. Rocq checks the angle restriction. The geometry and final flight are calculator results. A controller route is still missing.
+
+**[The earlier flight at +295.248077](t11-low-flight.md)** This line needed +294.300 on arrival at yaw −13863. The broad ceilings of +293.410 and +293.453 apply to the two investigated approaches from 1509 anywhere on 1033. Requiring the particular landing cell and the actual time available reduces the allowance.
 
 **[The last two starts on 1509](rail-drop.md)** All 105 archived starting groups now fail the ordinary two-flight test for joining nim’s reset on 1033. Group 33 still allowed a second takeoff in 20 nearby and four remote timing combinations. Group 35 allowed two nearby ones. None supplied the required second bounce. This exclusion depends on the [movement assumptions](rail-drop.md#scope-and-reproduction). A different finish or controller history remains open.
 

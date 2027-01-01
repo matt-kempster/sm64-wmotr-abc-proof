@@ -1656,8 +1656,17 @@
     "title": "Why +295.248 still costs too much on these two approaches",
     "claim": "Undo one slide. Mario gains about 0.948 as he leaves 1033, so the new +295.248 flight asks him to arrive at +294.300. That’s the number to compare with his speed coming up the road.",
     "scope": "Say Mario starts in group 33 on 1509. His ground turn can cover 512 of the 3,448 yaw units he needs. That leaves at least 2,936 for the air. The calculator gives him at most 16 movements. With that much turning, Rocq allows at most 0.872 extra speed. Even starting at +292.538 he arrives at +293.410 or less. Group 35 gets 21 movements and tops out at +293.453 under its own starting limits. Both comparisons require yaw −13863 at the landing.",
-    "open": "At +290, five timings still touch the larger landing cell in the calculator. We need a flight that works at that lower speed and a way to put Mario there. The steering proof takes the time limits from the collision calculation.",
+    "open": "Five timings touched the larger landing cell at +290 in the first calculation. A later check of wall 1042 eliminates those five under ordinary movement. The steering proof takes the time limits from the collision calculation.",
     "spots": ["rail1033", "reset1510"],
     "refs": ["docs/t11-low-flight.md", "proofs/RailAll.v", "proofs/BoxStar.v", "instrumentation/fast-reset/t11_return.cpp", "instrumentation/fast-reset/t11_feed.cpp"]
+  },
+  {
+    "author": "Tess",
+    "title": "Why the push at 1042 costs Mario the slide",
+    "claim": "Give Mario 512 units of turn on the ground and 513 on each of two air movements. That’s 1,538 in all. Even after giving him that much freedom, he meets 1042 at least 29,919 yaw units away from the wall’s normal. The cutoff is 24,576.",
+    "scope": "Rocq checks both versions’ wall tests and the angle bound for starting yaw −10415 through −10108. The calculator supplies the contact. We only count a hit on an earlier movement that cannot end in a landing. A later quarter of the same movement can replace the wall result.",
+    "open": "The last flight works at +290 in the calculator. Can another approach reach the small patch on 1033 at that speed and yaw −13863 without this interruption?",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/t11-middle.md", "proofs/RailImpact.v", "instrumentation/fast-reset/t11_narrow.cpp", "instrumentation/fast-reset/t11_middle.cpp", "instrumentation/fast-reset/t11_patch.h"]
   }
 ]

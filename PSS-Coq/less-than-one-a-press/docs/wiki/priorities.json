@@ -24,8 +24,12 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Try the five remaining timings near X 680, Z −5775 on 1033. Can Mario arrive at yaw −13863 between +290 and +292, then turn earlier in the air or change when he bounces on 1585? The new flight gets under the box but asks for +294.300 at the landing.",
+      "test": "Recheck the earlier takeoffs for a +290 arrival at yaw −13863 near X 680, Z −5775 on 1033. Filter out collisions that interrupt the slide before counting a rebound. The impact at 1042 costs us all five of the most recent possibilities from 1509.",
       "reading": [
+        [
+          "From +290 to the box",
+          "t11-middle.md"
+        ],
         [
           "A cheaper last flight",
           "t11-low-flight.md"
@@ -555,7 +559,7 @@
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "The old two-flight return to 1033 fails for all 105 groups under its assumptions. A different ending reaches the pickup region at +295.248 in the calculator. Only groups 33 and 35 have been retested for it. Both fall short of the +294.300 landing it needs. The camera and controller history remain open.",
+        "gap": "The old two-flight return fails for all 105 groups under its assumptions. A new finish works from +290 to +292 on arrival in a small patch on 1033. The two groups we checked on 1509 can’t use the necessary push from wall 1042 and keep sliding. Other starts, the camera and the controller history remain open.",
         "routes": [
           "two-resets",
           "last-turn",

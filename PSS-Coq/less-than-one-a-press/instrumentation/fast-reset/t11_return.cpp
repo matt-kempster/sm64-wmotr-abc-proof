@@ -278,6 +278,7 @@ void verify(const Result& r,bool round){
     assert(good==513*129);
 }
 }
+#ifndef T11_RETURN_LIBRARY
 int main(int argc,char**argv){
     assert(argc>=2);
     init();indexCeilings();flight::read(argv[1]);flight::regression();
@@ -292,3 +293,4 @@ int main(int argc,char**argv){
     flight::verify(r,false);
     flight::verify(r,true);
 }
+#endif
