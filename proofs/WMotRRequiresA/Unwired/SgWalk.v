@@ -10,7 +10,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Fpu
 From SM64.Proofs Require SpawnNv.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn TabDef LinkWalk SpawnWalk SpawnHold.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld SetBhv OrientLeaf OtherTab.
-From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds SlotGfx SetMdl PrevObj.
+From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds SlotGfx SetMdl PrevNull.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 300.
@@ -190,7 +190,7 @@ Section SGW.
     - intros k Hk. exact (C pool k Hp Hk).
     - intros k Hk. exact (N pool k Hp Hk).
   Qed.
-  Lemma sg_of : forall m, SGL lp pool MI.LOADED m -> PrevObj.prev_null G m -> SX.SG G m.
+  Lemma sg_of : forall m, SGL lp pool MI.LOADED m -> PrevNull.prev_null G m -> SX.SG G m.
   Proof.
     intros m ((l1 & t1 & S1 & S2 & T) & C & N) P. constructor; [ | | | exact P ].
     - intros b0 b1 X Y. unfold SX.LGN in X. unfold SX.LGT in Y. rewrite S1 in X. rewrite S2 in Y. injection X as <-. injection Y as <-. exact T.
@@ -200,11 +200,11 @@ Section SGW.
   (* Mario's slot is tracked, or it is the running one and W has its prevObj *)
   Definition mar_in (W : list (Z * Z)) (m : mem) : Prop := forall gmo k, Genv.find_symbol G OLP._gMarioObject = Some gmo -> 0 <= k < OW.NSLOT -> Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool k) ->
     Q k \/ (k = k0 /\ exists r, In r W /\ fst r <= 108 /\ 112 <= snd r).
-  Lemma prev_keep : forall W m m', WOFF m -> WR W m m' -> mar_in W m -> PrevObj.prev_null G m -> PrevObj.prev_null G m'.
+  Lemma prev_keep : forall W m m', WOFF m -> WR W m m' -> mar_in W m -> PrevNull.prev_null G m -> PrevNull.prev_null G m'.
   Proof.
     intros W m m' H (R & U & _) MQ P p gmo k S1 S2 Hk L. change (Genv.find_symbol G OLP._gObjectPool = Some p) in S1. rewrite Hp in S1. injection S1 as <-.
     rewrite (x_ld lp pool Hp k0 nb0 Hnb0 Mint32 m m' _ gmo 0 (w_nb (SK := None) _ _ _ _ _ _ _ _ _ _ _ m H) R S2 eq_refl eq_refl) in L.
-    rewrite <- (P pool gmo k Hp S2 Hk L). change PrevObj.O_PREV with 108. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (vg m _ _ H Hp)).
+    rewrite <- (P pool gmo k Hp S2 Hk L). change PrevNull.O_PREV with 108. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (vg m _ _ H Hp)).
     intros i Hi. cbn [size_chunk] in Hi. split; [ reflexivity | ]. destruct (MQ gmo k S2 Hk L) as [Qk | (-> & rg & Ir & A1 & A2)]; [ left | right; exists rg; split; [ exact Ir | lia ] ].
     exists k, (i - k * OW.OSZ). split; [ exact Qk | split; [ exact Hk | split; [ | lia ] ] ].
     unfold Dq. right. right. left. split; [ reflexivity | lia ].

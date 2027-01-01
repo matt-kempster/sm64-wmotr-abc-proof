@@ -932,6 +932,7 @@ proofs/WMotRRequiresA/Unwired/FireActSpawn.v
 proofs/WMotRRequiresA/Unwired/FireActDisp.v
 proofs/WMotRRequiresA/Unwired/FireRestPost.v
 proofs/WMotRRequiresA/Unwired/FireRow.v
+proofs/WMotRRequiresA/Unwired/PrevNull.v
 proofs/WMotRRequiresA/Unwired/PrevObj.v
 proofs/WMotRRequiresA/Unwired/ModelIds.v
 proofs/WMotRRequiresA/Unwired/SlotGfxTab.v

@@ -4,7 +4,7 @@ From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Values AST Ctypes Clight ClightBigstep Memory Maps Globalenvs.
 From SM64.Proofs Require Import SymbolicLinking LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc ObjCreate ObjMake ObjOrigin FullPool UnloadObj LsContract AudioInv ObjRing SpawnWalk SpawnShc.
-From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds PrevObj SetMdl SlotGfx.
+From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds PrevNull SetMdl SlotGfx.
 From SM64.Generated Require object_list_processor area object_helpers.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -88,6 +88,6 @@ Proof.
     + destruct (Sh pool j Hp Hj) as (v & L & N). exists v. split; [ rewrite (KC j 20 Hj (or_intror (conj Nj (or_introl eq_refl)))); exact L | exact (SX.node_keep G m m' v KT N) ].
   - intros pool0 gmo j S1 S2 Hj E. rewrite Hp in S1. injection S1 as <-. rewrite (KGl _ gmo 0 (or_intror (or_intror (or_introl eq_refl))) S2) in E.
     destruct (HM gmo j S2 Hj E) as (i & Hi & I). pose proof (SpawnWalk.took_n lp pool la fl bpg m rs fs m1 rs1 k fs' L3 Tk i ltac:(lia)) as (Nk & _).
-    change PrevObj.O_PREV with 108. rewrite (KC j 108 Hj). { exact (P pool gmo j Hp S2 Hj E). } right. split; [ intros ->; exact (Nk I) | auto ].
+    change PrevNull.O_PREV with 108. rewrite (KC j 108 Hj). { exact (P pool gmo j Hp S2 Hj E). } right. split; [ intros ->; exact (Nk I) | auto ].
 Qed.
 End S.

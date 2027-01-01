@@ -2,7 +2,7 @@
 (* the object code: children (byte 16), sharedChild (20), prevObj (108).                                                       *)
 (*   tab_d     ObjFrame.self_tab_n walked with sharedChild and prevObj protected too: 154 of its 157 bodies pass (tab_d_lost)  *)
 (*   SG        the clause: children NULL; sharedChild NULL or the entry gLoadedGraphNodes has now for an id of LOADED;         *)
-(*             Mario's prevObj NULL (PrevObj.prev_null)                                                                        *)
+(*             Mario's prevObj NULL (PrevNull.prev_null)                                                                        *)
 (*   sg_keep   a step that leaves the three cells, gMarioObject, and the table and its pointer keeps SG                        *)
 (*   sg_self   so does every body of tab_d, run on any slot                                                                    *)
 (*   sg_mdl    so does a store of a loaded entry into a sharedChild: what the five writers do (ModelIds.sites_ok: their id)    *)
@@ -14,7 +14,7 @@ From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf O
 From SM64.Proofs.WMotRRequiresA Require BehaviorScripts ObjWorld.
 From SM64.Generated Require object_list_processor area.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import SlotGfxTab.
-From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds PrevObj.
+From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds PrevNull.
 Module OW := ObjWorld.
 Module OLP := object_list_processor.
 Module MI := ModelIds.
@@ -32,7 +32,7 @@ Record SG (m : mem) : Prop := {
   sg_tab : forall b tb, Genv.find_symbol G LGN = Some b -> Genv.find_symbol G LGT = Some tb -> Mem.load Mint32 m b 0 = Some (Vptr tb Ptrofs.zero);
   sg_chd : forall pool k, Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> Mem.load Mint32 m pool (k * OW.OSZ + 16) = Some (Vint Int.zero);
   sg_shc : forall pool k, Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> exists v, Mem.load Mint32 m pool (k * OW.OSZ + 20) = Some v /\ node_ok m v;
-  sg_prv : PrevObj.prev_null G m }.
+  sg_prv : PrevNull.prev_null G m }.
 Definition same (m m' : mem) (b : block) (z : Z) : Prop := Mem.load Mint32 m' b z = Mem.load Mint32 m b z.
 Lemma node_keep : forall m m' v, (forall tb z, Genv.find_symbol G LGT = Some tb -> In z MI.LOADED -> same m m' tb (4 * z)) -> node_ok m v -> node_ok m' v.
 Proof. intros m m' v K [E | (tb & z & S & I & L)]; [ left; exact E | right; exists tb, z; split; [ exact S | split; [ exact I | rewrite (K tb z S I); exact L ] ] ]. Qed.
@@ -46,7 +46,7 @@ Proof.
   - intros b tb S1 S2. rewrite (K1 b S1). exact (T b tb S1 S2).
   - intros pool k S Hk. rewrite (K4 pool k 16 S Hk ltac:(auto)). exact (C pool k S Hk).
   - intros pool k S Hk. destruct (H pool k S Hk) as (v & L & N). exists v. split; [ rewrite (K4 pool k 20 S Hk ltac:(auto)); exact L | exact (node_keep m m' v K2 N) ].
-  - intros pool gmo k S1 S2 Hk E. rewrite (K3 gmo S2) in E. change PrevObj.O_PREV with 108. rewrite (K4 pool k 108 S1 Hk ltac:(auto)). exact (P pool gmo k S1 S2 Hk E).
+  - intros pool gmo k S1 S2 Hk E. rewrite (K3 gmo S2) in E. change PrevNull.O_PREV with 108. rewrite (K4 pool k 108 S1 Hk ltac:(auto)). exact (P pool gmo k S1 S2 Hk E).
 Qed.
 (* a writer's store: slot k's sharedChild becomes an entry *)
 Theorem sg_mdl : forall m m' pool k v, Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> node_ok m v ->
@@ -67,7 +67,7 @@ Proof.
       pose proof (Mem.load_type _ _ _ _ _ L) as E. destruct v; try (destruct E; fail); reflexivity.
     + destruct (H pool j Sp Hj) as (w & L & Nw). exists w. split; [ rewrite (KP j 20 ltac:(auto)); exact L | exact (node_keep m m' w KT Nw) ].
   - intros p gmo j S1 S2 Hj E. rewrite Sp in S1. injection S1 as <-. rewrite (Gn OLP._gMarioObject gmo 0 ltac:(vm_compute; discriminate) S2) in E.
-    change PrevObj.O_PREV with 108. rewrite (KP j 108 ltac:(auto)). exact (P pool gmo j Sp S2 Hj E).
+    change PrevNull.O_PREV with 108. rewrite (KP j 108 ltac:(auto)). exact (P pool gmo j Sp S2 Hj E).
 Qed.
 End SG.
 

@@ -11,7 +11,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Fpu
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn TabDef LinkWalk SpawnWalk SpawnHold.
 From SM64.Proofs Require SpawnNv MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop RenderAnim WpKit.
-From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds SlotGfx PrevObj SgWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require ModelIds SlotGfx PrevNull SgWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
