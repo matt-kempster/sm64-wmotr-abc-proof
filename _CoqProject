@@ -938,6 +938,8 @@ proofs/WMotRRequiresA/Unwired/SlotGfxTab.v
 proofs/WMotRRequiresA/Unwired/SlotGfx.v
 proofs/WMotRRequiresA/Unwired/GeoShc.v
 proofs/WMotRRequiresA/Unwired/SpawnShc.v
+proofs/WMotRRequiresA/Unwired/SpawnSg.v
+proofs/WMotRRequiresA/Unwired/MarioSg.v
 proofs/WMotRRequiresA/Unwired/SetMdl.v
 proofs/WMotRRequiresA/Unwired/SpawnOwn.v
 proofs/WMotRRequiresA/Unwired/DrawHud.v

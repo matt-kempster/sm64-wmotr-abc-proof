@@ -131,7 +131,7 @@ Mario's `prevObj` (108) is NULL.
 |---|---|---|---|
 | `children` of a slot | 1 by name, `geo_add_child` (the PARENT's; a slot's parent is `gObjParentGraphNode`, `gfx_ok`), and `geo_remove_child` through a pointer to the same | bytes 4-19 of the running slot: `ObjFrame.XBn`; of other slots: `MarioFoot.mf_all` | Mario's own slot; the spawns |
 | `sharedChild` | 5, all an entry of `gLoadedGraphNodes` | the id is loaded: `ModelIds.sites_ok`, `tables_ok`, `scripts_ok`; `SlotGfx.sg_mdl` | nothing of the writers: `SpawnShc.origin_shc` (a spawn), `SetMdl.sg_set_model`; the other three never run (`dead_writers`) |
-| Mario's `prevObj` | 4: two store NULL, `bhv_cmd_spawn_obj` is not in his script, `bhv_flame_mario_loop` needs the fire bit | `FireRow`, `PrevObj.fire_row`, `calmF_list` | `lists_g calmF` through his turn and the spawns |
+| Mario's `prevObj` | 4: two store NULL, `bhv_cmd_spawn_obj` is not in his script, `bhv_flame_mario_loop` needs the fire bit | `FireRow`, `PrevObj.fire_row`, `calmF_list` | `lists_g calmF` through his turn and the spawns; `PN` is not yet tied to `SG` |
 | table and its pointer | none (3 level-script commands, at level load) | `ModelIds.table_kept` | the blocks join `MarioFoot.mf_more` or a footprint beside it |
 | static nodes' bytes | none by name; the main pool is also written by the surface loader, the camera, the animation load and the respawn bits [S] | those four ranges are in `ffw` and `lvl_w` | their separation from the nodes: one clause of ranges (ONE BLOCK), and its start proof |
 | `gEnvFxMode` = 0 | none: no linked unit names it | `table_kept` | a symbol only once `envfx_snow` is linked; the same for the node's parameter (static nodes) |
@@ -139,12 +139,15 @@ Mario's `prevObj` (108) is NULL.
 Per kind of writer, for `SG`:
 1. Object natives that keep to their slot: 154 of `self_tab_n`'s 157 bodies, done (`SlotGfxTab.tab_d_ok`, `SlotGfx.sg_self`). The 3 others set a model.
 2. Natives that spawn: `SpawnOwn.own_kept`, 35 of `LinkWalk.ltab`'s 37 bodies (the 2 others set a model): the running slot's three cells, and `children` and
-   `sharedChild` of a tracked slot. **Gaps:** Mario's `prevObj`, because `SpawnWalk.Dq` leaves byte 108 out of every tracked slot for the flame's native (make `Dq` a
-   parameter; `SpawnWalk` and its dependents rebuild); a slot of list 12 or a free slot that is not the one handed out (not tracked; drawing walks free slots too, they
-   stay in the graph); the second-layer bodies of `OtherTab.xtab`, walked with no own cells.
-3. The spawn itself: `SpawnShc.origin_shc` gives the fresh slot's `sharedChild`; its `children` still to be read off the slot's state before (bytes 16-19 are in `KP`).
-4. Mario's turn: other slots by `mf_all`. His own slot: bytes 16, 20 and 108 are not in `FfKeepCheck.own_cells`. Adding them is one line and no new proof is
-   expected, but every `FfKeep` row rebuilds (`MarioFoot`, about 7 CPU-hours): do it together with the next change there.
+   `sharedChild` and `prevObj` of a tracked slot (`SpawnWalk.PKeep`, on by default; only the flame's native turns it off, `OtherTab.xtab_p` is the second layer
+   without it). **Gap: a slot of list 12, or a free one, that is not the one handed out** (drawing walks free slots too, they stay in the graph), and with it the
+   second-layer bodies. No walk can track such a slot, as a later spawn may hand it out. What to add to `SpawnWalk`, on a switch like `PKeep`, off by default:
+   a field of `WInv` saying `SG`'s first three clauses; bytes 20-23 of every slot and the table in `DFX` (bytes 4-19 are there, through `XL`); `w_store`
+   refuses bytes 20-23 on any slot pointer; `w_call` asks, at a function of `ModelIds.POS`, a model that is a constant of `LOADED` or the caller's own model
+   parameter, and `w_sem` assumes it of the callee. The spawn leaf is then `SpawnSg.origin_sg`.
+3. The spawn itself: `SpawnSg.origin_sg`, all of `SG`, for every slot, from a loaded model id.
+4. Mario's turn: `MarioSg.ema_sg` takes `SG` through `execute_mario_action`, from his own slot's bytes 16, 20 and 108 (`FfKeepCheck.own_cells` lacks them) and the
+   table kept (`MarioFoot.mf_ids` lacks it). Left: the particle spawns after it (`MarioPart`), which need the walk of point 2, and `FireRow` for no flame.
 5. The rest of the frame (input, level, camera, pause): `PollKeep` and `LevelWalk` name no slot byte but `obj_w`'s; to check, not expected to write one.
 
 **Rejected:** a clause in `obj_w` (about 280 files, and five writers owe it at once); `calm` without the flame (same files, `PrevObj.calmF` is enough).
