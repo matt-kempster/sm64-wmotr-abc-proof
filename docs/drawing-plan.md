@@ -181,7 +181,7 @@ Mario's `prevObj` (108) is NULL.
 | Mario's `prevObj` | 4: two store NULL, `bhv_cmd_spawn_obj` is not in his script, `bhv_flame_mario_loop` needs the fire bit | `FireRow`, `PrevObj.fire_row`, `calmF_list` | `lists_g calmF` through his turn and the spawns; `PN` is not yet tied to `SG` |
 | table and its pointer | none (3 level-script commands, at level load) | `ModelIds.table_kept` | the blocks join `MarioFoot.mf_more` or a footprint beside it |
 | static nodes' bytes | none by name; the main pool is also written by the surface loader, the camera, the animation load and the respawn bits [S] | those four ranges are in `ffw` and `lvl_w` | their separation from the nodes: one clause of ranges (ONE BLOCK), and its start proof |
-| `gEnvFxMode` = 0 | none: no linked unit names it | `table_kept` | a symbol only once `envfx_snow` is linked; the same for the node's parameter (static nodes) |
+| `gEnvFxMode` = 0 | none in `RUN`: five functions of `envfx_snow`, `envfx_bubbles` name it | `table_kept` | the drawing keeps it: `DrawEnvfx`; the same for the node's parameter (static nodes) |
 
 Per kind of writer, for `SG`:
 1. Object natives that keep to their slot: 154 of `self_tab_n`'s 157 bodies, done (`SlotGfxTab.tab_d_ok`, `SlotGfx.sg_self`). The 3 others set a model.

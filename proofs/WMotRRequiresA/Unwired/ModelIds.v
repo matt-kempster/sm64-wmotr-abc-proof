@@ -68,7 +68,7 @@ Definition scl (fd : ident * function) (s : statement) : list (ident * bool) := 
   | _ => [] end.
 Definition csites : list (ident * (ident * bool)) := flat_map (fun fd => if inr (fst fd) then map (fun q => (fst fd, q)) (flat_map (scl fd) (PB.subs (fn_body (snd fd)))) else []) PB.funs.
 Definition EXC : list string := ["exclamation_box_spawn_contents"; "bhv_mario_update"; "spawn_water_droplet"; "cur_obj_spawn_particles"; "bhv_cmd_set_model"; "bhv_cmd_spawn_child"; "bhv_cmd_spawn_obj"; "bhv_cmd_spawn_child_with_param"]%string.
-Lemma sites_ok : (List.length csites, map (fun x => nam (fst x)) (filter (fun x => negb (snd (snd x))) csites)) = (83%nat, EXC).
+Lemma sites_ok : (List.length csites, map (fun x => nam (fst x)) (filter (fun x => negb (snd (snd x))) csites)) = (84%nat, EXC).
 Proof. vm_compute. reflexivity. Qed.
 (* a function of POS or geo_obj_init is only called, by name *)
 Definition tkn : list ident := ident_of_string "geo_obj_init" :: map fst POS.
@@ -115,10 +115,12 @@ Definition rootv (e : expr) : option ident := (fix go e := match e with Evar g _
 Lemma writers : wr "sharedChild" = ["geo_obj_init"; "cur_obj_set_model"; "bhv_cmd_set_model"; "bhv_celebration_star_init"; "bhv_collect_star_init"]%string
   /\ wr "children" = ["geo_add_child"]%string /\ wr "prevObj" = ["bhv_flame_mario_loop"; "unload_object"; "allocate_object"; "bhv_cmd_spawn_obj"]%string.
 Proof. vm_compute. repeat split; reflexivity. Qed.
-(* gLoadedGraphNodes is never stored; its table only through it, by the level script's commands, none of them in RUN; no linked unit names gEnvFxMode *)
+(* gLoadedGraphNodes is never stored; its table only through it, by the level script's commands, none of them in RUN; gEnvFxMode is named by five drawing functions, none in RUN *)
 Lemma table_kept : PB.names (fun s => match s with Sassign a _ => match rootv a with Some g => Pos.eqb g LGN | None => false end | _ => false end) = []
   /\ existsb inr (ids1 ["level_cmd_load_model_from_dl"; "level_cmd_load_model_from_geo"; "level_cmd_23"; "spawn_objects_from_info"; "clear_objects"; "init_scene_graph_node_links"]%string) = false
-  /\ PB.names (fun s => existsb (fun e => PB.uses (ident_of_string "gEnvFxMode") e || PB.uses (ident_of_string "D_8033A160") e) (PB.st_es s)) = [].
+  /\ (let fx := PB.names (fun s => existsb (fun e => PB.uses (ident_of_string "gEnvFxMode") e) (PB.st_es s)) in
+      map nam fx = ["envfx_init_snow"; "envfx_cleanup_snow"; "envfx_update_particles"; "envfx_init_bubble"; "envfx_update_bubbles"]%string /\ existsb inr fx = false)
+  /\ PB.names (fun s => existsb (fun e => PB.uses (ident_of_string "D_8033A160") e) (PB.st_es s)) = [].
 Proof. vm_compute. repeat split; reflexivity. Qed.
 (* of the five only geo_obj_init and cur_obj_set_model run: no script has SET_MODEL, and only scripts of ObjWorld.star_cut name the star natives *)
 Definition namers (f : string) : list ident := filter (fun x => existsb (fun d => match d with Init_addrof g _ => Pos.eqb g (ident_of_string f) | _ => false end) (BhvVM.words x)) BehaviorScripts.reached_bhvs.
