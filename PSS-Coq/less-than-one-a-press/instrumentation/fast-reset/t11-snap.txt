@@ -1,0 +1,54 @@
+at most 11 contacts per probe, positional allowance 1.69000
+live body X columns [-6869,-5845], Z >= -1672, floors 778 782 1410 1417 1585 1658 1659
+Z >= -1791 walls 758 767 768 770 772 779 783 784 785 937 938 1130
+Z >= -1678 walls 758 770 772 779
+maximum road rise in 71 columns 6.78759766, positive Z 0.00097656
+Both walls protected in 347143 paired height/column boxes
+Z <= -1600 min cosine +0.72213 advance >=  47 snap <= 14.309
+Z <= -1500 min cosine +0.67722 advance >=  44 snap <= 14.593
+Z <= -1400 min cosine +0.63558 advance >=  40 snap <= 14.971
+Z <= -1300 min cosine +0.59693 advance >=  37 snap <= 15.254
+Z <= -1200 min cosine +0.56066 advance >=  34 snap <= 15.538
+Z <= -1100 min cosine +0.52589 advance >=  32 snap <= 15.727
+Z <= -1000 min cosine +0.49290 advance >=  29 snap <= 16.010
+Z <=  -900 min cosine +0.46190 advance >=  27 snap <= 16.199
+Z <=  -800 min cosine +0.43171 advance >=  25 snap <= 16.389
+Z <=  -700 min cosine +0.40243 advance >=  23 snap <= 16.578
+Z <=  -600 min cosine +0.37559 advance >=  21 snap <= 16.767
+Z <=  -500 min cosine +0.34842 advance >=  19 snap <= 16.956
+Z <=  -400 min cosine +0.32096 advance >=  17 snap <= 17.145
+Z <=  -300 min cosine +0.29615 advance >=  15 snap <= 17.334
+Z <=  -200 min cosine +0.27115 advance >=  14 snap <= 17.428
+Z <=  -100 min cosine +0.24744 advance >=  12 snap <= 17.617
+Z <=     0 min cosine +0.22359 advance >=  11 snap <= 17.712
+Z <=   100 min cosine +0.20110 advance >=  10 snap <= 17.900
+Z <=   200 min cosine +0.17851 advance >=   8 snap <= 18.090
+Z <=   300 min cosine +0.15734 advance >=   7 snap <= 18.184
+Z <=   400 min cosine +0.13458 advance >=   6 snap <= 18.279
+Z <=   500 min cosine +0.11479 advance >=   5 snap <= 18.374
+Z <=   600 min cosine +0.09344 advance >=   4 snap <= 18.467
+Z <=   700 min cosine +0.07356 advance >=   3 snap <= 18.562
+Z <=   800 min cosine +0.05366 advance >=   2 snap <= 18.657
+Z <=   900 min cosine +0.03374 advance >=   1 snap <= 18.751
+Z <=  1000 min cosine +0.01534 advance >=   0 snap <= 18.846
+Z <=  1100 min cosine -0.00460 advance >= -71 snap <= 25.461
+Z <=  1200 min cosine -0.02301 advance >= -71 snap <= 25.461
+Z <=  1300 min cosine -0.04141 advance >= -71 snap <= 25.461
+Z <=  1400 min cosine -0.05979 advance >= -71 snap <= 25.461
+Z <=  1500 min cosine -0.07815 advance >= -71 snap <= 25.461
+Z <=  1600 min cosine -0.09649 advance >= -71 snap <= 25.461
+Z <=  1700 min cosine -0.11632 advance >= -71 snap <= 25.461
+Z <=  1800 min cosine -0.13458 advance >= -71 snap <= 25.461
+Z <=  1900 min cosine -0.15431 advance >= -71 snap <= 25.461
+Z <=  2000 min cosine -0.17247 advance >= -71 snap <= 25.461
+Z <=  2100 min cosine -0.19208 advance >= -71 snap <= 25.461
+Z <=  2200 min cosine -0.21161 advance >= -71 snap <= 25.461
+Z <=  2300 min cosine -0.23106 advance >= -71 snap <= 25.461
+Z <=  2400 min cosine -0.25041 advance >= -71 snap <= 25.461
+Z <=  2500 min cosine -0.26967 advance >= -71 snap <= 25.461
+Z <=  2600 min cosine -0.29028 advance >= -71 snap <= 25.461
+Z <=  2700 min cosine -0.30931 advance >= -71 snap <= 25.461
+Z <=  2800 min cosine -0.32966 advance >= -71 snap <= 25.461
+Z <=  2900 min cosine -0.34986 advance >= -71 snap <= 25.461
+Z <=  3000 min cosine -0.36989 advance >= -71 snap <= 25.461
+Z <=  3100 min cosine -0.38976 advance >= -71 snap <= 25.461

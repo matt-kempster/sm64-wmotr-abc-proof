@@ -36,12 +36,12 @@ void visit(State p){
     }
     record=u.l;possible=p;
 }
-void bound(double required){
+void bound(double required,float upper=256){
     need=required;
-    record=257;nodes=closed=0;
-    visit({{246.806182861328125f,256},dir(0,4095),{0,1}});
+    record=upper+1;nodes=closed=0;
+    visit({{246.806182861328125f,upper},dir(0,4095),{0,1}});
     const auto &p=possible;
-    assert(record<257);
+    assert(record<=upper);
     M q=start; q.s=record;
     auto v=slide303(q,16*p.d.a,p.mag.l);
     assert(p.speed.h==p.speed.l&&p.d.a==p.d.b&&p.mag.l==p.mag.h&&v.s>=need);
@@ -49,6 +49,7 @@ void bound(double required){
            need,record,16*p.d.a,p.mag.l,v.s,nodes,closed);fflush(stdout);
 }
 }
+#ifndef T11_TRADE_LIBRARY
 int main(int argc,char**argv){
     assert(argc==2);
     init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();
@@ -58,3 +59,4 @@ int main(int argc,char**argv){
     // Lower endpoints rounded down from necessary::solve, gate 1, e=80.
     for(double required:{252.10635,252.78521,247.09066,253.28047})trade::bound(required);
 }
+#endif

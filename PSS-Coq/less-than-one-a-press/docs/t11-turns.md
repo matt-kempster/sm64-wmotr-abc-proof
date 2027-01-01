@@ -1,5 +1,7 @@
 # How slowly can Mario arrive at the 1033 landing?
 
+**Newer checks** give a [restricted minimum of +269.956878662109375](t11-bend.md), a full-patch solution at +269.995574951171875 and an [all-turn lower bound of +256.3089599609375](t11-road.md) with the 116-unit early wall allowance. The fixed program below retains its own thresholds.
+
 **+270.209228515625 works everywhere on the [1033 patch](t11-further.md) in the static calculator.** This improves the previous whole-patch +2624 program by 0.644562 speed. The new program uses the +2768 ground bin and a different set of airborne turns. Its exact center threshold is +270.208404541015625. Other input sequences may work more slowly.
 
 The open question is how to get to this patch through controller inputs from the PSS window. Assume the first uncapped grounded butt-slide update, inherited A with no new press, incoming horizontal velocity along facing −13863, stored slide yaw −14480 and the archived camera history for the raw inputs. Speeds refer to arrival **before** that ground movement. The patch has 66,177 binary32 positions, with X within 1/64 and Z within 1/32 of (680.3411865234375, −2348.819091796875, −5775.42578125).
