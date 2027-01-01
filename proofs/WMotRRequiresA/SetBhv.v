@@ -47,6 +47,7 @@ Definition SBH : ident := OH._cur_obj_set_behavior.
 Lemma yc_live : existsb (Pos.eqb YC) OW.bhv_ids = true.
 Proof. vm_compute. reflexivity. Qed.
 Section SB.
+  Context {PK : PKeep}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).

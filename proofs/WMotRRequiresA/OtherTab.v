@@ -88,8 +88,17 @@ Definition xnames : list (string * nat * list ak) := map (fun s => (s, [])) [
   (* the red coin: his parentObj is the coin star the search finds, or NULL; the loop counts in its raw word 27 *)
   ("bhv_red_coin_init", 43); ("bhv_red_coin_loop", 43); ("coin_collected", 43)]%string%nat.
 Definition xtab : list (ident * nat * list ak) := Eval vm_compute in map (fun c : string * nat * list ak => let '(s, i, ks) := c in (ident_of_string s, i, ks)) xnames.
-Lemma xtab_ok : lay_ok otab xtab = true.
+Lemma xtab_ok : lay_ok (PK := false) otab xtab = true.
 Proof. vm_compute. reflexivity. Qed.
+(* without the flame, the one that writes a prevObj: byte 108 of a tracked slot stays too (SpawnWalk.PKeep) *)
+Definition xtab_p : list (ident * nat * list ak) := Eval vm_compute in filter (fun c : ident * nat * list ak => negb (Pos.eqb (fst (fst c)) (ident_of_string "bhv_flame_mario_loop"))) xtab.
+Lemma xtab_p_ok : lay_ok (PK := true) otab xtab_p = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma xtab_p_all : forall c, In c xtab -> In c xtab_p \/ fst (fst c) = ident_of_string "bhv_flame_mario_loop"%string.
+Proof.
+  intros c I. destruct (Pos.eqb (fst (fst c)) (ident_of_string "bhv_flame_mario_loop")) eqn:E; [ right; apply Pos.eqb_eq; exact E | left ].
+  change xtab_p with (filter (fun c : ident * nat * list ak => negb (Pos.eqb (fst (fst c)) (ident_of_string "bhv_flame_mario_loop"))) xtab). apply filter_In. split; [ exact I | ]. rewrite E. reflexivity.
+Qed.
 Definition x_in (f : ident) : bool := existsb (fun c : ident * nat * list ak => Pos.eqb (fst (fst c)) f && match snd c with [] => true | _ => false end) xtab.
 Lemma x_in_ok : forall f, x_in f = true -> exists i, In (f, i, []) xtab.
 Proof.

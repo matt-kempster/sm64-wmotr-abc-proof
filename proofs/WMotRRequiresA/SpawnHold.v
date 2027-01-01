@@ -43,13 +43,13 @@ Definition CPF : ident := BO._clear_particle_flags.
 Definition tab2 (T : list (ident * nat * list ak)) : atab := (CPF, [any]) :: (SetBhv.SBH, [AG SetBhv.YC]) :: (OrientLeaf.ORI, [AK KSelf; any; any; any]) :: tof T.
 (* a list of such bodies, each checked over the ones after it *)
 Definition tabx (T X : list (ident * nat * list ak)) : atab := map (fun c : ident * nat * list ak => let '(g, _, ks) := c in (g, ks)) X ++ tab2 T.
-Fixpoint lay_ok (T X : list (ident * nat * list ak)) : bool :=
+Fixpoint lay_ok {PK : PKeep} (T X : list (ident * nat * list ak)) : bool :=
   match X with
   | [] => true
   | (fid, i, ks) :: r => negb (mem_i fid lrft) && match s_body fid i with Some (ce, f) => c_fun bset ce (tabx T r) lrft ks f | None => false end && lay_ok T r
   end.
-Lemma cpf_ok : match s_body CPF 9 with Some (ce, f) => c_fun bset ce [] [] [any] f | None => false end = true.
-Proof. vm_compute. reflexivity. Qed.
+Lemma cpf_ok : forall PK : PKeep, match s_body CPF 9 with Some (ce, f) => c_fun bset ce [] [] [any] f | None => false end = true.
+Proof. intros [|]; vm_compute; reflexivity. Qed.
 Lemma all_ok : forallb (w_ent_ok [] (tof ltab)) ltab = true.
 Proof. vm_compute. reflexivity. Qed.
 (* the running slot's cells: all but the links, gfx's first words, 140..144 (raw 1) and 392..396 (raw 64) *)
@@ -92,6 +92,7 @@ Proof. repeat split; vm_compute; reflexivity. Qed.
 
 (* ---- 2. on the real program ---- *)
 Section BOX.
+  Context {PK : PKeep}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Hypothesis Hsq : sqrtf_spec.
@@ -197,7 +198,7 @@ Section BOX.
     Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> w_good lp pool gB la fl gol k0 nb0 Q [] L9 L4 (tab2 T) lrft fd ks (mem_i f lrft).
   Proof.
     intros f ks H b fd Hs Hff. right. unfold a_find, tab2 in H. cbn [find fst] in H. destruct (Pos.eqb CPF f) eqn:E.
-    - apply Pos.eqb_eq in E. subst f. cbn [option_map snd] in H. injection H as <-. pose proof cpf_ok as C. destruct (s_body CPF 9) as [(ce, fn) |] eqn:B; [ | discriminate C ].
+    - apply Pos.eqb_eq in E. subst f. cbn [option_map snd] in H. injection H as <-. pose proof (cpf_ok PK) as C. destruct (s_body CPF 9) as [(ce, fn) |] eqn:B; [ | discriminate C ].
       destruct (body_at _ _ _ _ _ _ B Hs Hff) as (-> & Hce). change (mem_i CPF lrft) with false.
       refine (c_fun_ok lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl [] [] _ eq_refl ce [any] fn Hce C).
       intros f ks H. discriminate H.
@@ -498,7 +499,7 @@ End BOX.
 
 (* ---- 3. clause H ---- *)
 Section KEEP.
-  Context {LM : RLim}.
+  Context {LM : RLim} {PK : PKeep}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Hypothesis Hsq : sqrtf_spec.

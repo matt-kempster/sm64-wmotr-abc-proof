@@ -50,6 +50,10 @@ Definition nset : list ident := [RCS; behavior_data._bhvHidden1UpInPole; behavio
 Lemma nset_ok : forallb (fun s => (Pos.eqb s RCS || existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) && negb (mem_i s skipl) && nxi s
   && match BhvVM.words s with Init_int32 w :: _ => Int.eq w (Int.repr 393216) | _ => false end) nset = true.
 Proof. vm_compute. reflexivity. Qed.
+(* byte 108 (prevObj) of a tracked slot: true, kept, and no body of the second layer may store one; false, as the flame's native needs *)
+Definition PKeep : Type := bool.
+Existing Class PKeep.
+Global Instance pk_on : PKeep | 100 := true.
 Definition wx (W : list (Z * Z)) : bool := match W with [] => false | _ => true end.
 Section CHK.
   Variable W : list (Z * Z).
@@ -98,6 +102,7 @@ Definition w_fun (W : list (Z * Z)) (bs : list ident) (ce : composite_env) (tab 
 (* a clear of the particle flags: a temp loaded from gMarioObject, or from the running slot's parentObj, then
    sets, then one store to raw word 22 (224..228), raw word 27 (244..248) or prevObj (108..112) of the slot it names *)
 Section CCHK.
+  Context {PK : PKeep}.
   Variable bs : list ident.
   Variable ce : composite_env.
   Variable tab : atab.
@@ -108,7 +113,7 @@ Section CCHK.
   Fixpoint tl_chk (a : ident) (s : statement) : bool :=
     match s with
     | Ssequence (Sset x r as s1) s2 => negb (Pos.eqb x a) && wc s1 && tl_chk a s2
-    | Sassign l _ => m32 (typeof l) && match lad ce [a] l with Some d => (d =? 108) || (d =? 224) || (d =? 244) | None => false end
+    | Sassign l _ => m32 (typeof l) && match lad ce [a] l with Some d => (negb PK && (d =? 108)) || (d =? 224) || (d =? 244) | None => false end
     | _ => false
     end.
   (* gMarioState->numLives := ..., a loaded from gMarioState *)
@@ -157,7 +162,7 @@ Section CCHK.
   Fixpoint c_chk (s : statement) : bool :=
     wc s || (blk s || (nr s || np s)) || match s with Ssequence a b => c_chk a && c_chk b | Sifthenelse _ a b => c_chk a && c_chk b | _ => false end.
 End CCHK.
-Definition c_fun (bs : list ident) (ce : composite_env) (tab : atab) (rft : list ident) (ks : list ak) (f : Clight.function) : bool :=
+Definition c_fun {PK : PKeep} (bs : list ident) (ce : composite_env) (tab : atab) (rft : list ident) (ks : list ak) (f : Clight.function) : bool :=
   let sk := map proj ks in
   let ps := map fst (fn_params f) in
   let '(ss, sn) := sets_of XA4 sk f in
@@ -172,7 +177,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 (* ---- 2. soundness ---- *)
 Section SOUND.
-  Context {LM : RLim}.
+  Context {LM : RLim} {PK : PKeep}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Hypothesis Hsq : sqrtf_spec.
@@ -226,8 +231,8 @@ Section SOUND.
   Definition SLW (o : ptrofs) : Prop := exists j, 0 <= j < OW.NSLOT /\ o = Ptrofs.repr (j * OW.OSZ) /\ ~ Q j /\ (wx W = true -> j <> k0).
   Definition slotw (v : val) : Prop := forall b o, v = Vptr b o -> b = pool /\ SLW o.
   (* the tracked cells *)
-  (* of a tracked slot: not prevObj (Mario's: the flame writes it) nor raw words 22 and 27 (what a native writes in his parent or in Mario) *)
-  Definition Dq (d : Z) : Prop := 16 <= d < 96 \/ 104 <= d < 108 \/ 112 <= d < 224 \/ 228 <= d < 244 \/ 248 <= d < 608.
+  (* of a tracked slot: prevObj only if PK (Mario's: the flame writes it), not raw words 22 and 27 (what a native writes in his parent or in Mario) *)
+  Definition Dq (d : Z) : Prop := 16 <= d < 96 \/ 104 <= d < 108 \/ (PK = true /\ 108 <= d < 112) \/ 112 <= d < 224 \/ 228 <= d < 244 \/ 248 <= d < 608.
   Lemma dq_t : forall d, Dq d -> Dt d.
   Proof. unfold Dq, Dt. intros. lia. Qed.
   Definition QCt (z : Z) : Prop := exists j d, Q j /\ 0 <= j < OW.NSLOT /\ Dq d /\ z = j * OW.OSZ + d.
@@ -994,16 +999,16 @@ Section SOUND.
     Proof.
       induction s; intros a C le m t le' m' out X I T Ha; try discriminate C.
       - cbn [tl_chk] in C. apply andb_prop in C as (C1 & C2). apply m32_e in C1. destruct (lad ce [a] e0) as [d |] eqn:Ed; [ | discriminate C2 ].
-        assert (Hd : d = 108 \/ d = 224 \/ d = 244) by (apply orb_true_iff in C2 as [Q0 | Q0]; [ apply orb_true_iff in Q0 as [Q0 | Q0] | ]; apply Z.eqb_eq in Q0; auto).
+        assert (Hd : (PK = false /\ d = 108) \/ d = 224 \/ d = 244) by (apply orb_true_iff in C2 as [Q0 | Q0]; [ apply orb_true_iff in Q0 as [Q0 | Q0]; [ apply andb_prop in Q0 as (K0 & Q0); apply negb_true_iff in K0 | ] | ]; apply Z.eqb_eq in Q0; auto).
         apply RenderAnim.assign_inv in X as (b' & o' & bf & v2 & v & Hlv & _ & _ & Has & -> & _).
         destruct (lad_at le m a e0 b' o' bf d T Ha Hlv Ed ltac:(lia)) as (-> & -> & j & Hj & Eo & _).
         inv Has; [ | congruence ]. match goal with Hx : access_mode _ = By_value _ |- _ => rewrite C1 in Hx; injection Hx as <- end.
         match goal with Hs : Mem.storev _ _ _ _ = Some _ |- _ => unfold Mem.storev in Hs; rewrite Eo in Hs; rename Hs into St end.
         destruct (w_inv m m' I) as (I' & R'); [ | exact (conj I' (conj R' T)) ].
         eapply Mem.store_unchanged_on; [ exact St | ]. cbn [size_chunk]. intros i Hi.
-        refine (dfx_off j d 4 i Hj ltac:(lia) ltac:(change OW.OSZ with 608; lia) _ Hi _); [ destruct Hd as [-> | [-> | ->]]; vm_compute; reflexivity | ].
+        refine (dfx_off j d 4 i Hj ltac:(lia) ltac:(change OW.OSZ with 608; lia) _ Hi _); [ destruct Hd as [(_ & ->) | [-> | ->]]; vm_compute; reflexivity | ].
         intros (_ & [(j' & d' & _ & Hj' & D' & E) | (r & Ir & _)]); [ | rewrite W0 in Ir; destruct Ir ].
-        unfold Dq in D'. change OW.OSZ with 608 in *. lia.
+        unfold Dq in D'. change OW.OSZ with 608 in *. destruct Hd as [(K0 & ->) | Hd]; [ rewrite K0 in D' | ]; lia.
       - destruct s1; try discriminate C. cbn [tl_chk] in C. apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2).
         apply negb_true_iff, Pos.eqb_neq in C1.
         apply RenderAnim.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Hne)];

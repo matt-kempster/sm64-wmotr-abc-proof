@@ -63,6 +63,7 @@ Lemma dm_v3 : (prog_defmap math_util.prog) ! math_util._vec3f_set = Some (Gfun (
   /\ (prog_defmap math_util.prog) ! math_util._vec3f_cross = Some (Gfun (Internal math_util.f_vec3f_cross)).
 Proof. repeat split; vm_compute; reflexivity. Qed.
 Section OL.
+  Context {PK : PKeep}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Hypothesis Hsq : sqrtf_spec.

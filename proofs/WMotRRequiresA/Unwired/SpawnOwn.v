@@ -1,9 +1,8 @@
 (* SpawnOwn.v (unwired: SlotGfx.SG through the natives that spawn) -- the running slot's children, sharedChild and prevObj through *)
 (* LinkWalk's table of spawning natives: SpawnWalk's walk at W = WD.                                                              *)
 (*   dtab      the bodies of ltab that pass; dtab_lost: the others                                                                *)
-(*   own_kept  what a call of one leaves alone: those cells of the running slot, and children and sharedChild of a tracked slot   *)
-(* Not here: the fresh slot (SpawnShc.origin_shc), a slot of list 12 that is neither, and Mario's prevObj (SpawnWalk.Dq leaves it *)
-(* out of a tracked slot's cells, for the flame's native).                                                                        *)
+(*   own_kept  what a call of one leaves alone: those cells of the running slot, and the same cells of a tracked slot            *)
+(* Not here: the fresh slot (SpawnShc.origin_shc) and a slot of list 12 that is neither.                                         *)
 From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory Globalenvs Ctypes Ctypesdefs Clight ClightBigstep.
 From SM64.Generated Require object_list_processor area.
@@ -44,7 +43,7 @@ Section OWN.
     eval_funcall function_entry2 G m fd vargs t m' vr -> Forall2 (akw lp pool gB k0 nb0 Q WD) ks vargs -> WInv lp pool gB la fl gol k0 nb0 Q L9 L4 m -> Mem.valid_block m pool ->
     WInv lp pool gB la fl gol k0 nb0 Q L9 L4 m'
     /\ (forall d, d = 16 \/ d = 20 \/ d = 108 -> Mem.load Mint32 m' pool (k0 * OW.OSZ + d) = Mem.load Mint32 m pool (k0 * OW.OSZ + d))
-    /\ (forall j d, Q j -> 0 <= j < OW.NSLOT -> d = 16 \/ d = 20 -> Mem.load Mint32 m' pool (j * OW.OSZ + d) = Mem.load Mint32 m pool (j * OW.OSZ + d)).
+    /\ (forall j d, Q j -> 0 <= j < OW.NSLOT -> d = 16 \/ d = 20 \/ d = 108 -> Mem.load Mint32 m' pool (j * OW.OSZ + d) = Mem.load Mint32 m pool (j * OW.OSZ + d)).
   Proof.
     intros f ks b fd m vargs t m' vr Af Hs Hff Ev Ha I Vp.
     destruct (tof_sem lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q L9 L4 HQ WD WD_ok dtab dtab_ok f ks Af b fd Hs Hff m vargs t m' vr Ev Ha I) as (I' & (_ & U & _) & _).
@@ -52,6 +51,6 @@ Section OWN.
     - intros d D. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U Vp). intros i Hi. cbn [size_chunk] in Hi. split; [ reflexivity | right ].
       destruct D as [-> | [-> | ->]]; [ exists (16, 24) | exists (16, 24) | exists (108, 112) ]; (split; [ unfold WD; cbn [In]; tauto | cbn [fst snd]; lia ]).
     - intros j d Qj Hj D. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U Vp). intros i Hi. cbn [size_chunk] in Hi. split; [ reflexivity | left ].
-      exists j, (i - j * OW.OSZ). split; [ exact Qj | split; [ exact Hj | split; [ unfold Dq; lia | lia ] ] ].
+      exists j, (i - j * OW.OSZ). split; [ exact Qj | split; [ exact Hj | split; [ unfold Dq; destruct D as [-> | [-> | ->]]; [ left; lia | left; lia | right; right; left; split; [ reflexivity | lia ] ] | lia ] ] ].
   Qed.
 End OWN.
