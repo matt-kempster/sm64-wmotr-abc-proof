@@ -24,8 +24,12 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Work backward from the pickup. Could a different final flight start at +299.925 or less at yaw −13810? That’s the best ceiling for using the middle takeoff from group 33 as the exit itself. Recalculate the departure boxes for that destination.",
+      "test": "Try the five remaining timings near X 680, Z −5775 on 1033. Can Mario arrive at yaw −13863 between +290 and +292, then turn earlier in the air or change when he bounces on 1585? The new flight gets under the box but asks for +294.300 at the landing.",
       "reading": [
+        [
+          "A cheaper last flight",
+          "t11-low-flight.md"
+        ],
         [
           "JP tests",
           "twin-replay.md#six-slices-through-the-entry-cuboid"
@@ -551,7 +555,7 @@
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "All 105 archived groups fail the ordinary two-flight return to 1033. From 1509 the last two groups still have potential second takeoffs, including four remote timing combinations in group 33. None gets a suitable rebound before reaching the rail. Matching the recorded +302.046539 exit directly also exceeds the speed budget. A cheaper ending and other movement histories remain open.",
+        "gap": "The old two-flight return to 1033 fails for all 105 groups under its assumptions. A different ending reaches the pickup region at +295.248 in the calculator. Only groups 33 and 35 have been retested for it. Both fall short of the +294.300 landing it needs. The camera and controller history remain open.",
         "routes": [
           "two-resets",
           "last-turn",

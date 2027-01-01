@@ -1650,5 +1650,14 @@
     "open": "The calculator checks the slopes and positions separately. No qualifying second rebound survives in the 105 archived groups. A different final flight could ask for a different speed, and that changes the arithmetic.",
     "spots": ["rail1033", "reset1510"],
     "refs": ["docs/rail-drop.md", "docs/rail-all-proof.md", "proofs/RailAll.v", "proofs/RailFirst.v", "instrumentation/fast-reset/rail_drop.cpp", "instrumentation/fast-reset/rail_drop.py"]
+  },
+  {
+    "author": "Tess",
+    "title": "Why +295.248 still costs too much on these two approaches",
+    "claim": "Undo one slide. Mario gains about 0.948 as he leaves 1033, so the new +295.248 flight asks him to arrive at +294.300. That’s the number to compare with his speed coming up the road.",
+    "scope": "Say Mario starts in group 33 on 1509. His ground turn can cover 512 of the 3,448 yaw units he needs. That leaves at least 2,936 for the air. The calculator gives him at most 16 movements. With that much turning, Rocq allows at most 0.872 extra speed. Even starting at +292.538 he arrives at +293.410 or less. Group 35 gets 21 movements and tops out at +293.453 under its own starting limits. Both comparisons require yaw −13863 at the landing.",
+    "open": "At +290, five timings still touch the larger landing cell in the calculator. We need a flight that works at that lower speed and a way to put Mario there. The steering proof takes the time limits from the collision calculation.",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/t11-low-flight.md", "proofs/RailAll.v", "proofs/BoxStar.v", "instrumentation/fast-reset/t11_return.cpp", "instrumentation/fast-reset/t11_feed.cpp"]
   }
 ]
