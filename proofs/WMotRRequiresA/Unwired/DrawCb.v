@@ -281,8 +281,12 @@ Section CALL.
     - split; [ | split ].
       + apply (Mem.unchanged_on_trans _ _ _ _ L). eapply Mem.unchanged_on_implies; [ exact U0 | ]. intros b0 i K _.
         destruct (Hl b0 i (or_introl K)) as (A & B & C). repeat split; try assumption. intros X. exact (proj1 (proj2 (Cw _ _ X)) K).
-      + destruct Ch as [ Ch | Ch ]; [ | exact Ch ]. intros b0 o w N T L0. apply (D b0 o w N T). rewrite <- L0. symmetry. apply Ld.
-        intros i Hi. assert (X : Hd m0 ND b0 i) by (exists o; auto). split; [ right; left; exact X | intros Y; exact (Ch _ _ Y X) ].
+      + destruct Ch as [ Ch | Ch ]; [ | exact Ch ]. destruct D as (D1 & D2).
+        assert (K : forall ch b0 z0, (forall i, z0 <= i < z0 + size_chunk ch -> Hd m0 ND b0 i) -> Mem.load ch m' b0 z0 = Mem.load ch m b0 z0).
+        { intros ch b0 z0 X. apply Ld. intros i Hi. split; [ right; left; exact (X i Hi) | intros Y; exact (Ch _ _ Y (X i Hi)) ]. }
+        split.
+        * intros b0 o w N T L0. rewrite K in L0; [ exact (D1 b0 o w N T L0) | ]. intros i Hi. exists o. split; [ exact N | left; split; [ exact T | exact Hi ] ].
+        * intros b0 o y i N Z T L0. rewrite K in L0; [ exact (D2 b0 o y i N Z T L0) | ]. intros q Hq. exists o. split; [ exact N | right; split; [ exists y; split; assumption | exact Hq ] ].
       + refine (Hz _ _ _ J). eapply Mem.unchanged_on_implies; [ exact U | ]. intros b0 i ((A & B) & C) _.
         destruct (plt b0 (Mem.nextblock m0)) as [ Vb | N ]; [ | destruct (A (or_intror N)) ]. split; [ exact (V _ Vb) | split; [ split; [ | exact B ] | intros X; exact (C (proj1 (Cw _ _ X))) ] ].
         intros [ (g & G & S0) | N ]; [ apply A; left; exists g; split; [ exact (Ig _ G) | exact S0 ] | exact (N (V _ Vb)) ].
