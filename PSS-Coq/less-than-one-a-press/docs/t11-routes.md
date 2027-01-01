@@ -1,6 +1,6 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
-**[Speed and takeoff at the same landing](rail-link.md)** The 15-air-update transfer through 1502 needs +3.084 from the intermediate slide. Where the edge fits, the best allowance is +2.137. After the forward checks 62 of 210 short measured rows still overlap 1033, all at 19 air updates. The wider target has 173 of 379, starting at 14. Add one ground update to each time. Controller access to the intermediate landing remains open.
+**[The first bounce on the way to 1033](rail-first.md)** From the archived launch group near yaw −9600, neither 1506 nor 1509 works as the intermediate landing or the slope after wall pushes in the ordinary two-flight model. The calculator also removes the 87 earliest alternative rows. The next unchecked timings take 27 air updates for the measured landing and 22 for the whole rail, plus one ground update. The first examples mostly slide on 1516. No controller pickup follows from these bounds.
 
 **[Can a button interrupt the climb?](belly-interrupt.md)** Mario keeps sliding even when he slows down below four. The game checks whether the road is a slope before it considers a stop. Rocq checks the local guards on the 29 return faces. The JP calculator finds no change in action or measured movement in 68,103 one-update comparisons across four climbs. Even allowing a kick against the wall to reset speed to −48 on each update, the 70 east arrivals still yield no drop for 32 quarters under the road model.
 

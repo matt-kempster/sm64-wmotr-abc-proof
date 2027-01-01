@@ -1107,6 +1107,11 @@
       "rail1033",
       "Kit",
       "One update on the road was supposed to buy Mario enough speed to bounce on floor 1502 and reach nim’s second reset. The fastest version on paper needed a gain of +3.084. We found a slope that could allow +3.322, then checked where it sent him. Even the easternmost takeoff from that slope fell more than 301 units west of the area where he needed to take off. Inside that area Mario could gain at most +2.137. That closes this particular shortcut. A later visit to 1502 is a different question."
+    ],
+    [
+      "rail1033",
+      "Scout",
+      "I wouldn’t have ruled out floor 1509 over a height miss of five thousandths. Then I checked the map. Give Mario the heading we wanted on air update seven and the closest landing the calculator allows is still 685 units away along Z. So long, seven-update shortcut. I was rooting for floor 1504 ten updates later, too. Same snag. The turn that gets him there leaves him facing the wrong way for the quick return."
     ]
   ],
   "proofs": [

@@ -24,7 +24,7 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Check the first flight into 1506, including landings on 1509 where a push changes the slope to 1506. Of 62 short rows still overlapping the recorded landing on 1033, 49 have an example using 1506. Keep the first bounce and approach direction together through the landing.",
+      "test": "Check the early landing on 1516 and the longer second flight together. At 27 air updates, 614 of 649 measured examples use its slope. Can Mario keep the required direction after the first bounce and leave again before losing speed?",
       "reading": [
         [
           "JP tests",
@@ -57,6 +57,10 @@
         [
           "Can the same slide give Mario speed and a drop?",
           "rail-link.md"
+        ],
+        [
+          "Where does the first bounce send Mario?",
+          "rail-first.md"
         ]
       ]
     },
@@ -527,7 +531,7 @@
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "Mario needs the right speed, direction and action together. The 15-air-update shortcut through 1502 falls short by 0.947 speed where the edge fits. The shortest remaining calculation to the recorded landing takes 19 air updates and one ground update. The first flight still has to reach that ground slide.",
+        "gap": "From the group near yaw −9600, Mario misses the intermediate slopes on 1506 and 1509. Later options on 1504 need a heading he cannot bring to that landing on the short schedule. The last 24 release boxes on 1505 miss the second bounce. The next untested times are 27 air updates to the recorded landing or 22 to the whole rail, plus one ground update.",
         "routes": [
           "two-resets",
           "last-turn",

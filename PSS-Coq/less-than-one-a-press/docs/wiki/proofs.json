@@ -1605,5 +1605,14 @@
     "open": "The calculator grants all the headroom Mario could want. To get a real takeoff, one controller history still needs to bring him to a matching slope, clear the edge and avoid a ceiling.",
     "spots": ["rail1033", "reset1510"],
     "refs": ["docs/rail-edge-proof.md", "proofs/RailEdge.v", "docs/rail-link.md", "instrumentation/fast-reset/rail1033_link.cpp"]
+  },
+  {
+    "author": "Tess",
+    "title": "Can Mario come down far enough in seven updates?",
+    "claim": "Start at Y −2238.08. Subtract 57 and Mario is at −2295.08. 57 units is the most Mario can ordinarily drop here. Every part of the proposed landing tile on floor 1509 lies below −2295.10. The gap looks small enough to blame on rounding. Give Mario all 28 quarter-steps’ worth of rounding in his favor and he is still more than 0.005 units too high.",
+    "scope": "Rocq checks all 256 integer columns and all 96 timings with one ordinary bounce before the seventh air update. Mario starts with zero vertical speed at or above that height. The landing code gives him half his downward speed back if he hits a sufficiently flat surface on his first descent. Floors 1514 and 1516 pass that test. Floors 1506 and 1509 send him into a grounded slide.",
+    "open": "A lower start, a later arrival or another action changes the arithmetic. The wider study of wall contacts and alternative slopes uses the calculator. A controller route to the second reset remains open.",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/rail-first.md", "docs/rail-first-proof.md", "proofs/RailSeven.v", "proofs/RailFirst.v", "instrumentation/fast-reset/rail1033_first.cpp"]
   }
 ]

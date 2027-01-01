@@ -1,5 +1,7 @@
 # Can Mario get the speed and the drop on the same slide?
 
+**Follow-up.** [Checking the first bounce and the flight into the slide](rail-first.md) removes all the short examples below. The figures here describe the search before that check.
+
 **The quickest proposed transfer to the measured landing on 1033 fails this test.** It relied on the slope at one place and a takeoff at another. Longer approaches remain open. The calculation concerns a way of joining nim’s T11 sequence at the second reset, without requiring the usual first reset on 1510. It still allows contact with 1510. It gives no new controller run.
 
 Kieran made the original T11 recordings. BBMaths suggested searching whole boxes of positions. Here we reuse the [earlier return projections](rail-chain.md) near yaw −9600, with the same +297.616 launch ceiling. No emulator, supplied start or change to Mario’s state was used.
@@ -50,7 +52,7 @@ We checked every local match with at most 19 air updates to the measured target 
 
 That leaves **62 of 210** short rows at the measured landing and **173 of 379** at the wider target. The earliest remaining calculations take 19 and 14 air updates respectively, plus one ground update. These are lower limits within the sweep. A complete flight from a controller history could require more, and routes outside this family could require less.
 
-## Where to check the first flight next
+## Which landings looked promising?
 
 The calculator saves the first passing example per row. Of the 62 measured examples, **49 use slope 1506**. In 16 of those, Mario first lands on 1509. All 62 examples leave on the fourth quarter-step. The ordering of this search influences which examples get saved. These counts do not force any one floor or quarter.
 
@@ -64,7 +66,7 @@ For example, the measured row with seven air movements to the intermediate landi
 | Gain allowance | +2.065 |
 | Takeoff | Quarter four, X 1212.4 to 1216, Y −2315.91 to −2293.53, Z −5377 to −5372.55 |
 
-**Next test.** Work backward to all the intermediate landing tiles, starting with 1506 and the switch from 1509. Keep the first bounce, the approach velocity and each wall contact together through touchdown. A position inside this example does not guarantee that the original first flight can deliver Mario there or that he can leave with that speed.
+**What happened on the way in?** [Rocq rules out this seven-update landing](rail-first.md) on height alone. The broader calculator check follows the first rebound, velocity and wall corrections through touchdown.
 
 ## What the calculator keeps together
 

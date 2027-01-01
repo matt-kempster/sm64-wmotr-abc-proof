@@ -2,7 +2,7 @@
 
 ## Joining on 1033
 
-**[Speed and takeoff at the same landing](rail-link.md)** The 15-air-update transfer through 1502 needs +3.084 from the intermediate slide. Where the edge fits, the best allowance is +2.137. After the forward checks 62 of 210 short measured rows still overlap 1033, all at 19 air updates. The wider target has 173 of 379, starting at 14. Add one ground update to each time. Controller access to the intermediate landing remains open.
+**[The first bounce on the way to 1033](rail-first.md)** From the archived launch group near yaw −9600, neither 1506 nor 1509 works as the intermediate landing or the slope after wall pushes in the ordinary two-flight model. The calculator also removes the 87 earliest alternative rows. The next unchecked timings take 27 air updates for the measured landing and 22 for the whole rail, plus one ground update. The first examples mostly slide on 1516. No controller pickup follows from these bounds.
 
 The [full-rail search](rail-wide.md) excludes the archived one-bounce transfers at the recorded exit heading. [Six alternative action families](rail-actions.md) fall short even with a wider heading allowance. The route remains a research priority because a fresh takeoff can renew the bounce. No new supplied setups were used. The earlier climb records and other families are unchanged.
 

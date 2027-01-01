@@ -506,8 +506,8 @@ struct Check{
     int reach=0,k=-1;
     Step release=late::none;
 };
-void follow(const Row &a,FILE *out,Step rail){
-    int limit=a.measured()?19:15;
+void follow(const Row &a,FILE *out,Step rail,int limit=0){
+    if(!limit)limit=a.measured()?19:15;
     if(a.t+a.f+a.n>limit)return;
     auto p=rewindFlight(a);
     Step target=a.measured()?Step{{691.1456298828125f,691.2503662109375f},-2347.314453125f,
@@ -585,6 +585,7 @@ void report(FILE *out,FILE *early){
     }
 }
 }
+#ifndef RAIL1033_LINK_LIBRARY
 int main(int argc,char **argv){
     if(argc!=4)return 2;
     link1033::readTable(argv[1]);
@@ -593,3 +594,4 @@ int main(int argc,char **argv){
     link1033::collect();link1033::generate();link1033::report(out,early);
     return (fclose(out)==0 && fclose(early)==0)?0:4;
 }
+#endif

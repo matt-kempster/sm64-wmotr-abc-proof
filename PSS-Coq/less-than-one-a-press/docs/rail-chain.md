@@ -1,6 +1,6 @@
 # Can two rebounds deliver Mario to nim’s second reset?
 
-**Update.** [Keeping the acceleration and takeoff together](rail-link.md) rules out the 15-air-update example on 1502 below. The tables on this page are the starting point for that comparison.
+**Update.** [Keeping the acceleration and takeoff together](rail-link.md) rules out the 15-air-update example on 1502 below. The tables on this page are the starting point for that comparison. The [first-flight check](rail-first.md) also excludes the intermediate slides on 1506 and 1509 for this launch group.
 
 **The −4196 departure group fails even with a fresh takeoff between two bounces. The group near −9600 remains open.** This is a backward search for ways to join on 1033, skipping the usual first reset on 1510. No controller-only pickup follows from an overlap. No emulator or new supplied state was used.
 
