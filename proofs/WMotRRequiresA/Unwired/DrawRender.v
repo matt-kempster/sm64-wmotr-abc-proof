@@ -74,8 +74,6 @@ Definition RR : row := r0 PR.f_render_text_labels.
 Definition FLr : list ident := fl_of WG PG T1 RR.
 Definition SLr : list ident := sl_of PG RR.
 Definition FL4 : list ident := filter (fun x => negb (Pos.eqb x PR.__g__3 || Pos.eqb x PR._t'6)) ALLT.
-Eval vm_compute in (map (fun n => chk WG PG NG SP1 T1 [] FLr [] SLr false (part n)) [0;1;2;3;4;5;6;7;8]%nat, map (fun n => nb (part n)) [0;1;2;3;4;5;6;7;8]%nat,
-  chk WG PG NG [] T1 [] FL4 [] [PR._t'6] false (part 8), mem_id PR.__g__3 FLr, mem_id PR._t'6 FLr, length SLr).
 
 Section REN.
   Variable lp : Clight.program.
@@ -242,6 +240,39 @@ Section REN.
     Ltac pc X P0 R0 := apply seqi in X as [ (? & ? & ? & ? & Xa & X) | (Xa & _) ];
       (eapply pc1 in Xa; [ | vm_compute; reflexivity | exact P0 | exact (proj1 R0) ]); destruct Xa as (Ra & Pa); apply (rl_tr _ _ _ _ _ R0) in Ra; [ clear R0 P0; rename Ra into R0; rename Pa into P0 | exact Ra ].
     pc X P0 R0. pc X P0 R0.
-    idtac.
-  Admitted.
+    (* no display list left: the count is dropped, the chunks leak *)
+    destruct (i_jx _ _ _ _ _ _ _ (proj1 R0)) as (L0 & B0 & J0).
+    apply seqi in X as [ (t2 & le2' & m2 & t3 & Xa & X) | (Xa & No) ].
+    2: { change (part 2) with (Sifthenelse (Ebinop Oeq (Etempvar PR._mtx (tptr (Tunion PR.__228 noattr))) (Ecast (Econst_int (Int.repr 0) tint) (tptr tvoid)) tint) (Ssequence Z0S (Sreturn None)) Sskip) in Xa.
+      inversion Xa; subst; clear Xa. match goal with Y : exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ |- _ => destruct b end.
+      2: { match goal with Y : exec_stmt _ _ _ _ _ Sskip _ _ _ _ |- _ => inv Y end. contradiction No; reflexivity. }
+      match goal with Y : exec_stmt _ _ _ _ _ (Ssequence _ _) _ _ _ _ |- _ => apply seqi in Y as [ (t2 & le2' & m2 & t3 & Xa & Xb) | (Xa & _) ] end;
+        apply (cnt0 _ _ _ _ _ _ _ _ _ _ (proj1 R0) J0) in Xa; destruct Xa as (_ & Ra); apply (rl_tr _ _ _ _ _ R0) in Ra; [ inv Xb; exact Ra | exact Ra ]. }
+    change (part 2) with (Sifthenelse (Ebinop Oeq (Etempvar PR._mtx (tptr (Tunion PR.__228 noattr))) (Ecast (Econst_int (Int.repr 0) tint) (tptr tvoid)) tint) (Ssequence Z0S (Sreturn None)) Sskip) in Xa.
+    inversion Xa; subst; clear Xa. match goal with Y : exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ |- _ => destruct b end.
+    { match goal with Y : exec_stmt _ _ _ _ _ (Ssequence _ _) _ _ _ _ |- _ => apply seqi in Y as [ (? & ? & ? & ? & _ & Xb) | (_ & No) ] end; [ inv Xb | contradiction No; reflexivity ]. }
+    match goal with Y : exec_stmt _ _ _ _ _ Sskip _ _ _ _ |- _ => inv Y end. clear L0 B0 J0.
+    pc X P0 R0. pc X P0 R0. pc X P0 R0. pc X P0 R0.
+    destruct (i_jx _ _ _ _ _ _ _ (proj1 R0)) as (L & Bl & J).
+    assert (A0 : forall le : temp_env, agree [] le) by (intros ? ? ? F; discriminate F).
+    assert (F0 : forall le mx t1 le1 m1 o, le = le -> RL (JX lp pb pa N) ms mx -> JC mx L L (Z.of_nat (length L)) -> exec_stmt function_entry2 ge empty_env le mx (part 7) t1 le1 m1 o ->
+      o = Out_normal /\ RL (HD L (length L)) ms m1).
+    { intros lx mx tx lx1 mx1 ox _ Rx Jx E. change (part 7) with FOR in E. destruct (for_ok L mx Bl (iv_j _ _ _ (proj1 Rx) Jx) _ _ _ _ _ (A0 lx) E) as (_ & _ & -> & R1). split; [ reflexivity | exact (rl_tr _ _ _ _ _ Rx R1) ]. }
+    apply seqi in X as [ (t7 & le7 & m7 & t8 & Xa & X) | (Xa & No) ]; [ | destruct (F0 _ _ _ _ _ _ eq_refl R0 J Xa) as (-> & _); contradiction No; reflexivity ].
+    destruct (F0 _ _ _ _ _ _ eq_refl R0 J Xa) as (_ & R7).
+    assert (P7 : Pt0 FL4 [] [PR._t'6] le7).
+    { pose proof (tmp_ok _ _ _ _ _ _ _ _ _ Xa) as Tm. change (part 7) with FOR in Tm. destruct P0 as (Pa & _ & Pc).
+      assert (Ck : forallb (fun x => mem_id x FL4) (stp_ FOR ++ FLr) = true) by (vm_compute; reflexivity). rewrite forallb_forall in Ck.
+      split; [ | split; [ intros ? ? F; discriminate F | ] ].
+      - intros y w F. split; [ | intros Y; discriminate Y ]. intros Nx.
+        assert (Nt : ~ In y (stp_ FOR ++ FLr)) by (intros I; rewrite (Ck _ I) in Nx; discriminate Nx). rewrite in_app_iff in Nt.
+        rewrite Tm in F by tauto. apply (proj1 (Pa y w F)). destruct (mem_id y FLr) eqn:M; [ | reflexivity ]. exfalso. apply Nt. right. apply existsb_exists in M as (q & I & E). apply Pos.eqb_eq in E. subst q. exact I.
+      - intros y w M F. cbn [mem_id existsb] in M. destruct (Pos.eqb_spec y PR._t'6) as [ -> | ]; [ | discriminate M ].
+        rewrite Tm in F by (apply forallb_not_in; vm_compute; reflexivity). refine (Pc _ _ _ F); vm_compute; reflexivity. }
+    assert (P8 : forall t1 le1 m1 o, exec_stmt function_entry2 ge empty_env le7 m7 (part 8) t1 le1 m1 o -> RL (HD L (length L)) ms m1).
+    { intros tx lx1 mx1 ox E. refine (rl_tr _ _ _ _ _ R7 (proj1 (piece [] (HD L (length L)) FL4 [] [PR._t'6] (part 8) le7 m7 tx lx1 mx1 ox (jc_r _ L _) T1_chk _ _ P7 (proj1 R7) E))); [ intros ? ? ? ? ? ? ? ? ? [] | vm_compute; reflexivity ]. }
+    apply seqi in X as [ (t9 & le9 & m9 & t10 & Xb & X) | (Xb & No) ].
+    - apply P8 in Xb. destruct (cnt0 _ _ _ _ _ _ _ _ _ _ (proj1 Xb) (i_jx _ _ _ _ _ _ _ (proj1 Xb)) X) as (_ & R9). exact (rl_tr _ _ _ _ _ Xb R9).
+    - contradiction No. exact (proj2 (out_ok _ _ _ _ _ _ _ _ _ Xb) ltac:(vm_compute; reflexivity)).
+  Qed.
 End REN.
