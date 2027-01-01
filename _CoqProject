@@ -933,6 +933,7 @@ proofs/WMotRRequiresA/Unwired/FireActDisp.v
 proofs/WMotRRequiresA/Unwired/FireRestPost.v
 proofs/WMotRRequiresA/Unwired/FireRow.v
 proofs/WMotRRequiresA/Unwired/PrevObj.v
+proofs/WMotRRequiresA/Unwired/ModelIds.v
 proofs/WMotRRequiresA/Unwired/DrawHud.v
 proofs/WMotRRequiresA/Unwired/DrawVi.v
 proofs/WMotRRequiresA/Unwired/DrawKeep.v
