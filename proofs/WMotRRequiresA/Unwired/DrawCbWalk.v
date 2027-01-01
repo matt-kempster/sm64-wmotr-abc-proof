@@ -81,6 +81,14 @@ Proof.
     destruct tx as [ | [] [] ? | | | | | | | ]; try discriminate A; destruct ty as [ | [] [] ? | | | | | | | ]; try discriminate B; reflexivity.
 Qed.
 
+(* a statement that ends normally *)
+Fixpoint nrm (s : statement) : bool :=
+  match s with Sskip | Sassign _ _ | Sset _ _ | Scall _ _ _ => true | Ssequence a b => nrm a && nrm b | _ => false end.
+Lemma nrm_ok : forall ge e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> nrm s = true -> out = Out_normal.
+Proof.
+  intros ge e le m s t le' m' out H. induction H; intros N; try discriminate N; try reflexivity; cbn [nrm] in N; apply andb_prop in N as (N1 & N2); auto.
+Qed.
+
 Section CHK.
   Variables WG PG : list ident.
   Variables FO UO : list (ident * ident * Z).
@@ -194,7 +202,7 @@ Section CHK.
     Fixpoint ret (s : statement) : bool :=
       match s with
       | Sreturn _ => true
-      | Ssequence a _ => ret a
+      | Ssequence a b => ret a || nrm a && match b with Sreturn _ => true | _ => false end
       | Sifthenelse c a b => match cst c with Some z => if Int.eq z Int.zero then ret b else ret a | None => ret a && ret b end
       | Sswitch a ls => match cst a with Some z => i32t (typeof a) && match lret (Int.unsigned z) ls with Some b => b | None => false end | None => false end
       | _ => false
@@ -618,7 +626,10 @@ Section RUN.
     forall lv fl sl nd, FW.Env lp WG m0 lv e -> St fl sl nd le -> ret nd s = true -> exists v, out = Out_return v.
   Proof.
     intros e le m s t le' m' out H. induction H; intros lv fl sx nd HE HS C; try discriminate C; eauto.
-    - (* seq *) destruct (IHexec_stmt1 _ _ _ _ HE HS C) as (v & X). discriminate X.
+    - (* seq *) cbn [ret] in C. apply orb_true_iff in C as [ C | C ]; [ destruct (IHexec_stmt1 _ _ _ _ HE HS C) as (v & X); discriminate X | ].
+      apply andb_prop in C as (_ & C). destruct s2; try discriminate C. match goal with X : exec_stmt _ _ _ _ _ (Sreturn _) _ _ _ _ |- _ => inv X; eauto end.
+    - cbn [ret] in C. apply orb_true_iff in C as [ C | C ]; [ exact (IHexec_stmt _ _ _ _ HE HS C) | ].
+      apply andb_prop in C as (C1 & _). destruct (H0 (nrm_ok _ _ _ _ _ _ _ _ _ H C1)).
     - (* if *) cbn [ret] in C. apply (IHexec_stmt _ _ _ _ HE HS). destruct (cst nd a) as [ z | ] eqn:K.
       + assert (B : b = negb (Int.eq z Int.zero)) by (eapply cst_bool; eassumption). subst b. destruct (Int.eq z Int.zero); exact C.
       + apply andb_prop in C as (C1 & C2). destruct b; assumption.
@@ -633,7 +644,8 @@ Section RUN.
         { revert L. induction sl as [ | [ c | ] s r IH ]; cbn; intros L; [ discriminate L | | exact (IH L) ].
           destruct (zeq c (Int.unsigned z)); [ injection L as L; eauto 6 | exact (IH L) ]. }
         destruct Y as (c & s & r & -> & R). eauto. }
-      destruct X as (c & s & r & Sw & R). rewrite Sw in IHexec_stmt. destruct (IHexec_stmt _ _ _ _ HE HS R) as (v' & ->). eauto.
+      destruct X as (c & s & r & Sw & R). rewrite Sw in IHexec_stmt. assert (R' : ret nd (seq_of_labeled_statement (LScons c s r)) = true) by (cbn [seq_of_labeled_statement ret]; rewrite R; reflexivity).
+      destruct (IHexec_stmt _ _ _ _ HE HS R') as (v' & ->). eauto.
   Qed.
 
   Lemma lck_seq : forall lv fl sl nd rs ls, lck WG PG FO UO LK GB W SP T lv fl sl nd rs ls = true ->
