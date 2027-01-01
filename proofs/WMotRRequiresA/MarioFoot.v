@@ -696,7 +696,7 @@ Qed.
 (* k (relative to Mario's object, s bytes) is outside his object or in a cell of it MF keeps *)
 Definition ocell (k s : Z) : Prop := k + s <= 0 \/ 608 <= k \/ (112 <= k /\ k + s <= 136) \/ (504 <= k /\ k + s <= 508)
   \/ (0 <= k /\ k + s <= 2) \/ (304 <= k /\ k + s <= 308) \/ (332 <= k /\ k + s <= 336)
-  \/ (160 <= k /\ k + s <= 172) \/ (4 <= k /\ k + s <= 16) \/ (96 <= k /\ k + s <= 144) \/ (460 <= k /\ k + s <= 504) \/ (524 <= k /\ k + s <= 528) \/ (604 <= k /\ k + s <= 608).
+  \/ (160 <= k /\ k + s <= 172) \/ (4 <= k /\ k + s <= 24) \/ (96 <= k /\ k + s <= 144) \/ (460 <= k /\ k + s <= 504) \/ (524 <= k /\ k + s <= 528) \/ (604 <= k /\ k + s <= 608).
 Lemma own_ocell : forall d ch, In (d, ch) own_cells -> ocell d (size_chunk ch).
 Proof.
   intros d ch I. unfold own_cells in I. cbn [In] in I. unfold ocell.
