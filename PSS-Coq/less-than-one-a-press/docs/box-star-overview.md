@@ -1,6 +1,12 @@
 # Can Mario collect the PSS box star without a new A press?
 
-## What changed since the last all-route review?
+## Joining on 1033
+
+**[Can two rebounds lead to the second reset?](rail-chain.md)** The −4196 group runs out of time even with a fresh ground turn. At headings near −9600 there are still overlapping regions. The shortest remaining calculation to the measured landing spends ten air updates reaching an intermediate landing, one ground update relaunching, then five more air updates via floor 1502. Controller access through that chain remains open.
+
+The [full-rail search](rail-wide.md) excludes the archived one-bounce transfers at the recorded exit heading. [Six alternative action families](rail-actions.md) fall short even with a wider heading allowance. The route remains a research priority because a fresh takeoff can renew the bounce. No new supplied setups were used. The earlier climb records and other families are unchanged.
+
+## Previous all-route comparison
 
 From `83493e38` through `1dc9164a`, 15 PSS commits took the main audit from 227 to 238 proof modules. The [29 families and their order](route-priorities.md) stayed the same. The new work concerns #10, returning to the exposed star. Neither wall record improved. Both A histories remain open. No complete controller pickup or whole-family impossibility proof emerged.
 

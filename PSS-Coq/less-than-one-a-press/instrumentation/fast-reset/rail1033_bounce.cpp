@@ -234,7 +234,7 @@ void invert(vector<Case>& jobs){
     printf("Remaining timings %d; smallest separation %.6f\n",left,gap);
     assert(live>0&&left==0&&gap>0);
 }
-void check(const char *where){
+void check(const char *where,bool partitions=false){
     vector<Case> jobs;
     edge1033::prepare();alt::indexBlocks();
     assert(reverseCheck()>0);
@@ -273,6 +273,20 @@ void check(const char *where){
     printf("Exact height overlaps %zu, endpoints %zu, yaw -4196\n",jobs.size(),starts.size());
     for(auto &[k,v]:src){printf("floor %d",k);v.show();puts("");}
     printf("Launch cover");release.show();puts("");
+    if(partitions){
+        map<int,Step> groups;map<int,int> counts;
+        for(int i:starts){
+            auto &u=feasible[i-1];
+            int h=int(floor(u.drop.y.h/16))*16;
+            late::unite(groups.emplace(h,late::none).first->second,u.drop);
+            counts[h]++;
+        }
+        for(auto [k,s]:groups){
+            printf("%d %d %.0f %.0f %.0f %.0f %.0f %.0f\n",k,counts[k],
+                floor(s.x.l),ceil(s.x.h),floor(s.y.l),ceil(s.y.h),floor(s.z.l),ceil(s.z.h));
+        }
+        return;
+    }
     fflush(stdout);
     assert(valid(release)&&release.z.l>=-4300&&release.y.h<=-1451&&edge1033::overflow==0);
     for(auto &[n,fs]:allowed){
@@ -283,4 +297,7 @@ void check(const char *where){
     fflush(stdout);invert(jobs);
 }
 }
-int main(int argc,char **argv){if(argc!=2)return 2;bounce1033::check(argv[1]);}
+int main(int argc,char **argv){
+    if(argc!=2&&(argc!=3||string(argv[2])!="partitions"))return 2;
+    bounce1033::check(argv[1],argc==3);
+}

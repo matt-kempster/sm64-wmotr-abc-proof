@@ -1,5 +1,7 @@
 # Can a fast return feed the second T11 reset?
 
+**Follow-up.** The [whole-rail bounce comparison](rail-wide.md), [six action tests](rail-actions.md) and [two separate bounces](rail-chain.md) extend the original landing check below. The one-bounce exclusion now covers the whole of 1033 at the recorded exit heading.
+
 The idea is to skip the landing on 1510. Mario needs to land in a butt slide on 1033 and take off again immediately. We tried two ways to give him more room. We let the first slide travel across several ground quarters before takeoff. We also allowed him to land **anywhere on 1033** if he could still leave fast enough in the right direction.
 
 **We can set aside this direct transfer from the archived returns.** The strongest check puts the exit at **+300.559 or less** at the required facing. The recorded second reset uses **+302.046539**. Even allowing the exit 8.4375° of error in either direction keeps the ceiling below +302. These ceilings are deliberately generous. They are not achieved speeds or a global minimum for collecting the star.

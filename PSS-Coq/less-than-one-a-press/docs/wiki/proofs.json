@@ -1587,5 +1587,14 @@
     "open": "By update eight some possible positions extend downhill past the edge we checked. Mario could still arrive from somewhere else, with different support or time in the air.",
     "spots": ["w784", "w779", "w783"],
     "refs": ["docs/belly-interrupt.md", "proofs/BellyInterrupt.v", "proofs/BellyContact.v", "proofs/BellyCancels.v", "instrumentation/fast-reset/belly_poll.py", "instrumentation/fast-reset/belly_speed.py", "instrumentation/fast-reset/belly_refresh.py"]
+  },
+  {
+    "author": "Tess",
+    "title": "Why a second bounce needs another takeoff",
+    "claim": "A horizontal floor scores 1 on the game’s flatness test. To bounce while descending in an airborne butt slide Mario needs a score of at least 0.985, rounded. Floor 1033 scores about 0.971. Even with an unused bounce he falls short by roughly 0.014.",
+    "scope": "Rocq checks that slope comparison in the JP and US code. On a suitable floor the first bounce sets the action state to 1. If it still reads 1 on the next landing, Mario skips the slope test and the game asks for a ground slide.",
+    "open": "A new takeoff can restore the bounce. Can Mario make the intervening ground slide last only one update and keep the speed he needs?",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/rail-chain.md", "proofs/RailRepeat.v", "docs/rail-wide.md", "docs/rail-actions.md"]
   }
 ]

@@ -1097,6 +1097,11 @@
       "w784",
       "Pip",
       "Try counting from the landing. On 4459 the slide timer ticks up to one. It hits five on 4463. Press B on 4464 and you’ve got the timing right. So why no rollout? The game checks the road first. As long as that slippery-floor flag is on, it skips the button check. Watch for a change under his feet."
+    ],
+    [
+      "rail1033",
+      "Jules",
+      "Floor 1502 had me fooled. The range of possible positions for a 27-update flight extended to Z −6030 on update 11. The tile we needed extended to −6019. That looks like room to spare until you check X. The part that reached −6030 was off to the side. Where X lines up, the gap along Z is over 208 units. I’d want both coordinates on the same update before betting on another bounce."
     ]
   ],
   "proofs": [
@@ -1450,7 +1455,7 @@
         "box",
         "star"
       ],
-      "A supplied flight through 1510 and 1033 works across six tested grids. The controller reaches 1510 slowly in a slide or fast in the wrong action. Joining on 1033 remains open."
+      "The supplied T11 flight collects the star. A later join on 1033 remains open near facing −9600 with an extra landing between two bounces. The −4196 group fails within 30 air movements per slide."
     ],
     [
       "Three braking corners",

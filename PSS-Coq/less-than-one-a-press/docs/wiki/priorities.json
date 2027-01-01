@@ -24,7 +24,7 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The pillar run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Try an action change before the first landing or join later on 1033. The ordinary airborne slide into the 1510 target fails the backward check at +304 to +320 and facing −15100 to −12600. A separate check excludes a narrower freefall arrival. Both assume ordinary gravity, completed quarter-steps and static support at the last lift.",
+      "test": "For the approaches near yaw −9600, keep the landing floor, available acceleration and takeoff edge together. Two bounces with an intervening fresh slide still leave possible joins on 1033. The −4196 group fails that test within 30 air updates per slide.",
       "reading": [
         [
           "JP tests",
@@ -41,6 +41,18 @@
         [
           "Seven movement regions",
           "twin-cuboids.md"
+        ],
+        [
+          "Other landings on 1033",
+          "rail-wide.md"
+        ],
+        [
+          "Landing actions",
+          "rail-actions.md"
+        ],
+        [
+          "Two separate bounces",
+          "rail-chain.md"
         ]
       ]
     },
@@ -510,8 +522,8 @@
       {
         "title": "nim’s T11",
         "done": "A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. All 239,976 tested starts across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
-        "limit": "Rocq bounds the next ordinary pillar slide below +70. Working backward from 1510 excludes ordinary airborne slides at +304 to +320 and facing −15100 to −12600 into the reference region, plus a narrower freefall approach. These tests assume a supported last lift, ordinary gravity and completed quarter-steps. A supplied start partway through a flight skips that test.",
-        "gap": "Reach the corner already heading west in a fresh, fast slide or enter later on 1033. The pillar gives +65.946 in an ongoing slide. A different landing gives +120.585. Floor 982 gets there at +313.284 in deceleration going east.",
+        "limit": "The ordinary pillar slide stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
+        "gap": "Mario still needs the right speed, direction and action together. For two separate bounces, check whether a landing on the approach near yaw −9600 can feed a fresh takeoff toward 1033. Another option is an earlier action change before 1510.",
         "routes": [
           "two-resets",
           "last-turn",
