@@ -2,7 +2,7 @@
 
 **None of the 571 saved groups gives an ordinary direct flight into this 1033 patch, even at +246.806 or faster.** That threshold is just below the [least speed for even one fourth-quarter takeoff](t11-lip.md). Lowering the cost of the final flight cannot rescue a single uninterrupted approach from these groups within this model. The target remains a small patch at one heading. Other positions, headings and actions are open.
 
-Allow an intermediate landing and immediate relaunch, and **52 groups still overlap at +270.480**. They are possibilities left by a generous calculation. We now have a [fixed program finishing at +270.209228515625](t11-turns.md) on the same patch, and no continuous controller history delivering it.
+Allow an intermediate landing and immediate relaunch, and **52 groups still overlap at +270.480**. They are possibilities left by a generous calculation. [Later finishes](t11-routes.md) on the same patch work below +270 in the calculator. There is no continuous controller history delivering one.
 
 ## What survived at +270.480
 
@@ -17,7 +17,15 @@ Allow an intermediate landing and immediate relaunch, and **52 groups still over
 
 This includes all 20 groups that survived at +284 and 32 more. Among the original groups, 50 joins 33, 34, 35, 37 and 53. The additional set now includes 1812, 1813 and 1816 starting on 1583. The direct columns in these tables precede the tighter collision checks below.
 
-The full sweep assumes at least +270.480, which covers the +2624 program. It is about 0.271 above the new +2768 whole-patch threshold. We cannot use it to exclude all other two-flight cases for that cheaper finish. The [separate budget check](#independent-checks) leaves at most **230 groups** for an arrival at +270.209 or faster, using only exclusions that still apply there. A group surviving either check may fail once speed and position must come from the same takeoff.
+The full sweep assumes at least +270.480, which covers the +2624 program. It is about 0.271 above the +2768 whole-patch threshold. We cannot use it to exclude all other two-flight cases for cheaper finishes. The [separate budget check](#independent-checks) leaves at most **230 groups** for an arrival at +270.209 or faster, using only exclusions that still apply there. This count does not extend to finishes below +270. A group surviving either check may fail once speed and position must come from the same takeoff.
+
+## Would a known minimum help a controller search?
+
+Yes. If the fastest possible arrival for a whole group falls below the required speed, we can stop searching that group for this finish. Even then, a faster arrival can miss the rail. Mario must reach a working point with the right velocity, action, facing, slide angle and camera, all on the same history.
+
+There is also overlap between the groups themselves. Consider only the 52 two-flight candidates at +270.480. The [census checker](../instrumentation/fast-reset/flight_census_check.py) counts 192 starting tile entries but just 73 distinct combinations of floor and 16-unit map tile. **49 of the 52 groups share at least one such tile with another group.** Twelve include tile 605366 on 1509. Groups 34 and 35 have overlapping heading ranges when pooled across their starting tiles, while group 37 points in a different direction. The tile count describes the starting regions attached to these groups. It cannot identify which individual points gave the overlap on the second flight.
+
+So a common obstruction can eliminate many candidates together, as the direct-flight checks illustrate. A shared tile alone cannot eliminate any. For a controller search, keep distinct approaches whenever their heading or other movement conditions differ. The counts do not measure the chance of a pickup.
 
 ## What survived at +284
 

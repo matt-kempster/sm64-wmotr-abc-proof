@@ -29,6 +29,7 @@ class Launch:
     cap: int  # Thousandths of speed after takeoff
     low: float
     high: float
+    tile_ids: tuple
 
 
 def read_starts(which, ids, totals, original):
@@ -55,11 +56,13 @@ def read_starts(which, ids, totals, original):
             assert a <= left <= right <= b and 0 < cap <= u, i
             low, high = math.inf, -math.inf
             previous = -1
+            tile_ids = []
             for _ in range(tiles):
                 kind, key, *bounds = next(stream).split()
                 key = int(key)
                 assert kind == "c" and previous < key < 1024**2, (i, key)
                 previous = key
+                tile_ids.append(key)
                 x, x1, y, y1, z, z1 = map(float, bounds)
                 col, row = divmod(key, 1024)
                 # At negative coordinates the engine truncates toward zero.
@@ -67,7 +70,7 @@ def read_starts(which, ids, totals, original):
                 assert row*16-8193 <= z <= z1 <= row*16-8176, (i, key)
                 assert -8192 <= y <= y1 <= 8192 and y1 >= -2930, (i, key)
                 low, high = min(low, y), max(high, y1)
-            groups[i] = Launch(floor, n, tiles, left, right, cap, low, high)
+            groups[i] = Launch(floor, n, tiles, left, right, cap, low, high, tuple(tile_ids))
         assert not stream.read().strip(), which
     got = (projected, distinct, len(groups), sum(g.entries for g in groups.values()),
            sum(g.tiles for g in groups.values()))
@@ -283,6 +286,23 @@ def no_new_sweep(groups, path, prices):
     return counts
 
 
+def check_shared_starts(groups):
+    """The same 16-unit map tile can contain distinct positions and headings."""
+    members = {}
+    for i, group in groups.items():
+        for tile in group.tile_ids:
+            members.setdefault((group.floor, tile), set()).add(i)
+    shared = [s for s in members.values() if len(s) > 1]
+    assert len(groups) == 52 and sum(map(len, members.values())) == 192
+    assert len(members) == 73 and len(shared) == 39 and len(set.union(*shared)) == 49
+    assert len(members[1509, 605366]) == 12
+    assert {34, 35, 37} <= members[1509, 605366]
+    assert max(groups[34].left, groups[35].left) <= min(groups[34].right, groups[35].right)
+    assert groups[35].right < groups[37].left
+    print("+270.480: 49 of 52 groups share at least one starting floor and tile, "
+          "192 entries in 73 distinct floor/tile pairs")
+
+
 def check_lower(a, b, prices):
     goal = 246806
     direct = results(HERE / "flight-lower-original.csv", a, goal, screening(a, goal, None))
@@ -319,6 +339,7 @@ def check_lower(a, b, prices):
     assert len(partial) == 134
     observed = results(HERE / "flight-lower-partial.csv", partial, goal, screening(partial, goal, None))
     assert observed == cheap.intersection(partial)
+    overlaps = {}
     for cohort, groups, count in (("original", a, 6), ("extra", b, 46)):
         revised = HERE / f"flight-270480-{cohort}.csv"
         results(revised, groups, 270480, screening(groups, 270480, None))
@@ -329,6 +350,8 @@ def check_lower(a, b, prices):
                 return {int(r["group"]) for r in csv.DictReader(stream) if int(r["two"])}
         second = kept(revised)
         assert kept(HERE / f"flight-{cohort}.csv") <= second and len(second) == count
+        overlaps.update({i: groups[i] for i in second})
+    check_shared_starts(overlaps)
     original_bounds = no_new_sweep(a, HERE / "flight-lower-original.csv", prices)
     extra_bounds = no_new_sweep(b, HERE / "flight-lower-partial.csv", prices)
     for speed in prices:
