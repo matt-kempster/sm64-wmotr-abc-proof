@@ -163,3 +163,40 @@ The parts that the walk alone does not need, read in the source for a normal, a 
 
 **Next:** (1) merge `draw-link`, prove `free_fix_gen`, drop `free_stuck`; (2) C for the two SDK calls (`G_LN`); (3) the free-range fact, one clause that
 gives `d_mp`, `d_rng`, `d_w`, `d_off` and most separations of `Graph`, `Lists`, `NodeC`; (4) the link facts of `Graph` beside `obj_w`.
+
+## 8. `DrawStart` outside the drawing
+**HOLE: still nobody in the spine carries it, and no start memory has it.** `Unwired/DrawPlace.v` cuts it into parts, `Unwired/DrawStay.v` keeps the parts.
+
+- **Places** (`Lay`, no memory in it): each node is a slot, `gObjParentGraphNode`, or a static node in the main pool block. `FR`, one clause: the free range
+  `[lo, hi)` meets no allocation in use (`Al`: static nodes, camera, surface pools, animation table and buffer, spawn infos). `AP`: no allocation meets a static node.
+- **Values** (`Val`): `Slt` slots, `Stc` static nodes, `Glo` typed globals, and the pool's three statics. `place_start`: places and values give `DrawStart`.
+- `stay`: a run that writes the block only inside the allocations (`PbK`), leaves their five pointers and the cells of `FIX`, keeps all but what it is asked for directly.
+
+| Part | Mario's turn | Objects | Camera | Level code | Input |
+|---|---|---|---|---|---|
+| static nodes (`PbK`) | `pk_ffw`, `pk_dyn` from the premises of `mf_off`, `mf_dyn`; **`MF` itself does not say it** | `pk_hk`, one native | `pk_cam` | `pk_fx` | `pk_dyn` (`PollKeep`) |
+| pointers, statics, `FIX` | `mf_ids` lacks 10 of them (`mf_ptrs`, `mf_left`); two are cells, not whole globals: `gMarioAnimsBuf` 0 and 8, `gMarioStates` 152 | all but `gObjParentGraphNode` (`obj_left`): its tag and `next` are left | all (`cam_left`: `gCamera` itself is pinned) | all (`lvl_left`) | left |
+| slots (`Slt`) | `mf_slt`, given bytes 16, 20, 108 of his own slot (in `own_cells` on `draw-link`) | `SG` (section 7), `node24`, `gfx_ok`: `slt_of` | `CamPhi`'s `Kp` | `fx` (the pool is no level global) | left: `PollKeep.SKh` starts at byte 96 |
+| `heldObj`, list head, cursors | `ow_stale`, `gfx_ok`; cursors: the pool switch each frame | the same | not written | not written | not written |
+
+Left, by writer: (1) a clause `PbK` in `MFzb`, with the 8 whole globals in `mf_ids` and the two cells beside them (a core file); (2) the spawn and unload paths for `gObjParentGraphNode`'s tag and `next`;
+(3) `PbK` joined over the objects' loop; (4) `seg_rest_spec` says nothing of these bytes, but the real drawing calls replace it; (5) `gShowDebugText`, `gEnvFxMode`, `gCurGraphNode*`
+and the pool's statics have no writer in a frame outside the drawing (text search over `generated/`, not a vm census).
+
+### The start
+1. Today `entry_g` builds a root and a camera node with `func` NULL; no model is loaded (S3), so every `sharedChild` is NULL.
+2. Needed for `Lay`, `FR`, `AP`, `Stc`: the nodes as a list (offset, type) read off the start memory. All are then checks over that list, by `vm_compute`, like `StartTerrain.pin_chk`.
+3. Real graph: WMotR's area layout is 14 nodes: root, 3 master lists, ortho, background, perspective, camera, 3 display lists, object parent, 2 generated. The models
+   are far more: `geo.inc.c` of Mario alone has about 1600 commands.
+4. To run it: link `geo_layout.c`, run `process_geo_layout` on `wmotr_geo_0001F0` and on the 44 ids of `ModelIds.LOADED`. The layouts are data units not generated yet, and neither is
+   `geo_layout.c`, here or on `draw-link` (`wmotr_geo_0001F0` is an extern of `wmotr_script`).
+5. Smallest honest graph: the area layout in full by the real `init_graph_node_*` calls in the order of the layout (as `area_g` does for two nodes today), with the
+   real callbacks, and no models: `gLoadedGraphNodes` stays NULL.
+6. It shows: `DrawStart` is not empty; `FR` and `AP` hold of the real pool with the real camera, pools and buffer; the cursors, `gEnvFxMode`, the typed globals; one weather node.
+7. It does not show: anything of an object's model. `sharedChild` is NULL, so switch, held-object, animated, rotation and scale nodes never occur, `c_objn`, `c_par` and `c_sib` hold of
+   nothing, and only 5 of the 21 entries of `G_CB` are reached (sky, field of view, camera, weather, cannon circle). The start would not be the game's.
+8. Middle step: one model, Mario's, by the real `process_geo_layout`. It has the switch, held-object, animated, rotation and scale nodes and every callback of Mario's; `c_sib` holds in its source
+   (each rotating or scaling callback is followed by a rotation or a scale node [S]).
+9. Order: 5 first (no new unit; one more check in `StartTerrain`), then 8 with `geo_layout.c` linked, then the other 43 ids with the same run.
+10. The loaded models move the free range and the surface pools' offsets: a later graph changes every offset of the witness, so its checks must take them from the memory, not as constants.
+11. Trust: with 5 the missing models join S3 in TRUST, as today's missing graph does. Nothing new is assumed; the row only gets smaller.

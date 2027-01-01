@@ -12,6 +12,7 @@
 (*            MarioFoot.mf_dyn                                               *)
 (*   pk_ffw   MarioFoot.mf_off's premise OFF (keepR of ffw's regions)          *)
 (*   pk_cam   CamPhi.keep_RL: update_camera                                  *)
+(*   pk_fx    LevelWalk.fx: the level code around the camera                  *)
 (*   pk_hk    OtherKeep.Hk: one object's native                               *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -21,7 +22,7 @@ From SM64.Generated Require rendering_graph_node memory game_init mario_misc mar
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked.
 From SM64.Proofs Require WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk DrawGraph DrawScene DrawNode DrawStart DrawPlace.
-From SM64.Proofs.WMotRRequiresA Require DrawHeap DrawEnvfx FfWorld ObjWorld RegRange MarioFoot CamPhi OtherKeep LinkWalk LidView LidHold CollSlots CamKeep RenderKeep AnimData.
+From SM64.Proofs.WMotRRequiresA Require DrawHeap DrawEnvfx FfWorld ObjWorld RegRange MarioFoot CamPhi OtherKeep LinkWalk LidView LidHold CollSlots CamKeep RenderKeep AnimData LevelWalk LevelGvars CamPlay.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
@@ -43,6 +44,12 @@ Lemma mf_ptrs : map (fun p => mf_has (fst p)) PTRS = [true; true; true; false; f
 Lemma mf_left : filter (fun g => negb (mf_has g)) (MPS ++ map (fun p => fst (fst p)) FIX) =
   [ME._sPoolFreeSpace; ME._sPoolListHeadL; ME._sPoolListHeadR; RGN._gCurGraphNodeObject; RGN._gCurGraphNodeHeldObject; RGN._gCurGraphNodeMasterList; RGN._gShowDebugText; envfx_snow._gEnvFxMode; level_update._gMarioStates].
 Proof. vm_compute. reflexivity. Qed.
+
+(* the same question for the other phases: the level code (LevelWalk.fx), update_camera (CamPhi.k_sym), an object's native (OtherKeep.hk_g) *)
+Definition ALLG : list ident := nodup Pos.eq_dec (map fst PTRS ++ MPS ++ map (fun p => fst (fst p)) FIX).
+Lemma lvl_left : filter (fun g => existsb (Pos.eqb g) LevelGvars.level_gvars) ALLG = []. Proof. vm_compute. reflexivity. Qed.
+Lemma cam_left : filter (fun g => negb (CamPlay.off_fp g)) ALLG = [camera._gCamera]. Proof. vm_compute. reflexivity. Qed.
+Lemma obj_left : filter (fun g => negb (HK.g_ok Mint32 g 0)) ALLG = [area._gObjParentGraphNode]. Proof. vm_compute. reflexivity. Qed.
 
 Section STAY.
   Variable lp : Clight.program.
@@ -159,6 +166,12 @@ Section STAY.
     - apply CamPhi.roff_RL. split.
       + intros X. destruct (CamPhi.fpl_inv lp _ X) as (x & _ & Sx). exact (y_pb _ _ _ _ _ _ _ _ _ _ _ _ _ HY _ Sx).
       + destruct (eq_block pb cb) as [ E | E ]; [ right | left; exact E ]. subst cb. pose proof (al_cam lp pb ND TY m _ _ _ S Lg) as A. destruct (H _ _ (conj A eq_refl)) as [ X | X ]; [ right | left ]; exact X.
+  Qed.
+  (* the level code: HUD counters, paintings, the warp tail (LevelWalk.lv_stmt) *)
+  Lemma pk_fx : forall Xs m m', LevelWalk.fx lp bm Xs m m' -> PbK m m'.
+  Proof.
+    intros Xs m m' F ch z v _ L. pose proof (y_pb _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Np. rewrite (LevelWalk.fx_load _ _ _ _ _ _ _ _ F); [ exact L | ].
+    intros i _ [ (g & _ & S) | (E & _) ]; [ exact (Np _ S) | ]. pose proof (y_bm _ _ _ _ _ _ _ _ _ _ _ _ _ HY) as Sm. rewrite <- E in Sm. exact (Np _ Sm).
   Qed.
   (* an object's native: the surface loader's ranges and the respawn bits *)
   Lemma pk_hk : forall m m' pool la no so rs k0 bg bn bs o, HK.Hk lp pool la pb no so rs k0 m m' ->
