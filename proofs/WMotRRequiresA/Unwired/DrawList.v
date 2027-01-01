@@ -108,6 +108,22 @@ Ltac tm A E := eapply e_tmp in E; [ | exact A | reflexivity ]; subst.
 Ltac rd H A E := eapply H in E; [ | exact A | reflexivity | reflexivity | reflexivity ]; nd E.
 Ltac lvs H A E Eo := eapply H in E; [ | exact A | reflexivity | reflexivity ]; destruct E as (-> & Eo & ->); nd Eo.
 
+(* a straight-line statement and a temp it does not set *)
+Fixpoint ns (x : ident) (s : statement) : bool :=
+  match s with Sskip | Sassign _ _ => true | Sset y _ => negb (Pos.eqb x y) | Ssequence a b => ns x a && ns x b | _ => false end.
+Lemma ns_ok : forall ge e x le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> ns x s = true -> le' ! x = le ! x.
+Proof.
+  intros ge e x le m s t le' m' out E. induction E; intros K; try discriminate K; try reflexivity; cbn [ns] in K.
+  - apply PTree.gso. intros ->. rewrite Pos.eqb_refl in K. discriminate K.
+  - apply andb_prop in K as (K1 & K2). rewrite IHE2, IHE1 by assumption. reflexivity.
+  - apply andb_prop in K as (K1 & _). auto.
+Qed.
+Definition hd_ (s : statement) : statement := match s with Ssequence a _ => a | _ => s end.
+Definition tl_ (s : statement) : statement := match s with Ssequence _ b => b | _ => s end.
+(* geo_append_display_list: the look-at commands, then the list node *)
+Definition app_a : statement := Eval cbv beta iota delta [RGN.f_geo_append_display_list fn_body hd_] in hd_ (fn_body RGN.f_geo_append_display_list).
+Definition app_b : statement := Eval cbv beta iota delta [RGN.f_geo_append_display_list fn_body tl_] in tl_ (fn_body RGN.f_geo_append_display_list).
+
 Section LIST.
   Variable lp : Clight.program.
   Notation ge := (lp_ge lp).
@@ -239,6 +255,11 @@ Section LIST.
     rewrite (Ptrofs.unsigned_repr z), (Ptrofs.unsigned_repr d) by (unfold Ptrofs.max_unsigned; change Ptrofs.modulus with 4294967296; lia).
     apply Ptrofs.unsigned_repr. unfold Ptrofs.max_unsigned. change Ptrofs.modulus with 4294967296. lia.
   Qed.
+  Lemma dln_size : sizeof ge (Tstruct RGN._DisplayListNode noattr) = 12.
+  Proof.
+    cbn [sizeof]. pose proof (WpKit.sz1_lift (prog_comp_env RGN.prog) (genv_cenv ge) RGN._DisplayListNode 12 ltac:(vm_compute; reflexivity) Hcs) as H.
+    destruct (_ ! _) as [ co | ] in *; exact H.
+  Qed.
   (* field d of the struct temp x points to *)
   Lemma flv : forall e L le m a x d b o bl w bf, agree L le -> npath G_FO a = Some (x, d) -> fnd L x = Some (Vptr b o) -> eval_lvalue ge e le m a bl w bf ->
     bl = b /\ Ptrofs.unsigned w = at_ o d /\ bf = Full.
@@ -311,7 +332,7 @@ Section LIST.
     - apply wp_seq, w_set. intros le y A Ey. rd frd A Ey. rewrite hat, H1 in Ey by lia. injection Ey as <-. clear A le.
       apply wp_seq, wp_seq, w_set. intros le y A Ey. rd frd A Ey. rewrite hat, H1 in Ey by lia. injection Ey as <-. clear A le.
       apply w_asg. intros le b o bf v2 w m1 A El Er C St. lvs flv A El Eo.
-      eapply asg in St; [ | reflexivity ]. rewrite Eo, hat in St by lia. clear Eo.
+      eapply (asg _ _ Mint32) in St; [ | reflexivity ]. rewrite Eo, hat in St by lia. clear Eo.
       apply e_bin in Er as (a & b & Ea & Eb & Op). eapply e_tmp in Ea; [ | exact A | reflexivity ]. eapply e_tmp in Eb; [ | exact A | reflexivity ]. subst a b.
       cbn in Op. injection Op as <-. cbn in C. injection C as <-.
       replace (Ptrofs.add (Ptrofs.repr (hlo + 16 + u)) (Ptrofs.mul (Ptrofs.repr 1) (Ptrofs.of_ints (Int.repr 12)))) with (Ptrofs.repr (hlo + 16 + u + 12)) in St
@@ -319,10 +340,167 @@ Section LIST.
       assert (H2' : Mem.load Mint32 m1 hb (hlo + 4) = Some (Vint (Int.repr u))) by (rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact H2 | right; cbn; lia ]).
       clear A le. apply wp_seq, w_set. intros le y A Ey. rd frd A Ey. rewrite hat, H2' in Ey by lia. injection Ey as <-. clear A le.
       apply w_asg. intros le b o' bf' v2 w m2 A El Er C St2. lvs flv A El Eo.
-      eapply asg in St2; [ | reflexivity ]. rewrite Eo, hat in St2 by lia. clear Eo.
+      eapply (asg _ _ Mint32) in St2; [ | reflexivity ]. rewrite Eo, hat in St2 by lia. clear Eo.
       apply e_bin in Er as (a & b & Ea & Eb & Op). eapply e_tmp in Ea; [ | exact A | reflexivity ]. eapply e_tmp in Eb; [ | exact A | reflexivity ]. subst a b.
       io Op. rewrite add_repr in C. cbn in C. injection C as <-. clear A le.
       apply w_ret. intros le x A Ex. tm A Ex. cbn. right. split; [ exact Le | split; [ reflexivity | exists m1; split; assumption ] ].
     - apply wp_skip. apply w_ret. intros le x A Ex. tm A Ex. cbn. left. split; reflexivity.
+  Qed.
+
+  Definition Zn (b : block) (i : Z) : Prop := b = hb /\ hlo + 16 <= i < hlo + 16 + N.
+  Lemma store_u : forall (P : block -> Z -> Prop) ch m b z v m', Mem.store ch m b z v = Some m' -> (forall i, z <= i < z + size_chunk ch -> ~ P b i) -> Mem.unchanged_on P m m'.
+  Proof. intros. eapply Mem.store_unchanged_on; eassumption. Qed.
+  Lemma unch_w : forall (P P' : block -> Z -> Prop) m m', Mem.unchanged_on P m m' -> (forall b i, P' b i -> P b i) -> Mem.unchanged_on P' m m'.
+  Proof. intros P P' m m' U H. eapply Mem.unchanged_on_implies; [ exact U | intros b i X _; exact (H b i X) ]. Qed.
+  (* what the stores of geo_append_display_list leave: z the new node, l the layer *)
+  Lemma app_fin : forall m u b o l ma mB m4 m5, ML m -> Mem.load Mint32 m bc 0 = Some (Vptr b o) -> ND b o -> tagx b o 4 -> 0 <= l < 8 ->
+    Heap m u -> u + 12 <= N -> Mem.store Mint32 m hb (hlo + 12) (Vptr hb (Ptrofs.repr (hlo + 16 + u + 12))) = Some ma ->
+    Mem.store Mint32 ma hb (hlo + 4) (Vint (Int.repr (u + 12))) = Some mB ->
+    Mem.unchanged_on (fun b' i => ~ Zn b' i /\ ~ (b' = b /\ at_ o 0 + 20 + 4 * l <= i < at_ o 0 + 20 + 4 * l + 4)) mB m4 ->
+    Mem.store Mint32 m4 b (at_ o 0 + 52 + 4 * l) (Vptr hb (Ptrofs.repr (hlo + 16 + u))) = Some m5 ->
+    Mem.unchanged_on (fun b' i => ~ Ms b' i) m m5 /\ ML m5 /\ Mem.load Mint32 m5 bc 0 = Mem.load Mint32 m bc 0.
+  Proof.
+    intros m u b o l ma mB m4 m5 M C Nd T Hl (Hu & H1 & H2 & H3) Le S1 S2 U4 S5. destruct (l_rng HL) as (Rh & Rn & _).
+    set (P5 := fun b' i => ~ Hp b' i /\ ~ (b' = b /\ at_ o 0 + 20 + 4 * l <= i < at_ o 0 + 20 + 4 * l + 4) /\ ~ (b' = b /\ at_ o 0 + 52 + 4 * l <= i < at_ o 0 + 52 + 4 * l + 4)).
+    assert (U5 : Mem.unchanged_on (fun b' i => ~ (b' = b /\ at_ o 0 + 52 + 4 * l <= i < at_ o 0 + 52 + 4 * l + 4)) m4 m5)
+      by (apply (store_u _ _ _ _ _ _ _ S5); intros i Hi X; apply X; split; [ reflexivity | exact Hi ]).
+    assert (ZH : forall b' i, Zn b' i -> Hp b' i) by (intros b' i (-> & Hi); split; [ reflexivity | lia ]).
+    assert (U : Mem.unchanged_on P5 m m5).
+    { apply Mem.unchanged_on_trans with ma; [ apply (store_u _ _ _ _ _ _ _ S1); intros i Hi (X & _); apply X; split; [ reflexivity | cbn [size_chunk] in Hi; lia ] | ].
+      apply Mem.unchanged_on_trans with mB; [ apply (store_u _ _ _ _ _ _ _ S2); intros i Hi (X & _); apply X; split; [ reflexivity | cbn [size_chunk] in Hi; lia ] | ].
+      apply Mem.unchanged_on_trans with m4; [ apply (unch_w _ _ _ _ U4); intros b' i (X & Y & _); split; [ intros Z; exact (X (ZH _ _ Z)) | exact Y ] | ].
+      apply (unch_w _ _ _ _ U5). intros b' i (_ & _ & X). exact X. }
+    assert (Mnb : forall i, at_ o 0 + 20 <= i < at_ o 0 + 84 -> Mn b i) by (intros i Hi; exists o; auto).
+    assert (MP : forall b' i, ~ Ms b' i -> P5 b' i).
+    { intros b' i X. split; [ | split ]; intros Y; apply X; [ right; right; exact Y | destruct Y as (-> & Y); right; left; apply Mnb; lia .. ]. }
+    assert (K : forall b' z, (forall i, z <= i < z + 4 -> Ms b' i /\ P5 b' i) -> Mem.load Mint32 m5 b' z = Mem.load Mint32 m b' z).
+    { intros b' z X. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U); [ exact (ms_v _ _ z (ml_nb _ M) (proj1 (X z ltac:(lia)))) | intros i Hi; exact (proj2 (X i Hi)) ]. }
+    destruct (l_bc HL) as (Nbc & Nmn).
+    assert (Kc : Mem.load Mint32 m5 bc 0 = Mem.load Mint32 m bc 0).
+    { apply K. intros i Hi. split; [ apply bc_ms | split; [ | split ] ]; [ intros (E & _); exact (Nbc (eq_sym E)) | | ]; intros (E & X); subst b; exact (Nmn i (Mnb i ltac:(lia))). }
+    (* a header cell in mB is the same in m5 *)
+    assert (Hh : forall d v, 0 <= d <= 12 -> Mem.load Mint32 mB hb (hlo + d) = Some v -> Mem.load Mint32 m5 hb (hlo + d) = Some v).
+    { intros d v Hd L. assert (X : forall i, hlo + d <= i < hlo + d + size_chunk Mint32 -> Hp hb i) by (intros i Hi; cbn [size_chunk] in Hi; split; [ reflexivity | lia ]).
+      apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U5).
+      { intros i Hi (E & Y). apply (l_sep HL b i (Mnb i ltac:(lia))). rewrite <- E. exact (X i Hi). }
+      apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U4); [ | exact L ].
+      intros i Hi. split; [ intros (_ & Y); cbn [size_chunk] in Hi; lia | ]. intros (E & Y). apply (l_sep HL b i (Mnb i ltac:(lia))). rewrite <- E. exact (X i Hi). }
+    split; [ exact (unch_w _ _ _ _ U MP) | split; [ constructor | exact Kc ] ].
+    - exact (Ple_trans _ _ _ (ml_nb _ M) (Mem.unchanged_on_nextblock _ _ _ U)).
+    - intros gb Sg. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact (ml_g _ M _ Sg) ]. intros i Hi. apply MP. exact (proj1 (proj2 (proj2 (l_g HL _ _ Sg Hi)))).
+    - exists (u + 12). split; [ lia | split; [ | split ] ].
+      + replace (hlo + 16 + (u + 12)) with (hlo + 16 + u + 12) by lia. apply Hh; [ lia | ].
+        rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; cbn; lia). exact (Mem.load_store_same _ _ _ _ _ _ S1).
+      + apply Hh; [ lia | ]. exact (Mem.load_store_same _ _ _ _ _ _ S2).
+      + replace hlo with (hlo + 0) at 1 by lia. apply Hh; [ lia | ]. rewrite Z.add_0_r, (Mem.load_store_other _ _ _ _ _ _ S2) by (right; cbn; lia).
+        rewrite (Mem.load_store_other _ _ _ _ _ _ S1) by (right; cbn; lia). exact H3.
+    - intros v Lv. rewrite Kc, C in Lv. injection Lv as <-. right. exists b, o. split; [ reflexivity | split; [ exact Nd | split; [ exact T | ] ] ].
+      intros l' Hl'. destruct (Z.eq_dec l' l) as [ -> | Ne ].
+      + right. intros w Lw. rewrite (Mem.load_store_same _ _ _ _ _ _ S5) in Lw. injection Lw as <-. exists (hlo + 16 + u). split; [ reflexivity | lia ].
+      + destruct (ml_c _ M _ C) as [ X | (b1 & o1 & X & _ & _ & Y) ]; [ discriminate X | ]. injection X as <- <-. specialize (Y l' Hl'). unfold Lst in *.
+        rewrite !K; [ exact Y | | ]; intros i Hi; (split; [ right; left; apply Mnb; lia | ]); (split; [ apply (l_sep HL); apply Mnb; lia | split; intros (_ & X); lia ]).
+  Qed.
+
+  Lemma arr_rd : forall e L le m a T x d b o y ty i v, agree L le -> npath G_FO a = Some (x, d) -> typeof a = tarray (tptr T) 8 -> fnd L x = Some (Vptr b o) ->
+    sint ty = true -> fnd L y = Some (Vint i) -> eval_expr ge e le m (Ederef (Ebinop Oadd a (Etempvar y ty) (tptr (tptr T))) (tptr T)) v ->
+    Mem.load Mint32 m b (at_ o (d + 4 * Int.signed i)) = Some v.
+  Proof.
+    intros e L le m a T x d b o y ty i v A P Ta F St Fy E. inv E.
+    match goal with X : eval_lvalue _ _ _ _ _ _ _ _ |- _ => destruct (arr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ A P Ta F St Fy X) as (-> & W & ->) end. rewrite <- W.
+    match goal with D : deref_loc _ _ _ _ _ _ |- _ => inv D; cbn [typeof tptr access_mode] in *; try discriminate end.
+    match goal with X : By_value _ = By_value _ |- _ => injection X as <- end. assumption.
+  Qed.
+  Hypothesis Hal : forall b, Genv.find_symbol ge RGN._alloc_only_pool_alloc = Some b ->
+    Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal memory.f_alloc_only_pool_alloc).
+  Lemma app_b_ok : forall c m dl li, Invc c m -> 0 <= Int.signed li < 8 ->
+    wp ge empty_env app_b (fun _ _ m' => RGc c m m') [(RGN._displayList, dl); (RGN._layer, Vint li)] m.
+  Proof.
+    intros c m dl li I Hl. pose proof (i_jx _ _ _ _ _ _ _ I) as (_ & _ & M & _ & C).
+    assert (Cur : forall b', Genv.find_symbol ge RGN._gCurGraphNodeMasterList = Some b' -> b' = bc) by (intros b' X; rewrite (l_cur HL) in X; congruence).
+    unfold app_b. apply wp_seq, w_set. intros le v A E. eapply (e_gl _ _ _ _ _ _ _ Mint32) in E; [ | reflexivity | reflexivity ]. destruct E as (b' & Sb & L). apply Cur in Sb. subst b'.
+    apply w_if. intros le' x bb A' E B. apply e_bin in E as (a & b & Ea & Eb & Op). eapply e_tmp in Ea; [ | exact A' | reflexivity ]. subst a.
+    apply e_cst in Eb as (w & Eb & Cb). apply e_int in Eb. subst w. cbn in Cb. injection Cb as <-.
+    pose proof (cmp0 _ _ _ _ _ _ _ false Op B) as Z. clear A A' Op B le le'.
+    destruct bb; cbn in Z; [ | apply wp_skip; apply rg_refl with (CB := CB); assumption || (try exact I); try reflexivity; exact (jc_keep c) ].
+    destruct (ml_c _ M _ L) as [ X | (b & o & -> & Nd & T & _) ]; [ destruct (Z X) | ]. clear Z.
+    destruct (ml_p _ M) as (u & Hh). pose proof (proj1 Hh) as Hu. pose proof (l_fit HL _ _ Nd T) as Fit. destruct (l_rng HL) as (Rh & Rn & Rm). destruct (l_bc HL) as (Nbc & Nmn).
+    apply wp_seq, wp_seq, wp_seq, w_set. intros le v A E. eapply (e_gl _ _ _ _ _ _ _ Mint32) in E; [ | reflexivity | reflexivity ]. destruct E as (gb & Sg & Lg).
+    rewrite (ml_g _ M _ Sg) in Lg. injection Lg as <-. clear A le.
+    apply w_call; [ reflexivity | ]. intros le vs v mB A E (fb & fd & t & F1 & F2 & Ev). rewrite (Hal _ F1) in F2. injection F2 as <-.
+    assert (vs = [Vptr hb (Ptrofs.repr hlo); Vint (Int.repr 12)]) as ->.
+    { inv E. match goal with X : eval_exprlist _ _ _ _ [_] _ _ |- _ => inv X end. match goal with X : eval_exprlist _ _ _ _ [] _ _ |- _ => inv X end.
+      match goal with X : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => eapply e_tmp in X; [ | exact A | reflexivity ]; subst end.
+      match goal with X : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ => cbn in X; injection X as <- end. f_equal.
+      match goal with X : eval_expr _ _ _ _ (Esizeof _ _) _ |- _ => inv X; [ | match goal with Y : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Y end ] end.
+      rewrite dln_size in *. match goal with X : sem_cast _ _ _ _ = Some _ |- _ => cbn in X; injection X as <- end. reflexivity. }
+    apply (alloc_ok _ _ _ _ _ Hh) in Ev. clear A le E.
+    apply w_set. intros le x0 A E. eapply e_tmp in E; [ | exact A | reflexivity ]. subst x0. clear A le.
+    (* a store through the new node *)
+    assert (NS : forall a r fd k (Q : post) L m1, npath G_FO a = Some (RGN._listNode, k) -> access_mode (typeof a) = By_value Mint32 -> fnd L RGN._listNode = Some v ->
+      0 <= k <= 8 -> fd = tt ->
+      (forall m2, u + 12 <= N -> v = Vptr hb (Ptrofs.repr (hlo + 16 + u)) -> Mem.unchanged_on (fun b i => ~ Zn b i) m1 m2 -> Q Out_normal L m2) -> wp ge empty_env (Sassign a r) Q L m1).
+    { intros a r fd' k Q L1 m1 P Am F Hk _ H. apply w_asg. intros le lb lo bf v2 v3 m2 A El Er Ca St.
+      destruct Ev as [ (-> & _) | (Le & -> & _) ]; [ destruct (fptr _ _ _ _ _ _ _ _ _ _ _ A P F El) as (? & ? & X); discriminate X | ].
+      destruct (flv _ _ _ _ _ _ _ _ _ _ _ _ A P F El) as (-> & Eo & ->). apply (asg _ _ Mint32) in St; [ | exact Am ]. rewrite Eo, zat in St by (change Ptrofs.modulus with 4294967296 in *; lia).
+      apply (H m2 Le eq_refl). apply (store_u _ _ _ _ _ _ _ St). intros i Hi X. apply X. cbn [size_chunk] in Hi. split; [ reflexivity | lia ]. }
+    apply wp_seq, wp_seq, w_set. intros le x1 _ _. apply wp_seq, w_set. intros le' x2 _ _.
+    eapply (NS _ _ tt 0); [ reflexivity | reflexivity | reflexivity | lia | reflexivity | ]. intros m1 Le -> U1. clear le le'.
+    destruct Ev as [ (X & _) | (_ & _ & ma & S1 & S2) ]; [ discriminate X | ].
+    apply wp_seq. eapply (NS _ _ tt 4); [ reflexivity | reflexivity | reflexivity | lia | reflexivity | ]. intros m2 _ _ U2.
+    apply wp_seq. eapply (NS _ _ tt 8); [ reflexivity | reflexivity | reflexivity | lia | reflexivity | ]. intros m3 _ _ U3. clear NS.
+    pose proof (Mem.unchanged_on_trans _ _ _ _ (Mem.unchanged_on_trans _ _ _ _ U1 U2) U3) as U13. clear U1 U2 U3.
+    set (l := Int.signed li) in *. set (z := hlo + 16 + u) in *.
+    assert (Mnb : forall i, at_ o 0 + 20 <= i < at_ o 0 + 84 -> Mn b i) by (intros i Hi; exists o; auto).
+    (* the current list is still the node *)
+    set (P4 := fun b' i => ~ Zn b' i /\ ~ (b' = b /\ at_ o 0 + 20 + 4 * l <= i < at_ o 0 + 20 + 4 * l + 4)).
+    assert (UB : Mem.unchanged_on (fun b' i => ~ Hp b' i) m mB).
+    { apply Mem.unchanged_on_trans with ma; [ apply (store_u _ _ _ _ _ _ _ S1) | apply (store_u _ _ _ _ _ _ _ S2) ]; intros i Hi X; apply X; split; try reflexivity; cbn [size_chunk] in Hi; lia. }
+    assert (U3 : Mem.unchanged_on P4 mB m3) by (apply (unch_w _ _ _ _ U13); intros b' i (X & _); exact X).
+    assert (Hm : forall ch b' z' m', Mem.unchanged_on P4 mB m' -> (forall i, z' <= i < z' + size_chunk ch -> ~ Hp b' i /\ P4 b' i) -> Mem.valid_block m b' ->
+      Mem.load ch m' b' z' = Mem.load ch m b' z').
+    { intros ch b' z' m' U X V. refine (Mem.load_unchanged_on_1 (fun b' i => ~ Hp b' i /\ P4 b' i) _ _ _ _ _ _ V X).
+      apply Mem.unchanged_on_trans with mB; [ apply (unch_w _ _ _ _ UB); tauto | apply (unch_w _ _ _ _ U); tauto ]. }
+    assert (Kc : forall m', Mem.unchanged_on P4 mB m' -> Mem.load Mint32 m' bc 0 = Some (Vptr b o)).
+    { intros m' U. rewrite (Hm Mint32 bc 0 m' U); [ exact L | | exact (ms_v _ _ 0 (ml_nb _ M) (bc_ms 0)) ].
+      intros i Hi. split; [ intros (E & _); exact (Nbc (eq_sym E)) | split; [ intros (E & _); exact (Nbc (eq_sym E)) | ] ]. intros (E & X). subst b. exact (Nmn i (Mnb i ltac:(lia))). }
+    assert (Vb : Mem.valid_block m b) by exact (ms_v _ _ _ (ml_nb _ M) (or_intror (or_introl (Mnb (at_ o 0 + 20) ltac:(lia))))).
+    assert (HdE : at_ o (0 + 20 + 4 * l) = at_ o 0 + 20 + 4 * l) by (rewrite (at_fit o _ 4) by lia; lia).
+    assert (TlE : at_ o (0 + 52 + 4 * l) = at_ o 0 + 52 + 4 * l) by (rewrite (at_fit o _ 4) by lia; lia).
+    assert (Cg : forall L1 m' x (Q : post), Mem.unchanged_on P4 mB m' -> Q Out_normal (up x (Vptr b o) L1) m' ->
+      wp ge empty_env (Sset x (Evar RGN._gCurGraphNodeMasterList (tptr (Tstruct RGN._GraphNodeMasterList noattr)))) Q L1 m').
+    { intros L1 m' y0 Q U H. apply w_set. intros le v A E. eapply (e_gl _ _ _ _ _ _ _ Mint32) in E; [ | reflexivity | reflexivity ]. destruct E as (b' & Sb & Lv). apply Cur in Sb. subst b'.
+      rewrite (Kc _ U) in Lv. injection Lv as <-. exact H. }
+    apply wp_mid with (R := fun out L1 m4 => out = Out_normal /\ fnd L1 RGN._listNode = Some (Vptr hb (Ptrofs.repr z)) /\ fnd L1 RGN._layer = Some (Vint li) /\ Mem.unchanged_on P4 mB m4).
+    - apply wp_seq, (Cg _ _ _ _ U3). apply wp_seq, w_set. intros le v7 A E. eapply arr_rd in E; [ | exact A | reflexivity | reflexivity | reflexivity | reflexivity | reflexivity ].
+      fold l in E. rewrite HdE in E. clear A le.
+      assert (Hh7 : v7 <> Vint Int.zero -> forall w, Mem.load Mint32 m3 b (at_ o 0 + 52 + 4 * l) = Some w -> HN w).
+      { intros X w Lw. destruct (ml_c _ M _ L) as [ Y | (b1 & o1 & Y & _ & _ & W) ]; [ discriminate Y | ]. injection Y as <- <-. specialize (W l Hl). destruct W as [ W | W ].
+        - exfalso. apply X. cut (Mem.load Mint32 m3 b (at_ o 0 + 20 + 4 * l) = Some (Vint Int.zero)); [ congruence | ].
+          assert (W' : Mem.load Mint32 mB b (at_ o 0 + 20 + 4 * l) = Some (Vint Int.zero))
+            by (apply (Mem.load_unchanged_on _ _ _ _ _ _ _ UB); [ intros i Hi; cbn [size_chunk] in Hi; apply (l_sep HL), Mnb; lia | exact W ]).
+          apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U13); [ | exact W' ]. intros i Hi (Y1 & Y2). cbn [size_chunk] in Hi. apply (l_sep HL b i (Mnb i ltac:(lia))). split; [ exact Y1 | lia ].
+        - apply W. rewrite <- Lw. symmetry. apply (Hm _ _ _ _ U3); [ | exact Vb ]. intros i Hi. cbn [size_chunk] in Hi. split; [ apply (l_sep HL), Mnb; lia | ].
+          split; [ intros (Y1 & Y2); apply (l_sep HL b i (Mnb i ltac:(lia))); split; [ exact Y1 | lia ] | intros (_ & Y); lia ]. }
+      apply w_if. intros le x3 bb A Ec B. apply e_bin in Ec as (a & b0 & Ea & Eb & Op). eapply e_tmp in Ea; [ | exact A | reflexivity ]. subst a.
+      apply e_cst in Eb as (w & Eb & Cb). apply e_int in Eb. subst w. cbn in Cb. injection Cb as <-. pose proof (cmp0 _ _ _ _ _ _ _ true Op B) as Z. clear A Op B le.
+      destruct bb; cbn in Z.
+      + apply wp_seq, (Cg _ _ _ _ U3). apply w_asg. intros le lb lo bf v2 v3 m4 A El Er Ca St.
+        eapply arr in El; [ | exact A | reflexivity | reflexivity | reflexivity | reflexivity | reflexivity ]. destruct El as (-> & Eo & ->). fold l in Eo. rewrite HdE in Eo.
+        eapply (asg _ _ Mint32) in St; [ | reflexivity ]. rewrite Eo in St. split; [ reflexivity | split; [ reflexivity | split; [ reflexivity | ] ] ].
+        apply Mem.unchanged_on_trans with m3; [ exact U3 | ]. apply (store_u _ _ _ _ _ _ _ St). intros i Hi (_ & X). apply X. split; [ reflexivity | cbn [size_chunk] in Hi; lia ].
+      + apply wp_seq, (Cg _ _ _ _ U3). apply wp_seq, w_set. intros le v9 A E9. eapply arr_rd in E9; [ | exact A | reflexivity | reflexivity | reflexivity | reflexivity | reflexivity ].
+        fold l in E9. rewrite TlE in E9. destruct (Hh7 Z _ E9) as (z1 & -> & B1 & B2). clear A le.
+        apply w_asg. intros le lb lo bf v2 v3 m4 A El Er Ca St. lvs flv A El Eo.
+        eapply (asg _ _ Mint32) in St; [ | reflexivity ]. rewrite Eo, zat in St by (change Ptrofs.modulus with 4294967296 in *; lia).
+        split; [ reflexivity | split; [ reflexivity | split; [ reflexivity | ] ] ].
+        apply Mem.unchanged_on_trans with m3; [ exact U3 | ]. apply (store_u _ _ _ _ _ _ _ St). intros i Hi (X & _). apply X. split; [ reflexivity | cbn [size_chunk] in Hi; lia ].
+    - intros out L1 m4 (-> & F1' & F2' & U4). apply wp_seq, (Cg _ _ _ _ U4). apply w_asg. intros le lb lo bf v2 v3 m5 A El Er Ca St.
+      assert (G1 : fnd (up RGN._t'5 (Vptr b o) L1) RGN._layer = Some (Vint li)) by (rewrite fnd_up; exact F2').
+      assert (G2 : fnd (up RGN._t'5 (Vptr b o) L1) RGN._listNode = Some (Vptr hb (Ptrofs.repr z))) by (rewrite fnd_up; exact F1').
+      assert (G3 : fnd (up RGN._t'5 (Vptr b o) L1) RGN._t'5 = Some (Vptr b o)) by (rewrite fnd_up; reflexivity).
+      eapply arr in El; [ | exact A | reflexivity | reflexivity | exact G3 | reflexivity | exact G1 ]. destruct El as (-> & Eo & ->). fold l in Eo. rewrite TlE in Eo.
+      eapply (asg _ _ Mint32) in St; [ | reflexivity ]. rewrite Eo in St. apply (e_tmp _ _ _ _ _ _ _ _ _ A Er) in G2. subst v2. cbn in Ca. injection Ca as <-.
+      destruct (app_fin m u b o l ma mB m4 m5 M L Nd T Hl Hh Le S1 S2 U4 St) as (U & M5 & C5).
+      destruct (ms_step c c m m5 I U M5 (eq_trans C5 C)) as (I5 & K5). exact (k0_rg _ _ _ I5 K5).
   Qed.
 End LIST.
