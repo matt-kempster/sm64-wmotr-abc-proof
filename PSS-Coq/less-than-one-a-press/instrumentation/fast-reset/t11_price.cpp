@@ -371,6 +371,7 @@ void all(const char* old){
     }
 }
 }
+#ifndef T11_PRICE_LIBRARY
 int main(int argc,char**argv){
     assert(argc==5);
     init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();
@@ -378,3 +379,4 @@ int main(int argc,char**argv){
     price::projection();price::read_entries(argv[2]);
     price::load_caps(argv[3]);price::all(argv[4]);
 }
+#endif

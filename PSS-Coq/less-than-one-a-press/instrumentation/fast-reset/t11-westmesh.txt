@@ -1,0 +1,31 @@
+possible 1374 q77..98
+possible 1388 q76..95
+possible 1390 q77..96
+possible 1396 q78..98
+possible 1397 q78..98
+west wall and front coverage verified
+q83 yaw >= -7168 permits west 5005.3387
+q84 yaw >= -7168 permits west 5048.8165
+q85 yaw >= -7168 permits west 5191.9028
+q86 yaw >= -7168 permits west 5235.4046
+q87 yaw >= -7168 permits west 5278.9064
+q88 yaw >= -7168 permits west 5322.4082
+q89 yaw >= -6464 permits west 5322.1191
+q90 yaw >= -5968 permits west 5246.0510
+q91 yaw >= -5968 permits west 5283.2008
+q92 yaw >= -5968 permits west 5320.3507
+later 762 q103..132
+later 763 q103..132
+later 766 q102..122
+later 767 q102..122
+later 768 q102..122
+later 769 q102..122
+later 770 q103..132
+later 772 q103..132
+later 779 q123..132
+later 1374 q83..101
+later 1396 q83..101
+later 1397 q83..104
+later 1401 q88..109
+later 1402 q85..108
+later 1403 q85..105

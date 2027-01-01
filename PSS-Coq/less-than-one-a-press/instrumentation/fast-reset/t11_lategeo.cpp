@@ -167,6 +167,8 @@ void floors(){
  puts("");
 }
 }
+#ifndef T11_LATEGEO_LIBRARY
 int main(){
  init();lategeo::check();lategeo::later();lategeo::sides();lategeo::headings();lategeo::floors();
 }
+#endif
