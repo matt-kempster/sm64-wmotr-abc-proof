@@ -2,6 +2,8 @@
 
 ## Joining on 1033
 
+**[A finish at +284 and the reopened takeoffs](t11-reopen.md)** The calculator finds a cheaper last flight at yaw −13863. The first takeoff check retains 27 of 105 original groups and 544 additional groups in a coarser pass. The new airborne wall and landing checks are unfinished. The global minimum and controller access remain open.
+
 **[The last flight works in the calculator at +290 on arrival](t11-middle.md)** One sliding update on 1033 gives +290.951. A rebound on 1585 one quarter earlier leaves 24 movements to reach the box in freefall. The five proposed approaches from 1509 all need a wall correction that interrupts the slide. Rocq checks the angle restriction. The geometry and final flight are calculator results. A controller route is still missing.
 
 **[The earlier flight at +295.248077](t11-low-flight.md)** This line needed +294.300 on arrival at yaw −13863. The broad ceilings of +293.410 and +293.453 apply to the two investigated approaches from 1509 anywhere on 1033. Requiring the particular landing cell and the actual time available reduces the allowance.

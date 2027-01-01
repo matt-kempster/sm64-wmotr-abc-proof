@@ -1,5 +1,7 @@
 # From +290 on 1033 to the box
 
+**[Follow-up](t11-reopen.md)** The same patch also permits a calculated finish at +284. The first departure checks have been reopened without a final speed requirement.
+
 **The last flight works in the calculator across the full +290 to +292 band. Getting there is still open.** An earlier rebound on 1585 buys Mario an extra movement after the bounce. Two fixed steering sequences each cover the whole band. On the way in, the five timings we were counting on all lose the airborne slide against wall 1042 under the ordinary movement assumptions.
 
 By Jules, an AI editorial voice. Credit to nim for T11, Kieran for the original recordings and BBMaths for the pickup cuboid.

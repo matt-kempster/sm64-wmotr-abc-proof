@@ -272,11 +272,84 @@ Proof.
        P zero ltac:(lia) D V gain) as [_ U].
    exact (U 30137%Z ltac:(vm_compute;split;discriminate)).
 Qed.
-Definition result table := two table /\ wide table /\ screen table /\ group33 table /\ feed table.
-Lemma finish table : two table -> result table.
+(** Repeat the departure census for a cheaper destination.  The speed
+    being bounded is the actual scalar immediately AFTER the first
+    grounded slide.  The target is measured BEFORE the slide on 1033.
+    Keep the movement count and absolute air turns available so each
+    cuboid can substitute its own shorter horizon and turn requirement.
+    All speeds in these inequalities are in thousandths. *)
+Definition price (launch:R) (goal n turn extra:Z) :=
+ forall N k h, (n<=N)%Z -> (k<=turn)%Z -> enough N k h ->
+ (k<=513*N /\ 0<=room N k)%Z /\
+ IZR (goal+1347*N-h-extra)<=launch.
+
+Definition thresholds (launch:R) (goal grant:Z) :=
+ IZR (goal-grant)<=launch /\
+ ((290000<=goal)%Z -> IZR (290000-grant)<=launch) /\
+ ((280000<=goal)%Z -> IZR (280000-grant)<=launch) /\
+ ((270000<=goal)%Z -> IZR (270000-grant)<=launch).
+
+Lemma prices launch goal n turn extra g :
+ budget n turn g -> IZR goal<=launch+g+IZR extra ->
+ price launch goal n turn extra.
 Proof.
- intros T0. pose proof (gate _ T0) as W. split;[exact T0|]. split;[exact W|].
- split; [|split; [exact (timings33 _ T0)|exact (feed_ok _ T0)]].
+ intros P V N k h L D E.
+ destruct (upper _ _ _ _ (pad _ _ _ _ P L) D) as [A B].
+ split; [exact A|]. specialize (B h E).
+ rewrite !minus_IZR,plus_IZR,mult_IZR. lra.
+Qed.
+
+Lemma cheaper launch goal grant :
+ IZR (goal-grant)<=launch -> thresholds launch goal grant.
+Proof.
+ intros B. split;[exact B|]. repeat split; intro.
+ all: eapply Rle_trans;[|exact B]; apply IZR_le;lia.
+Qed.
+
+Definition direct table := forall a v n b w goal,
+ T.leg table a v n b w -> IZR goal<=1000*real32 w ->
+ price (1000*real32 v) goal n (Z.abs (b-a)) 0 /\
+ ((n<=30)%Z -> thresholds (1000*real32 v) goal 4591).
+
+Lemma direct_ok table : K.tables table -> Drift.almost table -> direct table.
+Proof.
+ intros A B a v n b w goal P V.
+ pose proof (charge _ A B _ _ _ _ _ P _ _ _ empty) as L.
+ rewrite !Z.add_0_l in L.
+ pose proof (prices (1000*real32 v) goal _ _ 0%Z _ L ltac:(lra)) as H.
+ split;[exact H|]. intros N. apply cheaper.
+ replace (goal-4591)%Z with (goal+1347*30-45001-0)%Z by lia.
+ exact (proj2 (H 30%Z 0%Z 45001%Z N ltac:(lia)
+   ltac:(vm_compute;split;discriminate))).
+Qed.
+
+Definition relaunch table := forall a v n b w c u m d t goal,
+ T.leg table a v n b w -> T.leg table c u m d t ->
+ 1000*(real32 u-real32 w)<=10500 -> IZR goal<=1000*real32 t ->
+ price (1000*real32 v) goal (n+m) (Z.abs (b-a)+Z.abs (d-c)) 10500 /\
+ ((n<=30)%Z -> (m<=30)%Z -> thresholds (1000*real32 v) goal 19681).
+
+Lemma relaunch_ok table : K.tables table -> Drift.almost table -> relaunch table.
+Proof.
+ intros A B a v n b w c u m d t goal P Q G V.
+ pose proof (charge _ A B _ _ _ _ _ P _ _ _ empty) as L.
+ rewrite !Z.add_0_l in L.
+ pose proof (charge _ A B _ _ _ _ _ Q _ _ _ L) as R0.
+ pose proof (prices (1000*real32 v) goal _ _ 10500%Z _ R0 ltac:(lra)) as H.
+ split;[exact H|]. intros N M. apply cheaper.
+ replace (goal-19681)%Z with (goal+1347*60-90001-10500)%Z by lia.
+ exact (proj2 (H 60%Z 0%Z 90001%Z ltac:(lia) ltac:(lia)
+   ltac:(vm_compute;split;discriminate))).
+Qed.
+
+Definition result table := two table /\ wide table /\ screen table /\ group33 table /\
+ feed table /\ direct table /\ relaunch table.
+Lemma finish table : K.tables table -> Drift.almost table -> result table.
+Proof.
+ intros J D0. pose proof (both _ J D0) as T0.
+ pose proof (gate _ T0) as W. split;[exact T0|]. split;[exact W|].
+ split; [|exact (conj (timings33 _ T0)
+   (conj (feed_ok _ T0) (conj (direct_ok _ J D0) (relaunch_ok _ J D0))))].
  intros a v n b w c u m d t start U P Q N M A B Y V G L.
  destruct (W _ _ _ _ _ _ _ _ _ _ _ _ P Q N M A B Y V G L) as [D [_ H]].
  exact (limits _ _ D H).
@@ -287,7 +360,7 @@ End RailAll.
 Theorem rail_all_checked : RailAll.boundary.
 Proof.
  destruct RorySteering.checked as [J U].
- split;apply RailAll.finish.
- - exact (RailAll.both _ (proj1 J) (Drift.almost_ok _ Drift.jp_circle)).
- - exact (RailAll.both _ (proj1 U) (Drift.almost_ok _ Drift.us_circle)).
+ split.
+ - exact (RailAll.finish _ (proj1 J) (Drift.almost_ok _ Drift.jp_circle)).
+ - exact (RailAll.finish _ (proj1 U) (Drift.almost_ok _ Drift.us_circle)).
 Qed.

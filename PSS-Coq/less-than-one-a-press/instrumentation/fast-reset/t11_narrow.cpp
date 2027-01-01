@@ -200,6 +200,7 @@ void run(const char *archive,const char *path){
     assert(wide==0&&optionalLists==0);
 }
 }
+#ifndef T11_NARROW_LIBRARY
 int main(int argc,char **argv){
     assert(argc==3);
     link1033::affineContacts=true;
@@ -207,3 +208,4 @@ int main(int argc,char **argv){
     for(int n=0;n<=60;n++)for(int k=0;k<=513*n;k++)allRail::inc(n,k);
     narrow1033::run(argv[1],argv[2]);
 }
+#endif

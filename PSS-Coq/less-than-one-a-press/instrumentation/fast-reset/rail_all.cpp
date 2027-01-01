@@ -25,13 +25,13 @@ int inc(int n,int k){
     int &u=budget[n][k];
     return u?u:(u=spend(n,k));
 }
-void accept(M m,int id,int t,int raw){
+void accept(M m,int id,int t,int raw,bool unpriced=false){
     auto &s=stats[raw];s.n++;
     if(m.s<=0)return;
     s.pos++;
     if(m.y < -3170)return;
     s.height++;
-    if(m.s<269) return;
+    if(!unpriced&&m.s<269) return;
     s.rough++;
     assert(m.s<=401);
     wall(m.x,m.y+60,m.z,50,0);
@@ -40,21 +40,21 @@ void accept(M m,int id,int t,int raw){
     m.f=floorAt(m.x,m.y,m.z,h);
     if(!m.f)return;
     int cap=edge1033::first(m);
-    if(cap+10500+inc(60,angle(m.a))<target)return;
+    if(!unpriced&&cap+10500+inc(60,angle(m.a))<target)return;
     s.budget++;
     auto &p=pool[{m.x,m.y,m.z,m.s,m.a,m.f}];
     p.id=id;p.t=t;p.cap=cap;p.src[raw]++;
 }
-void collect(const char *path){
+void collect(const char *path,bool unpriced=false){
     auto cwd=filesystem::current_path();
     filesystem::current_path(path);auto starts=readStarts();filesystem::current_path(cwd);
     assert(starts.size()==402571);
     for(int j=0;j<int(starts.size());j++){
         auto &r=starts[j];M m=r.m;
-        accept(m,j,r.t,1);
+        accept(m,j,r.t,1,unpriced);
         for(int t=r.t+1;t<=3795&&abs(m.s)>=240;t++){
             if(frame(m)<0)break;
-            accept(m,j,t,0);
+            accept(m,j,t,0,unpriced);
         }
     }
     assert(stats[0].n==27125855);
@@ -105,10 +105,10 @@ void scan(const char* file){
 }
 #ifndef RAIL_ALL_LIBRARY
 int main(int argc,char**argv){
-    if(argc!=3)return 1;
+    if(argc!=3&&!(argc==4&&string(argv[3])=="unpriced"))return 1;
     link1033::affineContacts=true;
     first1033::initialize();
-    allRail::collect(argv[1]);
+    allRail::collect(argv[1],argc==4);
     allRail::scan(argv[2]);
 }
 #endif

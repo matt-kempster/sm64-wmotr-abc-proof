@@ -192,6 +192,7 @@ vector<int> cover(bool project,bool whole){
     return index;
 }
 }
+#ifndef T11_MIDDLE_LIBRARY
 int main(int argc,char**argv){
     assert(argc>=2);
     init();indexCeilings();flight::read(argv[1]);flight::regression();flight::sticks();
@@ -206,3 +207,4 @@ int main(int argc,char**argv){
         for(auto p:middle::fixedChoices)middle::constant(proj,p);
     }
 }
+#endif
