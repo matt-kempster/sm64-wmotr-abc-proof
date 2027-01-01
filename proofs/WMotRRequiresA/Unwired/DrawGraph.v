@@ -8,12 +8,15 @@
 (*              20), off everything the drawing writes, so they still hold     *)
 (*              m0's values whenever the walk reads them                       *)
 (*          Hd  a held-object node's objNode: its callback rewrites it, so it  *)
-(*              is in the invariant (HD): NULL or an object node               *)
+(*              is in the invariant (HD), and the layer of a node in LYT               *)
 (*          Wr  the node cells the walk itself writes: throwMatrix (Th), and   *)
-(*              NW: parent of a shared child, and NWT (tag, offset, length)    *)
+(*              NW: parent of a shared child, and NWT (tag, offset, length:    *)
+(*              the animation frame, cameraToObject, a camera's matrixPtr)     *)
 (*   TH     afterwards throwMatrix of an object node is as before or NULL.     *)
 (*          Inside geo_process_object its own node's is not (RGe's X); the     *)
 (*          last store makes it NULL (kz, zr)                                  *)
+(*   TG     globals the walk sets to a node of a given type or to NULL; what  *)
+(*          they hold is a matter of JZ (Tgk), their cells are off all else    *)
 (*   GT     the walk's own functions; LF calls taken by contract; CB the geo   *)
 (*          callbacks, a node's tag with the function it may name              *)
 (* A NULL node needs no case: the callee's first load is stuck.                *)
@@ -23,23 +26,26 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2.
 From SM64.Proofs Require MtxfBody.
-From SM64.Proofs.WMotRRequiresA Require FootWalk PollFlank.
+From SM64.Proofs.WMotRRequiresA Require FootWalk PollFlank WpKit.
 From SM64.Proofs.WMotRRequiresA Require Import DrawWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
 
-(* CTy z: a node of type z (what the dispatch on the type gives); CAt z d: the address of its byte d *)
-Inductive cls := CAny | CGood | CNode | CTy (z : Z) | CAt (z d : Z).
-(* what a temp holds: a node, NULL or a node of type z, a shared child, the parameter's func *)
-Inductive tcl := TN | TT (z : Z) | TS | TF.
+(* CTy z: a node of type z (what the dispatch on the type gives); CAt z d: the address of its byte d;
+   CLay: a layer, 0 to 7 *)
+Inductive cls := CAny | CGood | CNode | CTy (z : Z) | CAt (z d : Z) | CLay.
+(* what a temp holds: a node, NULL or a node of type z, a shared child, the parameter's func, the flags of a node that has a layer *)
+Inductive tcl := TN | TT (z : Z) | TS | TF | TL.
+(* the types whose functions pass flags >> 8 to geo_append_display_list *)
+Definition LYT : list Z := [21; 22; 23; 25; 26; 27; 28; 298; 300].
 (* body, type of the parameter (None: any node), classed temps, temps holding a pointer the walk may write through,
    temps read from a display-list cursor, and whether the body stores the parameter's throwMatrix *)
 Record grow := { g_f : Clight.function; g_pz : option Z; g_nd : list (ident * tcl); g_gd : list ident; g_sl : list ident; g_x : bool }.
 Definition O_THR : Z := 80.
 Definition FT : list Z := [259; 268; 276; 298; 300; 302].
 Definition LT : list Z := 24 :: 41 :: FT.
-Definition NWT : list (Z * Z * Z) := [(24, 84, 12); (276, 52, 4)].
+Definition NWT : list (Z * Z * Z) := [(24, 64, 8); (24, 84, 12); (276, 52, 4)].
 Definition inz (z : Z) (l : list Z) : bool := existsb (Z.eqb z) l.
 Lemma inz_in : forall z l, inz z l = true -> In z l.
 Proof. intros z l H. apply existsb_exists in H as (y & I & E). apply Z.eqb_eq in E. subst y. exact I. Qed.
@@ -62,7 +68,7 @@ Proof.
 Qed.
 Definition sub_c (c' c : tcl) : bool :=
   match c', c with
-  | TN, TN | TT _, TN | TS, TN | TS, TS | TF, TF => true
+  | TN, TN | TT _, TN | TS, TN | TS, TS | TF, TF | TL, TL => true
   | TT z, TT z' => z =? z'
   | _, _ => false
   end.
@@ -72,6 +78,7 @@ Section CHK.
   Variable FO : list (ident * ident * Z).
   Variable GT : list (ident * grow).
   Variable LF : list (ident * (list cls * bool)).
+  Variable TG : list (ident * Z).
   (* a temp under pointer casts *)
   Fixpoint strip (a : expr) : option ident :=
     match a with
@@ -105,7 +112,7 @@ Section CHK.
     Variables (lv fl sl : list ident) (nd : list (ident * tcl)) (p : ident) (pz : option Z) (gx : bool).
     Definition look (x : ident) : option tcl :=
       match pz with Some z => if Pos.eqb x p then Some (TT z) else find_g x nd | None => find_g x nd end.
-    Definition isn (x : ident) : bool := match look x with Some TF | None => false | _ => true end.
+    Definition isn (x : ident) : bool := match look x with Some TF | Some TL | None => false | _ => true end.
     Definition tagged (x : ident) (z : Z) : bool := match look x with Some (TT z') => z' =? z | _ => false end.
     Definition fnp : bool := match pz with Some z => inz z FT | None => false end.
     Definition pth (c : tcl) (x : ident) (d : Z) : bool :=
@@ -115,12 +122,16 @@ Section CHK.
       | TS => sh
       | TT z => tagged x 302 && (d =? 28) && (z =? 24)
       | TF => Pos.eqb x p && fnp && (d =? 20)
+      | TL => false
       end.
-    Definition isc (c : tcl) (a : expr) : bool :=
+    Definition isc0 (c : tcl) (a : expr) : bool :=
       match strip a with
       | Some x => match look x with Some c' => sub_c c' c | None => false end
       | None => match npath a with Some (x, d) => isptr (typeof a) && pth c x d | None => false end
       end.
+    Definition flg (a : expr) : bool :=
+      match npath a with Some (x, d) => existsb (tagged x) LYT && (d =? 2) && iss16 (typeof a) | None => false end.
+    Definition isc (c : tcl) (a : expr) : bool := match c with TL => flg a | _ => isc0 c a end.
     Definition tagx (a : expr) : option ident :=
       match npath a with Some (x, d) => if isn x && (d =? 0) && iss16 (typeof a) then Some x else None | None => None end.
     Definition ends_brk (s : statement) : bool := match s with Ssequence _ Sbreak => true | _ => false end.
@@ -129,6 +140,13 @@ Section CHK.
       match s with Sset t a => match tagx a with Some x => if Pos.eqb t x then None else Some (t, x) | None => None end | _ => None end.
     Definition adr (z d : Z) (a : expr) : bool :=
       match a with Eaddrof l _ => match npath l with Some (x, d') => tagged x z && (d' =? d) | None => false end | _ => false end.
+    Definition lay (a : expr) : bool :=
+      match a with
+      | Econst_int k (Tint I32 Signed _) => (0 <=? Int.signed k) && (Int.signed k <? 8)
+      | Ebinop Oshr (Etempvar t (Tint I16 Signed _)) (Econst_int k (Tint I32 Signed _)) (Tint I32 Signed _) =>
+          Int.eq k (Int.repr 8) && match look t with Some TL => true | _ => false end
+      | _ => false
+      end.
     Definition arg_chk (ts : option (ident * Z)) (c : cls) (a : expr) : bool :=
       match c with
       | CAny => true
@@ -139,12 +157,13 @@ Section CHK.
               || match pz with Some z' => Pos.eqb x p && (z =? z') | None => false end
           | None => adr z 0 a end
       | CAt z d => adr z d a
+      | CLay => lay a
       end.
-    Definition nodal (c : cls) : bool := match c with CAny | CGood => false | _ => true end.
+    Definition nodal (c : cls) : bool := match c with CAny | CGood | CLay => false | _ => true end.
     Fixpoint args_chk (ts : option (ident * Z)) (cs : list cls) (tys : list type) (al : list expr) : bool :=
       match cs, tys, al with
       | [], [], [] => true
-      | c :: cs', ty :: tys', a :: al' => (negb (nodal c) || (isptr ty && isptr (typeof a))) && arg_chk ts c a && args_chk ts cs' tys' al'
+      | c :: cs', ty :: tys', a :: al' => (negb (nodal c) || (isptr ty && isptr (typeof a))) && arg_chk ts c a && (match c with CLay => iss16 ty | _ => true end) && args_chk ts cs' tys' al'
       | _, _, _ => false
       end.
     Definition isP (id : ident) : bool := match pz with Some _ => Pos.eqb id p | None => false end.
@@ -185,12 +204,20 @@ Section CHK.
       | None => false
       end.
     Definition pst (l r : expr) : bool := from lv PG l && isp (typeof l) && isp (typeof r) && px sl r.
+    (* a typed global: NULL or a node of its type *)
+    Definition tst (l r : expr) : bool :=
+      match l with
+      | Evar g ty => negb (mem_id g lv) && isptr ty && match find_g g TG with
+          | Some z => nul r || match strip r with Some x => tagged x z | None => false end
+          | None => false end
+      | _ => false
+      end.
     Definition set_g (id : ident) (a : expr) : bool :=
       negb (isP id) && match find_g id nd with Some c => mem_id id fl && negb (mem_id id sl) && isc c a | None => set_chk WG PG [] lv fl [] sl id a end.
     Fixpoint chk (tf : option (ident * ident)) (ts : option (ident * Z)) (s : statement) : bool :=
       match s with
       | Sskip | Sbreak | Scontinue | Sreturn None => true
-      | Sassign l r => FW.hlv WG lv fl l || thr_chk ts l r || pst l r || nst l || (gx && dst l)
+      | Sassign l r => FW.hlv WG lv fl l || thr_chk ts l r || pst l r || nst l || tst l r || (gx && dst l)
       | Sset id a => set_g id a
       | Scall o (Evar fid (Tfunction tys _ _)) al => call_chk ts o fid tys al
       | Scall o (Etempvar t (Tpointer (Tfunction [Tint I32 Signed _; ty2; _] _ _) _)) al => isptr ty2 && cb_chk t al && res_chk o false
@@ -243,6 +270,7 @@ Section RUN.
   Variable FO : list (ident * ident * Z).
   Variable GT : list (ident * grow).
   Variable LF : list (ident * (list cls * bool)).
+  Variable TG : list (ident * Z).
   Variable CB : list (Z * ident).
   Variable m0 : mem.
   Variable SR : block -> Z -> Prop.
@@ -256,7 +284,8 @@ Section RUN.
   Definition LK : list (Z * Z) := [(0, 2); (8, 4); (16, 4)].
   Definition Lk (b : block) (i : Z) : Prop :=
     exists o d n, ND b o /\ (In (d, n) LK \/ (d = 20 /\ n = 4 /\ exists z, tagv b o z /\ In z LT)) /\ at_ o d <= i < at_ o d + n.
-  Definition Hd (b : block) (i : Z) : Prop := exists o, ND b o /\ tagv b o 302 /\ at_ o 28 <= i < at_ o 28 + 4.
+  Definition Hd (b : block) (i : Z) : Prop := exists o, ND b o /\
+    (tagv b o 302 /\ at_ o 28 <= i < at_ o 28 + 4 \/ (exists z, In z LYT /\ tagv b o z) /\ at_ o 2 <= i < at_ o 2 + 2).
   Definition Th (b : block) (i : Z) : Prop := exists o, ND b o /\ tagv b o 24 /\ at_ o O_THR <= i < at_ o O_THR + 4.
   (* (b, o) is the shared child of an object node or of the object parent *)
   Definition ShC (b : block) (o : ptrofs) : Prop :=
@@ -278,7 +307,9 @@ Section RUN.
       v = Vint Int.zero \/ exists id b', In (z, id) CB /\ Genv.find_symbol ge id = Some b' /\ v = Vptr b' Ptrofs.zero;
     g_sep : forall b o o', ND b o -> tagv b o 24 -> ND b o' -> tagv b o' 24 ->
       at_ o O_THR = at_ o' O_THR \/ at_ o O_THR + 4 <= at_ o' O_THR \/ at_ o' O_THR + 4 <= at_ o O_THR }.
-  Definition HD (m : mem) : Prop := forall b o v, ND b o -> tagv b o 302 -> Mem.load Mint32 m b (at_ o 28) = Some v -> NTv 24 v.
+  Definition HD (m : mem) : Prop :=
+    (forall b o v, ND b o -> tagv b o 302 -> Mem.load Mint32 m b (at_ o 28) = Some v -> NTv 24 v) /\
+    (forall b o z i, ND b o -> In z LYT -> tagv b o z -> Mem.load Mint16signed m b (at_ o 2) = Some (Vint i) -> 0 <= Int.signed i < 2048).
   Definition JX (m : mem) : Prop := Mem.unchanged_on Lk m0 m /\ HD m /\ JZ m.
   Notation Invx := (Inv lp WP PG [] m0 JX).
   Notation Relx := (Rel lp WP WG PG [] m0 SR JX).
@@ -296,7 +327,12 @@ Section RUN.
   Definition Zx (X : option (block * ptrofs)) (m' : mem) : Prop := match X with Some (b, o) => thr m' b o = Some (Vint Int.zero) | None => True end.
   Definition XOK (X : option (block * ptrofs)) : Prop := match X with Some (b, o) => ND b o /\ tagv b o 24 | None => True end.
 
+  Definition TGc (b : block) (i : Z) : Prop := exists g z, In (g, z) TG /\ Genv.find_symbol ge g = Some b /\ 0 <= i < 4.
+  Definition Tgo : Prop := forall b i, TGc b i -> ~ HBx b /\ ~ PBx b /\ SR b i /\ ~ Lk b i /\ ~ Hd b i /\ ~ Th b i.
+  Definition Tgk : Prop := forall g z b v m m', In (g, z) TG -> Genv.find_symbol ge g = Some b -> NTv z v -> Mem.store Mint32 m b 0 v = Some m' -> JZ m -> JZ m'.
   Hypothesis HG : Graph.
+  Hypothesis Hto : Tgo.
+  Hypothesis Htk : Tgk.
   Hypothesis Hglob : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b.
   Hypothesis Hwp : forallb (fun g => mem_id g WG) WP = true.
   Hypothesis Dwp : disj PG WG = true.
@@ -304,12 +340,13 @@ Section RUN.
   Hypothesis Hjz : forall m m', Mem.unchanged_on (fun b i => R lp WG PG m0 b i /\ ~ Wr b i) m m' -> JZ m -> JZ m'.
   Hypothesis Hfo : forall S f z co d bf, In (S, f, z) FO -> (genv_cenv ge) ! S = Some co -> field_offset (genv_cenv ge) f (co_members co) = OK (d, bf) ->
     d = z /\ bf = Full.
-  Hypothesis Htab : g_chk WG PG FO GT LF = true.
+  Hypothesis Htab : g_chk WG PG FO GT LF TG = true.
   Hypothesis Hres : forall id r, In (id, r) GT ->
     exists b, Genv.find_symbol ge id = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal (g_f r)).
   Definition clv (c : cls) (v : val) : Prop :=
     match c with CAny => True | CGood => HPv lp WG m0 v | CNode => NDv v | CTy z => exists b o, v = Vptr b o /\ ND b o /\ tagv b o z
-    | CAt z d => exists b o, v = Vptr b (Ptrofs.add o (Ptrofs.repr d)) /\ ND b o /\ tagv b o z end.
+    | CAt z d => exists b o, v = Vptr b (Ptrofs.add o (Ptrofs.repr d)) /\ ND b o /\ tagv b o z
+    | CLay => exists i, v = Vint i /\ 0 <= Int.signed i < 8 end.
   Hypothesis Hlf : forall fid cs g b fd m vs t m' v, In (fid, (cs, g)) LF -> Genv.find_symbol ge fid = Some b ->
     Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> Invx m -> Forall2 clv cs vs ->
     eval_funcall function_entry2 ge m fd vs t m' v -> RG m m' /\ (g = true -> HPv lp WG m0 v).
@@ -325,13 +362,15 @@ Section RUN.
     - apply (Mem.unchanged_on_trans _ _ _ _ L). eapply Mem.unchanged_on_implies; [ exact U | ].
       intros b i K _. destruct (g_lk HG b i (or_introl K)) as (_ & A & B). split; [ split; assumption | ].
       intros W. destruct (g_wr HG b i W) as (_ & _ & _ & _ & N & _). exact (N K).
-    - intros b o v N T Lv. apply (H b o v N T). rewrite <- Lv. symmetry.
-      assert (D : forall i, at_ o 28 <= i < at_ o 28 + size_chunk Mint32 -> Hd b i) by (intros i Hi; exists o; auto).
-      apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U).
-      + assert (V : Mem.valid_block m0 b) by (apply (g_lk HG b (at_ o 28)); right; apply D; cbn [size_chunk]; lia). unfold Mem.valid_block in *.
-        exact (Plt_Ple_trans _ _ _ V (Mem.unchanged_on_nextblock _ _ _ L)).
-      + intros i Hi. destruct (g_lk HG b i (or_intror (D i Hi))) as (_ & A & B). split; [ split; assumption | ].
-        intros W. destruct (g_wr HG b i W) as (_ & _ & _ & _ & _ & K). exact (K (D i Hi)).
+    - assert (K : forall b lo ch, (forall i, lo <= i < lo + size_chunk ch -> Hd b i) -> Mem.load ch m' b lo = Mem.load ch m b lo).
+      { intros b lo ch D. pose proof (size_chunk_pos ch). apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U).
+        + assert (V : Mem.valid_block m0 b) by (apply (g_lk HG b lo); right; apply D; lia). unfold Mem.valid_block in *.
+          exact (Plt_Ple_trans _ _ _ V (Mem.unchanged_on_nextblock _ _ _ L)).
+        + intros i Hi. destruct (g_lk HG b i (or_intror (D i Hi))) as (_ & A & B). split; [ split; assumption | ].
+          intros W. destruct (g_wr HG b i W) as (_ & _ & _ & _ & _ & K). exact (K (D i Hi)). }
+      destruct H as (H1 & H2). split.
+      + intros b o v N T Lv. rewrite K in Lv; [ exact (H1 b o v N T Lv) | ]. intros i Hi. exists o. split; [ exact N | left; split; [ exact T | exact Hi ] ].
+      + intros b o z i N Z T Lv. rewrite K in Lv; [ exact (H2 b o z i N Z T Lv) | ]. intros j Hj. exists o. split; [ exact N | right; split; [ exists z; split; assumption | exact Hj ] ].
   Qed.
   Lemma HjxG : forall m m', Mem.unchanged_on (R lp WG PG m0) m m' -> JX m -> JX m'.
   Proof. intros m m' U. apply jx_keep. eapply Mem.unchanged_on_implies; [ exact U | intros b i (K & _) _; exact K ]. Qed.
@@ -410,6 +449,31 @@ Section RUN.
     intros b' o' N T. left. apply (thr_keep _ _ _ _ _ I N T U). intros i Hi. destruct (eq_block b' b) as [ -> | Nb ]; [ right | left; exact Nb ].
     intros Hw. apply (g_nwt HG b i (W i Hw)). exists o'. auto.
   Qed.
+  Lemma tg_store : forall g z b v m m', Invx m -> In (g, z) TG -> Genv.find_symbol ge g = Some b -> NTv z v -> Mem.store Mint32 m b 0 v = Some m' -> RG m m'.
+  Proof.
+    intros g z b v m m' I J S N St.
+    assert (C : forall i, 0 <= i < 4 -> TGc b i) by (intros i Hi; exists g, z; auto).
+    assert (U : Mem.unchanged_on (out_of b 0 4) m m').
+    { eapply Mem.store_unchanged_on; [ exact St | ]. intros i Hi [ A | A ]; [ exact (A eq_refl) | exact (A Hi) ]. }
+    assert (O : forall b' i, (TGc b' i -> False) -> out_of b 0 4 b' i).
+    { intros b' i X. destruct (eq_block b' b) as [ -> | Nb ]; [ right; intros Hi; exact (X (C i Hi)) | left; exact Nb ]. }
+    destruct (i_jx _ _ _ _ _ _ _ I) as (L & (H1 & H2) & J0).
+    assert (K : forall ch b' lo, (forall i, lo <= i < lo + size_chunk ch -> Hd b' i) -> Mem.load ch m' b' lo = Mem.load ch m b' lo).
+    { intros ch b' lo D. pose proof (size_chunk_pos ch). apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U).
+      - apply (valid_in _ _ I). apply (g_lk HG b' lo). right. apply D. lia.
+      - intros i Hi. apply O. intros X. exact (proj1 (proj2 (proj2 (proj2 (proj2 (Hto _ _ X))))) (D i Hi)). }
+    split; [ split; [ constructor | ] | ].
+    - exact (Ple_trans _ _ _ (i_nb _ _ _ _ _ _ _ I) (Mem.unchanged_on_nextblock _ _ _ U)).
+    - intros g' b' G Sy. destruct (i_pg _ _ _ _ _ _ _ I g' b' G Sy) as (w & Lw & Sv). exists w. split; [ | exact Sv ].
+      apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact Lw ]. intros i _. left. intros ->. apply (proj1 (proj2 (Hto _ _ (C 0 ltac:(lia))))). exists g'. split; assumption.
+    - intros g' b' w [].
+    - split; [ | split; [ split | exact (Htk _ _ _ _ _ _ J S N St J0) ] ].
+      + apply (Mem.unchanged_on_trans _ _ _ _ L). eapply Mem.unchanged_on_implies; [ exact U | ]. intros b' i Kk _. apply O. intros X. exact (proj1 (proj2 (proj2 (proj2 (Hto _ _ X)))) Kk).
+      + intros b' o w Nd T Lw. rewrite K in Lw; [ exact (H1 b' o w Nd T Lw) | ]. intros i Hi. exists o. split; [ exact Nd | left; split; [ exact T | exact Hi ] ].
+      + intros b' o y i Nd Y T Lw. rewrite K in Lw; [ exact (H2 b' o y i Nd Y T Lw) | ]. intros q Hq. exists o. split; [ exact Nd | right; split; [ exists y; split; assumption | exact Hq ] ].
+    - eapply Mem.unchanged_on_implies; [ exact U | ]. intros b' i (_ & _ & X) _. apply O. intros Y. exact (X (proj1 (proj2 (proj2 (Hto _ _ Y))))).
+    - intros b' o Nd T. left. apply (thr_keep _ _ _ _ _ I Nd T U). intros i Hi. apply O. intros X. apply (proj2 (proj2 (proj2 (proj2 (proj2 (Hto _ _ X)))))). exists o. auto.
+  Qed.
   Lemma thr_store : forall b o m v m', Invx m -> ND b o -> tagv b o 24 -> Mem.store Mint32 m b (at_ o O_THR) v = Some m' -> RGe (Some (b, o)) m m'.
   Proof.
     intros b o m v m' I N T S. destruct (wr_store Mint32 m b (at_ o O_THR) v m' I) as (A & U); [ | exact S | ].
@@ -445,6 +509,7 @@ Section RUN.
     | TT z => NTv z v
     | TS => NDv v /\ forall b o, v = Vptr b o -> ShC b o
     | TF => Mem.load Mint32 m0 pb (at_ po 20) = Some v
+    | TL => exists i, v = Vint i /\ 0 <= Int.signed i < 2048
     end.
   Record ST (fl sl : list ident) (nd : list (ident * tcl)) (p : ident) (pz : option Z) (pb : block) (po : ptrofs) (le : temp_env) : Prop := {
     st_f : FP fl sl le;
@@ -553,17 +618,17 @@ Section RUN.
     Proof.
       intros x b o H L. unfold isn in H. destruct (look nd p pz x) as [ c | ] eqn:K; [ | discriminate H ].
       destruct (look_ok _ _ _ K L) as [ X | X ]; [ discriminate X | ].
-      destruct c; try discriminate H; cbn [tcv] in X; [ | | destruct X as (X & _) ];
+      destruct c as [ | tz | | | ]; try discriminate H; cbn [tcv] in X; [ | | destruct X as (X & _) ];
         (destruct X as [ X | (b' & o' & X & N) ]; [ discriminate X | injection X as <- <- ]); [ exact N | exact (proj1 N) | exact N ].
     Qed.
     Lemma tagged_ok : forall x z b o, tagged nd p pz x z = true -> le ! x = Some (Vptr b o) -> ND b o /\ tagv b o z.
     Proof.
-      intros x z b o H L. unfold tagged in H. destruct (look nd p pz x) as [ [ | z' | | ] | ] eqn:K; try discriminate H. apply Z.eqb_eq in H. subst z'.
+      intros x z b o H L. unfold tagged in H. destruct (look nd p pz x) as [ [ | z' | | | ] | ] eqn:K; try discriminate H. apply Z.eqb_eq in H. subst z'.
       destruct (look_ok _ _ _ K L) as [ X | [ X | (b' & o' & X & N) ] ]; try discriminate X. injection X as <- <-. exact N.
     Qed.
     Lemma sub_ok : forall c' c v, sub_c c' c = true -> tcv pb po c' v -> tcv pb po c v.
     Proof.
-      intros [ | z | | ] [ | z' | | ] v H K; try discriminate H; try exact K.
+      intros [ | z | | | ] [ | z' | | | ] v H K; try discriminate H; try exact K.
       - destruct K as [ K | (b & o & K & N & _) ]; [ left; exact K | right; exists b, o; auto ].
       - apply Z.eqb_eq in H. subst z'. exact K.
       - exact (proj1 K).
@@ -574,9 +639,9 @@ Section RUN.
       intros b o d v N D L. apply (lk_load _ _ _ _ _ HI) in L; [ exact L | ]. intros i Hi. exists o, d, 4. split; [ exact N | split; [ | exact Hi ] ].
       unfold LK. cbn [In]. destruct D as [ -> | [ -> | (-> & X) ] ]; auto 8.
     Qed.
-    Lemma isc_ok : forall c a v, isc FO nd p pz c a = true -> eval_expr ge e le m a v -> v = Vundef \/ tcv pb po c v.
+    Lemma isc0_ok : forall c a v, isc0 FO nd p pz c a = true -> eval_expr ge e le m a v -> v = Vundef \/ tcv pb po c v.
     Proof.
-      intros c a v H E. unfold isc in H. destruct (strip a) as [ x | ] eqn:Sa.
+      intros c a v H E. unfold isc0 in H. destruct (strip a) as [ x | ] eqn:Sa.
       { destruct (look nd p pz x) as [ c' | ] eqn:K; [ | discriminate H ].
         destruct (look_ok _ _ _ K (proj1 (strip_ok _ _ _ Sa E))) as [ X | X ]; [ left; exact X | right; exact (sub_ok _ _ _ H X) ]. }
       destruct (npath FO a) as [ (x, d) | ] eqn:P; [ | discriminate H ]. apply andb_prop in H as (A & H). right.
@@ -587,16 +652,62 @@ Section RUN.
           by (apply orb_true_iff in Q as [ Q | Q ]; destruct (tagged_ok _ _ _ _ Q Lx); eauto 6).
         destruct T as (z & Hz & N & T). apply lk4 in L; [ | exact N | right; right; split; [ reflexivity | exists z; split; [ exact T | unfold LT; cbn [In]; destruct Hz as [ -> | -> ]; auto ] ] ].
         split; [ exact (g_shc HG _ _ _ _ N T Hz L) | ]. intros b' o' ->. exists b, o, z. auto. }
-      destruct c as [ | z | | ]; cbn [pth] in H; cbn [tcv].
+      destruct c as [ | z | | | ]; cbn [pth] in H; cbn [tcv]; [ | | | | discriminate H ].
       - apply orb_true_iff in H as [ H | H ]; [ | exact (proj1 (SH H)) ]. apply andb_prop in H as (N & D). apply (isn_ok _ _ _ N) in Lx.
         assert (D' : d = 8 \/ d = 16) by (apply orb_true_iff in D as [ D | D ]; apply Z.eqb_eq in D; auto).
         apply (g_next HG b o d v Lx D'). apply (lk4 b o d v Lx); [ tauto | exact L ].
       - apply andb_prop in H as (H & Z). apply andb_prop in H as (H & D). apply Z.eqb_eq in Z. apply Z.eqb_eq in D. subst z d.
-        destruct (tagged_ok _ _ _ _ H Lx) as (N & T). destruct (i_jx _ _ _ _ _ _ _ HI) as (_ & K & _). exact (K b o v N T L).
+        destruct (tagged_ok _ _ _ _ H Lx) as (N & T). destruct (i_jx _ _ _ _ _ _ _ HI) as (_ & (K & _) & _). exact (K b o v N T L).
       - exact (SH H).
       - apply andb_prop in H as (H & D). apply andb_prop in H as (X & F). apply Z.eqb_eq in D. apply Pos.eqb_eq in X. subst d x. unfold fnp in F.
         destruct pz as [ z | ] eqn:Z; [ | discriminate F ]. destruct (st_p _ _ _ _ _ _ _ _ HS z eq_refl) as (Lp & N & T). rewrite Lx in Lp. injection Lp as -> ->.
         apply lk4; [ exact N | | exact L ]. right. right. split; [ reflexivity | ]. exists z. split; [ exact T | right; right; exact (inz_in _ _ F) ].
+    Qed.
+    (* a 16-bit read at a node's path *)
+    Lemma ld16 : forall a x d v, npath FO a = Some (x, d) -> iss16 (typeof a) = true -> eval_expr ge e le m a v ->
+      exists b o, le ! x = Some (Vptr b o) /\ Mem.load Mint16signed m b (at_ o d) = Some v /\ (v = Vundef \/ exists i, v = Vint i).
+    Proof.
+      intros a x d v P A E.
+      assert (A' : access_mode (typeof a) = By_value Mint16signed).
+      { unfold iss16 in A. destruct (access_mode (typeof a)) as [ [] | | | ]; try discriminate A. reflexivity. }
+      inv E; cbn [npath] in P; try discriminate P.
+      match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => destruct (npath_ok _ _ _ _ _ _ P L) as (-> & o & Lo & ->) end.
+      match goal with D : deref_loc _ _ _ _ _ _ |- _ => inv D; try congruence end.
+      match goal with X : access_mode _ = By_value ?c |- _ => assert (c = Mint16signed) by congruence; subst c end.
+      match goal with X : Mem.loadv _ _ _ = Some _ |- _ => cbn [Mem.loadv] in X; rename X into L end.
+      exists loc, o. split; [ exact Lo | split; [ exact L | ] ].
+      pose proof (Mem.load_cast _ _ _ _ _ L) as Ty. cbn in Ty. destruct v as [ | i | | | | ]; try discriminate Ty; eauto.
+    Qed.
+    Lemma flg_ok : forall a v, flg FO nd p pz a = true -> eval_expr ge e le m a v -> v = Vundef \/ tcv pb po TL v.
+    Proof.
+      intros a v H E. unfold flg in H. destruct (npath FO a) as [ (x, d) | ] eqn:P; [ | discriminate H ].
+      apply andb_prop in H as (H & A). apply andb_prop in H as (H & D). apply Z.eqb_eq in D. subst d.
+      apply existsb_exists in H as (z & Z & T). destruct (ld16 _ _ _ _ P A E) as (b & o & Lx & L & [ -> | (i & ->) ]); [ left; reflexivity | right ].
+      destruct (tagged_ok _ _ _ _ T Lx) as (N & T'). destruct (i_jx _ _ _ _ _ _ _ HI) as (_ & (_ & K) & _). exists i. split; [ reflexivity | exact (K b o z i N Z T' L) ].
+    Qed.
+    Lemma isc_ok : forall c a v, isc FO nd p pz c a = true -> eval_expr ge e le m a v -> v = Vundef \/ tcv pb po c v.
+    Proof. intros [ | z | | | ] a v H; try exact (isc0_ok _ a v H). exact (flg_ok a v H). Qed.
+    Lemma lay_ok : forall a v1 v ty, lay nd p pz a = true -> iss16 ty = true -> eval_expr ge e le m a v1 -> sem_cast v1 (typeof a) ty m = Some v -> clv CLay v.
+    Proof.
+      assert (G : forall i ty v, 0 <= Int.signed i < 8 -> iss16 ty = true -> sem_cast (Vint i) tint ty m = Some v -> clv CLay v).
+      { intros i ty v B T C. destruct ty as [ | [] [] ? | | [] ? | | | | | ]; try discriminate T. cbn in C. injection C as <-.
+        exists i. split; [ f_equal | exact B ]. rewrite <- (Int.repr_signed i). apply WpKit.sext_small. lia. }
+      intros a v1 v ty H T E C. destruct a as [ k tk | | | | | | | | | op a1 a2 tb | | | | ]; try discriminate H.
+      - destruct tk as [ | [] [] ? | | | | | | | ]; try discriminate H. cbn [lay] in H. apply andb_prop in H as (H1 & H2).
+        apply Z.leb_le in H1. apply Z.ltb_lt in H2. inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
+        exact (G k ty v (conj H1 H2) T C).
+      - destruct op; try discriminate H. destruct a1 as [ | | | | | t tt | | | | | | | | ]; try discriminate H. destruct tt as [ | [] [] ? | | | | | | | ]; try discriminate H.
+        destruct a2 as [ k tk | | | | | | | | | | | | | ]; try discriminate H. destruct tk as [ | [] [] ? | | | | | | | ]; try discriminate H.
+        destruct tb as [ | [] [] ? | | | | | | | ]; try discriminate H. cbn [lay] in H. apply andb_prop in H as (H1 & H2). apply Int.same_if_eq in H1. subst k.
+        destruct (look nd p pz t) as [ [ | | | | ] | ] eqn:K; try discriminate H2.
+        inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
+        match goal with X : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ] end.
+        match goal with X : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ] end.
+        match goal with X : le ! t = Some ?u |- _ => destruct (look_ok _ _ _ K X) as [ -> | (i & -> & B) ] end;
+          match goal with X : sem_binary_operation _ _ _ _ _ _ _ = Some _ |- _ => cbn in X; try discriminate X; injection X as <- end.
+        refine (G _ ty v _ T C). unfold Int.shr. change (Int.unsigned (Int.repr 8)) with 8. rewrite Z.shiftr_div_pow2 by lia. change (2 ^ 8) with 256.
+        assert (0 <= Int.signed i / 256 < 8) by (split; [ apply Z.div_pos; lia | apply Z.div_lt_upper_bound; lia ]).
+        rewrite Int.signed_repr by (change Int.min_signed with (-2147483648); change Int.max_signed with 2147483647; lia). assumption.
     Qed.
     Lemma tagx_ok : forall a x v, tagx FO nd p pz a = Some x -> eval_expr ge e le m a v ->
       exists b o, le ! x = Some (Vptr b o) /\ ND b o /\ (v = Vundef \/ exists i, v = Vint i /\ tagv b o (Int.unsigned i)).
@@ -628,8 +739,8 @@ Section RUN.
     Lemma args_okG : forall ts cs tys al vl, PS ts le -> args_chk WG FO lv fl nd p pz ts cs tys al = true -> eval_exprlist ge e le m al tys vl -> Forall2 clv cs vl.
     Proof.
       intros ts cs tys al vl HT H E. revert cs H. induction E as [ | a al ty tyl v1 v vl Ea C El IH ]; intros [ | c cs ] H; try discriminate H; [ constructor | ].
-      cbn [args_chk] in H. apply andb_prop in H as (H & H3). apply andb_prop in H as (H1 & H2). constructor; [ | exact (IH _ H3) ].
-      destruct c as [ | | | z | z d ]; cbn [arg_chk nodal negb orb] in H1, H2; cbn [clv]; [ exact I | | | | ].
+      cbn [args_chk] in H. apply andb_prop in H as (H & H3). apply andb_prop in H as (H & H4). apply andb_prop in H as (H1 & H2). constructor; [ | exact (IH _ H3) ].
+      destruct c as [ | | | z | z d | ]; cbn [arg_chk nodal negb orb] in H1, H2; cbn [clv]; [ exact I | | | | | exact (lay_ok _ _ _ _ H2 H4 Ea C) ].
       1: { intros b o ->. apply (sem_cast_vptr_inv _ _ _ _ _ _) in C. subst v1. exact (gxG _ _ H2 Ea b o eq_refl). }
       all: apply andb_prop in H1 as (P1 & P2); destruct (cast_pp _ _ _ _ _ P2 P1 C) as (-> & Nu).
       - destruct (isc_ok TN _ _ H2 Ea) as [ -> | N ]; [ destruct (Nu eq_refl) | exact N ].
@@ -657,6 +768,18 @@ Section RUN.
     Proof.
       intros ty loc o v m' T A. apply ptr_am in T. inv A; try congruence.
       match goal with X : access_mode _ = By_value ?c |- _ => assert (c = Mint32) by congruence; subst c end. assumption.
+    Qed.
+    Lemma tst_ok : forall l r loc ofs bf v2 v m', tst TG lv nd p pz l r = true -> eval_lvalue ge e le m l loc ofs bf -> eval_expr ge e le m r v2 ->
+      sem_cast v2 (typeof r) (typeof l) m = Some v -> assign_loc ge (typeof l) m loc ofs bf v m' -> RG m m'.
+    Proof.
+      intros l r loc ofs bf v2 v m' H El Er C A. destruct l as [ | | | | g ty | | | | | | | | | ]; try discriminate H. cbn [tst] in H. cbn [typeof] in C, A.
+      apply andb_prop in H as (H & H2). apply andb_prop in H as (Nl & Pt). apply negb_true_iff in Nl. destruct (find_g g TG) as [ z | ] eqn:G; [ | discriminate H2 ]. apply find_g_in in G.
+      pose proof (proj1 (proj2 HE) g Nl) as Ne. inv El; [ congruence | ]. apply (as32 _ _ _ _ _ Pt) in A.
+      refine (tg_store g z _ v m m' HI G ltac:(eassumption) _ A).
+      apply orb_true_iff in H2 as [ H2 | H2 ]; [ left; exact (nul_ok _ _ _ _ H2 Pt Er C) | ].
+      destruct (strip r) as [ x | ] eqn:Sr; [ | discriminate H2 ]. destruct (strip_ok _ _ _ Sr Er) as (Lx & Pr). destruct (cast_pp _ _ _ _ _ Pr Pt C) as (-> & Nu).
+      unfold tagged in H2. destruct (look nd p pz x) as [ [ | z' | | | ] | ] eqn:K; try discriminate H2. apply Z.eqb_eq in H2. subst z'.
+      destruct (look_ok _ _ _ K Lx) as [ X | X ]; [ destruct (Nu X) | exact X ].
     Qed.
     Lemma thr_ok : forall ts l r loc ofs bf v2 v m', PS ts le -> thr_chk FO ts l r = true -> eval_lvalue ge e le m l loc ofs bf -> eval_expr ge e le m r v2 ->
       sem_cast v2 (typeof r) (typeof l) m = Some v -> assign_loc ge (typeof l) m loc ofs bf v m' -> RG m m'.
@@ -689,12 +812,12 @@ Section RUN.
         - match goal with X : access_mode _ = By_copy |- _ => rewrite X in S4 end. discriminate S4. }
       destruct X as (ch & Sz & St). apply (nw_store _ _ _ _ _ _ HI) in St; [ exact St | ]. rewrite Sz. intros i Hi.
       apply orb_true_iff in H as [ H | H ].
-      - left. destruct (look nd p pz x) as [ [ | | | ] | ] eqn:K; try discriminate H. apply Z.eqb_eq in H. subst d.
+      - left. destruct (look nd p pz x) as [ [ | | | | ] | ] eqn:K; try discriminate H. apply Z.eqb_eq in H. subst d.
         destruct (look_ok _ _ _ K Lo) as [ X | (_ & X) ]; [ discriminate X | ]. exists o. split; [ exact (X _ _ eq_refl) | exact Hi ].
       - right. apply existsb_exists in H as (((z & d0) & n) & In1 & H). apply andb_prop in H as (H & H2). apply andb_prop in H as (H & H1).
         apply Z.leb_le in H1. apply Z.leb_le in H2. destruct (tagged_ok _ _ _ _ H Lo) as (N & T). exists o, z, d0, n. split; [ exact N | split; [ exact T | split; [ exact In1 | ] ] ].
         pose proof (g_fit HG _ _ _ _ _ N T In1) as F.
-        assert (0 <= d0) by (unfold NWT in In1; cbn [In] in In1; destruct In1 as [ E | [ E | [] ] ]; injection E as <- <- <-; lia).
+        assert (0 <= d0) by (unfold NWT in In1; cbn [In] in In1; destruct In1 as [ E | [ E | [ E | [] ] ] ]; injection E as <- <- <-; lia).
         rewrite (at_fit o d 4) in Hi; lia.
     Qed.
     Lemma pst_ok : forall l r loc ofs bf v2 v m', pst PG lv sl l r = true -> eval_lvalue ge e le m l loc ofs bf -> eval_expr ge e le m r v2 ->
@@ -730,16 +853,16 @@ Section RUN.
     Qed.
   End EX.
 
-  Lemma sw_sel : forall lv fl sl nd p pz gx x n ls, swchk WG PG FO GT LF lv fl sl nd p pz gx x ls = true ->
-    exists ts, chk WG PG FO GT LF lv fl sl nd p pz gx None ts (seq_of_labeled_statement (select_switch n ls)) = true /\ (ts = None \/ ts = Some (x, n)).
+  Lemma sw_sel : forall lv fl sl nd p pz gx x n ls, swchk WG PG FO GT LF TG lv fl sl nd p pz gx x ls = true ->
+    exists ts, chk WG PG FO GT LF TG lv fl sl nd p pz gx None ts (seq_of_labeled_statement (select_switch n ls)) = true /\ (ts = None \/ ts = Some (x, n)).
   Proof.
     intros lv fl sl nd p pz gx x n ls H. unfold select_switch.
-    assert (D : exists ts, chk WG PG FO GT LF lv fl sl nd p pz gx None ts (seq_of_labeled_statement (select_switch_default ls)) = true /\ (ts = None \/ ts = Some (x, n))).
+    assert (D : exists ts, chk WG PG FO GT LF TG lv fl sl nd p pz gx None ts (seq_of_labeled_statement (select_switch_default ls)) = true /\ (ts = None \/ ts = Some (x, n))).
     { revert H. induction ls as [ | c s r IH ]; intros H; [ exists None; split; [ reflexivity | left; reflexivity ] | ].
       destruct c as [ c | ]; cbn [swchk] in H; apply andb_prop in H as (H & H3); [ exact (IH H3) | ].
       apply andb_prop in H as (H1 & H2). exists None. split; [ | left; reflexivity ].
       apply andb_true_intro; split; [ exact H1 | apply orb_true_intro; left; exact H2 ]. }
-    assert (C : forall ls', select_switch_case n ls = Some ls' -> chk WG PG FO GT LF lv fl sl nd p pz gx None (Some (x, n)) (seq_of_labeled_statement ls') = true).
+    assert (C : forall ls', select_switch_case n ls = Some ls' -> chk WG PG FO GT LF TG lv fl sl nd p pz gx None (Some (x, n)) (seq_of_labeled_statement ls') = true).
     { clear D. revert H. induction ls as [ | c s r IH ]; intros H ls' E; [ discriminate E | ]. cbn [select_switch_case] in E.
       destruct c as [ c | ]; cbn [swchk] in H; apply andb_prop in H as (H & H3); [ | exact (IH H3 _ E) ].
       destruct (zeq c n) as [ -> | _ ]; [ | exact (IH H3 _ E) ]. injection E as <-. apply andb_prop in H as (H1 & H2).
@@ -764,7 +887,7 @@ Section RUN.
     apply Pt_set; [ exact (st_f _ _ _ _ _ _ _ _ S) | intros Mf; rewrite Mf in H1; exact (G H1) | discriminate | congruence ].
   Qed.
 
-  Lemma entryG : forall r m v e le m1, grow_chk WG PG FO GT LF r = true -> Invx m -> clv (cls_of r) v -> function_entry2 ge (g_f r) [v] m e le m1 ->
+  Lemma entryG : forall r m v e le m1, grow_chk WG PG FO GT LF TG r = true -> Invx m -> clv (cls_of r) v -> function_entry2 ge (g_f r) [v] m e le m1 ->
     exists p pt pb po, fn_params (g_f r) = [(p, pt)] /\ FW.Env lp WG m0 (lvsG (g_f r)) e /\ ST (flG r) (g_sl r) (g_nd r) p (g_pz r) pb po le /\ RG m m1.
   Proof.
     intros r m v e le m1 C I N E. unfold grow_chk in C. destruct (fn_params (g_f r)) as [ | (p, pt) [ | ] ] eqn:Ps; try discriminate C.
@@ -818,7 +941,7 @@ Section RUN.
   Theorem run_g :
     (forall e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out ->
        forall lv fl sl nd p pz gx pb po tf ts, FW.Env lp WG m0 lv e -> ST fl sl nd p pz pb po le -> PF tf le -> PS ts le -> (gx = true -> pz = Some 24) ->
-       chk WG PG FO GT LF lv fl sl nd p pz gx tf ts s = true -> Invx m -> SR_ fl sl nd p pz gx pb po s m le' m')
+       chk WG PG FO GT LF TG lv fl sl nd p pz gx tf ts s = true -> Invx m -> SR_ fl sl nd p pz gx pb po s m le' m')
     /\ (forall m fd vs t m' v, eval_funcall function_entry2 ge m fd vs t m' v ->
        forall id r, In (id, r) GT -> fd = Internal (g_f r) -> Forall2 clv [cls_of r] vs -> Invx m -> RG m m').
   Proof.
@@ -829,7 +952,7 @@ Section RUN.
       pose proof (xok _ _ _ _ _ _ _ _ _ P G) as XO.
       assert (X : RG m m' \/ (gx = true /\ dst FO p a1 = true)).
       { apply orb_true_iff in C as [ C | C ]; [ left | right; exact (andb_prop _ _ C) ].
-        apply orb_true_iff in C as [ C | C ]; [ | eapply nst_ok; eassumption ]. apply orb_true_iff in C as [ C | C ]; [ | eapply pst_ok; eassumption ].
+        apply orb_true_iff in C as [ C | C ]; [ | eapply tst_ok; eassumption ]. apply orb_true_iff in C as [ C | C ]; [ | eapply nst_ok; eassumption ]. apply orb_true_iff in C as [ C | C ]; [ | eapply pst_ok; eassumption ].
         apply orb_true_iff in C as [ C | C ]; [ | eapply thr_ok; eassumption ].
         apply (rg_hb _ _ I). assert (HL : HBx loc) by (eapply glvG; eassumption).
         eapply Mem.unchanged_on_implies; [ eapply assign_off; exact As | ]. intros b z Nb _ ->. exact (Nb HL). }
@@ -872,7 +995,7 @@ Section RUN.
         cbn [chk] in C. destruct fty as [ | | | | [ | | | | | | ta tr tc | | ] ? | | | | ]; try discriminate C.
         destruct ta as [ | [ | [] [] ? | | | | | | | ] [ | ty2 [ | ty3 [ | ] ] ] ]; try discriminate C.
         apply andb_prop in C as (C & C2). apply andb_prop in C as (T2 & C). exists false. split; [ exact C2 | split; [ | discriminate ] ].
-        injection Cf as <- <- <-. unfold cb_chk in C. destruct (find_g tt nd) as [ [ | | | ] | ] eqn:Ft; try discriminate C.
+        injection Cf as <- <- <-. unfold cb_chk in C. destruct (find_g tt nd) as [ [ | | | | ] | ] eqn:Ft; try discriminate C.
         destruct al as [ | a1 al ]; [ discriminate C | ]. destruct a1 as [ c tc1 | | | | | | | | | | | | | ]; try discriminate C.
         destruct tc1 as [ | [] [] ? | | | | | | | ]; try discriminate C. destruct al as [ | a2 al ]; [ discriminate C | ].
         destruct a2 as [ | | | | | | | l tl | | | | | | ]; try discriminate C. destruct al as [ | a3 [ | ] ]; try discriminate C.

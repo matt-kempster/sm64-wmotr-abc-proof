@@ -121,7 +121,10 @@ Section CALL.
   Notation J1 := (JL lp C_WG E_LK E_W m nbase).
   Notation I1 := (Inv lp C_WP C_PG [] m J1).
   Notation R1 := (Rel lp C_WP C_WG C_PG [] m (Wc E_W nbase) J1).
-  Definition R2 : mem -> mem -> Prop := Rel lp C_WP C_WG C_PG [] m (Wc E_W2 nbase) (fun _ => True).
+  (* the node's layer stays below 8 *)
+  Definition FL (m1 : mem) : Prop := (forall v, Mem.load Mint16signed m nb (Ptrofs.unsigned no + 2) = Some v -> fok v) ->
+    forall v, Mem.load Mint16signed m1 nb (Ptrofs.unsigned no + 2) = Some v -> fok v.
+  Definition R2 : mem -> mem -> Prop := Rel lp C_WP C_WG C_PG [] m (Wc E_W2 nbase) FL.
   Definition cell0 (m' : mem) : Prop := exists w', Mem.load Mint32 m' nb (Ptrofs.unsigned no + 24) = Some (Vint w') /\ low0 w'.
   Notation S_ := (St lp C_WP C_WG m nbase E_fl []).
 
@@ -138,6 +141,12 @@ Section CALL.
   Proof. intros b i (j & d & n & o & [ X | [] ] & H). exists j, d, n, o. split; [ left; exact X | exact H ]. Qed.
   Lemma wpb : forall b i, Wc E_W nbase b i -> ~ PB lp C_PG b.
   Proof. intros b i X. destruct (wc1 _ _ X) as (-> & _). apply Nn. Qed.
+  Lemma sep1 : forall j d n b o, In (j, d, n) E_W -> vcb E_LK j d n = true -> nbase j b o -> Mem.valid_block m b /\ ~ HB lp C_WG m b /\
+    forall j' d' n' o', In (j', d', n') E_W -> nbase j' b o' -> (d' = d /\ n' = n /\ vcb E_LK j' d' n' = true /\ Ptrofs.unsigned (plus o' d') = Ptrofs.unsigned (plus o d)) \/
+      Ptrofs.unsigned (plus o' d') + (if n' =? 0 then 4 else n') <= Ptrofs.unsigned (plus o d) \/ Ptrofs.unsigned (plus o d) + n <= Ptrofs.unsigned (plus o' d').
+  Proof.
+    intros j d n b o [ X | [] ] V (_ & -> & ->). split; [ apply Nn | split; [ apply Nn | ] ]. injection X as <- <- <-. intros j' d' n' o' [ X' | [] ] (_ & _ & ->). injection X' as <- <- <-. left. auto.
+  Qed.
   Lemma ncu : forall j d, ~ In (j, d, 0) E_W.
   Proof. intros j d [ X | [] ]. discriminate X. Qed.
   Lemma off1 : forall s ch c b o i, In (s, ch, c) E_LK -> srcl lp nbase s b o -> Ptrofs.unsigned o <= i < Ptrofs.unsigned o + size_chunk ch ->
@@ -160,8 +169,9 @@ Section CALL.
     Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> I1 m1 -> Forall2 (vcl lp C_WG m nbase) cs vs -> eval_funcall function_entry2 ge m1 fd vs t m' v -> R1 m1 m' /\ vcl lp C_WG m nbase c v.
   Proof.
     assert (K : forall m1 m' v0, I1 m1 -> vcl lp C_WG m nbase KGood v0 -> Mem.unchanged_on (fun b i => Mem.valid_block m1 b /\ ~ VC 2 v0 b i) m1 m' -> R1 m1 m').
-    { intros m1 m' v0 I V U. eapply rel_unch; [ exact Hg | reflexivity | exact off1 | exact wpb | exact ncu | exact I | ].
-      eapply Mem.unchanged_on_implies; [ exact U | ]. intros b i (Vb & Nh & _) _. split; [ exact Vb | ]. intros (o & q & -> & _). exact (Nh (V _ _ eq_refl)). }
+    { intros m1 m' v0 I V U. eapply rel_unch; [ exact Hg | reflexivity | exact off1 | exact wpb | exact sep1 | exact ncu | exact I | | ].
+      - eapply Mem.unchanged_on_implies; [ exact U | ]. intros b i (Vb & Nh & _) _. split; [ exact Vb | ]. intros (o & q & -> & _). exact (Nh (V _ _ eq_refl)).
+      - eapply Mem.unchanged_on_implies; [ exact U | ]. intros b i (j & d & n & o1 & A1 & A2 & A3 & _) Vb. split; [ exact Vb | ]. intros (o & q & -> & _). exact (proj1 (proj2 (sep1 _ _ _ _ _ A1 A2 A3)) (V _ _ eq_refl)). }
     intros fid cs c b fd m1 vs t m' v [ X | [ X | [] ] ] S F I A E; injection X as <- <- <-; (split; [ | exact Logic.I ]); inv A.
     - destruct (Hres math_util._vec3f_to_vec3s math_util.f_vec3f_to_vec3s ltac:(right; left; reflexivity)) as (b' & S' & F'). rewrite S in S'. injection S' as <-. rewrite F in F'. injection F' as ->.
       exact (K _ _ _ I ltac:(eassumption) (v3_row _ _ _ _ _ _ _ E)).
@@ -175,7 +185,7 @@ Section CALL.
     intros nd s e le m1 t le' m2 out C E HE HS HI.
     destruct (proj1 (walk_ok lp C_WP C_WG C_PG C_FO C_UO E_LK [] E_W E_SP E_T m nbase Hg eq_refl eq_refl (fo_ok lp Hcs) Huo E_ok
       (fun id r X => Hres id (c_f r) (or_intror (or_intror (or_intror (in_map (fun p => (fst p, c_f (snd p))) E_T _ X)))))
-      sp1 lk1 off1 wpb (fun g j b X => match X with end) (fun j d b o X _ => match ncu j d X with end))
+      sp1 lk1 off1 wpb (fun g j b X => match X with end) (fun j d b o X _ => match ncu j d X with end) sep1)
       _ _ _ _ _ _ _ _ E _ _ _ _ _ HE HS C HI) as (A & B & _). split; [ exact A | exact B ].
   Qed.
   Lemma rt : forall a b c, R1 a b -> R1 b c -> R1 a c.
@@ -186,9 +196,15 @@ Section CALL.
     intros m1 I. pose proof (proj2 (proj1 (i_jx _ _ _ _ _ _ _ I)) (LF 0 24) Mint32 KAny nb (plus no 24) ltac:(right; left; reflexivity) ltac:(exists no; repeat split)) as X.
     rewrite pl24 in X by lia. rewrite X. exact (proj1 Hw).
   Qed.
+  Lemma fl1 : forall m1, J1 m1 -> FL m1.
+  Proof.
+    intros m1 (_ & _ & J) H v L. assert (P2 : Ptrofs.unsigned (plus no 2) = Ptrofs.unsigned no + 2).
+    { unfold plus. rewrite Ptrofs.add_unsigned, (Ptrofs.unsigned_repr 2) by (change Ptrofs.max_unsigned with 4294967295; lia). pose proof (Ptrofs.unsigned_range no). apply Ptrofs.unsigned_repr. change Ptrofs.max_unsigned with (Ptrofs.modulus - 1). lia. }
+    specialize (J 0%nat 2 2 nb no (or_introl eq_refl) eq_refl ltac:(repeat split)). rewrite P2 in J. exact (J H v L).
+  Qed.
   Lemma up : forall m1, R1 m m1 -> R2 m m1 /\ cell0 m1.
   Proof.
-    intros m1 (I & U). split; [ | exists w; split; [ exact (keep_w _ I) | exact (proj2 Hw) ] ]. split; [ destruct I; constructor; auto | ].
+    intros m1 (I & U). split; [ | exists w; split; [ exact (keep_w _ I) | exact (proj2 Hw) ] ]. split; [ destruct I as [ A1 A2 A3 A4 ]; constructor; [ exact A1 | exact A2 | exact A3 | exact (fl1 _ A4) ] | ].
     eapply Mem.unchanged_on_implies; [ exact U | ]. intros b i (A & B & C) _. split; [ exact A | split; [ exact B | intros X; exact (C (wc12 _ _ X)) ] ].
   Qed.
 
@@ -233,7 +249,7 @@ Section CALL.
       + intros g b G S. destruct (i_pg _ _ _ _ _ _ _ I2 g b G S) as (x & L & Sv). exists x. split; [ | exact Sv ].
         rewrite (Mem.load_store_other _ _ _ _ _ _ Sr); [ exact L | ]. left. intros ->. apply C. exists g. split; assumption.
       + intros g b x [].
-      + exact Logic.I.
+      + intros H x L. apply (i_jx _ _ _ _ _ _ _ I2 H). rewrite <- L. symmetry. apply (Mem.load_store_other _ _ _ _ _ _ Sr). right. left. cbn. lia.
       + eapply Mem.unchanged_on_implies; [ exact U | ]. intros b i (_ & _ & N) _ (-> & Hi). apply N. exists 0%nat, 24, 4, no. split; [ right; left; reflexivity | split; [ repeat split | ] ].
         rewrite pl24 by lia. cbn. lia.
     - eexists. split; [ exact (Mem.load_store_same _ _ _ _ _ _ Sr) | ]. apply low0_put. exact (proj2 Hw).
@@ -276,12 +292,12 @@ Section CALL.
     inv E. match goal with X : function_entry2 _ _ _ _ _ _ _ |- _ => rename X into En end. match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => rename X into Ex end.
     match goal with X : Mem.free_list _ _ = Some _ |- _ => rename X into Fr end. match type of Ex with exec_stmt _ _ ?ee ?ll ?a _ _ _ ?z _ => rename ee into e; rename ll into le; rename a into ma; rename z into mz end.
     assert (I0 : I1 m).
-    { constructor; [ apply Ple_refl | exact Hp | intros g b1 x [] | split; [ split; [ apply Ple_refl | reflexivity ] | intros j d b0 o x X; destruct (ncu _ _ X) ] ]. }
+    { constructor; [ apply Ple_refl | exact Hp | intros g b1 x [] | split; [ split; [ apply Ple_refl | reflexivity ] | split; [ intros j d b0 o x X; destruct (ncu _ _ X) | apply JF_refl ] ] ]. }
     pose proof E_cks as K. apply andb_prop in K as (K & Pc). apply andb_prop in K as (_ & Kmid). apply andb_prop in Kmid as (_ & Kmid).
     assert (Av : Forall2 (vcl lp C_WG m nbase) PAR [Vint Int.one; Vptr nb no; mt]).
     { constructor; [ right; reflexivity | constructor; [ | constructor; [ exact Logic.I | constructor ] ] ].
       intros b1 o1 X. injection X as <- <-. exists no. split; [ repeat split | unfold plus; symmetry; apply Ptrofs.add_zero ]. }
-    destruct (entry_c lp C_WP C_WG C_PG E_LK E_W m nbase Hg eq_refl off1 wpb (fun j d b o X _ => match ncu j d X with end) E_r _ _ _ _ _ _ _ _ Pc I0
+    destruct (entry_c lp C_WP C_WG C_PG E_LK E_W m nbase Hg eq_refl off1 wpb (fun j d b o X _ => match ncu j d X with end) sep1 E_r _ _ _ _ _ _ _ _ Pc I0
       Av
       (fun _ _ => Logic.I) En) as (HE & P0 & Ra).
     assert (G : R2 m mz /\ cell0 mz).
@@ -318,7 +334,7 @@ Section CALL.
     - intros g b0 G S. destruct (i_pg _ _ _ _ _ _ _ I g b0 G S) as (x & L & Sv). exists x. split; [ | exact Sv ].
       apply (Mem.load_unchanged_on _ _ _ _ _ _ _ Uf); [ intros i _; exact (glob_nHB lp C_WG m Hg C_PG _ _ eq_refl G S) | exact L ].
     - intros g b0 x [].
-    - exact Logic.I.
+    - intros H x L. apply (i_jx _ _ _ _ _ _ _ I H). rewrite <- L. symmetry. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ Uf); [ exact (V _ A) | intros i _; exact B ].
     - apply (Mem.unchanged_on_trans _ _ _ _ U). eapply Mem.unchanged_on_implies; [ exact Uf | ]. intros b0 i (_ & (N & _) & _) _. exact N.
     - exists w'. split; [ | exact Lo ]. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ Uf); [ intros i _; exact B | exact Lw ].
   Qed.
@@ -334,12 +350,12 @@ Theorem envfx_graph : forall lp,
   forall WG m0 SR JZ ND m nb no w mt t m' v b fd, incl C_WG WG ->
   (forall g b, Genv.find_symbol (lp_ge lp) g = Some b -> Mem.valid_block m0 b) ->
   (forall b i, Lk m0 ND b i \/ Hd m0 ND b i \/ Th m0 ND b i -> Mem.valid_block m0 b /\ ~ HB lp WG m0 b /\ ~ PB lp C_PG b) ->
-  (forall m m', Mem.unchanged_on (fun b i => R lp WG C_PG m0 b i /\ ~ SR b i) m m' -> JZ m -> JZ m') ->
+  (Mem.unchanged_on (fun b i => R lp WG C_PG m0 b i /\ ~ Wc E_W2 (nbase nb no) b i) m m' -> cell0 nb no m' -> JZ m -> JZ m') ->
   (* the node *)
   Mem.valid_block m nb -> ~ HB lp C_WG m nb -> ~ PB lp C_PG nb -> Genv.find_symbol (lp_ge lp) envfx_snow._gEnvFxMode <> Some nb -> Ptrofs.unsigned no + 28 < Ptrofs.modulus ->
   Mem.load Mint32 m nb (Ptrofs.unsigned no + 24) = Some (Vint w) -> low0 w ->
   (forall b v, Genv.find_symbol (lp_ge lp) envfx_snow._gEnvFxMode = Some b -> Mem.load Mint8signed m b 0 = Some v -> v = Vundef \/ v = Vint Int.zero) ->
-  (forall b i, Wc E_W2 (nbase nb no) b i -> SR b i /\ ~ Lk m0 ND b i /\ ~ Th m0 ND b i) -> (forall b i, Wc E_W2 (nbase nb no) b i -> ~ Hd m0 ND b i) ->
+  (forall b i, Wc E_W2 (nbase nb no) b i -> SR b i /\ ~ Lk m0 ND b i /\ ~ Th m0 ND b i) -> (forall b i, Wc E_W2 (nbase nb no) b i -> ~ Hd m0 ND b i) \/ HD m0 ND m' ->
   Genv.find_symbol (lp_ge lp) LG._geo_envfx_main = Some b -> Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd ->
   Inv lp C_WP C_PG [] m0 (JX m0 JZ ND) m ->
   eval_funcall function_entry2 (lp_ge lp) m fd [Vint Int.one; Vptr nb no; mt] t m' v ->
@@ -348,5 +364,5 @@ Proof.
   intros lp Hcs Huo Hres WG m0 SR JZ ND m nb no w mt t m' v b fd Ig Hg Hl Hz N1 N2 N3 N4 No L Lo Hm Cw Ch Sy Fd I E.
   assert (Hg' : forall g b, Genv.find_symbol (lp_ge lp) g = Some b -> Mem.valid_block m b) by (intros g b0 S; exact (Plt_Ple_trans _ _ _ (Hg g b0 S) (i_nb _ _ _ _ _ _ _ I))).
   destruct (envfx_call lp Hcs Huo Hres m nb no w Hg' (i_pg _ _ _ _ _ _ _ I) (conj N1 (conj N2 (conj N3 N4))) No (conj L Lo) Hm _ _ _ _ _ _ Sy Fd E) as (X & Y).
-  split; [ | exact Y ]. exact (rel_graph lp WG m0 SR JZ ND _ _ _ _ Ig Hl Hz Cw (or_introl Ch) I X).
+  split; [ | exact Y ]. exact (rel_graph lp WG m0 SR JZ ND _ _ _ _ Ig Hl (fun U => Hz U Y) Cw Ch I X).
 Qed.

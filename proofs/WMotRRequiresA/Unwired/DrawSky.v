@@ -137,6 +137,8 @@ Definition S_T : list (ident * crow) := [
   (libultra_guOrthoF._guOrthoF, rw [] [] [] libultra_guOrthoF.f_guOrthoF (KGood :: repeat KAny 7) KAny);
   (libultra_guMtxF2L._guMtxIdentF, rw [] [] [] libultra_guMtxF2L.f_guMtxIdentF [KGood] KAny);
   (libultra_guMtxF2L._guMtxF2L, rw [] [] [] libultra_guMtxF2L.f_guMtxF2L [KGood; KGood] KAny)].
+Lemma no_vc : forall (A : Prop) j d n, In (j, d, n) S_W -> vcb [] j d n = true -> A.
+Proof. intros A j d n [ X | [] ] V; injection X as <- <- <-; discriminate V. Qed.
 Lemma S_ok : cb_chk C_WG C_PG C_FO C_UO [] [] S_W [] S_T = true.
 Proof. vm_compute. reflexivity. Qed.
 Definition I_p : ident := 1%positive.
@@ -210,7 +212,7 @@ Section CALL.
     assert (I1 : Inv lp C_WP C_PG [] m1 (JL lp C_WG [] S_W m1 bs) m1).
     { constructor; [ apply Ple_refl | | intros g b w [] | split; [ split; [ apply Ple_refl | intros s ch c b o [] ] | ] ].
       - intros g b G S. destruct (i_pg _ _ _ _ _ _ _ I g b G S) as (w & L & Sv). exists w. split; [ exact (Mem.load_alloc_other _ _ _ _ _ Al _ _ _ _ L) | exact Sv ].
-      - intros j d b o w X (-> & ->) L. rewrite (Mem.load_alloc_same _ _ _ _ _ Al _ _ _ L). intros b o X0. discriminate X0. }
+      - split; [ | apply JF_refl ]. intros j d b o w X (-> & ->) L. rewrite (Mem.load_alloc_same _ _ _ _ _ Al _ _ _ L). intros b o X0. discriminate X0. }
     destruct (bind_sim I_p bd _ _ _ (PTree.set I_p (Vptr bd Ptrofs.zero) (create_undef_temps (fn_temps skybox.f_init_skybox_display_list))) _
       ltac:(split; [ apply PTree.gss | intros t0 N; apply PTree.gso; exact N ]) (nin I_p (map fst (fn_params skybox.f_init_skybox_display_list)) eq_refl) Bp) as (leq & Bp2 & S2).
     assert (En : function_entry2 ge (c_f I_r) (Vptr bd Ptrofs.zero :: vs) m1 empty_env leq m1).
@@ -221,12 +223,12 @@ Section CALL.
     assert (Av : Forall2 (vcl lp C_WG m1 bs) (c_cl I_r) (Vptr bd Ptrofs.zero :: vs)).
     { constructor; [ intros b o X; injection X as <- <-; exists Ptrofs.zero; split; [ split; reflexivity | reflexivity ] | ].
       clear - Bp. cbn in Bp. destruct vs as [ | v1 [ | v2 [ | v3 [ | ] ] ] ]; try discriminate Bp. repeat constructor. }
-    destruct (entry_c lp C_WP C_WG C_PG [] S_W m1 bs Hg1 eq_refl (fun s ch c b o i X => match X with end) Hwc Cu _ _ _ _ _ _ _ _ _ C I1 Av (fun _ _ => Logic.I) En) as (HE & P & _).
+    destruct (entry_c lp C_WP C_WG C_PG [] S_W m1 bs Hg1 eq_refl (fun s ch c b o i X => match X with end) Hwc Cu (fun j d n b o X V _ => no_vc _ j d n X V) _ _ _ _ _ _ _ _ _ C I1 Av (fun _ _ => Logic.I) En) as (HE & P & _).
     destruct (tmp_ok ge skybox._dlist I_p bd _ _ _ _ _ _ _ _ _ Ex ltac:(apply PTree.gss) I_ns _ S2) as (le3 & _ & Ex2).
     replace (PTree.remove skybox._dlist (PTree.set skybox._dlist (bd, tptr (Tunion skybox.__549 noattr)) empty_env)) with (@empty_env) in Ex2.
     2: { apply PTree.extensionality. intros i. destruct (peq i skybox._dlist) as [ -> | N ]; [ rewrite PTree.grs; apply PTree.gempty | rewrite PTree.gro, PTree.gso by exact N; reflexivity ]. }
     destruct (proj1 (walk_ok lp C_WP C_WG C_PG C_FO C_UO [] [] S_W [] S_T m1 bs Hg1 eq_refl eq_refl fo_ok Huo S_ok (tres S_T (fun _ X => in_or_app _ _ _ (or_introl X)))
-      (fun fid cs c b fd m vs t m' v X => match X with end) (fun s ch c b o v X => match X with end) (fun s ch c b o i X => match X with end) Hwc (fun g j b X => match X with end) Cu)
+      (fun fid cs c b fd m vs t m' v X => match X with end) (fun s ch c b o v X => match X with end) (fun s ch c b o i X => match X with end) Hwc (fun g j b X => match X with end) Cu (fun j d n b o X V _ => no_vc _ j d n X V))
       _ _ _ _ _ _ _ _ Ex2 _ _ _ _ _ HE P Ck I1) as ((I2 & U2) & _).
     (* back to m0's terms *)
     assert (Rb : forall b i, Mem.valid_block m0 b -> R lp C_WG C_PG m0 b i -> Q lp C_WG C_PG m1 (Wc S_W bs) b i).
@@ -264,31 +266,31 @@ Section CALL.
     destruct (tres SKT Is _ _ Ir) as (b' & S' & F'). rewrite Sy in S'. injection S' as <-. rewrite Fd in F'. injection F' as ->.
     assert (Nw : forall b i, ~ Wc [] nbs b i) by (intros b0 i (j & d & n & o & [] & _)).
     refine (proj1 (proj2 (walk_ok lp C_WP C_WG C_PG C_FO C_UO [] [] [] SKP SKT m nbs Hg eq_refl eq_refl fo_ok Huo SK_ok (tres SKT Is)
-      _ (fun s ch c b o v X => match X with end) (fun s ch c b o i X => match X with end) (fun b i X _ => Nw b i X) (fun g j b X => match X with end) (fun j d b o X => match X with end))
+      _ (fun s ch c b o v X => match X with end) (fun s ch c b o i X => match X with end) (fun b i X _ => Nw b i X) (fun g j b X => match X with end) (fun j d b o X => match X with end) (fun j d n b o X => match X with end))
       _ _ _ _ _ _ E KAny _ _)).
     - intros fid cs c b1 fd1 m1 vs t1 m2 v1 [ X | [ X | [] ] ] S1 F1 I1 V1 E1; injection X as <- <- <-; (split; [ | exact I ]).
       + destruct (Hres _ _ (or_introl eq_refl)) as (b2 & S2 & F2). rewrite S1 in S2. injection S2 as <-. rewrite F1 in F2. injection F2 as ->.
-        refine (init_ok _ _ _ _ _ _ _ _ Hg _ I1 E1). intros x x' U (K & Ju). split; [ | intros j d b0 o w [] ].
+        refine (init_ok _ _ _ _ _ _ _ _ Hg _ I1 E1). intros x x' U (K & Ju). split; [ | split; [ intros j d b0 o w [] | intros j d n b0 o [] ] ].
         split; [ exact (Ple_trans _ _ _ (proj1 K) (Mem.unchanged_on_nextblock _ _ _ U)) | intros s ch c b0 o [] ].
       + rewrite (Hsqrt _ _ _ _ _ _ _ S1 F1 E1). apply Rel_refl. exact I1.
     - exists level_geo._geo_skybox_main, (rw [] [] [] level_geo.f_geo_skybox_main PAR KAny). split; [ exact Ir | split; [ reflexivity | split; [ | reflexivity ] ] ].
       constructor; [ right; reflexivity | constructor; [ | constructor; [ exact I | constructor ] ] ].
       intros b1 o1 X. injection X as <- <-. exists no. split; [ exact I | unfold plus; symmetry; apply Ptrofs.add_zero ].
-    - constructor; [ apply Ple_refl | exact Hp | intros g b1 w [] | split; [ split; [ apply Ple_refl | intros s ch c b0 o [] ] | intros j d b0 o w [] ] ].
+    - constructor; [ apply Ple_refl | exact Hp | intros g b1 w [] | split; [ split; [ apply Ple_refl | intros s ch c b0 o [] ] | split; [ intros j d b0 o w [] | intros j d n b0 o [] ] ] ].
   Qed.
 
   (* what DrawGraph asks of a callback: no clause on the node, whatever its background is *)
   Theorem sky_graph : forall WG m0 SR JZ ND m nb no mt t m' v b fd, incl C_WG WG ->
     (forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m0 b) ->
     (forall b i, Lk m0 ND b i \/ Hd m0 ND b i \/ Th m0 ND b i -> Mem.valid_block m0 b /\ ~ HB lp WG m0 b /\ ~ PB lp C_PG b) ->
-    (forall m m', Mem.unchanged_on (fun b i => R lp WG C_PG m0 b i /\ ~ SR b i) m m' -> JZ m -> JZ m') ->
+    (Mem.unchanged_on (R lp WG C_PG m0) m m' -> JZ m -> JZ m') ->
     Genv.find_symbol ge level_geo._geo_skybox_main = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
     Inv lp C_WP C_PG [] m0 (JX m0 JZ ND) m ->
     eval_funcall function_entry2 ge m fd [Vint Int.one; Vptr nb no; mt] t m' v -> RG lp C_WP WG C_PG m0 SR JZ ND m m'.
   Proof.
     intros WG m0 SR JZ ND m nb no mt t m' v b fd Ig Hg Hl Hz Sy Fd I E.
     assert (Nw : forall b i, ~ Wc [] nbs b i) by (intros b0 i (j & d & n & o & [] & _)).
-    refine (rel_graph lp WG m0 SR JZ ND _ _ _ _ Ig Hl Hz (fun b i X => match Nw b i X with end) (or_introl (fun b i X => match Nw b i X with end)) I (sky_call _ _ _ _ _ _ _ _ _ _ (i_pg _ _ _ _ _ _ _ I) Sy Fd E)).
+    refine (rel_graph lp WG m0 SR JZ ND _ _ _ _ Ig Hl (fun U => Hz (Mem.unchanged_on_implies _ _ _ _ U (fun b i P _ => conj P (Nw b i)))) (fun b i X => match Nw b i X with end) (or_introl (fun b i X => match Nw b i X with end)) I (sky_call _ _ _ _ _ _ _ _ _ _ (i_pg _ _ _ _ _ _ _ I) Sy Fd E)).
     intros g b0 S. exact (Plt_Ple_trans _ _ _ (Hg g b0 S) (i_nb _ _ _ _ _ _ _ I)).
   Qed.
 End CALL.
