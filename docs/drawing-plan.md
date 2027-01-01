@@ -104,15 +104,30 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
   callback paired with that type (`G_CB`, 22 names from `tools/draw_census.py`); the node bytes the walk writes (`Wr`: `throwMatrix`, a shared child's
   `parent`, an object's bytes 64-71 and 84-95, a camera's 52-55) meet no link byte and no `objNode`. `objNode` changes in a frame, so it is in the
   invariant (`HD`): NULL or an object node.
-- **Done** (`Unwired/DrawScene.v`, `scene_call`): the sibling walk, `geo_try_process_children`, all node types but master_list, and the animation call
-  (`anim_leaf`) keep `rest_cells`, from their bodies. Contracts are assumed for the other leaves (`G_LF0`), the callbacks and master_list.
+- **Done** (`Unwired/DrawList.v`, `tab_all`): every function of the walk, all ten node types, `geo_append_display_list` and
+  `geo_process_master_list_sub`, from their bodies. `scene_rest_cells` (`DrawScene.v`) turns the result into `rest_cells11`.
+- **The walk is run twice.** `geo_process_master_list` calls the walk back, but does nothing when a list is already current. So first with
+  `gCurGraphNodeMasterList` a node (the call is a no-op), then with it NULL, using the first. No induction on depth.
 - **The animation call** runs while `throwMatrix` points into `gMatStack`. There `phiw` is false (`FfWorld.ff_LTM`: NULL or into `sFloorAlignMatrix`), so
   `RenderKeep.render_keeps_phiw` and `render_eff` do not apply. Use `RenderSet.gsag_footprint` and `gsag_frame`, which ask nothing of `throwMatrix`;
   `phiw` can only be carried from before the node to after its last store.
 
-| Left | Why easy or hard |
-|---|---|
-| master_list, append_display_list | hard: list nodes in the drawing heap, `listTails` stale unless `listHeads` is not NULL, and `flags >> 8` must be below 8. `gCurGraphNodeMasterList` must leave `G_WG`, so that the invariant can speak of the current list |
-| geo_process_root | starts the walk: it allocates the heap and frees it |
-| Mario's and the snufit's callbacks | easy, but they write the `next` node (rotation, scale), so its type must be known |
-| `geo_move_mario_part_from_parent` | hole 5; `geo_envfx_main` with mode 0, skybox, cannon circle: no node but their own |
+**HOLE: `geo_process_root` is not proved** (no `root_call`). `tab_all` starts after the drawing heap exists, and says nothing of who makes it.
+
+| Hypothesis of `tab_all` | True at a real frame? | Established by | Kept by |
+|---|---|---|---|
+| `Graph`: links, tags, `func`, separation (above) | read in the source, not checked on a memory | level load; the five `sharedChild` writers | a fact beside `obj_w`, to be added |
+| `HD`, layer: `flags` of a node in `LYT` is 0 to 2047 | yes, read in the source: layouts name layers below 8; objects are not in `LYT` | `init_graph_node_*` (layer from the layout), `init_scene_graph_node_links` | in play only callbacks write it: `flags & 0xFF` or'ed with a constant layer |
+| `HD`, `objNode`: NULL or an object node | yes | `init_graph_node_held_object` | `geo_switch_mario_hand_grab_pos` (`heldObj`) |
+| `ML`, current list: `gCurGraphNodeMasterList` is NULL | yes, outside the walk | its initial value | `geo_process_master_list` resets it. Stale `listTails` are harmless: the heads are cleared first |
+| `ML`, heap: `gDisplayListHeap` names a header in the main pool, `freePtr = start + used`, `used <= total` | only inside `geo_process_root`; it dangles after | `alloc_only_pool_init` | `alloc_only_pool_alloc` (`alloc_ok`) |
+| `Lists`: the heap, the list arrays (bytes 20 to 83 of a type 4 node) and the current-list cell are valid, apart from each other and from every link byte | yes if the heap is in the main pool's FREE range and the nodes in its used range | `main_pool_alloc` | **nobody yet** (hole 6): "every node, camera and surface pool byte is off the free range" must be said and kept |
+| `SOff` (for `scene_rest_cells`): what the drawing may write is off the cells of `rest_cells` | same free-range fact | same | same |
+| `G_LF1`: `vec3*`, `mtxf_*`, `gu*`, shadow, `obj_is_in_view`, `alloc_display_list` | contract, not proved here | - | - |
+| `G_CB`: 22 callbacks, for every value of the current list | contract; `geo_move_mario_part_from_parent` is hole 5; Mario's and the snufit's write the `next` node, so its type must be known | - | must also keep the layer and `ML` |
+| `Res`, `Hal`, `Hap`, `Hml`: names resolve to these bodies | true by linking | - | - |
+
+**Next, `root_call`.** Frame: the memory on entry. Before the walk: `alloc_display_list`, then `main_pool_available` and `alloc_only_pool_init`
+by hand (contract: writes only the free range and the pool's statics, returns the header with `used = 0`), then the viewport and matrix code by
+`DrawGraph.run_g` on that statement (no graph needed). Move `Graph` to the memory at the walk (its loads are all link bytes), run `tab_all` there with
+the current list NULL, and read its result back in the entry frame. `gCurGraphNodeRoot` goes into `G_WG`. After: `print_text_fmt_int`, `main_pool_free`.
