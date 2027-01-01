@@ -124,9 +124,16 @@ Store table: `tools/draw_census.py --extra DIR --stores --roots geo_process_root
 | `ML`, heap: `gDisplayListHeap` names a header in the main pool, `freePtr = start + used`, `used <= total` | only inside `geo_process_root`; it dangles after | `alloc_only_pool_init` | `alloc_only_pool_alloc` (`alloc_ok`) |
 | `Lists`: the heap, the list arrays (bytes 20 to 83 of a type 4 node) and the current-list cell are valid, apart from each other and from every link byte | yes if the heap is in the main pool's FREE range and the nodes in its used range | `main_pool_alloc` | **nobody yet** (hole 6): "every node, camera and surface pool byte is off the free range" must be said and kept |
 | `SOff` (for `scene_rest_cells`): what the drawing may write is off the cells of `rest_cells` | same free-range fact | same | same |
-| `G_LF1`: `vec3*`, `mtxf_*`, `gu*`, shadow, `obj_is_in_view`, `alloc_display_list` | contract, not proved here | - | - |
-| `G_CB`: 22 callbacks, for every value of the current list | all walked (`DrawCb.cb_graph`, `DrawEnvfx.envfx_graph`, `DrawSky.sky_graph`), each under facts on its node and the objects it reads (see below) | layouts, level load | the walk; must also keep the layer and `ML` |
+| Leaves (`vec3*`, `mtxf_*`, `guOrtho`, shadow, `obj_is_in_view`, `alloc_display_list`) | proved: `DrawLeaf.leaf_ok`. By contract: `guLookAtReflect`, `guPerspective` (`G_LN`: no C in `generated/` yet, clightgen accepts `lib/src`); `sqrtf` (no store) | - | - |
+| `G_CB`: 22 callbacks, for every value of the current list | proved from `NodeOk` and `EvS` (`DrawCall.cb_all`; the walk with it: `walk_all`) | - | - |
+| `NodeOk.cn_cells`: what a callback reads | `playerIndex` 0, `marioBodyState`, `prevObj` NULL: read in the source (hole 5). **Not provable yet** for `geo_switch_anim_state`, `geo_move_mario_part_from_parent`, `geo_update_held_mario_pos`: `gCurGraphNodeObject` (and `HeldObject`) must name a node, but it is in `G_WG`, of which the walk says nothing | layouts, level load | **nobody yet** |
+| `NodeOk.cn_hd`: the flags a callback stores keep a layer below 8; `objNode` an object | yes: `flags & 0xFF` or'ed with a constant layer. The flags of a type 298 node are in `Hd`, so "its cells are off `Hd`" is false for `geo_envfx_main`, `geo_cannon_circle_base` and the two mirror callbacks | - | the value of the store: **to be added** to `DrawCbWalk` (as its `low0` cells) |
+| `NodeOk.cn_off`, `cn_ev`, `cn_jp`: a callback's cells are off links, lists, heap and the weather node | read in the source | level load | same free-range fact |
+| `EvS`, `Env0`: one weather node, its parameter's low half 0, `gEnvFxMode` 0 | yes in WMotR, read in the source | level load | `env0_keep`, `envfx_graph` |
 | `Res`, `Hal`, `Hap`, `Hml`: names resolve to these bodies | true by linking | - | - |
+
+**Before `root_call`.** Give `DrawGraph` a list of typed globals, `[(gCurGraphNodeObject, 24); (gCurGraphNodeHeldObject, 302)]`: out of `G_WG`, their cells in
+`SR` and `Wr`, contents in `HD` (NULL or a node of that type), and a store rule that takes NULL or a temp of that type. Check `gMirrorMario` is a node too.
 
 **Next, `root_call`.** Frame: the memory on entry. Before the walk: `alloc_display_list`, then `main_pool_available` and `alloc_only_pool_init`
 by hand (contract: writes only the free range and the pool's statics, returns the header with `used = 0`), then the viewport and matrix code by
