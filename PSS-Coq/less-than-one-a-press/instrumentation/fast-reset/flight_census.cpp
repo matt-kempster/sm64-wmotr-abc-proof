@@ -313,6 +313,7 @@ void run(const vector<Saved> &all,int goal,int split,int walls,const char* path,
     printf("total %d direct %d two %d optional %lld\n",n,d,b,optionalLists);
 }
 }
+#ifndef FLIGHT_CENSUS_LIBRARY
 int main(int argc,char**argv){
     assert(argc==6||argc==8);
     int goal=atoi(argv[3]),split=atoi(argv[4]),walls=atoi(argv[5]);
@@ -327,3 +328,4 @@ int main(int argc,char**argv){
     census::run(census::input(argv[1]),goal,split,walls,argv[2],
                 argc==8?atoi(argv[6]):0,argc==8?atoi(argv[7]):INT_MAX);
 }
+#endif

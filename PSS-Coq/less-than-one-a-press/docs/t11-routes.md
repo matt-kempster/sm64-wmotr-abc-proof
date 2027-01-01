@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[A different rebound works with +270.853790 on arrival](t11-lip.md)** The same small patch on 1033 supports a calculated finish via 1417, with a first-rise overlap and early pickup. The [flight census](t11-census.md) found no direct arrival and 20 possible two-flight overlaps among 571 groups at the previous +284 threshold. Relaxing the threshold to +246.806 still leaves no ordinary direct connection after separating the final 389 possible paths. Two flights and controller access from the window remain open.
+
 **[The last flight works in the calculator at +290 on arrival](t11-middle.md)** One sliding update on 1033 gives +290.951. A rebound on 1585 one quarter earlier leaves 24 movements to reach the box in freefall. The five proposed approaches from 1509 all need a wall correction that interrupts the slide. Rocq checks the angle restriction. The geometry and final flight are calculator results. A controller route is still missing.
 
 **[The earlier flight at +295.248077](t11-low-flight.md)** This line needed +294.300 on arrival at yaw −13863. The broad ceilings of +293.410 and +293.453 apply to the two investigated approaches from 1509 anywhere on 1033. Requiring the particular landing cell and the actual time available reduces the allowance.

@@ -1,8 +1,8 @@
 # Checking the flights into floor 1033
 
-**At +284 or faster, none of the 571 groups has a direct overlap with the target patch.** Allow an intermediate landing and immediate relaunch, and 20 groups still overlap. Those 20 are possibilities left by a generous calculation. No continuous controller route has emerged.
+**None of the 571 saved groups gives an ordinary direct flight into this 1033 patch, even at +246.806 or faster.** That threshold is just below the [least speed for even one fourth-quarter takeoff](t11-lip.md). Lowering the cost of the final flight cannot rescue a single uninterrupted approach from these groups within this model. The target remains a small patch at one heading. Other positions, headings and actions are open.
 
-That result applies to the +284 test only. We can now [finish from a +271.25 landing](t11-further.md) at the very same spot, which makes it important to test the cheaper approaches too.
+Allow an intermediate landing and immediate relaunch, and 20 groups still overlap at +284. They are possibilities left by a generous calculation. The cheaper two-flight test is incomplete. We now have a [fixed program finishing at +270.853790](t11-lip.md) on the same patch, and no continuous controller history delivering it.
 
 ## What survived at +284
 
@@ -21,6 +21,30 @@ We started with the two [sets of possible first takeoffs](t11-reopen.md). The 27
 The near and remote cases can overlap. They describe the support selected after Mario's body touches the walls. A remote slide uses the slope of a selected floor far below him. No group here relied exclusively on remote support to pass the takeoff test. The second flight pools both types and cannot tell us which type led to an overlap.
 
 The five original groups are **33, 34, 35, 37 and 53**. The other fifteen are **1268, 1269, 1285, 1300, 1309, 1311, 1312, 1418, 1464, 1465, 1490, 1491, 1560, 1561 and 1608**.
+
+## How much changes if we ask for much less speed?
+
+For the [27 original groups](../instrumentation/fast-reset/flight-lower-original.csv), we relaxed the arrival requirement to **+246.806**. This deliberately grants more freedom than the demonstrated finish. The calculator now leaves **six** two-flight possibilities, with group 50 joining the earlier five. Two groups also appear to allow a direct landing. The [tighter direct test](../instrumentation/fast-reset/flight_direct.cpp) keeps each possible landing time and first rebound time separate. It tracks 512-unit heading bands through 16-unit support tiles. Both direct overlaps disappear.
+
+| Original group | Compatible timings before horizontal checks | [Direct overlaps after refinement](../instrumentation/fast-reset/flight-direct-original.csv) |
+| --- | ---: | ---: |
+| 37 | 98 | 0 |
+| 53 | 138 | 0 |
+
+The independent check reconstructs all 236 timing rows from the saved height, speed and heading bounds. A zero rebound index means a landing without a prior bounce. This closes the ordinary **direct** path into this patch from the original 27 at the looser threshold, subject to the movement assumptions below.
+
+For the **544 additional groups** the pooled direct check leaves [11 at +270.480](../instrumentation/fast-reset/flight-direct-270480.csv) and [18 at +246.806](../instrumentation/fast-reset/flight-direct-246806.csv). The cheaper set contains all eleven of the more expensive set. Across those eighteen groups [2,379 timings](../instrumentation/fast-reset/flight-direct-extra.csv) meet the relaxed vertical and speed tests. Four reach the patch with 512-unit yaw bands. All start on 1510 and land without an earlier bounce.
+
+| Additional group | Landing update | Upper speed budget | Overlaps after keeping 16-unit yaw bins | After finer check |
+| --- | ---: | ---: | ---: | ---: |
+| 1300 | 2 | +282.260 | 0 | 0 |
+| 1301 | 3 | +255.354 | 384 | 0 |
+| 1302 | 3 | +255.430 | 5 | 0 |
+| 1303 | 3 | +253.992 | 0 | 0 |
+
+The [short-flight check](../instrumentation/fast-reset/flight_short.cpp) separates each initial tile, half-unit range of launch speeds and sequence of 16-unit heading bins. It allows a speed loss of up to 3 per air movement, which exceeds the ordinary maximum loss of 2.85. For the last [389 possible overlaps](../instrumentation/fast-reset/flight-short.csv) it keeps each starting X/Z unit square separate and splits subsequent speeds into half-unit intervals. Every overlap disappears. These counts cover calculator cells rather than distinct controller inputs.
+
+**Two-flight follow-up at +246.806** covers all 27 original groups and [134 of the additional 544](../instrumentation/fast-reset/flight-lower-partial.csv). Those 134 are the saved survivors with IDs 105–216 or 1307–1685. They allow 67 potential intermediate landings, 50 potential relaunches and 39 pooled two-flight overlaps. The other 410 extra groups have the +284 two-flight result only. Do not infer a complete two-flight count at the lower price from this subset.
 
 ## How to read the calculation
 
@@ -57,4 +81,33 @@ g++ -std=c++17 -O2 -DRAIL_SUPPORT_TILE=64 -ffp-contract=off -fopenmp -Ibuild/t11
 diff -u "$f/flight-original.csv" build/check-original.csv
 diff -u "$f/flight-extra.csv" build/check-extra.csv
 python3 -B "$f/flight_census_check.py" --prices 246806 271250 275000 284000 290000
+g++ -std=c++17 -O2 -DRAIL_SUPPORT_TILE=16 -ffp-contract=off -fopenmp -Ibuild/t11-static -I"$f" "$f/flight_direct.cpp" -o build/t11-static/flight_direct
+(
+    cd build/t11-static
+    ./flight64 ../../instrumentation/fast-reset/reopen-fine105.txt ../check-lower-original.csv 246806 0 1
+    ./flight_direct ../../instrumentation/fast-reset/reopen-fine105.txt ../check-direct-original.csv 246806 512 37 53
+)
+diff -u "$f/flight-lower-original.csv" build/check-lower-original.csv
+diff -u "$f/flight-direct-original.csv" build/check-direct-original.csv
+python3 -B "$f/flight_census_check.py" --goal 246806 --only-original \
+    --original "$f/flight-lower-original.csv" --direct-original "$f/flight-direct-original.csv"
+g++ -std=c++17 -O2 -DRAIL_SUPPORT_TILE=64 -ffp-contract=off -fopenmp -Ibuild/t11-static -I"$f" "$f/flight_direct.cpp" -o build/t11-static/flight_direct64
+g++ -std=c++17 -O2 -DRAIL_SUPPORT_TILE=16 -ffp-contract=off -fopenmp -Ibuild/t11-static -I"$f" "$f/flight_short.cpp" -o build/t11-static/flight_short16
+(
+    cd build/t11-static
+    extra=../../instrumentation/fast-reset/reopen-extra105.txt
+    ./flight_direct64 "$extra" ../check-direct-270480.csv 270480 0
+    ./flight_direct64 "$extra" ../check-direct-246806.csv 246806 0
+    ./flight_direct "$extra" ../check-direct-extra.csv 246806 512 \
+        1300 1301 1302 1303 1308 1309 1310 1311 1312 1418 1464 1465 1529 1530 1531 1558 1560 1561
+    ./flight_short16 "$extra" ../check-short.csv
+    ./flight64 "$extra" ../part1.csv 246806 0 1 105 217
+    ./flight64 "$extra" ../part2.csv 246806 0 1 1307 1686
+    { cat ../part1.csv; tail -n +2 ../part2.csv; } > ../check-lower-partial.csv
+)
+for sample in direct-270480 direct-246806 direct-extra short lower-partial
+do
+    diff -u "$f/flight-$sample.csv" "build/check-$sample.csv"
+done
+python3 -B "$f/flight_census_check.py" --lower
 ```

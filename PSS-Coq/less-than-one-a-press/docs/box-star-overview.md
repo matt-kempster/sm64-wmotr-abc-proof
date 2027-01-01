@@ -2,6 +2,10 @@
 
 ## Joining on 1033
 
+**[The checked +2624 steering sequence](t11-lip.md)** Its first calculated success at the patch center is +270.853271484375 incoming. The first speed that works over the entire patch is +270.853790283203125. One binary32 step lower, wall 1374 interrupts the slide at a corner of the patch. Other steering choices remain open. With a live supporting floor at freefall, a rebound on 1410, 1417 or 1585 and at most 275 units of wall correction through that rebound and none later, the ordinary flight needs over +252.10 under the stated assumptions. Rocq checks the timing and travel inequalities. The numerical sweeps are calculator results.
+
+**[No ordinary direct arrival from these 571 groups](t11-census.md)** Even granting +246.806 as the requirement, all single-flight approaches miss once we separate their headings, speeds and positions. The two-flight calculation at this lower requirement is complete for the original 27 groups and 134 of the additional 544. The rest of the two-flight results below apply at +284.
+
 **[An earlier rebound gets the price down to +270.875](t11-further.md)** A bounce on floor 1417 leaves 25 movements to reach the low ground-pound region in freefall. The full horizontal radius test passes for all 66,177 positions in the specified patch at yaw −13863, including a check with the archived camera projection. Another schedule reaches the narrower inner cuboid at +271. We still need controller access. The global minimum remains open.
 
 **[Flight checks for all 571 surviving takeoff groups](t11-census.md)** At the previous +284 threshold, none reaches the target directly in the calculation. Five of the 27 original groups and 15 of the 544 additional groups leave a two-flight overlap. The second flight pools intermediate departures. These are conditional geometry results. A cheaper finish can reopen groups.

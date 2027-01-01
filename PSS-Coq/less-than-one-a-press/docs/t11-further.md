@@ -1,5 +1,7 @@
 # A lower-speed finish from 1033
 
+**[Fixed-input follow-up](t11-lip.md)** Keeping the +2624 inputs below unchanged and checking each slower binary32 incoming speed gives +270.853271484375 at center and +270.853790283203125 over the full patch. The latter uses at most 274.246 units of early wall correction. These are thresholds for that one schedule in the calculator.
+
 **+270.875 incoming works in the static calculation.** This is an upper bound on how much speed is necessary for this particular finish. We still need a way to reach 1033 with the right action, facing and speed from the PSS window.
 
 This is the [same patch](t11-middle.md) used to work backward from the box. It assumes an incoming horizontal velocity along facing −13863, the first grounded butt-slide movement available and A inherited. The patch is centered on (680.3411865234375, −2348.819091796875, −5775.42578125), with X within 1/64 and Z within 1/32 of center. These conditions matter. Changing where Mario lands or how he's facing could change the speed he needs.

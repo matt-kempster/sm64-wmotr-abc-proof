@@ -200,20 +200,121 @@ def results(path, groups, goal, passing):
                 survivors[index] = line
         assert next(rows, None) is None, path
     print(path.name, dict(counts), "groups with a possible overlap", sorted(survivors))
+    return {i for i, row in survivors.items() if row[5]}
+
+
+def check_direct(path, groups, direct, goal, width):
+    """Reconstruct all compatible direct timings, before horizontal geometry."""
+    expected = []
+    for index in sorted(direct):
+        group = groups[index]
+        for n in TICKS:
+            ceiling = budget(group, n, 1)
+            if ceiling is None or ceiling < goal:
+                continue
+            for b in range(n):
+                low, high = vertical(n, b)
+                if group.low + low <= -2348.819091796875 <= group.high + high:
+                    expected.append([index, group.floor, goal, width, b, n, ceiling])
+    hits = Counter()
+    with path.open(encoding="ascii", newline="") as stream:
+        rows = csv.reader(stream)
+        assert next(rows) == "group,floor,goal,band,bounce,landing,budget,overlap".split(",")
+        for timing in expected:
+            *fields, overlap = map(int, next(rows))
+            assert timing == fields and overlap in {0, 1}, (timing, fields)
+            hits[fields[0]] += overlap
+        assert next(rows, None) is None, path
+    print(path.name, "direct timings", len(expected), "overlaps", dict(hits))
+    return {i for i, count in hits.items() if count}
+
+
+def pooled_direct(groups, goal):
+    path = HERE / f"flight-direct-{goal}.csv"
+    direct = set()
+    with path.open(encoding="ascii", newline="") as stream:
+        rows = csv.reader(stream)
+        assert next(rows) == "group,floor,goal,direct,bounce,landing,hard".split(",")
+        for index, group in groups.items():
+            i, floor, speed, overlap, b, n, hard = map(int, next(rows))
+            assert (i, floor, speed) == (index, group.floor, goal)
+            assert overlap in {0, 1} and hard >= 0
+            if overlap:
+                assert 0 <= b < n <= 30
+                cap = budget(group, n, 1)
+                assert cap is not None and cap >= goal
+                assert y_possible(group, *vertical(n, b))
+                direct.add(i)
+            else:
+                assert b == n == 0
+        assert next(rows, None) is None, path
+    print(path.name, "direct candidates", len(direct), sorted(direct))
+    return direct
+
+
+def check_lower(a, b):
+    goal = 246806
+    direct = results(HERE / "flight-lower-original.csv", a, goal, screening(a, goal, None))
+    original = check_direct(HERE / "flight-direct-original.csv", a, direct, goal, 512)
+    assert not original
+    cheap = pooled_direct(b, goal)
+    earlier = pooled_direct(b, 270480)
+    assert earlier <= cheap
+    survivors = check_direct(HERE / "flight-direct-extra.csv", b, cheap, goal, 512)
+    assert survivors == {1300, 1301, 1302, 1303}
+    with (HERE / "flight-direct-extra.csv").open(encoding="ascii", newline="") as stream:
+        cases = [(int(r["group"]), int(r["bounce"]), int(r["landing"]))
+                 for r in csv.DictReader(stream) if int(r["overlap"])]
+    assert len(cases) == len(survivors)
+    with (HERE / "flight-short.csv").open(encoding="ascii", newline="") as stream:
+        rows = csv.reader(stream)
+        assert next(rows) == ("group,landing,goal,startMin,startCap,budget,tiles,bins,"
+                              "paths,hard,landings,overlaps,checks,refined").split(",")
+        checks = 0
+        for index, rebound, n in cases:
+            g = b[index]
+            start = goal - allowance(n, 0)
+            bins = 1 + (g.cap-start)//500
+            row = list(map(int, next(rows)))
+            assert row[:8] == [index, n, goal, start, g.cap, budget(g, n, 1), g.tiles, bins]
+            paths, hard, landings, hits, refined, left = row[8:]
+            assert g.floor == 1510 and rebound == 0 and 2 <= n <= 3
+            assert paths > 0 and hard >= 0 and landings >= hits == refined >= 0
+            assert left == 0
+            checks += refined
+        assert next(rows, None) is None and checks == 389
+    print("flight-short.csv", checks, "subdivided cases, no direct overlap")
+    partial = {i: g for i, g in b.items() if i < 217 or 1307 <= i < 1686}
+    assert len(partial) == 134
+    observed = results(HERE / "flight-lower-partial.csv", partial, goal, screening(partial, goal, None))
+    assert observed == cheap.intersection(partial)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--goal", type=int, default=284000, help="speed in thousandths")
     parser.add_argument("--inputs-only", action="store_true")
+    parser.add_argument("--only-original", action="store_true")
+    parser.add_argument("--lower", action="store_true", help="also check the lower-threshold tables")
     parser.add_argument("--prices", nargs="+", type=int,
                         help="additional thresholds for arithmetic only, in thousandths")
     parser.add_argument("--original", type=Path, default=HERE / "flight-original.csv")
     parser.add_argument("--extra", type=Path, default=HERE / "flight-extra.csv")
+    parser.add_argument("--direct-original", type=Path)
+    parser.add_argument("--direct-extra", type=Path)
+    parser.add_argument("--width", type=int, default=512)
     args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("Run this checker with Python assertions enabled.")
-    for groups, path in zip(inputs(), (args.original, args.extra)):
+    data = inputs()
+    for groups, path, finer in zip(data, (args.original, args.extra),
+                                   (args.direct_original, args.direct_extra)):
         keep = screening(groups, args.goal, args.prices)
         if not args.inputs_only:
-            results(path, groups, args.goal, keep)
+            direct = results(path, groups, args.goal, keep)
+            if finer:
+                check_direct(finer, groups, direct, args.goal, args.width)
+        if args.only_original:
+            break
+    if args.lower:
+        check_lower(*data)
