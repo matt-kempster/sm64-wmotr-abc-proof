@@ -91,14 +91,22 @@ Section CHK.
   Variable T : list (ident * crow).
   Section BODY.
     Variables (lv fl sl : list ident) (nd : list (ident * ccl)).
+    (* p != NULL, with p NULL *)
+    Definition nulz (op : binary_operation) (a1 a2 : expr) (ty : type) : option int :=
+      match op, a1, a2, ty with
+      | One, Etempvar t (Tpointer _ _), Ecast (Econst_int z0 (Tint I32 Signed _)) (Tpointer _ _), Tint I32 Signed _ =>
+          match getc t nd with Some (CI z) => if Int.eq z Int.zero && Int.eq z0 Int.zero then Some Int.zero else None | _ => None end
+      | _, _, _, _ => None end.
     (* constants *)
     Fixpoint cst (a : expr) : option int :=
       match a with
       | Econst_int z ty => if i32t ty then Some z else None
       | Etempvar t ty => if intt ty then match getc t nd with Some (CI z) => Some z | _ => None end else None
-      | Ecast a1 ty => if i32t ty && intt (typeof a1) then cst a1 else None
-      | Ebinop op a1 a2 ty => if sgt (typeof a1) && sgt (typeof a2) && i32t ty then
-          match cst a1, cst a2 with Some x, Some y => match cmpz op x y with Some b => Some (if b then Int.one else Int.zero) | None => None end | _, _ => None end else None
+      | Ecast a1 ty => if i32t ty && intt (typeof a1) then cst a1 else
+          match ty, typeof a1, cst a1 with Tint IBool _ _, Tint I32 _ _, Some z => if Int.eq z Int.zero then Some z else None | _, _, _ => None end
+      | Ebinop op a1 a2 ty => match nulz op a1 a2 ty with Some z => Some z | None =>
+          if sgt (typeof a1) && sgt (typeof a2) && i32t ty then
+          match cst a1, cst a2 with Some x, Some y => match cmpz op x y with Some b => Some (if b then Int.one else Int.zero) | None => None end | _, _ => None end else None end
       | _ => None
       end.
     Definition bplus (r : option (nat * Z)) (z : Z) : option (nat * Z) := match r with Some (j, d) => Some (j, d + z) | None => None end.
@@ -329,13 +337,29 @@ Section RUN.
     Hypothesis HI : Invc m.
     Ltac nolv := match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
 
+    Lemma nulz_ok : forall op a1 a2 ty z v, nulz nd op a1 a2 ty = Some z -> eval_expr ge e le m (Ebinop op a1 a2 ty) v -> v = Vundef \/ v = Vint z.
+    Proof.
+      intros op a1 a2 ty z v C E. destruct op; try discriminate C. destruct a1 as [ | | | | | t tt | | | | | | | | ]; try discriminate C.
+      destruct tt as [ | | | | t1 at1 | | | | ]; try discriminate C. destruct a2 as [ | | | | | | | | | | a2 tc | | | ]; try discriminate C.
+      destruct a2 as [ z0 tz | | | | | | | | | | | | | ]; try discriminate C. destruct tz as [ | [] [] ? | | | | | | | ]; try discriminate C.
+      destruct tc as [ | | | | t2 at2 | | | | ]; try discriminate C. destruct ty as [ | [] [] ? | | | | | | | ]; try discriminate C.
+      cbn [nulz] in C. destruct (getc t nd) as [ [ | | | y ] | ] eqn:G; try discriminate C. destruct (Int.eq y Int.zero && Int.eq z0 Int.zero) eqn:Z; [ | discriminate C ].
+      injection C as <-. apply andb_prop in Z as (Z1 & Z2). apply Int.same_if_eq in Z1, Z2. subst y z0. inv E; [ | nolv ].
+      match goal with X : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv X; [ | nolv ] end. match goal with X : eval_expr _ _ _ _ (Ecast _ _) _ |- _ => inv X; [ | nolv ] end.
+      match goal with X : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => inv X; [ | nolv ] end.
+      match goal with X : sem_cast _ _ _ _ = Some _ |- _ => vm_compute in X; injection X as <- end.
+      match goal with X : le ! t = Some _, Sb : sem_binary_operation _ _ _ _ _ _ _ = Some _ |- _ => destruct (proj2 HS _ _ _ G X) as [ -> | [ -> | -> ] ]; cbn in Sb; try discriminate Sb; rename Sb into Sb' end.
+      right. vm_compute in Sb'. injection Sb' as <-. reflexivity.
+    Qed.
+
     Lemma cst_ok : forall a z v, cst nd a = Some z -> eval_expr ge e le m a v -> v = Vundef \/ v = Vint z.
     Proof.
       induction a; intros z v C E; try discriminate C; cbn [cst] in C.
       - destruct (i32t t); [ | discriminate C ]. injection C as <-. inv E; [ right; reflexivity | nolv ].
       - destruct (intt t); [ | discriminate C ]. destruct (getc i nd) as [ [ | | | y ] | ] eqn:G; try discriminate C. injection C as ->.
         inv E; [ | nolv ]. destruct (proj2 HS _ _ _ G ltac:(eassumption)) as [ X | X ]; [ left; exact X | exact X ].
-      - destruct (sgt (typeof a1)) eqn:S1; [ | discriminate C ]. destruct (sgt (typeof a2)) eqn:S2; [ | discriminate C ]. destruct (i32t t); [ | discriminate C ]. cbn [andb] in C.
+      - destruct (nulz nd b a1 a2 t) as [ z0 | ] eqn:Nz; [ injection C as ->; exact (nulz_ok _ _ _ _ _ _ Nz E) | ].
+        destruct (sgt (typeof a1)) eqn:S1; [ | discriminate C ]. destruct (sgt (typeof a2)) eqn:S2; [ | discriminate C ]. destruct (i32t t); [ | discriminate C ]. cbn [andb] in C.
         destruct (cst nd a1) as [ x | ]; [ | discriminate C ]. destruct (cst nd a2) as [ y | ]; [ | discriminate C ].
         destruct (cmpz b x y) as [ r | ] eqn:K; [ | discriminate C ]. injection C as <-. inv E; [ | nolv ].
         match goal with X : eval_expr _ _ _ _ a1 _, Y : eval_expr _ _ _ _ a2 _, Z : sem_binary_operation _ _ _ _ _ _ _ = _ |- _ =>
@@ -343,7 +367,11 @@ Section RUN.
         destruct A1 as [ -> | -> ]; destruct A2 as [ -> | -> ]; try (rewrite (cmpz_ok _ _ _ _ _ _ _ _ S1 S2 K) in Sb; injection Sb as <-; right; destruct r; reflexivity).
         all: exfalso; clear - S1 S2 K Sb; destruct b; try discriminate K; destruct (typeof a1) as [ | [] [] ? | | | | | | | ]; try discriminate S1;
           destruct (typeof a2) as [ | [] [] ? | | | | | | | ]; try discriminate S2; discriminate Sb.
-      - destruct (i32t t) eqn:I1; [ | discriminate C ]. destruct (intt (typeof a)) eqn:I2; [ | discriminate C ]. cbn [andb] in C. inv E; [ | nolv ].
+      - destruct (i32t t && intt (typeof a)) eqn:I12.
+        2: { destruct t as [ | [] ? ? | | | | | | | ]; try discriminate C. destruct (typeof a) as [ | [] ? ? | | | | | | | ] eqn:Ty; try discriminate C.
+             destruct (cst nd a) as [ y | ] eqn:K; [ | discriminate C ]. destruct (Int.eq y Int.zero) eqn:Y; [ | discriminate C ]. injection C as ->. apply Int.same_if_eq in Y. subst z.
+             inv E; [ | nolv ]. match goal with X : eval_expr _ _ _ _ a _, Ca : sem_cast _ _ _ _ = Some _ |- _ => destruct (IHa _ _ eq_refl X) as [ -> | -> ]; rewrite Ty in Ca; cbn in Ca; [ discriminate Ca | ]; try rewrite Int.eq_true in Ca; injection Ca as <-; right; reflexivity end. }
+        apply andb_prop in I12 as (I1 & I2). inv E; [ | nolv ].
         match goal with X : sem_cast _ _ _ _ = Some _, Y : eval_expr _ _ _ _ a _ |- _ => right; exact (intr_cast _ _ _ _ _ _ I2 I1 (IHa _ _ C Y) X) end.
     Qed.
 
@@ -488,7 +516,10 @@ Section RUN.
       intros a z H. destruct a; try discriminate H; cbn [cst typeof] in *.
       - destruct t; try discriminate H; eauto.
       - destruct t as [ | [] ? ? | | | | | | | ]; try discriminate H; eauto.
-      - destruct t as [ | [] ? ? | | | | | | | ]; try (destruct (sgt (typeof a1) && sgt (typeof a2)); discriminate H); eauto; rewrite andb_false_r in H; discriminate H.
+      - destruct (nulz nd b a1 a2 t) as [ z0 | ] eqn:Nz.
+        { unfold nulz in Nz. destruct b; try discriminate Nz. destruct a1; try discriminate Nz. destruct t0; try discriminate Nz. destruct a2; try discriminate Nz. destruct a2; try discriminate Nz.
+          destruct t2 as [ | [] [] ? | | | | | | | ]; try discriminate Nz. destruct t1; try discriminate Nz. destruct t as [ | [] [] ? | | | | | | | ]; try discriminate Nz. eauto. }
+        destruct t as [ | [] ? ? | | | | | | | ]; try (destruct (sgt (typeof a1) && sgt (typeof a2)); discriminate H); eauto; rewrite andb_false_r in H; discriminate H.
       - destruct t as [ | [] ? ? | | | | | | | ]; try discriminate H; eauto.
     Qed.
     Lemma cst_bool : forall a z v b, cst nd a = Some z -> eval_expr ge e le m a v -> bool_val v (typeof a) m = Some b -> b = negb (Int.eq z Int.zero).
