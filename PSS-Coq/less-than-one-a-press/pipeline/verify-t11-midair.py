@@ -61,6 +61,7 @@ def vertical_window(timing):
 def check(directory, group, velocities):
     pending = set(product(velocities, range(1, 35), range(1, 5), DEPTHS))
     counts = {}
+    summary = {n: [0, 0, 0, 0, 0] for n in range(1, 35)}
     alive = eligible = 0
     with (directory / f't11-{group}.csv').open(newline='') as stream:
         for row in csv.DictReader(stream):
@@ -68,12 +69,22 @@ def check(directory, group, velocities):
             pending.remove(t)
             before, far, source = (int(row[k]) for k in ('before', 'far', 'source'))
             assert (source > 0) <= (far > 0) <= (before > 0), row
+            tracker = summary[t[1]]
+            for i, delta in enumerate((1, before > 0, far > 0, source > 0, source)):
+                tracker[i] += delta
             alive += before > 0
             eligible += far > 0
             if source:
                 assert row['floors'] == '1653', row
                 counts[t] = source
     assert not pending, sorted(pending)[:8]
+    reference = Path(__file__).resolve().parents[1] / 'instrumentation' / 'fast-reset'
+    with (reference / f't11-{group}.txt').open() as stream:
+        for line in stream:
+            if line.split(',')[0].isdigit():
+                n, *ref = map(int, line.split(','))
+                assert summary.pop(n) == ref, (group, n, ref)
+    assert not summary
     checked = Counter()
     with (directory / f't11-{group}-boxes.csv').open(newline='') as stream:
         for row in csv.DictReader(stream):
@@ -96,6 +107,7 @@ def main(directory):
     groups = check(directory, 'midair', held)
     groups.update(check(directory, 'release', either - held))
     results = Counter()
+    deepest = set()
     with (directory / 't11-precursor.csv').open(newline='') as stream:
         for row in csv.DictReader(stream):
             t = key(row)
@@ -103,8 +115,13 @@ def main(directory):
             last = int(row['empty_after'])
             assert 0 <= last <= 9, row
             results[last] += 1
+            if last == 6:
+                deepest.add(t)
     assert not groups
+    assert max(results) == 6 and len(deepest) == 17
+    assert all(vy > 0 and 12 <= n <= 16 for vy, n, _, _ in deepest)
     print('All retained cases checked, empty after preceding movements', sorted(results.items()))
+    print('Speeds in final 17 cases', sorted({row[0] for row in deepest}))
 
 
 if __name__ == '__main__':

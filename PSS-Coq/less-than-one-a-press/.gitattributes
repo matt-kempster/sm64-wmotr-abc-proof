@@ -8,4 +8,9 @@ generated/*_pss_collision.v whitespace=-blank-at-eol,-blank-at-eof
 Makefile text eol=lf
 _CoqProject text eol=lf
 *.csv -text whitespace=cr-at-eol
+# Exact output comparisons in pipeline/check-t11-midair.sh
+instrumentation/fast-reset/t11-midair.txt text eol=lf
+instrumentation/fast-reset/t11-release.txt text eol=lf
+instrumentation/fast-reset/t11-precursor.txt text eol=lf
+instrumentation/fast-reset/t11-lastsix.txt text eol=lf
 *.png binary

@@ -1,0 +1,38 @@
+walls r=50 checked 2531, nonempty 2040, max P<=10549.567871 wall966
+walls r=24 checked 2373, nonempty 1527, max P<=10535.975586 wall975
+live tile P <= 10015.000000
+cut 0 reverse P gain any prefix >= 142.591979, to ground >= 8949.075367
+cut 1 reverse P gain any prefix >= 140.688315, to ground >= 8255.360187
+cut 2 reverse P gain any prefix >= 138.497790, to ground >= 7519.848768
+cut 3 reverse P gain any prefix >= 135.976376, to ground >= 6743.634754
+cut 4 reverse P gain any prefix >= 133.130544, to ground >= 5926.440516
+cut 5 reverse P gain any prefix >= 129.967546, to ground >= 5071.150415
+cut 6 reverse P gain any prefix >= 126.495394, to ground >= 4179.214798
+cut 7 reverse P gain any prefix >= 122.722842, to ground >= 3252.181302
+cut 8 reverse P gain any prefix >= 118.659329, to ground >= 2291.692665
+cut 9 reverse P gain any prefix >= 114.315012, to ground >= 1299.484070
+JP trace containment passed for arch-slide-held 2127..2133 and timer-chain-held 2083..2084.
+classes 994, refined 994
+empty after 0 prior movements 0
+empty after 1 prior movements 556
+empty after 2 prior movements 173
+empty after 3 prior movements 76
+empty after 4 prior movements 140
+empty after 5 prior movements 43
+empty after 6 prior movements 6
+empty after 7 prior movements 0
+empty after 8 prior movements 0
+empty after 9 prior movements 0
+open 0
+classes 2114, refined 2114
+empty after 0 prior movements 0
+empty after 1 prior movements 1268
+empty after 2 prior movements 313
+empty after 3 prior movements 205
+empty after 4 prior movements 268
+empty after 5 prior movements 49
+empty after 6 prior movements 11
+empty after 7 prior movements 0
+empty after 8 prior movements 0
+empty after 9 prior movements 0
+open 0

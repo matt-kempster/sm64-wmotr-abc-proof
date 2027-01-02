@@ -33,6 +33,8 @@ After 29 complete freefall movements, every listed speed becomes −75. At 35 mo
 
 ### Reproduction
 
+The selected PSS discipline audit compiled the capstone and checked the new theorem against the four allowed foundations. It found all 252 modules in the capstone’s import closure, no proof holes and no integration problems. The older 134-case freefall calculation also reproduced with the revised probe code.
+
 From the PSS project run
 
 ~~~bash

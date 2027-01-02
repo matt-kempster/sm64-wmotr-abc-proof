@@ -1,0 +1,18 @@
+vy 9.500 n12 q3 depth14 bounceIndex7 age30 6 1 to reverse q-1 P>=10579.538574 no full move
+vy 9.500 n12 q4 depth14 bounceIndex7 age30 6 1 to reverse q-2 P>=10603.495117 no full move
+vy 13.500 n14 q2 depth14 bounceIndex6 age30 6 3 to reverse q-2 P>=10602.602539 no full move
+vy 13.500 n14 q3 depth14 bounceIndex6 age30 6 1 to reverse q-2 P>=10602.602539 no full move
+vy 17.500 n13 q4 depth0 bounceIndex5 age30 6 7 to reverse at bounce no bounce support no full move
+vy 17.500 n16 q1 depth14 bounceIndex5 age30 6 2 to reverse at bounce no bounce support no full move
+vy 5.375 n12 q2 depth14 bounceIndex2 age30 6 11 to reverse body candidates 2 free 2 P>=10570.703125
+vy 5.375 n12 q2 depth14 bounceIndex5 age30 6 1 to reverse at bounce no bounce support no full move
+vy 9.375 n12 q1 depth0 bounceIndex1 age30 6 3 to reverse q-2 P>=10633.729492 no full move
+vy 9.375 n12 q2 depth0 bounceIndex1 age30 6 4 to reverse q-2 P>=10625.666992 no full move
+vy 9.375 n12 q3 depth0 bounceIndex1 age30 6 3 to reverse q-2 P>=10633.729492 no full move
+vy 9.375 n12 q3 depth14 bounceIndex1 age30 6 3 to reverse q-2 P>=10633.729492 no full move
+vy 9.375 n12 q4 depth0 bounceIndex1 age30 6 3 to reverse q-2 P>=10633.729492 no full move
+vy 9.375 n12 q4 depth14 bounceIndex1 age30 6 4 to reverse q-2 P>=10603.495117 no full move
+vy 9.375 n13 q1 depth14 bounceIndex1 age30 6 5 to reverse q-2 P>=10603.049805 no full move
+vy 9.375 n13 q2 depth14 bounceIndex1 age30 6 5 to reverse q-2 P>=10613.127930 no full move
+vy 9.375 n13 q3 depth14 bounceIndex1 age30 6 5 to reverse q-2 P>=10603.049805 no full move
+vy 9.375 n13 q4 depth14 bounceIndex1 age30 6 1 to reverse q-2 P>=10647.409180 no full move
