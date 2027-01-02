@@ -2,7 +2,18 @@
 
 **Mario can use both techniques in one controller run.** The extra air movement lets him move farther sideways while charging. He still needs more returns to clear wall 768 at speed. Two approaches then reach the same freefall, **18.235 horizontal units** from the T11 reference. The original pass came within 18.342. Neither route breaks the box.
 
-These are JP calculator runs with A already held at the ordinary slide spawn. Kieran supplied the opening, and nim identified T11. No emulator, supplied poses, state edits or intermediate state loads were used in this investigation. The earlier [wall-assisted run](wall-charge.md) was verified separately on JP. Its earlier verification does not cover these changes.
+Kieran supplied the opening, and nim identified T11. The JP calculator starts with A already held at the ordinary slide spawn. It uses no supplied poses, state edits or intermediate state loads. The seven-return approach was subsequently recorded and checked on the JP emulator for the comparison below.
+
+## Watch both routes
+
+The two silent comparison videos are local files in the workspace under `build/pss-tyler/delayed-comparison/`. Both show JP gameplay recorded with Mupen64Plus. The left side is the original charge. The right side uses the wall approach, delayed landing and **seven** more returns. Both hold A through the entire course.
+
+* **`PSS-982-delayed-highlights.mp4`** starts with both runs on sample 848. At 1.97 seconds the original stick moves to (−102, −53) while the new one goes neutral. At 13.03 seconds the view switches to matching the final releases. In the one-eighth-speed replay, watch the right side at **24.30 seconds**. On sample 4060 the X velocity is +8.454436 but Mario moves only 2.113770 units east before landing. At **28.30 seconds** both routes step off the rail for the last time. At **32.03 seconds** both miss the T11 wall pair.
+* **`PSS-982-delayed-full.mp4`** shows a continuous 3,716-frame comparison at 30 frames per second. The left runs from 34 through 3749 and the right from 525 through 4240. The extra 491 updates on the combined route put it 16.37 seconds ahead on its own clock. This alignment leaves out part of the shared opening on the right and 46 late updates on the left. Both final releases are at 1:58.33. The two T11 passes are at 2:02.67.
+
+The [archive checker](../instrumentation/fast-reset/wall_delay_capture.py) compares all 3,762 original and 4,207 combined inputs with the pad files, checks the ordinary spawn, then checks action, facing, speed, X, Y, Z and floor height against the captured game at every controlled update. The original controller history and the combined one are identical through sample 906. The comparison uses that shared opening up to sample 899. The two independent captures are byte-identical on 900–906 and first differ on 907. Matching images at the recording joins and matching capture ticks keep the source frames aligned with the logs. The extra velocity fields and wall numbers in the overlay come from the calculator. This check covers the seven-return line. The eight-return alternatives are still calculator results.
+
+With the source captures installed and `delayed.csv` exported, run `python -B instrumentation/fast-reset/wall_delay_capture.py` from the PSS project. The video files and source captures stay outside Git.
 
 ## The first landing
 

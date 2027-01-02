@@ -2,7 +2,7 @@
 
 **Mario got within 18.235 horizontal units of the T11 reference after steering along the rail, delaying a landing and charging again.** He was already in freefall. He missed the two walls on the launch update. The next stick input comes too late to make that collision. Pressing Z does put him on 1033, at zero speed.
 
-nim identified T11. Kieran provided the original movies and the opening used here. Each [controller check](../instrumentation/fast-reset/wall_delay_turn.py) starts at the JP level menu, enters PSS with A already held and uses only raw controls from sample 34 onward. Wafel serves as the movement calculator. No new emulator run, saved position or action edit was used.
+nim identified T11. Kieran provided the original movies and the opening used here. Each [controller check](../instrumentation/fast-reset/wall_delay_turn.py) starts at the JP level menu, enters PSS with A already held and uses only raw controls from sample 34 onward. Wafel serves as the movement calculator. The [later JP gameplay recording](wall-delay.md#watch-both-routes) verifies the seven-return pass through 4240. The other inputs here remain calculator checks.
 
 ## What actually gets past the wall?
 
