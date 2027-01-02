@@ -1242,6 +1242,11 @@
       "rail1033",
       "Tess",
       "I also checked the long falls again with every low wall allowed to let Mario go. The same 80 timing and depth cases still face the same distance limit. No forced grab is needed for that result."
+    ],
+    [
+      "rail1033",
+      "Jules",
+      "Which floor gives Mario the extra 500 units? All 3,108 cases left at the switch point to the same one, 1653. It’s the invisible floor under the course. The useful moment is when the road stops being under his feet. Waiting until he falls all the way down there would miss the rail by thousands of units."
     ]
   ],
   "proofs": [

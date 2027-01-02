@@ -4,6 +4,8 @@ Can Mario break the box and take its star with less than one A press?
 
 **[Box-star evidence overview](docs/box-star-overview.md)** compares controller routes, pickups from supplied states, Rocq exclusions and calculator bounds. Both A histories remain open.
 
+**[A switch to freefall in midair](docs/t11-midair.md)** gives 198 possible vertical speeds when A can be held or released. All 3,108 surviving timing combinations run out of room within six earlier slide movements for the tested aligned 1033 landing. Run `bash pipeline/check-t11-midair.sh` to reproduce the static check.
+
 **[Can freefall reach the cheaper 1033 landing?](docs/t11-sweep.md)** A supported drop with zero initial vertical speed misses the tested landing at every duration under the documented movement rules. Run `bash pipeline/check-t11-freefall.sh --sweep` to repeat the full calculation, including the archived controller comparison.
 
 **[Four immediate relaunches from the upper arch](docs/four-returns.md)** checks all 93 candidate schedules against the preceding landing and takeoff boxes. No schedule connects under the ordinary movement conditions. The last nine miss their takeoff by at least 32.152 units in Z.

@@ -542,9 +542,12 @@
     "intro": "Mario reached the top of 1033 without a ground pound. He was within 0.04 units of the mark on the map. Look at his Z velocity before calling that a match.",
     "need": "On the upper bypass, change the approach after 524. Land on 1040 at +96.131 on 545. Stay on the rail through 1039, 1036 and 1023. The earlier ground-pound route is a separate comparison. It uses Z on 3715 after 1190 → 1037 → 1190 and lands here at rest.",
     "found": "Five JP controller replays agree with the simulator on 9,552 movements, counting repeated openings. The first rail pass from above comes within 0.04 on the map of X 919, Z −5600. The relevant target is near X 680, Z −5775. Among the nine archived routes, the closest grounded slide is 38.954 units away horizontally at +100.061. The fastest goes +100.153.",
-    "gap": "The cheap line asks for +268 to +269 near X 680.34, Z −5775.43. An ordinary airborne slide from a supported launch or flat bounce misses that landing at the tested headings. So does an ordinary freefall of any length from a supported edge at zero vertical speed in the tested direction. The older assisted +301.093 landing sits farther east at X 691.21.",
+    "gap": "The cheap line asks for +268 to +269 near X 680.34, Z −5775.43. An ordinary airborne slide from a supported launch or flat bounce misses that landing at the tested headings. Freefall from a supported edge misses too. Even the timer switch from slide to freefall leaves no compatible approach when we require the final velocity to match the facing. The older assisted +301.093 landing sits farther east at X 691.21.",
     "talk": "I’d keep the ground pound as a control. Any test that treats an 8.097-unit pass on the map as a hit has to explain the remaining 114 units of height.",
     "refs": [
+      "docs/t11-midair.md",
+      "docs/t11-midair-clock.md",
+      "docs/t11-precursor.md",
       "docs/t11-sweep.md",
       "docs/t11-sources.md",
       "docs/t11-forward-band.md",

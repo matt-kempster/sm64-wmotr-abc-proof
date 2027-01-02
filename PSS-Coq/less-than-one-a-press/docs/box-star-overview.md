@@ -2,6 +2,14 @@
 
 ## Joining on 1033
 
+**[Can Mario slide through the air, then switch to freefall?](t11-midair.md)** The game permits the switch. The calculator finds **no ordinary approach to the aligned +268 to +269 landing on 1033** this way. The target is near X 680.34, Y −2348.819, Z −5775.43 with facing −13872 to −13857. The timer must increment past 30 and the floor must be more than 500 below Mario before he steers. Freefall then moves him on that very update.
+
+[Rocq checks the clock and vertical speeds](t11-midair-clock.md) for an airborne butt slide that starts at zero vertical speed, with at most one bounce. The list has 61 speeds with A held and 198 if he may also release it. By 35 freefall movements the final six all use −75, so the [long-flight distance limit](t11-forward-band.md) applies. The calculator covered 107,712 combinations for movements 1–34. It kept 3,108 combinations in 14,696 cuboids, all over death plane 1653. He is still far above that floor when the game checks it.
+
+**[What happened to the last 17?](t11-precursor.md)** Each required Mario to be rising at the switch with 12, 13, 14 or 16 freefall movements left. The sixth preceding slide movement eliminates every one, even though the timer needs at least 30. Fourteen would require a position beyond the road and every available wall push. Two need a bounce where no sufficiently flat support exists. The last, at +5.375 vertical speed, allows two histories. One lacks a bounce floor and the other requires 2X − Z of at least 10570.703125 where the limit is 10550.
+
+This is a conditional static calculation assuming ordinary high positive speed, an uninterrupted freefall, no canceled quarters, no ceiling or wind and the documented launch and turn bounds. The geometry check is separate from the proof. No new prepared start or emulator replay was used. Run `bash pipeline/check-t11-midair.sh` to repeat the search.
+
 **[Can an ordinary freefall reach the cheap landing?](t11-sweep.md)** We found no duration that works under the tested movement rules. Require an ordinary supported edge departure with zero vertical speed, no intervening action, wind or canceled quarters, and a landing within the [1033 patch](t11-clock-link.md) at +268 to +269, facing −13872 to −13857 with aligned horizontal velocity. This applies to both inherited A and A released whenever the same freefall conditions hold.
 
 | Flight length | What stops Mario |
@@ -14,7 +22,7 @@
 
 **[Where did the 134 cases go?](../instrumentation/fast-reset/t11-sweep.csv)** Of 288 timing and depth combinations, the last six movements ruled out 154. Of the 134 remaining, a first check of how far the takeoff can reach left 24. Dividing landing heights into smaller ranges left 22. Keeping [a supporting floor, ground step and drop](t11-sources.md) together left seven overlaps, all at eight or nine movements. Both the aligned and oblique ground checks eliminated those seven. A separate [forward calculation](../instrumentation/fast-reset/t11-forward-join.txt) tests the entire short flight without needing to assume a ledge grab. These are static calculator results. Rocq checks the high-speed motion bound used in the longer calculations. No new emulator replay or prepared start was used.
 
-**What remains for nim’s T11?** The local finish still works in the calculator. One way around the takeoff assumption is to switch to freefall in the air. In `act_butt_slide_air` the game does that before steering when the updated timer exceeds 30 and Mario is more than 500 units above his floor. Then his vertical speed and position can come from an earlier flight. It remains open whether that handoff can supply the final landing. A different heading, a different patch or a canceled step also needs its own check. The earlier assisted +301.093 landing at X 691.21 is a different point.
+**What remains for nim’s T11?** The local finish still works in the calculator. The next question is whether a sideways input on the last freefall movement could leave a useful slide velocity at an angle to Mario’s facing. Recompute the first ground turn and departure together with that actual velocity. Other landing regions, different actions and interrupted steps remain open. The assisted +301.093 landing at X 691.21 is a different point.
 
 Run `bash pipeline/check-t11-freefall.sh --sweep` from the PSS proof directory for the combined comparisons. The [full timing table](../instrumentation/fast-reset/t11-join.txt), [134-case table](../instrumentation/fast-reset/t11-sweep.csv) and [ground results](../instrumentation/fast-reset/t11-sources.txt) use the duration, final landing quarter and depth below the floor before snapping onto it.
 

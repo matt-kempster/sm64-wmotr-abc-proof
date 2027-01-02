@@ -1958,5 +1958,23 @@
       "docs/t11-sweep.md",
       "pipeline/check-t11-freefall.sh"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "How fast is Mario falling when the timer runs out?",
+    "claim": "Try a bounce on movement 19. Mario hits −75 as gravity runs. The bounce sends him back up at half that speed, +37.5. Hold A for eleven more movements and subtract 44. His feet are moving down at −6.5 when the timer first lets him switch to freefall. Without a bounce he’d already be at −75.",
+    "scope": "Now let go of A just after that bounce. The game can divide +37.5 by four, then subtract 40 over ten more movements. That gives −30.625 at the very same instant. Rocq gives us 61 possible vertical speeds to check with A held. Allowing release brings the list to 198. The slide starts with zero vertical speed. We allow one rebound and ordinary gravity outside that one change.",
+    "open": "The timer only lets Mario change actions if the game also finds a floor more than 500 below him. Do those heights occur on a flight that actually reaches 1033?",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/t11-midair-clock.md", "proofs/MidairClock.v", "pipeline/verify-t11-midair.py"]
+  },
+  {
+    "author": "Jules",
+    "title": "How far back did we have to look?",
+    "claim": "The switch looked promising in isolation. It left 3,108 combinations of speed, time, landing quarter and height that could still get Mario to 1033. Require one earlier airborne slide movement and 1,824 disappear. Require five and there are just 17 left. In every one of those 17, Mario would have to be rising as he switches to freefall.",
+    "scope": "A sixth earlier movement rules out all 17. Fourteen need to start beyond what the road and walls allow. Two need a flat place to bounce where there isn’t one. At +5.375 upward speed there are two ways to time the bounce. One runs into the first problem and one into the second. That’s for an ordinary slide starting with zero vertical speed, at most one bounce, no ceiling or canceled movement, A held or released. The target asks for +268 to +269, facing −13872 to −13857 with horizontal velocity pointing the same way.",
+    "open": "I’d relax the last condition first. Allow sideways velocity on touchdown and see what the very first grounded movement actually produces. Keeping the old takeoff while changing the way Mario lands would leave out exactly the part we need to test.",
+    "spots": ["rail1033", "reset1510"],
+    "refs": ["docs/t11-midair.md", "docs/t11-precursor.md", "pipeline/check-t11-midair.sh", "instrumentation/fast-reset/t11-precursor.csv", "instrumentation/fast-reset/t11-lastsix.txt"]
   }
 ]
