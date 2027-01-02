@@ -100,6 +100,7 @@ From PSS.Proofs Require Import ReturnBands RailBands WestFan.
 From PSS.Proofs Require Import LedgeFlight.
 From PSS.Proofs Require Import BellyStep.
 From PSS.Proofs Require Import BellyContact BellyCancels BellyInterrupt.
+From PSS.Proofs Require Import WallHug.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -376,6 +377,7 @@ Theorem pss_speed_boundary :
   PinSpeed.boundary /\
   ReturnAir.boundary /\
   SlideCarry.boundary /\
+  WallHug.boundary /\
   FreshSlide.boundary /\
   FreshAir.boundary /\
   Incoming1510.boundary /\
@@ -566,6 +568,7 @@ Proof.
   split; [exact pin_speed_checked|].
   split; [exact return_air_checked|].
   split; [exact slide_carry_checked|].
+  split; [exact wall_hug_checked|].
   split; [exact fresh_slide_checked|].
   split; [exact fresh_air_checked|].
   split; [exact incoming1510_checked|].

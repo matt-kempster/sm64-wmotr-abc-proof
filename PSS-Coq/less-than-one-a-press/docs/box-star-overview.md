@@ -1,5 +1,11 @@
 # Can Mario collect the PSS box star without a new A press?
 
+## Climbing and turning against a wall
+
+**[Can the wall carry Mario uphill at full speed?](wall-carry.md)** The controller comparison on 982 changes only one stick reading. Both lines show about −401 while moving less than a quarter of a unit. The next identical input moves Mario 400.267 in freefall toward +Z or 84.791 on his stomach toward −Z. The slower branch gains 112.770 in height before it takes off. This happens before the box breaks. The climb after the box break still peaks 680.066 above the room floor on the west and 646.004 on the east.
+
+[The map](wall-climb-map.md) finds 171 floor and wall pairs with a continuous strip and a locally repeatable angle at speed four. On 1504 the strip ends 87.82 below the cheaper 1033 target. On 1510 it points away from the first launch. On the charging rail itself, a strip on 982 runs 95 units toward the edge. A player would still have to get onto the rail and start the backward charge. [The sliding calculation](wall-hug.md) limits how much speed survives ordinary grounded sliding. The fast controller turn near nim’s T11 instead uses a single deceleration reflection on sample 3700. No complete route or global climb limit follows.
+
 ## Joining on 1033
 
 **[Can Mario slide through the air, then switch to freefall?](t11-midair.md)** The game permits the switch. The calculator finds **no ordinary approach to the aligned +268 to +269 landing on 1033** this way. The target is near X 680.34, Y −2348.819, Z −5775.43 with facing −13872 to −13857. The timer must increment past 30 and the floor must be more than 500 below Mario before he steers. Freefall then moves him on that very update.

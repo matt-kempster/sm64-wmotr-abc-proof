@@ -227,6 +227,9 @@
     "talk": "Let's put two marks on your replay. One at the last landing on 982, the other where Mario first turns uphill in the room. In the recorded run that's 3583 and 3608. Do your marks line up too, even if you matched the −401.121 release?",
     "refs": [
       "instrumentation/east-charge/README.md",
+      "docs/wall-carry.md",
+      "docs/wall-climb-map.md",
+      "instrumentation/fast-reset/wall_carry.py",
       "docs/charging-limit.md",
       "docs/charge-maxima.md",
       "docs/return303.md",

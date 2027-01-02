@@ -1247,6 +1247,26 @@
       "rail1033",
       "Jules",
       "Which floor gives Mario the extra 500 units? All 3,108 cases left at the switch point to the same one, 1653. It’s the invisible floor under the course. The useful moment is when the road stops being under his feet. Waiting until he falls all the way down there would miss the rail by thousands of units."
+    ],
+    [
+      "charge982",
+      "Pip",
+      "Freeze the picture on 3584. Try (+8, −128), then replay it with (−7, −128). Keep A down. Both runs show about −401 and Mario barely budges. Now give both the exact same stick, (−15, −120). In the JP calculator the first Mario is in freefall at −400.266 and covers 400.267 toward +Z. The second is on his stomach at +85.330 and covers 84.791 toward −Z. Stick with that second one to see him gain 112.770 in height before he leaves 984. He hasn’t broken the box yet."
+    ],
+    [
+      "w785",
+      "Scout",
+      "The west climb gave me a number I didn’t expect. For 350 updates in a row the slide velocity ends at four. That buys 126.679 units of height on just the bend. I’d love to try the same rhythm up in the tunnel. There’s room for over 1,250 units of rise beside 817 on paper. First we need a player who can get lined up there and keep making contact."
+    ],
+    [
+      "t11",
+      "Kit",
+      "The fast pass through nim’s bend turns on sample 3700. Five pushes against 1034 and 1038 all happen in one movement. Mario is still decelerating at −286.949. Fourteen updates later he’s in freefall, 18.342 units from the original T11 point in plan view. The cheaper launch is somewhere else. Its center on 1033 is about 314.534 away horizontally and 20.062 above his feet."
+    ],
+    [
+      "rail1033",
+      "Jules",
+      "Give the wall climb every inch of the strip we found on 1504. At its upper end Mario is still 87.82 below the launch on 1033. On 1510 the local uphill line takes him east, away from the first reset near X 993. I’d take slow steering before a charge. At the rail itself we’d have speed four and a finish that asks for about 268."
     ]
   ],
   "proofs": [

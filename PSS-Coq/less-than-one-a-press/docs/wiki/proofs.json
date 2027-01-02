@@ -1976,5 +1976,14 @@
     "open": "I’d relax the last condition first. Allow sideways velocity on touchdown and see what the very first grounded movement actually produces. Keeping the old takeoff while changing the way Mario lands would leave out exactly the part we need to test.",
     "spots": ["rail1033", "reset1510"],
     "refs": ["docs/t11-midair.md", "docs/t11-precursor.md", "pipeline/check-t11-midair.sh", "instrumentation/fast-reset/t11-precursor.csv", "instrumentation/fast-reset/t11-lastsix.txt"]
+  },
+  {
+    "author": "Tess",
+    "title": "Which speed does Mario get back from the wall?",
+    "claim": "Start with a slide at three. A slippery wall reflection tries to keep nine tenths of it, or 2.7. The game brings that up to four. That tiny gift keeps the west climb going. Start with a charge at 401 and the order matters. First the ground slide cuts the stored motion to about 100. Then the reflection keeps about 90. The speed display can still say 401.",
+    "scope": "Rocq checks the number used to build the reflected velocity. It gives exactly four for a finite speed from zero through 4.44. If speed exceeds 100 before the cap and each component is within ±512, it gives more than 89 and less than 90.01 after the cap and reflection. A separate calculator bounds the next ordinary dry slide below 101 after reflection, or below 111 after a slide without one. A change of action can use a different speed.",
+    "open": "The map has 171 floor and wall pairs where a strip and a repeatable angle at four fit together locally. Beside 768 that strip runs 95 units toward the edge on floor 982. Getting there, staying in contact and starting the backward charge are three things we still need to see on the same controller run.",
+    "spots": ["w785", "w784", "charge982", "t11"],
+    "refs": ["docs/wall-carry.md", "docs/wall-hug.md", "proofs/WallHug.v", "docs/wall-climb-map.md", "instrumentation/fast-reset/wall_carry.py", "instrumentation/fast-reset/wall_hug.py", "instrumentation/fast-reset/wall_climb_map.cpp"]
   }
 ]

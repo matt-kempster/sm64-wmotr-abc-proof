@@ -257,4 +257,5 @@ proofs/BellyInterrupt.v
 proofs/WestRange.v
 proofs/WestFan.v
 proofs/EastRange.v
+proofs/WallHug.v
 proofs/MainTheorem.v

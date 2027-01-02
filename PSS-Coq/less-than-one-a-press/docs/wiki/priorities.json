@@ -371,6 +371,18 @@
           "west-rhythm.md"
         ],
         [
+          "Can Mario use the speed he had against a wall?",
+          "wall-carry.md"
+        ],
+        [
+          "Where else could he climb?",
+          "wall-climb-map.md"
+        ],
+        [
+          "What the next slide remembers",
+          "wall-hug.md"
+        ],
+        [
           "Compare both walls and the return across the road",
           "cross779.md"
         ],
@@ -760,7 +772,7 @@
       },
       {
         "title": "Break the box and come back uphill",
-        "done": "After breaking the box, Mario climbs 680.066 units on the west or 646.004 on the east with A held. Both returns get under the live star. The east rollout passes just 0.484 units from center horizontally. In separate tests, six supplied T11 flights and 675 supplied pillar approaches with inherited A collected.",
+        "done": "After breaking the box, Mario climbs 680.066 units on the west or 646.004 on the east with A held. The west bend alone adds 126.679 over 350 consecutive updates against the wall at a stored speed of four. Both returns get under the live star. The east rollout passes just 0.484 units from center horizontally. In separate tests, six supplied T11 flights and 675 supplied pillar approaches with inherited A collected.",
         "limit": "A roll off the deck peaks 31 below the star and ignores Z. Farther up the road, the ordinary climb has a conditional ceiling of 709.0855 above the room. The least demanding of six long-flight calculations requires 1,148 even when sideways movement costs nothing. Neither wall has a proved global maximum or a known minimum climb for a successful pickup.",
         "gap": "A fresh ground pound needs a suitable action at least 49 above the deck. On the climb, all 67 east windows now have stomach-slide arrivals. At the three promising earlier starts every stick with A alone stays on 1404. Starting up to 810 above the room, the calculator finds no ordinary drop near either rail at 26 cells per axis per quarter.",
         "routes": [

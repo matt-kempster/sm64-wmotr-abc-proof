@@ -506,6 +506,8 @@
     "talk": "In one test with Kieran’s recorded inputs, lowering the launch speed by the smallest step the game allows leaves Mario in the same place after both pushes. He lands one update later and misses the box. A count of contacts would score both runs equally.",
     "refs": [
       "docs/t11-routes.md",
+      "docs/wall-carry.md",
+      "docs/wall-climb-map.md",
       "README.md",
       "docs/t11-minimum.md",
       "instrumentation/lower-t11/README.md",
