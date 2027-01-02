@@ -260,4 +260,5 @@ proofs/WestRange.v
 proofs/WestFan.v
 proofs/EastRange.v
 proofs/WallHug.v
+proofs/WallTakeoff.v
 proofs/MainTheorem.v

@@ -101,6 +101,7 @@ From PSS.Proofs Require Import LedgeFlight.
 From PSS.Proofs Require Import BellyStep.
 From PSS.Proofs Require Import BellyContact BellyCancels BellyInterrupt.
 From PSS.Proofs Require Import WallHug.
+From PSS.Proofs Require Import WallTakeoff.
 From PSS.Proofs Require Import DelayedExit DelayedWindow.
 Import PSSGround.
 Local Open Scope R_scope.
@@ -379,6 +380,7 @@ Theorem pss_speed_boundary :
   ReturnAir.boundary /\
   SlideCarry.boundary /\
   WallHug.boundary /\
+  WallTakeoff.boundary /\
   FreshSlide.boundary /\
   FreshAir.boundary /\
   Incoming1510.boundary /\
@@ -571,6 +573,7 @@ Proof.
   split; [exact return_air_checked|].
   split; [exact slide_carry_checked|].
   split; [exact wall_hug_checked|].
+  split; [exact wall_takeoff_checked|].
   split; [exact fresh_slide_checked|].
   split; [exact fresh_air_checked|].
   split; [exact incoming1510_checked|].

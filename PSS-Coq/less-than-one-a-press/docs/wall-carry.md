@@ -29,6 +29,8 @@ The [calculator](../instrumentation/fast-reset/charge_strip.js) reconstructs the
 
 The second return value wins. `common_slide_action` skips the [ground reflection](wall-hug.md). The stored slide components are already (+0.027591, +99.999992), but freefall inherits −401.120728. On [3585 of this continuation](../instrumentation/skip-1008/observations.csv), the stick points at yaw −823. The first air quarter reaches Z −1727.933472, just past the wall’s far limit of −1728. The calculator checks all static walls on all four quarters and reproduces the recorded 400.266907 units of travel. The east-charge table takes a different stick on 3585.
 
+[WallTakeoff.v](../proofs/WallTakeoff.v) checks the local binary32 arithmetic, the selected triangles, and the relevant branches of the generated JP code. The checks start from measured landing fields and the controller input. The calculator separately checks for competing static surfaces. The replay establishes controller access. A formal execution from the window warp through the entire collision search remains open.
+
 ## The two slides after the box break
 
 In both controller histories the rollout breaks the box on 4245 and the star stays active.
