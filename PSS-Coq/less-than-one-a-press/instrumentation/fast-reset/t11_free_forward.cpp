@@ -1,10 +1,12 @@
 // Independent forward enclosure from a seven-update freefall launch.
 // Static geometry only. No controller or emulator state is loaded.
+#ifndef TWIN1510_LIBRARY
 #define TWIN1510_LIBRARY
 #include "twin1510.cpp"
+#endif
 namespace forward7 {
 using namespace twin;
-constexpr int W=4;
+int W=4;
 using Boxes=unordered_map<int,Step>;
 Step whole{{-1e6,1e6},{-1e6,1e6},{-1e6,1e6}};
 int bucket(float x){return int(floorf(x*(1.f/W)));}
@@ -18,6 +20,25 @@ void add(Boxes &out,Step a) {
         if(!i.second)unite(i.first->second,b);
     }
 }
+// If the ordered list would overflow, partition the whole input box.
+// Every piece is retained, including its possible miss.
+void forwardCell(Boxes &out,Step a,int up,int r,const vector<Tri*> &walls){
+    bool clear=true;
+    Side result[128];
+    int count=hits({a.x,a.y+up,a.z},r,walls,whole,result,clear);
+    if(count<0){
+        Step b=a;
+        I *p=&a.x,*q=&b.x;
+        if(a.z.w()>p->w()){p=&a.z;q=&b.z;}
+        if(a.y.w()>p->w()){p=&a.y;q=&b.y;}
+        float m=(p->l+p->h)*.5f;
+        assert(p->l<m&&m<p->h);p->h=m;q->l=m;
+        forwardCell(out,a,up,r,walls);forwardCell(out,b,up,r,walls);
+        return;
+    }
+    if(clear)add(out,a);
+    for(int h=0;h<count;h++)add(out,{result[h].x,a.y,result[h].z});
+}
 // The regular calculator enumerates the ordered wall list for one probe.
 // On this pass no target box and no yaw or ledge test can remove a push.
 void forward(Boxes &v,int up,int r){
@@ -28,12 +49,7 @@ void forward(Boxes &v,int up,int r){
             auto sect=[](I x,int i){float lo=(i<<bits)-8192;return clip(x,{lo-1,lo+(1<<bits)});};
             Step a{sect(p.x,i),p.y,sect(p.z,k)};
             if(!valid(a))continue;
-            bool clear=true;
-            Side result[128];
-            int count=hits({a.x,a.y+up,a.z},r,grid[i+dim*k].w,whole,result,clear);
-            assert(count>=0);
-            if(clear)add(out,a);
-            for(int h=0;h<count;h++)add(out,{result[h].x,a.y,result[h].z});
+            forwardCell(out,a,up,r,grid[i+dim*k].w);
         }
     }
     v.swap(out);
@@ -106,4 +122,6 @@ void go(int survey){
     }
 }
 }
+#ifndef T11_FORWARD_LIBRARY
 int main(){setup();for(int survey:{0,1,2})forward7::go(survey);}
+#endif

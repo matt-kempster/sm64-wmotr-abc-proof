@@ -38,7 +38,7 @@ There is a second problem if the game proceeds to the ledge test. The vertical v
 
 All four landing quarters and all four pre-snap depth bands fail after seven freefall movements. For longer durations we checked just the last six movements. The four bands cover 0–14, 14–50, 50–70 and 70–79.02 units below the selected floor, with shared endpoints. The last six movements have identical vertical velocities from movement count 25 onward because gravity has already reached its cap.
 
-Across 18 duration classes from eight through 25 or more movements, the suffix check excludes 154 of 288 timing and depth combinations. All depths of 50 or more fail. At eight movements, only a landing on quarters two through four less than 14 units deep remains open. The 134 unresolved combinations can still include physically impossible paths. They have no confirmed start, controller history or pickup. A different landing, nonzero initial vertical velocity, intervening action or movement cancellation also falls outside this exclusion.
+Across 18 duration classes from eight through 25 or more movements, the suffix check excludes 154 of 288 timing and depth combinations. All depths of 50 or more fail. At eight movements, only a landing on quarters two through four less than 14 units deep remains open. The [complete flight and support checks](t11-sweep.md) now exclude all 134 surviving timing cases at durations 8 through 25, under the documented assumptions. They do not use an emulator or supply an initial state. A different landing, nonzero initial vertical velocity, intervening action or movement cancellation also falls outside this exclusion.
 
 ## Reproduction
 

@@ -8,7 +8,8 @@ data=build/t11-static
 case "$*" in
     "") folder=t11-freefall ;;
     --timings) folder=t11-freefall-timings ;;
-    *) echo "Usage: bash pipeline/check-t11-freefall.sh [--timings]" >&2; exit 2 ;;
+    --sweep) folder=t11-freefall-sweep ;;
+    *) echo "Usage: bash pipeline/check-t11-freefall.sh [--timings|--sweep]" >&2; exit 2 ;;
 esac
 out=build/$folder
 mkdir -p "$out"
@@ -20,7 +21,9 @@ if [[ ! -e "$data/surfaces" && ! -e "$data/trig_tables.inc.c" ]]; then
 fi
 "$nodejs" "$src/t11_static.js" --check
 
-for name in fall drop join free_forward pass; do
+checks=(fall drop join free_forward pass)
+if [[ "$folder" == t11-freefall-sweep ]]; then checks+=(sweep sources forward_band forward_join); fi
+for name in "${checks[@]}"; do
     g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -I"$data" -I"$src" \
         "$src/t11_${name}.cpp" -o "$out/t11_${name}.new"
     mv -f "$out/t11_${name}.new" "$out/t11_${name}"
@@ -48,3 +51,15 @@ else
 fi
 printf '%s\n' 'Legacy input mask verified. None of the 25,941 columns gives the required aligned drop.' \
     'See docs/t11-drop.md and docs/t11-join.md for scope and remaining cases.'
+
+if [[ "$folder" == t11-freefall-sweep ]]; then
+    base="../$folder"
+    run_case t11-sweep.txt t11_sweep "$base/t11-join.txt" "$base"
+    for table in six mid coarse departures sweep; do
+        diff -u "$src/t11-$table.csv" "$out/t11-$table.csv"
+    done
+    run_case t11-sources.txt t11_sources "$base/t11-join.txt" "$base" "$base/t11-departures.csv"
+    run_case t11-forward-band.txt t11_forward_band "$base/post.csv" "$base/t11-six.csv"
+    run_case t11-forward-join.txt t11_forward_join "$base"
+    echo 'Matched 134 timing checks from 8 through 25 movements. See docs/t11-sources.md for scope.'
+fi

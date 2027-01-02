@@ -105,7 +105,7 @@ Start with a supported drop over 100, zero initial vertical velocity and up to (
 
 The [old, coarse scan](../instrumentation/fast-reset/t11-fall-legacy.txt) is available with `--legacy` for regression testing. It returned 17 possible departure boxes with 966 support-tile intersections and 25,941 integer columns. Of those columns, 17,225 were on 1507 and 8,716 on 1508. All used movement seven, quarter four, at depth 0 to 14. **None survives the current check.**
 
-The [backward calculation](t11-join.md) shows why. Wall 975 pushes Mario out of the required region, even if a ledge grab is allowed to fail. The [forward check](t11-forward.md) independently bounds progress from those columns. The [drop calculation](t11-drop.md) examines the actual support and first ground movement. Longer freefalls, different initial vertical velocities and changes of action remain separate questions.
+The [backward calculation](t11-join.md) shows why. Wall 975 pushes Mario out of the required region, even if a ledge grab is allowed to fail. The [forward check](t11-forward.md) independently bounds progress from those columns. The [drop calculation](t11-drop.md) examines the actual support and first ground movement. The [full 8–25 movement sweep](t11-sweep.md) also excludes those durations, and the [long-flight check](t11-forward-band.md) extends the same ordinary movement restriction to terminal fall. Different initial vertical velocities and changes of action remain separate questions.
 
 ## Reproduction
 
