@@ -14,6 +14,18 @@ The comparisons start with inherited A and use no further A press. The new Mupen
 
 The **9,552** comparisons count repeated prefixes. Action, forward speed, XYZ, floor height and facing yaw agree on every controlled update. The floating fields match at binary32 precision. The [observer](../instrumentation/fast-reset/t11-rails-jp.py) also checks A, the input streams and the available window references. The [log](../instrumentation/fast-reset/t11-rails-jp.txt) records selected movements as action, floor, X, Y, Z, speed, facing, stored slide yaw, camera and ordered wall contacts. Floor IDs, pushes, stored yaw and camera are from Wafel. The emulator records facing and floor height but does not independently report those other fields.
 
+## What the corrected calculator keeps
+
+The [positive regression](../instrumentation/fast-reset/t11_pass.cpp) compares 24 consecutive movements in the existing controller-only `pass` recording. The [25 archived observations](../instrumentation/fast-reset/t11-pass.csv) are samples 3714 through 3738, inclusive, from `build/pss-tyler/near-film/pass.csv` in the workspace. Each contains the same held A input and centered stick. The calculator compares adjacent rows using the neutral freefall update, actual direction table and ordered wall probes. It runs against the recorded numbers without launching Wafel or an emulator.
+
+The [comparison log](../instrumentation/fast-reset/t11-pass.txt) matches all 24 positions, speeds and XYZ velocities and all 13 airborne contacts in order. The revised inverse keeps each input point across 240 single probes, including the body probes, and all 96 paired air quarters. These are positive checks of the collision calculation. The 24 movements belong to the earlier 9,552 comparisons and add no new controller replay.
+
+* On sample 3715 the calculator places the 903 contact on the first quarter, low probe only. The wall pushes along the current velocity. In that situation a ledge grab fails and freefall continues. The [proposed 975 contact](t11-join.md) is a different case, with the opposite sign.
+* On sample 3717 the pre-input high body probe also touches 1356 at exactly 50 units. That adds zero displacement. The archive lists six air pushes on 1356 and has no extra entry for that body contact. The regression explicitly checks it separately and requires the position to stay unchanged.
+* On sample 3738 the pillar contacts are 1374 → 1390 → 1374 → 1374. The first pair occurs on the second quarter at the upper probe. Both upper and lower touch on the fourth quarter. The archive ends this movement in the wall-hit action, so the inverse allows an interruption here.
+
+The probe breakdown is calculated. The archived Wafel data supply the ordered wall IDs. The earlier Mupen comparison verifies the resulting actions and movement values listed above. **No row in this regression hits wall 975 or records a grab on 1177.** Run `bash pipeline/check-t11-freefall.sh` for the full regression, including the old and corrected freefall calculations.
+
 ## Where the routes differ
 
 On sample 555, launch is at (716.917114, −2340.217285, −5761.950195) with +100.061127 speed. Facing and stored yaw both read −23383 and the camera reads +6783. Fly reaches +100.152588 with both yaws at −23433 and camera +6770. Both are airborne above 1511 one update later. The target uses facing −13863, stored yaw −14480 and positive Z velocity. The latest comparisons of the conditional finish use an archived camera of +992. Whether a camera history works has to be checked with the chosen inputs.

@@ -1,0 +1,6 @@
+sample 3715 1.30=903
+sample 3716 4.150=1356 4.30=1356
+sample 3717 0.60=1356 1.150=1356 1.30=1356 2.150=1356 2.30=1356 3.150=1356 3.30=1356
+sample 3738 2.150=1374 2.150=1390 4.150=1374 4.30=1374
+archived updates 24 ordered air contacts 13 inverse probes 240 air quarters 96
+air contact quarters: lower only 1 upper only 1 both 5
