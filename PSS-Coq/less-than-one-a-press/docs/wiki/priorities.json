@@ -24,8 +24,20 @@
         "w1188"
       ],
       "why": "All 239,976 supplied starts in six JP grids collected with inherited A. Only 262 matched all six movement fields at the second launch. The upper arch run reaches the right corner in an ongoing slide at +65.946. The +313.284 visit from 982 goes east in deceleration.",
-      "test": "Check the eight-movement freefall into 1033. Only landing quarters two to four with less than 14 units of upward snap survive the last six movements. Seven movements fail even if Mario can continue through every wall contact. The next test needs a real takeoff and a continuous flight.",
+      "test": "Work backward from a midair change into freefall. The airborne butt slide can end when its timer passes 30 and Mario is more than 500 units above his floor. Check whether his downward speed at that moment could bring him onto 1033.",
       "reading": [
+        [
+          "The remaining 134 freefall cases",
+          "t11-sweep.md"
+        ],
+        [
+          "How far the earlier flight can reach",
+          "t11-forward-band.md"
+        ],
+        [
+          "Can Mario slide off sideways?",
+          "t11-sources.md"
+        ],
         [
           "Where the seven movements fail",
           "t11-join.md"
@@ -656,7 +668,7 @@
         "title": "nim’s T11",
         "done": "The upper arch stands before nim’s T11. A supplied airborne slide lands on 1510 and takes off through nim’s corner. A second launch on 1033 renews steering again. The calculator starts a separate flight there and takes Mario past pillar 1393 farther downhill. All 239,976 supplied starts for the original two resets across six JP grids collected with inherited A. A separate 352 paired tests made both launches with A up too, but missed the box every time with A up.",
         "limit": "On the run from the upper arch Mario’s ongoing slide on 1510 stays below +70. Backward checks exclude the tested slide and freefall entries into 1510. On 1033, the archived one-bounce approaches miss the recorded exit even with the whole rail available. Six other action families also fall short. Each comparison depends on the flight and landing conditions in the linked notes.",
-        "gap": "The calculator can finish from 513 points at +268.195435. The 55 possible groups in the broad search need a way into the landing. The ordinary airborne slide misses the cheap patch under the checked conditions. So does the seven-movement freefall. Of 288 longer timings and landing depths, 134 still need their earlier movements checked.",
+        "gap": "The calculator can finish from 513 points at +268.195435. The ordinary airborne slide misses under the tested conditions. A freefall from a supported edge with zero initial vertical speed also misses at every duration for this landing and facing. Midair action changes and other landing regions remain open.",
         "routes": [
           "two-resets",
           "last-turn",

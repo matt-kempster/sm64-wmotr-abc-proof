@@ -2,6 +2,22 @@
 
 ## Joining on 1033
 
+**[Can an ordinary freefall reach the cheap landing?](t11-sweep.md)** We found no duration that works under the tested movement rules. Require an ordinary supported edge departure with zero vertical speed, no intervening action, wind or canceled quarters, and a landing within the [1033 patch](t11-clock-link.md) at +268 to +269, facing −13872 to −13857 with aligned horizontal velocity. This applies to both inherited A and A released whenever the same freefall conditions hold.
+
+| Flight length | What stops Mario |
+|---|---|
+| [1–3 movements](../instrumentation/fast-reset/t11-fall.txt) | The possible starts lack the required drop greater than 100 units. |
+| [4–7](t11-join.md) | The backward flight cannot fit the wall geometry. On movement seven the old 25,941 support columns all fail. |
+| [8–15](t11-forward-band.md) | The full ground and air calculation misses the landing, even granting repeated wall contacts and continued flight through every potential grab. |
+| [16–31](t11-forward-band.md) | The flight would have to start beyond both the possible takeoff floors and the strongest wall correction. |
+| [32 and longer](t11-forward-band.md) | Just the last 32 movements need more eastward distance and negative Z together than the map allows. |
+
+**[Where did the 134 cases go?](../instrumentation/fast-reset/t11-sweep.csv)** Of 288 timing and depth combinations, the last six movements ruled out 154. Of the 134 remaining, a first check of how far the takeoff can reach left 24. Dividing landing heights into smaller ranges left 22. Keeping [a supporting floor, ground step and drop](t11-sources.md) together left seven overlaps, all at eight or nine movements. Both the aligned and oblique ground checks eliminated those seven. A separate [forward calculation](../instrumentation/fast-reset/t11-forward-join.txt) tests the entire short flight without needing to assume a ledge grab. These are static calculator results. Rocq checks the high-speed motion bound used in the longer calculations. No new emulator replay or prepared start was used.
+
+**What remains for nim’s T11?** The local finish still works in the calculator. One way around the takeoff assumption is to switch to freefall in the air. In `act_butt_slide_air` the game does that before steering when the updated timer exceeds 30 and Mario is more than 500 units above his floor. Then his vertical speed and position can come from an earlier flight. It remains open whether that handoff can supply the final landing. A different heading, a different patch or a canceled step also needs its own check. The earlier assisted +301.093 landing at X 691.21 is a different point.
+
+Run `bash pipeline/check-t11-freefall.sh --sweep` from the PSS proof directory for the combined comparisons. The [full timing table](../instrumentation/fast-reset/t11-join.txt), [134-case table](../instrumentation/fast-reset/t11-sweep.csv) and [ground results](../instrumentation/fast-reset/t11-sources.txt) use the duration, final landing quarter and depth below the floor before snapping onto it.
+
 **[Can an ordinary flight deliver the cheaper finish?](t11-arrival.md)** No, within the checked landing model. Require the full 66,177-position patch at feet Y −2348.819091796875, forward speed +268 to +269 and facing −13936 to −13600. The calculation starts at a supported airborne butt-slide launch or its previous ordinary flat rebound. All 2,449,027 successful position and speed pairs from the [100-speed scan](t11-clock-cover.md) and both [cheaper finishes](t11-clock-edge.md) fall inside the exclusion. It covers the entire incoming heading range, including all 16 ways to reproduce the exact launch vector with the checked aligned full-stick turns. The [last-quarter comparison](t11-clock-link.md) also shows why changing the stored heading alone cannot fix this arrival.
 
 The [wider landing test](t11-arrival.md) also misses at +268 to +269 in the square extending four units each way from X 680.3411865, Z −5775.42578125. This covers 45 rail columns for the 16 equivalent headings, −13872 through −13857. The [ground transfer test](t11-clock-link.md) finds five possible cells among 467 floor candidates at the precise incoming vector. None has the required height. At camera +992, stored yaw −13863 can replace −14480 by changing the stick from (−118, −52) to (−122, −62). This flexibility does not restore the missing arrival.
@@ -14,7 +30,7 @@ A check at +300 to +302 with facing −13872 to −13857 also misses this patch.
 
 **[Why the timing fails](t11-forward.md)** For the last candidate landing, at the end of air movement 3, quarter 3, Mario would need X at least 1893.8. Starting from the two proposed supports, even granting all the favorable wall responses gives X at most 1882.937. Trying to move directly into the required region would hit wall 975. If the ledge test runs it selects 1177 high enough to force a grab. These are static calculations. Rocq verifies the freefall request, the lower-only branch and the quarter-movement bounds used in the forward check.
 
-**[What remains for nim](t11-join.md#longer-falls)** The landing on 1033 can still lead to a pickup in the calculator. We need a different way to arrive. Of 288 longer freefall timing and depth combinations, the last six movements exclude 154. The 134 others still need an actual preceding flight. At eight movements only landing quarters 2, 3 and 4 with less than 14 units of upward snap remain. Changes of action, nonzero vertical speed at entry and other landing locations are separate possibilities.
+**[Why the earlier screen left cases open](t11-join.md#longer-falls)** The initial check of longer unbroken freefalls covered only their last six movements. The [full check](t11-sweep.md) now connects the earlier movements to the launch and removes those remaining overlaps.
 
 **[Repeat the corrected calculation](t11-drop.md)** In the PSS proof directory run `bash pipeline/check-t11-freefall.sh`. Add `--timings` for the longer flights. The normal result lists zero valid starting boxes at movement 7. The old 25,941 appear only in the historical comparison and as inputs to the ground test. [Archived controller checks](t11-rails-jp.md) cover other wall contacts. No recorded controller approach tested the proposed grab at 975.
 

@@ -1879,9 +1879,9 @@
   },
   {
     "author": "Scout",
-    "title": "Which way in is still worth checking?",
-    "claim": "I’d start with eight movements. The last six narrow the landing to the second, third or fourth quarter. Mario has to be less than 14 units below the surface when his feet snap up. We still need a way to start that fall and make the first two movements fit.",
-    "scope": "Across longer falls the calculator checks 288 combinations of duration, landing quarter and depth. The last six movements rule out 154 of them. The other 134 are unfinished tests. The older assisted run that landed at +301.093 used another point on 1033.",
+    "title": "Why did we try eight movements?",
+    "claim": "The first calculation checked the last six movements. For an eight-movement fall that left three landing quarters, all less than 14 units below the surface before Mario snaps up. It gave us a specific place to look for a way in.",
+    "scope": "Across longer falls that first check ruled out 154 of 288 combinations. The new test now excludes all 134 remaining combinations for the ordinary supported approach. The older assisted run that landed at +301.093 used another point on 1033.",
     "open": "A different way into freefall, vertical speed at takeoff or a landing elsewhere on the rail also changes the question. The cheap finish still needs an uninterrupted run from the window.",
     "spots": [
       "rail1033",
@@ -1891,6 +1891,72 @@
       "docs/t11-join.md",
       "docs/t11-arrival.md",
       "instrumentation/fast-reset/t11-join.txt"
+    ]
+  },
+  {
+    "author": "Scout",
+    "title": "Where did the 134 freefall cases go?",
+    "claim": "I started with eight movements and kept going. The last six had left 134 ways to combine a duration, a landing quarter and a range of landing heights. Once we checked how far the last ground step could put Mario, 24 remained. Splitting the heights into two-unit ranges left 22. Requiring a real piece of road and a possible drop greater than 100 units brought that to seven.",
+    "scope": "All seven were eight- or nine-movement falls. They were places where two generous boxes overlapped. The calculator had yet to find a single path through them. Checking the whole flight and the departure together gets us down to zero.",
+    "open": "That settles this particular way into the cheap patch at X 680.34, Z −5775.43. The assisted +301.093 landing farther east is a separate case. We still need a run from the window.",
+    "spots": [
+      "rail1033",
+      "reset1510"
+    ],
+    "refs": [
+      "docs/t11-sweep.md",
+      "instrumentation/fast-reset/t11-sweep.csv",
+      "instrumentation/fast-reset/t11-sources.txt"
+    ]
+  },
+  {
+    "author": "Pip",
+    "title": "Could Mario leave the road sideways?",
+    "claim": "That was my first thought. A stomach slide can move in a different direction from Mario’s nose. And the game moves him with the fast vector on the first step, even though it caps the speed stored for later. We kept that full movement.",
+    "scope": "Mario has to step off a real edge and enter freefall in the right place. Neither the straight step nor the sideways one works for the seven remaining cases. The last promising one sat near X 2084, Z −5588. Splitting up the points where Mario tries to move showed he couldn’t miss the rail in the part of the region where he needed to.",
+    "open": "We also gave him the full square of possible ground movement, including backward directions. Even if every wall lets him keep falling, the flight still misses. A different way of changing actions is worth testing.",
+    "spots": [
+      "rail1033",
+      "reset1510"
+    ],
+    "refs": [
+      "docs/t11-sources.md",
+      "docs/t11-forward-band.md",
+      "instrumentation/fast-reset/t11-forward-join.txt"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why doesn’t a much longer fall help?",
+    "claim": "Measure progress along the diagonal with 2X − Z. At this heading every free quarter costs more than 139 on that scale. For a fall of 16 movements or more, Mario needs a value over 10126 with six movements left. The strongest wall response we can allow before that point reaches at most 10120.913.",
+    "scope": "With 32 movements to spend, backing up another 104 quarters would require more than 24582. The map ends at 24576 on this scale. That’s why one argument covers arbitrarily long falls. Rocq verifies the speed and heading calculation. The calculator checks the wall and landing regions.",
+    "open": "This assumes that the fall starts at zero vertical speed and continues without an action change. What if Mario has already been falling when he switches actions?",
+    "spots": [
+      "rail1033",
+      "reset1510"
+    ],
+    "refs": [
+      "docs/t11-forward-band.md",
+      "proofs/FreeRail.v",
+      "instrumentation/fast-reset/t11-forward-band.txt",
+      "instrumentation/fast-reset/t11-six.csv"
+    ]
+  },
+  {
+    "author": "Jules",
+    "title": "Which part of nim’s route is still open?",
+    "claim": "The last flight can still work if Mario reaches the right point on 1033 with enough speed. We’ve narrowed how he could get there. The ordinary airborne slide misses under its checked conditions. Now we can also cross off a regular freefall from a supported edge, for this landing and direction.",
+    "scope": "The patch asks for +268 to +269 at facing −13872 to −13857. We allow steering during freefall, but Mario has to face the same way. The test assumes no wind, no canceled movement and no other action along the way.",
+    "open": "I’d check a switch in midair. If Mario is already in an airborne butt slide, the timer passes 30 and the floor is more than 500 units below his feet, the game can put him into freefall. Where would he have to be at that instant, and how fast would he already be falling?",
+    "spots": [
+      "rail1033",
+      "reset1510"
+    ],
+    "refs": [
+      "docs/t11-routes.md",
+      "docs/t11-clock-link.md",
+      "docs/t11-sweep.md",
+      "pipeline/check-t11-freefall.sh"
     ]
   }
 ]
