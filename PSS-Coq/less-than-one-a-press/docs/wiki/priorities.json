@@ -27,6 +27,14 @@
       "test": "Let Mario move sideways on the last freefall movement into 1033. Use the actual velocity he lands with to calculate his first ground turn. Can he still launch into a working flight?",
       "reading": [
         [
+          "A slow approach and a full charge on 982",
+          "wall-charge.md"
+        ],
+        [
+          "Where the position change goes",
+          "charge-strip.md"
+        ],
+        [
           "When the timer switches an airborne slide to freefall",
           "t11-midair.md"
         ],
@@ -759,7 +767,7 @@
       },
       {
         "title": "Other ways to build speed or turn",
-        "done": "Controllers have released Mario backward at about −401 on both 982 and 1131. The alternative braking corners and floor 868 can produce large speeds in supplied tests.",
+        "done": "Controllers have released Mario backward at about −401 on both 982 and 1131. The slow approach along 768 also reaches −400.863 but leaves him only 0.008789 X from the old release. The alternative braking corners and floor 868 can produce large speeds in supplied tests.",
         "limit": "The usual pillar hold has a +272.877533 ceiling. Releasing can add speed. A separate right-post launch reached +273.701141. Bounds on individual holds leave the level-wide maximum open.",
         "gap": "Enter a fast charge from the window, then leave it with a usable direction. A high-speed sign interaction would also need an eligible action and access to the entrance sign.",
         "routes": [

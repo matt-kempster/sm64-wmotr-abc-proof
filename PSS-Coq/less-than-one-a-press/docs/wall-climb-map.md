@@ -2,7 +2,7 @@
 
 **The wall trick can help with positioning if Mario can afford to go slowly.** The local calculation even finds room for a climb of more than 1,250 units of height high up the slide. None of the new strips is a controller run. The [recorded climbs](west-rhythm.md) remain the evidence that a player can actually hold the trick. The speed being replenished on each soft reflection is four. It cannot carry the speed needed for nim’s T11 through a series of ordinary grounded slide updates. The [controller comparison](wall-carry.md) shows how Mario can instead use a single turn at high speed.
 
-The useful question is whether Mario can line himself up **before** building speed. [Floor 982](../instrumentation/east-charge/README.md) offers a specific test. Once already on that rail, a slow slide along wall 768 could move Mario toward the charging edge. A separate maneuver still has to start the backward charge.
+The useful question is whether Mario can line himself up **before** building speed. The [controller follow-up on 982](wall-charge.md) succeeds with a series of short bounces along 768 that take him 40.678 units east, then a charge to −400.863. This uses changing angles. The continuous single-angle motion below has yet to be reproduced.
 
 ## What the map found
 

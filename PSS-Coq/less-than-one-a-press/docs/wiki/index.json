@@ -1267,6 +1267,16 @@
       "rail1033",
       "Jules",
       "Give the wall climb every inch of the strip we found on 1504. At its upper end Mario is still 87.82 below the launch on 1033. On 1510 the local uphill line takes him east, away from the first reset near X 993. I’d take slow steering before a charge. At the rail itself we’d have speed four and a finish that asks for about 268."
+    ],
+    [
+      "charge982",
+      "Kit",
+      "Kieran’s opening gets us onto the rail. The new recording branches at 907 and takes 472 extra updates to release. The JP emulator agrees with the calculator on all 4,187 controller updates. What caught my eye was the price of copying the old sticks after the charge. Two pushes on 695 stop Mario cold. Holding (−21, −128) for 14 updates gets him past it at almost 388."
+    ],
+    [
+      "t11",
+      "Jules",
+      "I’d keep the old replay for comparison. The closest of 30 new stick pairs gives +294.613 on floor 1511, facing −2512. Mario is still decelerating and he misses by 125.671. In the old one he was in freefall and missed by 18.342. How much eastward movement he earned before charging tells us very little about where he’ll be at the end of it."
     ]
   ],
   "proofs": [

@@ -1982,8 +1982,17 @@
     "title": "Which speed does Mario get back from the wall?",
     "claim": "Start with a slide at three. A slippery wall reflection tries to keep nine tenths of it, or 2.7. The game brings that up to four. That tiny gift keeps the west climb going. Start with a charge at 401 and the order matters. First the ground slide cuts the stored motion to about 100. Then the reflection keeps about 90. The speed display can still say 401.",
     "scope": "Rocq checks the number used to build the reflected velocity. It gives exactly four for a finite speed from zero through 4.44. If speed exceeds 100 before the cap and each component is within ±512, it gives more than 89 and less than 90.01 after the cap and reflection. A separate calculator bounds the next ordinary dry slide below 101 after reflection, or below 111 after a slide without one. A change of action can use a different speed.",
-    "open": "The map has 171 floor and wall pairs where a strip and a repeatable angle at four fit together locally. Beside 768 that strip runs 95 units toward the edge on floor 982. Getting there, staying in contact and starting the backward charge are three things we still need to see on the same controller run.",
+    "open": "The map has 171 floor and wall pairs where a strip and a repeatable angle at four fit together locally. Beside 768 that strip runs 95 units toward the edge on floor 982. A series of shorter bounces now gets Mario to the charge. Can he hold a single angle for the whole strip?",
     "spots": ["w785", "w784", "charge982", "t11"],
     "refs": ["docs/wall-carry.md", "docs/wall-hug.md", "proofs/WallHug.v", "docs/wall-climb-map.md", "instrumentation/fast-reset/wall_carry.py", "instrumentation/fast-reset/wall_hug.py", "instrumentation/fast-reset/wall_climb_map.cpp"]
+  },
+  {
+    "author": "Tess",
+    "title": "Where did the forty units go?",
+    "claim": "Mario moves 40.678 units east before the charge. Compare the two release points and the difference is just 0.008789. There’s a reason. The rail has 96 columns along this wall and the last one is higher than all the others.",
+    "scope": "At Z −1828, leave the highest column with no vertical speed. Gravity waits until the end of the first air movement. For an ordinary landing back on 982 during that movement, only the highest column can meet Mario’s feet. Move east and it stays under him right up to the edge. The calculator checks the heights and eleven recorded returns. The argument assumes a fixed Z with no extra push in X or canceled movement.",
+    "open": "Give gravity one extra turn and a lower column can catch him. An older recording shows that happening. Mario gets +8.455 of sideways velocity and still leaves with nearly 400 speed. Could that make a better turn?",
+    "spots": ["charge982", "oblique", "t11"],
+    "refs": ["docs/charge-strip.md", "docs/wall-charge.md", "instrumentation/fast-reset/charge_strip.js", "instrumentation/oblique-982/README.md"]
   }
 ]
