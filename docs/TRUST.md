@@ -47,14 +47,14 @@ Most important first.
    the object invariant, which itself says coin #2 stays uncollected; the height is used only where the game detects a touch. See [0.3](#row-03-from-the-height-bound-to-the-star).
 5. **Undefined behavior.** If real C code does something the C standard leaves undefined, the model
    has no run for it, and the theorem says nothing about that frame. See
-   [3.2](#row-32-undefined-behavior-means-no-execution).
+   [3.2](#row-32-undefined-behavior-means-no-execution). Which glitches the question includes: [4.5](#row-45-which-runs-the-question-is-about).
 6. **The proof's C is not exactly the ROM's C.** Every difference is listed in
    [2.2](#22-register-every-place-the-proofs-c-differs-from-the-roms-c).
 7. **Accepted floors, meant to stay.** One audio-loader call ([4.1](#row-41-code-outside-the-link)),
    the N64 operating system, DMA and `sqrtf` ([3.5](#row-35-the-os-dma-and-fpu-floor)), Mario's
    animation bytes in the ROM ([0.8(f)](#row-08-the-level-data)), the memory pool as one block
    ([3.6](#row-36-the-main-pool-is-one-block)), and no interference from other threads
-   ([3.3](#row-33-concurrency)).
+   ([3.3](#row-33-concurrency); false under the headset sound glitch, which is out of scope).
 8. **The usual foundations**: Rocq, CompCert's definition of C, `clightgen`, and the decompilation
    being the ROM (sections [1](#1-foundations) and [2](#2-from-the-rom-to-the-c-we-verify)).
 
@@ -604,6 +604,13 @@ Classes:
 - **Status:** ASSUMED. Recordings show what does change during one `execute_mario_action`: Mario's
   animation buffer (by DMA, modeled in 3.5), thread save areas and the depth buffer. The audio thread
   also changes `gAudioRandom`, which the proofs read as an unknown value.
+- **Known false in one case: the headset sound glitch (ACE).** In headset mode, a sound whose position relative to the
+  camera has `|z| >= 22000` and `x` below about -79200 gets a pan below -0.1: `get_sound_pan` (`audio/external.c:1164`)
+  clamps its copies `absX`, `absZ`, but its last case divides the unclamped `x`. `note_set_vel_pan_reverb`
+  (`audio/synthesis.c:1421`) then reads `gHeadsetPanQuantization` at a negative index, and
+  `note_apply_headset_pan_effects` uses what it finds as buffer sizes in the commands it sends to the RSP, which can write to
+  RAM. Read from the C, not tested; that it gives arbitrary code execution is a report by players. Such runs are out of scope ([4.5](#row-45-which-runs-the-question-is-about)).
+  Not proved: that no sound in WMotR gets that far from the camera without A. It would follow from bounds on the camera and on everything that makes a sound.
 - **Would remove it:** an argument that other threads only write buffers the game thread copies at
   fixed points.
 
@@ -705,6 +712,23 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
   that `MWF_real` holds of the real start (0.4): following pointers from game data never reaches a protected block. That is a
   condition on the start; the proof shows that every step keeps it.
 
+
+### Row 4.5: which runs the question is about
+
+Memory corruption can do anything, so "WMotR needs A" is asked of runs without it (Matt, 2027-01-01). A run from power-on is **clean** if on every frame:
+
+1. every write by game code lands inside the variable or array it is meant for (for an object field: anywhere in the whole object pool);
+2. every function pointer called is the address of a real game function;
+3. the RSP and the other hardware write only to the buffers meant for them.
+
+- **In:** stale pointers, object slot reuse, cloning, adoption (Spiny), displacement saved from an earlier level, parallel universes, and **bad reads**: a read outside its array gives some unknown value.
+- **Out:** writes outside an array, and bad RSP writes, so the ACE of [3.3](#row-33-concurrency).
+- **Where the model differs from this today:**
+  - A bad read, or any other undefined behavior, ends the run in CompCert ([3.2](#row-32-undefined-behavior-means-no-execution)), so the theorem is silent about it although it is in scope.
+    To close it: prove that no run in WMotR without A makes one.
+  - A float-to-integer conversion out of 32-bit range also has no run. The N64 does something there, and it is in scope.
+  - The theorems start at a memory inside WMotR, not at power-on ([0.4](#row-04-the-starting-states)): what earlier levels leave behind is covered only as far as the starting invariant allows it.
+- **Status:** the definition is in words only. No theorem states it.
 
 ---
 
