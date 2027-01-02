@@ -16,6 +16,19 @@ Follow Kieran’s opening and the [east charge](../instrumentation/east-charge/R
 
 The speed display is the signed forward speed. Horizontal travel here is the straight-line distance between consecutive X/Z positions, including the effects of all wall pushes. The sign of the display describes facing relative to motion. It does not name a compass direction. [The movement rules](wall-hug.md) explain which velocity the following action reads.
 
+## The two wall pushes inside sample 3584
+
+**The +8 route touches the wall and takes off during the same stomach slide.** The JP replay records freefall land at the end of 3583 and freefall at the end of 3584. The intermediate action follows from the game code. The input flags are 0x89, including A held and `INPUT_ABOVE_SLIDE`. The backward speed makes `common_landing_cancels` request `ACT_BEGIN_SLIDING`. Facing −32758 differs from downhill −102 by 32656, so the game chooses stomach slide. Its takeoff action is freefall.
+
+The [calculator](../instrumentation/fast-reset/charge_strip.js) reconstructs these quarters from the [landing](../instrumentation/east-charge/observations.csv), full stick at intended yaw +173, and static PSS triangles. The initial body check at Z −1828 is exactly 50 units from wall 768 and makes no displacement. Each ground quarter aims for Z −1728.352417. The lower probe misses. The upper probe pushes Mario **99.647583 units back** to Z −1828 each time.
+
+| Ground quarter | X after movement | Truncated X | Floor height | Result |
+| --- | ---: | ---: | ---: | --- |
+| 1 | −5742.015137 | −5742 | −3925.243164 on 982 | Wall hit, continue |
+| 2 | −5741.987793 | −5741 | −8191 on 1653 | Leave ground |
+
+The second return value wins. `common_slide_action` skips the [ground reflection](wall-hug.md). The stored slide components are already (+0.027591, +99.999992), but freefall inherits −401.120728. On [3585 of this continuation](../instrumentation/skip-1008/observations.csv), the stick points at yaw −823. The first air quarter reaches Z −1727.933472, just past the wall’s far limit of −1728. The calculator checks all static walls on all four quarters and reproduces the recorded 400.266907 units of travel. The east-charge table takes a different stick on 3585.
+
 ## The two slides after the box break
 
 In both controller histories the rollout breaks the box on 4245 and the star stays active.
@@ -49,4 +62,4 @@ Run [wall_carry.py](../instrumentation/fast-reset/wall_carry.py) from the PSS pr
 & '../../SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.exe' -B instrumentation/fast-reset/wall_carry.py
 ```
 
-The JP Wafel calculator starts each replay at the level menu, uses the normal stage spawn and follows the window-warp input histories from sample 34. It supplies no Mario state and verifies inherited A with no new press. The script checks the west input digest, the archived east retreat coordinates and velocities, and all 3,762 archived positions, actions, pushes and speeds of the pass. The changed-stick run agrees with the pass through 3583. The earlier [independent JP emulator comparison](t11-rails-jp.md) covers the pass. The changed-stick continuation here was checked with Wafel only. These four histories establish examples, leaving other controllers and the global climb limit open.
+The JP Wafel calculator starts each replay at the level menu, uses the normal stage spawn and follows the window-warp input histories from sample 34. It supplies no Mario state and verifies inherited A with no new press. The script checks the west input digest, the archived east retreat coordinates and velocities, and all 3,762 archived positions, actions, pushes and speeds of the pass. The changed-stick run agrees with the pass through 3583. The [independent JP emulator comparison](t11-rails-jp.md) covers the pass. The archived JP recording of the changed-stick run also matches in action, facing, forward speed, position and floor height through 3608. Wafel supplies the additional velocity fields, input flags and push identifiers. Run `node instrumentation/fast-reset/charge_strip.js` for the static reconstruction. These histories leave other controllers and the global climb limit open.

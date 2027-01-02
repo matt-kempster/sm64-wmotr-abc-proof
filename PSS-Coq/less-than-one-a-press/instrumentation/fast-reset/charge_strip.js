@@ -11,6 +11,9 @@ function read(file) {
 const mesh = read('../../build/t11-static/surfaces').map(l => l.split(' ').map(Number));
 const trig = read('../../build/t11-static/trig_tables.inc.c').join('\n');
 const arc = trig.split('gArctanTable[] = {')[1].split('}')[0].split(',').map(Number);
+const sine = trig.split('gSineTable[] = {')[1].split('}')[0].split(',')
+    .map(v => f(parseFloat(v)));
+assert.equal(sine.length,5120);
 assert.equal(arc.length, 1025);
 assert(arc.every((n,i) => !i || n >= arc[i-1]));
 const tri = mesh.find(t => t[0] === 982);
@@ -143,13 +146,109 @@ for (const x of xRange) for (const y of [-4000,-3900]) for (const h of [30,150])
 assert(least>0);
 console.log('768 projection covers probe X',xRange,'Y -3970 to -3750, minimum determinant',least);
 
+// Test all static walls without pruning by collision cell or surface type.
+// Each radius test keeps the original query coordinates for every triangle.
+function staticWalls(x,y,w,r) {
+    return mesh.filter(t => {
+        if (Math.abs(t[2])>0.01) return false;
+        const d = f(f(f(f(x*t[1])+f(y*t[2]))+f(w*t[3]))+t[4]);
+        if (Math.abs(d)>r) return false;
+        const alongX = Math.abs(t[1])>0.707;
+        const points = [5,8,11].map(k => [alongX ? -t[k+2] : t[k],t[k+1]]);
+        const sign = Math.sign(alongX ? t[1] : t[3]), u = alongX ? -w : x;
+        return points.every(([a,b],k) => {
+            const [c,e] = points[(k+1)%3];
+            return sign*f(f(f(b-y)*(c-a))-f(f(a-u)*(e-b))) <= 0;
+        });
+    }).map(t=>t[0]);
+}
+
+// Reconstruct the two ground quarters on 3584 from the preceding landing.
+// The east-charge trace agrees through 3584. The inherited-A near pass uses
+// a different stick on 3585, so read that continuation from skip-1008.
+function wallTakeoff() {
+    const start = main.get(3583), out = main.get(3584);
+    const bin = (a,b) => arc[Math.trunc(f(f(a/b)*1024+0.5))];
+    const length = (a,b) => f(Math.sqrt(f(f(a*a)+f(b*b))));
+    const slope = -bin(-tri[1],tri[3]);
+    assert.equal(slope, -102);
+    assert.equal(slope - start.face_yaw, 32656);
+    // (+8,-128) after the dead zone. Camera yaw zero, full stick, very slippery.
+    const scale = f(64/length(2,-122));
+    const intended = bin(f(2*scale),f(122*scale));
+    assert.equal(intended,173);
+    const i = ((intended-start.slide_yaw)&65535)>>4, j = (slope&65535)>>4;
+    const loss = f(f(sine[i+1024]*f(0.02))+f(0.98));
+    const u = f(+start.vx+f(f(start.vz*sine[i])*f(0.05)));
+    const v = f(+start.vz-f(f(u*sine[i])*f(0.05)));
+    const old = length(+start.vx,+start.vz), turned = length(u,v);
+    const accel = f(10*length(tri[1],tri[3]));
+    const move = (a,k) => f(f(f(f(a*old)/turned)+f(accel*sine[k]))*loss);
+    const vx = move(u,j), vz = move(v,j+1024);
+    assert.deepEqual([vx,vz,-length(vx,vz),bin(vx,vz)],
+        [+out.vx,+out.vz,+out.forward,+out.slide_yaw]);
+    assert.equal(wall[4] - start.z, 50); // initial upper probe moves nothing
+    assert.deepEqual(staticWalls(+start.x,f(top+60),z,50),[768]);
+    assert.deepEqual(staticWalls(+start.x,f(top+30),z,24),[]);
+    assert.deepEqual([out.vx,out.vz].map(v => f(f(v*100)/-out.forward)),
+        [0.027591386809945107,99.99999237060547]);
+    let x = +start.x;
+    for (const expected of [[982,1653],[1653]]) {
+        x = f(x + f(tri[2]*f(out.vx/4)));
+        const probe = f(z + f(tri[2]*f(out.vz/4))), offset = f(wall[4]-probe);
+        assert.equal(offset,-49.6475830078125); // misses radius 24, hits 50
+        assert.deepEqual(staticWalls(x,f(top+30),probe,24),[]);
+        assert.deepEqual(staticWalls(x,f(top+60),probe,50),[768]);
+        assert(margins(x,f(top+60)).every(m => m > 0));
+        assert.equal(f(probe-f(50-offset)), z);
+        const ix = Math.trunc(x), floors = [], ceilings = [];
+        for (const t of mesh) {
+            if (Math.abs(t[2]) <= 0.01) continue;
+            const p = [5,8,11].map(j => [t[j],t[j+2]]);
+            if (!p.every(([a,b],j) => {
+                const [c,d] = p[(j+1)%3];
+                return Math.sign(t[2])*((b-z)*(c-a)-(a-ix)*(d-b)) >= 0;
+            })) continue;
+            const h = f(-f(f(f(ix*t[1])+f(z*t[3]))+t[4])/t[2]);
+            if (t[2] < 0) ceilings.push(h);
+            else if (Math.trunc(top) >= f(h-78)) floors.push(t);
+        }
+        floors.sort((a,b) => b[6]-a[6]); // first vertex height
+        assert.deepEqual(floors.map(t => t[0]),expected);
+        assert.deepEqual(ceilings,[ix === -5742 ? 4337.0400390625 : 4337.01513671875]);
+        console.log('3584 ground X',x,'Z',probe,'to',z,'first static floor',floors[0][0]);
+    }
+    assert.equal(x,+out.x);
+    const [header, row] = read('../skip-1008/observations.csv');
+    const values = row.split(',');
+    const next = Object.fromEntries(header.split(',').map((k,i) => [k,values[i]]));
+    assert.deepEqual([next.trial,+next.sample,next.action],['controller',3585,'0100088c']);
+    // update_air_without_turn with (-15,-120), camera 0, facing -32768.
+    assert.equal(+out.face_yaw,-32768);
+    const strength = f(64/length(-9,-114));
+    const angle = -bin(f(9*strength),f(114*strength));
+    const k = (angle-out.face_yaw)>>4;
+    const air = f(f(f(-length(vx,vz)+f(0.35))+f(1.5*sine[k+1024]))+2);
+    const airX = f(-10*sine[k]), airZ = -air;
+    assert.deepEqual([air,airX,airZ],[+next.speed,+next.vx,+next.vz]);
+    assert.equal(f(z+f(airZ/4)),-1727.9334716796875);
+    let px = x, pz = z;
+    for (let q=1; q<=4; ++q) {
+        px = f(px+f(airX/4));
+        pz = f(pz+f(airZ/4));
+        for (const h of [150,30]) assert.deepEqual(staticWalls(px,f(top+h),pz,50),[]);
+    }
+    assert.deepEqual([px,pz],[+next.x,+next.z]);
+    const travel = Math.hypot(px-x,pz-z);
+    assert(travel>400);
+    console.log('3585 intended yaw',angle,'freefall speed',air,'horizontal travel',travel);
+}
+wallTakeoff();
+
 // Ordinary westward returns which align facing exactly opposite the
 // outgoing slide. Lower speeds are covered by DelayedWindow.exit_window.
 // Q is a fixed-point scale. A binary32 significand times 5^12 has at most
 // 52 bits, so sine*1e12 below is exact. Positive quantities only.
-const sine = trig.split('gSineTable[] = {')[1].split('}')[0].split(',')
-    .map(v => f(parseFloat(v)));
-assert.equal(sine.length,5120);
 const Q = 1000000000000n;
 const up = (a,b) => (a*b+Q-1n)/Q;
 const down = (a,b) => a*b/Q;
