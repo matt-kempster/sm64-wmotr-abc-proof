@@ -201,6 +201,7 @@ void mask(const char* path){
     assert(out && n==25941);
 }
 }
+#ifndef T11_DROP_LIBRARY
 int main(int argc,char** argv){
     assert(argc<=2);
     drop7::collect();
@@ -208,3 +209,4 @@ int main(int argc,char** argv){
     for(auto m:{0,1,2,3})drop7::sweep(m);
     puts("Required aligned drops over 100 units: 0 of 25941 columns.");
 }
+#endif

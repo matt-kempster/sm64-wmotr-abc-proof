@@ -13,7 +13,7 @@ using airprobe::invert;
 // Wider than the surviving q11 requirement, for the independent diagnostic.
 const Step required{{1893.8f,1904.1f},{-2280.6f,-2274.7f},{-6135.5f,-6120.2f}};
 
-int solve(int n,int q,I depth,bool trace=false){
+int solve(int n,int q,I depth,bool trace=false,V* survivors=nullptr){
     Step p=goal.goal;
     p.y=p.y-depth;
     V v={p};
@@ -49,6 +49,7 @@ int solve(int n,int q,I depth,bool trace=false){
             if(v.size()>24)v={hull(v)};
         }
     }
+    if(survivors)*survivors=v;
     return 0;
 }
 
@@ -96,6 +97,30 @@ void diagnostic(){
     printf("dot [%.6f,%.6f], floor 1177 [%.6f,%.6f] above, repeated lookups %d\n",
            dot.l,dot.h,gap.l,gap.h,tot);
 }
+// Independent suffix comparison for the long-flight barrier. No ledge
+// or bonk is required to terminate the action. Short flights instead
+// use the direct forward test in t11_forward_join.cpp.
+void six(){
+    setup();alt::indexBlocks();launch1585::build();
+    V rows[10][4][4];
+    #pragma omp parallel for num_threads(4) schedule(dynamic) collapse(3)
+    for(int n=16;n<=25;n++)for(int q=1;q<=4;q++)for(int d=0;d<4;d++)
+        solve(n,q,depths[d],false,&rows[n-16][q-1][d]);
+    puts("n,q,depth,box,xlo,xhi,ylo,yhi,zlo,zhi");
+    int count=0;
+    for(int n=16;n<=25;n++)for(int q=1;q<=4;q++)for(int d=0;d<4;d++){
+        auto &v=rows[n-16][q-1][d];
+        assert(v.empty()==(d>=2));
+        if(!v.empty())count++;
+        int b=0;
+        for(auto p:v){
+            assert(axis(p)>10126&&p.y.l> -2145);
+            printf("%d,%d,%d,%d,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g\n",n,q,int(depths[d].l),
+                   b++,p.x.l,p.x.h,p.y.l,p.y.h,p.z.l,p.z.h);
+        }
+    }
+    assert(count==80);
+}
 void check(bool extend){
     setup();alt::indexBlocks();launch1585::build();
     for(int a=goal.a0;a<=goal.a1;a++){
@@ -130,6 +155,7 @@ void check(bool extend){
 }
 }
 int main(int argc,char**argv){
+    if(argc==2&&string(argv[1])=="--six"){join7::six();return 0;}
     if(argc>2||(argc==2&&string(argv[1])!="--timings"))return 2;
     join7::check(argc==2);
 }

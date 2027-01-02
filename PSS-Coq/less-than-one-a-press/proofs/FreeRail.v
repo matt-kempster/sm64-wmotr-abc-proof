@@ -1,4 +1,4 @@
-(** The last seven ordinary freefall movements into the rail.  The
+(** Ordinary freefall movements into the rail. The
     calculator consumes a rectangular enclosure of attempted quarter
     displacements.  It grants every failed ledge test, even at a blocking
     wall.  Check the lower-only branch in both generated versions. *)
@@ -105,21 +105,24 @@ Proof.
 Qed.
 
 Definition displacement tab := forall n prev v side a f g h i x z,
- (0<=n<=6)%Z -> tail tab n v -> Drift.fast tab prev v side ->
+ (0<=n<=31)%Z -> tail tab n v -> Drift.fast tab prev v side ->
  (-13872<=a<= -13857)%Z ->
  D.lookup tab a=Some (Init_float32 f, Init_float32 g) ->
  D.lookup tab (a+16384)=Some (Init_float32 h, Init_float32 i) ->
  finite32 x -> -8192<=real32 x<=8192 ->
  finite32 z -> -8192<=real32 z<=8192 ->
- -71<=real32 (D.air x (A.component f h v side))-real32 x<= -64 /\
- 13<=real32 (D.air z (A.component g i v side))-real32 z<=20.
+ ((0<=n<=6)%Z ->
+  -71<=real32 (D.air x (A.component f h v side))-real32 x<= -64 /\
+  13<=real32 (D.air z (A.component g i v side))-real32 z<=20) /\
+ 139 < (real32 (D.air z (A.component g i v side))-real32 z) -
+   2*(real32 (D.air x (A.component f h v side))-real32 x).
 
 Lemma box tab : K.tables tab -> A.lateral tab -> coeff tab=true -> displacement tab.
 Proof.
  intros T L P n prev v side a f g h i x z J H S B U W X XX Z0 ZZ.
  destruct (range _ _ _ T H) as [V VV].
  destruct J as [Jl Jh]. apply IZR_le in Jl,Jh.
- assert (R:267<=real32 v<=287) by lra.
+ assert (R:263<=real32 v<=358) by lra.
  assert (Y:finite32 side /\ -10<=real32 side<=10).
  { destruct S as (ang&p&q&m&M&_&_&N&O&_&->). exact (L _ _ _ N O (nth_error_In _ _ M)). }
  destruct Y as [E EE].
@@ -140,12 +143,60 @@ Proof.
  destruct (G.plus13 _ _ A2 A4 ltac:(lra)) as [Az [_ Qz]].
  pose proof (proj2 (D.air_ok _ _ X XX Ax ltac:(lra))) as Px.
  pose proof (proj2 (D.air_ok _ _ Z0 ZZ Az ltac:(lra))) as Pz.
- unfold A.component. split;lra.
+ unfold A.component. split.
+ - intros [_ Q]. apply IZR_le in Q. split;lra.
+ - lra.
+Qed.
+
+(** At the start of the last six movements of a long fall, the
+    measured landing patch gives P = 2X - Z above 10126. Trace the
+    preceding uncorrected air quarters back to any last push. *)
+Definition pos x z := 2*real32 x-real32 z.
+Definition inside x := finite32 x /\ -8192<=real32 x<=8192.
+Inductive prior (tab:list init_data) : Z -> float32 -> float32 -> Prop :=
+ | at_six : forall x z, 10126 < pos x z -> prior tab 0 x z
+ | previous : forall k x z v u side a f g h i,
+     (0<=k<104)%Z ->
+     tail tab (6+k/4)%Z v -> Drift.fast tab u v side ->
+     (-13872<=a<= -13857)%Z ->
+     D.lookup tab a=Some (Init_float32 f, Init_float32 g) ->
+     D.lookup tab (a+16384)=Some (Init_float32 h, Init_float32 i) ->
+     inside x -> inside z ->
+     prior tab k (D.air x (A.component f h v side)) (D.air z (A.component g i v side)) ->
+     prior tab (k+1) x z.
+
+Lemma at_least tab k x z : displacement tab -> prior tab k x z ->
+  (0<=k)%Z /\ 10126+139*IZR k < pos x z.
+Proof.
+ intros T U. induction U as [x z H|k x z v u s a f g h i J H S B X Z0 [A AA] [P PP] _ [_ R]].
+ - split;[lia|lra].
+ - pose proof (Z.div_mod k 4 ltac:(lia)).
+   pose proof (Z.mod_pos_bound k 4 ltac:(lia)).
+   assert (Q:(0<=6+k/4<=31)%Z) by lia.
+   pose proof (proj2 (T _ _ _ _ _ _ _ _ _ _ _ Q H S B X Z0 A AA P PP)).
+   split;[lia|]. unfold pos in *. rewrite plus_IZR. lra.
+Qed.
+
+Definition barrier tab := forall k x z,
+  prior tab k x z -> inside x -> inside z ->
+  (k<104)%Z /\ 10126 < pos x z /\
+  ((4<=k)%Z -> 10682 < pos x z) /\
+  (forall X Z0, 2*X-Z0<=10126 -> (4<=k)%Z ->
+      real32 x<=X+130 -> Z0-130<=real32 z -> False).
+Lemma barrier_ok tab : displacement tab -> barrier tab.
+Proof.
+ intros T k x z W [_ A] [_ B].
+ destruct (at_least _ _ _ _ T W) as [I R]. apply IZR_le in I.
+ unfold pos in *. split.
+ - apply Z.lt_nge. intro U. apply IZR_le in U. lra.
+ - split;[lra|]. split.
+   + intro C. apply IZR_le in C. lra.
+   + intros X Z0 V C. apply IZR_le in C. lra.
 Qed.
 
 Definition boundary := JP.source=true /\ US.source=true /\ A.air_code=true /\
  ClimbLedge.source=true /\ RailImpact.JP.code=true /\ RailImpact.US.code=true /\
- displacement F.jp /\ displacement F.us.
+ displacement F.jp /\ displacement F.us /\ barrier F.jp /\ barrier F.us.
 Theorem checked : boundary.
 Proof.
  destruct K.checked as [[J _] [U _]].
@@ -153,7 +204,11 @@ Proof.
  refine (conj (proj1 gates) (conj (proj2 gates) (conj A.air_code_ok
    (conj ClimbLedge.source_ok (conj H (conj I (conj _ _))))))).
  - apply box;[exact J|exact (A.lateral_checked _ F.jp_ok)|vm_compute;reflexivity].
- - apply box;[exact U|exact (A.lateral_checked _ F.us_ok)|vm_compute;reflexivity].
+ - split.
+   + apply box;[exact U|exact (A.lateral_checked _ F.us_ok)|vm_compute;reflexivity].
+   + split;apply barrier_ok.
+     * apply box;[exact J|exact (A.lateral_checked _ F.jp_ok)|vm_compute;reflexivity].
+     * apply box;[exact U|exact (A.lateral_checked _ F.us_ok)|vm_compute;reflexivity].
 Qed.
 End FreeRail.
 Theorem free_rail_checked : FreeRail.boundary.

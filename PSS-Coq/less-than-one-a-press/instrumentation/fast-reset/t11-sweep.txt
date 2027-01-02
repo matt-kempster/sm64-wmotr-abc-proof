@@ -1,0 +1,5 @@
+walls r=50 checked 2415, nonempty 2031, max P<=10549.567871 wall966
+walls r=24 checked 2263, nonempty 1492, max P<=10535.975586 wall975
+supported screen: initial P <= 10815, support tile P <= 10015.000000, reverse gain >= 140.392529
+8..25 exact duration classes 134, nonempty after six 134, complete backward 134
+additional depth slices 311, unresolved before actual ground join 22
