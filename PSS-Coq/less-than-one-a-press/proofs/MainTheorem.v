@@ -71,6 +71,7 @@ From PSS.Proofs Require Import TwinPillar.
 From PSS.Proofs Require Import Join1033.
 From PSS.Proofs Require Import ClockLanding.
 From PSS.Proofs Require Import FreeRail.
+From PSS.Proofs Require Import MidairClock.
 From PSS.Proofs Require Import RailWindow.
 From PSS.Proofs Require Import RailTurn.
 From PSS.Proofs Require Import RailRepeat.
@@ -318,6 +319,7 @@ Theorem pss_speed_boundary :
   Join1033.boundary /\
   ClockLanding.boundary /\
   FreeRail.boundary /\
+  MidairClock.boundary /\
   RailWindow.boundary /\
   RailTurn.boundary /\
   RailRepeat.boundary /\
@@ -507,6 +509,7 @@ Proof.
   split; [exact join1033_checked|].
   split; [exact clock_landing_checked|].
   split; [exact free_rail_checked|].
+  split; [exact midair_clock_checked|].
     split; [exact rail_window_checked|].
     split; [exact rail_turn_checked|].
     split; [exact rail_repeat_checked|].

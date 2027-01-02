@@ -211,6 +211,7 @@ proofs/TwinPillar.v
 proofs/Join1033.v
 proofs/ClockLanding.v
 proofs/FreeRail.v
+proofs/MidairClock.v
 proofs/RailWindow.v
 proofs/RailTurn.v
 proofs/RailRepeat.v
