@@ -324,11 +324,16 @@
     "verdict": "reachable",
     "intro": "At 3585 Mario looks like he's back on the rail. He's still in the air by less than a hundredth of a unit. That gives you one more input to steer him sideways.",
     "need": "Begin changing the stick before release. In this run, start on sample 3581 with (−18, −69), then alternate the angle across the edge. The return has to land back on 982 to keep the next slide.",
-    "found": "On 3586 Mario lands at +8.455 across the rail and +398.607 along it. Both A histories work. Trying all 65,536 raw sticks on the next input gave a fastest departure of −399.817.",
-    "gap": "One particular route to wall 1042 wanted over 8.45 sideways and 401.214 total speed magnitude together. This run only cleared the sideways target.",
+    "found": "On 3586 Mario lands at +8.455 across the rail. Both A histories work. The fastest launch from that landing is −399.817. Now try the slow approach along wall 768 with A held. Let the landing do a little less of the turning. Mario lands at +5.177 across and leaves at +8.452, with −400.014 on the speed display.",
+    "gap": "Watch the next movement. The wall still catches him. He can charge again and get past with +4.295 across. The run that gets closest to T11 settles for much less sideways speed. The 8.45 target comes from a particular route to wall 1042.",
     "talk": "Keep the sideways speed in view for two inputs. Use (109, −104) on 3586 to land at +8.455 across the rail. With (0, −128) on 3587 it's down to +8.412 when you take off at −399.817. Now try (8, −117) on that last input and watch both numbers.",
     "refs": [
       "instrumentation/oblique-982/README.md",
+      "docs/wall-delay.md",
+      "docs/wall-delay-turn.md",
+      "docs/charge-strip.md",
+      "instrumentation/fast-reset/wall_delay.py",
+      "instrumentation/fast-reset/wall_delay.js",
       "docs/transport-1042.md"
     ],
     "moves": [

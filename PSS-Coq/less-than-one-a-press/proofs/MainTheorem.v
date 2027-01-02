@@ -101,6 +101,7 @@ From PSS.Proofs Require Import LedgeFlight.
 From PSS.Proofs Require Import BellyStep.
 From PSS.Proofs Require Import BellyContact BellyCancels BellyInterrupt.
 From PSS.Proofs Require Import WallHug.
+From PSS.Proofs Require Import DelayedExit DelayedWindow.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -437,6 +438,7 @@ Theorem pss_speed_boundary :
   RearWalk.boundary /\ Exit1186.boundary /\
   RailContacts.boundary /\ Rail1177.boundary /\ Before1190.boundary /\ Direct1185.boundary /\ Transport1044.boundary /\
   Transfer1042.boundary /\ Direct1042.boundary /\ Delayed982.boundary /\
+  DelayedExit.boundary /\ DelayedWindow.boundary /\
   Oblique982.boundary /\ ChargeLimit.boundary /\ Transport1042.boundary /\
   Turn1001.boundary /\
   T11Neighbors.boundary /\
@@ -650,6 +652,8 @@ Proof.
   split; [exact Transfer1042.checked|].
   split; [exact Direct1042.checked|].
   split; [exact Delayed982.checked|].
+  split; [exact DelayedExit.checked|].
+  split; [exact DelayedWindow.checked|].
   split; [exact Oblique982.checked|].
   split; [exact ChargeLimit.checked|].
   split; [exact Transport1042.checked|].

@@ -1994,5 +1994,23 @@
     "open": "Give gravity one extra turn and a lower column can catch him. An older recording shows that happening. Mario gets +8.455 of sideways velocity and still leaves with nearly 400 speed. Could that make a better turn?",
     "spots": ["charge982", "oblique", "t11"],
     "refs": ["docs/charge-strip.md", "docs/wall-charge.md", "instrumentation/fast-reset/charge_strip.js", "instrumentation/oblique-982/README.md"]
+  },
+  {
+    "author": "Tess",
+    "title": "Can the next movement clear wall 768?",
+    "claim": "A Z velocity of 400 still hits this wall. Even 400.000244 hits. Mario leaves the rail at −400.014 with +8.452 across it, but the new air movement has to earn its own Z velocity. After two air movements, a landing and an ordinary launch, Rocq puts that next Z velocity below 399.955.",
+    "scope": "This covers the backward branch with no wind, the recorded plane and the ordinary slide assumptions. Even after recharging he needs more than 400.849 in speed magnitude to get through. At 400.875428 or less there’s room for under 4.577 sideways if he gets through. The wide controller line takes 4.295 of it.",
+    "open": "Above 400.938 the calculator checked 1,371 speed and facing combinations up to 401.126. Even there, the last ordinary westward landing with Mario facing directly backward leaves less than 8.45 sideways through the wall in either direction. A different landing or facing remains open. The 8.45 target is specific to a proposed transfer to 1042.",
+    "spots": ["oblique", "charge982"],
+    "refs": ["docs/charge-strip.md", "docs/wall-delay.md", "proofs/DelayedExit.v", "proofs/DelayedWindow.v", "instrumentation/fast-reset/charge_strip.js"]
+  },
+  {
+    "author": "Jules",
+    "title": "What went wrong 18 units from T11?",
+    "claim": "On the second quarter of the launch, Mario is 14.400 units too far east for 903. The other two walls require a distance of at most 50. He’s at 50.667. Increasing speed along this heading makes that last distance worse.",
+    "scope": "For this starting position and positive speeds through 512, the calculator needs at least +315.155 and facing between −14480 and −13953 for a direct pair leaving X at least 919. The run gives +272.943 at −12126. All 65,536 ordinary freefall sticks one update later give a single push from 903. These calculations assume uninterrupted movement and no ceiling.",
+    "open": "Change the turn before freefall. The landing on 1033 from a ground pound uses all the speed. Can a different turn keep enough of it for the next launch?",
+    "spots": ["w1190", "t11", "rail1033"],
+    "refs": ["docs/wall-delay-turn.md", "instrumentation/fast-reset/wall_delay_turn.py", "instrumentation/fast-reset/wall_delay_turn.cpp", "proofs/T11Sharp.v"]
   }
 ]

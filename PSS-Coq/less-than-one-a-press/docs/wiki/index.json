@@ -1277,6 +1277,21 @@
       "t11",
       "Jules",
       "I’d keep the old replay for comparison. The closest of 30 new stick pairs gives +294.613 on floor 1511, facing −2512. Mario is still decelerating and he misses by 125.671. In the old one he was in freefall and missed by 18.342. How much eastward movement he earned before charging tells us very little about where he’ll be at the end of it."
+    ],
+    [
+      "oblique",
+      "Pip",
+      "Go to 4059 on the eight-return run. Mario’s feet clear the rail by less than a hundredth. Use (41, −74) to land, then (22, −101) to leave. See the +8.452 across? Now watch Z. It’s still −1828 after the very next stick. Count eight more trips off the edge and back. That’s how we finally get away."
+    ],
+    [
+      "charge982",
+      "Scout",
+      "What if he simply rides the wall to the far end? Hold the stick hard right on 4061. He actually turns the corner on 4085 with almost 347 speed left. Look down, though. Mario’s already 397 units below the room and still falling."
+    ],
+    [
+      "w1190",
+      "Kit",
+      "I lined up two controller histories at the rear turn. One had taken seven extra returns and the other eight. Match 4117 to 4119 and all the movement fields we logged agree for 122 updates. So the two 18.235 passes tell us about one ending. Both are JP calculator replays with A held."
     ]
   ],
   "proofs": [

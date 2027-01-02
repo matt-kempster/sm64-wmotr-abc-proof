@@ -59,7 +59,7 @@ function envelope(speedMillionths) {
     const i = Math.trunc(f(f(vx/399)*1024 + 0.5));
     return {speed: speedMillionths/1e6, sineBelow: Number(k)/1000, vx, over, yaw:arc[i]};
 }
-const limits = [400000000, 400500000, 401000000, 401100000, 401120727].map(envelope);
+const limits = [400000000, 400500000, 400849000, 401000000, 401100000, 401120727].map(envelope);
 for (const l of limits) console.log('Speed >=', l.speed, '|sine| <', l.sineBelow,
     'X speed <=', l.vx, 'overshoot <=', l.over, 'slide yaw at +Z <=', l.yaw);
 assert(limits.at(-1).vx < 0.99);
@@ -118,3 +118,118 @@ for (const i of [3585,3586]) {
 assert.equal(+side.get(3585).y - side.get(3585).floor_height, 18/4096);
 assert.equal(+side.get(3586).y, top - 5/4096);
 console.log('Delayed return clears the floor by 18/4096 then lands 5/4096 below the top.');
+
+// First air quarter only. No other horizontal correction before the
+// upper probe. Each edge expression is monotone separately in X, Y,
+// including the rounded products. Its minimum is attained at a corner.
+const vertices = [5, 8, 11].map(i => [wall[i],wall[i+1]]);
+const cell = x => (Math.trunc(x)+8192)>>10;
+function margins(x,y) {
+    return vertices.map(([a,b],i) => {
+        const [c,d] = vertices[(i+1)%3];
+        return f(f(f(b-y)*(c-a)) - f(f(a-x)*(d-b)));
+    });
+}
+const xRange = [f(edge - f(401/4)), f(-5700 + f(401/4))];
+assert.deepEqual(xRange.map(cell),[2,2]);
+assert.deepEqual([z, z+100, wall[4]].map(cell),[6,6,6]);
+assert(vertices.some(([x]) => cell(x)===2));
+let least = Infinity;
+for (const x of xRange) for (const y of [-4000,-3900]) for (const h of [30,150]) {
+    const heights = vertices.map(p=>p[1]);
+    assert(y+h >= Math.min(...heights)-5 && y+h <= Math.max(...heights)+5);
+    least = Math.min(least,...margins(x,y+h));
+}
+assert(least>0);
+console.log('768 projection covers probe X',xRange,'Y -3970 to -3750, minimum determinant',least);
+
+// Ordinary westward returns which align facing exactly opposite the
+// outgoing slide. Lower speeds are covered by DelayedWindow.exit_window.
+// Q is a fixed-point scale. A binary32 significand times 5^12 has at most
+// 52 bits, so sine*1e12 below is exact. Positive quantities only.
+const sine = trig.split('gSineTable[] = {')[1].split('}')[0].split(',')
+    .map(v => f(parseFloat(v)));
+assert.equal(sine.length,5120);
+const Q = 1000000000000n;
+const up = (a,b) => (a*b+Q-1n)/Q;
+const down = (a,b) => a*b/Q;
+// The normalized strength of the stick lies in [0,1]. Rounding a
+// scaled binary32 coefficient cannot increase its magnitude beyond
+// that of the original table value. Check the joint budget on all bins.
+for (let i=0; i<4096; i++) {
+    const upper = x => BigInt(Math.ceil(Math.abs(x)*Number(Q)));
+    const a = upper(sine[i]), b = upper(sine[i+1024]);
+    assert(a<=Q && b<=Q && up(a,a)+up(b,b)<=1000001000000n);
+}
+console.log('All 4096 angle bins meet the joint control squared norm limit.');
+let highest = 0n, closest, tested = 0;
+for (let lo = 400938; lo < 401126; lo++) {
+    const maxBin = envelope(lo*1000).yaw >> 4;
+    const b = BigInt(lo+1)*1000000000n - 849700000000n;
+    for (let j=0;j<=maxBin;j++) {
+        const sin = -sine[2048+j], cos = -sine[3072+j];
+        assert(sin>=0 && sin<=1 && cos>0 && cos<=1);
+        assert(sin===sine[j] && cos===sine[j+1024]);
+        const hi = BigInt(Math.ceil(sin*Number(Q))), low = BigInt(Math.floor(sin*Number(Q)));
+        const co = BigInt(Math.ceil(cos*Number(Q)));
+        // At positive X speed >=8.45 we need -side >= m. The same
+        // sideways term reduces Z and costs longitudinal velocity.
+        const m = 8450000000000n - up(b,hi) - 200000000n;
+        assert(m>62000000n);
+        const t = (m - 62000000n)/10n; // 0.000062 > 1/16384
+        const cost = down(750000000000n, down(t,t));
+        const vz = up(b-cost,co) - down(m,low) + 200000000n;
+        if (vz > highest) { highest = vz; closest = [lo,j]; }
+        tested++;
+    }
+}
+assert(highest < 400000000000000n);
+console.log('At air X >= 8.45:',tested,'speed/heading bins, Z <=',Number(highest)/Number(Q),
+    'at lower speed in thousandths and sine index',closest);
+// The opposite direction needs side >= 8.45 - 0.0002 since the
+// longitudinal term contributes nonnegative X. Hence t >= 0.8449.
+const yawCap = envelope(400849000).yaw;
+for (let j=0; j<=(yawCap>>4); j++) {
+    assert(sine[2048+j]<=0 && sine[2048+j]>=-0.01841);
+    assert(sine[3072+j]<=0 && sine[3072+j]>=-1);
+}
+const west = 400276300000000n - down(750000000000n,down(844900000000n,844900000000n))
+    + up(10001000000000n,18410000000n) + 200000000n;
+assert(west < 399926000000000n);
+console.log('At air X <= -8.45: Z <=',Number(west)/Number(Q));
+
+// Independent controls for the two combined lines. Read the observed
+// columns preceding the list-valued fields. No new replay is required.
+function checkCombined(name,launch) {
+    const [header, ...lines] = read('../../build/paired-982/'+name+'.csv');
+    const keys = header.split(',');
+    const rows = new Map();
+    for (const l of lines) {
+        const fields = l.split(',');
+        const row = Object.fromEntries(keys.slice(0,keys.indexOf('pushes')).map((key,i)=>[key,fields[i]]));
+        rows.set(+row.sample,row);
+    }
+    for (const i of [4061,launch]) {
+        const from=rows.get(i), air=rows.get(i+1);
+        assert(+from.x>edge && +from.x<=-5700 && +from.y>=-4000 && +from.y<=-3900);
+        assert(+from.z===z && +from.vy===0 && +from.yaw===+from.slide-32768);
+        const qx=f(+from.x + f(air.vx/4)), qz=f(z + f(air.vz/4));
+        assert(Math.abs(+air.vx)<=401 && Math.min(...margins(qx,f(+from.y+150)))>0);
+        const hit=Math.abs(f(-qz+wall[4]))<=50;
+        assert.equal(hit, i===4061);
+        if (hit) {
+            assert(+air.z===z && +air.vz<399.955 && -from.speed<400.678);
+        } else {
+            assert(-from.speed>400.849 && +air.vz>400+1/4096);
+            assert(Math.hypot(+air.vx,+air.vz)<-from.speed-0.849);
+            assert(+air.vx<8.45 && +from.vx<=envelope(400849000).vx);
+            if (name==='wide') assert(-from.speed<=400.875428 && +air.vx<4.577);
+        }
+        console.log(name,i,'movement X',from.vx,'stored X',from.sx,
+            'air X',air.vx,'Z',air.vz,'query Z',qz,'inside 768 slab',hit);
+    }
+}
+if (process.argv.includes('--combined')) {
+    checkCombined('delayed',4075);
+    checkCombined('wide',4077);
+}

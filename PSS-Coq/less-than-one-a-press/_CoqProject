@@ -19,6 +19,8 @@ proofs/SlideSpeed.v
 proofs/ChargeLimit.v
 proofs/Oblique982.v
 proofs/Delayed982.v
+proofs/DelayedExit.v
+proofs/DelayedWindow.v
 proofs/Transport1042.v
 proofs/T11Ground.v
 proofs/T11Pair.v
