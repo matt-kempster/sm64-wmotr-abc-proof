@@ -21,6 +21,12 @@ void prune(Step a,int up,int radius,Step& out,float tol=1.f){
 
 Step misses(Step t,int up,int radius,float tol=1.f){
     Step id=none;
+    // prune() computes a rectangular hull. When all four XZ corners
+    // could miss, its hull already spans the whole input regardless
+    // of what happens inside. Retain the original Y interval as usual.
+    if(t.x.w()+t.z.w()>8*tol&&
+       identity({t.x.l,t.y,t.z.l},up,radius)&&identity({t.x.h,t.y,t.z.h},up,radius)&&
+       identity({t.x.l,t.y,t.z.h},up,radius)&&identity({t.x.h,t.y,t.z.l},up,radius))return t;
     if(t.x.w()<175&&t.z.w()<175)prune(t,up,radius,id,tol);
     else if(identity(t,up,radius))id=t;
     return id;
