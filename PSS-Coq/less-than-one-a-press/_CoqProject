@@ -210,6 +210,7 @@ proofs/TwinDrift.v
 proofs/TwinPillar.v
 proofs/Join1033.v
 proofs/ClockLanding.v
+proofs/FreeRail.v
 proofs/RailWindow.v
 proofs/RailTurn.v
 proofs/RailRepeat.v

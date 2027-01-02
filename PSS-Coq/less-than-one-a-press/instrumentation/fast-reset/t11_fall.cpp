@@ -1,11 +1,12 @@
 // Necessary conditions for the last regular freefall into the 1033 patch.
-// Freefall can ignore a head-on lower hit after a failed ledge check.
-// Do not reuse the airborne butt-slide wall rejection for that probe.
+// Default: subdivide missed walls and test compulsory lower-only ledge grabs.
+// --legacy reproduces the coarser historical candidates for comparisons.
 #if defined(NDEBUG) || defined(__FAST_MATH__)
 #error Keep assertions and normal binary32 arithmetic.
 #endif
 #define TWIN1510_LIBRARY
 #include "twin1510.cpp"
+#include "t11_probe.h"
 
 namespace fall1033 {
 using namespace twin;
@@ -23,11 +24,10 @@ Vec motion(int r){
             (v*cs(a)+side*cs(a+16384))*.25f+slack};
 }
 
-// In the freefall pass, keep every lower hit. The upper probe still has priority when
-// both collide. No upper bonk can be erased except by a landing
-// on that same final movement. Hold the facing and allow independent
-// forward and sideways inputs. No >30 timer test applies in freefall.
-V reverse(int q,int n,I fall,I depth,int end,bool ledge){
+// Do not apply the slide-style lower-wall angle rejection to freefall.
+// On earlier movements a head-on upper bonk cannot be erased by the
+// final landing. The weaker t11_join check even allows those bonks.
+V reverseImpl(int q,int n,I fall,I depth,int end,bool ledge,bool coarse){
     int k=0;
     auto p=goal.goal;p.y=p.y-depth;
     V v={p};
@@ -37,7 +37,9 @@ V reverse(int q,int n,I fall,I depth,int end,bool ledge){
         dy.l=max(dy.l,-18.75f);dy.h=max(dy.h,-18.75f);
         for(int i=0;i<(r?4:q);i++){
             float tol=k<4?.8f:4.f;
-            if(ledge)v=full(full(v,30,50,tol,0,0),150,50,tol,goal.a0,goal.a1,r>0);else v=twin::air(v,k,r,goal.a0,goal.a1);
+            if(!coarse)v=airprobe::freefall(v,dir,dy,goal.a0,goal.a1,r>0,k>0);
+            else if(ledge)v=full(full(v,30,50,tol,0,0),150,50,tol,goal.a0,goal.a1,r>0);
+            else v=twin::air(v,k,r,goal.a0,goal.a1);
             V tmp;
             for(auto u:v){
                 u.x=u.x-dir.x;u.z=u.z-dir.z;u.y=u.y-dy+I(-.002f,.002f);
@@ -48,7 +50,8 @@ V reverse(int q,int n,I fall,I depth,int end,bool ledge){
             ++k;
             v=tmp;
             if(i+1==(r?4:q)){
-                v=full(full(v,30,24,k<4?.8:4,0,0),60,50,k<4?.8:4,0,0);
+                if(!coarse)v=airprobe::invert(airprobe::invert(v,30,24),60,50);
+                else v=full(full(v,30,24,k<4?.8:4,0,0),60,50,k<4?.8:4,0,0);
                 if(r+1<n){
                     tmp.clear();for(auto u:v)if(freeAir(u))insert(tmp,u);
                     v=tmp;
@@ -61,11 +64,48 @@ V reverse(int q,int n,I fall,I depth,int end,bool ledge){
     return v;
 }
 
-void check(){
+V coarseReverse(int q,int n,I fall,I depth,int end,bool ledge){
+    return reverseImpl(q,n,fall,depth,end,ledge,true);
+}
+
+// Geometric unit checks. Keep the same wall, lower-only point and
+// corrected location while changing the sign test or the vertical test.
+// There is no claim of controller access to these velocity intervals.
+void regression(){
+    Step raw{1899.f,-2277.f,-6127.f};
+    Side hit[128];bool clear=true;
+    Step any{{-8192,8192},raw.y,{-8192,8192}};
+    auto &walls=grid[box(int(raw.x.l),int(raw.z.l))].w;
+    int count=hits({raw.x,raw.y+30,raw.z},50,walls,any,hit,clear);
+    assert(count==1&&!clear&&hit[0].u==975&&hit[0].count==1);
+    assert(identity(raw,150,50));
+    Step end{hit[0].x,raw.y,hit[0].z};
+    auto dir=motion(4);
+    Step rejected=none,withPush=none,rising=none;
+    airprobe::lowerOnly(raw,end,dir,-2.f,rejected);
+    airprobe::lowerOnly(raw,end,{dir.x*(-1),dir.z*(-1)},-2.f,withPush);
+    airprobe::lowerOnly(raw,end,dir,1.f,rising);
+    assert(!valid(rejected)&&valid(withPush)&&valid(rising));
+    assert(!valid(airprobe::misses(raw,30,50)));
+    // Control for the original false positive. A broad mixed region
+    // permits a miss, but its small compulsory-hit subset cannot stay.
+    Step mixed{{1773.f,1835.344f},{-2282.525f,-2276.788f},{-6116.277f,-6055.305f}};
+    assert(identity(mixed,30,50));
+    auto smaller=airprobe::misses(mixed,30,50);
+    assert(valid(smaller)&&smaller.x.l>1829&&smaller.z.h< -6106);
+    puts("probe regressions: forced grab rejected, positive push dot and rising allowed, mixed miss narrowed");
+}
+
+void check(bool coarse){
     setup();alt::indexBlocks();launch1585::build();
     for(int a=goal.a0;a<=goal.a1;a++){
         assert(sn(a)==sn(goal.a0)&&cs(a)==cs(goal.a0));
         assert(sn(a+16384)==cs(a)&&cs(a+16384)==-sn(a));
+    }
+    if(coarse)puts("LEGACY ONLY: coarse candidates, not viable departures. Use default mode for the corrected check.");
+    else{
+        puts("Freefall: ordered probes, subdivided misses, lower-only ledge test");
+        regression();
     }
     // This projection describes quarters *if* the nine-move cut is
     // reached. We do not assume the air-slide cut for freefall.
@@ -79,13 +119,13 @@ void check(){
            gain,10550+104*gain);
     // The first pass is a comparison with slide-style wall handling.
     // Only the second pass models the freefall lower-only exception.
-    for(bool ledge:{false,true})for(int n=1;n<=7;n++){
+    for(bool ledge:{false,true})if(ledge||coarse)for(int n=1;n<=7;n++){
         int boxes=0,drops=0,hits=0;
         set<pair<int,int>> phases;
         map<int,set<pair<int,int>>> columns;
         Step h=none;set<int> ids;
         for(int q=1;q<=4;q++)for(auto d:depths)
-        for(auto p:reverse(q,n,I(n-1),d,n,ledge)){
+        for(auto p:reverseImpl(q,n,I(n-1),d,n,ledge,coarse)){
             boxes++;unite(h,p);
             if(!canDrop(p))continue;
             drops++;
@@ -129,9 +169,16 @@ void check(){
             if(valid(support))support.show();
             puts("");
         }
-        if(!ledge||n<7)assert(!hits);
-        else assert((ids==set<int>{1507,1508}));
+        if(!coarse||!ledge||n<7)assert(!hits);
+        else assert(hits==966&&columns[1507].size()==17225&&columns[1508].size()==8716&&
+                    (ids==set<int>{1507,1508}));
+        if(!coarse&&n==7)assert(!boxes);
     }
 }
 }
-int main(){fall1033::check();}
+#ifndef T11_FALL_LIBRARY
+int main(int argc,char**argv){
+    if(argc>2||(argc==2&&string(argv[1])!="--legacy"))return 2;
+    fall1033::check(argc==2);
+}
+#endif

@@ -1,0 +1,44 @@
+survey 0 support columns (including overlaps) 26055
+ q01 boxes 11582  max X 1940.320679
+ q02 boxes 12475  max X 1933.763184
+ q03 boxes 13290  max X 1926.477295
+ q04 boxes 14176  max X 1919.298218
+ q05 boxes 15037  max X 1913.123779
+ q06 boxes 15853  max X 1906.085449
+ q07 boxes 16309  max X 1899.038208
+ q08 boxes 16701  max X 1892.082153
+ q09 boxes 16894  max X 1885.767334
+ q10 boxes 17114  max X 1882.936035
+ q11 boxes 17839  max X 1882.936035
+ q25 boxes 44573  max X 1666.982544  distance 74.790484
+ q26 boxes 47244  max X 1639.402466  distance 69.622011
+ q27 boxes 49917  max X 1611.622314  distance 66.879089
+ q28 boxes 52764  max X 1583.625732  distance 43.124365
+survey 1 support columns (including overlaps) 74142
+ q01 boxes 16141  max X 1940.320679
+ q02 boxes 17192  max X 1933.763184
+ q03 boxes 18157  max X 1926.477295
+ q04 boxes 19188  max X 1919.298218
+ q05 boxes 19987  max X 1913.123779
+ q06 boxes 20144  max X 1906.085449
+ q07 boxes 20161  max X 1899.038208
+ q08 boxes 20350  max X 1892.082153
+ q09 boxes 20734  max X 1885.767334
+ q10 boxes 21300  max X 1882.936035
+ q11 boxes 22576  max X 1882.936035
+ q25 boxes 61304  max X 1676.012695  distance 66.069979
+ q26 boxes 65087  max X 1646.205322  distance 50.580102
+ q27 boxes 69340  max X 1617.689087  distance 31.687945
+ q28 boxes 74163  max X 1589.484741  distance 25.267535
+survey 2 support columns (including overlaps) 183049
+ q01 boxes 23771  max X 1940.320679
+ q02 boxes 24872  max X 1933.763184
+ q03 boxes 25933  max X 1926.477295
+ q04 boxes 26997  max X 1919.298218
+ q05 boxes 27781  max X 1913.123779
+ q06 boxes 27608  max X 1906.085449
+ q07 boxes 27681  max X 1899.038208
+ q08 boxes 28441  max X 1892.082153
+ q09 boxes 29749  max X 1885.767334
+ q10 boxes 30651  max X 1882.936035
+ q11 boxes 32544  max X 1882.936035

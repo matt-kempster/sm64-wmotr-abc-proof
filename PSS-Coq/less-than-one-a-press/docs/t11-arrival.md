@@ -92,20 +92,20 @@ A canceled or missing quarter, out-of-bounds movement, a different action, an un
 
 **Freefall has its own collision rule.** In `mario_step.c`, when the lower probe alone hits a wall and the action asks for a ledge grab, a failed grab returns `AIR_STEP_NONE` before the usual head-on test. Freefall requests that check. Airborne butt slide does not.
 
-The [separate freefall calculator](../instrumentation/fast-reset/t11_fall.cpp) compares two ways to handle the lower probe. Keep the ordinary upper hit test. First use slide-style rejection for the lower hit. Then allow every lower-only grab to fail, even where a real grab might succeed. In both passes start with a supported drop over 100, zero initial vertical velocity and up to (269 + 2.86n + 1)/4 + 0.05 units along each axis on the last ground quarter before wall corrections, where n is the number of freefall movements. The largest allowance is about 72.555 units. Require uninterrupted freefall through touchdown on the small patch with +268 to +269 and facing −13872 to −13857.
+The [freefall calculator](../instrumentation/fast-reset/t11_fall.cpp) now checks whether a wall miss is possible in each smaller part of the requested region. It keeps the high probe and the low probe in the game's order and checks whether a low-only collision forces a ledge grab. A failed grab still changes Mario’s position.
 
-Freefall keeps facing fixed. The earlier stick inputs can contribute up to 10 units per movement sideways. At touchdown the required slide vector is aligned with facing, so the final freefall input must give zero sideways movement. See the [landing action check](t11-clock-link.md) for the rest of the handoff. The calculator grants the subsequent change into sliding and does not require a camera history.
+Start with a supported drop over 100, zero initial vertical velocity and up to (269 + 2.86n + 1)/4 + 0.05 units along each axis on the last ground quarter before wall corrections, where n is the number of freefall movements. The largest allowance is about 72.555 units. Require uninterrupted freefall through touchdown on the small patch with +268 to +269 and facing −13872 to −13857. Facing stays fixed. The earlier stick inputs can contribute up to ten units per movement sideways. At touchdown the required slide vector is aligned with facing, so the final input must give zero sideways movement. See the [landing action check](t11-clock-link.md) for the handoff. The calculator grants the change into sliding without requiring a camera history.
 
-| [Bounded freefall check](../instrumentation/fast-reset/t11-fall.txt) | 1–6 movements | 7 movements |
-|---|---|---|
-| For comparison, reject lower hits as in airborne slide | No support overlap | No support overlap |
-| Allow lower-only hits to continue freefall | No support overlap | 17 possible departure boxes, 966 intersections with support tiles on 1507 and 1508 |
+| [Current freefall check](../instrumentation/fast-reset/t11-fall.txt) | Possible start boxes before checking the drop | Possible starts after checking the drop |
+|---|---:|---:|
+| One movement | 8 | 0 |
+| Two movements | 8 | 0 |
+| Three movements | 3 | 0 |
+| Four through seven movements | 0 | 0 |
 
-All intersections use **air movement 7, quarter 4**, in the landing depth bin 0 to 14. The departure height is contained in [−2270.55, −2264.76] and the fall over the seven complete movements is about 84. These are overlapping boxes. They do not show a feasible drop, a particular wall contact, a failed grab or a controller input. Other freefall origins, different vertical speeds, mixed actions and longer freefalls remain open. In particular, freefall has no 30-movement cutoff. The projection calculation in the log is conditional on the earlier cut being reached, which has not been shown for freefall.
+The [old, coarse scan](../instrumentation/fast-reset/t11-fall-legacy.txt) is available with `--legacy` for regression testing. It returned 17 possible departure boxes with 966 support-tile intersections and 25,941 integer columns. Of those columns, 17,225 were on 1507 and 8,716 on 1508. All used movement seven, quarter four, at depth 0 to 14. **None survives the current check.**
 
-The 966 intersections overlap **25,941 distinct support columns** where the triangle contains the integer X/Z point, its actual binary32 height lies in the proposed box and the static floor query at that height returns the same support. On 1507 there are 17,225 columns with X from 1698 to 1834 and Z from −6241 to −5731. On 1508 there are 8,716 with X from 1680 to 1834 and Z from −5754 to −5600. These are enclosing ranges. They do not imply that every X/Z combination works.
-
-The next test is to keep each of these columns together with the required heading and an actual drop of more than 100 on that same quarter. At a lower-only collision with nonpositive vertical speed, keep the net horizontal push from all wall contacts. The grab fails if the push has positive dot product with velocity. Otherwise check the floor at the corrected position minus 60 times the horizontal wall normal, using a query 160 above Mario. More than 100 units of height there would force a grab and interrupt this path. The pooled calculation cannot decide either test.
+The [backward calculation](t11-join.md) shows why. Wall 975 pushes Mario out of the required region, even if a ledge grab is allowed to fail. The [forward check](t11-forward.md) independently bounds progress from those columns. The [drop calculation](t11-drop.md) examines the actual support and first ground movement. Longer freefalls, different initial vertical velocities and changes of action remain separate questions.
 
 ## Reproduction
 
@@ -130,6 +130,8 @@ g++ -std=c++17 -O2 -ffp-contract=off -fopenmp -Ibuild/t11-static -I"$f" \
     "$f/t11_fall.cpp" -o build/t11-static/t11_fall
 (cd build/t11-static && ./t11_fall > ../fall-check.txt)
 diff -u "$f/t11-fall.txt" build/fall-check.txt
+# Also compare the old candidate mask, its support test, and the timing grid.
+bash pipeline/check-t11-freefall.sh
 g++ -std=c++17 -O3 -DRAIL_SUPPORT_TILE=64 -ffp-contract=off -fopenmp \
     -Ibuild/t11-static -I"$f" "$f/flight_census.cpp" -o build/t11-static/flight64
 (
