@@ -1222,6 +1222,16 @@
       "rail1033",
       "Jules",
       "If I count every head-on wall as a stop, the seven-movement freefall disappears. Keep every lower hit and two possible takeoff floors come back. The game’s actual ledge test sits between those two assumptions. That’s the first difference I’d check."
+    ],
+    [
+      "rail1033",
+      "Pip",
+      "I tried giving Mario every low wall hit for free. He still misses. The old test also gave him room to miss a wall from places where he had to hit it. That was the bigger problem."
+    ],
+    [
+      "rail1033",
+      "Scout",
+      "For eight movements the target has shrunk to three landing quarters, all close to the surface. I’d work backward from those three before counting any more takeoff floors."
     ]
   ],
   "proofs": [

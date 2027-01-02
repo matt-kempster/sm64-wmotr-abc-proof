@@ -1826,10 +1826,10 @@
   },
   {
     "author": "Scout",
-    "title": "Why keep 1507 and 1508 in the running?",
-    "claim": "Try backing out of the landing in freefall. Start with Mario stepping off an edge with zero vertical speed. Give him one to six freefall movements. There’s no supporting floor where he would have to leave. Give him seven and two triangles turn up, 1507 and 1508.",
-    "scope": "There’s a catch. Freefall can brush a low wall and fail to grab a ledge without stopping. The calculator kept every such lower hit, even ones that might interrupt the real run. That leaves 966 overlaps between ranges, containing 17,225 distinct possible support columns on 1507 and 8,716 on 1508. All require touching 1033 on quarter four, in the first 14 units below its surface before Mario snaps up. He arrives at +268 to +269 facing −13872 to −13857.",
-    "open": "Can that low wall really let him through? We need a single continuous path carrying the right speed and direction across those seven movements. The overlaps alone don’t tell us that, and longer flights are a separate question.",
+    "title": "Why did 1507 and 1508 appear to work?",
+    "claim": "The first calculation allowed a wall miss over a whole box if Mario could miss the wall anywhere inside it. Working back from the fourth quarter of movement seven, this left 966 overlaps on two floors. They covered 17,225 distinct columns on 1507 and 8,716 on 1508.",
+    "scope": "The revised calculation splits those boxes and keeps the possible wall contacts. No flight in the seven-movement test makes it through. Even the takeoff is a problem. Across all 25,941 columns there is no aligned ground step with the required drop of more than 100 units.",
+    "open": "The original numbers remain available as a comparison. What happens if the freefall starts earlier or Mario already has vertical speed?",
     "spots": [
       "rail1033",
       "reset1510"
@@ -1838,8 +1838,59 @@
       "docs/t11-arrival.md",
       "docs/t11-clock-link.md",
       "instrumentation/fast-reset/t11_fall.cpp",
+      "instrumentation/fast-reset/t11-fall-legacy.txt",
       "instrumentation/fast-reset/t11-fall.txt",
       "instrumentation/fast-reset/t11-clock-free.txt"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "The missing eleven units",
+    "claim": "Follow Mario forward from the road. Then work backward from the cheap landing on 1033. By the third quarter of movement three, Mario needs X at least 1893.8. Starting from the two proposed floors, the most generous forward calculation gets him no farther east than X 1882.937. That leaves daylight between the two boxes.",
+    "scope": "The forward check gives Mario the benefit of every possible push, even in cases where a real contact could stop the flight. On the way back, a straight approach into the required region would hit wall 975 low down. The ledge test finds 1177 more than 116 units above Mario. Rocq checks the movement bounds and the game’s decision to test the ledge. The geometry comes from the calculator.",
+    "open": "This settles the proposed seven-movement freefall. Could Mario arrive on a different quarter after a longer fall?",
+    "spots": [
+      "rail1033",
+      "reset1510"
+    ],
+    "refs": [
+      "docs/t11-forward.md",
+      "docs/t11-join.md",
+      "proofs/FreeRail.v",
+      "instrumentation/fast-reset/t11-join.txt"
+    ]
+  },
+  {
+    "author": "Pip",
+    "title": "Did we throw out the real wall hits too?",
+    "claim": "I checked a run we already had. Mario brushes wall 903 with just the lower probe. Later he catches 1374 and 1390 in order with the upper probe in the same quarter. The revised test keeps both cases. It reproduces all 13 airborne wall contacts in the 24 movements we compared.",
+    "scope": "These are archived Wafel JP positions and contacts. A separate earlier Mupen replay checked movement fields. The calculator also reports a body touch on 1356 with zero displacement, absent from the old push list. This run never tested a grab at 975.",
+    "open": "Run bash pipeline/check-t11-freefall.sh to repeat the comparison. Add --timings for the longer falls. If you see 25,941 in the old comparison, that’s the input to the new ground check. Zero of those columns gives the required drop.",
+    "spots": [
+      "rail1033",
+      "reset1510"
+    ],
+    "refs": [
+      "docs/t11-rails-jp.md",
+      "docs/t11-drop.md",
+      "instrumentation/fast-reset/t11-pass.txt",
+      "pipeline/check-t11-freefall.sh"
+    ]
+  },
+  {
+    "author": "Scout",
+    "title": "Which way in is still worth checking?",
+    "claim": "I’d start with eight movements. The last six narrow the landing to the second, third or fourth quarter. Mario has to be less than 14 units below the surface when his feet snap up. We still need a way to start that fall and make the first two movements fit.",
+    "scope": "Across longer falls the calculator checks 288 combinations of duration, landing quarter and depth. The last six movements rule out 154 of them. The other 134 are unfinished tests. The older assisted run that landed at +301.093 used another point on 1033.",
+    "open": "A different way into freefall, vertical speed at takeoff or a landing elsewhere on the rail also changes the question. The cheap finish still needs an uninterrupted run from the window.",
+    "spots": [
+      "rail1033",
+      "reset1510"
+    ],
+    "refs": [
+      "docs/t11-join.md",
+      "docs/t11-arrival.md",
+      "instrumentation/fast-reset/t11-join.txt"
     ]
   }
 ]

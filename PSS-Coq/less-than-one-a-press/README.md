@@ -4,6 +4,8 @@ Can Mario break the box and take its star with less than one A press?
 
 **[Box-star evidence overview](docs/box-star-overview.md)** compares controller routes, pickups from supplied states, Rocq exclusions and calculator bounds. Both A histories remain open.
 
+**[Can freefall reach the cheaper 1033 landing?](docs/t11-join.md)** Run `bash pipeline/check-t11-freefall.sh` to check one to seven movements, including the archived controller comparison. Add `--timings` for the longer landing windows. The 25,941 floor columns in the legacy calculation all fail the revised test.
+
 **[Four immediate relaunches from the upper arch](docs/four-returns.md)** checks all 93 candidate schedules against the preceding landing and takeoff boxes. No schedule connects under the ordinary movement conditions. The last nine miss their takeoff by at least 32.152 units in Z.
 
 **[An extra movement before the fourth takeoff](docs/fourth-landing.md)** tests the same 93 schedules. Prepared backward freefall enables a neutral movement and a fresh launch on the 1231 to 1244 route. It retains negative speed. The extended cuboids also expose a first-rebound height obstruction.
